@@ -1,6 +1,9 @@
 package state
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // ApprovalRules returns a copy of the daemon-wide rule set.
 func (s *State) ApprovalRules() []string {
@@ -19,8 +22,9 @@ func (s *State) AddApprovalRule(rendered string) error {
 			return nil
 		}
 	}
+	previous := slices.Clone(s.Approvals)
 	s.Approvals = append(s.Approvals, rendered)
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.Approvals = previous })
 }
 
 // RemoveApprovalRule drops a rendered rule, reporting whether it was there.
@@ -29,8 +33,9 @@ func (s *State) RemoveApprovalRule(rendered string) (bool, error) {
 	defer s.mu.Unlock()
 	for idx, r := range s.Approvals {
 		if r == rendered {
+			previous := slices.Clone(s.Approvals)
 			s.Approvals = append(s.Approvals[:idx], s.Approvals[idx+1:]...)
-			return true, s.saveLocked()
+			return true, s.saveOrRevertLocked(func() { s.Approvals = previous })
 		}
 	}
 	return false, nil

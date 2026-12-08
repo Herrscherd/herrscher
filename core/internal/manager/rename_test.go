@@ -36,10 +36,10 @@ func TestSessionRenameCarriesTheTranscriptAndTheJournal(t *testing.T) {
 
 func seedTranscriptAndJournal(t *testing.T, h *Handler, transcript string) {
 	t.Helper()
-	if err := state.AppendTranscript(transcript, state.TranscriptEntry{Ts: "t", Role: "user", Text: "salut"}); err != nil {
+	if err := state.AppendTranscript(quietLog(), transcript, state.TranscriptEntry{Ts: "t", Role: "user", Text: "salut"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := state.AppendParticipant(state.ParticipantsPath(h.PartDir(), "avant"), "u1"); err != nil {
+	if _, err := state.AppendParticipant(quietLog(), state.ParticipantsPath(h.PartDir(), "avant"), "u1"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -60,13 +60,13 @@ func assertRenamedKeepsIdentity(t *testing.T, st *state.State, before state.Sess
 
 func assertRenameMovedState(t *testing.T, h *Handler, old string) {
 	t.Helper()
-	if got := state.ReadTranscript(state.TranscriptPath(h.PartDir(), "apres-le-renommage"), 0); len(got) != 1 {
+	if got := state.ReadTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "apres-le-renommage"), 0); len(got) != 1 {
 		t.Fatalf("le transcript doit suivre, %d entrees trouvees", len(got))
 	}
-	if got := state.ReadTranscript(old, 0); got != nil {
+	if got := state.ReadTranscript(quietLog(), old, 0); got != nil {
 		t.Fatalf("rien ne doit rester sous l'ancien nom: %v", got)
 	}
-	if got := state.ReadParticipants(state.ParticipantsPath(h.PartDir(), "apres-le-renommage")); len(got) != 1 {
+	if got := state.ReadParticipants(quietLog(), state.ParticipantsPath(h.PartDir(), "apres-le-renommage")); len(got) != 1 {
 		t.Fatalf("le journal des participants doit suivre: %v", got)
 	}
 }

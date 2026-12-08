@@ -36,7 +36,7 @@ func (h *hub) clearTurnMark(session, turnID string) {
 }
 
 func (h *hub) interruptionAnnounced(name, turnID string) bool {
-	entries := state.ReadTranscriptTail(state.TranscriptPath(h.partDir, name), scrollbackCap)
+	entries := state.ReadTranscriptTail(h.st.Log(), state.TranscriptPath(h.partDir, name), scrollbackCap)
 	for i := range entries {
 		if entries[i].Kind == turnInterruptedKind && entries[i].TurnID == turnID {
 			return true

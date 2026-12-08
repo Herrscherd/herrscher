@@ -16,10 +16,10 @@ func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "alpha", Vendor: "claude", Cmd: "claude --model claude-opus-4-8", ResumeToken: "old"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "user", Text: "bonjour"}); err != nil {
+	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "user", Text: "bonjour"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "assistant", Text: "salut"}); err != nil {
+	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "assistant", Text: "salut"}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -32,7 +32,7 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 	tp := state.TranscriptPath(h.PartDir(), "keep")
-	if err := state.AppendTranscript(tp, state.TranscriptEntry{Ts: "t", Role: "user", Text: "hi"}); err != nil {
+	if err := state.AppendTranscript(quietLog(), tp, state.TranscriptEntry{Ts: "t", Role: "user", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -46,7 +46,7 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	if !sess.Archived {
 		t.Fatalf("archive must set Archived")
 	}
-	if got := state.ReadTranscript(tp, 0); len(got) != 1 {
+	if got := state.ReadTranscript(quietLog(), tp, 0); len(got) != 1 {
 		t.Fatalf("archive must keep the transcript, got %d entries", len(got))
 	}
 	if len(sup.stopped) == 0 {
@@ -59,7 +59,7 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	if _, ok := st.FindSession("keep"); ok {
 		t.Fatalf("close must remove the row")
 	}
-	if got := state.ReadTranscript(tp, 0); got != nil {
+	if got := state.ReadTranscript(quietLog(), tp, 0); got != nil {
 		t.Fatalf("close must purge the transcript, got %v", got)
 	}
 }

@@ -129,7 +129,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+	created := &hub{folds: transcripts.NewCache(st.Log()), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -392,11 +392,11 @@ func sessionDir(session state.Session) string {
 const scrollbackCap = 200
 
 func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
-	return scrollbackOf(h.partDir, name)
+	return scrollbackOf(h.st.Log(), h.partDir, name)
 }
 
-func scrollbackOf(partDir, name string) []contracts.ScrollbackLine {
-	entries := transcripts.Last(state.TranscriptPath(partDir, name), scrollbackCap)
+func scrollbackOf(log *slog.Logger, partDir, name string) []contracts.ScrollbackLine {
+	entries := transcripts.Last(log, state.TranscriptPath(partDir, name), scrollbackCap)
 	if len(entries) == 0 {
 		return nil
 	}

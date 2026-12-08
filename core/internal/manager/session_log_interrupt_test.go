@@ -27,10 +27,10 @@ func sessionLogOfInterruptedTurn(t *testing.T, lang i18n.Language) string {
 	t.Helper()
 	partDir := t.TempDir()
 	path := state.TranscriptPath(partDir, "resumed")
-	if err := state.AppendTranscript(path, state.TranscriptEntry{Role: "user", Text: "tour coupé"}); err != nil {
+	if err := state.AppendTranscript(quietLog(), path, state.TranscriptEntry{Role: "user", Text: "tour coupé"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(path, state.TranscriptEntry{Role: "notice", Kind: state.KindTurnInterrupted, TurnID: "t-1"}); err != nil {
+	if err := state.AppendTranscript(quietLog(), path, state.TranscriptEntry{Role: "notice", Kind: state.KindTurnInterrupted, TurnID: "t-1"}); err != nil {
 		t.Fatal(err)
 	}
 	h := &Handler{messages: clitext.NewMessages(), partDir: partDir, lang: i18n.English}

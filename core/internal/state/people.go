@@ -44,10 +44,14 @@ func (e *UnknownRoleError) Error() string {
 func (s *State) SnapshotPeople() []Person {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Person, len(s.People))
-	for idx := range s.People {
-		out[idx] = s.People[idx]
-		out[idx].Identities = slices.Clone(s.People[idx].Identities)
+	return clonePeople(s.People)
+}
+
+func clonePeople(people []Person) []Person {
+	out := make([]Person, len(people))
+	for idx := range people {
+		out[idx] = people[idx]
+		out[idx].Identities = slices.Clone(people[idx].Identities)
 	}
 	return out
 }
@@ -91,8 +95,9 @@ func (s *State) AddPerson(person Person) error {
 			return fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
 		}
 	}
+	previous := clonePeople(s.People)
 	s.People = append(s.People, person)
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.People = previous })
 }
 
 // LinkIdentities adds identities to the person named id, skipping those it already holds.
@@ -108,12 +113,13 @@ func (s *State) LinkIdentities(person string, identities []string) (Person, erro
 			return Person{}, fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
 		}
 	}
+	previous := clonePeople(s.People)
 	for _, identity := range identities {
 		if !slices.Contains(s.People[idx].Identities, identity) {
 			s.People[idx].Identities = append(s.People[idx].Identities, identity)
 		}
 	}
-	return s.People[idx], s.saveLocked()
+	return s.People[idx], s.saveOrRevertLocked(func() { s.People = previous })
 }
 
 func (s *State) personIndexLocked(person string) int {

@@ -33,7 +33,7 @@ func TestCompletedTurnWithReplyAnnouncesNothingAfterACrashBeforeSettling(t *test
 	sess, _ := st.FindSession("main")
 	h.announceInterruptedTurn(sess)
 
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10)
+	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Role != "assistant" || entries[0].Text != "fini" {
 		t.Fatalf("transcript = %+v, want the reply alone", entries)
 	}
@@ -47,7 +47,7 @@ func TestCompletedTurnWithoutOutputAnnouncesNothingAfterACrashBeforeSettling(t *
 	sess, _ := st.FindSession("main")
 	h.announceInterruptedTurn(sess)
 
-	if entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10); len(entries) != 0 {
+	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 0 {
 		t.Fatalf("transcript = %+v, want no notice for a completed turn", entries)
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {

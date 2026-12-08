@@ -19,7 +19,7 @@ func interruptionDriver(t *testing.T, partDir string) *sessionDriver {
 	d.gate = noBudgetGate{}
 	d.activeTurnID = "turn-1"
 	d.sink.Transcript = func(e state.TranscriptEntry) error {
-		return state.AppendTranscript(state.TranscriptPath(partDir, "main"), e)
+		return state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), e)
 	}
 	return d
 }
@@ -32,7 +32,7 @@ func TestInterruptedTurnWithoutOutputRecordsTheInterruption(t *testing.T) {
 	partDir := t.TempDir()
 	finishTurn(interruptionDriver(t, partDir), "", contracts.TurnInterrupted)
 
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10)
+	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Kind != turnInterruptedKind || entries[0].Role != "notice" || entries[0].TurnID != "turn-1" {
 		t.Fatalf("transcript = %+v, want one turn_interrupted notice for turn-1", entries)
 	}
@@ -53,7 +53,7 @@ func TestInterruptedTurnWithPartialOutputKeepsItAndRecordsTheInterruption(t *tes
 	partDir := t.TempDir()
 	finishTurn(interruptionDriver(t, partDir), "half a thought", contracts.TurnInterrupted)
 
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10)
+	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 2 || entries[0].Role != "assistant" || entries[0].Text != "half a thought" || entries[1].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the partial reply then the interruption", entries)
 	}
@@ -68,7 +68,7 @@ func TestCompletedTurnRecordsNoInterruption(t *testing.T) {
 	partDir := t.TempDir()
 	finishTurn(interruptionDriver(t, partDir), "fini", contracts.TurnOutcome(""))
 
-	for _, entry := range state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10) {
+	for _, entry := range state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10) {
 		if entry.Kind == turnInterruptedKind {
 			t.Fatalf("transcript = %+v, a completed turn must not record an interruption", entry)
 		}

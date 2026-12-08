@@ -3,6 +3,7 @@ package transcripts
 import (
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -19,9 +20,9 @@ type Summary struct {
 const summaryScanBytes = 4 << 20
 
 // Summarize reads the newest entries of the transcript at path, at most the last summaryScanBytes, until it has both the last timestamp and the last context size.
-func Summarize(path string) Summary {
+func Summarize(log *slog.Logger, path string) Summary {
 	var sum Summary
-	backward(path, summaryScanBytes, func(entry state.TranscriptEntry) bool {
+	backward(log, path, summaryScanBytes, func(entry state.TranscriptEntry) bool {
 		if sum.LastTs == "" && entry.Ts != "" {
 			sum.LastTs = entry.Ts
 		}
@@ -54,7 +55,7 @@ func (c *Cache) Summary(path string) Summary {
 	if ok && cached.size == info.Size() && cached.modTime.Equal(info.ModTime()) {
 		return cached.sum
 	}
-	sum := Summarize(path)
+	sum := Summarize(c.log, path)
 	c.mu.Lock()
 	c.summaries[path] = cachedSummary{size: info.Size(), modTime: info.ModTime(), sum: sum}
 	c.mu.Unlock()

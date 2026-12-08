@@ -162,8 +162,7 @@ func (s *State) SetSessionMCPCut(session, server string, cut bool) error {
 func (s *State) MarkMCPPending(sessions []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.MCPPending = slices.Clone(sessions)
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.MCPPending, slices.Clone(sessions))
 }
 
 // ClearMCPPending forgets the record once every session holds the sets the change settled on.
@@ -173,8 +172,7 @@ func (s *State) ClearMCPPending() error {
 	if len(s.MCPPending) == 0 {
 		return nil
 	}
-	s.MCPPending = nil
-	return s.saveLocked()
+	return setAndSaveLocked[[]string](s, &s.MCPPending, nil)
 }
 
 // MCPPendingSessions returns the sessions a change of the MCP sets was regenerating when the daemon stopped, empty when none was.

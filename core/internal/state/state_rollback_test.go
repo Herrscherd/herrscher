@@ -224,12 +224,9 @@ func TestSetSessionLanguageRollsBackWhenTheWriteFails(t *testing.T) {
 
 func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *testing.T) {
 	var logs bytes.Buffer
-	previousLogger := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
-	s := NewState(path)
+	s := NewState(path, Logger(slog.New(slog.NewTextHandler(&logs, nil))))
 	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
 	t.Cleanup(func() {
 		if err := os.Chmod(dir, 0o700); err != nil {

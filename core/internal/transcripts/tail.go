@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
@@ -17,12 +18,12 @@ import (
 const initialWindowBytes = 64 << 10
 
 // Last returns the newest limit entries of the transcript at path in file order, the same entries state.ReadTranscript(path, limit) returns.
-func Last(path string, limit int) []state.TranscriptEntry {
+func Last(log *slog.Logger, path string, limit int) []state.TranscriptEntry {
 	if limit <= 0 {
-		return state.ReadTranscript(path, 0)
+		return state.ReadTranscript(log, path, 0)
 	}
 	var newest []state.TranscriptEntry
-	backward(path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
+	backward(log, path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
 		newest = append(newest, entry)
 		return len(newest) < limit
 	})
@@ -30,11 +31,11 @@ func Last(path string, limit int) []state.TranscriptEntry {
 	return newest
 }
 
-func backward(path string, maxWindow int64, yield func(state.TranscriptEntry) bool) {
+func backward(log *slog.Logger, path string, maxWindow int64, yield func(state.TranscriptEntry) bool) {
 	yielded := 0
 	window := min(initialWindowBytes, maxWindow)
 	for {
-		entries, whole := tailEntries(path, window)
+		entries, whole := tailEntries(log, path, window)
 		for idx := len(entries) - 1 - yielded; idx >= 0; idx-- {
 			if !yield(entries[idx]) {
 				return
@@ -48,12 +49,12 @@ func backward(path string, maxWindow int64, yield func(state.TranscriptEntry) bo
 	}
 }
 
-func tailEntries(path string, window int64) ([]state.TranscriptEntry, bool) {
+func tailEntries(log *slog.Logger, path string, window int64) ([]state.TranscriptEntry, bool) {
 	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		return nil, true
 	}
-	defer state.CloseLogged(file)
+	defer state.CloseLogged(log, file)
 	info, err := file.Stat()
 	if err != nil {
 		return nil, true

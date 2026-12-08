@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,8 +17,13 @@ func TestLocalRunsInPlace(t *testing.T) {
 	if cmd.Dir != repo {
 		t.Fatalf("Dir = %q", cmd.Dir)
 	}
-	if got := strings.Join(cmd.Args, " "); got != "git -c core.fsmonitor=false status" {
+	if got := strings.Join(cmd.Args, " "); got != "git status" {
 		t.Fatalf("argv = %q", got)
+	}
+	for _, want := range []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false"} {
+		if !slices.Contains(cmd.Env, want) {
+			t.Fatalf("env lacks %s: %v", want, cmd.Env)
+		}
 	}
 	if got := (Local{}).Describe(); got != "local" {
 		t.Fatalf("Describe = %q", got)

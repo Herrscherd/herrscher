@@ -31,7 +31,7 @@ func TestVerbsThatReadTheWorktreeOrRunTheRepoCommandsAreScanned(t *testing.T) {
 		{[]string{"fetch"}, false},
 		{[]string{"push"}, false},
 		{[]string{"branch", "--list"}, false},
-		{[]string{"tag"}, false},
+		{[]string{"tag"}, true},
 		{[]string{"init"}, false},
 		{[]string{"clone", "a", "b"}, false},
 		{[]string{"version"}, false},

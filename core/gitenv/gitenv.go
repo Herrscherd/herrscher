@@ -8,10 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 )
 
-const commandKeys = `^(filter\..+\.(clean|smudge|process|required)|diff\..+\.(textconv|command)|merge\..+\.driver)$`
+const disabledValue = "false"
+
+const commandKeys = `^(filter\..+\.(clean|smudge|process|required)|diff\..+\.(textconv|command)|merge\..+\.driver|gpg(\..+)?\.program|log\.showsignature)$`
 
 // Environ returns the process environment without the variables that steer git to another repository or configuration, whatever their case.
 func Environ() []string {
@@ -25,9 +28,9 @@ func Command(ctx context.Context, args ...string) *exec.Cmd {
 
 // CommandIn is Command run in dir, whose repository configuration is the one read and switched off; building it reads that configuration, and a failed read leaves the command unstarted.
 func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	hardened, err := harden(ctx, dir, args)
-	cmd := exec.CommandContext(ctx, "git", hardened...)
-	cmd.Env = Environ()
+	argv, overrides, err := harden(ctx, dir, args)
+	cmd := exec.CommandContext(ctx, "git", argv...)
+	cmd.Env = append(Environ(), overrides...)
 	cmd.Dir = dir
 	if err != nil {
 		cmd.Err = err
@@ -35,31 +38,42 @@ func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-func harden(ctx context.Context, dir string, args []string) ([]string, error) {
+func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
 	verb := verbAt(args)
-	hardened := []string{"-c", "core.fsmonitor=false"}
+	overrides := []setting{{key: "core.fsmonitor", value: disabledValue}}
 	if verb < len(args) && runsConfiguredCommands(args[verb:]) {
 		off, err := neutralisers(ctx, dir, args[:verb])
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		hardened = append(hardened, off...)
+		overrides = append(overrides, off...)
 	}
-	hardened = append(hardened, args[:verb]...)
-	if verb == len(args) {
-		return hardened, nil
+	argv := slices.Clone(args[:verb])
+	if verb < len(args) {
+		argv = append(argv, args[verb])
+		if isDiffVerb(args[verb]) {
+			argv = append(argv, "--no-ext-diff", "--no-textconv")
+		}
+		argv = append(argv, args[verb+1:]...)
 	}
-	hardened = append(hardened, args[verb])
-	if isDiffVerb(args[verb]) {
-		hardened = append(hardened, "--no-ext-diff", "--no-textconv")
+	return argv, configEnvironment(overrides), nil
+}
+
+func configEnvironment(overrides []setting) []string {
+	env := []string{"GIT_CONFIG_COUNT=" + strconv.Itoa(len(overrides))}
+	for position, override := range overrides {
+		env = append(env,
+			fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", position, override.key),
+			fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", position, override.value),
+		)
 	}
-	return append(hardened, args[verb+1:]...), nil
+	return env
 }
 
 func runsConfiguredCommands(words []string) bool {
 	switch words[0] {
 	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "remote", "ls-remote",
-		"fetch", "push", "branch", "tag", "init", "clone", "version":
+		"fetch", "push", "branch", "init", "clone", "version":
 		return false
 	case "worktree":
 		return subcommand(words[1:]) == "add"
@@ -76,7 +90,7 @@ func subcommand(words []string) string {
 	return ""
 }
 
-func neutralisers(ctx context.Context, dir string, globals []string) ([]string, error) {
+func neutralisers(ctx context.Context, dir string, globals []string) ([]setting, error) {
 	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", commandKeys)...)
 	listing.Dir = dir
 	listing.Env = Environ()
@@ -88,10 +102,10 @@ func neutralisers(ctx context.Context, dir string, globals []string) ([]string, 
 		}
 		return nil, fmt.Errorf("read the repository command settings: %w", err)
 	}
-	var off []string
+	var off []setting
 	for _, entry := range localSettings(out) {
-		if neutral, ok := neutralised(entry.key, entry.value); ok {
-			off = append(off, "-c", neutral)
+		if neutral, ok := neutralised(entry); ok {
+			off = append(off, neutral)
 		}
 	}
 	return off, nil
@@ -116,17 +130,19 @@ func localSettings(listing []byte) []setting {
 	return settings
 }
 
-func neutralised(key, value string) (string, bool) {
-	if isCanonicalLFS(key, value) {
-		return "", false
+func neutralised(entry setting) (setting, bool) {
+	if isCanonicalLFS(entry.key, entry.value) {
+		return setting{}, false
 	}
-	switch key[strings.LastIndex(key, ".")+1:] {
+	switch entry.key[strings.LastIndex(entry.key, ".")+1:] {
 	case "required":
-		return key + "=false", true
+		return setting{key: entry.key, value: disabledValue}, true
 	case "textconv":
-		return key + "=cat", true
+		return setting{key: entry.key, value: "cat"}, true
+	case "showsignature":
+		return setting{key: entry.key, value: disabledValue}, true
 	}
-	return key + "=", true
+	return setting{key: entry.key, value: ""}, true
 }
 
 func isCanonicalLFS(key, value string) bool {

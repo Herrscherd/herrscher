@@ -246,10 +246,19 @@ func (r gitRepo) git(ctx context.Context, args ...string) (string, error) {
 
 func (r gitRepo) optionalValue(ctx context.Context, args ...string) (string, error) {
 	out, err := r.git(ctx, args...)
-	if failure, ok := errors.AsType[*commandError](err); ok && failure.exitCode == gitExitMissing {
+	if absentValue(err) {
 		return "", nil
 	}
 	return strings.TrimSpace(out), err
+}
+
+func absentValue(err error) bool {
+	failure, ok := errors.AsType[*commandError](err)
+	if !ok || failure.exitCode != gitExitMissing {
+		return false
+	}
+	_, exited := errors.AsType[*exec.ExitError](failure.cause)
+	return exited
 }
 
 func (r gitRepo) snapshot(ctx context.Context) (string, error) {

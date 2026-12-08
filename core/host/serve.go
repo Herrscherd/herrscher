@@ -72,6 +72,7 @@ type Deps = contracts.GatewaySet
 // Options holds the parsed flags for the serve daemon.
 type Options struct {
 	Forge           *forgecreds.Credentials
+	LiveGateways    func() []Deps
 	StatePath       string
 	Runtime         runtimedir.Layout
 	Language        i18n.Language

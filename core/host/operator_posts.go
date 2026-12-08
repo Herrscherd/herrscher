@@ -45,6 +45,8 @@ type operatorPostRecord struct {
 	Abandon      abandonedWait `json:"abandon,omitzero"`
 	Withdrawn    bool          `json:"withdrawn,omitempty"`
 	Attempts     int           `json:"attempts,omitempty"`
+	Instance     string        `json:"instance,omitempty"`
+	NoticeID     string        `json:"notice,omitempty"`
 }
 
 type leftOutcome struct {
@@ -64,23 +66,50 @@ func recordOf(post operatorPost) operatorPostRecord {
 }
 
 type operatorPostLedger struct {
-	mu     sync.Mutex
-	path   string
-	warned sync.Once
-	write  func(path string, raw []byte, mode os.FileMode) error
+	mu      *sync.Mutex
+	path    string
+	warned  sync.Once
+	write   func(path string, raw []byte, mode os.FileMode) error
+	visible bool
+	notice  noticeKey
 }
 
 func newOperatorPostLedger(dir string) *operatorPostLedger {
-	return &operatorPostLedger{path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
+	return &operatorPostLedger{mu: &sync.Mutex{}, path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
+}
+
+func (l *operatorPostLedger) visibleOnly(notice noticeKey) *operatorPostLedger {
+	if l == nil {
+		return nil
+	}
+	return &operatorPostLedger{mu: l.mu, path: l.path, write: l.write, visible: true, notice: notice}
+}
+
+func (l *operatorPostLedger) keepVisible(posts []operatorPost) error {
+	if l == nil || !l.visible || len(posts) == 0 {
+		return nil
+	}
+	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		for _, post := range posts {
+			if !slices.ContainsFunc(records, func(record operatorPostRecord) bool { return record.Token == post.token }) {
+				record := recordOf(post)
+				record.Instance = l.notice.instance
+				record.NoticeID = l.notice.id
+				records = append(records, record)
+			}
+		}
+		return records
+	})
 }
 
 func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPostRecord, error) {
 	reserved := make([]operatorPostRecord, 0, len(pending))
-	for _, mark := range pending {
+	for idx := range pending {
+		mark := pending[idx]
 		mark.Token = newRecordToken()
 		reserved = append(reserved, mark)
 	}
-	if l == nil || len(reserved) == 0 {
+	if l == nil || l.visible || len(reserved) == 0 {
 		return reserved, nil
 	}
 	if err := l.change(func(records []operatorPostRecord) []operatorPostRecord {
@@ -92,12 +121,12 @@ func (l *operatorPostLedger) reserve(pending []operatorPostRecord) ([]operatorPo
 }
 
 func (l *operatorPostLedger) settle(reserved []operatorPostRecord, posts []operatorPost) error {
-	if l == nil {
+	if l == nil || l.visible {
 		return nil
 	}
 	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
-		for _, mark := range reserved {
-			records = slices.DeleteFunc(records, func(record operatorPostRecord) bool { return record.Token == mark.Token })
+		for idx := range reserved {
+			records = slices.DeleteFunc(records, func(record operatorPostRecord) bool { return record.Token == reserved[idx].Token })
 		}
 		for _, post := range posts {
 			records = append(records, recordOf(post))
@@ -214,21 +243,22 @@ func (l *operatorPostLedger) save(records []operatorPostRecord) error {
 	return l.write(l.path, raw, operatorPostsFileMode)
 }
 
-func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) error {
+func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps, undrawn func()) ([]operatorPostRecord, error) {
 	if l == nil {
-		return nil
+		return nil, nil
 	}
 	l.mu.Lock()
 	records, err := l.load()
 	l.mu.Unlock()
 	if err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not read", "path", l.path, "err", err)
-		return err
+		return nil, err
 	}
 	var settled []string
 	remainders := make(map[string]leftOutcome)
 	abandoned := make(map[abandonKey]bool)
-	for _, record := range records {
+	for idx := range records {
+		record := records[idx]
 		if record.Message == "" {
 			slog.Warn("a post for the operator left by the previous run has no recorded message: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation)
 			settled = append(settled, record.Token)
@@ -241,37 +271,85 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		}
 		remainders[record.Token] = outcome
 	}
-	if err := l.forgetTokens(settled); err != nil {
+	if err = l.forgetTokens(settled); err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not cleared from the ledger", "path", l.path, "err", err)
 	}
-	if err := l.recordRefusals(remainders); err != nil {
+	dropped, err := l.recordRefusals(remainders)
+	if err != nil {
 		slog.Warn("the refused withdrawals of the posts for the operator were not counted in the ledger", "path", l.path, "err", err)
 	}
-	return nil
+	for range dropped {
+		if undrawn != nil {
+			undrawn()
+		}
+	}
+	return l.reminderRemainders(remainders)
 }
 
-func (l *operatorPostLedger) recordRefusals(remainders map[string]leftOutcome) error {
-	if len(remainders) == 0 {
-		return nil
+func (l *operatorPostLedger) reminderRemainders(remainders map[string]leftOutcome) ([]operatorPostRecord, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	records, err := l.load()
+	if err != nil {
+		return nil, err
 	}
-	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
-		kept := make([]operatorPostRecord, 0, len(records))
-		for _, record := range records {
-			if outcome, refused := remainders[record.Token]; refused {
-				record.Withdrawn = record.Withdrawn || outcome.withdrawn
-				if outcome.disarm {
-					record.Abandon = abandonedWait{}
-				}
-				record.Attempts++
-				if record.Attempts >= maxLeftAttempts {
-					slog.Warn("a post for the operator was dropped from the ledger after its withdrawal or its abandoned notice was refused at every restart: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
-					continue
-				}
-			}
+	var kept []operatorPostRecord
+	for idx := range records {
+		record := records[idx]
+		if _, refused := remainders[record.Token]; refused && record.NoticeID != "" {
 			kept = append(kept, record)
+		}
+	}
+	return kept, nil
+}
+
+func (l *operatorPostLedger) withdrawRecord(gateways func() []Deps, record operatorPostRecord) func(context.Context) bool {
+	return func(ctx context.Context) bool {
+		if withdrawn, _ := withdrawLeftPost(ctx, gateways(), record); !withdrawn {
+			return false
+		}
+		if err := l.forgetTokens([]string{record.Token}); err != nil {
+			slog.Warn("the withdrawn post for the operator was not cleared from the ledger", "path", l.path, "err", err)
+		}
+		return true
+	}
+}
+
+func (l *operatorPostLedger) recordRefusals(remainders map[string]leftOutcome) ([]operatorPostRecord, error) {
+	if len(remainders) == 0 {
+		return nil, nil
+	}
+	var dropped []operatorPostRecord
+	err := l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		kept := make([]operatorPostRecord, 0, len(records))
+		for idx := range records {
+			record, keep := recountRefusal(records[idx], remainders)
+			if keep {
+				kept = append(kept, record)
+				continue
+			}
+			dropped = append(dropped, record)
 		}
 		return kept
 	})
+	return dropped, err
+}
+
+func recountRefusal(record operatorPostRecord, remainders map[string]leftOutcome) (operatorPostRecord, bool) {
+	outcome, refused := remainders[record.Token]
+	if !refused {
+		return record, true
+	}
+	record.Withdrawn = record.Withdrawn || outcome.withdrawn
+	if outcome.disarm {
+		record.Abandon = abandonedWait{}
+	}
+	record.Attempts++
+	if record.Attempts >= maxLeftAttempts && record.NoticeID == "" {
+		slog.Warn("a post for the operator was dropped from the ledger after its withdrawal or its abandoned notice was refused at every restart: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
+		return record, false
+	}
+	return record, true
 }
 
 func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) leftOutcome {
@@ -332,14 +410,22 @@ func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostR
 		}
 		withdrawable = true
 		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
-		err := poster.WithdrawForOperator(ctx, conv, contracts.MessageID(record.Message))
-		if err != nil {
-			err = poster.WithdrawForOperator(ctx, conv, contracts.MessageID(record.Message))
-		}
+		err := withdrawOnce(ctx, poster, conv, contracts.MessageID(record.Message))
 		if err == nil {
 			return true, true
 		}
 		slog.Warn("a post for the operator left by the previous run was not withdrawn", "gateway", record.Gateway, "conversation", record.Conversation, "err", err)
 	}
 	return false, withdrawable
+}
+
+func withdrawOnce(ctx context.Context, poster contracts.OperatorPoster, conv contracts.Conversation, msg contracts.MessageID) error {
+	err := poster.WithdrawForOperator(ctx, conv, msg)
+	if err != nil && !errors.Is(err, contracts.ErrMessageAbsent) {
+		err = poster.WithdrawForOperator(ctx, conv, msg)
+	}
+	if errors.Is(err, contracts.ErrMessageAbsent) {
+		return nil
+	}
+	return err
 }

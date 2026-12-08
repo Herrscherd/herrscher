@@ -420,9 +420,9 @@ func (v *connectorVerbs) runLinked(ctx context.Context, session string, instance
 		}
 	}()
 	onLink := func(notice contracts.Notice) {
-		links.post(func() (func(context.Context) bool, bool) {
+		links.post(func() (func(context.Context) bool, bool, error) {
 			return v.notices.postToOperator(signInCtx, session, notice, v.ledger)
-		}, func() { abort(errConnectorSignInNowhere) })
+		}, func(err error) { abort(signInRefusal(err)) })
 	}
 	err := sign(signInCtx, onLink)
 	if cause := context.Cause(signInCtx); err != nil && cause != nil {
@@ -438,17 +438,24 @@ type operatorLinks struct {
 	wait      time.Duration
 }
 
-func (l *operatorLinks) post(send func() (func(context.Context) bool, bool), refused func()) {
+func signInRefusal(err error) error {
+	if errors.Is(err, errLinkUnconfirmed) {
+		return errLinkUnconfirmed
+	}
+	return errConnectorSignInNowhere
+}
+
+func (l *operatorLinks) post(send func() (func(context.Context) bool, bool, error), refused func(error)) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.closed {
 		slog.Warn("a sign in handed a link after it ended, which was not posted")
 		return
 	}
-	withdraw, posted := send()
+	withdraw, posted, err := send()
 	l.withdraws = append(l.withdraws, withdraw)
 	if !posted {
-		refused()
+		refused(err)
 	}
 }
 

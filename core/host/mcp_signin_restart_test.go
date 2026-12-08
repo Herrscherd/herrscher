@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestAKilledDaemonLeavesItsWaitWithdrawnAndAbandoned(t *testing.T) {
 	operator := &operatorGateway{}
 	lobby := &namedGateway{kind: "lobby"}
 
-	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}, {Gateway: lobby}}); err != nil {
+	if _, err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}, {Gateway: lobby}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 
@@ -88,7 +89,7 @@ func TestAKilledWaitIsAbandonedOncePerConversation(t *testing.T) {
 	}
 	operator := &operatorGateway{}
 
-	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 
@@ -110,7 +111,7 @@ func TestTwoWaitsInOneConversationAreAbandonedOneEach(t *testing.T) {
 	}
 	operator := &operatorGateway{}
 
-	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 
@@ -134,7 +135,7 @@ func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 	if left, err := ledger.load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want nothing left once the wait is resolved", left, err)
 	}
-	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if got := timesSaid(gateway.received(), "lobby: "+abandonedWaitKey()); got != 0 {
@@ -155,7 +156,7 @@ func TestAFailedWithdrawalOfAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.
 	}
 
 	operator.withdrawFails = 0
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("withdrawLeft after the restart: %v", err)
 	}
 	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 0 {
@@ -173,7 +174,7 @@ func TestAWithdrawalRefusedAtEveryRestartLeavesTheLedgerBounded(t *testing.T) {
 	operator := &operatorGateway{withdrawFails: 1 << 20}
 
 	for range maxLeftAttempts + 1 {
-		if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 			t.Fatalf("withdrawLeft: %v", err)
 		}
 	}
@@ -193,7 +194,7 @@ func TestAWithdrawalRefusedOnceIsRetriedAtTheNextRestart(t *testing.T) {
 	}
 	operator := &operatorGateway{withdrawFails: 2}
 
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("first withdrawLeft: %v", err)
 	}
 	left, err := newOperatorPostLedger(dir).load()
@@ -202,7 +203,7 @@ func TestAWithdrawalRefusedOnceIsRetriedAtTheNextRestart(t *testing.T) {
 	}
 
 	operator.withdrawFails = 0
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("second withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
@@ -235,7 +236,7 @@ func TestAPartlyDoneWaitIsDroppedOnceItsRestartsRunOut(t *testing.T) {
 	gateway := abandonRefusingGateway{operator}
 
 	for range maxLeftAttempts + 1 {
-		if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+		if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 			t.Fatalf("withdrawLeft: %v", err)
 		}
 	}
@@ -261,7 +262,7 @@ func TestAWithdrawalRefusedAfterTheAbandonIsRetriedAloneAtTheNextRestart(t *test
 	}
 	operator := &operatorGateway{withdrawFails: 2}
 
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("first withdrawLeft: %v", err)
 	}
 	left, err := newOperatorPostLedger(dir).load()
@@ -270,7 +271,7 @@ func TestAWithdrawalRefusedAfterTheAbandonIsRetriedAloneAtTheNextRestart(t *test
 	}
 
 	operator.withdrawFails = 0
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}, nil); err != nil {
 		t.Fatalf("second withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
@@ -305,7 +306,7 @@ func TestAWithdrawnEntryWhoseAbandonIsRefusedIsSettledAtTheNextStartWithoutAnoth
 	operator := &operatorGateway{}
 	gateway := &postRefusingGateway{operatorGateway: operator, refusals: 1}
 
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("first withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 1 {
@@ -313,7 +314,7 @@ func TestAWithdrawnEntryWhoseAbandonIsRefusedIsSettledAtTheNextStartWithoutAnoth
 	}
 
 	operator.withdrawFails = 1 << 20
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("second withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
@@ -348,7 +349,7 @@ func TestARefusedWithdrawalOfASecondRecordOfTheSameWaitIsRetriedAloneWithOneAban
 	}
 	gateway := &messageRefusingGateway{operatorGateway: &operatorGateway{}, refused: "m-refused"}
 
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("first withdrawLeft: %v", err)
 	}
 	left, err := newOperatorPostLedger(dir).load()
@@ -357,7 +358,7 @@ func TestARefusedWithdrawalOfASecondRecordOfTheSameWaitIsRetriedAloneWithOneAban
 	}
 
 	gateway.refused = ""
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("second withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
@@ -377,7 +378,7 @@ func TestAGatewayThatCannotWithdrawSettlesItsEntryOnceItsAbandonedMessageIsPoste
 	}
 	lobby := &namedGateway{kind: "lobby"}
 
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: lobby}}); err != nil {
+	if _, err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: lobby}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
@@ -385,5 +386,41 @@ func TestAGatewayThatCannotWithdrawSettlesItsEntryOnceItsAbandonedMessageIsPoste
 	}
 	if got := timesSaid(lobby.received(), "lobby: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the abandoned message was posted %d times, want 1: %v", got, lobby.received())
+	}
+}
+
+func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testing.T) {
+	dir := t.TempDir()
+	if err := newOperatorPostLedger(dir).save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-undrawn"},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{withdrawFails: 1 << 20}
+	notices := operatorThrough(sessionOwning(operator))
+	warnings := 0
+	notices.bind(func(_ string, notice contracts.Notice) {
+		if notice.Code == contracts.CodeSelfToolsLedgerPostUndrawn {
+			warnings++
+			if !slices.Contains(notice.Args, contracts.Text(noticeParamFamily, noticeRunFamily)) {
+				t.Fatalf("warning args = %v, want the family %s", notice.Args, noticeRunFamily)
+			}
+		}
+	})
+	undrawn := undrawnLedgerNotice(notices, func() []string { return []string{"alpha"} })
+	gateways := func() []Deps { return []Deps{{Gateway: operator}} }
+	for range maxLeftAttempts - 1 {
+		(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: {family: noticeRunFamily, ledger: newOperatorPostLedger(dir)}}}).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	}
+	if warnings != 0 {
+		t.Fatalf("warnings before the fifth refusal = %d, want none", warnings)
+	}
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: {family: noticeRunFamily, ledger: newOperatorPostLedger(dir)}}}).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	if warnings != 1 {
+		t.Fatalf("warnings at the fifth refusal = %d, want exactly one", warnings)
+	}
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: {family: noticeRunFamily, ledger: newOperatorPostLedger(dir)}}}).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	if warnings != 1 {
+		t.Fatalf("warnings after the record was dropped = %d, want still one", warnings)
 	}
 }

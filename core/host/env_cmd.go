@@ -257,16 +257,16 @@ func (s *noticeSlot) reachesOperator(session string) bool {
 	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
 }
 
-func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
+func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
 	channel := s.operatorFor()
 	if channel.post == nil {
-		return func(context.Context) bool { return true }, false
+		return func(context.Context) bool { return true }, false, nil
 	}
 	withdraw, posted, err := channel.post(ctx, session, notice, ledger)
 	if errors.Is(err, errLinkUnrecorded) {
 		s.send(session, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded})
 	}
-	return withdraw, posted
+	return withdraw, posted, err
 }
 
 func (s *noticeSlot) languageOf(session string) i18n.Language {

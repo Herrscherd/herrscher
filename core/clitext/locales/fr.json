@@ -8683,6 +8683,16 @@
     "other": "aucune passerelle de la session ne sait poster un message qu'aucune session ne lit, le lien de connexion n'a donc nulle part où aller sans risque : branche l'instance depuis un terminal avec `herrscher <famille> add`"
   },
   {
+    "id": "cli.host.fault.connector_sign_in_unconfirmed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "un lien de connexion a été posté avec une erreur, la connexion est annulée : le lien est retiré quand la passerelle le permet, mais l'opérateur peut encore le voir"
+  },
+  {
+    "id": "cli.host.fault.notice_withdraw_pending",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "le message d'un envoi précédent de cette notice est encore visible : son retrait a échoué, la notice n'est donc pas renvoyée tant que le retrait n'a pas abouti"
+  },
+  {
     "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
     "other": "le fournisseur a refusé de renouveler l'accès de cette instance, elle doit donc être reconnectée : retirez-la, puis rajoutez-la"

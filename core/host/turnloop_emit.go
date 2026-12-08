@@ -118,29 +118,28 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, abandon abandonedWait, targets []operatorTarget) []operatorPost {
+func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, abandon abandonedWait, targets []operatorTarget) ([]operatorPost, bool) {
 	var posts []operatorPost
+	landed := false
 	lang := d.textLanguage()()
 	for _, target := range targets {
 		posted, err := target.poster.PostNoticeForOperator(ctx, target.conv, lang, notice)
-		if posted != "" {
-			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken(), abandon: abandon})
-		}
 		if err != nil {
 			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", target.conv.Gateway, "err", err)
 		}
+		if posted == "" {
+			continue
+		}
+		posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken(), abandon: abandon})
+		landed = landed || err == nil
 	}
-	return posts
+	return posts, landed
 }
 
 func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) []operatorPost {
 	var withdrawn []operatorPost
 	for _, post := range posts {
-		err := post.poster.WithdrawForOperator(ctx, post.conv, post.id)
-		if err != nil {
-			err = post.poster.WithdrawForOperator(ctx, post.conv, post.id)
-		}
-		if err != nil {
+		if err := withdrawOnce(ctx, post.poster, post.conv, post.id); err != nil {
 			d.noticeLog.Warn("operator post not withdrawn", keySession, d.name, "gateway", post.conv.Gateway, "err", err)
 			continue
 		}

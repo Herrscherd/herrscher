@@ -229,6 +229,7 @@ type startedGateways struct {
 	closers    []contracts.Gateway
 	foreground contracts.Foreground
 	extra      []contracts.Cmd
+	live       func() []host.Deps
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
@@ -248,13 +249,24 @@ func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Lan
 	if err != nil {
 		return startedGateways{}, err
 	}
-	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra}, nil
+	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, live: liveGateways(hub)}, nil
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
 	opts.ForegroundBound = started.foreground != nil
 	opts.ContributedCommands = started.extra
+	opts.LiveGateways = started.live
 	return opts
+}
+
+func liveGateways(hub *host.GatewayHub) func() []host.Deps {
+	return func() []host.Deps {
+		sets := hubGateways(hub)
+		for idx := range sets {
+			sets[idx].Gateway = contracts.Degrade(sets[idx].Gateway)
+		}
+		return sets
+	}
 }
 
 func hubGateways(hub *host.GatewayHub) []host.Deps {

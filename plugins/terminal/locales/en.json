@@ -287,7 +287,7 @@
   },
   {
     "description": "A session asked to connect an instance and the operator must sign in at the link; Note is the connector's own text",
-    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. {{.Note}} Then sign in at {{.Link}}. The session never sees this link nor the token.",
+    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. Then sign in at {{.Link}}. The session never sees this link nor the token.",
     "id": "terminal.notice.connector.sign_in"
   },
   {

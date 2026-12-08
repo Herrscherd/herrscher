@@ -287,7 +287,7 @@
   },
   {
     "description": "Une session a demandé de connecter une instance, et l'opérateur doit se connecter au lien ; Note est le texte du connecteur",
-    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et vous l'avez permis. {{.Note}} Puis connectez-vous sur {{.Link}}. La session ne voit ni ce lien ni le jeton.",
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et vous l'avez permis. Puis connectez-vous sur {{.Link}}. La session ne voit ni ce lien ni le jeton.",
     "id": "terminal.notice.connector.sign_in"
   },
   {

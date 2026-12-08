@@ -313,6 +313,26 @@ func TestChangesOfAKnownIntervalAreAnsweredWithoutGit(t *testing.T) {
 	}
 }
 
+func TestChangesCacheEvictsTheLeastRecentlyUsedPair(t *testing.T) {
+	store := &Store{}
+	keyOf := func(index int) changesKey {
+		return changesKey{dir: "d", from: strconv.Itoa(index), to: "t"}
+	}
+	for index := range changesCacheLimit {
+		store.rememberChanges(keyOf(index), []Change{{Path: "f", Added: 1}})
+	}
+	if _, ok := store.cachedChanges(keyOf(0)); !ok {
+		t.Fatal("the oldest pair is missing before any eviction")
+	}
+	store.rememberChanges(keyOf(changesCacheLimit), []Change{{Path: "g", Added: 1}})
+	if _, ok := store.cachedChanges(keyOf(0)); !ok {
+		t.Fatal("the pair used most recently was evicted")
+	}
+	if _, ok := store.cachedChanges(keyOf(1)); ok {
+		t.Fatal("the least recently used pair was kept")
+	}
+}
+
 func TestChangesCacheStaysWithinItsLimit(t *testing.T) {
 	var store Store
 	for index := range 3 * changesCacheLimit {

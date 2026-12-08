@@ -55,16 +55,22 @@ var (
 
 // Store serializes the git operations of each worktree, so two checkpoints under one key never share a number.
 type Store struct {
-	mu        sync.Mutex
-	dirs      map[string]*sync.Mutex
-	changesMu sync.Mutex
-	changes   map[changesKey][]Change
+	mu          sync.Mutex
+	dirs        map[string]*sync.Mutex
+	changesMu   sync.Mutex
+	changes     map[changesKey]changeEntry
+	changesTick uint64
 }
 
 type changesKey struct {
 	dir  string
 	from string
 	to   string
+}
+
+type changeEntry struct {
+	changes []Change
+	used    uint64
 }
 
 // Meta describes the user message a checkpoint is taken before.
@@ -148,9 +154,7 @@ func (s *Store) Current(ctx context.Context, dir string) (string, error) {
 	return snapshotTree(ctx, dir)
 }
 
-// Changes lists the files that differ between two commits, as git reports them.
-// The answer for a pair of objects never changes, so it is kept for the next
-// listing, up to changesCacheLimit pairs per store.
+// Changes lists the files that differ between two commits, from a bounded cache.
 func (s *Store) Changes(ctx context.Context, dir, before, after string) ([]Change, error) {
 	key := changesKey{dir: dir, from: before, to: after}
 	if changes, ok := s.cachedChanges(key); ok {
@@ -168,17 +172,39 @@ func (s *Store) Changes(ctx context.Context, dir, before, after string) ([]Chang
 func (s *Store) cachedChanges(key changesKey) ([]Change, bool) {
 	s.changesMu.Lock()
 	defer s.changesMu.Unlock()
-	changes, ok := s.changes[key]
-	return slices.Clone(changes), ok
+	entry, ok := s.changes[key]
+	if !ok {
+		return nil, false
+	}
+	s.changesTick++
+	entry.used = s.changesTick
+	s.changes[key] = entry
+	return slices.Clone(entry.changes), true
 }
 
 func (s *Store) rememberChanges(key changesKey, changes []Change) {
 	s.changesMu.Lock()
 	defer s.changesMu.Unlock()
-	if s.changes == nil || len(s.changes) >= changesCacheLimit {
-		s.changes = make(map[changesKey][]Change)
+	if s.changes == nil {
+		s.changes = make(map[changesKey]changeEntry)
 	}
-	s.changes[key] = changes
+	if _, known := s.changes[key]; !known && len(s.changes) >= changesCacheLimit {
+		s.evictLeastRecentChanges()
+	}
+	s.changesTick++
+	s.changes[key] = changeEntry{changes: changes, used: s.changesTick}
+}
+
+func (s *Store) evictLeastRecentChanges() {
+	var oldest changesKey
+	var oldestUse uint64
+	first := true
+	for key, entry := range s.changes {
+		if first || entry.used < oldestUse {
+			oldest, oldestUse, first = key, entry.used, false
+		}
+	}
+	delete(s.changes, oldest)
 }
 
 // Restore rewinds the worktree dir to checkpoint index under key. It first

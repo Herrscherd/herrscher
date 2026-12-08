@@ -98,11 +98,11 @@ func stopProcess(t *testing.T, cmd *exec.Cmd) {
 		return
 	}
 	if err := cmd.Process.Kill(); err != nil {
-		t.Log(err)
+		t.Error(err)
 	}
 	var exited *exec.ExitError
 	if err := cmd.Wait(); err != nil && !errors.As(err, &exited) {
-		t.Log(err)
+		t.Error(err)
 	}
 }
 
@@ -276,7 +276,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 		t.Fatal("the restarted host must present a new key for the test to mean anything")
 	}
 	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
-	run, err := runnerFor(newHostMessages(), testLanguage(), io.Discard, testRuntime(t), host)
+	run, err := runnerFor(newHostMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), host)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if !strings.Contains(strings.Join(probe.notes, "\n"), seen.Fingerprint) {
 		t.Fatalf("host check must say which key replaced the pinned one, notes %q", probe.notes)
 	}
-	p := placerWith(t, checked, "")
+	p := placerWithLayout(t, checked, "", noMultiplexingLayout())
 	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyChanged) {
 		t.Fatalf("a blocked host must take no new session, got %v", err)
 	}
@@ -301,8 +301,7 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	_, pinned := pinFor(t, target)
-	layout := testRuntime(t)
-	t.Cleanup(func() { exitControlMaster(t, layout, target) })
+	layout := noMultiplexingLayout()
 	bin := filepath.Join(t.TempDir(), "herrscher")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -330,6 +329,10 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	}
 }
 
+func noMultiplexingLayout() RuntimeLayout {
+	return RuntimeLayout{}
+}
+
 func exitControlMaster(t *testing.T, layout RuntimeLayout, target string) {
 	t.Helper()
 	path, err := runner.ControlPathFor(layout, target)
@@ -354,4 +357,16 @@ func TestStartDaemonStopsAndReapsTheProcessWhenItsTestEnds(t *testing.T) {
 	if daemon.ProcessState == nil {
 		t.Fatal("a daemon must be killed and reaped when the test that started it ends")
 	}
+}
+
+func TestStopProcessIsSafeToCallTwice(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sleep is not available on windows")
+	}
+	cmd := exec.CommandContext(t.Context(), "sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	stopProcess(t, cmd)
+	stopProcess(t, cmd)
 }

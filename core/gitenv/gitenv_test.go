@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func TestEnvironDropsGitVariablesWhateverTheirCase(t *testing.T) {

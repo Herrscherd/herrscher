@@ -23,6 +23,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
@@ -85,9 +86,7 @@ func (execRunner) run(ctx context.Context, dir string, env []string, name string
 	if dir != "" {
 		cmd.Dir = dir
 	}
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(gitenv.Environ(), env...)
 	return cmd.CombinedOutput()
 }
 

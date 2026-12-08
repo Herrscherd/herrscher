@@ -8,7 +8,6 @@ package scope
 
 import (
 	"context"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -16,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const gitTimeout = 2 * time.Second
@@ -36,7 +37,7 @@ func ProjectFromDir(ctx context.Context, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--git-common-dir").Output()
+	out, err := gitOutput(ctx, dir, "rev-parse", "--git-common-dir")
 	if err != nil {
 		return ""
 	}
@@ -63,7 +64,7 @@ func RepoRoot(ctx context.Context, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	out, err := gitOutput(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return ""
 	}
@@ -72,6 +73,10 @@ func RepoRoot(ctx context.Context, dir string) string {
 		return ""
 	}
 	return filepath.Clean(top)
+}
+
+func gitOutput(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return gitenv.Command(ctx, append([]string{"-C", dir}, args...)...).Output()
 }
 
 // MatchProject picks, among the projects the vault already knows, the one a

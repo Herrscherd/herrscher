@@ -52,8 +52,20 @@ func TestFromDirLeavesUnsetKeysEmpty(t *testing.T) {
 
 func isolate(t *testing.T) {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	useGlobalConfig(t, "")
+}
+
+func useGlobalConfig(t *testing.T, content string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	if content == "" {
+		return
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestFromDirIsSilentWhenNothingIsConfigured(t *testing.T) {
@@ -71,13 +83,7 @@ func TestFromDirIsSilentOutsideARepositoryWithNoGlobalConfig(t *testing.T) {
 }
 
 func TestFromDirFallsBackToTheGlobalConfigOutsideARepository(t *testing.T) {
-	home := t.TempDir()
-	global := filepath.Join(home, "gitconfig")
-	if err := os.WriteFile(global, []byte("[user]\n\tname = Jane Doe\n\temail = jane@example.com\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	useGlobalConfig(t, "[user]\n\tname = Jane Doe\n\temail = jane@example.com\n")
 
 	got := FromDir(t.Context(), t.TempDir())
 	want := Identity{Name: "Jane Doe", Email: "jane@example.com"}
@@ -87,13 +93,7 @@ func TestFromDirFallsBackToTheGlobalConfigOutsideARepository(t *testing.T) {
 }
 
 func TestFromDirPrefersTheRepositoryConfigOverTheGlobalOne(t *testing.T) {
-	home := t.TempDir()
-	global := filepath.Join(home, "gitconfig")
-	if err := os.WriteFile(global, []byte("[user]\n\tname = Global Name\n\temail = global@example.com\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	useGlobalConfig(t, "[user]\n\tname = Global Name\n\temail = global@example.com\n")
 
 	repo := gitRepo(t)
 	git(t, repo, "config", "user.email", "local@example.com")

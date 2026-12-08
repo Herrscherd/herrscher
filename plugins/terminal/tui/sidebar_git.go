@@ -2,13 +2,14 @@ package tui
 
 import (
 	"context"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -94,7 +95,7 @@ func readGitSnapshot(dir string) gitSnapshot {
 func gitOutput(dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitCommandLimit)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
+	out, err := gitenv.Command(ctx, append([]string{"-C", dir}, args...)...).Output()
 	return string(out), err
 }
 

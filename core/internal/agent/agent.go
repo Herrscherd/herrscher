@@ -22,6 +22,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
@@ -537,7 +538,7 @@ func EnsureGitExcludes(ctx context.Context, worktree string) error {
 	if !inside {
 		return nil
 	}
-	out, err := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--git-path", "info/exclude").Output()
+	out, err := gitenv.Command(ctx, "-C", worktree, "rev-parse", "--git-path", "info/exclude").Output()
 	if err != nil {
 		return fmt.Errorf("resolve local git exclude: %w", err)
 	}
@@ -579,8 +580,8 @@ func EnsureGitExcludes(ctx context.Context, worktree string) error {
 }
 
 func isWorkTree(ctx context.Context, worktree string) (bool, error) {
-	command := exec.CommandContext(ctx, "git", "-C", worktree, "rev-parse", "--is-inside-work-tree")
-	command.Env = append(os.Environ(), "LC_ALL=C")
+	command := gitenv.Command(ctx, "-C", worktree, "rev-parse", "--is-inside-work-tree")
+	command.Env = append(command.Env, "LC_ALL=C")
 	inside, err := command.Output()
 	if errors.Is(err, exec.ErrNotFound) {
 		if repositoryAbove(worktree) {

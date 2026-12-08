@@ -65,16 +65,16 @@ func TestRepositoryDiscoveryFailedOnlyForASearchThatFoundNoRepository(t *testing
 }
 
 func TestOutsideAnyRepositoryRefusesAFolderUnderAGitEntryGitDoesNotSee(t *testing.T) {
-	repo := t.TempDir()
-	hidden := filepath.Join(repo, "a", "b")
+	root := t.TempDir()
+	hidden := filepath.Join(root, "a", "b")
+	entry := filepath.Join(root, "a", ".git")
 	if err := os.MkdirAll(hidden, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", repo).CombinedOutput(); err != nil {
-		t.Fatalf("git init: %v\n%s", err, out)
+	if err := os.Mkdir(entry, 0o750); err != nil {
+		t.Fatal(err)
 	}
-	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Join(repo, "a"))
-	if outside, err := OutsideAnyRepository(t.Context(), hidden); !errors.Is(err, ErrHiddenRepository) || !strings.Contains(fmt.Sprint(err), filepath.Join(repo, ".git")) || outside {
-		t.Fatalf("OutsideAnyRepository(repo/a/b) = %v, %v, want an error naming %s", outside, err, filepath.Join(repo, ".git"))
+	if outside, err := OutsideAnyRepository(t.Context(), hidden); !errors.Is(err, ErrHiddenRepository) || !strings.Contains(fmt.Sprint(err), entry) || outside {
+		t.Fatalf("OutsideAnyRepository(a/b) = %v, %v, want an error naming %s", outside, err, entry)
 	}
 }

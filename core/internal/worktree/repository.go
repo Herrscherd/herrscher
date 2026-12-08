@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 // ErrHiddenRepository is the cause when git finds no repository for a folder that a .git entry on its path says belongs to one.
@@ -38,8 +39,8 @@ const (
 
 // OutsideAnyRepository reports whether dir belongs to no git repository. Any other failure of git is returned as an error, never as outside.
 func OutsideAnyRepository(ctx context.Context, dir string) (bool, error) {
-	cmd := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--git-dir")
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	cmd := gitenv.Command(ctx, "-C", dir, "rev-parse", "--git-dir")
+	cmd.Env = append(cmd.Env, "LC_ALL=C")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	err := cmd.Run()

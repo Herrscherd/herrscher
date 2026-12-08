@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
@@ -38,7 +39,7 @@ func NewWorktreer(messages *clitext.Messages, instanceID string) *Worktreer {
 }
 
 func (w *Worktreer) isGitRepo(ctx context.Context, repo string) bool {
-	return exec.CommandContext(ctx, "git", "-C", repo, "rev-parse", "--git-dir").Run() == nil
+	return gitenv.Command(ctx, "-C", repo, "rev-parse", "--git-dir").Run() == nil
 }
 
 // Path returns the on-disk worktree directory for a logical session name inside
@@ -107,7 +108,7 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 			applied = w.headBase(ctx, repo)
 		}
 	}
-	out, err := exec.CommandContext(ctx, "git", args...).CombinedOutput()
+	out, err := gitenv.Command(ctx, args...).CombinedOutput()
 	if err != nil {
 		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
 	}
@@ -115,10 +116,10 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 }
 
 func (w *Worktreer) headBase(ctx context.Context, repo string) string {
-	if out, err := exec.CommandContext(ctx, "git", "-C", repo, "symbolic-ref", "--quiet", "--short", "HEAD").Output(); err == nil {
+	if out, err := gitenv.Command(ctx, "-C", repo, "symbolic-ref", "--quiet", "--short", "HEAD").Output(); err == nil {
 		return strings.TrimSpace(string(out))
 	}
-	out, err := exec.CommandContext(ctx, "git", "-C", repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").Output()
+	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").Output()
 	if err != nil {
 		return ""
 	}
@@ -161,7 +162,7 @@ func (w *Worktreer) reusable(ctx context.Context, repo, path, branch string) (bo
 	}
 
 	if missing {
-		out, pruneErr := exec.CommandContext(ctx, "git", "-C", repo, subWorktree, "prune").CombinedOutput()
+		out, pruneErr := gitenv.Command(ctx, "-C", repo, subWorktree, "prune").CombinedOutput()
 		if pruneErr != nil {
 			return false, NewFailure(w.messages, clitext.WorktreePruneFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: pruneErr}, pruneErr)
 		}
@@ -183,7 +184,7 @@ func (w *Worktreer) reusable(ctx context.Context, repo, path, branch string) (bo
 
 // BranchAt reads the branch checked out in the worktree at path.
 func (w *Worktreer) BranchAt(ctx context.Context, path string) (string, error) {
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "symbolic-ref", "--short", "HEAD").Output()
+	out, err := gitenv.Command(ctx, "-C", path, "symbolic-ref", "--short", "HEAD").Output()
 	if err != nil {
 		return "", NewFailure(w.messages, clitext.WorktreeBranchUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
 	}
@@ -194,8 +195,8 @@ func (w *Worktreer) BranchAt(ctx context.Context, path string) (string, error) {
 // error means the state can't be verified (missing dir, not a git repo), the
 // caller must treat that as "not safe", never as clean.
 func (w *Worktreer) IsCleanAt(ctx context.Context, path string) (bool, error) {
-	cmd := exec.CommandContext(ctx, "git", "-C", path, "status", "--porcelain")
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	cmd := gitenv.Command(ctx, "-C", path, "status", "--porcelain")
+	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0")
 	out, err := cmd.Output()
 	if err != nil {
 		return false, NewFailure(w.messages, clitext.WorktreeCleanUnverified, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
@@ -210,7 +211,7 @@ func (w *Worktreer) IsCleanAt(ctx context.Context, path string) (bool, error) {
 // isn't a git repo at all, exit 128) is reported as an error so callers never
 // mistake "couldn't verify" for "free".
 func (w *Worktreer) BranchExistsAt(ctx context.Context, path, branch string) (bool, error) {
-	err := exec.CommandContext(ctx, "git", "-C", path, "show-ref", "--verify", "--quiet", "refs/heads/"+branch).Run()
+	err := gitenv.Command(ctx, "-C", path, "show-ref", "--verify", "--quiet", "refs/heads/"+branch).Run()
 	if err == nil {
 		return true, nil
 	}
@@ -245,7 +246,7 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 	if err != nil {
 		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeHeadUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(leadPath), clitext.ParamErr: err}, err)
 	}
-	out, mergeErr := exec.CommandContext(ctx, "git", "-C", leadPath, "merge", "--no-edit", branch).CombinedOutput()
+	out, mergeErr := gitenv.Command(ctx, "-C", leadPath, "merge", "--no-edit", branch).CombinedOutput()
 	if mergeErr == nil {
 		post, err := w.headAt(ctx, leadPath)
 		if err != nil {
@@ -257,7 +258,7 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 		return MergeApplied, nil, nil
 	}
 	conflicts := w.conflictFiles(ctx, leadPath)
-	logFailure("merge --abort", exec.CommandContext(ctx, "git", "-C", leadPath, "merge", "--abort").Run())
+	logFailure("merge --abort", gitenv.Command(ctx, "-C", leadPath, "merge", "--abort").Run())
 	if len(conflicts) > 0 {
 		return MergeConflict, conflicts, nil
 	}
@@ -265,7 +266,7 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 }
 
 func (w *Worktreer) headAt(ctx context.Context, path string) (string, error) {
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "HEAD").Output()
+	out, err := gitenv.Command(ctx, "-C", path, "rev-parse", "HEAD").Output()
 	if err != nil {
 		return "", err
 	}
@@ -273,7 +274,7 @@ func (w *Worktreer) headAt(ctx context.Context, path string) (string, error) {
 }
 
 func (w *Worktreer) conflictFiles(ctx context.Context, path string) []string {
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "diff", "--name-only", "--diff-filter=U").Output()
+	out, err := gitenv.Command(ctx, "-C", path, "diff", "--name-only", "--diff-filter=U").Output()
 	if err != nil {
 		return nil
 	}
@@ -301,7 +302,7 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 	if force {
 		args = append(args, "--force")
 	}
-	out, err := exec.CommandContext(ctx, "git", args...).CombinedOutput()
+	out, err := gitenv.Command(ctx, args...).CombinedOutput()
 	if err != nil {
 		removeErr := NewFailure(w.messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
 		if force {

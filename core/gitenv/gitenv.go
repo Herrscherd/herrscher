@@ -2,7 +2,9 @@
 package gitenv
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 )
@@ -10,6 +12,13 @@ import (
 // Environ returns the process environment without any GIT_ variable, whatever its case.
 func Environ() []string {
 	return slices.DeleteFunc(os.Environ(), isGitVariable)
+}
+
+// Command returns git run with args, bound to ctx, under Environ.
+func Command(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = Environ()
+	return cmd
 }
 
 func isGitVariable(entry string) bool {

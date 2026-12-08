@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (

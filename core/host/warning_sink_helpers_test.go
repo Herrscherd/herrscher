@@ -56,9 +56,6 @@ func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	if out == nil {
 		out = io.Discard
 	}
-	if h.warnBudget == 0 {
-		h.warnBudget = warningWriteBudget
-	}
 	h.sink = newWarningSink(h.messages, out, englishLostLine(h.messages), logger, withWriteBudget(h.warnBudget))
 	h.warnings = h.sink
 	t.Cleanup(func() { closeHubSink(t, h) })

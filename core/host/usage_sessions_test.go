@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -142,7 +141,7 @@ func TestSpendLeavesTheLedgerItIsGivenUntouched(t *testing.T) {
 
 func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }, Log: discardUsageLog()}
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +184,7 @@ func ledgerWithAnUnreadableDayOfTheWeek(t *testing.T) usage.Ledger {
 	t.Helper()
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
-	ledger := usage.Ledger{Dir: dir, Now: func() time.Time { return now }, Log: discardUsageLog()}
+	ledger := usage.Ledger{Dir: dir, Now: func() time.Time { return now }, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
 		t.Fatal(err)
 	}
@@ -218,8 +217,4 @@ func TestLedgerViewsKeepAnUnreadableOlderDayOutOfAShorterRange(t *testing.T) {
 	if week := source.ledgerViews(usage.Range7d); week.rangedErr == nil || week.weekErr == nil {
 		t.Errorf("ledgerViews(7d) = %+v, want the unreadable day reported for both views", week)
 	}
-}
-
-func discardUsageLog() *slog.Logger {
-	return slog.New(slog.DiscardHandler)
 }

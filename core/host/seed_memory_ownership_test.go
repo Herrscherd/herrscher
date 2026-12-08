@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -274,7 +273,7 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 		cliMessages: clitext.NewMessages(),
 		warnings:    &warnings,
 	}
-	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), messages, &warnings, slog.New(slog.DiscardHandler))
+	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), messages, &warnings, discardLogger())
 	runtime.recordUsage = ledger.oneShotRecorder(runtime)
 	driver := &sessionDriver{messages: messages, cliMessages: runtime.cliMessages, persists: runtime.persists}
 	gate := attachOneShotTaps(driver, state.Session{Name: "solo"}, runtime)

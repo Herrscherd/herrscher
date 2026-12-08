@@ -213,7 +213,7 @@ func TestARenameThatFailsToPersistDoesNotRelaunchAnUnrecordedSession(t *testing.
 	}
 }
 
-func TestAStaleFolderSnapshotDoesNotClearABudgetPauseOnResume(t *testing.T) {
+func TestAStaleFolderSnapshotDoesNotClearABudgetPauseAtAdmission(t *testing.T) {
 	h, _, st, _ := archivedSessionWithFolder(t)
 	if err := st.SetPausedReason("keep", "cost"); err != nil {
 		t.Fatal(err)

@@ -441,6 +441,12 @@ func TestEditSweepsStagingResiduesAndKeepsRotationBackups(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, name := range []string{fileName + backupSuffix, keyFileName + backupSuffix} {
+		path := filepath.Join(dir, name)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
 	const live = ".vault.json.4006"
 	if err := os.WriteFile(filepath.Join(dir, live), []byte("writer in progress"), fileMode); err != nil {
 		t.Fatal(err)

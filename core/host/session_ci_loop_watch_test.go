@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 )
 
 func TestSaveAndCatchUpDoNotWaitForTheForge(t *testing.T) {
@@ -18,7 +19,7 @@ func TestSaveAndCatchUpDoNotWaitForTheForge(t *testing.T) {
 		h.failingWithJob()
 		h.forge.block = make(chan struct{})
 		var unblock sync.Once
-		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, coveringGate(t, prFixtureRepository), nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify)
+		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, coveringGate(t, prFixtureRepository), nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify, newPRSightings(prwatch.SystemClock()))
 		group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 		ctx := t.Context()
 		defer w.watches.Wait()
@@ -54,7 +55,7 @@ func TestOneObservationRunsPerPullRequest(t *testing.T) {
 		h.failingWithJob()
 		h.forge.block = make(chan struct{})
 		var unblock sync.Once
-		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, coveringGate(t, prFixtureRepository), nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify)
+		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, coveringGate(t, prFixtureRepository), nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify, newPRSightings(prwatch.SystemClock()))
 		group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 		ctx := t.Context()
 		defer w.watches.Wait()

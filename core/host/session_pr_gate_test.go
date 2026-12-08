@@ -213,7 +213,7 @@ func (f *fakePRForge) CommentOnIssue(context.Context, contracts.IssueRef, string
 func newPRRegistryWithGate(t *testing.T, st *state.State, gate repositoryGate, opener sessionOpener) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, opener, nil, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, opener, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg

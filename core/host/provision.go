@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -50,6 +51,18 @@ func sshRunner(messages *hostMessages, lang languageSource, warn io.Writer, layo
 	}
 	transport.KnownHosts = host.KnownHosts
 	return transport, nil
+}
+
+func together(tasks ...func()) {
+	var wg sync.WaitGroup
+	for _, task := range tasks {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			task()
+		}()
+	}
+	wg.Wait()
 }
 
 func capture(ctx context.Context, run hostRunner, argv ...string) (string, error) {
@@ -193,31 +206,60 @@ func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion
 		return rep
 	}
 	rep.Reachable = true
-	switch host.Bin {
-	case "":
-		rep.Notes = append(rep.Notes, "no herrscher provisioned: run `host provision "+host.Name+"`")
-	default:
-		if _, err := capture(ctx, run, host.Bin, "--help"); err != nil {
-			rep.Notes = append(rep.Notes, "the provisioned herrscher does not answer --help: "+err.Error())
-			break
-		}
-		rep.Herrscher = host.Version
-		if wantVersion != "" && host.Version != wantVersion {
-			rep.Drift = true
-			rep.Notes = append(rep.Notes, "provisioned "+host.Version+" but the source is at "+wantVersion+": run `host provision "+host.Name+"`")
-		}
-	}
-	if host.Workspace == "" {
-		rep.Notes = append(rep.Notes, "no workspace configured")
-	} else if _, err := capture(ctx, run, "test", "-d", host.Workspace); err == nil {
-		rep.Workspace = true
-	} else {
-		rep.Notes = append(rep.Notes, "workspace "+host.Workspace+" is not a directory over there")
-	}
-	if _, err := capture(ctx, run, "git", "--version"); err == nil {
-		rep.Git = true
-	} else {
-		rep.Notes = append(rep.Notes, "git is not on the remote PATH")
-	}
+	var binary binaryCheck
+	var workspace, git checkStep
+	together(
+		func() { binary = checkBinary(ctx, run, host, wantVersion) },
+		func() { workspace = checkWorkspace(ctx, run, host) },
+		func() { git = checkGit(ctx, run) },
+	)
+	rep.Herrscher, rep.Drift = binary.version, binary.drift
+	rep.Workspace, rep.Git = workspace.ok, git.ok
+	rep.Notes = append(rep.Notes, binary.notes...)
+	rep.Notes = append(rep.Notes, workspace.notes...)
+	rep.Notes = append(rep.Notes, git.notes...)
 	return rep
+}
+
+type binaryCheck struct {
+	version string
+	drift   bool
+	notes   []string
+}
+
+type checkStep struct {
+	ok    bool
+	notes []string
+}
+
+func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersion string) binaryCheck {
+	if host.Bin == "" {
+		return binaryCheck{notes: []string{"no herrscher provisioned: run `host provision " + host.Name + "`"}}
+	}
+	if _, err := capture(ctx, run, host.Bin, "--help"); err != nil {
+		return binaryCheck{notes: []string{"the provisioned herrscher does not answer --help: " + err.Error()}}
+	}
+	check := binaryCheck{version: host.Version}
+	if wantVersion != "" && host.Version != wantVersion {
+		check.drift = true
+		check.notes = []string{"provisioned " + host.Version + " but the source is at " + wantVersion + ": run `host provision " + host.Name + "`"}
+	}
+	return check
+}
+
+func checkWorkspace(ctx context.Context, run hostRunner, host state.Host) checkStep {
+	if host.Workspace == "" {
+		return checkStep{notes: []string{"no workspace configured"}}
+	}
+	if _, err := capture(ctx, run, "test", "-d", host.Workspace); err != nil {
+		return checkStep{notes: []string{"workspace " + host.Workspace + " is not a directory over there"}}
+	}
+	return checkStep{ok: true}
+}
+
+func checkGit(ctx context.Context, run hostRunner) checkStep {
+	if _, err := capture(ctx, run, "git", "--version"); err != nil {
+		return checkStep{notes: []string{"git is not on the remote PATH"}}
+	}
+	return checkStep{ok: true}
 }

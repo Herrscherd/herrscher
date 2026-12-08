@@ -72,6 +72,99 @@ When `keep` creates the event but cannot remove the proposal, the next `keep`
 finds the identical event in the calendar, counts it as kept and removes the
 proposal, so running `keep` again is safe.
 
+## Notices
+
+A connector may declare a `Notify` hook with a period and an `Acknowledge` hook.
+The host calls `Notify` every period. Each notice it returns carries an
+identifier and is written to the operator, in the operator's language, through
+the first session that reaches the operator. The text comes from the plugin's
+own catalogue, so the host never knows what a notice says.
+
+A notice without identifier is refused: the host cannot acknowledge it, so it
+would be returned forever. The host reports the refusal as a warning and posts
+nothing for it.
+
+Once the host has posted a notice, it keeps its identifier in memory and calls
+`Acknowledge` with the identifiers it has posted. While the acknowledgement
+fails, the host retries it at each period and does not post those notices
+again. A notice that cannot be posted, because no session reaches the operator
+or the post does not land, is not kept: the connector returns it at each period
+until it is posted. The state lives in the connector, not in the host: a
+reminder that came due while the daemon was down is announced once the operator
+can be reached.
+
+A post that returns an error is not a post, even with an identifier: the notice
+is not acknowledged, and the host withdraws at once the message that the post
+left, so the notice is returned again at the next period. If that withdrawal
+fails, the host keeps it pending: before any new post of that notice it retries
+the withdrawal, and the notice is posted again only once the withdrawal has
+succeeded. Until then the notice is not posted and the failure is logged, so at
+most one message stays visible per notice.
+
+At each period the host retries every pending withdrawal, whether or not the
+connector still returns the notice. A confirmed withdrawal erases the pending
+entry, from memory and from the ledger. So a notice that disappears after a
+refused withdrawal still gets its message withdrawn, at the next period in
+which the withdrawal is accepted. The retry runs in its own goroutine, started
+with the notify loop, and does not hold the table lock while it calls the
+gateway: a slow withdrawal does not delay another notice of the same family.
+
+A reminder that landed never enters the withdrawal ledger that the host uses
+for the messages of a turn or a sign in: it stays in the operator's chat on
+abandon and at the next start. A message whose withdrawal failed is the only
+kind of reminder message the ledger records, and only while it stays visible.
+The ledger keeps the gateway kind, the conversation and the message identifier,
+not the gateway itself: at each attempt the host resolves the gateway of that
+kind in the live gateway hub, so a gateway that was absent at the start is
+reached once it is back. At the next start the host tries to withdraw the
+message again, and the reminder is not posted again until the withdrawal is
+confirmed. If the gateway accepts, the message is removed and its ledger entry
+is erased, then the reminder is posted once. A gateway that reports the message
+already absent, with the `ErrMessageAbsent` sentinel of the contracts, counts as
+an accepted withdrawal: the entry is erased at once and the reminder is posted
+once. The gateways map their native not-found answer to that sentinel: Discord
+answers `Unknown Message` (code 10008), Telegram answers `message to delete not
+found`.
+
+A turn or sign in message whose withdrawal is refused at five consecutive starts
+leaves the ledger: the operator is warned once, in the operator's language, that
+the old message could not be withdrawn and stays visible. The message is no longer
+tracked, so later starts do not retry it.
+
+A reminder has no abandonment ceiling: while its withdrawal is refused, the
+message stays visible and the reminder is never posted beside it. After three
+consecutive refusals the host warns the operator once, in the operator's
+language, that the message of the reminder of that family and instance could
+not be withdrawn and stays visible. The count is kept in memory: a restart
+resets it, so the warning may come again after a restart while the refusal
+lasts. A gateway that never comes back keeps the withdrawal pending, with that
+warning, until it returns or the operator removes the message by hand.
+
+Removing an instance retries its pending withdrawals once and drops their
+identifiers from memory, and the operator is warned about those that reached
+the threshold. A withdrawal refused at that point is still recorded in the
+ledger as above, and is retried at the next start.
+
+A restart of the daemon forgets the identifiers kept in memory, except those of
+the refused withdrawals recorded in the ledger. The one case that otherwise
+repeats a notice is a post that landed while its acknowledgement was lost: the
+connector returns it again after the restart and it is posted once more.
+
+The calendar uses this for reminders: `calendar remind` keeps a reminder in the
+family directory, `calendar reminders` lists the pending ones with the fired
+ones, and `calendar unremind <id>` removes one. A reminder becomes fired only
+when the host acknowledges its notice, so a reminder that is due is announced
+exactly once, then stays listed as fired until you remove it. Reminders appear
+in `calendar events` beside the scheduled runs and the events of the calendar,
+with the origin `reminder`.
+
+Two choices are deliberate. The notice goes to the first session that reaches
+the operator, in the order the host lists them, and not to every session, so
+the operator receives one copy. A reminder takes one minute in `calendar free`,
+as a scheduled occupation does: the free slots stop before its moment and
+resume one minute after it, so a reminder and the slot it marks are never
+offered together.
+
 ## Operations that are never an agent's
 
 An operation of the `admin` effect (`calendar invite` in the plugin) is never a

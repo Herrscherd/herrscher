@@ -133,6 +133,7 @@ type connectorVerbs struct {
 	pending   *proposalLedger
 	decisions *sync.Mutex
 	claimed   map[string]struct{}
+	retained  retainedWithdrawals
 }
 
 func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
@@ -680,6 +681,9 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 			return contracts.Result{}, localizedHostError{text: text, cause: err}
 		}
 		return contracts.Result{}, err
+	}
+	for _, key := range v.retained.dropInstance(ctx, instance) {
+		v.warnStuck(v.notices, sessionNames(v.store), key)
 	}
 	var key clitext.Key = clitext.HostConnectorRemoved
 	if outcome == connectors.RevocationNotConfirmed {

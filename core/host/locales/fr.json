@@ -1191,6 +1191,11 @@
     "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
   },
   {
+    "id": "selftools.connector_notice",
+    "description": "Notice : un connecteur signale quelque chose à l'opérateur ; {{.Text}} est le texte qu'il a rédigé dans la langue de l'opérateur",
+    "other": "{{.Text}}"
+  },
+  {
     "id": "selftools.connector_sign_in",
     "description": "Notice: the link the operator opens to sign in to an instance a session asked for",
     "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et tu l'as permis. {{.Note}} Puis connecte-toi. La session ne voit ni ce lien ni le jeton : {{.Link}}"
@@ -1211,9 +1216,19 @@
     "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après un redémarrage : vérifie sa conversation à la main si la connexion échoue."
   },
   {
+    "id": "selftools.connector_withdraw_stuck",
+    "description": "Notice : le retrait d'un message de rappel a été refusé plusieurs fois de suite",
+    "other": "herrscher : le message d'un rappel de la famille {{.Family}} (instance {{.Instance}}) n'a pas pu être retiré après plusieurs tentatives. Il reste visible dans votre conversation : le rappel ne sera pas reposté tant que son retrait n'aura pas réussi, et le retrait est réessayé à chaque période."
+  },
+  {
     "id": "selftools.ledger_unreadable",
     "description": "Notice : le registre des messages pour l'opérateur d'un connecteur est illisible",
     "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifie ses conversations, puis supprime seulement l'entrée sans jeton."
+  },
+  {
+    "id": "selftools.ledger_post_undrawn",
+    "description": "Notice : un message pour l'opérateur d'un connecteur n'a pas pu être retiré après des refus répétés et n'est plus suivi",
+    "other": "herrscher : un message destiné à l'opérateur du connecteur {{.Family}} n'a pas pu être retiré après des refus répétés. L'ancien message reste visible dans votre conversation et le registre ne le suit plus. Vérifiez cette conversation à la main."
   },
   {
     "id": "selftools.connector_add_requested",

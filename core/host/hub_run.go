@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -89,6 +90,13 @@ func localizeCompactorSettings(messages *hostMessages, cliMessages *clitext.Mess
 	notice := cli.Localize(cliMessages, settings, lang).Error()
 	text := messages.text(lang, "compaction.stack_named", map[string]any{nameParam: settings.stage, detailParam: notice})
 	return localizedHostError{text: text, cause: settings}
+}
+
+func (options Options) gatewayResolver(gws []Deps) func() []Deps {
+	if options.LiveGateways != nil {
+		return options.LiveGateways
+	}
+	return func() []Deps { return gws }
 }
 
 func (options Options) withDefaultGateways(gws []Deps) Options {
@@ -291,16 +299,21 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
+	runningHub.pluginWrites = settings.pluginWrites.policy
+	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
+	deps.connectors.withdrawLeft(withdrawCtx, options.gatewayResolver(gws), unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	cancelWithdraw()
+	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)
-		deps.connectors.runSyncs(ctx, log)
+		var running sync.WaitGroup
+		running.Go(func() { deps.connectors.runSyncs(ctx, log) })
+		running.Go(func() {
+			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) })
+		})
+		running.Wait()
 	}()
-	runningHub.pluginWrites = settings.pluginWrites.policy
-	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
-	cancelWithdraw()
-	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
@@ -363,6 +376,13 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
 	return func(family string) {
 		notices.hold(noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
+		notices.deliverHeldTo(sessions())
+	}
+}
+
+func undrawnLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
+	return func(family string) {
+		notices.hold(noticeLedgerPostUndrawn, map[string]any{noticeParamFamily: family})
 		notices.deliverHeldTo(sessions())
 	}
 }

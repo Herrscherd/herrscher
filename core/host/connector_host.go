@@ -166,13 +166,22 @@ func (c *connectorHost) stuckSyncs() []error {
 	return stuck
 }
 
-func (c *connectorHost) withdrawLeft(ctx context.Context, gateways []Deps, unreadable func(family string)) {
+func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps, unreadable, undrawn func(family string)) {
 	if c == nil {
 		return
 	}
 	for _, verbs := range c.families {
-		if err := verbs.ledger.withdrawLeft(ctx, gateways); err != nil && unreadable != nil {
-			unreadable(verbs.family)
+		family := verbs.family
+		restored, err := verbs.ledger.withdrawLeft(ctx, gateways(), func() {
+			if undrawn != nil {
+				undrawn(family)
+			}
+		})
+		if err != nil && unreadable != nil {
+			unreadable(family)
+		}
+		for idx := range restored {
+			verbs.retained.keep(noticeKey{instance: restored[idx].Instance, id: restored[idx].NoticeID}, verbs.ledger.withdrawRecord(gateways, restored[idx]))
 		}
 	}
 }

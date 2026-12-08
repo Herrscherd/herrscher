@@ -94,8 +94,10 @@ reminder that came due while the daemon was down is announced once the operator
 can be reached.
 
 A post that returns an error is not a post, even with an identifier: the notice
-is returned again at the next period. Removing an instance drops the identifiers
-kept for it.
+is not acknowledged and is returned again at the next period, so it may be
+posted twice. The identifier returned with the error stays in the withdrawal
+ledger, so the host still withdraws that message on abandon or at the next
+start. Removing an instance drops the identifiers kept for it.
 
 A restart of the daemon forgets the identifiers kept in memory. The one case
 that repeats a notice is then a post that landed while its acknowledgement was

@@ -183,7 +183,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		slog.Warn("the link for the operator was not posted: its ledger refused the reservation", "err", err)
 		return func(context.Context) bool { return true }, false, nil
 	}
-	posts := driver.postForOperator(ctx, text, targets)
+	posts, landed := driver.postForOperator(ctx, text, targets)
 	var unrecorded error
 	if err := ledger.settle(reserved, posts); err != nil && len(posts) > 0 {
 		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
@@ -198,7 +198,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		}
 		return len(withdrawn) == len(posts)
 	}
-	return withdraw, len(posts) > 0, unrecorded
+	return withdraw, landed, unrecorded
 }
 
 func pendingRecordsOf(targets []operatorTarget) []operatorPostRecord {

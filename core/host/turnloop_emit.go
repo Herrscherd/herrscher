@@ -117,19 +117,21 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, text string, targets []operatorTarget) []operatorPost {
+func (d *sessionDriver) postForOperator(ctx context.Context, text string, targets []operatorTarget) ([]operatorPost, bool) {
 	var posts []operatorPost
+	landed := false
 	for _, target := range targets {
 		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
 		if err != nil {
 			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", target.conv.Gateway, "err", err)
+		}
+		if posted == "" {
 			continue
 		}
-		if posted != "" {
-			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
-		}
+		posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
+		landed = landed || err == nil
 	}
-	return posts
+	return posts, landed
 }
 
 func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) []operatorPost {

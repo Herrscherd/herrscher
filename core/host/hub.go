@@ -87,7 +87,7 @@ type hub struct {
 	stopBridge       func(name string) error
 	stopping         func(name string) <-chan struct{}
 	refused          map[string]string
-	closeUnsaved     map[string]string
+	closes           closeMarks
 	relaunching      map[string]struct{}
 	relaunchStop     chan struct{}
 	relaunches       inflight
@@ -127,6 +127,10 @@ func withTranscripts(folds *transcripts.Cache) hubOption {
 func (h *hub) bindSessionState() {
 	h.persists = h.sessions.persists
 	h.checkpoints = &h.sessions.checkpoints
+	if h.st != nil {
+		h.st.OnSessionArchived(h.closes.forget)
+		h.st.OnSessionRenamed(func(oldName, _ string) { h.closes.forget(oldName) })
+	}
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
@@ -207,7 +211,7 @@ func (h *hub) announceSelfRun(admitted admission, runErr error) {
 }
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
-	ctx = withRestarter(ctx, h)
+	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
 
 	if isSessionSeedCommand(args) || isSessionHandoffCommand(args) {
 		return h.reg.Dispatch(withOneShotSeedRuntime(ctx, h.daemonSeedRuntime()), args)
@@ -330,14 +334,13 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 }
 
 func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Result, error) {
+	ctx = manager.WithCloseGuard(ctx, h)
 	args := map[string]string{paramName: name}
 	if force {
 		args["force"] = valueTrue
 	}
 	return h.reconciling(ctx, func() (contracts.Result, error) {
-		out, err := h.reg.Run(ctx, []string{nsSession, "close"}, contracts.Input{Args: args})
-		h.noteClose(name, err)
-		return out, err
+		return h.reg.Run(ctx, []string{nsSession, "close"}, contracts.Input{Args: args})
 	})
 }
 
@@ -434,6 +437,9 @@ func (h *hub) Resume(name string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
+	}
+	if err := h.refuseUnrecordedClose(sess); err != nil {
+		return err
 	}
 	waiting, stopWaiting := h.untilStopped()
 	defer stopWaiting()

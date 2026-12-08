@@ -21,9 +21,9 @@ import (
 func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closeCmd := contracts.New(nsSession, "close").Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	closeCmd := contracts.New(nsSession, "close").Help(clitext.CmdHelpSessionClose).Param(paramName, clitext.CmdParamSessionCloseName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
-		return contracts.Result{}, closeFn(name)
+		return contracts.Result{}, manager.GuardClose(ctx, name, func() error { return closeFn(name) })
 	})
 	if err := reg.Add(closeCmd); err != nil {
 		t.Fatal(err)

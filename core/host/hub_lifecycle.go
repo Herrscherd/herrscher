@@ -223,27 +223,20 @@ func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, er
 	return batch, err
 }
 
-func (h *hub) noteClose(name string, err error) {
+func (h *hub) BeginClose(name string) func(error) {
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
-	if !errors.Is(err, manager.ErrSessionCloseUnsaved) {
-		delete(h.closeUnsaved, name)
-		return
+	h.closes.begin(name, h.incarnationOf(name))
+	return func(err error) {
+		h.lifecycle.Lock()
+		defer h.lifecycle.Unlock()
+		h.closes.finish(name, errors.Is(err, manager.ErrSessionCloseUnsaved))
 	}
-	if h.closeUnsaved == nil {
-		h.closeUnsaved = make(map[string]string)
-	}
-	h.closeUnsaved[name] = h.incarnationOf(name)
-}
-
-func (h *hub) closeUnsavedLocked(sess state.Session) bool {
-	incarnation, ok := h.closeUnsaved[sess.Name]
-	return ok && incarnation == sess.Incarnation
 }
 
 func (h *hub) reviveLocked(ctx context.Context, name string, window teardownWindow) ([]retirement, error) {
 	sess, ok := h.st.FindSession(name)
-	if !ok || sess.Archived || h.closeUnsavedLocked(sess) {
+	if _, closing := h.closes.of(sess); !ok || sess.Archived || closing {
 		return nil, nil
 	}
 	retired, err := h.goLiveBridgedLocked(ctx, sess, window)

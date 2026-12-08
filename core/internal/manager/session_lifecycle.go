@@ -19,6 +19,16 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
 	}
+	var out contracts.Result
+	err := GuardClose(ctx, name, func() error {
+		var closeErr error
+		out, closeErr = h.closeNamed(ctx, name, input.Bool("force"))
+		return closeErr
+	})
+	return out, err
+}
+
+func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (contracts.Result, error) {
 	sess, exists := h.st.FindSession(name)
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
@@ -34,7 +44,7 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 		return contracts.Result{}, err
 	}
 	repo := RepoFor(repoRoot, sess.RepoName())
-	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, input.Bool("force")); err != nil {
+	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, force); err != nil {
 		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
 		return contracts.Result{}, err
 	}

@@ -175,6 +175,7 @@ type State struct {
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
+	sessionArchived []func(name string)                                    `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
 	Source          string                                                 `json:"source,omitempty"`
@@ -551,6 +552,15 @@ func (s *State) OnSessionRemoved(observe func(name string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sessionGone = append(s.sessionGone, observe)
+}
+
+// OnSessionArchived registers observe to run with the name of each session
+// SetArchived archives. It runs under the state lock and must not call back
+// into the State.
+func (s *State) OnSessionArchived(observe func(name string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionArchived = append(s.sessionArchived, observe)
 }
 
 // OnSessionRenamed registers observe to run with the old and the new name of

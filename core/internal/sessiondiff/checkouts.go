@@ -11,6 +11,11 @@ func Toplevel(ctx context.Context, dir string) (string, error) {
 	return gitOutput(ctx, dir, "rev-parse", "--show-toplevel")
 }
 
+// CommonDir returns the absolute git directory shared by every worktree of the repository at dir.
+func CommonDir(ctx context.Context, dir string) (string, error) {
+	return gitOutput(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+}
+
 // CheckedOutBranches returns, sorted and without repetition, the branches checked out in any worktree of the repository at dir.
 func CheckedOutBranches(ctx context.Context, dir string) ([]string, error) {
 	out, err := gitRaw(ctx, dir, nil, "worktree", "list", "--porcelain")

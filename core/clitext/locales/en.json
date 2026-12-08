@@ -6479,6 +6479,11 @@
     "other": "repository {{.Name}} is not a git repository of the workspace"
   },
   {
+    "id": "cli.worktree.branches.outside",
+    "description": "Error: the project, the repository or its git directory resolves outside the workspace (symlink, gitdir file, or worktree of the workspace reached from outside)",
+    "other": "{{.Name}} resolves outside the workspace"
+  },
+  {
     "id": "cli.help.param.worktree.branches.repo",
     "description": "Help of the --repo param of the command worktree branches",
     "other": "workspace repository name, by default the repository of the project"

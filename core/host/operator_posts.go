@@ -24,12 +24,23 @@ const (
 
 var errLedgerEntryWithoutToken = errors.New("the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
 
+type abandonedWait struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+type abandonKey struct {
+	gateway      string
+	conversation string
+	wait         string
+}
+
 type operatorPostRecord struct {
-	Gateway      string `json:"gateway"`
-	Conversation string `json:"conversation"`
-	Message      string `json:"message"`
-	Token        string `json:"token"`
-	Abandon      string `json:"abandon,omitempty"`
+	Gateway      string        `json:"gateway"`
+	Conversation string        `json:"conversation"`
+	Message      string        `json:"message"`
+	Token        string        `json:"token"`
+	Abandon      abandonedWait `json:"abandon,omitzero"`
 }
 
 func newRecordToken() string {
@@ -185,13 +196,14 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		return err
 	}
 	var settled []string
+	abandoned := make(map[abandonKey]bool)
 	for _, record := range records {
 		if record.Message == "" {
 			slog.Warn("a post for the operator left by the previous run has no recorded message: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation)
 			settled = append(settled, record.Token)
 			continue
 		}
-		if leftSettled(ctx, gateways, record) {
+		if leftSettled(ctx, gateways, record, abandoned) {
 			settled = append(settled, record.Token)
 		}
 	}
@@ -201,12 +213,20 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 	return nil
 }
 
-func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {
+func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) bool {
 	withdrawn := withdrawLeftPost(ctx, gateways, record)
-	if record.Abandon == "" {
+	if record.Abandon.Text == "" {
 		return withdrawn
 	}
-	return abandonLeftPost(ctx, gateways, record)
+	key := abandonKey{gateway: record.Gateway, conversation: record.Conversation, wait: record.Abandon.ID}
+	if abandoned[key] {
+		return true
+	}
+	if !abandonLeftPost(ctx, gateways, record) {
+		return false
+	}
+	abandoned[key] = true
+	return true
 }
 
 func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {
@@ -217,9 +237,9 @@ func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRe
 		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
 		var err error
 		if poster, private := contracts.OperatorPosterOf(gateway.Gateway); private {
-			_, err = poster.PostForOperator(ctx, conv, record.Abandon)
+			_, err = poster.PostForOperator(ctx, conv, record.Abandon.Text)
 		} else {
-			_, err = gateway.Gateway.Post(ctx, conv, record.Abandon)
+			_, err = gateway.Gateway.Post(ctx, conv, record.Abandon.Text)
 		}
 		if err == nil {
 			return true

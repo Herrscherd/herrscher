@@ -118,6 +118,15 @@ func AwaitsSignIn(record state.MCPServer) bool {
 	return record.OAuth != nil && record.Cause == CauseOAuthExpired && record.Status != state.MCPDisabled
 }
 
+// LacksTokens reports whether an OAuth server that is meant to serve turns has no token stored, so that its first turn must wait for the sign in.
+func (k *Keeper) LacksTokens(ctx context.Context, record state.MCPServer) bool {
+	if k == nil || record.OAuth == nil || record.Status == state.MCPDisabled || record.Cause == CauseOAuthUnavailable || k.isHeldUnavailable(record.Name) {
+		return false
+	}
+	_, err := oauthflow.VaultStore{Dir: k.Dir}.Load(ctx, OAuthSlot(record.Name))
+	return errors.Is(err, oauthflow.ErrNoTokens)
+}
+
 // MarkSignInNeeded records on the server of store that its sign in must be done again.
 func MarkSignInNeeded(store *state.State, name string) error {
 	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {

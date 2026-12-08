@@ -199,6 +199,43 @@ func Source(ctx context.Context, store *state.State, keeper *Keeper, scope Scope
 	}
 }
 
+// InventorySource returns every server of store with its state as the MCP source of a report with the given scope.
+func InventorySource(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) agent.MCPSource {
+	return func() ([]agent.MCPServer, error) {
+		return Inventory(ctx, store, keeper, scope), nil
+	}
+}
+
+// Inventory returns every server of the registry sorted by name, each flagged unused when the scope does not keep it. Nothing is marked, held or left out: a server that cannot be resolved is described from its record.
+func Inventory(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) []agent.MCPServer {
+	records := store.SnapshotMCPServers()
+	kept := store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
+	servers := make([]agent.MCPServer, 0, len(records))
+	for idx := range records {
+		server := inventoryOf(ctx, keeper, records[idx])
+		server.Unused = !slices.Contains(kept, server.Name)
+		servers = append(servers, server)
+	}
+	return servers
+}
+
+func inventoryOf(ctx context.Context, keeper *Keeper, record state.MCPServer) agent.MCPServer {
+	if record.OAuth == nil {
+		if server, err := Resolve(ctx, record, keeper); err == nil {
+			return server
+		}
+	}
+	return agent.MCPServer{
+		Name:     record.Name,
+		Type:     record.Transport,
+		URL:      record.URL,
+		Command:  record.Command,
+		Args:     record.Args,
+		Disabled: record.Status == state.MCPDisabled,
+		OAuth:    record.OAuth != nil,
+	}
+}
+
 // Store writes the environment values of server into the vault in dir, one entry per variable.
 func Store(ctx context.Context, dir, server string, env map[string]string) error {
 	if len(env) == 0 {

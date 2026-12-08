@@ -36,8 +36,8 @@ func timesSaid(lines []string, want string) int {
 func TestAKilledDaemonLeavesItsWaitWithdrawnAndAbandoned(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	if err := ledger.save([]operatorPostRecord{
-		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-operator", Abandon: abandonedWaitText},
-		{Gateway: "lobby", Conversation: "hall", Message: "m-2", Token: "t-gateway", Abandon: abandonedWaitText},
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-operator", Abandon: abandonedWait{ID: "wait-1", Text: abandonedWaitText}},
+		{Gateway: "lobby", Conversation: "hall", Message: "m-2", Token: "t-gateway", Abandon: abandonedWait{ID: "wait-1", Text: abandonedWaitText}},
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
@@ -66,13 +66,55 @@ func TestAKilledDaemonLeavesItsWaitWithdrawnAndAbandoned(t *testing.T) {
 	}
 }
 
+func TestAKilledWaitIsAbandonedOncePerConversation(t *testing.T) {
+	ledger := newOperatorPostLedger(t.TempDir())
+	wait := abandonedWait{ID: "wait-1", Text: abandonedWaitText}
+	if err := ledger.save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-operator", Abandon: wait},
+		{Gateway: "chat", Conversation: "room", Message: "m-2", Token: "t-gateway", Abandon: wait},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{}
+
+	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
+
+	if len(operator.withdrawn) != 2 {
+		t.Fatalf("withdrawn = %v, want both posts of the wait withdrawn", operator.withdrawn)
+	}
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitText); got != 1 {
+		t.Fatalf("the conversation received the abandoned wait %d times, want 1: %v", got, operator.received())
+	}
+}
+
+func TestTwoWaitsInOneConversationAreAbandonedOneEach(t *testing.T) {
+	ledger := newOperatorPostLedger(t.TempDir())
+	if err := ledger.save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-first", Abandon: abandonedWait{ID: "wait-1", Text: abandonedWaitText}},
+		{Gateway: "chat", Conversation: "room", Message: "m-2", Token: "t-second", Abandon: abandonedWait{ID: "wait-2", Text: abandonedWaitText}},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{}
+
+	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
+
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitText); got != 2 {
+		t.Fatalf("the conversation received the abandoned waits %d times, want 2, one per wait: %v", got, operator.received())
+	}
+}
+
 func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	gateway := &namedGateway{kind: "lobby"}
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 
-	forget := table.tellGatewaysRecorded(context.Background(), "alpha", "wait", abandonedWaitText, ledger)
+	forget := table.tellGatewaysRecorded(context.Background(), "alpha", "wait", abandonedWait{ID: "wait-2", Text: abandonedWaitText}, ledger)
 	if recorded, err := ledger.load(); err != nil || len(recorded) != 1 {
 		t.Fatalf("recorded = %+v, err %v, want the gateway notice recorded while the wait lasts", recorded, err)
 	}

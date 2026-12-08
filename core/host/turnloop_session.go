@@ -61,6 +61,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	}
 	driver.signIns = sessions.signIns
 	driver.signInStore = sessions.store
+	driver.signInKeeper = sessions.keeper
 	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
 	driver.signInWait = mcpSignInWait
 	sessions.register(name, driver)

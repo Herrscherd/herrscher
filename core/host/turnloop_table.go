@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -29,6 +30,7 @@ type sessionTable struct {
 	outboxRoot  string
 	signIns     *signInWaits
 	ledger      *operatorPostLedger
+	keeper      *mcpregistry.Keeper
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
@@ -174,7 +176,7 @@ func (t *sessionTable) reachesOperator(session string) bool {
 	return driver != nil && driver.postsForOperator()
 }
 
-func (t *sessionTable) postToOperator(ctx context.Context, session, text, abandon string, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
+func (t *sessionTable) postToOperator(ctx context.Context, session, text string, abandon abandonedWait, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
 	driver := t.lookup(session)
 	if driver == nil {
 		return func(context.Context) bool { return true }, false, nil
@@ -203,7 +205,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text, abando
 	return withdraw, len(posts) > 0, unrecorded
 }
 
-func pendingRecordsOf(targets []operatorTarget, abandon string) []operatorPostRecord {
+func pendingRecordsOf(targets []operatorTarget, abandon abandonedWait) []operatorPostRecord {
 	pending := make([]operatorPostRecord, 0, len(targets))
 	for _, target := range targets {
 		pending = append(pending, operatorPostRecord{Gateway: target.conv.Gateway, Conversation: target.conv.ID, Abandon: abandon})
@@ -217,12 +219,12 @@ func (t *sessionTable) tellGateways(ctx context.Context, session, text string) {
 	}
 }
 
-func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session, text, abandon string, ledger *operatorPostLedger) func() {
+func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session, text string, abandon abandonedWait, ledger *operatorPostLedger) func() {
 	driver := t.lookup(session)
 	if driver == nil {
 		return func() {}
 	}
-	if abandon == "" {
+	if abandon.Text == "" {
 		driver.postToGateways(ctx, text)
 		return func() {}
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -99,12 +100,13 @@ type sessionDriver struct {
 	probeWait      time.Duration
 	compactionWait time.Duration
 
-	signIns     *signInWaits
-	signInStore *state.State
-	notice      signInNotice
-	signInWait  time.Duration
-	suspendMu   sync.Mutex
-	suspended   chan struct{}
+	signIns      *signInWaits
+	signInStore  *state.State
+	signInKeeper *mcpregistry.Keeper
+	notice       signInNotice
+	signInWait   time.Duration
+	suspendMu    sync.Mutex
+	suspended    chan struct{}
 
 	attachHosts map[string]bool
 

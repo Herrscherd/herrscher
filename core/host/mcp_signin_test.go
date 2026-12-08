@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,7 +32,7 @@ type recordedSignInNotice struct {
 	announced chan string
 }
 
-func (n *recordedSignInNotice) post(_ context.Context, _, text, _ string) func(context.Context) bool {
+func (n *recordedSignInNotice) post(_ context.Context, _, text string, _ abandonedWait) func(context.Context) bool {
 	n.posted = append(n.posted, text)
 	select {
 	case n.announced <- text:
@@ -43,7 +44,7 @@ func (n *recordedSignInNotice) post(_ context.Context, _, text, _ string) func(c
 	}
 }
 
-func (n *recordedSignInNotice) tell(_ context.Context, _, text, _ string) func() {
+func (n *recordedSignInNotice) tell(_ context.Context, _, text string, _ abandonedWait) func() {
 	n.told = append(n.told, text)
 	return func() {}
 }
@@ -72,6 +73,7 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
 	driver.signIns = newSignInWaits()
 	driver.signInStore = store
+	driver.signInKeeper = testKeeper(t)
 	driver.notice = notice
 	driver.signInWait = wait
 	bus := &[]contracts.Event{}
@@ -227,6 +229,9 @@ func TestSignInResumesTheTurnOnceTheServerIsConnected(t *testing.T) {
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
+	if err := fixture.driver.signInKeeper.SaveTokens(context.Background(), signInTestServer, oauthflow.Tokens{AccessToken: "access", RefreshToken: "refresh", Expiry: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatalf("SaveTokens: %v", err)
+	}
 	if _, err := fixture.store.UpdateMCPServer(signInTestServer, func(server *state.MCPServer) {
 		server.Cause = ""
 		server.Status = state.MCPConnected
@@ -351,6 +356,26 @@ func TestAnUnavailableOAuthProviderDoesNotHoldTurns(t *testing.T) {
 	})
 
 	requireReadyWithoutNotice(t, fixture, "a provider that does not answer is reported through its failed state")
+}
+
+func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
+	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
+	setSignInServer(t, fixture, func(server *state.MCPServer) {
+		server.Cause, server.Status = "", state.MCPPending
+	})
+	var emitted []contracts.Event
+	fixture.driver.emitTap = func(event contracts.Event) { emitted = append(emitted, event) }
+
+	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
+	if ok {
+		t.Fatal("the first turn ran although its OAuth server has no token")
+	}
+	if len(fixture.notice.posted) != 1 {
+		t.Fatalf("posted %d sign in notices on the first turn, want 1", len(fixture.notice.posted))
+	}
+	if !hasAbandonedEvent(emitted, "hello") {
+		t.Fatalf("the first message was not reported abandoned: %+v", emitted)
+	}
 }
 
 func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {

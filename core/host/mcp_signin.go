@@ -78,7 +78,7 @@ func sessionPerson(store *state.State, session string) string {
 	return sess.Person
 }
 
-func pendingSignIns(store *state.State, session string) []string {
+func pendingSignIns(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, session string) []string {
 	sess, found := store.FindSession(session)
 	if !found {
 		return nil
@@ -86,7 +86,7 @@ func pendingSignIns(store *state.State, session string) []string {
 	var pending []string
 	for _, name := range store.ActiveMCPNames(sess.Agent, sess.Parent, session) {
 		record, ok := store.FindMCPServer(name)
-		if ok && effectiveOwner(record) == sess.Person && mcpregistry.AwaitsSignIn(record) {
+		if ok && effectiveOwner(record) == sess.Person && (mcpregistry.AwaitsSignIn(record) || keeper.LacksTokens(ctx, record)) {
 			pending = append(pending, name)
 		}
 	}
@@ -94,8 +94,8 @@ func pendingSignIns(store *state.State, session string) []string {
 }
 
 type signInNotice interface {
-	post(ctx context.Context, session, text, abandon string) func(context.Context) bool
-	tell(ctx context.Context, session, text, abandon string) func()
+	post(ctx context.Context, session, text string, abandon abandonedWait) func(context.Context) bool
+	tell(ctx context.Context, session, text string, abandon abandonedWait) func()
 }
 
 type operatorSignInNotice struct {
@@ -103,7 +103,7 @@ type operatorSignInNotice struct {
 	ledger *operatorPostLedger
 }
 
-func (n operatorSignInNotice) post(ctx context.Context, session, text, abandon string) func(context.Context) bool {
+func (n operatorSignInNotice) post(ctx context.Context, session, text string, abandon abandonedWait) func(context.Context) bool {
 	withdraw, _, err := n.table.postToOperator(ctx, session, text, abandon, n.ledger)
 	if err != nil {
 		slog.Warn("the sign in notice for the operator was not posted", "err", err)
@@ -112,7 +112,7 @@ func (n operatorSignInNotice) post(ctx context.Context, session, text, abandon s
 	return withdraw
 }
 
-func (n operatorSignInNotice) tell(ctx context.Context, session, text, abandon string) func() {
+func (n operatorSignInNotice) tell(ctx context.Context, session, text string, abandon abandonedWait) func() {
 	return n.table.tellGatewaysRecorded(ctx, session, text, abandon, n.ledger)
 }
 
@@ -144,7 +144,7 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 	}
 	interrupted := d.suspend()
 	defer d.resume()
-	pending := pendingSignIns(d.signInStore, d.name)
+	pending := pendingSignIns(ctx, d.signInStore, d.signInKeeper, d.name)
 	if len(pending) == 0 {
 		return signInReady
 	}
@@ -155,14 +155,15 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 			withdraw(context.WithoutCancel(ctx))
 		}
 	}()
+	wait := d.abandonedSignIn()
 	for _, name := range pending {
-		withdrawals = append(withdrawals, d.announceSignIn(ctx, signInRequiredNotice(name)))
+		withdrawals = append(withdrawals, d.announceSignIn(ctx, signInRequiredNotice(name), wait))
 	}
 	timer := time.NewTimer(d.signInWait)
 	defer timer.Stop()
 	for {
 		changed := d.signIns.watch(owner)
-		if len(pendingSignIns(d.signInStore, d.name)) == 0 {
+		if len(pendingSignIns(ctx, d.signInStore, d.signInKeeper, d.name)) == 0 {
 			return signInReady
 		}
 		select {
@@ -178,26 +179,29 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 }
 
 func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
-	remaining := pendingSignIns(d.signInStore, d.name)
+	remaining := pendingSignIns(ctx, d.signInStore, d.signInKeeper, d.name)
 	if len(remaining) == 0 {
 		return signInReady
 	}
 	notice := signInExpiredNotice(remaining)
 	d.fanOutNotice(ctx, notice)
-	d.notice.tell(ctx, d.name, d.renderNotice(notice), "")
+	d.notice.tell(ctx, d.name, d.renderNotice(notice), abandonedWait{})
 	return signInExpired
 }
 
-func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice) func(context.Context) bool {
+func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool {
 	d.fanOutNotice(ctx, notice)
 	text := d.renderNotice(notice)
-	abandon := d.renderNotice(abandonedSignInNotice())
 	withdraw := d.notice.post(ctx, d.name, text, abandon)
 	forget := d.notice.tell(ctx, d.name, text, abandon)
 	return func(withdrawCtx context.Context) bool {
 		forget()
 		return withdraw(withdrawCtx)
 	}
+}
+
+func (d *sessionDriver) abandonedSignIn() abandonedWait {
+	return abandonedWait{ID: newRecordToken(), Text: d.renderNotice(abandonedSignInNotice())}
 }
 
 func abandonedSignInNotice() contracts.Notice {

@@ -88,7 +88,7 @@ type operatorPost struct {
 	conv    contracts.Conversation
 	id      contracts.MessageID
 	token   string
-	abandon string
+	abandon abandonedWait
 }
 
 func (d *sessionDriver) postsForOperator() bool {
@@ -118,7 +118,7 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, text, abandon string, targets []operatorTarget) []operatorPost {
+func (d *sessionDriver) postForOperator(ctx context.Context, text string, abandon abandonedWait, targets []operatorTarget) []operatorPost {
 	var posts []operatorPost
 	for _, target := range targets {
 		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
@@ -164,7 +164,7 @@ func (d *sessionDriver) postToGateways(ctx context.Context, text string) {
 	}
 }
 
-func (d *sessionDriver) gatewayRecords(abandon string) []operatorPostRecord {
+func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostRecord {
 	var records []operatorPostRecord
 	for _, gateway := range d.gateways {
 		if gateway.Gateway == nil {
@@ -176,7 +176,7 @@ func (d *sessionDriver) gatewayRecords(abandon string) []operatorPostRecord {
 	return records
 }
 
-func (d *sessionDriver) postRecordedToGateways(ctx context.Context, text, abandon string) []operatorPost {
+func (d *sessionDriver) postRecordedToGateways(ctx context.Context, text string, abandon abandonedWait) []operatorPost {
 	var posts []operatorPost
 	for _, gateway := range d.gateways {
 		if gateway.Gateway == nil {

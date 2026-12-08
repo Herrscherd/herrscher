@@ -14,7 +14,7 @@ func (s *State) SessionApprovalRules(session string) ([]string, bool) {
 	return nil, false
 }
 
-// AddSessionApprovalRule appends a rendered rule to session, ignoring one already there, and persists. It returns false when no session matches.
+// AddSessionApprovalRule appends a rendered rule to session and persists it, leaving the state untouched when the rule is already there. It returns false when no session matches.
 func (s *State) AddSessionApprovalRule(session, rendered string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -173,7 +173,7 @@ func TestAFailedWriteAfterAnApprovedEnrollmentRestoresTheDeviceAndItsRole(t *tes
 	}
 }
 
-func TestAFailedWriteAfterAnEnrollmentErrorRestoresTheDeviceAndItsRole(t *testing.T) {
+func TestAFailedWriteAfterARefusedPairingRestoresTheFailureCount(t *testing.T) {
 	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -181,24 +181,27 @@ func TestAFailedWriteAfterAnEnrollmentErrorRestoresTheDeviceAndItsRole(t *testin
 	if _, roleErr := st.SetRole("local", string(authz.RoleOperator), "local"); roleErr != nil {
 		t.Fatal(roleErr)
 	}
+	if openErr := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
+		registry.Pairing = &devices.Window{Name: "phone", Role: authz.RoleOperator}
+		return nil
+	}); openErr != nil {
+		t.Fatal(openErr)
+	}
 	st.write = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
-	id, err := devices.NewDeviceID(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	enrollErr := errors.New("fingerprint refused")
+	refused := errors.New("fingerprint refused")
 	_, _, err = st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
-		registry.Devices = append(registry.Devices, devices.Device{ID: id, LastSeen: time.Now()})
-		return devices.Enrolment{}, enrollErr
+		registry.Pairing.Failures++
+		return devices.Enrolment{}, refused
 	})
-	if !errors.Is(err, enrollErr) {
-		t.Fatalf("enrol = %v, want the enrolment error", err)
+	if !errors.Is(err, refused) {
+		t.Fatalf("enrol = %v, want the refusal", err)
 	}
-	if len(st.DeviceRegistry().Devices) != 0 {
-		t.Fatal("a failed enrolment write must leave the device out of memory")
+	pairing := st.DeviceRegistry().Pairing
+	if pairing == nil || pairing.Failures != 0 {
+		t.Fatalf("pairing = %+v, a refusal that was not saved must leave the failure count untouched", pairing)
 	}
 	if len(st.RoleNames()) != 1 {
-		t.Fatal("a failed enrolment write must leave the roles it found untouched")
+		t.Fatal("a refusal that was not saved must leave the roles it found untouched")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -40,8 +41,16 @@ func declaredKeys() map[Key][]string {
 	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys())
 }
 
+var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
+	return catalogWith(nil)
+})
+
 func loadCatalog() (*i18n.Catalog, error) {
-	return catalogWith(pluginCatalogs())
+	plugins := pluginCatalogs()
+	if len(plugins) == 0 {
+		return hostCatalog()
+	}
+	return catalogWith(plugins)
 }
 
 const hostCatalogName = "host"

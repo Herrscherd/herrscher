@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -111,8 +112,9 @@ func (s *State) AddHost(host Host) error {
 			return fmt.Errorf("%w: %q", ErrHostExists, host.Name)
 		}
 	}
+	previous := slices.Clone(s.Hosts)
 	s.Hosts = append(s.Hosts, host)
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.Hosts = previous })
 }
 
 // UpdateHost applies change to the stored record of name, under the state lock, and saves the result. change sees
@@ -129,8 +131,7 @@ func (s *State) UpdateHost(name string, change func(*Host) error) (Host, error) 
 		if err := change(&updated); err != nil {
 			return Host{}, err
 		}
-		s.Hosts[idx] = updated
-		return updated, s.saveLocked()
+		return updated, setAndSaveLocked(s, &s.Hosts[idx], updated)
 	}
 	return Host{}, fmt.Errorf("%w: %q", ErrUnknownHost, name)
 }
@@ -141,8 +142,9 @@ func (s *State) RemoveHost(name string) (bool, error) {
 	defer s.mu.Unlock()
 	for idx := range s.Hosts {
 		if s.Hosts[idx].Name == name {
+			previous := slices.Clone(s.Hosts)
 			s.Hosts = append(s.Hosts[:idx], s.Hosts[idx+1:]...)
-			return true, s.saveLocked()
+			return true, s.saveOrRevertLocked(func() { s.Hosts = previous })
 		}
 	}
 	return false, nil

@@ -52,6 +52,7 @@ func (s *State) IssueTriggerRepo(repo string) IssueTriggerState {
 func (s *State) AdvanceIssueWatch(repo, filter string, expected, next IssueWatch) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previous := cloneIssueTriggers(s.IssueTriggers)
 	idx, ok := s.issueTriggerIndexLocked(repo)
 	if !ok {
 		if !sameWatch(IssueWatch{}, expected) {
@@ -68,7 +69,7 @@ func (s *State) AdvanceIssueWatch(repo, filter string, expected, next IssueWatch
 		record.Watches = make(map[string]IssueWatch)
 	}
 	record.Watches[filter] = next
-	return true, s.saveLocked()
+	return true, s.saveOrRevertLocked(func() { s.IssueTriggers = previous })
 }
 
 // ClaimIssue records that issue number of repo opens session, and reports false when
@@ -76,6 +77,7 @@ func (s *State) AdvanceIssueWatch(repo, filter string, expected, next IssueWatch
 func (s *State) ClaimIssue(repo string, number int, session string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previous := cloneIssueTriggers(s.IssueTriggers)
 	idx, ok := s.issueTriggerIndexLocked(repo)
 	if !ok {
 		s.IssueTriggers = append(s.IssueTriggers, IssueTriggerState{Repo: repo})
@@ -89,7 +91,7 @@ func (s *State) ClaimIssue(repo string, number int, session string) (bool, error
 	if overflow := len(record.Taken) - maxTakenIssues; overflow > 0 {
 		record.Taken = slices.Delete(record.Taken, 0, overflow)
 	}
-	return true, s.saveLocked()
+	return true, s.saveOrRevertLocked(func() { s.IssueTriggers = previous })
 }
 
 // ReleaseIssue forgets that issue number of repo was taken, after its session failed
@@ -102,12 +104,21 @@ func (s *State) ReleaseIssue(repo string, number int) error {
 		return nil
 	}
 	record := &s.IssueTriggers[idx]
-	before := len(record.Taken)
-	record.Taken = slices.DeleteFunc(record.Taken, func(taken TakenIssue) bool { return taken.Number == number })
-	if len(record.Taken) == before {
+	kept := slices.DeleteFunc(slices.Clone(record.Taken), func(taken TakenIssue) bool { return taken.Number == number })
+	if len(kept) == len(record.Taken) {
 		return nil
 	}
-	return s.saveLocked()
+	return setAndSaveLocked(s, &record.Taken, kept)
+}
+
+func cloneIssueTriggers(records []IssueTriggerState) []IssueTriggerState {
+	out := make([]IssueTriggerState, len(records))
+	for idx := range records {
+		out[idx] = records[idx]
+		out[idx].Watches = maps.Clone(records[idx].Watches)
+		out[idx].Taken = slices.Clone(records[idx].Taken)
+	}
+	return out
 }
 
 func (s *State) issueTriggerIndexLocked(repo string) (int, bool) {

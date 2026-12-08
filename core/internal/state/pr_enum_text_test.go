@@ -20,7 +20,7 @@ func TestPullRequestEnumsRoundTripEveryValue(t *testing.T) {
 				buf, err := json.Marshal(session)
 				must(t, err)
 				var back Session
-				must(t, json.Unmarshal(buf, &back))
+				must(t, decodeSession(buf, slog.New(slog.DiscardHandler), &back))
 				if back.PullRequestState != state || back.PullRequestMerge != merge || back.PullRequestChecks != checks {
 					t.Fatalf("round trip of %s/%s/%s through %s gave %s/%s/%s", state, merge, checks, buf, back.PullRequestState, back.PullRequestMerge, back.PullRequestChecks)
 				}
@@ -57,14 +57,12 @@ func TestSessionWithoutPullRequestEnumsReadsUnknown(t *testing.T) {
 
 func TestUnrecognisedEnumTextReadsUnknownAndWarns(t *testing.T) {
 	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
 
 	path := filepath.Join(t.TempDir(), "state.json")
 	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42,"pullRequestState":"reopened","pullRequestMerge":"sideways","pullRequestChecks":"maybe","pullRequestUrl":"u"}]}`), 0o600))
 
-	s, err := LoadState(path)
+	s, err := LoadState(path, Logger(logger))
 	must(t, err)
 	got, ok := s.FindSession("main")
 	if !ok {
@@ -103,14 +101,12 @@ func TestSessionWrittenByMasterWithIntegersLoads(t *testing.T) {
 
 func TestOutOfRangeIntegersReadUnknownAndWarn(t *testing.T) {
 	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
 
 	path := filepath.Join(t.TempDir(), "state.json")
 	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":7,"pullRequestState":9,"pullRequestMerge":42,"pullRequestChecks":-1}]}`), 0o600))
 
-	s, err := LoadState(path)
+	s, err := LoadState(path, Logger(logger))
 	must(t, err)
 	got, ok := s.FindSession("main")
 	if !ok {

@@ -36,11 +36,12 @@ func (s *State) SetRole(principal, role, label string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	first := len(s.Roles) == 0
+	previous := cloneRoles(s.Roles)
 	if s.Roles == nil {
 		s.Roles = make(map[string]RoleAssignment)
 	}
 	s.Roles[principal] = RoleAssignment{Role: role, Label: label}
-	return first, s.saveLocked()
+	return first, s.saveOrRevertLocked(func() { s.Roles = previous })
 }
 
 // RemoveRole drops an assignment, reporting whether it was there.
@@ -50,9 +51,10 @@ func (s *State) RemoveRole(principal string) (bool, error) {
 	if _, ok := s.Roles[principal]; !ok {
 		return false, nil
 	}
+	previous := cloneRoles(s.Roles)
 	delete(s.Roles, principal)
 	if len(s.Roles) == 0 {
 		s.Roles = nil
 	}
-	return true, s.saveLocked()
+	return true, s.saveOrRevertLocked(func() { s.Roles = previous })
 }

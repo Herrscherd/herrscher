@@ -227,9 +227,9 @@ func CloseKeyProxy(ctx context.Context, log *slog.Logger, keys *keyproxy.Proxy) 
 	}
 }
 
-func loadHubState(opts Options) (*state.State, error) {
+func loadHubState(opts Options, log *slog.Logger) (*state.State, error) {
 	logCleanup(atomicfile.Sweep(opts.StatePath))
-	store, err := state.LoadState(opts.StatePath)
+	store, err := state.LoadState(opts.StatePath, state.Logger(log))
 	if err != nil {
 		return nil, err
 	}

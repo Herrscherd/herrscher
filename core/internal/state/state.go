@@ -161,6 +161,7 @@ type State struct {
 	mu              sync.Mutex                                             `json:"-"`
 	path            string                                                 `json:"-"`
 	write           func(name string, data []byte, perm os.FileMode) error `json:"-"`
+	log             *slog.Logger                                           `json:"-"`
 	gen             uint64                                                 `json:"-"`
 	snapshotMu      sync.Mutex                                             `json:"-"`
 	snapshot        []byte                                                 `json:"-"`
@@ -234,12 +235,33 @@ type RoleAssignment struct {
 	Label string `json:"label,omitempty"`
 }
 
+// Option configures a State at construction.
+type Option func(*State)
+
+// Logger returns an Option that sends the state's best-effort failures to log. Without it they go to slog.Default.
+func Logger(log *slog.Logger) Option {
+	return func(s *State) { s.log = log }
+}
+
 // NewState returns an empty state of the current format bound to path (not yet written).
-func NewState(path string) *State { return NewStateWith(path, atomicfile.Write) }
+func NewState(path string, opts ...Option) *State {
+	return NewStateWith(path, atomicfile.Write, opts...)
+}
 
 // NewStateWith returns an empty state of the current format bound to path whose file writes go through write.
-func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error) *State {
-	return &State{path: path, write: write, Format: CurrentFormat}
+func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error, opts ...Option) *State {
+	store := &State{path: path, write: write, Format: CurrentFormat}
+	for _, opt := range opts {
+		opt(store)
+	}
+	return store
+}
+
+func (s *State) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
 }
 
 // ApplyDefaults seeds declarative config.json values into the in-memory state
@@ -264,8 +286,8 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 // LoadState reads state from path; a missing file yields an empty state, and a file of another format is refused.
 // A current file whose sessions lacked an incarnation is saved with the ones it is given, so only the owner of the
 // state, under its lock, loads it this way; a client reads it with [ReadState].
-func LoadState(path string) (*State, error) {
-	fresh, backfilled, err := readState(path)
+func LoadState(path string, opts ...Option) (*State, error) {
+	fresh, backfilled, err := readState(path, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -279,13 +301,13 @@ func LoadState(path string) (*State, error) {
 
 // ReadState reads state from path as [LoadState] does but never writes the file, for a client that does not own the
 // state: the incarnations it backfills live in memory until a later save writes them.
-func ReadState(path string) (*State, error) {
-	fresh, _, err := readState(path)
+func ReadState(path string, opts ...Option) (*State, error) {
+	fresh, _, err := readState(path, opts...)
 	return fresh, err
 }
 
-func readState(path string) (*State, bool, error) {
-	fresh := NewState(path)
+func readState(path string, opts ...Option) (*State, bool, error) {
+	fresh := NewState(path, opts...)
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
 		fresh.ensurePeopleLocked()
@@ -378,8 +400,12 @@ func (s *State) saveLocked() error {
 func setAndSaveLocked[T any](store *State, field *T, value T) error {
 	previous := *field
 	*field = value
-	if err := store.saveLocked(); err != nil {
-		*field = previous
+	return store.saveOrRevertLocked(func() { *field = previous })
+}
+
+func (s *State) saveOrRevertLocked(revert func()) error {
+	if err := s.saveLocked(); err != nil {
+		revert()
 		return err
 	}
 	return nil
@@ -457,7 +483,7 @@ func (s *State) writeSnapshot(buf []byte) error {
 	}
 	info, err := os.Stat(s.path)
 	if err != nil {
-		slog.Warn("state: snapshot written but could not be checked, the next save rewrites it", "path", s.path, "err", err)
+		s.logger().Warn("state: snapshot written but could not be checked, the next save rewrites it", "path", s.path, "err", err)
 		return nil
 	}
 	s.lastWritten, s.lastWrittenInfo = buf, info

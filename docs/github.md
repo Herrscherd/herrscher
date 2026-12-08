@@ -168,11 +168,14 @@ the same token and only for github.com:
   too, and a second open while the first is still running is refused. If GitHub
   opens the pull request but the number cannot be recorded, the command reports
   the URL and the number so the pull request is not lost.
-- `herrscher session pr status --name <session>` reads the pull request again,
-  stores its state, draft flag and URL in the session, and shows the title, URL,
-  state, draft flag, mergeability and head commit. If the state cannot be stored,
-  the status is still shown, with a notice that the state was not recorded; in
-  `--json` the field `unrecorded` is then `true`.
+- `herrscher session pr status --name <session>` shows the title, URL, state, draft
+  flag, mergeability and head commit of the pull request. When the watcher stored a
+  read of that same pull request less than 30 seconds ago, the status shows that read
+  without asking the forge again. Otherwise it reads the pull request again and stores
+  its state, draft flag and URL in the session. If the state cannot be stored, the status
+  is still shown, with a notice that the state was not recorded; in `--json` the field
+  `unrecorded` is then `true`. No option forces the forge read: a status older than
+  30 seconds always reads the forge.
 - `herrscher session pr show --name <session>` shows what the daemon already recorded
   for the pull request of the session. It does not ask the forge, does not refresh
   the state, does not publish any notice and does not write the session state. Without

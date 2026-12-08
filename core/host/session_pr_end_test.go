@@ -41,7 +41,7 @@ func endState(t *testing.T, path, dir string) *state.State {
 }
 
 func endPRs(st *state.State, notices *sessionNotices) sessionPRs {
-	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, prForgeOpener(&fakePRForge{}), nil, sessionPRForgeLimit, notices)
+	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, prForgeOpener(&fakePRForge{}), nil, sessionPRForgeLimit, notices, nil)
 }
 
 func endText(t *testing.T, key clitext.Key, params clitext.Params) string {

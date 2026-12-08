@@ -14,6 +14,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -21,18 +22,18 @@ import (
 const probedServers = 8
 
 type probeProvider struct {
-	server   *httptest.Server
-	inflight atomic.Int32
-	peak     atomic.Int32
-	finished atomic.Int32
-	atFour   chan struct{}
-	openGate sync.Once
+	server    *httptest.Server
+	inflight  atomic.Int32
+	peak      atomic.Int32
+	entered   chan string
+	completed chan string
 }
 
-func newProbeProvider(t *testing.T, hold func(name string, p *probeProvider)) *probeProvider {
+func newProbeProvider(t *testing.T, hold func(p *probeProvider, name string)) *probeProvider {
 	t.Helper()
-	p := &probeProvider{atFour: make(chan struct{})}
+	p := &probeProvider{entered: make(chan string, probedServers), completed: make(chan string, probedServers)}
 	p.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/")
 		now := p.inflight.Add(1)
 		for {
 			old := p.peak.Load()
@@ -40,12 +41,10 @@ func newProbeProvider(t *testing.T, hold func(name string, p *probeProvider)) *p
 				break
 			}
 		}
-		if now == probeConcurrency+1 {
-			p.openGate.Do(func() { close(p.atFour) })
-		}
-		hold(strings.TrimPrefix(r.URL.Path, "/"), p)
+		p.entered <- name
+		hold(p, name)
 		p.inflight.Add(-1)
-		p.finished.Add(1)
+		p.completed <- name
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(p.server.Close)
@@ -79,41 +78,89 @@ func probeRegistry(t *testing.T, provider *probeProvider) (*state.State, *Keeper
 	return store, NewKeeperWithClient(dir, providerClient(provider.server))
 }
 
-func TestServersProbesAtMostProbeConcurrencyAtOnceAndNotSerially(t *testing.T) {
-	provider := newProbeProvider(t, func(_ string, p *probeProvider) {
-		select {
-		case <-p.atFour:
-		case <-time.After(2 * time.Second):
-		}
-	})
-	store, keeper := probeRegistry(t, provider)
-
-	servers, err := Servers(t.Context(), store, keeper, Scope{})
-	if err != nil {
-		t.Fatalf("Servers: %v", err)
+func serversWithin(t *testing.T, store *state.State, keeper *Keeper) []agent.MCPServer {
+	t.Helper()
+	type result struct {
+		servers []agent.MCPServer
+		err     error
 	}
+	done := make(chan result, 1)
+	go func() {
+		servers, err := Servers(t.Context(), store, keeper, Scope{})
+		done <- result{servers, err}
+	}()
+	select {
+	case got := <-done:
+		if got.err != nil {
+			t.Fatalf("Servers: %v", got.err)
+		}
+		return got.servers
+	case <-time.After(10 * time.Second):
+		t.Fatal("Servers did not return within 10 s")
+		return nil
+	}
+}
+
+func TestServersProbesFourServersAtOnceAndNoFifth(t *testing.T) {
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	provider := newProbeProvider(t, func(*probeProvider, string) { <-release })
+	store, keeper := probeRegistry(t, provider)
+	closeRelease := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(closeRelease)
+
+	type result struct {
+		servers []agent.MCPServer
+		err     error
+	}
+	done := make(chan result, 1)
+	go func() {
+		servers, err := Servers(t.Context(), store, keeper, Scope{})
+		done <- result{servers, err}
+	}()
+	for range 4 {
+		select {
+		case <-provider.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("fewer than four probes started within 2 s; the probes are not running in parallel")
+		}
+	}
+	select {
+	case <-provider.entered:
+		t.Fatal("a fifth probe started while four were in flight")
+	case <-time.After(200 * time.Millisecond):
+	}
+	closeRelease()
+	var got result
+	select {
+	case got = <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Servers did not return after the probes were released")
+	}
+	if got.err != nil {
+		t.Fatalf("Servers: %v", got.err)
+	}
+	servers := got.servers
 	if len(servers) != probedServers {
 		t.Fatalf("Servers returned %d servers, want %d", len(servers), probedServers)
 	}
-	if got := provider.peak.Load(); got != probeConcurrency {
-		t.Fatalf("peak of concurrent probes = %d, want exactly %d (parallel and bounded)", got, probeConcurrency)
+	if got := provider.peak.Load(); got != 4 {
+		t.Fatalf("peak of concurrent probes = %d, want exactly 4", got)
 	}
 }
 
 func TestServersKeepsTheRegistryOrderWhenTheFirstProbeFinishesLast(t *testing.T) {
-	provider := newProbeProvider(t, func(name string, p *probeProvider) {
-		if name == "s0" {
-			for p.finished.Load() < probedServers-1 {
-				time.Sleep(time.Millisecond)
-			}
+	provider := newProbeProvider(t, func(p *probeProvider, name string) {
+		if name != "s0" {
+			return
+		}
+		for range probedServers - 1 {
+			<-p.completed
 		}
 	})
 	store, keeper := probeRegistry(t, provider)
 
-	servers, err := Servers(t.Context(), store, keeper, Scope{})
-	if err != nil {
-		t.Fatalf("Servers: %v", err)
-	}
+	servers := serversWithin(t, store, keeper)
 	for idx, server := range servers {
 		if want := fmt.Sprintf("s%d", idx); server.Name != want {
 			t.Fatalf("servers[%d] = %q, want %q: output must follow the registry order, not the probe completion order", idx, server.Name, want)
@@ -122,13 +169,10 @@ func TestServersKeepsTheRegistryOrderWhenTheFirstProbeFinishesLast(t *testing.T)
 }
 
 func TestServersGivesEachServerItsOwnEnvironmentAndToken(t *testing.T) {
-	provider := newProbeProvider(t, func(string, *probeProvider) {})
+	provider := newProbeProvider(t, func(*probeProvider, string) {})
 	store, keeper := probeRegistry(t, provider)
 
-	servers, err := Servers(t.Context(), store, keeper, Scope{})
-	if err != nil {
-		t.Fatalf("Servers: %v", err)
-	}
+	servers := serversWithin(t, store, keeper)
 	for _, server := range servers {
 		want := map[string]string{"A": server.Name + "-a", "B": server.Name + "-b"}
 		if fmt.Sprint(server.Env) != fmt.Sprint(want) {

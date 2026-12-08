@@ -59,7 +59,7 @@ func (l usageLedger) record(ctx context.Context, persists *persistWrites, lang l
 	end := persists.begin()
 	defer end()
 	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now}
-	if err := ledger.Append(ctx, stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(ctx, connID) })); err != nil {
+	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(ctx, connID) })); err != nil {
 		warnLive(l.messages, l.warnings, lang, "warn.session_usage", map[string]any{nameParam: sess.Name, detailParam: err})
 	}
 }

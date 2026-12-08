@@ -190,6 +190,13 @@ catalogue, its secrets, its journal and its ledger: a connector is compiled
 into herrscher and runs with your rights, so it is trusted by construction,
 like every plugin, and nothing but its own code keeps it to its own files.
 
+A forge plugin, such as the GitHub one, may declare a connector family as well as its
+forge port: `Plugin.Connector` is set beside `Plugin.Forge`, whatever its category.
+`contracts.Default.Connectors()` lists every plugin that declares one, so the host
+finds the family of a forge the same way it finds any other connector. The family
+name is the forge kind, `github` for GitHub, and its connections are the
+instances that name the repositories a session may reach through that forge.
+
 A connector is refused at startup, logged and left out, while the daemon
 starts without it, when its declaration fails its check (an operation named
 like a verb herrscher gives every family, such as `list` or `grant`, or a

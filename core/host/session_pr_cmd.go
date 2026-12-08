@@ -61,6 +61,7 @@ type sessionPRs struct {
 	messages    *clitext.Messages
 	lang        languageSource
 	store       *state.State
+	gate        repositoryGate
 	opener      forgeOpener
 	credentials contracts.ForgeCredentials
 	refreshes   *refreshLocks
@@ -111,14 +112,14 @@ type prCommentView struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop) error {
-	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices)
+func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop) error {
+	prs := newSessionPRs(messages, lang, store, gate, opener, credentials, sessionPRForgeLimit, notices)
 	prs.reviews = reviews
 	return prs.addTo(reg)
 }
 
-func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, forgeLimit time.Duration, notices *sessionNotices) sessionPRs {
-	return sessionPRs{messages: messages, lang: lang, store: store, opener: opener, credentials: credentials, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit}
+func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener forgeOpener, credentials contracts.ForgeCredentials, forgeLimit time.Duration, notices *sessionNotices) sessionPRs {
+	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, credentials: credentials, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit}
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
@@ -178,7 +179,7 @@ func (p sessionPRs) replyVerb() contracts.Cmd {
 func (p sessionPRs) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.target(ctx, input.Get(paramName))
+	target, err := p.target(ctx, input.Get(paramName), contracts.EffectWrite)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -306,6 +307,9 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	if err != nil {
 		return "", err
 	}
+	if err := p.admit(ctx, language, repo, contracts.EffectSend); err != nil {
+		return "", err
+	}
 	base := input.Get(paramBase)
 	if base == "" {
 		base, err = defaultBranch(ctx, dir)
@@ -337,7 +341,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.target(ctx, input.Get(paramName))
+	target, err := p.target(ctx, input.Get(paramName), contracts.EffectRead)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -384,7 +388,7 @@ func (p sessionPRs) checks(ctx context.Context, input contracts.Input) (contract
 func (p sessionPRs) comments(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.target(ctx, input.Get(paramName))
+	target, err := p.target(ctx, input.Get(paramName), contracts.EffectRead)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -471,7 +475,7 @@ func (p sessionPRs) workDir(language i18n.Language, name string, sess state.Sess
 	return dir, nil
 }
 
-func (p sessionPRs) target(ctx context.Context, name string) (prTarget, error) {
+func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Effect) (prTarget, error) {
 	sess, err := p.session(name)
 	if err != nil {
 		return prTarget{}, err
@@ -490,6 +494,9 @@ func (p sessionPRs) target(ctx context.Context, name string) (prTarget, error) {
 	repo, err := prOriginRepo(ctx, dir)
 	if err != nil {
 		return prTarget{}, p.failure(language, err)
+	}
+	if err := p.admit(ctx, language, repo, effect); err != nil {
+		return prTarget{}, err
 	}
 	ref, err := contracts.NewPullRequestRef(repo, sess.PullRequest)
 	if err != nil {

@@ -74,8 +74,8 @@ type prRefusal struct {
 	retry  obs.Backoff
 }
 
-func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
-	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices)
+func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
+	prs := newSessionPRs(messages, lang, store, gate, opener, credentials, sessionPRForgeLimit, notices)
 	prs.reviews = reviews
 	return &prWatcher{
 		prs:      prs,
@@ -188,7 +188,7 @@ func (w *prWatcher) follow(ctx context.Context, name string, number int, previou
 	if !awaitPrevious(ctx, previous) {
 		return
 	}
-	target, err := w.prs.target(ctx, name)
+	target, err := w.prs.target(ctx, name, contracts.EffectRead)
 	if err != nil {
 		if ctx.Err() == nil {
 			slog.Debug("session pull request not followed", "session", name, "err", err)

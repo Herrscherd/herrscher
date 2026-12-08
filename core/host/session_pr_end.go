@@ -91,6 +91,9 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}
+	if err := p.admit(ctx, language, repo, contracts.EffectWrite); err != nil {
+		return sessionEndTarget{}, err
+	}
 	head, err := p.git(ctx, dir, nil, "rev-parse", "HEAD")
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)

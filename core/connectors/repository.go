@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"context"
 	"errors"
 	"regexp"
 	"slices"
@@ -14,6 +15,8 @@ var ErrRepositoryRefused = errors.New("no connection of this connector gives you
 
 // ErrRepositoryMalformed reports a repository name that is not one owner and one name, each made of letters, digits, dots, dashes and underscores.
 var ErrRepositoryMalformed = errors.New("the repository is not an owner/name pair")
+
+const opRepository Op = "repository"
 
 var repositorySegment = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,99}$`)
 
@@ -30,11 +33,19 @@ func validRepositorySegment(segment string) bool {
 	return repositorySegment.MatchString(segment) && !strings.Contains(segment, "..")
 }
 
-// AdmitRepository returns the connection that lets caller run effect on repository. The repository is canonicalised first; a connection covers it only through a folder spelled the same way once canonicalised, and a folder that does not canonicalise covers nothing. The operator is admitted on any covering connection; a session needs the level its agent holds on it.
-func (s Service) AdmitRepository(caller Caller, repository string, effect contracts.Effect) (Instance, error) {
+// AdmitRepository returns the connection that lets caller run effect on repository. The repository is canonicalised first; a connection covers it only through a folder spelled the same way once canonicalised, and a folder that does not canonicalise covers nothing. The operator is admitted on any covering connection; a session needs the level its agent holds on it. A refusal is journalled, with the repository as the caller spelled it.
+func (s Service) AdmitRepository(ctx context.Context, caller Caller, repository string, effect contracts.Effect) (Instance, error) {
 	if !caller.isOperator() && caller.Incarnation == "" {
 		return Instance{}, ErrNoIncarnation
 	}
+	instance, err := s.admitRepository(caller, repository, effect)
+	if err != nil {
+		s.record(ctx, caller, withPaths(Entry{Op: opRepository, Outcome: OutcomeRefused, Reason: err.Error()}, []string{repository}))
+	}
+	return instance, err
+}
+
+func (s Service) admitRepository(caller Caller, repository string, effect contracts.Effect) (Instance, error) {
 	if !caller.isOperator() && effect == contracts.EffectAdmin {
 		return Instance{}, ErrOperatorOnly
 	}

@@ -201,6 +201,25 @@ pull request says to run `session pr open` first. The token reaches git only
 through its environment, never through arguments, and it does not appear in
 output or errors.
 
+Each `session pr` command first asks the host whether the repository of the
+session's origin is covered by a GitHub connection at the level the command needs,
+the same check a connector verb makes. The repository is compared once canonicalised:
+letters are lowercased, and it must be exactly `owner/name`, with no `..` in either
+part: `ACME/Widget` is judged as `acme/widget`, while `acme/widget/` and
+`acme/../widget` are refused. A connection covers a repository through its folders,
+written as `owner/name`. The levels are:
+
+- `read`: `session pr status`, `show`, `checks` and `comments`;
+- `write`: `session pr reply` and `session end`;
+- `send`: `session pr open`.
+
+A repository that no connection covers at the level asked is refused for everyone,
+the operator included, with the same message whether the repository is unknown to
+herrscher or known and forbidden. Each refusal is written to the journal of the
+GitHub connector, with the repository as the command gave it and no token. Until
+connections carry their own token, the token used after the check is still the one
+of the daemon.
+
 When the pull request of a session is merged or closed, the host announces it once
 in the session, and the announcement is kept in the state file so a restart does not
 repeat it. It names the command that closes the session:

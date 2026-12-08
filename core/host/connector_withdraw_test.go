@@ -171,6 +171,7 @@ func TestAReminderWhoseWithdrawalIsRefusedIndefinitelyLeavesOneMessageAndWarnsOn
 	})
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	for period := range 10 {
+		retryPeriod(verbs, notices)
 		if _, err := verbs.deliverNotice(t.Context(), notices, "agenda", []string{"alpha"}, notice); err == nil {
 			t.Fatalf("period %d: want the notice held back while its withdrawal is refused", period)
 		}
@@ -195,12 +196,14 @@ func TestAReminderWhoseWithdrawalSucceedsAfterTheWarningIsRepostedOnce(t *testin
 	})
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	for period := range 3 {
+		retryPeriod(verbs, notices)
 		if _, err := verbs.deliverNotice(t.Context(), notices, "agenda", []string{"alpha"}, notice); err == nil {
 			t.Fatalf("period %d: want the notice held back while its withdrawal is refused", period)
 		}
 	}
 	gateway.refuseWithdraw = false
 	gateway.err = nil
+	retryPeriod(verbs, notices)
 	if posted, err := verbs.deliverNotice(t.Context(), notices, "agenda", []string{"alpha"}, notice); err != nil || !posted {
 		t.Fatalf("deliverNotice once the withdrawal succeeds = %v, %v, want one repost", posted, err)
 	}
@@ -300,6 +303,7 @@ func TestAReminderWhoseMessageIsAlreadyGoneIsUnblockedAndRepostedOnce(t *testing
 	gateway.err = nil
 	reposted := false
 	for range 10 {
+		retryPeriod(verbs, notices)
 		posted, err := verbs.deliverNotice(t.Context(), notices, "agenda", []string{"alpha"}, notice)
 		if posted && err == nil {
 			reposted = true
@@ -345,4 +349,39 @@ func TestAReminderLeftAtRestartWhoseMessageIsAlreadyGoneIsForgottenAndRepostedOn
 	if gateway.calls != 2 {
 		t.Fatalf("posts = %d, want the first post and exactly one repost", gateway.calls)
 	}
+}
+
+func retryPeriod(verbs *connectorVerbs, notices *noticeSlot) {
+	verbs.retryWithdrawals(context.Background(), notices, func() []string { return []string{"alpha"} })
+}
+
+func TestAPendingNoticeReturnedByTheConnectorDoesNotRunItsBlockedWithdrawalInline(t *testing.T) {
+	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	key := noticeKey{instance: "agenda", id: "notice-1"}
+	called := make(chan struct{}, 1)
+	release := make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	verbs.retained.keep(key, func(context.Context) bool {
+		called <- struct{}{}
+		<-release
+		return true
+	})
+	result := make(chan error, 1)
+	go func() {
+		_, err := verbs.deliverNotice(t.Context(), operatorReaching("alpha"), "agenda", []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if !errors.Is(err, errNoticeWithdrawPending) {
+			t.Fatalf("deliverNotice = %v, want the pending withdrawal refusal", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("deliverNotice waited on the blocked withdrawal of its own notice")
+	}
+	if len(called) != 0 {
+		t.Fatal("deliverNotice ran the withdrawal of a pending notice")
+	}
+	releaseOnce()
 }

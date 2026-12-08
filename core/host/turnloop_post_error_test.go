@@ -186,6 +186,7 @@ func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
 		t.Fatal("first period: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
+	retryPeriod(verbs, slot)
 	if _, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, notice); err == nil {
 		t.Fatal("second period: want the unconfirmed post reported")
 	}
@@ -288,6 +289,7 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 	}
 	gateway.refuseWithdraw = false
 	gateway.err = nil
+	retryPeriod(after, operatorThrough(sessionOwning(gateway)))
 	if posted, err := after.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice); err != nil || !posted {
 		t.Fatalf("deliverNotice once withdrawn = %v, %v, want one repost", posted, err)
 	}

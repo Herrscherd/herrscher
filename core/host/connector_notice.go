@@ -48,16 +48,6 @@ func (r *retainedWithdrawals) keep(key noticeKey, withdraw func(context.Context)
 	r.byKey[key] = &pendingWithdrawal{withdraw: withdraw, refusals: 1}
 }
 
-func (r *retainedWithdrawals) retry(ctx context.Context, key noticeKey) (bool, bool) {
-	r.mu.Lock()
-	entry, ok := r.byKey[key]
-	r.mu.Unlock()
-	if !ok {
-		return true, false
-	}
-	return r.attempt(ctx, key, entry)
-}
-
 func (r *retainedWithdrawals) retryAll(ctx context.Context) []noticeKey {
 	var stuck []noticeKey
 	for key, entry := range r.entries(func(noticeKey) bool { return true }) {
@@ -133,10 +123,14 @@ func (v *connectorVerbs) retryWithdrawalsEvery(ctx context.Context, period time.
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			for _, key := range v.retained.retryAll(ctx) {
-				v.warnStuck(notices, sessions(), key)
-			}
+			v.retryWithdrawals(ctx, notices, sessions)
 		}
+	}
+}
+
+func (v *connectorVerbs) retryWithdrawals(ctx context.Context, notices *noticeSlot, sessions func() []string) {
+	for _, key := range v.retained.retryAll(ctx) {
+		v.warnStuck(notices, sessions(), key)
 	}
 }
 
@@ -178,11 +172,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 
 func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, instance string, sessions []string, notice contracts.OperatorNotice) (bool, error) {
 	key := noticeKey{instance: instance, id: notice.ID}
-	cleared, stuck := v.retained.retry(ctx, key)
-	if stuck {
-		v.warnStuck(notices, sessions, key)
-	}
-	if !cleared {
+	if v.retained.pending(key) {
 		return false, errNoticeWithdrawPending
 	}
 	session, reached := operatorSession(notices, sessions)

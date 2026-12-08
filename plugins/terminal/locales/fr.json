@@ -157,7 +157,7 @@
   },
   {
     "description": "Un salon d'un type inadapté est donné comme emplacement d'une session",
-    "other": "le salon {{.Channel}} est de type {{.Kind}} : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passe channel_id)",
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passez channel_id)",
     "id": "terminal.notice.channel.kind_under"
   },
   {

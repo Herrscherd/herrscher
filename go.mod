@@ -13,7 +13,7 @@ require (
 	github.com/Herrscherd/herrscher-codex-backend v0.12.2
 	github.com/Herrscherd/herrscher-contracts v0.70.1-0.20261208205348-74dd55548cb9
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
-	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261208211746-9689a114072d
+	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261208213838-b0c78e5e525b
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
 	github.com/Herrscherd/herrscher-grok-backend v0.2.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
@@ -24,7 +24,7 @@ require (
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.1.0
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261208205222-42870b524bdc
+	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261208213918-9dd6796ce160
 	github.com/Herrscherd/herrscher-transport v0.8.1
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1

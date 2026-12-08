@@ -243,11 +243,19 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		driver.tellAllGateways(notice)
 		return func() {}
 	}
-	posts := driver.postRecordedToGateways(ctx, notice, abandon)
-	if err := ledger.settle(reserved, posts); err != nil {
-		slog.Warn("the ledger of the posts for the gateways was not updated", "err", err)
-	}
+	var posts []operatorPost
+	recorded := make(chan struct{})
+	go func() {
+		defer close(recorded)
+		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
+		defer cancel()
+		posts = driver.postRecordedToGateways(postCtx, notice, abandon)
+		if err := ledger.settle(reserved, posts); err != nil {
+			slog.Warn("the ledger of the posts for the gateways was not updated", "err", err)
+		}
+	}()
 	return func() {
+		<-recorded
 		if err := ledger.forget(posts); err != nil {
 			slog.Warn("the ledger of the posts for the gateways was not cleared", "err", err)
 		}

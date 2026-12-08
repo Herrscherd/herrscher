@@ -168,7 +168,7 @@
   },
   {
     "id": "tui.compose.busy_placeholder",
-    "other": "Écris pendant que l’agent travaille : {{.Actions}}"
+    "other": "Écrivez pendant que l’agent travaille : {{.Actions}}"
   },
   {
     "id": "tui.compose.queue_submit",

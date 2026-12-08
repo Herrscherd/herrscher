@@ -104,12 +104,20 @@ type operatorSignInNotice struct {
 }
 
 func (n operatorSignInNotice) post(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool {
-	withdraw, _, err := n.table.postToOperator(ctx, session, notice, abandon, n.ledger)
-	if err != nil {
-		slog.Warn("the sign in notice for the operator was not posted", "err", err)
-		return func(context.Context) bool { return true }
+	posted := make(chan func(context.Context) bool, 1)
+	go func() {
+		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
+		defer cancel()
+		withdraw, _, err := n.table.postToOperator(postCtx, session, notice, abandon, n.ledger)
+		if err != nil {
+			slog.Warn("the sign in notice for the operator was not posted", "err", err)
+			withdraw = func(context.Context) bool { return true }
+		}
+		posted <- withdraw
+	}()
+	return func(withdrawCtx context.Context) bool {
+		return (<-posted)(withdrawCtx)
 	}
-	return withdraw
 }
 
 func (n operatorSignInNotice) tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func() {

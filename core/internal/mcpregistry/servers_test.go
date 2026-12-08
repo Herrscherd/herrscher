@@ -83,10 +83,10 @@ func TestResolveOfAnUnconnectedRemoteServerWithoutOAuthReturnsIt(t *testing.T) {
 	}
 }
 
-func TestAStaleSignInCauseOnAServerWithoutOAuthDoesNotHoldTheTurn(t *testing.T) {
+func TestACauseOAuthExpiredOnAServerWithoutOAuthDoesNotHoldTheTurn(t *testing.T) {
 	record := remoteWithoutOAuth(state.MCPPending)
 	record.Cause = CauseOAuthExpired
 	if AwaitsSignIn(record) {
-		t.Fatal("a server without OAuth holds the turn for a sign in that mcp connect cannot repair")
+		t.Fatal("a server without OAuth holds the turn on a cause oauth_expired that no sign in can answer")
 	}
 }

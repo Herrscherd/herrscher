@@ -252,11 +252,14 @@ func TestMCPHeaderRefusesAPlainHTTPServerInFrench(t *testing.T) {
 }
 
 func TestMCPHeaderMarksTheServerWhenItsTokenIsRefused(t *testing.T) {
-	provider, _ := oauthProviderServing(t, "AT-nobody")
+	provider, tokenCalls := oauthProviderServing(t, "AT-nobody")
 	fx := newHeaderFixture(t, provider, freshTokens())
 	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
 	if !errors.Is(err, errMCPHeaderNotYours) {
 		t.Fatalf("error = %v, want errMCPHeaderNotYours", err)
+	}
+	if got := tokenCalls.Load(); got != 1 {
+		t.Fatalf("%d token renewals for a refused token, want exactly one", got)
 	}
 	record, ok := fx.store.FindMCPServer(oauthTestServer)
 	if !ok || record.Cause != mcpregistry.CauseOAuthExpired {
@@ -265,11 +268,14 @@ func TestMCPHeaderMarksTheServerWhenItsTokenIsRefused(t *testing.T) {
 }
 
 func TestMCPHeaderMarksTheServerWhenItsRenewedTokenIsRefused(t *testing.T) {
-	provider, _ := oauthProviderServing(t, "AT-nobody")
+	provider, tokenCalls := oauthProviderServing(t, "AT-nobody")
 	fx := newHeaderFixture(t, provider, expiredTokens())
 	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
 	if !errors.Is(err, errMCPHeaderNotYours) {
 		t.Fatalf("error = %v, want errMCPHeaderNotYours", err)
+	}
+	if got := tokenCalls.Load(); got != 1 {
+		t.Fatalf("%d token renewals for a refused token, want exactly one", got)
 	}
 	record, ok := fx.store.FindMCPServer(oauthTestServer)
 	if !ok || record.Cause != mcpregistry.CauseOAuthExpired {

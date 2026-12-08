@@ -222,23 +222,54 @@ func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
 }
 
 func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
+	useVaultState(t)
+	provider := connectProvider(t)
+	dir := vault.DefaultDir()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: "https://agenda.example/mcp", Status: state.MCPPending, Owner: headerOtherPerson}}); err != nil {
+	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: provider.URL + "/mcp", Status: state.MCPPending, Owner: headerOtherPerson}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	registry := mcpRegistry{
 		cliMessages: clitext.NewMessages(),
 		lang:        func() i18n.Language { return i18n.English },
 		store:       store,
-		signIn:      new(oauthflow.Gate),
+		probe: func(context.Context, agent.MCPServer) mcpweight.Result {
+			return mcpweight.Result{Measured: true}
+		},
+		keeper:  mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+		signIn:  new(oauthflow.Gate),
+		signIns: newSignInWaits(),
+		linkTo: func(authURL string) {
+			t.Errorf("an authorization link %q was handed out for a server of another person", authURL)
+			browserReturnsFromTheProvider(t, authURL)
+		},
 	}
+	otherPersonTurn := registry.signIns.watch(headerOtherPerson)
 	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
-	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); err == nil {
+	_, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer})
+	if err == nil {
 		t.Fatal("connect accepted a server that belongs to another person")
 	}
+	if !strings.Contains(err.Error(), "belongs to another person") {
+		t.Fatalf("connect refused with %q, want the refusal that the server belongs to another person", err)
+	}
 	record, ok := store.FindMCPServer(oauthTestServer)
-	if !ok || record.Owner != headerOtherPerson || record.OAuth != nil {
-		t.Fatalf("the refused connect changed the server: %+v", record)
+	if !ok {
+		t.Fatal("the refused connect removed the server")
+	}
+	if record.Owner != headerOtherPerson {
+		t.Fatalf("owner = %q after the refused connect, want %q", record.Owner, headerOtherPerson)
+	}
+	if record.OAuth != nil {
+		t.Fatalf("the refused connect stored OAuth endpoints %+v, want none", record.OAuth)
+	}
+	if record.Status != state.MCPPending {
+		t.Fatalf("status after the refused connect = %q, want pending", record.Status)
+	}
+	select {
+	case <-otherPersonTurn:
+		t.Fatal("the refused connect woke a turn of the other person")
+	default:
 	}
 }
 

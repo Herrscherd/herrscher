@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
@@ -102,6 +103,7 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew 
 }
 
 func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer, renew bool) (agent.MCPServer, error) {
+	renewed := renew || !storedFresh(ctx, keeper, record)
 	token, err := accessToken(ctx, keeper, record, renew)
 	if err != nil {
 		return agent.MCPServer{}, err
@@ -110,18 +112,23 @@ func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, ser
 	if !refusedBy(ctx, keeper, withToken) {
 		return withToken, nil
 	}
-	if renew {
+	if renewed {
 		return agent.MCPServer{}, oauthflow.ErrNeedsSignIn
 	}
 	token, err = accessToken(ctx, keeper, record, true)
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
-	renewed := bearer(server, token)
-	if refusedBy(ctx, keeper, renewed) {
+	again := bearer(server, token)
+	if refusedBy(ctx, keeper, again) {
 		return agent.MCPServer{}, oauthflow.ErrNeedsSignIn
 	}
-	return renewed, nil
+	return again, nil
+}
+
+func storedFresh(ctx context.Context, keeper *Keeper, record state.MCPServer) bool {
+	tokens, err := oauthflow.VaultStore{Dir: keeper.Dir}.Load(ctx, OAuthSlot(record.Name))
+	return err == nil && tokens.Fresh(time.Now())
 }
 
 func bearer(server agent.MCPServer, token string) agent.MCPServer {

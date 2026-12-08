@@ -103,7 +103,7 @@ A turn that would use an OAuth server whose sign in has expired (cause `oauth_ex
 
 A held turn ends without running in three cases: the wait passes ten minutes, the user interrupts the session, or the daemon stops cleanly. The message that started the turn is then reported to the gateways as abandoned, not replayed later, and the notices posted for the wait are withdrawn. The ten-minute notice names every server still waiting. A crash that kills the daemon outright (kill -9, power loss) cannot send these reports: the notices already posted stay where they are and the message is not reported as abandoned.
 
-Two limits remain. The gateways receive the abandoned event, but the notice codes that would let them word the expiry and the wait in their own language are not in the contracts yet, so that wording is still pending under #406. A refusal by the server in the middle of a turn, after the turn started, is reported as the server's own error; a refusal met by `mcp header` or by the relay marks the server `oauth_expired`, so the next turn waits.
+Two limits remain. The gateways receive the abandoned event. The contracts carry the notice codes for the wait and the expiry (`turn.mcp_signin_required` and `turn.mcp_signin_expired`), but the gateway `Post` still takes text, so the host renders their wording in the operator's language for now. A refusal by the server in the middle of a turn, after the turn started, is reported as the server's own error; a refusal met by `mcp header` or by the relay marks the server `oauth_expired`, so the next turn waits.
 
 ## Not in this release
 

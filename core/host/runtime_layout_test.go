@@ -64,3 +64,7 @@ func testRuntime(t *testing.T) RuntimeLayout {
 	t.Helper()
 	return isolatedRuntimeDir(t)
 }
+
+func noMultiplexingLayout() RuntimeLayout {
+	return RuntimeLayout{}
+}

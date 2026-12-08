@@ -39,8 +39,10 @@ type hostMessages struct {
 	sshVersion *runner.SSHVersion
 }
 
+var embeddedHostCatalog = sync.OnceValues(buildHostCatalog)
+
 func newHostMessages() *hostMessages {
-	return &hostMessages{catalog: sync.OnceValues(buildHostCatalog), sshVersion: runner.NewSSHVersion()}
+	return &hostMessages{catalog: embeddedHostCatalog, sshVersion: runner.NewSSHVersion()}
 }
 
 // Messages is the catalogue owner a caller keeps for as long as it renders host errors.

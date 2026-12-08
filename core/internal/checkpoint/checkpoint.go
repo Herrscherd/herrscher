@@ -8,6 +8,7 @@ package checkpoint
 import (
 	"bytes"
 	"cmp"
+	"container/list"
 	"context"
 	"errors"
 	"fmt"
@@ -39,6 +40,7 @@ const (
 	deletedStatus       = "D"
 	indexFileName       = "index"
 	tempDirPattern      = "herrscher-checkpoint-"
+	changesCacheLimit   = 1024
 )
 
 var (
@@ -54,8 +56,22 @@ var (
 
 // Store serializes the git operations of each worktree, so two checkpoints under one key never share a number.
 type Store struct {
-	mu   sync.Mutex
-	dirs map[string]*sync.Mutex
+	mu           sync.Mutex
+	dirs         map[string]*sync.Mutex
+	changesMu    sync.Mutex
+	changes      map[changesKey]*list.Element
+	changesOrder list.List
+}
+
+type changesKey struct {
+	dir  string
+	from string
+	to   string
+}
+
+type changeEntry struct {
+	key     changesKey
+	changes []Change
 }
 
 // Meta describes the user message a checkpoint is taken before.
@@ -139,13 +155,63 @@ func (s *Store) Current(ctx context.Context, dir string) (string, error) {
 	return snapshotTree(ctx, dir)
 }
 
-// Changes lists the files that differ between two commits, as git reports them.
-func Changes(ctx context.Context, dir, from, to string) ([]Change, error) {
-	out, err := git(ctx, dir, nil, nil, "diff-tree", "-r", "-z", "--numstat", "--no-renames", from, to)
+// Changes lists the files that differ between two commits, from a bounded cache.
+func (s *Store) Changes(ctx context.Context, dir, before, after string) ([]Change, error) {
+	key := changesKey{dir: dir, from: before, to: after}
+	if changes, ok := s.cachedChanges(key); ok {
+		return changes, nil
+	}
+	out, err := git(ctx, dir, nil, nil, "diff-tree", "-r", "-z", "--numstat", "--no-renames", before, after)
 	if err != nil {
 		return nil, err
 	}
-	return parseNumstat(out), nil
+	changes := parseNumstat(out)
+	s.rememberChanges(key, changes)
+	return slices.Clone(changes), nil
+}
+
+func (s *Store) cachedChanges(key changesKey) ([]Change, bool) {
+	s.changesMu.Lock()
+	defer s.changesMu.Unlock()
+	element, ok := s.changes[key]
+	if !ok {
+		return nil, false
+	}
+	s.changesOrder.MoveToFront(element)
+	entry, ok := element.Value.(changeEntry)
+	if !ok {
+		return nil, false
+	}
+	return slices.Clone(entry.changes), true
+}
+
+func (s *Store) rememberChanges(key changesKey, changes []Change) {
+	s.changesMu.Lock()
+	defer s.changesMu.Unlock()
+	if s.changes == nil {
+		s.changes = make(map[changesKey]*list.Element)
+	}
+	if element, known := s.changes[key]; known {
+		element.Value = changeEntry{key: key, changes: changes}
+		s.changesOrder.MoveToFront(element)
+		return
+	}
+	if len(s.changes) >= changesCacheLimit {
+		s.evictLeastRecentChanges()
+	}
+	s.changes[key] = s.changesOrder.PushFront(changeEntry{key: key, changes: changes})
+}
+
+func (s *Store) evictLeastRecentChanges() {
+	oldest := s.changesOrder.Back()
+	if oldest == nil {
+		return
+	}
+	entry, ok := oldest.Value.(changeEntry)
+	if ok {
+		delete(s.changes, entry.key)
+	}
+	s.changesOrder.Remove(oldest)
 }
 
 // Restore rewinds the worktree dir to checkpoint index under key. It first

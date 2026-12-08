@@ -34,7 +34,7 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 func showRegistry(t *testing.T, st *state.State, opener forgeOpener, notices *sessionNotices) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, opener, nil, notices, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, opener, nil, notices, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg

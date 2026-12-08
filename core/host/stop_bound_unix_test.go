@@ -19,7 +19,7 @@ func (d delayedDrainer) DrainBridges() error {
 }
 
 func TestStopDurationGrowsWithEachStuckPhase(t *testing.T) {
-	window := 2 * time.Second
+	window := time.Second
 	cases := []struct {
 		name    string
 		write   bool

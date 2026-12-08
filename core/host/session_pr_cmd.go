@@ -68,6 +68,7 @@ type sessionPRs struct {
 	reviews     *reviewLoop
 	notices     *sessionNotices
 	git         gitRunner
+	sightings   *prSightings
 }
 
 type prTarget struct {
@@ -111,14 +112,14 @@ type prCommentView struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop) error {
-	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices)
+func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, sightings *prSightings) error {
+	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices, sightings)
 	prs.reviews = reviews
 	return prs.addTo(reg)
 }
 
-func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, forgeLimit time.Duration, notices *sessionNotices) sessionPRs {
-	return sessionPRs{messages: messages, lang: lang, store: store, opener: opener, credentials: credentials, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit}
+func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
+	return sessionPRs{messages: messages, lang: lang, store: store, opener: opener, credentials: credentials, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings}
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {

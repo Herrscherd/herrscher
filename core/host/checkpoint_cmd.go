@@ -420,7 +420,7 @@ func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktre
 		if position+1 < len(entries) {
 			next = entries[position+1].Commit
 		}
-		changes, err := checkpoint.Changes(ctx, worktree, entry.Commit, next)
+		changes, err := checkpoints.Changes(ctx, worktree, entry.Commit, next)
 		if err != nil {
 			return nil, err
 		}

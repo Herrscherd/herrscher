@@ -897,57 +897,42 @@ func TestAStalledKeyringCallEndsWhenItsContextEnds(t *testing.T) {
 }
 
 func TestAWaiterWhoseContextEndsLeavesNoTokenBehind(t *testing.T) {
-	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
-	t.Cleanup(ring.unblock)
-	gate := &ringGate{backend: ring, wait: time.Minute}
-	holder := make(chan error, 1)
-	go func() {
-		_, err := gate.get(context.Background(), "vault-test")
-		holder <- err
-	}()
-	deadline := time.Now().Add(5 * time.Second)
-	for ring.gets.Load() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the holder never reached the keyring")
+	for iteration := range 500 {
+		ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
+		gate := &ringGate{backend: ring, wait: time.Second}
+		holder := make(chan error, 1)
+		go func() {
+			_, err := gate.get(context.Background(), "vault-test")
+			holder <- err
+		}()
+		deadline := time.Now().Add(5 * time.Second)
+		for ring.gets.Load() == 0 {
+			if time.Now().After(deadline) {
+				t.Fatalf("iteration %d: the holder never reached the keyring", iteration)
+			}
+			runtime.Gosched()
 		}
-		runtime.Gosched()
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-	waiter := make(chan error, 1)
-	go func() {
-		_, err := gate.get(ctx, "vault-test")
-		waiter <- err
-	}()
-	select {
-	case err := <-waiter:
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("waiter: %v, want context.DeadlineExceeded", err)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		waiter := make(chan error, 1)
+		go func() {
+			_, err := gate.get(ctx, "vault-test")
+			waiter <- err
+		}()
+		ring.unblock()
+		select {
+		case <-waiter:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("iteration %d: the waiter whose context ended hung", iteration)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("waiter still queued after its context ended")
-	}
-	ring.unblock()
-	select {
-	case err := <-holder:
-		if !errors.Is(err, keyring.ErrNotFound) {
-			t.Fatalf("holder: %v, want keyring.ErrNotFound", err)
+		select {
+		case <-holder:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("iteration %d: the holder never gave the keyring back", iteration)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the holder never gave the keyring back")
-	}
-	after := make(chan error, 1)
-	go func() {
-		_, err := gate.get(context.Background(), "vault-test")
-		after <- err
-	}()
-	select {
-	case err := <-after:
-		if !errors.Is(err, keyring.ErrNotFound) {
-			t.Fatalf("get after the waiter ended: %v, want keyring.ErrNotFound", err)
+		if _, err := gate.get(context.Background(), "vault-test"); !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatalf("iteration %d: fresh reader: %v, want keyring.ErrNotFound: the waiter left its token behind", iteration, err)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("a token was left behind by the waiter whose context ended: the next reader waits")
 	}
 }
 

@@ -98,3 +98,26 @@ func TestAFolderBackLiftsOnlyItsOwnPauseAndStartsTheSession(t *testing.T) {
 		t.Fatalf("starts = %v, want the session started once its folder is back", starts)
 	}
 }
+
+func TestAStaleFolderSnapshotDoesNotClearABudgetPause(t *testing.T) {
+	st := goneFolderState(t)
+	sess, _ := st.FindSession("gone")
+	if err := os.MkdirAll(sess.Worktree, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetPausedReason("gone", "cost"); err != nil {
+		t.Fatal(err)
+	}
+	var starts []string
+	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
+	stale := sess
+	stale.PausedReason = state.PausedWorkdirGone
+
+	if err := h.admitWorkdir(stale); err != nil {
+		t.Fatalf("admitWorkdir = %v, want nil for a folder that is back", err)
+	}
+	current, _ := st.FindSession("gone")
+	if current.PausedReason != "cost" {
+		t.Fatalf("PausedReason = %q, want the budget pause kept against a stale folder snapshot", current.PausedReason)
+	}
+}

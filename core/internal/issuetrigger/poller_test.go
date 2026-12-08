@@ -185,7 +185,7 @@ func (h *harness) newPoller(store *state.State) *Poller {
 	if h.forge.conditional {
 		forgeClient = &conditionalForge{h.forge}
 	}
-	open := func(context.Context, contracts.ForgeHost) (contracts.Forge, error) { return forgeClient, nil }
+	open := func(context.Context, Target) (contracts.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
 		h.seeded = append(h.seeded, session+"|"+task)
 		return true

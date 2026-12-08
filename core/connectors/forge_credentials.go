@@ -9,6 +9,12 @@ import (
 
 const settingHost = "host"
 
+type ForgeConnection struct {
+	Name        string
+	Host        contracts.ForgeHost
+	Credentials contracts.ForgeCredentials
+}
+
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost
 	key     string
@@ -20,14 +26,41 @@ func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contr
 	if err != nil {
 		return nil, err
 	}
-	host, err := connectionHost(instance)
-	if err != nil || host != repo.Host() {
+	bound, err := s.bind(instance)
+	if err != nil {
+		return nil, err
+	}
+	if bound.host != repo.Host() {
 		s.record(ctx, caller, withPaths(Entry{Op: opRepository, Outcome: OutcomeRefused, Reason: "host"}, []string{repo.Host().String() + "/" + repo.Namespace() + "/" + repo.Name()}))
 		return nil, ErrRepositoryRefused
 	}
+	return bound, nil
+}
+
+func (s Service) ForgeConnections(ctx context.Context) ([]ForgeConnection, error) {
+	instances, err := s.catalog.Load()
+	if err != nil {
+		return nil, err
+	}
+	var connections []ForgeConnection
+	for _, instance := range instances {
+		bound, err := s.bind(instance)
+		if err != nil {
+			continue
+		}
+		connections = append(connections, ForgeConnection{Name: instance.Name, Host: bound.host, Credentials: bound})
+	}
+	return connections, nil
+}
+
+func (s Service) bind(instance Instance) (boundForgeCredentials, error) {
+	host, err := connectionHost(instance)
+	if err != nil {
+		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
+	}
 	key := soleSecret(s.kindOf(instance.Kind))
 	if key == "" {
-		return nil, contracts.ErrForgeNotConnected
+		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
 	}
 	return boundForgeCredentials{
 		host:    host,

@@ -7,7 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/forgecreds"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 )
@@ -20,13 +20,6 @@ const (
 
 type repoProbe func(ctx context.Context, forge contracts.Forge, host contracts.ForgeHost, origin string) (string, *contracts.RepoPermission, error)
 
-func forgeCredentials(creds *forgecreds.Credentials) contracts.ForgeCredentials {
-	if creds == nil {
-		return nil
-	}
-	return creds
-}
-
 // CheckoutOrigin returns the origin URL of the git checkout at dir, or an empty
 // string when dir is not a checkout with an origin.
 func CheckoutOrigin(ctx context.Context, dir string) string {
@@ -38,24 +31,33 @@ func CheckoutOrigin(ctx context.Context, dir string) string {
 }
 
 func forgeProbes(inputs healthInputs) []health.Probe {
-	if inputs.forge == nil || !forgeBuilt(forgeport.KindGitHub) {
+	if len(inputs.forges) == 0 || !forgeBuilt(forgeport.KindGitHub) {
 		return nil
 	}
+	probes := make([]health.Probe, 0, len(inputs.forges))
+	for _, connection := range inputs.forges {
+		probes = append(probes, forgeProbe(inputs, connection))
+	}
+	return probes
+}
+
+func forgeProbe(inputs healthInputs, connection connectors.ForgeConnection) health.Probe {
 	open := func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error) {
-		return forgeport.Open(ctx, forgeport.KindGitHub, host, inputs.forge)
+		return forgeport.Open(ctx, forgeport.KindGitHub, host, connection.Credentials)
 	}
+	cache := newForgeCache(time.Now)
 	probeRepo := sessionRepoAccess
-	if inputs.watching && inputs.forgeCache != nil {
-		probeRepo = inputs.forgeCache.repoAccess(probeRepo)
+	if inputs.watching {
+		probeRepo = cache.repoAccess(probeRepo)
 	}
-	run := githubRun(open, inputs.repo, probeRepo)
-	if inputs.watching && inputs.forgeCache != nil {
-		run = inputs.forgeCache.memo(run, inputs.repo)
+	run := githubRun(open, connection.Host, inputs.repo, probeRepo)
+	if inputs.watching {
+		run = cache.memo(run, inputs.repo)
 	}
-	return []health.Probe{{
-		Check: health.Check{Group: health.GroupForge, Name: forgeport.KindGitHub},
+	return health.Probe{
+		Check: health.Check{Group: health.GroupForge, Name: connection.Name},
 		Run:   run,
-	}}
+	}
 }
 
 type forgeOpener func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error)
@@ -70,12 +72,8 @@ func forgeBuilt(kind string) bool {
 	return false
 }
 
-func githubRun(open forgeOpener, origin string, probeRepo repoProbe) runFunc {
+func githubRun(open forgeOpener, host contracts.ForgeHost, origin string, probeRepo repoProbe) runFunc {
 	return func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
-		host, err := contracts.ParseForgeHost(forgeport.GitHubHost)
-		if err != nil {
-			return health.Unreachable(err), health.Facts{}
-		}
 		forge, err := open(ctx, host)
 		if err != nil {
 			return health.Unreachable(err), health.Facts{}

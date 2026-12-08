@@ -20,7 +20,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/scope"
@@ -127,9 +126,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	credentials := forgecreds.New(*parsed.state)
 	opts := started.hubOptions(host.Options{
-		Forge:            credentials,
 		Warnings:         os.Stderr,
 		StatePath:        *parsed.state,
 		Runtime:          layout,
@@ -347,7 +344,6 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	opts := host.Options{
-		Forge:      forgecreds.New(host.DefaultStatePath()),
 		Warnings:   os.Stderr,
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),

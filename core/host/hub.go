@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -35,7 +34,7 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
-	forge        *forgecreds.Credentials
+	forges       *connectorHost
 	lang         i18n.Language
 	language     languageSource
 	st           *state.State
@@ -116,8 +115,8 @@ func withLifetime(ctx context.Context) hubOption {
 	return func(h *hub) { h.stopped = ctx.Done() }
 }
 
-func withForge(credentials *forgecreds.Credentials) hubOption {
-	return func(h *hub) { h.forge = credentials }
+func withForges(forges *connectorHost) hubOption {
+	return func(h *hub) { h.forges = forges }
 }
 
 func withTranscripts(folds *transcripts.Cache) hubOption {
@@ -517,12 +516,20 @@ func (h *hub) Pick(name, value string) bool {
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 	out := workspaceRepos(h.st.WorkspaceRoot())
-	repos, err := newForgeClient(h.forge).List(ctx)
+	connections, err := h.forges.forgeConnections(ctx)
 	if err != nil {
 		slog.Warn("repos unavailable", "err", err)
 		return out, nil
 	}
-	return append(out, remoteRepos(repos)...), nil
+	for _, connection := range connections {
+		repos, err := forge.New(connection.Credentials).List(ctx)
+		if err != nil {
+			slog.Warn("repos unavailable", "err", err)
+			continue
+		}
+		out = append(out, remoteRepos(repos)...)
+	}
+	return out, nil
 }
 
 func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
@@ -535,13 +542,6 @@ func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
 		out = append(out, contracts.RepoRef{Name: spec, Description: repo.Desc})
 	}
 	return out
-}
-
-func newForgeClient(credentials *forgecreds.Credentials) *forge.Client {
-	if credentials == nil {
-		return forge.New(nil)
-	}
-	return forge.New(credentials)
 }
 
 func workspaceRepos(workspace string) []contracts.RepoRef {

@@ -74,8 +74,8 @@ func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]conf
 	return targets, nil
 }
 
-func newIssueTriggers(messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time) issueTriggers {
-	poller := issuetrigger.NewPoller(store, GitHubOpener(options.Forge), runningHub, sessions.Seed, issueTriggerTask(messages, options.languageSource()), clock)
+func newIssueTriggers(messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, forges *connectorHost) issueTriggers {
+	poller := issuetrigger.NewPoller(store, issueTriggerOpener(forges), runningHub, sessions.Seed, issueTriggerTask(messages, options.languageSource()), clock)
 	return issueTriggers{poller: poller, targets: targets}
 }
 

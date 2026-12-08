@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -30,8 +31,7 @@ type healthInputs struct {
 	accounts      accounts.Store
 	compaction    compactionPolicy
 	ledger        usage.Ledger
-	forge         contracts.ForgeCredentials
-	forgeCache    *forgeCache
+	forges        []connectors.ForgeConnection
 	repo          string
 	watching      bool
 	now           func() time.Time
@@ -506,7 +506,7 @@ func compactorPlugin(name string) (contracts.Plugin, bool) {
 	return contracts.Plugin{}, false
 }
 
-func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forge contracts.ForgeCredentials) healthInputs {
+func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection) healthInputs {
 	store, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)
@@ -520,8 +520,7 @@ func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceI
 		compaction: policy,
 		ledger:     usage.Ledger{Dir: usageDir(partDir), Now: time.Now},
 		now:        time.Now,
-		forge:      forge,
-		forgeCache: newForgeCache(time.Now),
+		forges:     forges,
 		probes:     newProbeCache(time.Now),
 	}
 }

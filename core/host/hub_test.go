@@ -15,6 +15,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -477,6 +479,7 @@ func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	registerOnlyForgePlugin(t, githubPlugin(failingForge{}))
 	logs := recordDefaultLogs(t)
 	h := newTestHub(t)
+	h.forges = gitHubConnectorHost(t, "octo", "gh-octo")
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -507,4 +510,17 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	if got := byName["unset"].Language; got != 0 {
 		t.Fatalf("session without a language Language = %v, want zero", got)
 	}
+}
+
+func gitHubConnectorHost(t *testing.T, name, secret string) *connectorHost {
+	t.Helper()
+	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
+	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
+	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": secret}, "secret"); err != nil {
+		t.Fatalf("Add(%s): %v", name, err)
+	}
+	fake := connectorstest.New(t, forgeport.KindGitHub)
+	return &connectorHost{families: map[string]*connectorVerbs{
+		forgeport.KindGitHub: {service: connectors.NewService(catalog, fake.Connector())},
+	}}
 }

@@ -23,7 +23,11 @@ lead session and everything it delegated share one cohort budget. The climb and 
 both carry a visited set, so a `Parent` cycle cannot loop.
 
 Usage is never tracked separately: the gate **re-derives it from the transcript fold** on
-every check, so the transcript stays the single source of truth.
+every check, so the transcript stays the single source of truth. The fold is incremental: the
+daemon keeps, per transcript, the byte offset it has read up to, and each check folds only what
+was appended since. A session with no cap at all skips the fold entirely. When a transcript is
+replaced (compaction rewrites the file), the fold starts again from the top, detected by a new
+file identity or by a size below the offset.
 
 ## Setting caps
 

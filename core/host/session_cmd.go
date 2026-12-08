@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 var (
@@ -35,16 +36,16 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, warnings io.Writer) error {
+func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer) error {
 	seen := newSeenTable(time.Now())
 	return addVerbs(
 		reg,
 		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings)),
 		sessionSendVerb(sessions),
 		sessionPickVerb(cliMessages, lang, approvals, sessions),
-		sessionInfoVerb(store, partDir, sessions, models),
+		sessionInfoVerb(store, partDir, sessions, models, folds),
 		sessionChangesVerb(cliMessages, lang, store),
-		sessionOverviewVerb(overviewSource{st: store, partDir: partDir, sessions: sessions, approvals: approvals, tallies: newTallyCache(), seen: seen}),
+		sessionOverviewVerb(overviewSource{st: store, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
 		sessionSeenVerb(seen),
 		sessionScrollbackVerb(partDir, lang),
 		sessionWatchVerb(sessions.messages, store, sessions.journal),
@@ -153,11 +154,11 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	return nil
 }
 
-func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
+func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache) contracts.Cmd {
 	return contracts.New(nsSession, "info").
 		Help(clitext.CmdHelpSessionInfo).
 		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(sessionInfos(store, partDir, sessions.compaction, modelTermsFor(models)))
+			b, err := json.Marshal(sessionInfos(store, partDir, folds, sessions.compaction, modelTermsFor(models)))
 			return contracts.DataResult(string(b)), err
 		})
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const quietWindow = 150 * time.Millisecond
@@ -551,7 +552,7 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	}
 	policy := compactPolicy(50)
 	policy.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})
-	infos := sessionInfos(st, t.TempDir(), policy, modelTermsFor(nil))
+	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(), policy, modelTermsFor(nil))
 	byName := make(map[string]contracts.SessionInfo, len(infos))
 	for _, info := range infos {
 		byName[info.Name] = info
@@ -588,7 +589,7 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 		}
 		return modelTerms{}
 	}
-	infos := sessionInfos(st, t.TempDir(), compactPolicy(50), terms)
+	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(), compactPolicy(50), terms)
 	if len(infos) != 1 || infos[0].ContextWindow != 1_000_000 {
 		t.Fatalf("ContextWindow = %+v, want the model's 1000000", infos)
 	}

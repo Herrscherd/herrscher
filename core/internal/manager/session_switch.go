@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -68,7 +69,7 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switch
 		return h.text(clitext.SessionSwitchedNoResume, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})
 	}
 	seedText := buildHandoffSeed(
-		state.ReadTranscript(state.TranscriptPath(h.partDir, name), sessionLogTranscriptCap),
+		transcripts.Last(state.TranscriptPath(h.partDir, name), sessionLogTranscriptCap),
 		handoff,
 	)
 	if seedText != "" && h.seed != nil && !h.injectSeed(ctx, name, seedText) {
@@ -87,7 +88,7 @@ func (h *Handler) injectSeed(ctx context.Context, name, task string) bool {
 // backend that keeps no transcript of its own carries the conversation on. It reports true when there is nothing
 // to send.
 func DeliverHandoff(ctx context.Context, seed func(name, task string) bool, transcript, name string) bool {
-	text := buildHandoffSeed(state.ReadTranscript(transcript, sessionLogTranscriptCap), "full")
+	text := buildHandoffSeed(transcripts.Last(transcript, sessionLogTranscriptCap), "full")
 	if text == "" {
 		return true
 	}

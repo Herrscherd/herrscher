@@ -2,6 +2,7 @@ package manager
 
 import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func cohortTotals(target state.Session, all []state.Session,
@@ -40,49 +41,33 @@ func cohortTotals(target state.Session, all []state.Session,
 	return sessionUsage{cost: totalCost, tokens: totalTokens}
 }
 
-type transcriptUsage struct {
-	usage *usageJSON
-	task  string
-}
-
-func aggregateUsage(entries []state.TranscriptEntry) transcriptUsage {
-	if len(entries) == 0 {
-		return transcriptUsage{}
+func usageView(tally transcripts.Tally) *usageJSON {
+	if tally.Entries == 0 {
+		return nil
 	}
-	summary := &usageJSON{StartedAt: entries[0].Ts}
-	var task string
-	for idx := range entries {
-		entry := &entries[idx]
-		switch entry.Role {
-		case "assistant":
-			summary.Turns++
-			summary.Cost += entry.Cost
-			summary.TokensIn += entry.TokensIn
-			summary.TokensOut += entry.TokensOut
-			summary.CacheRead += entry.CacheRead
-			summary.CacheCreate += entry.CacheCreate
-		case "user":
-			task = entry.Text
-		}
+	spent := tally.Assistant
+	return &usageJSON{
+		StartedAt:   tally.StartedAt,
+		Turns:       spent.Turns,
+		Cost:        spent.Cost,
+		TokensIn:    spent.TokensIn,
+		TokensOut:   spent.TokensOut,
+		CacheRead:   spent.CacheRead,
+		CacheCreate: spent.CacheCreate,
 	}
-	return transcriptUsage{usage: summary, task: task}
 }
 
 func (h *Handler) attachUsage(row *sessionJSON) {
-	entries := state.ReadTranscript(state.TranscriptPath(h.partDir, row.Name), 0)
-	if agg := aggregateUsage(entries); agg.usage != nil {
-		row.Usage = agg.usage
-		if agg.task != "" {
-			row.Task = agg.task
+	tally := h.folds.Tally(state.TranscriptPath(h.partDir, row.Name))
+	if usage := usageView(tally); usage != nil {
+		row.Usage = usage
+		if tally.LastUser != "" {
+			row.Task = tally.LastUser
 		}
 	}
 }
 
 func (h *Handler) usageOf(s state.Session) sessionUsage {
-	entries := state.ReadTranscript(state.TranscriptPath(h.partDir, s.Name), 0)
-	usage := aggregateUsage(entries).usage
-	if usage == nil {
-		return sessionUsage{}
-	}
-	return sessionUsage{cost: usage.Cost, tokens: nonNegativeCount(usage.TokensIn + usage.TokensOut)}
+	spent := h.folds.Tally(state.TranscriptPath(h.partDir, s.Name)).Assistant
+	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut)}
 }

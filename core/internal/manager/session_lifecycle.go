@@ -46,6 +46,7 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 	}
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveTranscript(state.TranscriptPath(h.partDir, name)) }), "remove transcript of "+name)
+	h.folds.Forget(state.TranscriptPath(h.partDir, name))
 	h.warnIfFailed(rtk.RemoveCondensed(h.partDir, name), "remove condensed output of "+name)
 	if note != "" {
 		return contracts.DataResult(h.text(clitext.SessionClosed, clitext.Params{clitext.ParamName: name}) + note), nil
@@ -140,6 +141,7 @@ func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (co
 	}); err != nil {
 		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name), clitext.ParamErr: err.Error()})
 	}
+	h.folds.Forget(state.TranscriptPath(h.partDir, name))
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.ParticipantsPath(h.partDir, name), state.ParticipantsPath(h.partDir, target))
 	}); err != nil {

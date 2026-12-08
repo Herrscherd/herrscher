@@ -2,9 +2,13 @@ package host
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -197,4 +201,121 @@ func TestWorktreeListMarksLinkedWorktreeWhoseGitStateIsBrokenWithoutFailing(t *t
 	if got := worktreeAt(t, list, healthy); got.Broken || got.Branch != "session/ab12/healthy" {
 		t.Fatalf("healthy = %+v", got)
 	}
+}
+
+func TestWorktreeListResolvesTheBaseOncePerRepository(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	linked := managedWorktree(t, repo, "one")
+	managedWorktree(t, repo, "two")
+	managedWorktree(t, repo, "three")
+	if err := st.AddSession(state.Session{Name: "one", ChannelID: "chan-one", Worktree: linked}); err != nil {
+		t.Fatal(err)
+	}
+	calls := recordGitCalls(t)
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	if len(list) != 3 {
+		t.Fatalf("listed %d worktrees, want 3", len(list))
+	}
+	logged, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(logged), "refs/remotes/origin/HEAD"); n != 1 {
+		t.Fatalf("base resolved %d times for one repository, want 1", n)
+	}
+}
+
+func recordGitCalls(t *testing.T) string {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := filepath.Join(t.TempDir(), "calls")
+	bin := t.TempDir()
+	script := "#!/bin/sh\necho \"$@\" >> " + calls + "\nexec " + realGit + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return calls
+}
+
+func TestWorktreeListQueriesAtMostEightWorktreesAtOnce(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	linked := managedWorktree(t, repo, "linked")
+	for i := range 10 {
+		managedWorktree(t, repo, fmt.Sprintf("orphan%02d", i))
+	}
+	if err := st.AddSession(state.Session{Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+		t.Fatal(err)
+	}
+	inFlight := timedGit(t, "no-such-worktree", 50*time.Millisecond)
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	if len(list) != 11 {
+		t.Fatalf("listed %d worktrees, want 11", len(list))
+	}
+	peak := peakInFlight(t, inFlight)
+	if peak > 8 || peak < 2 {
+		t.Fatalf("at most %d git calls ran at once, want between 2 and 8", peak)
+	}
+}
+
+func TestWorktreeListReportsEntriesInPathOrderWhateverTheReplyOrder(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	slow := managedWorktree(t, repo, "aaa-slow")
+	linked := managedWorktree(t, repo, "mmm")
+	last := managedWorktree(t, repo, "zzz")
+	if err := st.AddSession(state.Session{Name: "mmm", ChannelID: "chan-mmm", Worktree: linked}); err != nil {
+		t.Fatal(err)
+	}
+	timedGit(t, "aaa-slow", 300*time.Millisecond)
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	want := []string{slow, linked, last}
+	if len(list) != len(want) {
+		t.Fatalf("listed %d worktrees, want %d", len(list), len(want))
+	}
+	for idx, path := range want {
+		if list[idx].Path != path {
+			t.Fatalf("entry %d is %s, want %s (path order)", idx, list[idx].Path, path)
+		}
+	}
+}
+
+func timedGit(t *testing.T, slowMarker string, slow time.Duration) string {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inFlight := filepath.Join(t.TempDir(), "inflight")
+	bin := t.TempDir()
+	script := fmt.Sprintf("#!/bin/sh\necho + >> %[1]s\ncase \"$*\" in *%[2]s*) sleep %[3]g ;; *) sleep %[4]g ;; esac\n%[5]s \"$@\"\nstatus=$?\necho - >> %[1]s\nexit $status\n",
+		inFlight, slowMarker, slow.Seconds(), (50 * time.Millisecond).Seconds(), realGit)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return inFlight
+}
+
+func peakInFlight(t *testing.T, log string) int {
+	t.Helper()
+	logged, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, peak := 0, 0
+	for _, mark := range strings.Fields(string(logged)) {
+		if mark == "+" {
+			running++
+			peak = max(peak, running)
+		} else {
+			running--
+		}
+	}
+	return peak
 }

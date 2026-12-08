@@ -142,13 +142,13 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 	if d.signInStore == nil || d.notice == nil {
 		return signInReady
 	}
+	interrupted := d.suspend()
+	defer d.resume()
 	pending := pendingSignIns(d.signInStore, d.name)
 	if len(pending) == 0 {
 		return signInReady
 	}
 	owner := sessionPerson(d.signInStore, d.name)
-	interrupted := d.suspend()
-	defer d.resume()
 	var withdrawals []func(context.Context) bool
 	defer func() {
 		for _, withdraw := range withdrawals {

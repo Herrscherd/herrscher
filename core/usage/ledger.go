@@ -72,13 +72,6 @@ type Ledger struct {
 	Log  *slog.Logger
 }
 
-func (l Ledger) logger() *slog.Logger {
-	if l.Log == nil {
-		return slog.Default()
-	}
-	return l.Log
-}
-
 // Append writes the records to the files of their days, then prunes the files
 // past the retention.
 func (l Ledger) Append(ctx context.Context, records []Record) error {
@@ -212,7 +205,7 @@ func (l Ledger) readDays(root *os.Root, since, now time.Time) ([]Record, error) 
 		name := fileName(at)
 		records, err := l.readDay(root, name, since)
 		if err != nil {
-			l.logger().Warn("usage ledger: day left out, it could not be read whole", "file", name, "err", err)
+			l.Log.Warn("usage ledger: day left out, it could not be read whole", "file", name, "err", err)
 			unreadable = errors.Join(unreadable, err)
 			continue
 		}

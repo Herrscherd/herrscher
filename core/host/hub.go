@@ -50,6 +50,7 @@ type hub struct {
 	now          func() time.Time
 	warnings     io.Writer
 	messages     *hostMessages
+	log          *slog.Logger
 	cliMessages  *clitext.Messages
 	sink         *warningSink
 	hosts        manager.Hosts
@@ -108,6 +109,10 @@ type forgetter interface{ forget(string) }
 
 type hubOption func(*hub)
 
+func withLog(log *slog.Logger) hubOption {
+	return func(h *hub) { h.log = log }
+}
+
 func withWarnings(w io.Writer) hubOption {
 	return func(h *hub) { h.warnings = w }
 }
@@ -133,7 +138,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+	created := &hub{folds: transcripts.NewCache(st.Log()), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {

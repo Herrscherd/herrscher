@@ -344,7 +344,7 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 func TestLastCompactionsReadsTheSevenDayWindow(t *testing.T) {
 	now := time.Now().UTC()
 	latest := now.Add(-time.Hour)
-	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardUsageLog()}
 	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now.Add(-2 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 		{Time: latest, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactFailed}},
@@ -366,7 +366,7 @@ func TestLastCompactionsReadsTheSevenDayWindow(t *testing.T) {
 func TestLastCompactionsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	now := time.Now().UTC()
 	dir := t.TempDir()
-	ledger := usage.Ledger{Dir: dir, Now: time.Now}
+	ledger := usage.Ledger{Dir: dir, Now: time.Now, Log: discardUsageLog()}
 	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 	}); err != nil {
@@ -393,7 +393,7 @@ func TestLastCompactionsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 	now := time.Now().UTC()
 	dir := t.TempDir()
-	ledger := usage.Ledger{Dir: dir, Now: time.Now}
+	ledger := usage.Ledger{Dir: dir, Now: time.Now, Log: discardUsageLog()}
 	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 	}); err != nil {
@@ -425,7 +425,7 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 
 func TestCompactionProbesReportTheKeyTheLastReplyAndTheLastError(t *testing.T) {
 	now := time.Now().UTC()
-	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardUsageLog()}
 	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now.Add(-3 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 		{Time: now.Add(-time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactFailed, Note: "boom"}},
@@ -474,7 +474,7 @@ func TestRequiredEnvNamesTheFirstRequiredVariable(t *testing.T) {
 
 func TestLastCompactionsIgnoresRunsOutsideTheProbeWindow(t *testing.T) {
 	now := time.Now().UTC()
-	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardUsageLog()}
 	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now.AddDate(0, 0, -30), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 	}); err != nil {

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"strings"
 
@@ -84,9 +83,7 @@ type gitRunner func(ctx context.Context, dir string, env []string, args ...strin
 
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(cmd.Env, env...)
 	out, err := cmd.Output()
 	if err != nil && ctx.Err() != nil {
 		return "", ctx.Err()

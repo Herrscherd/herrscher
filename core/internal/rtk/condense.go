@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
 const (
@@ -156,7 +157,7 @@ func createRaw(dir *os.Root) (string, *os.File, error) {
 }
 
 func execute(ctx context.Context, argv []string, out io.Writer) (int, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := runner.Local{}.Command(ctx, "", argv...)
 	cmd.Stdout = out
 	cmd.Stderr = out
 	err := cmd.Run()

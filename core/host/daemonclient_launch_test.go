@@ -3,10 +3,11 @@ package host
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func TestLaunchProjectNamesTheRepositoryUnderTheWorkspace(t *testing.T) {
@@ -16,7 +17,7 @@ func TestLaunchProjectNamesTheRepositoryUnderTheWorkspace(t *testing.T) {
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(context.Background(), "git", "init", "-q", repo).CombinedOutput(); err != nil {
+	if out, err := gitenv.Command(context.Background(), "init", "-q", repo).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	outside := t.TempDir()
@@ -59,7 +60,7 @@ func TestLaunchProjectThroughASymlinkedWorkspace(t *testing.T) {
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(context.Background(), "git", "init", "-q", repo).CombinedOutput(); err != nil {
+	if out, err := gitenv.Command(context.Background(), "init", "-q", repo).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	statePath := filepath.Join(t.TempDir(), "state.json")

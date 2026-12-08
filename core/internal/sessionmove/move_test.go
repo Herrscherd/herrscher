@@ -7,13 +7,14 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 var (
@@ -516,7 +517,7 @@ func initEmptyRepo(ctx context.Context, dir string) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, "git", "init", "-q", "-b", "work", dir)
+	cmd := gitenv.Command(ctx, "init", "-q", "-b", "work", dir)
 	return cmd.Run()
 }
 

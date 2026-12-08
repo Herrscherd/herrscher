@@ -105,8 +105,6 @@ func (h *Handler) cloneError(err error) error {
 	switch {
 	case errors.Is(err, forge.ErrRepoSpec):
 		return h.localized(forge.ErrRepoSpec, clitext.HostErrRepoSpec)
-	case errors.Is(err, forge.ErrConfigCount):
-		return h.localized(forge.ErrConfigCount, clitext.HostErrConfigCount)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
 		return localize(h.messages, h.currentLanguage(), "clone: "+err.Error(), clitext.HostErrForgeNotConnected, clitext.Params{}, err)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -12,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func TestARenamedSessionClosesTheWorktreeItWasCreatedWith(t *testing.T) {
@@ -118,7 +119,7 @@ func renameSession(t *testing.T, h *Handler, from, to string) {
 
 func gitOutput(t *testing.T, dir string, gitArgs ...string) string {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, gitArgs...)...).CombinedOutput()
+	out, err := gitenv.Command(t.Context(), append([]string{"-C", dir}, gitArgs...)...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", gitArgs, err, out)
 	}

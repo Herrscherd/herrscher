@@ -38,7 +38,9 @@ name, and a session that takes a name freed by a rename or a close sees none of
 the checkpoints of the session that had it. The session id (`s_<name>`) is not
 used: it is handed out again to a new session once the old one is closed. The
 refs live in the repository of the worktree and are shared by all its
-worktrees. Closing a session leaves its refs where they are, under an
+worktrees. The changed files of a checkpoint are remembered for the most recent
+1024 checkpoint pairs, so listing the same checkpoints again does not run git
+again for them. Closing a session leaves its refs where they are, under an
 incarnation no other session gets. Only local sessions take checkpoints: a
 session on another [host](remote.md), or in a scratch directory, has none.
 

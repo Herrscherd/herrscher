@@ -39,6 +39,7 @@ const (
 	deletedStatus       = "D"
 	indexFileName       = "index"
 	tempDirPattern      = "herrscher-checkpoint-"
+	changesCacheLimit   = 1024
 )
 
 var (
@@ -54,8 +55,16 @@ var (
 
 // Store serializes the git operations of each worktree, so two checkpoints under one key never share a number.
 type Store struct {
-	mu   sync.Mutex
-	dirs map[string]*sync.Mutex
+	mu        sync.Mutex
+	dirs      map[string]*sync.Mutex
+	changesMu sync.Mutex
+	changes   map[changesKey][]Change
+}
+
+type changesKey struct {
+	dir  string
+	from string
+	to   string
 }
 
 // Meta describes the user message a checkpoint is taken before.
@@ -140,12 +149,36 @@ func (s *Store) Current(ctx context.Context, dir string) (string, error) {
 }
 
 // Changes lists the files that differ between two commits, as git reports them.
-func Changes(ctx context.Context, dir, from, to string) ([]Change, error) {
-	out, err := git(ctx, dir, nil, nil, "diff-tree", "-r", "-z", "--numstat", "--no-renames", from, to)
+// The answer for a pair of objects never changes, so it is kept for the next
+// listing, up to changesCacheLimit pairs per store.
+func (s *Store) Changes(ctx context.Context, dir, before, after string) ([]Change, error) {
+	key := changesKey{dir: dir, from: before, to: after}
+	if changes, ok := s.cachedChanges(key); ok {
+		return changes, nil
+	}
+	out, err := git(ctx, dir, nil, nil, "diff-tree", "-r", "-z", "--numstat", "--no-renames", before, after)
 	if err != nil {
 		return nil, err
 	}
-	return parseNumstat(out), nil
+	changes := parseNumstat(out)
+	s.rememberChanges(key, changes)
+	return slices.Clone(changes), nil
+}
+
+func (s *Store) cachedChanges(key changesKey) ([]Change, bool) {
+	s.changesMu.Lock()
+	defer s.changesMu.Unlock()
+	changes, ok := s.changes[key]
+	return slices.Clone(changes), ok
+}
+
+func (s *Store) rememberChanges(key changesKey, changes []Change) {
+	s.changesMu.Lock()
+	defer s.changesMu.Unlock()
+	if s.changes == nil || len(s.changes) >= changesCacheLimit {
+		s.changes = make(map[changesKey][]Change)
+	}
+	s.changes[key] = changes
 }
 
 // Restore rewinds the worktree dir to checkpoint index under key. It first

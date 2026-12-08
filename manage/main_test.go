@@ -20,6 +20,9 @@ func TestMain(m *testing.M) {
 	if err := os.Mkdir(stateDir, 0o700); err != nil {
 		panic(err)
 	}
+	if err := os.Setenv("HERRSCHER_ENV_FILE", filepath.Join(home, "env")); err != nil {
+		panic(err)
+	}
 	if err := os.Setenv("HOME", home); err != nil {
 		panic(err)
 	}

@@ -66,10 +66,7 @@ func measurePluginCatalogOpens(t *testing.T) {
 	if loaded == 0 {
 		t.Fatal("the registered plugin catalogue was never opened: the probe proves nothing")
 	}
-	rows := make([]PluginVersion, 200)
-	for i := range rows {
-		rows[i] = PluginVersion{Module: fmt.Sprintf("example.com/m%d", i), Installed: "v1.0.0", Latest: "v1.1.0", Pinned: i%2 == 0}
-	}
+	rows := versionRows(200)
 	var out bytes.Buffer
 	if err := writePluginRows(messages, &out, rows); err != nil {
 		t.Fatal(err)

@@ -27,10 +27,7 @@ func TestMsgLogsAMessageThatFailsToRender(t *testing.T) {
 }
 
 func TestWritingPluginRowsRendersEveryRow(t *testing.T) {
-	rows := make([]PluginVersion, 200)
-	for i := range rows {
-		rows[i] = PluginVersion{Module: fmt.Sprintf("example.com/m%d", i), Installed: "v1.0.0", Latest: "v1.1.0", Pinned: i%2 == 0}
-	}
+	rows := versionRows(200)
 	messages := testMessages()
 	pinned := messages.For(clitext.ClientLanguage()).Text(clitext.ManagePinnedTag, nil)
 	var want strings.Builder
@@ -48,6 +45,14 @@ func TestWritingPluginRowsRendersEveryRow(t *testing.T) {
 	if out.String() != want.String() {
 		t.Fatalf("writePluginRows rendered %d bytes, want %d bytes of the same rows", out.Len(), want.Len())
 	}
+}
+
+func versionRows(n int) []PluginVersion {
+	rows := make([]PluginVersion, n)
+	for i := range rows {
+		rows[i] = PluginVersion{Module: fmt.Sprintf("example.com/m%d", i), Installed: "v1.0.0", Latest: "v1.1.0", Pinned: i%2 == 0}
+	}
+	return rows
 }
 
 func testMessages() *clitext.Messages {

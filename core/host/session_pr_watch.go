@@ -337,7 +337,7 @@ func (w *prWatcher) save(group *prGroup) func(context.Context, contracts.PullReq
 func (w *prWatcher) saveMembers(ctx context.Context, group *prGroup, pull contracts.PullRequest) ([]string, error) {
 	group.saveMu.Lock()
 	defer group.saveMu.Unlock()
-	group.last, group.lastSeen, group.hasLast = pull, time.Now(), true
+	group.last, group.lastSeen, group.hasLast = pull, w.clock.Now(), true
 	names := w.members(group)
 	var first error
 	for _, name := range names {

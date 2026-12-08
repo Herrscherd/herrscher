@@ -11,6 +11,7 @@ const sessionPRObservationAge = 30 * time.Second
 
 type prSightings struct {
 	mu     sync.Mutex
+	now    func() time.Time
 	byName map[string]prSighting
 }
 
@@ -20,7 +21,7 @@ type prSighting struct {
 }
 
 func newPRSightings() *prSightings {
-	return &prSightings{byName: make(map[string]prSighting)}
+	return &prSightings{now: time.Now, byName: make(map[string]prSighting)}
 }
 
 func (s *prSightings) remember(name string, pull contracts.PullRequest, seen time.Time) {
@@ -29,7 +30,7 @@ func (s *prSightings) remember(name string, pull contracts.PullRequest, seen tim
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.dropExpiredLocked(time.Now())
+	s.dropExpiredLocked(s.now())
 	s.byName[name] = prSighting{pull: pull, seen: seen}
 }
 
@@ -39,7 +40,7 @@ func (s *prSightings) fresh(name string, ref contracts.PullRequestRef) (contract
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := time.Now()
+	now := s.now()
 	sighting, ok := s.byName[name]
 	if !ok {
 		return contracts.PullRequest{}, false

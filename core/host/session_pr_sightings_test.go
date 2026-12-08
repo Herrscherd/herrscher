@@ -44,9 +44,9 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 		wantReads int32
 		wantTitle string
 	}{
-		{name: "10 s old, same pull request", age: 10 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
+		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
 		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 1, wantTitle: "Titre"},
-		{name: "10 s old, another pull request", age: 10 * time.Second, seen: watchedPullRequest(t, prTestNumber+1, watchedTitle), wantReads: 1, wantTitle: "Titre"},
+		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber+1, watchedTitle), wantReads: 1, wantTitle: "Titre"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -55,8 +55,10 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 				t.Fatal(err)
 			}
+			clock := &prWatchTestClock{now: time.Unix(0, 0)}
 			sightings := newPRSightings()
-			sightings.remember("alpha", c.seen, time.Now().Add(-c.age))
+			sightings.now = clock.Now
+			sightings.remember("alpha", c.seen, clock.Now().Add(-c.age))
 			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
 			reg := prRegistryWithSightings(t, st, prForgeOpener(client), sightings)
 
@@ -81,7 +83,7 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 		wantKept bool
 	}{
 		{name: "replayed read older than the window is not served", age: 31 * time.Second, wantKept: false},
-		{name: "replayed read younger than the window is served", age: 10 * time.Second, wantKept: true},
+		{name: "replayed read younger than the window is served", age: 29 * time.Second, wantKept: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -89,11 +91,14 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 			st := prState(t, dir, "")
 			openPRSession(t, st, "beta", dir, prTestNumber)
 			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
+			clock := &prWatchTestClock{now: time.Unix(0, 0)}
 			sightings := newPRSightings()
+			sightings.now = clock.Now
 			lang := fixedLanguage(i18n.English)
 			w := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(client), nil, &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
+			w.clock = clock
 			pull := prNumbered(t)
-			group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: client, last: pull, lastSeen: time.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
+			group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: client, last: pull, lastSeen: clock.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
 
 			w.catchUp(t.Context(), group, "beta")
 
@@ -113,6 +118,7 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	lang := fixedLanguage(i18n.English)
 	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(client), nil, &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
 	w.clock = &prWatchTestClock{now: time.Unix(0, 0)}
+	sightings.now = w.clock.Now
 	w.stagger = func() time.Duration { return 0 }
 	ctx := prWatchTestContext(t)
 

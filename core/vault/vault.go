@@ -260,9 +260,6 @@ func createKey(ctx context.Context, keys keyStore) ([]byte, KeyHome, error) {
 
 func resolveKey(ctx context.Context, keys keyStore, stored file) ([]byte, KeyHome, error) {
 	current, currentErr := keys.current().candidates(ctx)
-	if contextEnded(currentErr) {
-		return nil, KeyHome{}, currentErr
-	}
 	staged, stagedErr := keys.pending().staged(ctx)
 	if stagedErr != nil {
 		return nil, KeyHome{}, stagedErr

@@ -859,6 +859,43 @@ func TestAKeyringReaderQueuedBehindAnotherGivesUpWhenItsContextEnds(t *testing.T
 	}
 }
 
+func TestAReadWithAnEndedContextSucceedsWhenTheKeyringIsFree(t *testing.T) {
+	dir, ring := seededVault(t, "anthropic-main")
+	gate := &ringGate{backend: ring, wait: time.Second}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for range 100 {
+		err := readWith(ctx, dir, gate, func(v *Vault) error {
+			_, err := v.Value("anthropic-main")
+			return err
+		})
+		if err != nil {
+			t.Fatalf("read with an ended context and a free keyring: %v, want success", err)
+		}
+	}
+}
+
+func TestAStalledKeyringCallEndsWhenItsContextEnds(t *testing.T) {
+	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
+	t.Cleanup(ring.unblock)
+	gate := &ringGate{backend: ring, wait: time.Minute}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		_, err := gate.get(ctx, "vault-test")
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("get on a stalled keyring: %v, want context.DeadlineExceeded", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("get on a stalled keyring still waiting after its context ended")
+	}
+}
+
 type fixedRing struct {
 	account string
 	secret  string

@@ -64,6 +64,11 @@ type ringGate struct {
 
 func (gate *ringGate) acquire(ctx context.Context) error {
 	gate.slotOnce.Do(func() { gate.slot = make(chan struct{}, 1) })
+	select {
+	case gate.slot <- struct{}{}:
+		return nil
+	default:
+	}
 	timer := time.NewTimer(gate.wait)
 	defer timer.Stop()
 	select {
@@ -150,13 +155,21 @@ func bounded[Reply any](ctx context.Context, gate *ringGate, call func() (Reply,
 		return result.value, result.err
 	case <-timer.C:
 		return zero, ErrKeyringTimeout
-	case <-ctx.Done():
-		return zero, ctx.Err()
+	case <-endsWhileWaiting(ctx):
+		select {
+		case result := <-answered:
+			return result.value, result.err
+		default:
+			return zero, ctx.Err()
+		}
 	}
 }
 
-func contextEnded(err error) bool {
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+func endsWhileWaiting(ctx context.Context) <-chan struct{} {
+	if ctx.Err() != nil {
+		return nil
+	}
+	return ctx.Done()
 }
 
 type keyStore struct {
@@ -229,9 +242,6 @@ type keySlotReading struct {
 func (s keySlot) candidates(ctx context.Context) (keySlotReading, error) {
 	var found []keyCandidate
 	ringErr := s.readKeyring(ctx, &found)
-	if contextEnded(ringErr) {
-		return keySlotReading{}, ringErr
-	}
 	fault := fallbackReason(ringErr)
 	fileKey, fileErr := readKey(s.file)
 	if fileErr == nil {
@@ -250,7 +260,7 @@ func (s keySlot) candidates(ctx context.Context) (keySlotReading, error) {
 func (s keySlot) staged(ctx context.Context) (keySlotReading, error) {
 	var found []keyCandidate
 	ringErr := s.readKeyring(ctx, &found)
-	if contextEnded(ringErr) || errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
+	if errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
 		return keySlotReading{}, ringErr
 	}
 	fileKey, fileErr := readKey(s.file)
@@ -295,9 +305,6 @@ func fallbackReason(ringErr error) error {
 
 func (s keySlot) store(ctx context.Context, key []byte) (KeyHome, error) {
 	setErr := s.ring.set(ctx, s.account, base64.StdEncoding.EncodeToString(key))
-	if contextEnded(setErr) {
-		return KeyHome{}, setErr
-	}
 	if setErr == nil {
 		if err := removeIfPresent(s.file); err != nil {
 			return KeyHome{}, err

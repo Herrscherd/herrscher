@@ -16,5 +16,5 @@ func (h *Handler) admitWorkdir(sess state.Session) error {
 	if sess.PausedReason != state.PausedWorkdirGone {
 		return nil
 	}
-	return h.persisted(func() error { return h.st.SetPausedReason(sess.Name, "") })
+	return h.persisted(func() error { return h.st.LiftPausedReason(sess.Name, state.PausedWorkdirGone) })
 }

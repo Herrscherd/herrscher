@@ -17,7 +17,7 @@ func (h *hub) admitWorkdir(sess state.Session) error {
 		return h.localized(fmt.Errorf("%s: %w (%s)", sess.Name, errSessionWorkdirGone, dir))
 	}
 	if sess.PausedReason == state.PausedWorkdirGone {
-		return h.st.SetPausedReason(sess.Name, "")
+		return h.st.LiftPausedReason(sess.Name, state.PausedWorkdirGone)
 	}
 	return nil
 }

@@ -210,29 +210,36 @@ func (s Service) SignInRecorded(ctx context.Context, instance Instance, run cont
 		return err
 	}
 	defer release()
-	stored, err := s.signIn(ctx, instance, run)
+	grant, err := s.signIn(ctx, instance, run)
 	if err != nil {
 		return err
 	}
-	recordErr := guard(func() error { return s.add(ctx, instance, stored) })
+	recordErr := guard(func() error { return s.addGranted(ctx, instance, grant) })
 	if recordErr == nil {
 		return nil
 	}
 	return errors.Join(recordErr, s.forgetKept(context.WithoutCancel(ctx), instance))
 }
 
-func (s Service) signIn(ctx context.Context, instance Instance, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
+func (s Service) signIn(ctx context.Context, instance Instance, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
 	kind := s.kindOf(instance.Kind)
 	if kind.Interactive == nil {
-		return nil, contracts.ErrUnknownConnectorKind
+		return contracts.ConnectorGrant{}, contracts.ErrUnknownConnectorKind
 	}
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
-		return nil, err
+		return contracts.ConnectorGrant{}, err
 	}
 	run.Config = config
 	run.Claim = func() error { return s.Free(ctx, config.Instance) }
-	return kind.Interactive(ctx, run)
+	grant, err := kind.Interactive(ctx, run)
+	if err != nil {
+		return contracts.ConnectorGrant{}, err
+	}
+	if err := grantMatches(kind, grant); err != nil {
+		return contracts.ConnectorGrant{}, err
+	}
+	return grant, nil
 }
 
 func (s Service) reserveInstance(instance Instance) (func(), error) {

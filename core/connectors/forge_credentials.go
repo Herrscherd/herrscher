@@ -2,9 +2,11 @@ package connectors
 
 import (
 	"context"
+	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
 const settingHost = "host"
@@ -18,7 +20,7 @@ type ForgeConnection struct {
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost
 	key     string
-	secrets instanceSecrets
+	secrets contracts.ConnectorSecrets
 }
 
 func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
@@ -58,15 +60,19 @@ func (s Service) bind(instance Instance) (boundForgeCredentials, error) {
 	if err != nil {
 		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
 	}
-	key := soleSecret(s.kindOf(instance.Kind))
+	kind := s.kindOf(instance.Kind)
+	key := soleSecret(kind)
+	if kind.RenewsTokens() {
+		key = contracts.ConnectorAccessToken
+	}
 	if key == "" {
 		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
 	}
-	return boundForgeCredentials{
-		host:    host,
-		key:     key,
-		secrets: instanceSecrets{catalog: s.catalog, name: instance.Name, sole: key},
-	}, nil
+	secrets, err := s.secretsFor(instance)
+	if err != nil {
+		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
+	}
+	return boundForgeCredentials{host: host, key: key, secrets: secrets}, nil
 }
 
 func connectionHost(instance Instance) (contracts.ForgeHost, error) {
@@ -83,6 +89,9 @@ func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHo
 	}
 	secret, err := c.secrets.Secret(ctx, c.key)
 	if err != nil {
+		if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) {
+			return contracts.ForgeToken{}, errors.Join(contracts.ErrForgeNotConnected, err)
+		}
 		return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
 	}
 	return contracts.NewForgeToken(secret.Reveal(), "", contracts.TokenSourceSaved)

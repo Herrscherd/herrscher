@@ -465,13 +465,9 @@ func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contrac
 	if err != nil {
 		return contracts.ConnectorConfig{}, nil, err
 	}
-	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
-	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
-		endpoint, err := s.endpointOf(instance)
-		if err != nil {
-			return contracts.ConnectorConfig{}, nil, err
-		}
-		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
+	secrets, err := s.secretsFor(instance)
+	if err != nil {
+		return contracts.ConnectorConfig{}, nil, err
 	}
 	return config, secrets, nil
 }

@@ -34,6 +34,8 @@ var ErrClientIDMissing = errors.New("the client ID of this instance is missing: 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
 
+var ErrGrantTokens = errors.New("the sign in granted tokens that do not match the kind of this instance")
+
 type oauthTokens struct {
 	store      oauthflow.Store
 	client     *http.Client
@@ -46,11 +48,15 @@ func newOAuthTokens(connector *contracts.Connector, store oauthflow.Store, clien
 	kinds := connector.Kinds()
 	refreshers := make(map[string]*oauthflow.Refresher)
 	for index := range kinds {
-		if kinds[index].SignIn == contracts.SignInOAuth {
+		if tokenized(kinds[index]) {
 			refreshers[kinds[index].Name] = oauthflow.NewRefresher(store, client)
 		}
 	}
 	return &oauthTokens{store: store, client: client, gate: new(oauthflow.Gate), refreshers: refreshers}
+}
+
+func tokenized(kind contracts.ConnectorKind) bool {
+	return kind.SignIn == contracts.SignInOAuth || kind.RenewsTokens()
 }
 
 func (s Service) tokenSlot(instance string) string {
@@ -115,7 +121,11 @@ func (s Service) recordOAuth(ctx context.Context, instance Instance, name contra
 }
 
 func (s Service) endpointOf(instance Instance) (contracts.OAuthEndpoint, error) {
-	endpoint := s.kindOf(instance.Kind).OAuth
+	kind := s.kindOf(instance.Kind)
+	if kind.RenewsTokens() {
+		return kind.RenewalEndpoint(instance.Settings)
+	}
+	endpoint := kind.OAuth
 	if endpoint.ClientIDSetting == "" {
 		return endpoint, nil
 	}
@@ -147,7 +157,7 @@ func (s Service) reserveName(name contracts.ConnectorName) (func(), error) {
 }
 
 func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool) {
-	if s.kindOf(instance.Kind).SignIn != contracts.SignInOAuth {
+	if !tokenized(s.kindOf(instance.Kind)) {
 		return false, false
 	}
 	tokens, err := s.oauth.store.Load(ctx, s.tokenSlot(instance.Name))
@@ -166,7 +176,7 @@ func (s Service) tokenState(ctx context.Context, instance *Instance) (bool, bool
 
 func (s Service) forgetTokens(ctx context.Context, instance Instance, record func(oauthflow.Revocation) error) (RevocationOutcome, error) {
 	kind := s.kindOf(instance.Kind)
-	if kind.SignIn != contracts.SignInOAuth {
+	if !tokenized(kind) {
 		return RevocationNotRequired, nil
 	}
 	slot := s.tokenSlot(instance.Name)
@@ -186,6 +196,66 @@ func (s Service) forgetSlot(ctx context.Context, kind, slot string) error {
 		return refresher.Forget(ctx, slot)
 	}
 	return s.oauth.store.Forget(ctx, slot)
+}
+
+func (s Service) secretsFor(instance Instance) (contracts.ConnectorSecrets, error) {
+	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
+	refresher, tokened := s.oauth.refreshers[instance.Kind]
+	if !tokened {
+		return secrets, nil
+	}
+	endpoint, err := s.endpointOf(instance)
+	if err != nil {
+		return nil, err
+	}
+	return oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}, nil
+}
+
+func (s Service) addGranted(ctx context.Context, instance Instance, grant contracts.ConnectorGrant) error {
+	if grant.Tokens == nil {
+		return s.add(ctx, instance, grant.Secrets)
+	}
+	if err := s.ensureAbsent(instance); err != nil {
+		return err
+	}
+	slot := s.tokenSlot(instance.Name)
+	tokens := oauthflow.Tokens{
+		AccessToken:  grant.Tokens.AccessToken.Reveal(),
+		RefreshToken: grant.Tokens.RefreshToken.Reveal(),
+		Expiry:       grant.Tokens.Expiry,
+	}
+	if err := s.oauth.store.Save(ctx, slot, tokens); err != nil {
+		return err
+	}
+	if err := s.add(ctx, instance, grant.Secrets); err != nil {
+		return errors.Join(err, s.forgetSlot(context.WithoutCancel(ctx), instance.Kind, slot))
+	}
+	return nil
+}
+
+func (s Service) ensureAbsent(instance Instance) error {
+	_, err := s.catalog.Find(instance.Name)
+	if err == nil {
+		return &ExistsError{Family: s.catalog.family}
+	}
+	if _, missing := errors.AsType[*NotFoundError](err); missing {
+		return nil
+	}
+	return err
+}
+
+func grantMatches(kind contracts.ConnectorKind, grant contracts.ConnectorGrant) error {
+	if kind.RenewsTokens() != (grant.Tokens != nil) {
+		return ErrGrantTokens
+	}
+	if grant.Tokens == nil {
+		return nil
+	}
+	tokens := grant.Tokens
+	if !tokens.AccessToken.Valid() || !tokens.RefreshToken.Valid() || tokens.Expiry.IsZero() {
+		return ErrGrantTokens
+	}
+	return nil
 }
 
 type oauthSecrets struct {

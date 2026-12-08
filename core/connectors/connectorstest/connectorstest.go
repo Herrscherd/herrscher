@@ -35,7 +35,9 @@ const (
 	// KindPlain needs no sign in.
 	KindPlain = "plain"
 	// KindOAuth signs in through a browser sign in the host runs, and the plugin reads only its access token.
-	KindOAuth = "oauth"
+	KindOAuth    = "oauth"
+	KindRenewing = "renewing"
+	RenewingHost = "host"
 	// Link is the link a linked sign in hands the operator, before the instance name.
 	Link = "https://sign.example/"
 	// Note is what the operator needs to open the link.
@@ -68,6 +70,19 @@ type Fake struct {
 	syncEvery     time.Duration
 	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
 	afterClaim    func()
+	granted       *grantedTokens
+}
+
+type grantedTokens struct {
+	access  string
+	refresh string
+	expiry  time.Time
+}
+
+func (f *Fake) GrantTokens(access, refresh string, expiry time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.granted = &grantedTokens{access: access, refresh: refresh, expiry: expiry}
 }
 
 // SetAfterClaim runs hook once, right after the claim of the next sign in.
@@ -143,8 +158,8 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 			{Key: "region", Help: "fake.setting.region"},
 			{Key: "secret", Help: "fake.setting.secret", Required: true, Secret: true},
 		}},
-		{Name: KindLinked, Help: "fake.kind.linked", SignIn: contracts.SignInInteractive, Interactive: f.signIn, Linked: true},
-		{Name: KindTyped, Help: "fake.kind.typed", SignIn: contracts.SignInInteractive, Interactive: f.signIn, Settings: []contracts.ConnectorSetting{
+		{Name: KindLinked, Help: "fake.kind.linked", SignIn: contracts.SignInInteractive, Interactive: f.grantSecrets, Linked: true},
+		{Name: KindTyped, Help: "fake.kind.typed", SignIn: contracts.SignInInteractive, Interactive: f.grantSecrets, Settings: []contracts.ConnectorSetting{
 			{Key: "username", Help: "fake.setting.username", Required: true},
 			{Key: "secret", Help: "fake.setting.password", Required: true, Secret: true, SignInOnly: true},
 			{Key: "code", Help: "fake.setting.code", Secret: true, SignInOnly: true},
@@ -157,6 +172,13 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 			kind.Settings = []contracts.ConnectorSetting{{Key: endpoint.ClientIDSetting, Help: "fake.setting.client_id", Required: true}}
 		}
 		kinds = append(kinds, kind)
+		renewing := contracts.ConnectorKind{
+			Name: KindRenewing, Help: "fake.kind.renewing", SignIn: contracts.SignInInteractive, Interactive: f.grantRenewing,
+			Renewal: contracts.OAuthEndpoint{TokenURL: endpoint.TokenURL, ClientID: endpoint.ClientID, ClientIDSetting: endpoint.ClientIDSetting},
+		}
+		renewing.Settings = append(slices.Clone(kind.Settings), contracts.ConnectorSetting{Key: RenewingHost, Help: "fake.setting.host"})
+		renewing.HostSetting = RenewingHost
+		kinds = append(kinds, renewing)
 	}
 	return kinds
 }
@@ -173,7 +195,7 @@ func (f *Fake) oauthEndpoint() contracts.OAuthEndpoint {
 }
 
 func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (*instance, error) {
-	if config.Kind == KindOAuth {
+	if config.Kind == KindOAuth || config.Kind == KindRenewing {
 		access, err := secrets.Secret(ctx, contracts.ConnectorAccessToken)
 		if err != nil {
 			return nil, err
@@ -328,6 +350,33 @@ func (f *Fake) send(_ context.Context, _ *instance, call contracts.OperationCall
 func (f *Fake) purge(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
 	f.record("purge", call)
 	return contracts.OperationOutput{}, os.RemoveAll(drive.file(call))
+}
+
+func (f *Fake) grantSecrets(ctx context.Context, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
+	secrets, err := f.signIn(ctx, run)
+	return contracts.ConnectorGrant{Secrets: secrets}, err
+}
+
+func (f *Fake) grantRenewing(ctx context.Context, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
+	secrets, err := f.signIn(ctx, run)
+	if err != nil {
+		return contracts.ConnectorGrant{}, err
+	}
+	f.mu.Lock()
+	granted := f.granted
+	f.mu.Unlock()
+	if granted == nil {
+		return contracts.ConnectorGrant{Secrets: secrets}, nil
+	}
+	access, err := contracts.NewConnectorSecret(granted.access)
+	if err != nil {
+		return contracts.ConnectorGrant{}, err
+	}
+	refresh, err := contracts.NewConnectorSecret(granted.refresh)
+	if err != nil {
+		return contracts.ConnectorGrant{}, err
+	}
+	return contracts.ConnectorGrant{Secrets: secrets, Tokens: &contracts.ConnectorTokens{AccessToken: access, RefreshToken: refresh, Expiry: granted.expiry}}, nil
 }
 
 func (f *Fake) signIn(ctx context.Context, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {

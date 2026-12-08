@@ -508,6 +508,62 @@ func TestSixSchedulesWithTiesAreHandedInStartOrder(t *testing.T) {
 	}
 }
 
+func TestOccupationsFollowStableReferenceForEveryStartPattern(t *testing.T) {
+	for count := 1; count <= 6; count++ {
+		for _, offsets := range startPatterns([]int{0, 10, 20, 30}, count) {
+			checkOccupationOrder(t, offsets)
+		}
+	}
+	for _, offsets := range startPatterns([]int{0, 10, 20, 30, 40}, 6) {
+		checkOccupationOrder(t, offsets)
+	}
+}
+
+func startPatterns(values []int, length int) [][]int {
+	if length == 0 {
+		return [][]int{nil}
+	}
+	var patterns [][]int
+	for _, shorter := range startPatterns(values, length-1) {
+		for _, value := range values {
+			patterns = append(patterns, append(slices.Clone(shorter), value))
+		}
+	}
+	return patterns
+}
+
+func checkOccupationOrder(t *testing.T, offsets []int) {
+	t.Helper()
+	schedules := make([]schedule.Schedule, len(offsets))
+	var want []contracts.Occupation
+	for index, offset := range offsets {
+		name := "s" + strconv.Itoa(index)
+		schedules[index] = schedule.Schedule{
+			Name:      name,
+			Task:      "revue",
+			Every:     "1h",
+			CreatedAt: utc(0).Add(-24*time.Hour + time.Duration(offset)*time.Minute).Format(time.RFC3339),
+		}
+		start := utc(0).Add(time.Duration(offset) * time.Minute)
+		for hour := range 3 {
+			want = append(want, contracts.Occupation{Start: start.Add(time.Duration(hour) * time.Hour), Title: name})
+		}
+	}
+	slices.SortStableFunc(want, func(left, right contracts.Occupation) int {
+		return left.Start.Compare(right.Start)
+	})
+	v := &connectorVerbs{store: &state.State{Schedules: schedules}}
+	got, capped := v.occupationsIn(utc(0), utc(3))
+	if capped || len(got) != len(want) {
+		t.Fatalf("starts %v: %d handed, capped %v, want %d handed and not capped", offsets, len(got), capped, len(want))
+	}
+	for index := range want {
+		if !got[index].Start.Equal(want[index].Start) || got[index].Title != want[index].Title {
+			t.Fatalf("starts %v: occupation %d = %s at %v, want %s at %v", offsets, index, got[index].Title, got[index].Start, want[index].Title, want[index].Start)
+		}
+	}
+}
+
 func TestSchedulesWithTheSameStartAreCutInCreationOrder(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	for _, name := range []string{"first", "second"} {

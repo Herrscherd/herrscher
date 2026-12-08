@@ -7,17 +7,17 @@ import (
 	"sync"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
-	mcpSignInWait         = 10 * time.Minute
-	turnSignInRequiredKey = "turn.mcp_signin_required"
-	turnSignInExpiredKey  = "turn.mcp_signin_expired"
-	signInCommandParam    = "Command"
-	signInCommand         = nsMCP + " " + verbMCPConnect
-	signInNamesSeparator  = ", "
+	mcpSignInWait        = 10 * time.Minute
+	signInCommandParam   = "Command"
+	signInNamesParam     = "Names"
+	signInCommand        = nsMCP + " " + verbMCPConnect
+	signInNamesSeparator = ", "
 )
 
 type signInOutcome uint8
@@ -155,9 +155,7 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 		}
 	}()
 	for _, name := range pending {
-		text := d.hostText(turnSignInRequiredKey, map[string]any{nameParam: name, signInCommandParam: signInCommand + " " + name})
-		withdrawals = append(withdrawals, d.notice.post(ctx, d.name, text))
-		d.notice.tell(ctx, d.name, text)
+		withdrawals = append(withdrawals, d.announceSignIn(ctx, signInRequiredNotice(name)))
 	}
 	timer := time.NewTimer(d.signInWait)
 	defer timer.Stop()
@@ -183,7 +181,29 @@ func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
 	if len(remaining) == 0 {
 		return signInReady
 	}
-	text := d.hostText(turnSignInExpiredKey, map[string]any{nameParam: strings.Join(remaining, signInNamesSeparator)})
-	d.notice.tell(ctx, d.name, text)
+	notice := signInExpiredNotice(remaining)
+	d.fanOutNotice(ctx, notice)
+	d.notice.tell(ctx, d.name, d.renderNotice(notice))
 	return signInExpired
+}
+
+func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice) func(context.Context) bool {
+	d.fanOutNotice(ctx, notice)
+	text := d.renderNotice(notice)
+	withdraw := d.notice.post(ctx, d.name, text)
+	d.notice.tell(ctx, d.name, text)
+	return withdraw
+}
+
+func signInRequiredNotice(name string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
+		contracts.Text(nameParam, name),
+		contracts.Text(signInCommandParam, signInCommand+" "+name),
+	}}
+}
+
+func signInExpiredNotice(names []string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeMCPSignInExpired, Args: []contracts.Arg{
+		contracts.Text(signInNamesParam, strings.Join(names, signInNamesSeparator)),
+	}}
 }

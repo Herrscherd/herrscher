@@ -3,11 +3,13 @@ package host
 import (
 	"context"
 	"io"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -52,6 +54,7 @@ type signInFixture struct {
 	waits  *signInWaits
 	notice *recordedSignInNotice
 	driver *sessionDriver
+	bus    *[]contracts.Event
 }
 
 func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) signInFixture {
@@ -72,7 +75,19 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 	driver.signInStore = store
 	driver.notice = notice
 	driver.signInWait = wait
-	return signInFixture{store: store, waits: driver.signIns, notice: notice, driver: driver}
+	bus := &[]contracts.Event{}
+	driver.emitTap = func(event contracts.Event) { *bus = append(*bus, event) }
+	return signInFixture{store: store, waits: driver.signIns, notice: notice, driver: driver, bus: bus}
+}
+
+func noticeEvents(bus *[]contracts.Event, code contracts.Code) []contracts.Event {
+	var matched []contracts.Event
+	for _, event := range *bus {
+		if event.Notice != nil && event.Notice.Code == code {
+			matched = append(matched, event)
+		}
+	}
+	return matched
 }
 
 func runAwaitSignIns(ctx context.Context, driver *sessionDriver) <-chan signInOutcome {
@@ -122,6 +137,33 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	if len(fixture.notice.told) < 1 || fixture.notice.told[0] != text {
 		t.Fatalf("gateways were told %q, want the same notice first", fixture.notice.told)
 	}
+	required := noticeEvents(fixture.bus, contracts.CodeMCPSignInRequired)
+	if len(required) != 1 {
+		t.Fatalf("the bus carries %d sign in notices, want 1", len(required))
+	}
+	want := contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
+		contracts.Text(nameParam, signInTestServer),
+		contracts.Text(signInCommandParam, signInCommand+" "+signInTestServer),
+	}}
+	if got := *required[0].Notice; !reflect.DeepEqual(got, want) {
+		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", got, want)
+	}
+	if required[0].T != eventwire.EventStatus || required[0].Text != "" {
+		t.Fatalf("bus event = %+v, want a status event that carries the code and no text", required[0])
+	}
+}
+
+func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
+	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
+	fixture.driver.language = func() i18n.Language { return i18n.French }
+
+	fixture.driver.awaitSignIns(context.Background())
+	if len(fixture.notice.posted) != 1 {
+		t.Fatalf("posted %d notices, want 1", len(fixture.notice.posted))
+	}
+	if want := "le serveur MCP « " + signInTestServer + " » doit être reconnecté"; !strings.Contains(fixture.notice.posted[0], want) {
+		t.Fatalf("operator notice %q, want the French wording %q", fixture.notice.posted[0], want)
+	}
 }
 
 func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
@@ -140,6 +182,16 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 	expired := fixture.notice.told[len(fixture.notice.told)-1]
 	if !strings.Contains(expired, signInTestServer) || !strings.Contains(expired, second) {
 		t.Fatalf("expiry notice %q does not name both waiting servers", expired)
+	}
+	events := noticeEvents(fixture.bus, contracts.CodeMCPSignInExpired)
+	if len(events) != 1 || events[0].Text != "" {
+		t.Fatalf("expiry events = %+v, want one status event that carries the code and no text", events)
+	}
+	if rendered := clitext.RenderNotice(i18n.English, *events[0].Notice); rendered != expired {
+		t.Fatalf("expiry notice renders %q on the bus, gateways were told %q", rendered, expired)
+	}
+	if !strings.Contains(clitext.RenderNotice(i18n.English, *events[0].Notice), second) {
+		t.Fatalf("expiry notice on the bus does not name %q", second)
 	}
 }
 

@@ -44,9 +44,6 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"turn": {
 			{"turn.budget_refused", map[string]any{"Reason": "daily"}, "tour refusé, plafond de budget atteint (daily) ; augmentez le plafond puis renvoyez le message", "turn refused, budget ceiling reached (daily); raise the ceiling, then resend the message"},
-			{"turn.token_ceiling", map[string]any{"Spent": "80", "Margin": "20"}, "tour interrompu, plafond de tokens atteint (80 tokens sur ce tour, marge 20)", "turn interrupted, token ceiling reached (80 tokens this turn, margin 20)"},
-			{"turn.mcp_signin_required", map[string]any{"Name": "agenda", "Command": "mcp connect agenda"}, "tour suspendu : le serveur MCP « agenda » doit être reconnecté ; lancez « mcp connect agenda » et le tour reprend tout seul", `turn suspended: MCP server "agenda" must be signed in again; run "mcp connect agenda" and the turn resumes on its own`},
-			{"turn.mcp_signin_expired", map[string]any{"Name": "agenda"}, "tour annulé : le serveur MCP « agenda » n'a pas été reconnecté à temps", `turn cancelled: MCP server "agenda" was not signed in again in time`},
 		},
 		"models": {
 			{"models.cache_read", map[string]any{"Detail": "boom"}, "lecture du cache des modèles impossible : boom", "read model cache: boom"},

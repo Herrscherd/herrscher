@@ -99,7 +99,7 @@ func cheapestSkipped(t *testing.T, kept, outputs []contextwindow.ToolOutput) (co
 		if slices.Contains(kept, output) {
 			continue
 		}
-		size, err := toolOutputLen(output)
+		size, err := marshaledLen(output)
 		if err != nil {
 			t.Fatal(err)
 		}

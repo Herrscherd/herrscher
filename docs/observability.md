@@ -402,6 +402,17 @@ appended since, so a report reads the whole period from disk once, then only wha
 A day file that shrinks, or that keeps its size but gets a new modification time, is
 decoded again from the start; a rewrite that keeps both the size and the modification
 time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
+A write that was interrupted can leave a last line without its newline: the reader skips that line, and the next write ends it with a newline first, so the record written after it is read.
+
+Appends to a day file are serialized by a lock per day, kept in a file named `<day>.jsonl.lock`
+in a directory beside the ledger directory, `<ledger>.locks`, created on the first write. The ledger
+directory itself holds only the day files. Pruning removes a day file past the retention with its
+lock file, and also removes any lock file past the retention whose day file is gone. The lock is
+taken before the last byte is checked and held until the day file is written and closed. Waiting
+for the lock has no timeout. A usage record is not abandoned when the turn that produced it is
+cancelled: it is written with a context that cannot be cancelled, so it waits for the lock and is
+written once the holder releases it. On a platform without a file lock, such as js/wasm, an append
+fails with an error: no fallback without a lock is offered.
 
 The session list reads the context of a session's last turn from its transcript, scanning back from the end of the file. The scan stops after the last 4 MiB of the transcript, so when no turn that reports its context lies in that span, the list shows no context for the session while its last activity time still shows.
 

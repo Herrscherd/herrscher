@@ -107,7 +107,7 @@ func runRecordedStack(t *testing.T, jev, backend contracts.Compactor) (map[strin
 	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
 	var capture usageCapture
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}}
-	d.recordCompaction(result.StageStats, notes)
+	d.recordCompaction(t.Context(), result.StageStats, notes)
 	failed := make(map[string]string)
 	records := capture.all()
 	for index := range records {

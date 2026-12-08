@@ -142,7 +142,7 @@ func TestSpendLeavesTheLedgerItIsGivenUntouched(t *testing.T) {
 func TestLedgerViewsReadTheWeekForAShorterRange(t *testing.T) {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }}
-	if err := ledger.Append([]usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
+	if err := ledger.Append(t.Context(), []usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
 		t.Fatal(err)
 	}
 	source := &usageSource{ledger: ledger}
@@ -185,7 +185,7 @@ func ledgerWithAnUnreadableDayOfTheWeek(t *testing.T) usage.Ledger {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
 	ledger := usage.Ledger{Dir: dir, Now: func() time.Time { return now }}
-	if err := ledger.Append([]usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
+	if err := ledger.Append(t.Context(), []usage.Record{herrscherTurn("old", "", now.Add(-3*24*time.Hour)), herrscherTurn("new", "", now.Add(-time.Hour))}); err != nil {
 		t.Fatal(err)
 	}
 	days, err := os.ReadDir(dir)

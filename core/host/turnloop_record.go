@@ -64,7 +64,7 @@ type turnUsage struct {
 	Injected                                           []contracts.InjectedPart
 }
 
-func (d *sessionDriver) recordUsage(event contracts.Event) {
+func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) {
 	if d.sink.Usage == nil {
 		return
 	}
@@ -72,7 +72,7 @@ func (d *sessionDriver) recordUsage(event contracts.Event) {
 	if len(records) == 0 {
 		return
 	}
-	d.sink.Usage(records)
+	d.sink.Usage(ctx, records)
 }
 
 func withToolOutputs(records []usage.Record, calls []timeline.Call) []usage.Record {

@@ -36,7 +36,7 @@ type oneShotSeedRuntime struct {
 	coordinator     contracts.Coordinator
 	publish         func(session string, event contracts.Event)
 	record          func(session string, entry state.TranscriptEntry) error
-	recordUsage     func(sess state.Session, records []usage.Record)
+	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
 	resume          func(session, token string)
 	timeout         time.Duration
 	backend         func(context.Context, state.Session) (contracts.Backend, error)
@@ -270,8 +270,8 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 		}
 	}
 	if runtime.recordUsage != nil {
-		driver.sink.Usage = func(records []usage.Record) {
-			gate.admit(lateUsageKey, func() { runtime.recordUsage(sess, records) })
+		driver.sink.Usage = func(turnCtx context.Context, records []usage.Record) {
+			gate.admit(lateUsageKey, func() { runtime.recordUsage(turnCtx, sess, records) })
 		}
 	}
 	if runtime.resume != nil {

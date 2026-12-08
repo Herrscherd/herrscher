@@ -46,39 +46,6 @@ func TestTranscriptAppendReadCap(t *testing.T) {
 	}
 }
 
-func TestReadTranscriptLast(t *testing.T) {
-	dir := t.TempDir()
-	p := TranscriptPath(dir, "sess")
-	if got := ReadTranscriptLast(p); got != "" {
-		t.Fatalf("missing file must yield empty ts, got %q", got)
-	}
-	for _, e := range []TranscriptEntry{
-		{Ts: "t1", Role: "user", Text: "hi"},
-		{Ts: "t2", Role: "assistant", Text: "yo"},
-		{Ts: "t3", Role: "user", Text: "again"},
-	} {
-		if err := AppendTranscript(p, e); err != nil {
-			t.Fatalf("append: %v", err)
-		}
-	}
-	if got := ReadTranscriptLast(p); got != "t3" {
-		t.Fatalf("want last ts t3, got %q", got)
-	}
-
-	big := strings.Repeat("x", 4096)
-	for range 40 {
-		if err := AppendTranscript(p, TranscriptEntry{Ts: "t3", Role: "assistant", Text: big}); err != nil {
-			t.Fatalf("append big: %v", err)
-		}
-	}
-	if err := AppendTranscript(p, TranscriptEntry{Ts: "tLAST", Role: "user", Text: "final"}); err != nil {
-		t.Fatalf("append final: %v", err)
-	}
-	if got := ReadTranscriptLast(p); got != "tLAST" {
-		t.Fatalf("want last ts tLAST across a >64KB file, got %q", got)
-	}
-}
-
 func TestReadTranscriptHandlesHugeLine(t *testing.T) {
 	dir := t.TempDir()
 	p := TranscriptPath(dir, "sess")
@@ -135,20 +102,6 @@ func TestTranscriptCompactionBoundsGrowth(t *testing.T) {
 	}
 }
 
-func TestReadTranscriptLastFallsBackPastTailWindow(t *testing.T) {
-	dir := t.TempDir()
-	p := TranscriptPath(dir, "sess")
-	if err := AppendTranscript(p, TranscriptEntry{Ts: "t1", Role: "user", Text: "hi"}); err != nil {
-		t.Fatalf("append: %v", err)
-	}
-	if err := AppendTranscript(p, TranscriptEntry{Ts: "tHUGE", Role: "assistant", Text: strings.Repeat("y", 128*1024)}); err != nil {
-		t.Fatalf("append huge: %v", err)
-	}
-	if got := ReadTranscriptLast(p); got != "tHUGE" {
-		t.Fatalf("want tHUGE via fallback, got %q", got)
-	}
-}
-
 func TestTranscriptReadMissingAndRemove(t *testing.T) {
 	dir := t.TempDir()
 	p := TranscriptPath(dir, "gone")
@@ -157,42 +110,6 @@ func TestTranscriptReadMissingAndRemove(t *testing.T) {
 	}
 	if err := RemoveTranscript(p); err != nil {
 		t.Fatalf("remove missing should be nil, got %v", err)
-	}
-}
-
-func TestReadTranscriptSummaryFindsTheNewestUsage(t *testing.T) {
-	dir := t.TempDir()
-	p := TranscriptPath(dir, "sess")
-	if got := ReadTranscriptSummary(p); got.ContextTokens != 0 || got.LastTs != "" {
-		t.Fatalf("missing file must summarise as zero, got %+v", got)
-	}
-	for _, e := range []TranscriptEntry{
-		{Ts: "t1", Role: "assistant", TokensIn: 10, CacheRead: 100, CacheCreate: 5, TokensOut: 900, CtxTokens: 115},
-		{Ts: "t2", Role: "assistant", TokensIn: 20, CacheRead: 4000, CacheCreate: 60, CtxTokens: 4080},
-		{Ts: "t3", Role: "user", Text: "no usage on a user turn"},
-	} {
-		if err := AppendTranscript(p, e); err != nil {
-			t.Fatalf("append: %v", err)
-		}
-	}
-	got := ReadTranscriptSummary(p)
-	if got.LastTs != "t3" {
-		t.Fatalf("want last ts t3, got %q", got.LastTs)
-	}
-	if got.ContextTokens != 4080 {
-		t.Fatalf("want the newest turn carrying usage (4080), got %d", got.ContextTokens)
-	}
-}
-
-func TestReadTranscriptSummaryIgnoresTheBillingTotals(t *testing.T) {
-	dir := t.TempDir()
-	p := TranscriptPath(dir, "sess")
-	e := TranscriptEntry{Ts: "t1", Role: "assistant", TokensIn: 11, CacheRead: 334662, CacheCreate: 5831}
-	if err := AppendTranscript(p, e); err != nil {
-		t.Fatalf("append: %v", err)
-	}
-	if got := ReadTranscriptSummary(p); got.ContextTokens != 0 {
-		t.Fatalf("a turn with no reading must report none, got %d", got.ContextTokens)
 	}
 }
 

@@ -11,6 +11,7 @@ func logFailure(action string, err error) {
 	}
 }
 
-func closeLogged(closer io.Closer) {
+// CloseLogged closes a handle whose close error changes nothing, logging the failure at debug level.
+func CloseLogged(closer io.Closer) {
 	logFailure("close", closer.Close())
 }

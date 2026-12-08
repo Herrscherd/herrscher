@@ -76,8 +76,7 @@ func (s *State) SetPausedReason(name, reason string) error {
 			if s.Sessions[idx].PausedReason == reason {
 				return nil
 			}
-			s.Sessions[idx].PausedReason = reason
-			return s.saveLocked()
+			return setAndSaveLocked(s, &s.Sessions[idx].PausedReason, reason)
 		}
 	}
 	return nil
@@ -94,12 +93,18 @@ func (s *State) SetBudget(name string, costCap float64, tokenCap uint64, cohortC
 		if s.Sessions[idx].Name != name {
 			continue
 		}
-		s.Sessions[idx].CostCap = costCap
-		s.Sessions[idx].TokenCap = tokenCap
-		s.Sessions[idx].CohortCostCap = cohortCostCap
-		s.Sessions[idx].CohortTokenCap = cohortTokenCap
-		s.Sessions[idx].PausedReason = pausedReason
-		return s.saveLocked()
+		sess := &s.Sessions[idx]
+		previous := *sess
+		sess.CostCap = costCap
+		sess.TokenCap = tokenCap
+		sess.CohortCostCap = cohortCostCap
+		sess.CohortTokenCap = cohortTokenCap
+		sess.PausedReason = pausedReason
+		if err := s.saveLocked(); err != nil {
+			*sess = previous
+			return err
+		}
+		return nil
 	}
 	return nil
 }
@@ -112,8 +117,7 @@ func (s *State) SetCompactPercent(name string, percent *int) (bool, error) {
 		if s.Sessions[idx].Name != name {
 			continue
 		}
-		s.Sessions[idx].CompactPercent = percent
-		return true, s.saveLocked()
+		return true, setAndSaveLocked(s, &s.Sessions[idx].CompactPercent, percent)
 	}
 	return false, nil
 }
@@ -183,8 +187,7 @@ func (s *State) SetArchived(name string, archived bool) error {
 			if s.Sessions[idx].Archived == archived {
 				return nil
 			}
-			s.Sessions[idx].Archived = archived
-			return s.saveLocked()
+			return setAndSaveLocked(s, &s.Sessions[idx].Archived, archived)
 		}
 	}
 	return nil
@@ -196,8 +199,7 @@ func (s *State) SetSessionApprovals(name, mode string) error {
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name == name {
-			s.Sessions[idx].Approvals = mode
-			return s.saveLocked()
+			return setAndSaveLocked(s, &s.Sessions[idx].Approvals, mode)
 		}
 	}
 	return fmt.Errorf("%w: %q", errNoSession, name)
@@ -209,8 +211,7 @@ func (s *State) SetSessionLanguage(name, lang string) (bool, error) {
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name == name {
-			s.Sessions[idx].Language = lang
-			return true, s.saveLocked()
+			return true, setAndSaveLocked(s, &s.Sessions[idx].Language, lang)
 		}
 	}
 	return false, nil

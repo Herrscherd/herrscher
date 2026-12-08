@@ -24,7 +24,7 @@ type usageCapture struct {
 	records []usage.Record
 }
 
-func (c *usageCapture) add(records []usage.Record) {
+func (c *usageCapture) add(_ context.Context, records []usage.Record) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.records = append(c.records, records...)
@@ -196,7 +196,7 @@ func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
 			d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}}
-			d.recordCompaction(tc.stats, nil)
+			d.recordCompaction(t.Context(), tc.stats, nil)
 			assertRecorded(t, capture.all(), tc.want)
 		})
 	}
@@ -236,9 +236,9 @@ func jsonOf(t *testing.T, value any) string {
 	return string(data)
 }
 
-func TestRecordCompactionWithoutUsageSinkDoesNotPanic(_ *testing.T) {
+func TestRecordCompactionWithoutUsageSinkDoesNotPanic(t *testing.T) {
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
-	d.recordCompaction([]contracts.CompactStats{stageStats("jev", contracts.CompactDone)}, nil)
+	d.recordCompaction(t.Context(), []contracts.CompactStats{stageStats("jev", contracts.CompactDone)}, nil)
 }
 
 type slowFailure struct {
@@ -345,7 +345,7 @@ func TestLastCompactionsReadsTheSevenDayWindow(t *testing.T) {
 	now := time.Now().UTC()
 	latest := now.Add(-time.Hour)
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
-	if err := ledger.Append([]usage.Record{
+	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now.Add(-2 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 		{Time: latest, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactFailed}},
 		{Time: now.Add(-time.Minute), Session: "s1", Model: "opus", In: 5},
@@ -367,7 +367,7 @@ func TestLastCompactionsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	now := time.Now().UTC()
 	dir := t.TempDir()
 	ledger := usage.Ledger{Dir: dir, Now: time.Now}
-	if err := ledger.Append([]usage.Record{
+	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
@@ -394,7 +394,7 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 	now := time.Now().UTC()
 	dir := t.TempDir()
 	ledger := usage.Ledger{Dir: dir, Now: time.Now}
-	if err := ledger.Append([]usage.Record{
+	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
@@ -426,7 +426,7 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 func TestCompactionProbesReportTheKeyTheLastReplyAndTheLastError(t *testing.T) {
 	now := time.Now().UTC()
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
-	if err := ledger.Append([]usage.Record{
+	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now.Add(-3 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 		{Time: now.Add(-time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactFailed, Note: "boom"}},
 	}); err != nil {
@@ -475,7 +475,7 @@ func TestRequiredEnvNamesTheFirstRequiredVariable(t *testing.T) {
 func TestLastCompactionsIgnoresRunsOutsideTheProbeWindow(t *testing.T) {
 	now := time.Now().UTC()
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
-	if err := ledger.Append([]usage.Record{
+	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: now.AddDate(0, 0, -30), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)

@@ -66,6 +66,12 @@ func noticeVerbs(ledger *operatorPostLedger) *connectorVerbs {
 	}
 }
 
+type fakeRemover struct{}
+
+func (fakeRemover) Remove(context.Context, string) (connectors.RevocationOutcome, error) {
+	return connectors.RevocationConfirmed, nil
+}
+
 func TestAnIdentifierReturnedWithAnErrorIsNeverAcknowledged(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
@@ -99,7 +105,7 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 	if err := ledger.settle(reserved, posts); err != nil {
 		t.Fatalf("settle: %v", err)
 	}
-	if err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if !slices.Contains(gateway.withdrawn, "message-1") {
@@ -127,7 +133,7 @@ func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want a landed reminder", posted, err)
 	}
-	if err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if len(gateway.withdrawn) != 0 {
@@ -189,7 +195,7 @@ func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
 	if visible := gateway.calls - len(gateway.withdrawn); visible != 0 {
 		t.Fatalf("%d messages visible at the end, want none", visible)
 	}
-	if _, retained := verbs.retained.get(noticeKey{instance: "agenda", id: "notice-1"}); retained {
+	if retained := verbs.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}); retained {
 		t.Fatal("a withdrawal confirmed later is still pending in memory, want it dropped")
 	}
 }
@@ -207,7 +213,7 @@ func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 		t.Fatalf("ledger after the refusal = %v, %v, want the visible message recorded", records, err)
 	}
 	gateway.refuseWithdraw = false
-	if err := restarted.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := restarted.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
@@ -221,18 +227,78 @@ func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 func TestAReminderWhoseInstanceIsRemovedDropsItsPendingWithdrawal(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	verbs.remover = fakeRemover{}
 	slot := operatorThrough(sessionOwning(gateway))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	if _, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
-	verbs.retained.dropInstance(t.Context(), "agenda")
-	if _, retained := verbs.retained.get(noticeKey{instance: "agenda", id: "notice-1"}); retained {
+	if _, err := verbs.remove(t.Context(), contracts.Input{Rest: []string{"agenda"}}); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if retained := verbs.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}); retained {
 		t.Fatal("the instance was removed: its pending withdrawal is still kept in memory")
 	}
 	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
 		t.Fatalf("withdrawn %v, want the message of the removed instance withdrawn", gateway.withdrawn)
+	}
+}
+
+func TestAReminderWhoseNoticeVanishesIsWithdrawnAtTheNextPeriod(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
+	ledger := newOperatorPostLedger(t.TempDir())
+	verbs := noticeVerbs(ledger)
+	slot := operatorThrough(sessionOwning(gateway))
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	if _, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, notice); err == nil {
+		t.Fatal("deliverNotice: want the unconfirmed post reported")
+	}
+	gateway.refuseWithdraw = false
+	verbs.retained.retryAll(t.Context())
+	if retained := verbs.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}); retained {
+		t.Fatal("the notice is gone and its withdrawal was confirmed: the entry is still kept in memory")
+	}
+	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
+		t.Fatalf("withdrawn %v, want the message of the vanished notice withdrawn", gateway.withdrawn)
+	}
+	if records, err := ledger.load(); err != nil || len(records) != 0 {
+		t.Fatalf("ledger = %v, %v, want no entry left", records, err)
+	}
+}
+
+func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWithdrawn(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
+	dir := t.TempDir()
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	before := noticeVerbs(newOperatorPostLedger(dir))
+	if _, err := before.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice); err == nil {
+		t.Fatal("first run: want the unconfirmed post reported")
+	}
+	after := noticeVerbs(newOperatorPostLedger(dir))
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}, nil)
+	if !after.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}) {
+		t.Fatal("restart: the refused withdrawal is not kept as pending for its notice")
+	}
+	if _, err := after.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice); !errors.Is(err, errNoticeWithdrawPending) {
+		t.Fatalf("deliverNotice after restart = %v, want the pending withdrawal refusal", err)
+	}
+	if gateway.calls != 1 {
+		t.Fatalf("posts = %d after restart with the withdrawal still refused, want no repost", gateway.calls)
+	}
+	gateway.refuseWithdraw = false
+	gateway.err = nil
+	if posted, err := after.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice); err != nil || !posted {
+		t.Fatalf("deliverNotice once withdrawn = %v, %v, want one repost", posted, err)
+	}
+	if gateway.calls != 2 {
+		t.Fatalf("posts = %d, want exactly one repost once the withdrawal succeeds", gateway.calls)
+	}
+	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
+		t.Fatalf("withdrawn %v, want the refused message withdrawn", gateway.withdrawn)
+	}
+	if records, err := after.ledger.load(); err != nil || len(records) != 0 {
+		t.Fatalf("ledger = %v, %v, want no entry left", records, err)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -26,11 +27,11 @@ type retainedWithdrawals struct {
 	byKey map[noticeKey]func(context.Context) bool
 }
 
-func (r *retainedWithdrawals) get(key noticeKey) (func(context.Context) bool, bool) {
+func (r *retainedWithdrawals) pending(key noticeKey) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	withdraw, ok := r.byKey[key]
-	return withdraw, ok
+	_, ok := r.byKey[key]
+	return ok
 }
 
 func (r *retainedWithdrawals) keep(key noticeKey, withdraw func(context.Context) bool) {
@@ -42,10 +43,30 @@ func (r *retainedWithdrawals) keep(key noticeKey, withdraw func(context.Context)
 	r.byKey[key] = withdraw
 }
 
-func (r *retainedWithdrawals) release(key noticeKey) {
+func (r *retainedWithdrawals) retry(ctx context.Context, key noticeKey) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	withdraw, ok := r.byKey[key]
+	if !ok {
+		return true
+	}
+	if !withdraw(ctx) {
+		return false
+	}
 	delete(r.byKey, key)
+	return true
+}
+
+func (r *retainedWithdrawals) retryAll(ctx context.Context) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for key, withdraw := range r.byKey {
+		if withdraw(ctx) {
+			delete(r.byKey, key)
+			continue
+		}
+		slog.Warn("a message of a reminder is still visible: its withdrawal is retried at the next period", "instance", key.instance, "notice", key.id)
+	}
 }
 
 func (r *retainedWithdrawals) dropInstance(ctx context.Context, instance string) {
@@ -59,6 +80,19 @@ func (r *retainedWithdrawals) dropInstance(ctx context.Context, instance string)
 			slog.Warn("a message of a reminder of a removed instance is still visible: it stays in the ledger for the next start", "instance", instance, "notice", key.id)
 		}
 		delete(r.byKey, key)
+	}
+}
+
+func (v *connectorVerbs) retryWithdrawalsEvery(ctx context.Context, period time.Duration) {
+	ticker := time.NewTicker(period)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			v.retained.retryAll(ctx)
+		}
 	}
 }
 
@@ -84,24 +118,24 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 					log.Warn("connector notify failed", "family", verbs.family, "instance", instance, "err", err)
 				})
 		})
+		if period := verbs.connector().NotifyEvery(); period > 0 {
+			running.Go(func() { verbs.retryWithdrawalsEvery(ctx, period) })
+		}
 	}
 	running.Wait()
 }
 
 func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, instance string, sessions []string, notice contracts.OperatorNotice) (bool, error) {
 	key := noticeKey{instance: instance, id: notice.ID}
-	if withdraw, retained := v.retained.get(key); retained {
-		if !withdraw(ctx) {
-			return false, errNoticeWithdrawPending
-		}
-		v.retained.release(key)
+	if !v.retained.retry(ctx, key) {
+		return false, errNoticeWithdrawPending
 	}
 	session, reached := operatorSession(notices, sessions)
 	if !reached {
 		return false, nil
 	}
 	text := v.pluginText(notices.languageOf(session))(notice.Key, notice.Params)
-	withdraw, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, v.ledger.visibleOnly())
+	withdraw, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, v.ledger.visibleOnly(key))
 	if posted {
 		return true, err
 	}

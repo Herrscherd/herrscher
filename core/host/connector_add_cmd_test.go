@@ -326,7 +326,7 @@ func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
 	gateway := &operatorGateway{}
 	refusing := &refusingOperatorGateway{operatorGateway: gateway, stuck: contracts.MessageID(stuck.Message)}
 
-	if err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}}); err != nil {
+	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}}); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 

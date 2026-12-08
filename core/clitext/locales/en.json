@@ -8777,11 +8777,6 @@
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"
   },
   {
-    "id": "cli.connector.oauth_note",
-    "description": "Note shown with the link of an OAuth sign in, which tells where the redirect comes back",
-    "other": "open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on."
-  },
-  {
     "id": "cli.connector.oauth_page_success",
     "description": "Text shown to the operator",
     "other": "Sign in complete. You can close this page."

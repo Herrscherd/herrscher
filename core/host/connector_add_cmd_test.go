@@ -173,9 +173,8 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 		t.Fatalf("result = %q, want the connected drive named", call.out)
 	}
 	private, withdrawn := rig.gateway.operatorPosts()
-	if len(private) != 1 || !strings.Contains(private[0], fakeSignInLink) || !strings.HasPrefix(private[0], "chat: ") ||
-		!strings.Contains(private[0], connectorstest.Note) {
-		t.Fatalf("operator posts = %q, want the link posted once for the operator alone, with how to reach the callback", private)
+	if len(private) != 1 || !strings.Contains(private[0], fakeSignInLink) || !strings.HasPrefix(private[0], "chat: ") {
+		t.Fatalf("operator posts = %q, want the link posted once for the operator alone", private)
 	}
 	if plain := strings.Join(rig.gateway.plainGateway.received(), "\n"); strings.Contains(plain, connectorstest.Link) {
 		t.Fatalf("the link went through a port a session reads back: %q", plain)

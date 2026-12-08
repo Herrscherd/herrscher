@@ -1191,21 +1191,6 @@
     "other": "herrscher: the session asks you to set {{.Key}} in the daemon's settings file. Run `herrscher env set --key {{.Key}} --value …` in a terminal, then `herrscher service restart`. {{.Reason}}"
   },
   {
-    "id": "selftools.connector_sign_in",
-    "description": "Notice: the link the operator opens to sign in to an instance a session asked for",
-    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. {{.Note}} Then sign in. The session never sees this link nor the token: {{.Link}}"
-  },
-  {
-    "id": "selftools.connector_sign_in_link_stays",
-    "description": "Notice: the sign in link posted for the operator could not be removed",
-    "other": "herrscher: the sign in for the {{.Family}} {{.Instance}} has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand."
-  },
-  {
-    "id": "selftools.connector_reconnect",
-    "description": "Notice: the provider refused to renew the access of an instance, which must be signed in again",
-    "other": "herrscher: the provider refused to renew the access of the {{.Family}} {{.Instance}}, so it must be signed in again. Run `herrscher {{.Family}} remove {{.Instance}}`, then `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` in a terminal on the daemon's machine. The other instances are not affected."
-  },
-  {
     "id": "selftools.link_unrecorded",
     "description": "Notice: the sign in link was sent to the operator but its ledger entry could not be written",
     "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails."

@@ -1,0 +1,308 @@
+[
+  {
+    "description": "A session named in a command does not exist",
+    "other": "no session named {{.Name}}",
+    "id": "terminal.notice.session.not_found"
+  },
+  {
+    "description": "A session cannot be created because its name is taken",
+    "other": "a session named {{.Name}} already exists",
+    "id": "terminal.notice.session.exists"
+  },
+  {
+    "description": "An agent named in a command is not configured",
+    "other": "unknown agent: {{.Name}}",
+    "id": "terminal.notice.agent.unknown"
+  },
+  {
+    "description": "A session was created and is live",
+    "other": "session {{.Name}} created",
+    "id": "terminal.notice.session.created"
+  },
+  {
+    "description": "A session was closed",
+    "other": "session {{.Name}} closed",
+    "id": "terminal.notice.session.closed"
+  },
+  {
+    "description": "A failure without a code of its own, with its technical text",
+    "other": "unexpected error: {{.Detail}}",
+    "id": "terminal.notice.internal.unexpected"
+  },
+  {
+    "description": "A setting holds a value it does not accept",
+    "other": "invalid value {{.Value}} for setting {{.Setting}}",
+    "id": "terminal.notice.setting.invalid"
+  },
+  {
+    "description": "Settings that must be set are absent",
+    "other": "these settings must be set: {{.Settings}}",
+    "id": "terminal.notice.setting.missing"
+  },
+  {
+    "description": "A node is folded into an umbrella and cannot be restored until it is detached",
+    "other": "this node is folded into an umbrella; restore it with force to detach it",
+    "id": "terminal.notice.node.merged"
+  },
+  {
+    "description": "A context compaction cannot run, with its technical reason",
+    "other": "context compaction unavailable: {{.Reason}}",
+    "id": "terminal.notice.compact.unavailable"
+  },
+  {
+    "description": "A session context was compacted",
+    "other": "context compacted",
+    "id": "terminal.notice.compaction.done"
+  },
+  {
+    "description": "A plaintext connection to a non-loopback address was refused",
+    "other": "plaintext connection to {{.Address}} refused: TLS is required outside loopback",
+    "id": "terminal.notice.address.plaintext_refused"
+  },
+  {
+    "description": "The compaction timeout is not a positive duration",
+    "other": "context compaction unavailable: the compaction timeout must be a positive duration",
+    "id": "terminal.notice.compact.timeout_invalid"
+  },
+  {
+    "description": "The backend cannot take an instruction for a compaction",
+    "other": "context compaction unavailable: this backend cannot take an instruction for a compaction",
+    "id": "terminal.notice.compact.instruction_refused"
+  },
+  {
+    "description": "No turn has run yet, so there is no context to compact",
+    "other": "context compaction unavailable: no turn has run yet, so there is nothing to compact",
+    "id": "terminal.notice.compact.no_thread"
+  },
+  {
+    "description": "No session can be created because the session limit is reached",
+    "one": "session limit reached: {{.Count}} session allowed; close one before creating another",
+    "other": "session limit reached: {{.Count}} sessions allowed; close one before creating another",
+    "id": "terminal.notice.session.limit"
+  },
+  {
+    "description": "A session is created before a home channel is set",
+    "other": "no home set; run set home first",
+    "id": "terminal.notice.home.missing"
+  },
+  {
+    "description": "A remote host is requested but none is registered",
+    "other": "no host is registered",
+    "id": "terminal.notice.host.none_registered"
+  },
+  {
+    "description": "The host cannot control its own service",
+    "other": "service control unavailable",
+    "id": "terminal.notice.service.control_unavailable"
+  },
+  {
+    "description": "A session under the gateway-only route policy names no model",
+    "other": "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login",
+    "id": "terminal.notice.model.required"
+  },
+  {
+    "description": "A session names an explicit cmd under the gateway-only route policy",
+    "other": "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead",
+    "id": "terminal.notice.cmd.explicit_refused"
+  },
+  {
+    "description": "A command argument holds a value that is malformed or out of range",
+    "other": "invalid value {{.Value}} for {{.Field}}",
+    "id": "terminal.notice.value.invalid"
+  },
+  {
+    "description": "An agent is requested for a session that runs in the main checkout",
+    "other": "session create with agent {{.Agent}} cannot be shared: an agent needs a place of its own, and shared:true runs in the main checkout",
+    "id": "terminal.notice.agent.shared_refused"
+  },
+  {
+    "description": "An approval mode is outside the modes the host knows",
+    "other": "unknown approval mode {{.Mode}}: ask, accept-edits, plan, auto, bypass or strict",
+    "id": "terminal.notice.approval.mode_unknown"
+  },
+  {
+    "description": "An agent cannot be created because its name is taken",
+    "other": "agent {{.Name}} already exists",
+    "id": "terminal.notice.agent.exists"
+  },
+  {
+    "description": "An agent name is not a usable slug",
+    "other": "invalid agent name {{.Name}}",
+    "id": "terminal.notice.agent.invalid_name"
+  },
+  {
+    "description": "An agent named in a command does not exist",
+    "other": "no agent {{.Name}}",
+    "id": "terminal.notice.agent.not_found"
+  },
+  {
+    "description": "The home channel kind cannot host sessions",
+    "other": "home type {{.Type}} unsupported",
+    "id": "terminal.notice.home.type_unsupported"
+  },
+  {
+    "description": "A named entity of a kind the shared codes do not name has no match",
+    "other": "no {{.Kind}} named {{.Name}}",
+    "id": "terminal.notice.entity.not_found"
+  },
+  {
+    "description": "A name is not a known entity of a kind the shared codes do not name",
+    "other": "unknown {{.Kind}} {{.Name}}",
+    "id": "terminal.notice.entity.unknown"
+  },
+  {
+    "description": "A schedule named in a command does not exist",
+    "other": "no schedule named {{.Name}}",
+    "id": "terminal.notice.schedule.not_found"
+  },
+  {
+    "description": "A channel of an unsuitable kind is given as the placement of a session",
+    "other": "channel {{.Channel}} is {{.Kind}}: under must be a category or forum (to run in an existing conversation, pass channel_id)",
+    "id": "terminal.notice.channel.kind_under"
+  },
+  {
+    "description": "A channel of an unsuitable kind is set as the home",
+    "other": "channel {{.Channel}} is {{.Kind}}: home must be a category or forum",
+    "id": "terminal.notice.channel.kind_home"
+  },
+  {
+    "description": "A command argument holds a malformed or out of range value, with the reason",
+    "other": "invalid value {{.Value}} for {{.Field}}: {{.Hint}}",
+    "id": "terminal.notice.value.invalid_hint"
+  },
+  {
+    "description": "A session cannot be closed because its worktree holds uncommitted changes",
+    "other": "session {{.Name}} has uncommitted changes: commit them, or close it with force:true to discard them",
+    "id": "terminal.notice.session.close_dirty"
+  },
+  {
+    "description": "The account is logged in",
+    "other": "connected",
+    "id": "terminal.notice.health.connected"
+  },
+  {
+    "description": "The service answered as an identity",
+    "other": "signed in as {{.Name}}",
+    "id": "terminal.notice.health.signed_in_as"
+  },
+  {
+    "description": "The account is not logged in",
+    "other": "not logged in",
+    "id": "terminal.notice.health.not_logged_in"
+  },
+  {
+    "description": "The vendor answered with a rate limit",
+    "other": "rate limited",
+    "id": "terminal.notice.health.rate_limited"
+  },
+  {
+    "description": "The service refused its credentials",
+    "other": "credentials refused",
+    "id": "terminal.notice.health.credentials_refused"
+  },
+  {
+    "description": "The service could not be reached",
+    "other": "unreachable: {{.Reason}}",
+    "id": "terminal.notice.health.unreachable"
+  },
+  {
+    "description": "An environment variable the service needs is not set",
+    "other": "{{.Name}} is not set",
+    "id": "terminal.notice.health.env_missing"
+  },
+  {
+    "description": "Remedy: run a command",
+    "other": "run {{.Command}}",
+    "id": "terminal.notice.health.remedy_run"
+  },
+  {
+    "description": "Remedy: set an environment variable and restart the service",
+    "other": "add {{.Name}} to the service environment, then run herrscher service restart",
+    "id": "terminal.notice.health.remedy_env_restart"
+  },
+  {
+    "description": "The permission on a repository could not be read, with the technical reason",
+    "other": "could not read the permission on {{.Repo}}: {{.Reason}}",
+    "id": "terminal.notice.health.repo_access_unreadable"
+  },
+  {
+    "description": "Account fallback notice",
+    "other": "the new session starts on {{.To}}: {{.From}} has no quota left",
+    "id": "terminal.notice.account.fallback"
+  },
+  {
+    "description": "Account fallback notice",
+    "other": "no {{.Vendor}} account has quota left, the session keeps {{.Account}}",
+    "id": "terminal.notice.account.no_quota"
+  },
+  {
+    "description": "Scrollback notice: a turn ended without a reply",
+    "other": "The last message got no reply, send it again if needed.",
+    "id": "terminal.notice.turn.interrupted"
+  },
+  {
+    "description": "Notice: the earlier conversation could not be resumed, a new session runs the turn",
+    "other": "the earlier conversation could not be resumed, so this reply comes from a new session without its context",
+    "id": "terminal.notice.session.resume_lost"
+  },
+  {
+    "description": "Project command: no project carries the name",
+    "other": "no project named {{.Name}}",
+    "id": "terminal.notice.project.not_found"
+  },
+  {
+    "description": "Project command: a project already carries the name",
+    "other": "a project named {{.Name}} already exists",
+    "id": "terminal.notice.project.exists"
+  },
+  {
+    "description": "Session project change: the repository is not part of the target project, with the command that adds it",
+    "other": "the repository {{.Repo}} does not belong to the project {{.Project}}, add it with project repo-add {{.Project}} {{.Repo}}",
+    "id": "terminal.notice.repo.not_in_project"
+  },
+  {
+    "description": "Session create: the project has several repositories and none was chosen",
+    "other": "the project {{.Project}} has several repositories ({{.Repos}}), choose one with --repo",
+    "id": "terminal.notice.repo.ambiguous"
+  },
+  {
+    "description": "Project command: no repository carries the name in the workspace",
+    "other": "no repository named {{.Name}} in the workspace",
+    "id": "terminal.notice.repo.not_found"
+  },
+  {
+    "description": "A turn suspended until an OAuth MCP server is signed in again, Name names the server and Command the command that signs it in",
+    "other": "turn suspended: MCP server \"{{.Name}}\" must be signed in again; run \"{{.Command}}\" and the turn resumes on its own",
+    "id": "terminal.notice.turn.mcp_signin_required"
+  },
+  {
+    "description": "A turn cancelled because OAuth MCP servers were not signed in again in time, Names lists them",
+    "other": "turn cancelled: MCP server \"{{.Names}}\" was not signed in again in time",
+    "id": "terminal.notice.turn.mcp_signin_expired"
+  },
+  {
+    "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
+    "other": "turn interrupted, token ceiling reached ({{.Spent}} tokens this turn, margin {{.Margin}})",
+    "id": "terminal.notice.turn.token_ceiling"
+  },
+  {
+    "description": "A session asked to connect an instance and the operator must sign in at the link; Note is the connector's own text",
+    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. {{.Note}} Then sign in at {{.Link}}. The session never sees this link nor the token.",
+    "id": "terminal.notice.connector.sign_in"
+  },
+  {
+    "description": "A session asked to connect an instance through an OAuth page the operator must open at the link",
+    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. Then sign in at {{.Link}}: open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on. The session never sees this link nor the token.",
+    "id": "terminal.notice.connector.sign_in_oauth"
+  },
+  {
+    "description": "The sign in of an instance ended, but the message that carried its link could not be removed",
+    "other": "herrscher: the sign in for the {{.Family}} {{.Instance}} has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand.",
+    "id": "terminal.notice.connector.sign_in_link_stays"
+  },
+  {
+    "description": "The provider refused to renew the access of an instance, which must be signed in again",
+    "other": "herrscher: the provider refused to renew the access of the {{.Family}} {{.Instance}}, so it must be signed in again. Run herrscher {{.Family}} remove {{.Instance}}, then herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}} in a terminal on the daemon's machine. The other instances are not affected.",
+    "id": "terminal.notice.connector.reconnect"
+  }
+]

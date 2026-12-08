@@ -1191,21 +1191,6 @@
     "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
   },
   {
-    "id": "selftools.connector_sign_in",
-    "description": "Notice: the link the operator opens to sign in to an instance a session asked for",
-    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et tu l'as permis. {{.Note}} Puis connecte-toi. La session ne voit ni ce lien ni le jeton : {{.Link}}"
-  },
-  {
-    "id": "selftools.connector_sign_in_link_stays",
-    "description": "Notice: the sign in link posted for the operator could not be removed",
-    "other": "herrscher : la connexion du {{.Family}} {{.Instance}} est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main."
-  },
-  {
-    "id": "selftools.connector_reconnect",
-    "description": "Notice : le fournisseur a refusé de renouveler l'accès d'une instance, qu'il faut donc reconnecter",
-    "other": "herrscher : le fournisseur a refusé de renouveler l'accès du {{.Family}} {{.Instance}}, il faut donc le reconnecter. Lance `herrscher {{.Family}} remove {{.Instance}}`, puis `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées."
-  },
-  {
     "id": "selftools.link_unrecorded",
     "description": "Notice : le lien de connexion a été envoyé à l'opérateur, mais son entrée au registre n'a pas pu être écrite",
     "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après un redémarrage : vérifie sa conversation à la main si la connexion échoue."

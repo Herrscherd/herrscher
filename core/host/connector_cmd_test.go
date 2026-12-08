@@ -131,14 +131,23 @@ type plainGateway struct {
 	emitted []string
 }
 
-func (g *operatorGateway) PostForOperator(_ context.Context, conv contracts.Conversation, text string) (contracts.MessageID, error) {
+func (g *operatorGateway) PostNoticeForOperator(_ context.Context, conv contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
 	if g.beforeSend != nil {
 		g.beforeSend()
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.private = append(g.private, conv.Gateway+": "+text)
+	g.private = append(g.private, conv.Gateway+": "+noticeLink(notice))
 	return contracts.MessageID("private-" + strconv.Itoa(len(g.private))), nil
+}
+
+func noticeLink(notice contracts.Notice) string {
+	for _, arg := range notice.Args {
+		if link, ok := arg.Value().(string); ok && arg.Name() == "Link" {
+			return link
+		}
+	}
+	return ""
 }
 
 func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {

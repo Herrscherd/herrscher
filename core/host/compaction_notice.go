@@ -178,6 +178,24 @@ func (d *sessionDriver) notifyBackendNotice(event contracts.Event) {
 	d.tapEvent(d.stamp(event))
 }
 
+func (d *sessionDriver) tellAllGateways(ctx context.Context, notice contracts.Notice) {
+	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
+		if gateway.Gateway == nil {
+			return
+		}
+		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+		sink := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+		d.deliverNotice(ctx, noticeDelivery{sink: sink, conv: conv, lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
+	})
+}
+
+func (d *sessionDriver) tellLanguage() i18n.Language {
+	if lang := d.textLanguage()(); lang != 0 {
+		return lang
+	}
+	return i18n.English
+}
+
 func (d *sessionDriver) queueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice, fallback func() contracts.Event) bool {
 	sink, ok := gateway.Gateway.(contracts.NoticeSink)
 	if !ok {

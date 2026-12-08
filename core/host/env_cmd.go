@@ -179,8 +179,8 @@ type noticeFunc func(session, key string, params map[string]any)
 
 type operatorChannel struct {
 	reaches  func(session string) bool
-	post     func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error)
-	tell     func(ctx context.Context, session, key string, params map[string]any)
+	post     func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error)
+	tell     func(ctx context.Context, session string, notice contracts.Notice)
 	language func(session string) i18n.Language
 }
 
@@ -262,12 +262,12 @@ func (s *noticeSlot) reachesOperator(session string) bool {
 	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
 }
 
-func (s *noticeSlot) postToOperator(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
+func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool) {
 	channel := s.operatorFor()
 	if channel.post == nil {
 		return func(context.Context) bool { return true }, false
 	}
-	withdraw, posted, err := channel.post(ctx, session, key, params, ledger)
+	withdraw, posted, err := channel.post(ctx, session, notice, ledger)
 	if errors.Is(err, errLinkUnrecorded) {
 		s.send(session, noticeLinkUnrecorded, nil)
 	}
@@ -281,9 +281,9 @@ func (s *noticeSlot) languageOf(session string) i18n.Language {
 	return i18n.English
 }
 
-func (s *noticeSlot) tellOperator(ctx context.Context, session, key string, params map[string]any) {
+func (s *noticeSlot) tellOperator(ctx context.Context, session string, notice contracts.Notice) {
 	if channel := s.operatorFor(); channel.tell != nil {
-		channel.tell(ctx, session, key, params)
+		channel.tell(ctx, session, notice)
 	}
 }
 

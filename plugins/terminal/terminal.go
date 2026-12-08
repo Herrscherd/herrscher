@@ -340,7 +340,7 @@ func (t *Terminal) Reply(_ context.Context, conv contracts.Conversation, _ contr
 
 // Notify renders the notice in lang and shows it as a notice line of the conversation's tab.
 func (t *Terminal) Notify(_ context.Context, conv contracts.Conversation, lang i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
-	text, err := contracts.NewRenderer().Render(lang, notice)
+	text, err := renderNotice(lang, notice)
 	if err != nil {
 		return "", err
 	}

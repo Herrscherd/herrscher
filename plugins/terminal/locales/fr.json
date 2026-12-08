@@ -1,0 +1,308 @@
+[
+  {
+    "description": "Une session nommée dans une commande n'existe pas",
+    "other": "session « {{.Name}} » introuvable",
+    "id": "terminal.notice.session.not_found"
+  },
+  {
+    "description": "Une session ne peut pas être créée parce que son nom est pris",
+    "other": "une session nommée « {{.Name}} » existe déjà",
+    "id": "terminal.notice.session.exists"
+  },
+  {
+    "description": "Un agent nommé dans une commande n'est pas configuré",
+    "other": "agent inconnu : {{.Name}}",
+    "id": "terminal.notice.agent.unknown"
+  },
+  {
+    "description": "Une session vient d'être créée et est active",
+    "other": "session « {{.Name}} » créée",
+    "id": "terminal.notice.session.created"
+  },
+  {
+    "description": "Une session vient d'être fermée",
+    "other": "session « {{.Name}} » fermée",
+    "id": "terminal.notice.session.closed"
+  },
+  {
+    "description": "Un échec sans code propre, avec son texte technique",
+    "other": "erreur inattendue : {{.Detail}}",
+    "id": "terminal.notice.internal.unexpected"
+  },
+  {
+    "description": "Un réglage reçoit une valeur qu'il n'accepte pas",
+    "other": "valeur invalide {{.Value}} pour le réglage {{.Setting}}",
+    "id": "terminal.notice.setting.invalid"
+  },
+  {
+    "description": "Des réglages requis ne sont pas définis",
+    "other": "ces réglages doivent être définis : {{.Settings}}",
+    "id": "terminal.notice.setting.missing"
+  },
+  {
+    "description": "Un nœud est replié dans un regroupement et ne peut pas être restauré avant d'être détaché",
+    "other": "ce nœud est replié dans un regroupement ; pour le détacher, restaure-le en forçant l'opération",
+    "id": "terminal.notice.node.merged"
+  },
+  {
+    "description": "Une compaction du contexte ne peut pas être lancée, avec sa raison technique",
+    "other": "compaction du contexte indisponible : {{.Reason}}",
+    "id": "terminal.notice.compact.unavailable"
+  },
+  {
+    "description": "Le contexte d'une session a été compacté",
+    "other": "contexte compacté",
+    "id": "terminal.notice.compaction.done"
+  },
+  {
+    "description": "Une connexion en clair vers une adresse hors boucle locale a été refusée",
+    "other": "connexion en clair vers {{.Address}} refusée : le TLS est requis hors boucle locale",
+    "id": "terminal.notice.address.plaintext_refused"
+  },
+  {
+    "description": "Le délai de compaction n'est pas une durée positive",
+    "other": "compaction du contexte indisponible : le délai de compaction doit être une durée positive",
+    "id": "terminal.notice.compact.timeout_invalid"
+  },
+  {
+    "description": "Le fournisseur ne peut pas recevoir d'instruction pour une compaction",
+    "other": "compaction du contexte indisponible : ce fournisseur ne peut pas recevoir d'instruction de compaction",
+    "id": "terminal.notice.compact.instruction_refused"
+  },
+  {
+    "description": "Aucun tour n'a encore été joué, donc il n'y a rien à compacter",
+    "other": "compaction du contexte indisponible : aucun tour n'a encore été joué, il n'y a rien à compacter",
+    "id": "terminal.notice.compact.no_thread"
+  },
+  {
+    "description": "Aucune session ne peut être créée parce que la limite de sessions est atteinte",
+    "one": "limite de sessions atteinte : {{.Count}} session autorisée ; ferme-en une avant d'en créer une autre",
+    "other": "limite de sessions atteinte : {{.Count}} sessions autorisées ; ferme-en une avant d'en créer une autre",
+    "id": "terminal.notice.session.limit"
+  },
+  {
+    "description": "Une session est créée avant que le salon d'accueil soit défini",
+    "other": "aucun accueil défini ; lance d'abord set home",
+    "id": "terminal.notice.home.missing"
+  },
+  {
+    "description": "Un hôte distant est demandé alors qu'aucun n'est enregistré",
+    "other": "aucun hôte n'est enregistré",
+    "id": "terminal.notice.host.none_registered"
+  },
+  {
+    "description": "L'hôte ne peut pas contrôler son propre service",
+    "other": "le contrôle du service n'est pas disponible",
+    "id": "terminal.notice.service.control_unavailable"
+  },
+  {
+    "description": "Une session sous la politique de route passerelle seule ne nomme aucun modèle",
+    "other": "un modèle est requis sous la politique de route « passerelle seule » : sans modèle, la session se lancerait sur la connexion fournisseur propre à cette machine",
+    "id": "terminal.notice.model.required"
+  },
+  {
+    "description": "Une session nomme une commande explicite sous la politique de route passerelle seule",
+    "other": "une commande explicite est refusée sous la politique de route « passerelle seule » : elle contourne le catalogue de modèles ; choisis plutôt un modèle",
+    "id": "terminal.notice.cmd.explicit_refused"
+  },
+  {
+    "description": "Un argument de commande a une valeur mal formée ou hors limites",
+    "other": "valeur invalide {{.Value}} pour {{.Field}}",
+    "id": "terminal.notice.value.invalid"
+  },
+  {
+    "description": "Un agent est demandé pour une session qui s'exécute dans le dépôt principal",
+    "other": "la session ne peut pas être créée avec l'agent « {{.Agent}} » en partage : un agent a besoin d'un espace à lui, et shared:true la lance dans le dépôt principal",
+    "id": "terminal.notice.agent.shared_refused"
+  },
+  {
+    "description": "Un mode d'approbation est hors des modes connus de l'hôte",
+    "other": "mode d'approbation inconnu {{.Mode}} : ask, accept-edits, plan, auto, bypass ou strict",
+    "id": "terminal.notice.approval.mode_unknown"
+  },
+  {
+    "description": "Un agent ne peut pas être créé parce que son nom est pris",
+    "other": "l'agent « {{.Name}} » existe déjà",
+    "id": "terminal.notice.agent.exists"
+  },
+  {
+    "description": "Un nom d'agent n'est pas un identifiant utilisable",
+    "other": "nom d'agent invalide : {{.Name}}",
+    "id": "terminal.notice.agent.invalid_name"
+  },
+  {
+    "description": "Un agent nommé dans une commande n'existe pas",
+    "other": "agent « {{.Name}} » introuvable",
+    "id": "terminal.notice.agent.not_found"
+  },
+  {
+    "description": "Le type de salon d'accueil ne peut pas héberger de sessions",
+    "other": "le type de salon d'accueil {{.Type}} n'est pas pris en charge",
+    "id": "terminal.notice.home.type_unsupported"
+  },
+  {
+    "description": "Une entité nommée d'un genre que les codes partagés ne nomment pas n'existe pas",
+    "other": "{{.Kind}} « {{.Name}} » introuvable",
+    "id": "terminal.notice.entity.not_found"
+  },
+  {
+    "description": "Un nom n'est pas une entité connue d'un genre que les codes partagés ne nomment pas",
+    "other": "valeur inconnue pour {{.Kind}} : « {{.Name}} »",
+    "id": "terminal.notice.entity.unknown"
+  },
+  {
+    "description": "Une planification nommée dans une commande n'existe pas",
+    "other": "planification « {{.Name}} » introuvable",
+    "id": "terminal.notice.schedule.not_found"
+  },
+  {
+    "description": "Un salon d'un type inadapté est donné comme emplacement d'une session",
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passe channel_id)",
+    "id": "terminal.notice.channel.kind_under"
+  },
+  {
+    "description": "Un salon d'un type inadapté est défini comme accueil",
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : l'accueil doit être une catégorie ou un forum",
+    "id": "terminal.notice.channel.kind_home"
+  },
+  {
+    "description": "Un argument de commande a une valeur mal formée ou hors limites, avec la raison",
+    "other": "valeur invalide {{.Value}} pour {{.Field}} : {{.Hint}}",
+    "id": "terminal.notice.value.invalid_hint"
+  },
+  {
+    "description": "Une session ne peut pas être fermée, car son arbre de travail contient des changements non validés",
+    "other": "la session « {{.Name}} » a des changements non validés : valide-les, ou ferme-la avec force:true pour les abandonner",
+    "id": "terminal.notice.session.close_dirty"
+  },
+  {
+    "description": "Le compte est connecté",
+    "other": "connecté",
+    "id": "terminal.notice.health.connected"
+  },
+  {
+    "description": "Le service a répondu sous une identité",
+    "other": "connecté en tant que {{.Name}}",
+    "id": "terminal.notice.health.signed_in_as"
+  },
+  {
+    "description": "Le compte n'est pas connecté",
+    "other": "non connecté",
+    "id": "terminal.notice.health.not_logged_in"
+  },
+  {
+    "description": "Le fournisseur a répondu par une limite de débit",
+    "other": "limite de débit atteinte",
+    "id": "terminal.notice.health.rate_limited"
+  },
+  {
+    "description": "Le service a refusé ses identifiants",
+    "other": "identifiants refusés",
+    "id": "terminal.notice.health.credentials_refused"
+  },
+  {
+    "description": "Le service est injoignable",
+    "other": "injoignable : {{.Reason}}",
+    "id": "terminal.notice.health.unreachable"
+  },
+  {
+    "description": "Une variable d'environnement dont le service a besoin manque",
+    "other": "{{.Name}} absente de l'environnement",
+    "id": "terminal.notice.health.env_missing"
+  },
+  {
+    "description": "Remède : lancer une commande",
+    "other": "lance {{.Command}}",
+    "id": "terminal.notice.health.remedy_run"
+  },
+  {
+    "description": "Remède : ajouter une variable d'environnement et redémarrer le service",
+    "other": "ajoute {{.Name}} à l'environnement du service, puis lance herrscher service restart",
+    "id": "terminal.notice.health.remedy_env_restart"
+  },
+  {
+    "description": "La permission sur un dépôt n'a pas pu être lue, avec la raison technique",
+    "other": "impossible de lire la permission sur {{.Repo}} : {{.Reason}}",
+    "id": "terminal.notice.health.repo_access_unreadable"
+  },
+  {
+    "description": "Account fallback notice",
+    "other": "la nouvelle session démarre sur {{.To}} : {{.From}} n'a plus de quota",
+    "id": "terminal.notice.account.fallback"
+  },
+  {
+    "description": "Account fallback notice",
+    "other": "aucun compte {{.Vendor}} n'a de quota disponible, la session garde {{.Account}}",
+    "id": "terminal.notice.account.no_quota"
+  },
+  {
+    "description": "Scrollback notice: a turn ended without a reply",
+    "other": "Le dernier message est resté sans réponse, renvoie-le si besoin.",
+    "id": "terminal.notice.turn.interrupted"
+  },
+  {
+    "description": "Notice: the earlier conversation could not be resumed, a new session runs the turn",
+    "other": "l'historique précédent n'a pas pu être repris, cette réponse vient d'une session neuve sans son contexte",
+    "id": "terminal.notice.session.resume_lost"
+  },
+  {
+    "description": "Project command: no project carries the name",
+    "other": "aucun projet nommé {{.Name}}",
+    "id": "terminal.notice.project.not_found"
+  },
+  {
+    "description": "Project command: a project already carries the name",
+    "other": "un projet nommé {{.Name}} existe déjà",
+    "id": "terminal.notice.project.exists"
+  },
+  {
+    "description": "Session project change: the repository is not part of the target project, with the command that adds it",
+    "other": "le dépôt {{.Repo}} n'appartient pas au projet {{.Project}}, ajoute-le avec project repo-add {{.Project}} {{.Repo}}",
+    "id": "terminal.notice.repo.not_in_project"
+  },
+  {
+    "description": "Session create: the project has several repositories and none was chosen",
+    "other": "le projet {{.Project}} a plusieurs dépôts ({{.Repos}}), choisis-en un avec --repo",
+    "id": "terminal.notice.repo.ambiguous"
+  },
+  {
+    "description": "Project command: no repository carries the name in the workspace",
+    "other": "aucun dépôt nommé {{.Name}} dans l'espace de travail",
+    "id": "terminal.notice.repo.not_found"
+  },
+  {
+    "description": "A turn suspended until an OAuth MCP server is signed in again, Name names the server and Command the command that signs it in",
+    "other": "tour suspendu : le serveur MCP « {{.Name}} » doit être reconnecté ; lancez « {{.Command}} » et le tour reprend tout seul",
+    "id": "terminal.notice.turn.mcp_signin_required"
+  },
+  {
+    "description": "A turn cancelled because OAuth MCP servers were not signed in again in time, Names lists them",
+    "other": "tour annulé : le serveur MCP « {{.Names}} » n'a pas été reconnecté à temps",
+    "id": "terminal.notice.turn.mcp_signin_expired"
+  },
+  {
+    "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
+    "other": "tour interrompu, plafond de tokens atteint ({{.Spent}} tokens sur ce tour, marge {{.Margin}})",
+    "id": "terminal.notice.turn.token_ceiling"
+  },
+  {
+    "description": "Une session a demandé de connecter une instance, et l'opérateur doit se connecter au lien ; Note est le texte du connecteur",
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et tu l'as permis. {{.Note}} Puis connecte-toi sur {{.Link}}. La session ne voit ni ce lien ni le jeton.",
+    "id": "terminal.notice.connector.sign_in"
+  },
+  {
+    "description": "Une session a demandé de connecter une instance par une page OAuth que l'opérateur doit ouvrir au lien",
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et tu l'as permis. Puis connecte-toi sur {{.Link}} : ouvre-le dans un navigateur sur la machine du démon, ou transfère le port de boucle de la redirection vers la machine où tu l'ouvres. La session ne voit ni ce lien ni le jeton.",
+    "id": "terminal.notice.connector.sign_in_oauth"
+  },
+  {
+    "description": "La connexion d'une instance est finie, mais le message qui en portait le lien n'a pas pu être retiré",
+    "other": "herrscher : la connexion du {{.Family}} {{.Instance}} est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
+    "id": "terminal.notice.connector.sign_in_link_stays"
+  },
+  {
+    "description": "Le fournisseur a refusé de renouveler l'accès d'une instance, qui doit être reconnectée",
+    "other": "herrscher : le fournisseur a refusé de renouveler l'accès du {{.Family}} {{.Instance}}, il faut donc le reconnecter. Lance herrscher {{.Family}} remove {{.Instance}}, puis herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}} dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
+    "id": "terminal.notice.connector.reconnect"
+  }
+]

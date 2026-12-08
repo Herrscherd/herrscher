@@ -117,10 +117,11 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, text string, targets []operatorTarget) []operatorPost {
+func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, targets []operatorTarget) []operatorPost {
 	var posts []operatorPost
+	lang := d.textLanguage()()
 	for _, target := range targets {
-		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
+		posted, err := target.poster.PostNoticeForOperator(ctx, target.conv, lang, notice)
 		if posted != "" {
 			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
 		}
@@ -145,18 +146,6 @@ func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operato
 		withdrawn = append(withdrawn, post)
 	}
 	return withdrawn
-}
-
-func (d *sessionDriver) postToGateways(ctx context.Context, text string) {
-	for _, gateway := range d.gateways {
-		if gateway.Gateway == nil {
-			continue
-		}
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
-			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
-		}
-	}
 }
 
 func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {

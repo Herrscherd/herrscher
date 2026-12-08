@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"context"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -58,7 +59,7 @@ func seededVault(t *testing.T, names ...string) (string, *countingRing) {
 	t.Helper()
 	ring := &countingRing{secrets: make(map[string]string)}
 	dir := t.TempDir()
-	v, err := openVault(dir, true, &ringGate{backend: ring, wait: time.Second})
+	v, err := openVault(context.Background(), dir, true, &ringGate{backend: ring, wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

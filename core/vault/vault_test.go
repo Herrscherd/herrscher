@@ -371,7 +371,7 @@ func stageRotationWithoutSwap(t *testing.T, v *Vault) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.keys.pending().store(fresh); err != nil {
+	if _, err := v.keys.pending().store(context.Background(), fresh); err != nil {
 		t.Fatal(err)
 	}
 	if err := v.writeFile(next); err != nil {
@@ -389,7 +389,7 @@ func checkRotationStillOpens(t *testing.T, dir string, v *Vault) {
 	if err != nil || got != sentinel {
 		t.Fatalf("Value after interrupted rotation = %q, %v", got, err)
 	}
-	if _, err := v.keys.pending().candidates(); !errors.Is(err, ErrKeyAbsent) {
+	if _, err := v.keys.pending().candidates(context.Background()); !errors.Is(err, ErrKeyAbsent) {
 		t.Fatalf("pending key not finalized: %v", err)
 	}
 }
@@ -509,7 +509,7 @@ func silentRing(t *testing.T, ring *stubbornRing) *ringGate {
 func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 	ring := &stubbornRing{stallGet: true}
 	dir := t.TempDir()
-	v, err := openVault(dir, true, silentRing(t, ring))
+	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
 	if err != nil {
 		t.Fatalf("OpenForWrite with a silent keyring: %v", err)
 	}
@@ -533,7 +533,7 @@ func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
 	ring := &stubbornRing{stallSet: true}
 	dir := t.TempDir()
-	v, err := openVault(dir, true, silentRing(t, ring))
+	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
 	if err != nil {
 		t.Fatalf("OpenForWrite with a Set that never returns: %v", err)
 	}
@@ -795,10 +795,10 @@ func TestAnUnreadableStagedKeyIsReported(t *testing.T) {
 func TestAStalledKeyringIsNotCalledAgainUntilItReturns(t *testing.T) {
 	ring := &stubbornRing{stallGet: true}
 	gate := silentRing(t, ring)
-	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
+	if _, err := gate.get(context.Background(), "vault-test"); !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("first Get of a stalled keyring: %v, want ErrKeyringTimeout", err)
 	}
-	if _, err := gate.get("vault-test"); !errors.Is(err, ErrKeyringTimeout) {
+	if _, err := gate.get(context.Background(), "vault-test"); !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("second Get while the first is still blocked: %v, want ErrKeyringTimeout", err)
 	}
 	if got := ring.gets.Load(); got != 1 {
@@ -818,11 +818,42 @@ func TestAStalledKeyringIsNotCalledAgainUntilItReturns(t *testing.T) {
 		}
 		runtime.Gosched()
 	}
-	if _, err := gate.get("vault-test"); !errors.Is(err, keyring.ErrNotFound) {
+	if _, err := gate.get(context.Background(), "vault-test"); !errors.Is(err, keyring.ErrNotFound) {
 		t.Fatalf("Get after the stalled call returned: %v, want keyring.ErrNotFound, the keyring is used again", err)
 	}
 	if got := ring.gets.Load(); got != 2 {
 		t.Fatalf("keyring called %d times, want 2: once the stalled call returned it is asked again", got)
+	}
+}
+
+func TestAKeyringReaderQueuedBehindAnotherGivesUpWhenItsContextEnds(t *testing.T) {
+	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
+	t.Cleanup(ring.unblock)
+	gate := &ringGate{backend: ring, wait: time.Minute}
+	go func() {
+		_, _ = gate.get(context.Background(), "vault-test")
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for ring.gets.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the first reader never reached the keyring")
+		}
+		runtime.Gosched()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	second := make(chan error, 1)
+	go func() {
+		_, err := gate.get(ctx, "vault-test")
+		second <- err
+	}()
+	select {
+	case err := <-second:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("second reader: %v, want context.DeadlineExceeded", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("second reader still queued on the keyring after its context ended")
 	}
 }
 
@@ -859,7 +890,7 @@ func TestLockedVaultNamesAKeyringThatDidNotAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
-	_, err := openVault(dir, false, silentRing(t, &stubbornRing{stallGet: true}))
+	_, err := openVault(context.Background(), dir, false, silentRing(t, &stubbornRing{stallGet: true}))
 	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("locked vault with a silent keyring: %v, want ErrLocked and ErrKeyringTimeout", err)
 	}
@@ -879,7 +910,7 @@ func TestLockedVaultNamesAnUnreadableKeyringKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	ring := &ringGate{backend: fixedRing{account: store.current().account, secret: "not base64 !!"}, wait: time.Second}
-	_, err = openVault(dir, false, ring)
+	_, err = openVault(context.Background(), dir, false, ring)
 	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyEncoding) {
 		t.Fatalf("locked vault with an unreadable keyring key: %v, want ErrLocked and ErrKeyEncoding", err)
 	}

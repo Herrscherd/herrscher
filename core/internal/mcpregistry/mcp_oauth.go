@@ -46,8 +46,11 @@ func NewKeeper(dir string) *Keeper {
 
 // NewKeeperWithClient returns the keeper of the vault in dir, whose calls to the providers go through client.
 func NewKeeperWithClient(dir string, client *http.Client) *Keeper {
-	store := oauthflow.VaultStore{Dir: dir}
-	return &Keeper{Dir: dir, client: client, store: store, read: vault.Values, refresher: oauthflow.NewRefresher(store, client)}
+	return newKeeper(dir, client, oauthflow.VaultStore{Dir: dir}, vault.Values)
+}
+
+func newKeeper(dir string, client *http.Client, store oauthflow.Store, read valueReader) *Keeper {
+	return &Keeper{Dir: dir, client: client, store: store, read: read, refresher: oauthflow.NewRefresher(store, client)}
 }
 
 // Client returns the client of the calls the daemon makes to the providers of its OAuth MCP servers.

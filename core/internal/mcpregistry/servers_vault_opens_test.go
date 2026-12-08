@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 type countingStore struct {
@@ -20,14 +21,13 @@ func (s countingStore) Load(ctx context.Context, slot string) (oauthflow.Tokens,
 }
 
 func TestServersOpensTheVaultOnceWhateverTheNumberOfOAuthServers(t *testing.T) {
-	store, keeper := probeRegistry(t, newProbeProvider(t, func(*probeProvider, string) {}))
+	store, base := probeRegistry(t, newProbeProvider(t, func(*probeProvider, string) {}))
 	var opens atomic.Int32
-	read := keeper.read
-	keeper.read = func(ctx context.Context, dir string, names []string) (map[string]string, error) {
+	read := func(ctx context.Context, dir string, names []string) (map[string]string, error) {
 		opens.Add(1)
-		return read(ctx, dir, names)
+		return vault.Values(ctx, dir, names)
 	}
-	keeper.store = countingStore{Store: keeper.store, opens: &opens}
+	keeper := newKeeper(base.Dir, base.client, countingStore{Store: oauthflow.VaultStore{Dir: base.Dir}, opens: &opens}, read)
 	servers := serversWithin(t, store, keeper)
 	if len(servers) != probedServers {
 		t.Fatalf("Servers returned %d servers, want %d", len(servers), probedServers)

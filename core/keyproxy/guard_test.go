@@ -179,11 +179,14 @@ func waitForReleasedBudget(t *testing.T, proxy *Proxy) {
 func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	const secret = "sk-vault-sentinel-4c1e9b7d-never-print"
 	keyring.MockInit()
-	store, err := vault.OpenForWrite(filepath.Join(t.TempDir(), "state"))
-	if err != nil {
+	state := filepath.Join(t.TempDir(), "state")
+	if err := vault.Edit(t.Context(), state, true, func(opened *vault.Vault) error {
+		return opened.Set("anthropic-main", "api_key", secret)
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.Set("anthropic-main", "api_key", secret); err != nil {
+	store, err := vault.Open(t.Context(), state)
+	if err != nil {
 		t.Fatal(err)
 	}
 	upstream := &stubUpstream{respond: func(key string) (int, string) {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +15,7 @@ import (
 )
 
 func discardAnnouncer() stateAnnouncer {
-	return stateAnnouncer{cliMessages: clitext.NewMessages(), lang: i18n.English, log: slog.New(slog.DiscardHandler), out: io.Discard}
+	return stateAnnouncer{cliMessages: clitext.NewMessages(), lang: i18n.English, log: discardLogger(), out: io.Discard}
 }
 
 type chooseInstanceIDCase struct {

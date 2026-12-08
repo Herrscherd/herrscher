@@ -109,7 +109,7 @@ func TestFailedCallIsChargedFromTheLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ledger := usage.Ledger{Dir: filepath.Join(box.state, usageSubdir), Now: time.Now}
+	ledger := newLedger(filepath.Join(box.state, usageSubdir))
 	if err = ledger.Append(t.Context(), []usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestUnreadableLedgerDayStillChargesTheReadableSpend(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(box.state, usageSubdir)
-	ledger := usage.Ledger{Dir: dir, Now: time.Now}
+	ledger := newLedger(dir)
 	if err = ledger.Append(t.Context(), []usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
 		t.Fatal(err)
 	}

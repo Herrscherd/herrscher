@@ -22,7 +22,7 @@ func TestWarmReadsNoLimitsWhenItsContextEndsDuringTheLedgerRead(t *testing.T) {
 		source.ledger = usage.Ledger{Dir: t.TempDir(), Now: func() time.Time {
 			cancel()
 			return time.Now()
-		}}
+		}, Log: discardLogger()}
 
 		source.warm(ctx)
 		synctest.Wait()

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -34,7 +33,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)
-		hosted.runSyncs(ctx, slog.New(slog.DiscardHandler))
+		hosted.runSyncs(ctx, discardLogger())
 	}()
 	select {
 	case <-started:

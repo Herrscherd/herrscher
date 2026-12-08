@@ -235,7 +235,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	approvals := newApprovalTable(options.Warnings).withRules(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
-	options.usage = newUsageSource(messages, partDir)
+	options.usage = newUsageSource(messages, partDir, log)
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.modelDiscovery(messages))
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
@@ -277,7 +277,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.key_proxy", nil)
 	}
 	defer CloseKeyProxy(ctx, log, keys)
-	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge))
+	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge), log)
 	inputs.selfTools = selfTools
 	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors
@@ -285,7 +285,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.ledger = options.usage.ledger
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withLog(log))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()

@@ -58,19 +58,23 @@ func writeGatewaySettings(t *testing.T, keys []string) string {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	path := filepath.Join(t.TempDir(), "herrscher.env")
 	var body strings.Builder
-	var opened *vault.Vault
+	var secrets []string
 	for _, k := range keys {
 		if !vault.IsSecretEnv(k) {
 			body.WriteString(k + "=s3cret\n")
 			continue
 		}
-		if opened == nil {
-			var err error
-			if opened, err = vault.OpenForWrite(vault.DefaultDir()); err != nil {
-				t.Fatal(err)
+		secrets = append(secrets, k)
+	}
+	if len(secrets) > 0 {
+		if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {
+			for _, k := range secrets {
+				if err := opened.Set(vault.EnvName(k), vault.EnvKind, "s3cret"); err != nil {
+					return err
+				}
 			}
-		}
-		if err := opened.Set(vault.EnvName(k), vault.EnvKind, "s3cret"); err != nil {
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

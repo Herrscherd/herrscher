@@ -169,14 +169,6 @@ func lockWithin(ctx context.Context, path string, wait time.Duration, take func(
 	return release, nil
 }
 
-// OpenForWrite opens the vault in dir and creates its key when the vault holds no entry yet; it refuses to make a new key for a vault that has entries.
-func OpenForWrite(dir string) (*Vault, error) {
-	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return nil, fmt.Errorf("create vault directory: %w", err)
-	}
-	return openVault(context.Background(), dir, true, osRing())
-}
-
 // Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
 func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
@@ -187,12 +179,18 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 		return err
 	}
 	defer release()
-	atomicfile.SweepLogged(FilePath(dir))
+	sweepStaging(dir)
 	opened, err := openVault(ctx, dir, create, osRing())
 	if err != nil {
 		return err
 	}
 	return edit(opened)
+}
+
+func sweepStaging(dir string) {
+	for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
+		atomicfile.SweepLogged(filepath.Join(dir, name))
+	}
 }
 
 // Values reads the named entries of the vault in dir under one shared lock and one key resolution, however many names it is given. A name with no entry is left out of the result; any other failure fails the whole read.

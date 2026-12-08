@@ -63,7 +63,7 @@ func TestWithToolOutputsCountsAnUnmeasuredTurnAsUnmeasured(t *testing.T) {
 
 func TestTurnWithLargeToolOutputsIsWrittenAndReadBackWithItsSpend(t *testing.T) {
 	now := time.Date(2026, time.December, 8, 10, 0, 0, 0, time.UTC)
-	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }}
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }, Log: discardLogger()}
 	calls := make([]timeline.Call, 0, 2000)
 	for index := range 2000 {
 		calls = append(calls, timeline.Call{Tool: fmt.Sprintf("mcp_tool_%04d", index), OutputTokens: index + 1, OutputMeasured: true})

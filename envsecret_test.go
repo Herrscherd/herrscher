@@ -19,11 +19,9 @@ func TestVaultSecretsAreLoadedIntoTheEnvironmentAtStart(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	const name = "HERRSCHER_TEST_VAULT_TOKEN"
 	unsetEnv(t, name)
-	opened, err := vault.OpenForWrite(vault.DefaultDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := opened.Set(vault.EnvName(name), vault.EnvKind, envSecretSentinel); err != nil {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {
+		return opened.Set(vault.EnvName(name), vault.EnvKind, envSecretSentinel)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := loadEnvFile(t.Context(), clitext.NewMessages(), filepath.Join(t.TempDir(), "absent.env"), i18n.English); err != nil {

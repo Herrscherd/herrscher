@@ -69,6 +69,7 @@ type Ledger struct {
 	Dir  string
 	Now  func() time.Time
 	Days *DayCache
+	Log  *slog.Logger
 }
 
 // Append writes the records to the files of their days, then prunes the files
@@ -204,7 +205,7 @@ func (l Ledger) readDays(root *os.Root, since, now time.Time) ([]Record, error) 
 		name := fileName(at)
 		records, err := l.readDay(root, name, since)
 		if err != nil {
-			slog.Warn("usage ledger: day left out, it could not be read whole", "file", name, "err", err)
+			l.Log.Warn("usage ledger: day left out, it could not be read whole", "file", name, "err", err)
 			unreadable = errors.Join(unreadable, err)
 			continue
 		}

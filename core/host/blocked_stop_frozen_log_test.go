@@ -7,7 +7,7 @@ import (
 )
 
 func TestBlockedStopWithAFrozenJournalStaysWithinItsBound(t *testing.T) {
-	for _, c := range blockedWriterCases() {
+	for _, c := range blockedWriterCases(fastWarningBudget) {
 		for _, path := range c.paths {
 			t.Run(c.name+"/"+path.name, func(t *testing.T) {
 				name := "inflight-" + newTurnID()

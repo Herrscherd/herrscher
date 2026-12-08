@@ -45,12 +45,53 @@ var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
 	return catalogWith(nil)
 })
 
+var pluginCatalogMemo struct {
+	mu      sync.Mutex
+	built   bool
+	plugins []namedCatalog
+	cat     *i18n.Catalog
+	err     error
+}
+
 func loadCatalog() (*i18n.Catalog, error) {
 	plugins := pluginCatalogs()
 	if len(plugins) == 0 {
 		return hostCatalog()
 	}
-	return catalogWith(plugins)
+	return pluginCatalog(plugins)
+}
+
+func pluginCatalog(plugins []namedCatalog) (*i18n.Catalog, error) {
+	pluginCatalogMemo.mu.Lock()
+	defer pluginCatalogMemo.mu.Unlock()
+	if !pluginCatalogMemo.built || !sameCatalogs(pluginCatalogMemo.plugins, plugins) {
+		pluginCatalogMemo.cat, pluginCatalogMemo.err = catalogWith(plugins)
+		pluginCatalogMemo.plugins = plugins
+		pluginCatalogMemo.built = true
+	}
+	return pluginCatalogMemo.cat, pluginCatalogMemo.err
+}
+
+func sameCatalogs(previous, current []namedCatalog) bool {
+	if len(previous) != len(current) {
+		return false
+	}
+	for idx := range previous {
+		if previous[idx].kind != current[idx].kind || !sameFS(previous[idx].fsys, current[idx].fsys) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameFS(left, right fs.FS) bool {
+	safe := true
+	defer func() {
+		if recover() != nil {
+			safe = false
+		}
+	}()
+	return safe && left == right
 }
 
 const hostCatalogName = "host"

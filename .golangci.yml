@@ -314,7 +314,7 @@ linters:
         text: "returns nil"
       - path: ^core/clitext/clitext\.go$
         linters: [gochecknoglobals]
-        text: "^hostCatalog is a global"
+        text: "^(hostCatalog|pluginCatalogMemo) is a global"
       - path: ^core/host/messages\.go$
         linters: [gochecknoglobals]
         text: "^embeddedHostCatalog is a global"

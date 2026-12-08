@@ -129,7 +129,7 @@ func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 	if recorded, err := ledger.load(); err != nil || len(recorded) != 1 {
 		t.Fatalf("recorded = %+v, err %v, want the gateway notice recorded while the wait lasts", recorded, err)
 	}
-	forget()
+	forget(context.Background())
 
 	if left, err := ledger.load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want nothing left once the wait is resolved", left, err)

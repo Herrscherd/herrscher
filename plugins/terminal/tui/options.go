@@ -14,8 +14,7 @@ type Option func(*model)
 // NoticeRenderer turns a notice into the text the window shows for it, in lang.
 type NoticeRenderer func(lang i18n.Language, notice contracts.Notice) (string, error)
 
-// Notices sets how the window renders the notices it receives. A caller that owns
-// a notice catalogue passes its renderer here.
+// Notices sets the renderer the window uses for the notices it receives.
 func Notices(render NoticeRenderer) Option {
 	return func(m *model) { m.notices = render }
 }

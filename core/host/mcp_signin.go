@@ -95,7 +95,21 @@ func pendingSignIns(ctx context.Context, store *state.State, keeper *mcpregistry
 
 type signInNotice interface {
 	post(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool
-	tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func()
+	tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context)
+}
+
+func runWithin(ctx context.Context, run func()) bool {
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		run()
+	}()
+	select {
+	case <-finished:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 type operatorSignInNotice struct {
@@ -116,11 +130,12 @@ func (n operatorSignInNotice) post(ctx context.Context, session string, notice c
 		posted <- withdraw
 	}()
 	return func(withdrawCtx context.Context) bool {
-		return (<-posted)(withdrawCtx)
+		var withdrawn bool
+		return runWithin(withdrawCtx, func() { withdrawn = (<-posted)(withdrawCtx) }) && withdrawn
 	}
 }
 
-func (n operatorSignInNotice) tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func() {
+func (n operatorSignInNotice) tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) {
 	return n.table.tellGatewaysRecorded(ctx, session, notice, abandon, n.ledger)
 }
 
@@ -159,8 +174,10 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 	owner := sessionPerson(d.signInStore, d.name)
 	var withdrawals []func(context.Context) bool
 	defer func() {
+		withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
+		defer cancel()
 		for _, withdraw := range withdrawals {
-			withdraw(context.WithoutCancel(ctx))
+			withdraw(withdrawCtx)
 		}
 	}()
 	wait := d.abandonedSignIn()
@@ -202,7 +219,7 @@ func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Not
 	withdraw := d.notice.post(ctx, d.name, notice, abandon)
 	forget := d.notice.tell(ctx, d.name, notice, abandon)
 	return func(withdrawCtx context.Context) bool {
-		forget()
+		forget(withdrawCtx)
 		return withdraw(withdrawCtx)
 	}
 }

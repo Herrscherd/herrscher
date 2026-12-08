@@ -58,10 +58,10 @@ func (n *recordedSignInNotice) post(_ context.Context, _ string, notice contract
 	}
 }
 
-func (n *recordedSignInNotice) tell(_ context.Context, _ string, notice contracts.Notice, _ abandonedWait) func() {
+func (n *recordedSignInNotice) tell(_ context.Context, _ string, notice contracts.Notice, _ abandonedWait) func(context.Context) {
 	text := n.render(notice)
 	n.told = append(n.told, text)
-	return func() {}
+	return func(context.Context) {}
 }
 
 type signInFixture struct {

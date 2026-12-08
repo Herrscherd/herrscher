@@ -45,7 +45,7 @@ func TestAStalledGatewayDoesNotHoldTheSignInTellOfAnAbandonableWait(t *testing.T
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
-	returned := make(chan func(), 1)
+	returned := make(chan func(context.Context), 1)
 
 	go func() {
 		returned <- operatorSignInNotice{table: table, ledger: silentLedger(t)}.tell(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
@@ -53,7 +53,7 @@ func TestAStalledGatewayDoesNotHoldTheSignInTellOfAnAbandonableWait(t *testing.T
 
 	select {
 	case forget := <-returned:
-		forget()
+		forget(context.Background())
 	case <-time.After(2 * time.Second):
 		t.Fatal("the sign-in tell waited for a stalled gateway, the connection path must not be held")
 	}
@@ -76,5 +76,50 @@ func TestAStalledOperatorDoesNotHoldTheSignInPost(t *testing.T) {
 		withdraw(context.Background())
 	case <-time.After(2 * time.Second):
 		t.Fatal("the sign-in post waited for a stalled operator, the connection path must not be held")
+	}
+}
+
+func TestAStalledOperatorReturnsTheSignInWithdrawWithinItsContext(t *testing.T) {
+	gateway := &stalledOperatorGateway{release: make(chan struct{})}
+	t.Cleanup(func() { close(gateway.release) })
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
+	withdraw := operatorSignInNotice{table: table, ledger: silentLedger(t)}.post(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
+
+	withdrawn := make(chan bool, 1)
+	go func() {
+		withdrawCtx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		withdrawn <- withdraw(withdrawCtx)
+	}()
+
+	select {
+	case <-withdrawn:
+	case <-time.After(time.Second):
+		t.Fatal("the sign-in withdraw ignored its context and waited for the stalled operator")
+	}
+}
+
+func TestAStalledGatewayReturnsTheSignInForgetWithinItsContext(t *testing.T) {
+	gateway := &stalledNoticeSink{release: make(chan struct{})}
+	t.Cleanup(func() { close(gateway.release) })
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
+	forget := operatorSignInNotice{table: table, ledger: silentLedger(t)}.tell(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
+
+	forgotten := make(chan struct{})
+	go func() {
+		forgetCtx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		forget(forgetCtx)
+		close(forgotten)
+	}()
+
+	select {
+	case <-forgotten:
+	case <-time.After(time.Second):
+		t.Fatal("the sign-in forget ignored its context and waited for the stalled gateway")
 	}
 }

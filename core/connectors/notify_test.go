@@ -247,3 +247,91 @@ func TestANoticeWithoutIdentifierIsRefusedAndWarned(t *testing.T) {
 	case <-time.After(20 * syncPeriod):
 	}
 }
+
+func TestAnAcknowledgedNoticeIsNotAcknowledgedAgain(t *testing.T) {
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	fake := connectorstest.New(t, testFamily)
+	rounds := make(chan int, 64)
+	var calls atomic.Int32
+	var acked atomic.Bool
+	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+		rounds <- int(calls.Add(1))
+		if acked.Load() {
+			return nil, nil
+		}
+		return []contracts.OperatorNotice{notice}, nil
+	})
+	acks := make(chan []string, 64)
+	fake.SetAcknowledge(func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets, ids []string) error {
+		acks <- ids
+		acked.Store(true)
+		return nil
+	})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	service := NewService(catalog, fake.Connector())
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		service.RunNotifies(ctx, func(string, contracts.OperatorNotice) bool { return true }, func(_ string, err error) {
+			t.Errorf("unexpected warning: %v", err)
+		})
+	}()
+	for range 4 {
+		receive(t, rounds)
+	}
+	stop()
+	waitStopped(t, done)
+	if got := len(acks); got != 1 {
+		t.Fatalf("acknowledged %d times across four rounds, want once", got)
+	}
+	if ids := <-acks; len(ids) != 1 || ids[0] != "notice-1" {
+		t.Fatalf("acknowledged %v, want [notice-1]", ids)
+	}
+	if pending := service.posted.pendingIDs("gdrive"); len(pending) != 0 {
+		t.Fatalf("pending %v after the acknowledgement, want none", pending)
+	}
+}
+
+func TestAForgottenInstanceKeepsNoPostedNotice(t *testing.T) {
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	fake := connectorstest.New(t, testFamily)
+	rounds := make(chan int, 64)
+	var calls atomic.Int32
+	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+		rounds <- int(calls.Add(1))
+		return []contracts.OperatorNotice{notice}, nil
+	})
+	fake.SetAcknowledge(func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error {
+		return errors.New("the connector refuses the acknowledgement")
+	})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	service := NewService(catalog, fake.Connector())
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		service.RunNotifies(ctx, func(string, contracts.OperatorNotice) bool { return true }, func(string, error) {})
+	}()
+	receive(t, rounds)
+	receive(t, rounds)
+	stop()
+	waitStopped(t, done)
+	if pending := service.posted.pendingIDs("gdrive"); len(pending) != 1 {
+		t.Fatalf("pending %v before the removal, want the unacknowledged notice", pending)
+	}
+	if _, err := service.Remove(t.Context(), "gdrive"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if pending := service.posted.pendingIDs("gdrive"); len(pending) != 0 {
+		t.Fatalf("pending %v after the instance was forgotten, want none", pending)
+	}
+}

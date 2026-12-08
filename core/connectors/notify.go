@@ -140,3 +140,9 @@ func (p *postedNotices) acknowledged(instance string, ids []string) {
 		delete(p.pending[instance], id)
 	}
 }
+
+func (p *postedNotices) forget(instance string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.pending, instance)
+}

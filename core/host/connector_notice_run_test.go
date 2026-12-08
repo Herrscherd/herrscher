@@ -49,7 +49,7 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 	})
 }
 
-func TestAnAcknowledgedNoticeIsAcknowledgedOnlyOnceThePostLanded(t *testing.T) {
+func TestAnAcknowledgedNoticeIsSentWhenThePostLanded(t *testing.T) {
 	acknowledged := make(chan []string, 8)
 	runNoticeHost(t, operatorReaching("alpha"), []string{"alpha"}, acknowledged)
 	select {

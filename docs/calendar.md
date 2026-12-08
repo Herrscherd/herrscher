@@ -93,6 +93,10 @@ until it is posted. The state lives in the connector, not in the host: a
 reminder that came due while the daemon was down is announced once the operator
 can be reached.
 
+A post that returns an error is not a post, even with an identifier: the notice
+is returned again at the next period. Removing an instance drops the identifiers
+kept for it.
+
 A restart of the daemon forgets the identifiers kept in memory. The one case
 that repeats a notice is then a post that landed while its acknowledgement was
 lost: the connector returns it again after the restart and it is posted once

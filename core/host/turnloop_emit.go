@@ -121,11 +121,12 @@ func (d *sessionDriver) postForOperator(ctx context.Context, text string, target
 	var posts []operatorPost
 	for _, target := range targets {
 		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
-		if posted != "" {
-			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
-		}
 		if err != nil {
 			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", target.conv.Gateway, "err", err)
+			continue
+		}
+		if posted != "" {
+			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
 		}
 	}
 	return posts

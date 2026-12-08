@@ -7,7 +7,6 @@ import (
 	"context"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -24,6 +23,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -514,7 +515,7 @@ func remoteWorkspace(ctx context.Context, t *testing.T, layout RuntimeLayout, ta
 
 func mustGit(t *testing.T, dir string, argv ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", argv...)
+	cmd := gitenv.Command(t.Context(), argv...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(argv, " "), err, out)

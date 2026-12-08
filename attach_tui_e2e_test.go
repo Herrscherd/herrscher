@@ -25,6 +25,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/plugins/terminal/tui"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -125,7 +127,7 @@ func newTUISetup(t *testing.T, vendorScript string) tuiSetup {
 	if err := os.Mkdir(filepath.Join(setup.root, strconv.Itoa(os.Getuid())), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", setup.repo).CombinedOutput(); err != nil {
+	if out, err := gitenv.Command(t.Context(), "init", "-q", setup.repo).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	if vendorScript != "" {

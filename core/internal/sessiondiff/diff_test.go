@@ -17,7 +17,7 @@ import (
 
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(gitenv.Environ(),
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid",
@@ -455,7 +455,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 		t.Skip("the git spy is a POSIX shell script")
 	}
 	dir := newRepo(t)
-	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
+	writeFile(t, filepath.Join(dir, "a.txt"), "changed and longer\n")
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
 	logPath := installGitSpy(t)
 

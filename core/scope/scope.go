@@ -37,7 +37,7 @@ func ProjectFromDir(ctx context.Context, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := gitOutput(ctx, dir, "rev-parse", "--git-common-dir")
+	out, err := gitenv.Command(ctx, "-C", dir, "rev-parse", "--git-common-dir").Output()
 	if err != nil {
 		return ""
 	}
@@ -64,7 +64,7 @@ func RepoRoot(ctx context.Context, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := gitOutput(ctx, dir, "rev-parse", "--show-toplevel")
+	out, err := gitenv.Command(ctx, "-C", dir, "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return ""
 	}
@@ -73,10 +73,6 @@ func RepoRoot(ctx context.Context, dir string) string {
 		return ""
 	}
 	return filepath.Clean(top)
-}
-
-func gitOutput(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return gitenv.Command(ctx, append([]string{"-C", dir}, args...)...).Output()
 }
 
 // MatchProject picks, among the projects the vault already knows, the one a

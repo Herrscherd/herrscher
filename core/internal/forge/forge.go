@@ -17,7 +17,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -35,15 +34,10 @@ const (
 	subList      = "list"
 	subClone     = "clone"
 	redactedMark = "[redacted]"
-	configCount  = "GIT_CONFIG_COUNT"
-	maxConfigs   = 1000
 )
 
 // ErrRepoSpec matches a clone spec that names no repository the clone can reach.
 var ErrRepoSpec = errors.New("invalid repo spec")
-
-// ErrConfigCount matches a GIT_CONFIG_COUNT that is not a count from 0 to 1000.
-var ErrConfigCount = errors.New(configCount + " is not a count from 0 to " + strconv.Itoa(maxConfigs))
 
 // MaxPages bounds how many pages CollectPages fetches before it stops.
 const MaxPages = 20
@@ -279,10 +273,7 @@ func (c *Client) Clone(ctx context.Context, spec, workspace string) (string, err
 	if tokenErr != nil {
 		return "", fmt.Errorf("clone %s: %w", target.label, tokenErr)
 	}
-	env, envErr := gitEnvironment(os.Getenv, target.host, token)
-	if envErr != nil {
-		return "", fmt.Errorf("clone %s: %w", target.label, envErr)
-	}
+	env := gitEnvironment(target.host, token)
 	out, err := c.r.run(ctx, workspace, env, "git", subClone, "--", target.cloneURL, dir)
 	if err != nil {
 		return "", fmt.Errorf("git clone: %s: %w", scrub(out, token), err)
@@ -427,7 +418,7 @@ func GitEnvironment(ctx context.Context, creds contracts.ForgeCredentials, host 
 	if err != nil {
 		return nil, err
 	}
-	return gitEnvironment(os.Getenv, host, token)
+	return gitEnvironment(host, token), nil
 }
 
 func hostToken(ctx context.Context, creds contracts.ForgeCredentials, host contracts.ForgeHost) (contracts.ForgeToken, error) {
@@ -441,33 +432,16 @@ func hostToken(ctx context.Context, creds contracts.ForgeCredentials, host contr
 	return token, err
 }
 
-func gitEnvironment(getenv func(string) string, host contracts.ForgeHost, token contracts.ForgeToken) ([]string, error) {
+func gitEnvironment(host contracts.ForgeHost, token contracts.ForgeToken) []string {
 	env := []string{"GIT_TERMINAL_PROMPT=0"}
 	if !token.Valid() {
-		return env, nil
+		return env
 	}
-	index, err := configIndex(getenv)
-	if err != nil {
-		return nil, err
-	}
-	key := strconv.Itoa(index)
 	return append(env,
-		configCount+"="+strconv.Itoa(index+1),
-		"GIT_CONFIG_KEY_"+key+"=http.https://"+host.String()+"/.extraheader",
-		"GIT_CONFIG_VALUE_"+key+"=Authorization: Basic "+basicAuth(token.Secret()),
-	), nil
-}
-
-func configIndex(getenv func(string) string) (int, error) {
-	raw := getenv(configCount)
-	if raw == "" {
-		return 0, nil
-	}
-	count, err := strconv.Atoi(raw)
-	if err != nil || count < 0 || count > maxConfigs {
-		return 0, ErrConfigCount
-	}
-	return count, nil
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=http.https://"+host.String()+"/.extraheader",
+		"GIT_CONFIG_VALUE_0=Authorization: Basic "+basicAuth(token.Secret()),
+	)
 }
 
 func basicAuth(secret string) string {

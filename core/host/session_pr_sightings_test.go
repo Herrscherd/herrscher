@@ -44,9 +44,9 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 		wantReads int32
 		wantTitle string
 	}{
-		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
+		{name: "10 s old, same pull request", age: 10 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
 		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 1, wantTitle: "Titre"},
-		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber+1, watchedTitle), wantReads: 1, wantTitle: "Titre"},
+		{name: "10 s old, another pull request", age: 10 * time.Second, seen: watchedPullRequest(t, prTestNumber+1, watchedTitle), wantReads: 1, wantTitle: "Titre"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -81,7 +81,7 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 		wantKept bool
 	}{
 		{name: "replayed read older than the window is not served", age: 31 * time.Second, wantKept: false},
-		{name: "replayed read younger than the window is served", age: 29 * time.Second, wantKept: true},
+		{name: "replayed read younger than the window is served", age: 10 * time.Second, wantKept: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

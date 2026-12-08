@@ -314,6 +314,22 @@ func TestSignInHoldsANeverConnectedServerOfTheLocalPerson(t *testing.T) {
 	}
 }
 
+func TestConnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
+	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	if _, err := fixture.store.UpdateMCPServer(signInTestServer, func(server *state.MCPServer) {
+		server.Cause, server.Status = "", state.MCPConnected
+	}); err != nil {
+		t.Fatalf("UpdateMCPServer: %v", err)
+	}
+
+	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signInReady {
+		t.Fatalf("outcome = %v, want a connected remote server not to hold the turn", outcome)
+	}
+	if len(fixture.notice.posted) != 0 {
+		t.Fatalf("posted %d notices for a connected server, want none", len(fixture.notice.posted))
+	}
+}
+
 func TestNeverConnectedRemoteServerNeedsSignIn(t *testing.T) {
 	useVaultState(t)
 	record := state.MCPServer{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: state.MCPPending}

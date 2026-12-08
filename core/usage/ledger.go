@@ -69,7 +69,7 @@ type Ledger struct {
 	Dir  string
 	Now  func() time.Time
 	Days *DayCache
-	Log *slog.Logger
+	Log  *slog.Logger
 }
 
 // Append writes the records to the files of their days, then prunes the files

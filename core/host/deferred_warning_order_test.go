@@ -57,6 +57,6 @@ func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
 	started := time.Now()
 	h.releaseLifecycle()
 	if elapsed := time.Since(started); elapsed > 2*time.Second {
-		t.Fatalf("releaseLifecycle took %v to release %d deferred warnings behind a frozen writer, want one budget of about %v", elapsed.Round(time.Millisecond), deferred, warningWriteBudget)
+		t.Fatalf("releaseLifecycle took %v to release %d deferred warnings behind a frozen writer, want one budget of about %v", elapsed.Round(time.Millisecond), deferred, h.warnBudget)
 	}
 }

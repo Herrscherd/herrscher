@@ -15,6 +15,7 @@ const (
 )
 
 func TestRetirementWaitingForTheLockKeepsItsGrace(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(t *testing.T, h *hub) (op func(), joined func() <-chan struct{}){
 		"goDead":        deadLiveSessionCase,
 		"reconcile":     reconcileArchivedSessionCase,
@@ -22,8 +23,9 @@ func TestRetirementWaitingForTheLockKeepsItsGrace(t *testing.T) {
 	}
 	for name, setup := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			var warnings bytes.Buffer
-			h := newTestHub(t, withWarnings(&warnings))
+			h := newTestHub(t, withWarnings(&warnings), withWarnBudget(fastWarningBudget))
 			h.teardownGrace = lockWaitGrace
 			op, joined := setup(t, h)
 

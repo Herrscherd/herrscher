@@ -204,7 +204,7 @@ func signInRequiredNotice(name string) contracts.Notice {
 }
 
 func signInCommandLine(name string) string {
-	return strings.Join([]string{signInCommand, name}, signInCommandSeparator)
+	return signInCommand + signInCommandSeparator + name
 }
 
 func signInExpiredNotice(names []string) contracts.Notice {

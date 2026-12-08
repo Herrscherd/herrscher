@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -91,6 +92,24 @@ func TestWorktreeBranchesRefusesPathsAndInvalidNames(t *testing.T) {
 		if out, err := runBranches(t, reg, "--project="+project, "--json"); err == nil {
 			t.Fatalf("project %q accepted: %s", project, out)
 		}
+	}
+}
+
+func TestWorktreeBranchesRefusesASymlinkToARepositoryOutsideTheWorkspace(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	outside := t.TempDir()
+	gitIn(t.Context(), t, outside, "init", "-q", "-b", "secret", filepath.Join(outside, "external"))
+	commitFrame(t, filepath.Join(outside, "external"), "leak\n")
+	if err := os.Symlink(filepath.Join(outside, "external"), filepath.Join(workspace, "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runBranches(t, branchesRegistry(t, st), "--project=link", "--json")
+	if err == nil {
+		t.Fatalf("symlink to an external repository accepted, leaking branches: %s", out)
+	}
+	if strings.Contains(out, "secret") {
+		t.Fatalf("external branch leaked: %s", out)
 	}
 }
 

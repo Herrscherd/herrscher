@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -87,17 +88,21 @@ func worktreeBranchesDir(ctx context.Context, store *state.State, project, repo 
 		return "", worktreeRefusal{key: clitext.WorktreeBranchesProject, name: project}
 	}
 	if repo == "" {
-		return gitRepoDir(ctx, manager.RepoFor(workspace, project), project, clitext.WorktreeBranchesNotRepo)
+		return gitRepoDir(ctx, workspace, manager.RepoFor(workspace, project), project, clitext.WorktreeBranchesNotRepo)
 	}
 	if !manager.ValidProject(repo) {
 		return "", worktreeRefusal{key: clitext.WorktreeBranchesRepoNotRepo, name: repo}
 	}
-	return gitRepoDir(ctx, manager.RepoFor(workspace, repo), repo, clitext.WorktreeBranchesRepoNotRepo)
+	return gitRepoDir(ctx, workspace, manager.RepoFor(workspace, repo), repo, clitext.WorktreeBranchesRepoNotRepo)
 }
 
-func gitRepoDir(ctx context.Context, path, name string, notRepo clitext.Key) (string, worktreeRefusal) {
-	repo, err := filepath.EvalSymlinks(path)
+func gitRepoDir(ctx context.Context, workspace, path, name string, notRepo clitext.Key) (string, worktreeRefusal) {
+	root, err := filepath.EvalSymlinks(workspace)
 	if err != nil {
+		return "", worktreeRefusal{key: notRepo, name: name}
+	}
+	repo, err := filepath.EvalSymlinks(path)
+	if err != nil || !within(root, repo) {
 		return "", worktreeRefusal{key: notRepo, name: name}
 	}
 	top, err := sessiondiff.Toplevel(ctx, repo)
@@ -105,6 +110,14 @@ func gitRepoDir(ctx context.Context, path, name string, notRepo clitext.Key) (st
 		return "", worktreeRefusal{key: notRepo, name: name}
 	}
 	return repo, worktreeRefusal{}
+}
+
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil || rel == "." || rel == ".." {
+		return false
+	}
+	return !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && filepath.IsAbs(root)
 }
 
 func readWorktreeBranches(ctx context.Context, project, name, repo string) (worktreeBranchesView, error) {

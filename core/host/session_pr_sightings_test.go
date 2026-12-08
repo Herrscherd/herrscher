@@ -15,7 +15,7 @@ import (
 
 const watchedTitle = "Vu par le veilleur"
 
-func watchedPullRequest(t *testing.T, number int, title string) contracts.PullRequest {
+func watchedPullRequest(t *testing.T, number int) contracts.PullRequest {
 	t.Helper()
 	pull := prNumbered(t)
 	ref, err := contracts.NewPullRequestRef(prRepoRef(t), number)
@@ -23,7 +23,7 @@ func watchedPullRequest(t *testing.T, number int, title string) contracts.PullRe
 		t.Fatal(err)
 	}
 	pull.Ref = ref
-	pull.Title = title
+	pull.Title = watchedTitle
 	return pull
 }
 
@@ -44,10 +44,10 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 		wantReads int32
 		wantTitle string
 	}{
-		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
-		{name: "30 s old, same pull request", age: 30 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
-		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 1, wantTitle: "Titre"},
-		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber+1, watchedTitle), wantReads: 1, wantTitle: "Titre"},
+		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber), wantReads: 0, wantTitle: watchedTitle},
+		{name: "30 s old, same pull request", age: 30 * time.Second, seen: watchedPullRequest(t, prTestNumber), wantReads: 0, wantTitle: watchedTitle},
+		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, prTestNumber), wantReads: 1, wantTitle: "Titre"},
+		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber+1), wantReads: 1, wantTitle: "Titre"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

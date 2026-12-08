@@ -276,7 +276,7 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 		t.Fatal("first run: want the unconfirmed post reported")
 	}
 	after := noticeVerbs(newOperatorPostLedger(dir))
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}, nil)
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gateway}} }, nil)
 	if !after.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}) {
 		t.Fatal("restart: the refused withdrawal is not kept as pending for its notice")
 	}

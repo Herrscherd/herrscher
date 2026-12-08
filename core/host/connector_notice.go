@@ -11,8 +11,10 @@ import (
 )
 
 const (
-	noticeConnectorNotice = "selftools.connector_notice"
-	noticeTextParam       = "Text"
+	noticeConnectorNotice        = "selftools.connector_notice"
+	noticeConnectorWithdrawStuck = "selftools.connector_withdraw_stuck"
+	noticeTextParam              = "Text"
+	withdrawWarnAfter            = 3
 )
 
 var errNoticeWithdrawPending = errors.New("the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds")
@@ -22,9 +24,14 @@ type noticeKey struct {
 	id       string
 }
 
+type pendingWithdrawal struct {
+	withdraw func(context.Context) bool
+	refusals int
+}
+
 type retainedWithdrawals struct {
 	mu    sync.Mutex
-	byKey map[noticeKey]func(context.Context) bool
+	byKey map[noticeKey]*pendingWithdrawal
 }
 
 func (r *retainedWithdrawals) pending(key noticeKey) bool {
@@ -38,52 +45,89 @@ func (r *retainedWithdrawals) keep(key noticeKey, withdraw func(context.Context)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.byKey == nil {
-		r.byKey = make(map[noticeKey]func(context.Context) bool)
+		r.byKey = make(map[noticeKey]*pendingWithdrawal)
 	}
-	r.byKey[key] = withdraw
+	r.byKey[key] = &pendingWithdrawal{withdraw: withdraw, refusals: 1}
 }
 
-func (r *retainedWithdrawals) retry(ctx context.Context, key noticeKey) bool {
+func (r *retainedWithdrawals) retry(ctx context.Context, key noticeKey) (bool, bool) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	withdraw, ok := r.byKey[key]
+	entry, ok := r.byKey[key]
+	r.mu.Unlock()
 	if !ok {
-		return true
+		return true, false
 	}
-	if !withdraw(ctx) {
-		return false
-	}
-	delete(r.byKey, key)
-	return true
+	return r.attempt(ctx, key, entry)
 }
 
-func (r *retainedWithdrawals) retryAll(ctx context.Context) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for key, withdraw := range r.byKey {
-		if withdraw(ctx) {
-			delete(r.byKey, key)
-			continue
+func (r *retainedWithdrawals) retryAll(ctx context.Context) []noticeKey {
+	var stuck []noticeKey
+	for key, entry := range r.entries(func(noticeKey) bool { return true }) {
+		cleared, reached := r.attempt(ctx, key, entry)
+		if !cleared {
+			slog.Warn("a message of a reminder is still visible: its withdrawal is retried at the next period", "instance", key.instance, "notice", key.id)
 		}
-		slog.Warn("a message of a reminder is still visible: its withdrawal is retried at the next period", "instance", key.instance, "notice", key.id)
+		if reached {
+			stuck = append(stuck, key)
+		}
 	}
+	return stuck
 }
 
-func (r *retainedWithdrawals) dropInstance(ctx context.Context, instance string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for key, withdraw := range r.byKey {
-		if key.instance != instance {
-			continue
-		}
-		if !withdraw(ctx) {
+func (r *retainedWithdrawals) dropInstance(ctx context.Context, instance string) []noticeKey {
+	var stuck []noticeKey
+	for key, entry := range r.entries(func(key noticeKey) bool { return key.instance == instance }) {
+		cleared, reached := r.attempt(ctx, key, entry)
+		if !cleared {
 			slog.Warn("a message of a reminder of a removed instance is still visible: it stays in the ledger for the next start", "instance", instance, "notice", key.id)
 		}
+		if reached {
+			stuck = append(stuck, key)
+		}
+		r.drop(key, entry)
+	}
+	return stuck
+}
+
+func (r *retainedWithdrawals) entries(match func(noticeKey) bool) map[noticeKey]*pendingWithdrawal {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	picked := make(map[noticeKey]*pendingWithdrawal)
+	for key, entry := range r.byKey {
+		if match(key) {
+			picked[key] = entry
+		}
+	}
+	return picked
+}
+
+func (r *retainedWithdrawals) attempt(ctx context.Context, key noticeKey, entry *pendingWithdrawal) (bool, bool) {
+	if entry.withdraw(ctx) {
+		r.drop(key, entry)
+		return true, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	current, ok := r.byKey[key]
+	if !ok {
+		return true, false
+	}
+	if current != entry {
+		return false, false
+	}
+	entry.refusals++
+	return false, entry.refusals == withdrawWarnAfter
+}
+
+func (r *retainedWithdrawals) drop(key noticeKey, entry *pendingWithdrawal) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.byKey[key] == entry {
 		delete(r.byKey, key)
 	}
 }
 
-func (v *connectorVerbs) retryWithdrawalsEvery(ctx context.Context, period time.Duration) {
+func (v *connectorVerbs) retryWithdrawalsEvery(ctx context.Context, period time.Duration, notices *noticeSlot, sessions func() []string) {
 	ticker := time.NewTicker(period)
 	defer ticker.Stop()
 	for {
@@ -91,8 +135,17 @@ func (v *connectorVerbs) retryWithdrawalsEvery(ctx context.Context, period time.
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			v.retained.retryAll(ctx)
+			for _, key := range v.retained.retryAll(ctx) {
+				v.warnStuck(notices, sessions(), key)
+			}
 		}
+	}
+}
+
+func (v *connectorVerbs) warnStuck(notices *noticeSlot, sessions []string, key noticeKey) {
+	notices.hold(noticeConnectorWithdrawStuck, map[string]any{noticeParamFamily: v.family, noticeParamInstance: key.instance})
+	if session, reached := operatorSession(notices, sessions); reached {
+		notices.deliverHeldTo([]string{session})
 	}
 }
 
@@ -119,7 +172,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 				})
 		})
 		if period := verbs.connector().NotifyEvery(); period > 0 {
-			running.Go(func() { verbs.retryWithdrawalsEvery(ctx, period) })
+			running.Go(func() { verbs.retryWithdrawalsEvery(ctx, period, notices, sessions) })
 		}
 	}
 	running.Wait()
@@ -127,7 +180,11 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 
 func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, instance string, sessions []string, notice contracts.OperatorNotice) (bool, error) {
 	key := noticeKey{instance: instance, id: notice.ID}
-	if !v.retained.retry(ctx, key) {
+	cleared, stuck := v.retained.retry(ctx, key)
+	if stuck {
+		v.warnStuck(notices, sessions, key)
+	}
+	if !cleared {
 		return false, errNoticeWithdrawPending
 	}
 	session, reached := operatorSession(notices, sessions)

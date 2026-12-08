@@ -1216,6 +1216,11 @@
     "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails."
   },
   {
+    "id": "selftools.connector_withdraw_stuck",
+    "description": "Notice: the withdrawal of a reminder message was refused several times in a row",
+    "other": "herrscher: the message of a reminder of the {{.Family}} connector (instance {{.Instance}}) could not be withdrawn after several attempts. It stays visible in your conversation: the reminder will not be posted again until its withdrawal succeeds, and the withdrawal is retried at each period."
+  },
+  {
     "id": "selftools.ledger_unreadable",
     "description": "Notice: the ledger of posts for the operator of a connector is unreadable",
     "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token."

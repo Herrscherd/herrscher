@@ -698,7 +698,7 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 	writeTokenlessLedger(t, newOperatorPostLedger(rig.catalog.Dir()))
 
 	var reported []string
-	rig.hub.connectors.withdrawLeft(t.Context(), nil, func(family string) {
+	rig.hub.connectors.withdrawLeft(t.Context(), func() []Deps { return nil }, func(family string) {
 		reported = append(reported, family)
 	})
 	if !slices.Equal(reported, []string{"drive"}) {

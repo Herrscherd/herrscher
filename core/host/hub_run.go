@@ -92,6 +92,13 @@ func localizeCompactorSettings(messages *hostMessages, cliMessages *clitext.Mess
 	return localizedHostError{text: text, cause: settings}
 }
 
+func (options Options) gatewayResolver(gws []Deps) func() []Deps {
+	if options.LiveGateways != nil {
+		return options.LiveGateways
+	}
+	return func() []Deps { return gws }
+}
+
 func (options Options) withDefaultGateways(gws []Deps) Options {
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = nonTerminalKinds(gws)
@@ -294,7 +301,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.connectors = deps.connectors
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	deps.connectors.withdrawLeft(withdrawCtx, options.gatewayResolver(gws), unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})

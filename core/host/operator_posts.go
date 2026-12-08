@@ -295,9 +295,9 @@ func (l *operatorPostLedger) reminderRemainders(remainders map[string]leftOutcom
 	return kept, nil
 }
 
-func (l *operatorPostLedger) withdrawRecord(gateways []Deps, record operatorPostRecord) func(context.Context) bool {
+func (l *operatorPostLedger) withdrawRecord(gateways func() []Deps, record operatorPostRecord) func(context.Context) bool {
 	return func(ctx context.Context) bool {
-		if withdrawn, _ := withdrawLeftPost(ctx, gateways, record); !withdrawn {
+		if withdrawn, _ := withdrawLeftPost(ctx, gateways(), record); !withdrawn {
 			return false
 		}
 		if err := l.forgetTokens([]string{record.Token}); err != nil {
@@ -314,22 +314,29 @@ func (l *operatorPostLedger) recordRefusals(remainders map[string]leftOutcome) e
 	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
 		kept := make([]operatorPostRecord, 0, len(records))
 		for idx := range records {
-			record := records[idx]
-			if outcome, refused := remainders[record.Token]; refused {
-				record.Withdrawn = record.Withdrawn || outcome.withdrawn
-				if outcome.disarm {
-					record.Abandon = abandonedWait{}
-				}
-				record.Attempts++
-				if record.Attempts >= maxLeftAttempts {
-					slog.Warn("a post for the operator was dropped from the ledger after its withdrawal or its abandoned notice was refused at every restart: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
-					continue
-				}
+			if record, keep := recountRefusal(records[idx], remainders); keep {
+				kept = append(kept, record)
 			}
-			kept = append(kept, record)
 		}
 		return kept
 	})
+}
+
+func recountRefusal(record operatorPostRecord, remainders map[string]leftOutcome) (operatorPostRecord, bool) {
+	outcome, refused := remainders[record.Token]
+	if !refused {
+		return record, true
+	}
+	record.Withdrawn = record.Withdrawn || outcome.withdrawn
+	if outcome.disarm {
+		record.Abandon = abandonedWait{}
+	}
+	record.Attempts++
+	if record.Attempts >= maxLeftAttempts && record.NoticeID == "" {
+		slog.Warn("a post for the operator was dropped from the ledger after its withdrawal or its abandoned notice was refused at every restart: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
+		return record, false
+	}
+	return record, true
 }
 
 func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) leftOutcome {

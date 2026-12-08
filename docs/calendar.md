@@ -101,28 +101,39 @@ the withdrawal, and the notice is posted again only once the withdrawal has
 succeeded. Until then the notice is not posted and the failure is logged, so at
 most one message stays visible per notice.
 
-At each period of an instance the host retries every pending withdrawal of that
-instance, whether or not the connector still returns the notice. A confirmed
-withdrawal erases the pending entry, from memory and from the ledger. So a
-notice that disappears after a refused withdrawal still gets its message
-withdrawn, at the next period in which the withdrawal is accepted.
+At each period the host retries every pending withdrawal, whether or not the
+connector still returns the notice. A confirmed withdrawal erases the pending
+entry, from memory and from the ledger. So a notice that disappears after a
+refused withdrawal still gets its message withdrawn, at the next period in
+which the withdrawal is accepted. The retry runs in its own goroutine, started
+with the notify loop, and does not hold the table lock while it calls the
+gateway: a slow withdrawal does not delay another notice of the same family.
 
 A reminder that landed never enters the withdrawal ledger that the host uses
 for the messages of a turn or a sign in: it stays in the operator's chat on
 abandon and at the next start. A message whose withdrawal failed is the only
 kind of reminder message the ledger records, and only while it stays visible.
-At the next start the host tries to withdraw it again, and the withdrawal stays
-pending for its notice: the reminder is not posted again until the withdrawal
-is confirmed. If the gateway accepts, the message is removed and its ledger
-entry is erased, then the reminder is posted once. If the gateway refuses
-again, the same holds at the following start. The only bound is abandonment:
-after five refused starts the entry is dropped and logged for a check by hand,
-and the reminder may then be posted again beside the message that stays
-visible.
+The ledger keeps the gateway kind, the conversation and the message identifier,
+not the gateway itself: at each attempt the host resolves the gateway of that
+kind in the live gateway hub, so a gateway that was absent at the start is
+reached once it is back. At the next start the host tries to withdraw the
+message again, and the reminder is not posted again until the withdrawal is
+confirmed. If the gateway accepts, the message is removed and its ledger entry
+is erased, then the reminder is posted once.
+
+A reminder has no abandonment ceiling: while its withdrawal is refused, the
+message stays visible and the reminder is never posted beside it. After three
+consecutive refusals the host warns the operator once, in the operator's
+language, that the message of the reminder of that family and instance could
+not be withdrawn and stays visible. The count is kept in memory: a restart
+resets it, so the warning may come again after a restart while the refusal
+lasts. A gateway that never comes back keeps the withdrawal pending, with that
+warning, until it returns or the operator removes the message by hand.
 
 Removing an instance retries its pending withdrawals once and drops their
-identifiers from memory. A withdrawal refused at that point is still recorded
-in the ledger as above, and is retried at the next start.
+identifiers from memory, and the operator is warned about those that reached
+the threshold. A withdrawal refused at that point is still recorded in the
+ledger as above, and is retried at the next start.
 
 A restart of the daemon forgets the identifiers kept in memory, except those of
 the refused withdrawals recorded in the ledger. The one case that otherwise

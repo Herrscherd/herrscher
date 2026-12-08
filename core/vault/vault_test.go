@@ -192,7 +192,7 @@ func TestRotateReencryptsEveryEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldKey := append([]byte(nil), v.key...)
-	if err := v.Rotate(); err != nil {
+	if err := v.Rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Equal(oldKey, v.key) {
@@ -401,7 +401,7 @@ func TestRotateKeepsRecoverableBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldKey := append([]byte(nil), v.key...)
-	if err := v.Rotate(); err != nil {
+	if err := v.Rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	backup, err := readFile(filepath.Join(dir, fileName+backupSuffix))
@@ -431,7 +431,7 @@ func TestRotateWithKeyringWritesNoKeyBackupFile(t *testing.T) {
 	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Rotate(); err != nil {
+	if err := v.Rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, keyFileName+backupSuffix)); !errors.Is(err, os.ErrNotExist) {
@@ -700,7 +700,7 @@ func rotateRepeatedly(group *sync.WaitGroup, errs chan<- error, dir string, writ
 	defer group.Done()
 	for range writes {
 		errs <- Edit(context.Background(), dir, false, func(v *Vault) error {
-			return v.Rotate()
+			return v.Rotate(context.Background())
 		})
 	}
 }
@@ -762,7 +762,7 @@ func TestRemoveOnAFreshVaultIsNotFound(t *testing.T) {
 func TestRotateOnAFreshVaultRefusesWithoutMentioningTheKey(t *testing.T) {
 	keyringDown(t)
 	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
-		return opened.Rotate()
+		return opened.Rotate(t.Context())
 	})
 	if !errors.Is(err, ErrNothingToRotate) {
 		t.Fatalf("Rotate on a fresh vault: %v, want ErrNothingToRotate", err)
@@ -1098,7 +1098,7 @@ func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 	go func() {
 		defer group.Done()
 		for range 20 {
-			if err := Edit(t.Context(), dir, false, func(opened *Vault) error { return opened.Rotate() }); err != nil {
+			if err := Edit(t.Context(), dir, false, func(opened *Vault) error { return opened.Rotate(context.Background()) }); err != nil {
 				failures <- err
 				return
 			}

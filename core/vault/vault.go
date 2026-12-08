@@ -376,7 +376,7 @@ func (v *Vault) Home() KeyHome {
 }
 
 // Rotate replaces the vault key and re-encrypts every entry under it with fresh nonces. The old vault file and key are kept as .bak copies, and the new key is staged before the vault file is rewritten, so an interrupted rotation still opens.
-func (v *Vault) Rotate() error {
+func (v *Vault) Rotate(ctx context.Context) error {
 	if len(v.file.Entries) == 0 {
 		return ErrNothingToRotate
 	}
@@ -388,24 +388,24 @@ func (v *Vault) Rotate() error {
 	if err != nil {
 		return err
 	}
-	return v.swapKey(fresh, next)
+	return v.swapKey(ctx, fresh, next)
 }
 
-func (v *Vault) swapKey(fresh []byte, next file) error {
+func (v *Vault) swapKey(ctx context.Context, fresh []byte, next file) error {
 	if err := v.backup(); err != nil {
 		return err
 	}
-	if _, err := v.keys.pending().store(context.Background(), fresh); err != nil {
+	if _, err := v.keys.pending().store(ctx, fresh); err != nil {
 		return err
 	}
 	if err := v.writeFile(next); err != nil {
-		return errors.Join(err, v.keys.pending().remove(context.Background()))
+		return errors.Join(err, v.keys.pending().remove(ctx))
 	}
-	home, err := v.keys.current().store(context.Background(), fresh)
+	home, err := v.keys.current().store(ctx, fresh)
 	if err != nil {
 		return err
 	}
-	if err := v.keys.pending().remove(context.Background()); err != nil {
+	if err := v.keys.pending().remove(ctx); err != nil {
 		return err
 	}
 	v.key, v.file, v.home = fresh, next, home

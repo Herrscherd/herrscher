@@ -27,7 +27,6 @@ func TestMsgLogsAMessageThatFailsToRender(t *testing.T) {
 }
 
 func TestWritingPluginRowsRendersEveryRow(t *testing.T) {
-	t.Setenv("STATE_DIR", t.TempDir())
 	rows := make([]PluginVersion, 200)
 	for i := range rows {
 		rows[i] = PluginVersion{Module: fmt.Sprintf("example.com/m%d", i), Installed: "v1.0.0", Latest: "v1.1.0", Pinned: i%2 == 0}

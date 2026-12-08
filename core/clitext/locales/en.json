@@ -9253,6 +9253,11 @@
     "other": "the session that asks for the headers"
   },
   {
+    "id": "cli.mcp.error.connect_other_owner",
+    "description": "Reason an MCP server is not connected because another person owns it, Name is the name",
+    "other": "the MCP server {{.Name}} belongs to another person, it cannot be connected from here"
+  },
+  {
     "id": "cli.mcp.error.oauth_expired",
     "description": "Reason an OAuth MCP server is not started, Name is the name",
     "other": "the sign in of the MCP server {{.Name}} has expired, connect it again"

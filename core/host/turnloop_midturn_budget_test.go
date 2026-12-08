@@ -23,12 +23,19 @@ type budgetedTurn struct {
 	stop                 context.CancelFunc
 }
 
+func statusText(e contracts.Event) string {
+	if e.Notice != nil {
+		return clitext.RenderNotice(i18n.French, *e.Notice)
+	}
+	return e.Text
+}
+
 func (b *budgetedTurn) sawStatus(want string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for idx := range b.tapped {
 		e := b.tapped[idx]
-		if e.T == eventwire.EventStatus && strings.Contains(e.Text, want) {
+		if e.T == eventwire.EventStatus && strings.Contains(statusText(e), want) {
 			return true
 		}
 	}

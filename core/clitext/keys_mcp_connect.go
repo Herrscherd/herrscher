@@ -37,6 +37,8 @@ const (
 	MCPErrConnectBusy = "cli.mcp.error.connect_busy"
 	// MCPErrConnectLoopback is the refusal of a callback that is not the loopback.
 	MCPErrConnectLoopback = "cli.mcp.error.connect_loopback"
+	// MCPErrConnectOtherOwner is the refusal to connect a server that another person owns.
+	MCPErrConnectOtherOwner = "cli.mcp.error.connect_other_owner"
 	// MCPErrOAuthExpired is the error of an OAuth server whose sign in must be done again.
 	MCPErrOAuthExpired = "cli.mcp.error.oauth_expired"
 	// MCPErrOAuthUnavailable is the error of an OAuth server whose provider did not answer.
@@ -63,6 +65,7 @@ func mcpConnectKeys() map[Key][]string {
 		MCPErrConnectForbidden:      nil,
 		MCPErrConnectBusy:           nil,
 		MCPErrConnectLoopback:       nil,
+		MCPErrConnectOtherOwner:     {ParamName},
 		MCPErrOAuthExpired:          {ParamName},
 		MCPErrOAuthUnavailable:      {ParamName},
 	}

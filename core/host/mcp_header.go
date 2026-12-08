@@ -66,6 +66,9 @@ func sessionMCPHeaders(ctx context.Context, messages *hostMessages, store *state
 	case mcpregistry.ProviderUnavailable(err):
 		return nil, wrapHost(messages, errMCPHeaderUnavailable, mcpHeaderUnavailableKey, map[string]any{nameParam: name})
 	case mcpregistry.NeedsSignIn(err):
+		if markErr := mcpregistry.MarkSignInNeeded(store, name); markErr != nil {
+			return nil, errors.Join(markErr, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name}))
+		}
 		return nil, wrapHost(messages, errMCPHeaderNotYours, mcpHeaderNotYoursKey, map[string]any{nameParam: name})
 	case errors.Is(err, mcpauth.ErrInsecureServer):
 		return nil, wrapHost(messages, err, mcpHeaderInsecureKey, map[string]any{nameParam: name})

@@ -80,11 +80,12 @@ type mcpRegistry struct {
 	refresher   mcpRefresher
 	keeper      *mcpregistry.Keeper
 	signIn      *oauthflow.Gate
+	signIns     *signInWaits
 	linkTo      func(string)
 }
 
-func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper) []contracts.Cmd {
-	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate)}
+func mcpRegistryVerbs(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) []contracts.Cmd {
+	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), signIns: signIns}
 	registry.linkTo = registry.printLink
 	return []contracts.Cmd{
 		registry.addVerb(),

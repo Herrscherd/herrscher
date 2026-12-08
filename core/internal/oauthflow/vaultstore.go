@@ -33,17 +33,22 @@ func (s VaultStore) Load(ctx context.Context, slot string) (Tokens, error) {
 		if err != nil {
 			return err
 		}
-		var stored storedTokens
-		if err := json.Unmarshal([]byte(value), &stored); err != nil {
-			return err
-		}
-		tokens = Tokens{AccessToken: stored.Access, RefreshToken: stored.Refresh, Expiry: stored.Expiry, NeedsSignIn: stored.NeedsSignIn}
-		return nil
+		tokens, err = ParseTokens(value)
+		return err
 	})
 	if errors.Is(err, vault.ErrNotFound) {
 		return Tokens{}, ErrNoTokens
 	}
 	return tokens, err
+}
+
+// ParseTokens decodes the tokens stored as the value of a slot.
+func ParseTokens(raw string) (Tokens, error) {
+	var stored storedTokens
+	if err := json.Unmarshal([]byte(raw), &stored); err != nil {
+		return Tokens{}, err
+	}
+	return Tokens{AccessToken: stored.Access, RefreshToken: stored.Refresh, Expiry: stored.Expiry, NeedsSignIn: stored.NeedsSignIn}, nil
 }
 
 // Save writes the tokens of slot, creating the vault on the first write.

@@ -715,11 +715,6 @@
     "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
   },
   {
-    "id": "turn.token_ceiling",
-    "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
-    "other": "turn interrupted, token ceiling reached ({{.Spent}} tokens this turn, margin {{.Margin}})"
-  },
-  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refused"

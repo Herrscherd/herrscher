@@ -14,10 +14,13 @@ import (
 
 const disabledValue = "false"
 
+const uploadPackSegment = "uploadpack"
+
 func commandVariables() []string {
 	return []string{
 		"program", "command", "cmd", "driver", "clean", "smudge", "process",
 		"external", "editor", "pager", "fsmonitor", "askpass", "gitproxy", "helper",
+		uploadPackSegment, "receivepack", "vcs",
 	}
 }
 
@@ -49,17 +52,25 @@ func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
 
 func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
 	verb := verbAt(args)
-	overrides := []setting{{key: "core.fsmonitor", value: disabledValue}}
+	overrides := []setting{
+		{key: "core.fsmonitor", value: disabledValue},
+		{key: "protocol.ext.allow", value: "never"},
+	}
+	var extra []string
 	if verb < len(args) && runsConfiguredCommands(args[verb:]) {
-		off, err := neutralisers(ctx, dir, args[:verb])
+		neutral, err := neutralisers(ctx, dir, args[:verb])
 		if err != nil {
 			return nil, nil, err
 		}
-		overrides = append(overrides, off...)
+		overrides = append(overrides, neutral.overrides...)
+		if args[verb] == "pull" && neutral.uploadPack != "" {
+			extra = append(extra, "--upload-pack="+neutral.uploadPack)
+		}
 	}
 	argv := slices.Clone(args[:verb])
 	if verb < len(args) {
 		argv = append(argv, args[verb])
+		argv = append(argv, extra...)
 		if isDiffVerb(args[verb]) {
 			argv = append(argv, "--no-ext-diff", "--no-textconv")
 		}
@@ -99,7 +110,12 @@ func subcommand(words []string) string {
 	return ""
 }
 
-func neutralisers(ctx context.Context, dir string, globals []string) ([]setting, error) {
+type neutralisation struct {
+	overrides  []setting
+	uploadPack string
+}
+
+func neutralisers(ctx context.Context, dir string, globals []string) (neutralisation, error) {
 	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", ".")...)
 	listing.Dir = dir
 	listing.Env = Environ()
@@ -107,17 +123,12 @@ func neutralisers(ctx context.Context, dir string, globals []string) ([]setting,
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-			return nil, nil
+			return neutralisation{}, nil
 		}
-		return nil, fmt.Errorf("read the repository command settings: %w", err)
+		return neutralisation{}, fmt.Errorf("read the repository command settings: %w", err)
 	}
-	var off []setting
-	for _, entry := range localSettings(out) {
-		if neutral, ok := neutralised(entry); ok {
-			off = append(off, neutral)
-		}
-	}
-	return off, nil
+	entries := parseEntries(out)
+	return neutralisation{overrides: neutralisedSettings(entries), uploadPack: uploadPackCommand(entries)}, nil
 }
 
 type setting struct {
@@ -125,31 +136,98 @@ type setting struct {
 	value string
 }
 
-func localSettings(listing []byte) []setting {
+type entry struct {
+	scope string
+	key   string
+	value string
+}
+
+func parseEntries(listing []byte) []entry {
 	fields := strings.Split(string(listing), "\x00")
-	var settings []setting
+	var entries []entry
 	for position := 0; position+1 < len(fields); position += 2 {
-		scope, entry := fields[position], fields[position+1]
-		if scope != "local" && scope != "worktree" {
+		key, value, _ := strings.Cut(fields[position+1], "\n")
+		entries = append(entries, entry{scope: fields[position], key: key, value: value})
+	}
+	return entries
+}
+
+func neutralisedSettings(entries []entry) []setting {
+	var settings []setting
+	replaced := make(map[string]bool)
+	for _, current := range entries {
+		if !isLocal(current.scope) || isCanonicalLFS(current.key, current.value) {
 			continue
 		}
-		key, value, _ := strings.Cut(entry, "\n")
-		settings = append(settings, setting{key: key, value: value})
+		lower := strings.ToLower(current.key)
+		if value, ok := fixedValue(lower); ok {
+			settings = append(settings, setting{key: current.key, value: value})
+			continue
+		}
+		if lastSegment(lower) == uploadPackSegment || !endsWithCommandVariable(lastSegment(lower)) || replaced[current.key] {
+			continue
+		}
+		replaced[current.key] = true
+		settings = append(settings, setting{key: current.key})
+		for _, value := range replacementValues(current.key, inheritedValues(entries, current.key)) {
+			settings = append(settings, setting{key: current.key, value: value})
+		}
 	}
 	return settings
 }
 
-func neutralised(entry setting) (setting, bool) {
-	if isCanonicalLFS(entry.key, entry.value) {
-		return setting{}, false
+func uploadPackCommand(entries []entry) string {
+	for _, current := range entries {
+		if isLocal(current.scope) && lastSegment(strings.ToLower(current.key)) == uploadPackSegment {
+			values := replacementValues(current.key, inheritedValues(entries, current.key))
+			if len(values) > 0 {
+				return values[0]
+			}
+			return ""
+		}
 	}
-	value, ok := neutralisedValue(entry.key)
-	return setting{key: entry.key, value: value}, ok
+	return ""
 }
 
-func neutralisedValue(key string) (string, bool) {
+func isLocal(scope string) bool {
+	return scope == "local" || scope == "worktree"
+}
+
+func inheritedValues(entries []entry, key string) []string {
+	var values []string
+	for _, current := range entries {
+		if !isLocal(current.scope) && current.key == key {
+			values = append(values, current.value)
+		}
+	}
+	return values
+}
+
+func replacementValues(key string, inherited []string) []string {
+	if len(inherited) > 0 {
+		return inherited
+	}
+	if value := defaultValue(key); value != "" {
+		return []string{value}
+	}
+	return nil
+}
+
+func defaultValue(key string) string {
 	lower := strings.ToLower(key)
-	last := lower[strings.LastIndex(lower, ".")+1:]
+	switch {
+	case lower == "core.sshcommand":
+		return "ssh"
+	case lastSegment(lower) == uploadPackSegment:
+		return "git-upload-pack"
+	case lastSegment(lower) == "receivepack":
+		return "git-receive-pack"
+	}
+	return ""
+}
+
+func fixedValue(lower string) (string, bool) {
+	last := lastSegment(lower)
 	switch {
 	case strings.HasPrefix(lower, "pager."):
 		return disabledValue, true
@@ -157,10 +235,12 @@ func neutralisedValue(key string) (string, bool) {
 		return disabledValue, true
 	case last == "textconv":
 		return "cat", true
-	case endsWithCommandVariable(last):
-		return "", true
 	}
 	return "", false
+}
+
+func lastSegment(lower string) string {
+	return lower[strings.LastIndex(lower, ".")+1:]
 }
 
 func endsWithCommandVariable(last string) bool {

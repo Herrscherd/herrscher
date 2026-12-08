@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -53,34 +54,64 @@ func osRing() *ringGate {
 }
 
 type ringGate struct {
-	backend secretRing
-	wait    time.Duration
-	serial  sync.Mutex
-	mu      sync.Mutex
-	busy    bool
+	backend  secretRing
+	wait     time.Duration
+	slotOnce sync.Once
+	slot     chan struct{}
+	mu       sync.Mutex
+	busy     bool
 }
 
-func (gate *ringGate) get(account string) (string, error) {
-	gate.serial.Lock()
-	defer gate.serial.Unlock()
-	return bounded(gate, func() (string, error) {
+func (gate *ringGate) acquire(ctx context.Context) error {
+	gate.slotOnce.Do(func() { gate.slot = make(chan struct{}, 1) })
+	select {
+	case gate.slot <- struct{}{}:
+		return nil
+	default:
+	}
+	timer := time.NewTimer(gate.wait)
+	defer timer.Stop()
+	select {
+	case gate.slot <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return ErrKeyringTimeout
+	}
+}
+
+func (gate *ringGate) release() {
+	<-gate.slot
+}
+
+func (gate *ringGate) get(ctx context.Context, account string) (string, error) {
+	if err := gate.acquire(ctx); err != nil {
+		return "", err
+	}
+	defer gate.release()
+	return bounded(ctx, gate, func() (string, error) {
 		return gate.backend.Get(keyringService, account)
 	})
 }
 
-func (gate *ringGate) set(account, secret string) error {
-	gate.serial.Lock()
-	defer gate.serial.Unlock()
-	_, err := bounded(gate, func() (struct{}, error) {
+func (gate *ringGate) set(ctx context.Context, account, secret string) error {
+	if err := gate.acquire(ctx); err != nil {
+		return err
+	}
+	defer gate.release()
+	_, err := bounded(ctx, gate, func() (struct{}, error) {
 		return struct{}{}, gate.backend.Set(keyringService, account, secret)
 	})
 	return err
 }
 
-func (gate *ringGate) remove(account string) error {
-	gate.serial.Lock()
-	defer gate.serial.Unlock()
-	_, err := bounded(gate, func() (struct{}, error) {
+func (gate *ringGate) remove(ctx context.Context, account string) error {
+	if err := gate.acquire(ctx); err != nil {
+		return err
+	}
+	defer gate.release()
+	_, err := bounded(ctx, gate, func() (struct{}, error) {
 		return struct{}{}, gate.backend.Delete(keyringService, account)
 	})
 	return err
@@ -102,7 +133,7 @@ func (gate *ringGate) free() {
 	gate.busy = false
 }
 
-func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, error) {
+func bounded[Reply any](ctx context.Context, gate *ringGate, call func() (Reply, error)) (Reply, error) {
 	var zero Reply
 	if !gate.claim() {
 		return zero, ErrKeyringTimeout
@@ -124,7 +155,21 @@ func bounded[Reply any](gate *ringGate, call func() (Reply, error)) (Reply, erro
 		return result.value, result.err
 	case <-timer.C:
 		return zero, ErrKeyringTimeout
+	case <-endsWhileWaiting(ctx):
+		select {
+		case result := <-answered:
+			return result.value, result.err
+		default:
+			return zero, ctx.Err()
+		}
 	}
+}
+
+func endsWhileWaiting(ctx context.Context) <-chan struct{} {
+	if ctx.Err() != nil {
+		return nil
+	}
+	return ctx.Done()
 }
 
 type keyStore struct {
@@ -194,9 +239,9 @@ type keySlotReading struct {
 	fault error
 }
 
-func (s keySlot) candidates() (keySlotReading, error) {
+func (s keySlot) candidates(ctx context.Context) (keySlotReading, error) {
 	var found []keyCandidate
-	ringErr := s.readKeyring(&found)
+	ringErr := s.readKeyring(ctx, &found)
 	fault := fallbackReason(ringErr)
 	fileKey, fileErr := readKey(s.file)
 	if fileErr == nil {
@@ -212,9 +257,9 @@ func (s keySlot) candidates() (keySlotReading, error) {
 	return reading, absentKey(s, ringErr)
 }
 
-func (s keySlot) staged() (keySlotReading, error) {
+func (s keySlot) staged(ctx context.Context) (keySlotReading, error) {
 	var found []keyCandidate
-	ringErr := s.readKeyring(&found)
+	ringErr := s.readKeyring(ctx, &found)
 	if errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
 		return keySlotReading{}, ringErr
 	}
@@ -231,8 +276,8 @@ func (s keySlot) staged() (keySlotReading, error) {
 	return keySlotReading{found: found, fault: fallbackReason(ringErr)}, nil
 }
 
-func (s keySlot) readKeyring(found *[]keyCandidate) error {
-	encoded, err := s.ring.get(s.account)
+func (s keySlot) readKeyring(ctx context.Context, found *[]keyCandidate) error {
+	encoded, err := s.ring.get(ctx, s.account)
 	if err != nil {
 		return err
 	}
@@ -258,28 +303,28 @@ func fallbackReason(ringErr error) error {
 	return ringErr
 }
 
-func (s keySlot) store(key []byte) (KeyHome, error) {
-	setErr := s.ring.set(s.account, base64.StdEncoding.EncodeToString(key))
+func (s keySlot) store(ctx context.Context, key []byte) (KeyHome, error) {
+	setErr := s.ring.set(ctx, s.account, base64.StdEncoding.EncodeToString(key))
 	if setErr == nil {
 		if err := removeIfPresent(s.file); err != nil {
 			return KeyHome{}, err
 		}
 		return KeyHome{Keyring: true, Account: s.account}, nil
 	}
-	forgetKeyring(s.ring, s.account)
+	forgetKeyring(ctx, s.ring, s.account)
 	if err := atomicfile.Write(s.file, key, fileMode); err != nil {
 		return KeyHome{}, fmt.Errorf("write vault key file: %w", err)
 	}
 	return KeyHome{Path: s.file, Fallback: setErr}, nil
 }
 
-func (s keySlot) remove() error {
-	forgetKeyring(s.ring, s.account)
+func (s keySlot) remove(ctx context.Context) error {
+	forgetKeyring(ctx, s.ring, s.account)
 	return removeIfPresent(s.file)
 }
 
-func forgetKeyring(ring *ringGate, account string) {
-	if err := ring.remove(account); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+func forgetKeyring(ctx context.Context, ring *ringGate, account string) {
+	if err := ring.remove(ctx, account); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		slog.Debug("vault keyring entry not removed", "err", err)
 	}
 }

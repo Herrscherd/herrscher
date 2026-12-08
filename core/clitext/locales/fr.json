@@ -6485,7 +6485,7 @@
   },
   {
     "id": "cli.worktree.branches.outside",
-    "description": "Erreur : le projet ou le dépôt pointe par un lien symbolique hors de l'espace de travail",
+    "description": "Erreur : le projet, le dépôt ou son dossier git se résout hors de l'espace de travail (lien symbolique, fichier gitdir ou worktree d'un autre dépôt)",
     "other": "{{.Name}} pointe hors de l'espace de travail"
   },
   {

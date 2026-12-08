@@ -127,15 +127,33 @@ func DefaultDir() string {
 
 // Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the wait allows, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
 func Open(ctx context.Context, dir string) (*Vault, error) {
+	var opened *Vault
+	err := readWith(ctx, dir, osRing(), func(vault *Vault) error {
+		opened = vault
+		return nil
+	})
+	return opened, err
+}
+
+// Read runs read on the vault in dir while holding a shared lock: readers run together and wait only for a write, and nothing is created or swept. It returns the errors Open does.
+func Read(ctx context.Context, dir string, read func(*Vault) error) error {
+	return readWith(ctx, dir, osRing(), read)
+}
+
+func readWith(ctx context.Context, dir string, ring *ringGate, read func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return nil, fmt.Errorf("create vault directory: %w", err)
+		return fmt.Errorf("create vault directory: %w", err)
 	}
 	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer release()
-	return openVault(dir, false, osRing())
+	opened, err := openVault(dir, false, ring)
+	if err != nil {
+		return err
+	}
+	return read(opened)
 }
 
 func lockWithin(ctx context.Context, path string, wait time.Duration, take func(context.Context, string) (func(), error)) (func(), error) {
@@ -161,6 +179,36 @@ func OpenForWrite(dir string) (*Vault, error) {
 
 // Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
 func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
+	return editWith(ctx, dir, create, osRing(), edit)
+}
+
+// Values reads the named entries of the vault in dir under one shared lock and one key resolution, however many names it is given. A name with no entry is left out of the result; any other failure fails the whole read.
+func Values(ctx context.Context, dir string, names []string) (map[string]string, error) {
+	return valuesWith(ctx, dir, names, osRing())
+}
+
+func valuesWith(ctx context.Context, dir string, names []string, ring *ringGate) (map[string]string, error) {
+	values := make(map[string]string, len(names))
+	if len(names) == 0 {
+		return values, nil
+	}
+	err := readWith(ctx, dir, ring, func(opened *Vault) error {
+		for _, name := range names {
+			value, err := opened.Value(name)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			values[name] = value
+		}
+		return nil
+	})
+	return values, err
+}
+
+func editWith(ctx context.Context, dir string, create bool, ring *ringGate, edit func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
@@ -170,7 +218,7 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 	}
 	defer release()
 	atomicfile.SweepLogged(FilePath(dir))
-	opened, err := openVault(dir, create, osRing())
+	opened, err := openVault(dir, create, ring)
 	if err != nil {
 		return err
 	}

@@ -52,6 +52,9 @@ func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 		h.sessions = newSessionTable(h.messages, clitext.NewMessages(), nil, nil)
 	}
 	h.bindSessionState()
+	if h.warnBudget == 0 {
+		h.warnBudget = warningWriteBudget
+	}
 	out := h.warnings
 	if out == nil {
 		out = io.Discard

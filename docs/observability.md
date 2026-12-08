@@ -350,14 +350,21 @@ adds no tokens. The sizes of one turn are summed per tool name: the calls of a t
 that turn give one count of measured calls, one count of unmeasured calls and one
 estimated total. The usage ledger keeps those sums on the first record of the turn, under
 `toolOutputs`, each `{"tool", "calls", "unmeasured", "tokens"}`, where `unmeasured` is
-left out when it is zero.
+left out when it is zero. The list is capped so that the record fits one ledger line of
+64 KiB: the tools are ranked by estimated tokens, most first, and the heaviest ones are
+kept, as many as the line holds with the record's own fields, then written in the order
+they ran. The tools that do not fit are left out of the ledger, with their calls and
+their unmeasured count; the spend of the turn (tokens, cost, injected tokens) is never
+cut. A turn whose record is too large even without its tool outputs is still refused by
+the writer.
 
 The `tokens` view lists the tools of the period, most tokens first, with their measured
 call count, the count of unmeasured calls where there is one, and their estimated tokens.
 A tool with only unmeasured calls reads `n/a` for its tokens. Under `spend.toolOutputs`
-in `--json`, each entry is `{"tool", "calls", "unmeasured", "tokens"}`, and the list is
-complete: it gives every tool of the period, the text view shows the first eight and a
-line for the ones it leaves out. A turn whose calls are all unmeasured is not counted in
+in `--json`, each entry is `{"tool", "calls", "unmeasured", "tokens"}`, and the list
+gives every tool that the ledger kept for the period, the text view shows the first eight
+and a line for the ones it leaves out. A turn that ran more tools than one ledger line
+holds keeps only its heaviest, so the list can miss the lightest tools of such a turn. A turn whose calls are all unmeasured is not counted in
 the turns of `outputs`, and a session whose turns carry no size reads `n/a`.
 
 `--range` takes `24h`, `7d`, `30d` or `90d`, and `--account` and `--vendor` narrow the

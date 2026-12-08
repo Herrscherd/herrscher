@@ -168,7 +168,7 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 			lang: i18n.French,
 			want: []string{
 				"la connexion du serveur MCP notion a expiré, reconnectez-le",
-				"la connexion du serveur MCP linear n'a pas pu être renouvelée, le fournisseur n'a pas répondu, réessaie plus tard",
+				"la connexion du serveur MCP linear n'a pas pu être renouvelée, le fournisseur n'a pas répondu, réessayez plus tard",
 			},
 		},
 	}

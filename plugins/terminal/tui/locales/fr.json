@@ -18,7 +18,7 @@
   },
   {
     "id": "tui.copy.you",
-    "other": "toi"
+    "other": "vous"
   },
   {
     "id": "tui.copy.agent",
@@ -136,7 +136,7 @@
   },
   {
     "id": "tui.compose.placeholder_idle",
-    "other": "Tape un message, / ou @, ou !commande"
+    "other": "Tapez un message, / ou @, ou !commande"
   },
   {
     "id": "tui.compose.placeholder_panes",
@@ -337,7 +337,7 @@
   },
   {
     "id": "tui.compose.placeholder_chat",
-    "other": "tape un message…"
+    "other": "tapez un message…"
   },
   {
     "id": "tui.overview.in_pane",
@@ -353,7 +353,7 @@
   },
   {
     "id": "tui.overview.type_to_filter",
-    "other": "tape pour filtrer"
+    "other": "tapez pour filtrer"
   },
   {
     "id": "tui.overview.choose",
@@ -976,7 +976,7 @@
   },
   {
     "id": "tui.session.attachment_needs_text",
-    "other": "les pièces jointes ont besoin d'un message, ajoute du texte avant d'envoyer"
+    "other": "les pièces jointes ont besoin d'un message, ajoutez du texte avant d'envoyer"
   },
   {
     "id": "tui.session.start_failed",
@@ -984,7 +984,7 @@
   },
   {
     "id": "tui.chrome.start_hint",
-    "other": "écris un message pour ouvrir une session ici"
+    "other": "écrivez un message pour ouvrir une session ici"
   },
   {
     "id": "tui.session.rename_none",
@@ -1342,7 +1342,7 @@
   },
   {
     "id": "tui.mode.plan.say",
-    "other": "lecture seule : l’agent propose un plan, tu le valides avant toute écriture"
+    "other": "lecture seule : l’agent propose un plan, vous le valides avant toute écriture"
   },
   {
     "id": "tui.mode.plan_continue.label",
@@ -1362,7 +1362,7 @@
   },
   {
     "id": "tui.mode.plan_kept",
-    "other": "Le plan reste ouvert. Dis ce qui change : l’agent le réécrit sans rien toucher."
+    "other": "Le plan reste ouvert. Dites ce qui change : l’agent le réécrit sans rien toucher."
   },
   {
     "id": "tui.mode.plan_manual.label",
@@ -1374,7 +1374,7 @@
   },
   {
     "id": "tui.mode.plan_nothing_written",
-    "other": "rien n’est écrit avant ta validation"
+    "other": "rien n’est écrit avant votre validation"
   },
   {
     "id": "tui.mode.plan_proposed",
@@ -1796,7 +1796,7 @@
   },
   {
     "id": "tui.theme.font.install_note",
-    "other": "sans sudo, vérifie le SHA-256 de chaque zip · licence SIL OFL 1.1"
+    "other": "sans sudo, vérifiez le SHA-256 de chaque zip · licence SIL OFL 1.1"
   },
   {
     "id": "tui.theme.font.mask_note",
@@ -2098,7 +2098,7 @@
   },
   {
     "id": "tui.plugins.notice.left_as_is",
-    "other": "l’arbre est laissé tel quel ; répare-le et relance la construction"
+    "other": "l’arbre est laissé tel quel ; réparez-le et relancez la construction"
   },
   {
     "id": "tui.plugins.menu.bump",

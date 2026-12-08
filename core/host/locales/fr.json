@@ -287,7 +287,7 @@
   {
     "id": "model.backend_mismatch",
     "description": "Un modèle qui appartient à un autre backend que celui demandé, Model est le modèle, Owner le backend qui le propose, Requested le backend demandé",
-    "other": "le modèle « {{.Model}} » appartient au backend « {{.Owner}} », mais le backend « {{.Requested}} » a été demandé ; choisis un modèle proposé par « {{.Requested}} » ou change de vendor"
+    "other": "le modèle « {{.Model}} » appartient au backend « {{.Owner}} », mais le backend « {{.Requested}} » a été demandé ; choisissez un modèle proposé par « {{.Requested}} » ou change de vendor"
   },
   {
     "id": "report.wrap",
@@ -342,7 +342,7 @@
   {
     "id": "session.workdir_gone",
     "description": "Une session dont le dossier a disparu est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
-    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la."
+    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Fermez-la avec force:true pour la supprimer, ou rétablissez le dossier puis reprenez-la."
   },
   {
     "id": "session.go_live",
@@ -507,12 +507,12 @@
   {
     "id": "serve.instance_id_mismatch",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
-    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. {{.Remedy}}"
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demandez « {{.Have}} » à la place, ou retirez le réglage qui demande « {{.Want}} », puis relancez. {{.Remedy}}"
   },
   {
     "id": "serve.instance_id_mismatch_unused",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé alors que l'état n'a aucune session, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
-    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Demande « {{.Have}} » à la place, ou retire le réglage qui demande « {{.Want}} », puis relance. {{.Remedy}}"
+    "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; aucune session ne vit encore dessous, mais l'identifiant ne change plus une fois écrit. Demandez « {{.Have}} » à la place, ou retirez le réglage qui demande « {{.Want}} », puis relancez. {{.Remedy}}"
   },
   {
     "id": "serve.instance_id_remedy.flag",
@@ -527,12 +527,12 @@
   {
     "id": "serve.instance_id_invalid",
     "description": "Un id d'instance demandé par un réglage n'est pas un id valide, Value est l'id et Source nomme le réglage",
-    "other": "l'id d'instance « {{.Value}} » demandé par {{.Source}} n'est pas un id valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête) ; corrige ce réglage, puis relance"
+    "other": "l'id d'instance « {{.Value}} » demandé par {{.Source}} n'est pas un id valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête) ; corrigez ce réglage, puis relancez"
   },
   {
     "id": "serve.instance_id_invalid_owner",
     "description": "L'id d'instance tiré d'un id de propriétaire n'est pas un id valide, Value est l'id du propriétaire, Derived l'id qui en est tiré et Source nomme le réglage",
-    "other": "l'id d'instance « {{.Derived}} » tiré de {{.Source}} (« {{.Value}} ») n'est pas un id valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête) ; corrige ce réglage ou fixe HERRSCHER_INSTANCE_ID, puis relance"
+    "other": "l'id d'instance « {{.Derived}} » tiré de {{.Source}} (« {{.Value}} ») n'est pas un id valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête) ; corrigez ce réglage ou fixe HERRSCHER_INSTANCE_ID, puis relancez"
   },
   {
     "id": "serve.id_source.instance_flag",
@@ -898,7 +898,7 @@
   {
     "id": "mcp.header_unavailable",
     "description": "mcp header ne donne aucun en-tête parce que le fournisseur d'un serveur OAuth n'a pas répondu à temps ; Name est le serveur",
-    "other": "herrscher : pas d'en-tête pour le serveur MCP {{.Name}}, son fournisseur n'a pas répondu à temps, réessaie plus tard"
+    "other": "herrscher : pas d'en-tête pour le serveur MCP {{.Name}}, son fournisseur n'a pas répondu à temps, réessayez plus tard"
   },
   {
     "id": "approve.ask_unauthenticated",
@@ -1018,7 +1018,7 @@
   {
     "id": "approval.plan_mode",
     "description": "La session est en mode plan, qui ne fait que lire : une demande d'outil qui écrirait est refusée et l'opérateur valide le plan avant toute écriture, Request nomme l'outil et son sujet",
-    "other": "herrscher : {{.Request}} a été refusé : cette session est en mode plan, qui ne fait que lire ; écris le plan, l'opérateur le valide avant toute écriture"
+    "other": "herrscher : {{.Request}} a été refusé : cette session est en mode plan, qui ne fait que lire ; écrivez le plan, l'opérateur le valide avant toute écriture"
   },
   {
     "id": "approval.policy_denied",
@@ -1033,7 +1033,7 @@
   {
     "id": "approval.session_full",
     "description": "Trop de demandes d'outils d'une même session attendent déjà un opérateur, celle-ci est donc refusée, Request nomme l'outil et son sujet, Session nomme la session, Limit porte le maximum",
-    "other": "herrscher : {{.Request}} a été refusé : la session « {{.Session}} » a déjà {{.Limit}} appels d'outils qui sont en attente d'un humain, c'est la limite ; attends leurs réponses, et demande moins de choses à la fois"
+    "other": "herrscher : {{.Request}} a été refusé : la session « {{.Session}} » a déjà {{.Limit}} appels d'outils qui sont en attente d'un humain, c'est la limite ; attendez leurs réponses, et demandez moins de choses à la fois"
   },
   {
     "id": "approval.operator_refused",
@@ -1188,17 +1188,17 @@
   {
     "id": "selftools.env_requested",
     "description": "Notice: a session asks the operator to set a secret",
-    "other": "herrscher : la session te demande de régler {{.Key}} dans le fichier de réglages du démon. Lance `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
+    "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
   },
   {
     "id": "selftools.link_unrecorded",
     "description": "Notice : le lien de connexion a été envoyé à l'opérateur, mais son entrée au registre n'a pas pu être écrite",
-    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après un redémarrage : vérifie sa conversation à la main si la connexion échoue."
+    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après un redémarrage : vérifiez sa conversation à la main si la connexion échoue."
   },
   {
     "id": "selftools.ledger_unreadable",
     "description": "Notice : le registre des messages pour l'opérateur d'un connecteur est illisible",
-    "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifie ses conversations, puis supprime seulement l'entrée sans jeton."
+    "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifiez ses conversations, puis supprimez seulement l'entrée sans jeton."
   },
   {
     "id": "selftools.connector_add_requested",
@@ -1208,7 +1208,7 @@
   {
     "id": "selftools.restart_resumed",
     "description": "Turn handed to a session after the daemon restart it asked for",
-    "other": "herrscher : le démon est revenu après le redémarrage que tu as demandé. Reprends la tâche en cours."
+    "other": "herrscher : le démon est revenu après le redémarrage que vous avez demandé. Reprenez la tâche en cours."
   },
   {
     "id": "selftools.ran_direct",
@@ -1414,7 +1414,7 @@
   {
     "id": "connection.token_forget",
     "description": "connection remove deleted the connection but could not delete its token from the vault; Name is that identifier, Entry is the vault entry holding the orphan token",
-    "other": "herrscher : {{.Name}} a été retirée, mais son jeton n’a pas pu être supprimé du coffre et y reste orphelin. Pour le supprimer, lance `herrscher vault rm {{.Entry}}`."
+    "other": "herrscher : {{.Name}} a été retirée, mais son jeton n’a pas pu être supprimé du coffre et y reste orphelin. Pour le supprimer, lancez `herrscher vault rm {{.Entry}}`."
   },
   {
     "id": "account.claude_token",
@@ -1434,7 +1434,7 @@
   {
     "id": "mcp.header_insecure",
     "description": "mcp header refuses a server reached over plain HTTP, which would receive the token; Name is the server",
-    "other": "herrscher : le serveur MCP {{.Name}} est joint en HTTP simple, aucun jeton ne lui est donc donné, utilise une adresse https"
+    "other": "herrscher : le serveur MCP {{.Name}} est joint en HTTP simple, aucun jeton ne lui est donc donné, utilisez une adresse https"
   },
   {
     "id": "mcp.relay_status",

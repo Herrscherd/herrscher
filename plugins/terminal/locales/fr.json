@@ -41,7 +41,7 @@
   },
   {
     "description": "Un nœud est replié dans un regroupement et ne peut pas être restauré avant d'être détaché",
-    "other": "ce nœud est replié dans un regroupement ; pour le détacher, restaure-le en forçant l'opération",
+    "other": "ce nœud est replié dans un regroupement ; pour le détacher, restaurez-le en forçant l'opération",
     "id": "terminal.notice.node.merged"
   },
   {
@@ -76,13 +76,13 @@
   },
   {
     "description": "Aucune session ne peut être créée parce que la limite de sessions est atteinte",
-    "one": "limite de sessions atteinte : {{.Count}} session autorisée ; ferme-en une avant d'en créer une autre",
-    "other": "limite de sessions atteinte : {{.Count}} sessions autorisées ; ferme-en une avant d'en créer une autre",
+    "one": "limite de sessions atteinte : {{.Count}} session autorisée ; fermez-en une avant d'en créer une autre",
+    "other": "limite de sessions atteinte : {{.Count}} sessions autorisées ; fermez-en une avant d'en créer une autre",
     "id": "terminal.notice.session.limit"
   },
   {
     "description": "Une session est créée avant que le salon d'accueil soit défini",
-    "other": "aucun accueil défini ; lance d'abord set home",
+    "other": "aucun accueil défini ; lancez d'abord set home",
     "id": "terminal.notice.home.missing"
   },
   {
@@ -102,7 +102,7 @@
   },
   {
     "description": "Une session nomme une commande explicite sous la politique de route passerelle seule",
-    "other": "une commande explicite est refusée sous la politique de route « passerelle seule » : elle contourne le catalogue de modèles ; choisis plutôt un modèle",
+    "other": "une commande explicite est refusée sous la politique de route « passerelle seule » : elle contourne le catalogue de modèles ; choisissez plutôt un modèle",
     "id": "terminal.notice.cmd.explicit_refused"
   },
   {
@@ -172,7 +172,7 @@
   },
   {
     "description": "Une session ne peut pas être fermée, car son arbre de travail contient des changements non validés",
-    "other": "la session « {{.Name}} » a des changements non validés : valide-les, ou ferme-la avec force:true pour les abandonner",
+    "other": "la session « {{.Name}} » a des changements non validés : validez-les, ou fermez-la avec force:true pour les abandonner",
     "id": "terminal.notice.session.close_dirty"
   },
   {
@@ -212,12 +212,12 @@
   },
   {
     "description": "Remède : lancer une commande",
-    "other": "lance {{.Command}}",
+    "other": "lancez {{.Command}}",
     "id": "terminal.notice.health.remedy_run"
   },
   {
     "description": "Remède : ajouter une variable d'environnement et redémarrer le service",
-    "other": "ajoute {{.Name}} à l'environnement du service, puis lance herrscher service restart",
+    "other": "ajoutez {{.Name}} à l'environnement du service, puis lancez herrscher service restart",
     "id": "terminal.notice.health.remedy_env_restart"
   },
   {
@@ -262,7 +262,7 @@
   },
   {
     "description": "Session create: the project has several repositories and none was chosen",
-    "other": "le projet {{.Project}} a plusieurs dépôts ({{.Repos}}), choisis-en un avec --repo",
+    "other": "le projet {{.Project}} a plusieurs dépôts ({{.Repos}}), choisissez-en un avec --repo",
     "id": "terminal.notice.repo.ambiguous"
   },
   {
@@ -307,12 +307,12 @@
   },
   {
     "description": "The pull request of a session was merged, Name and Number give the session and the pull request",
-    "other": "session {{.Name}} : la pull request #{{.Number}} a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name {{.Name}}",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name {{.Name}}",
     "id": "terminal.notice.session.pr_merged"
   },
   {
     "description": "The pull request of a session was closed without merging, Name and Number give the session and the pull request",
-    "other": "session {{.Name}} : la pull request #{{.Number}} a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name {{.Name}}",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name {{.Name}}",
     "id": "terminal.notice.session.pr_closed"
   },
   {
@@ -367,7 +367,7 @@
   },
   {
     "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
-    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relance : vérifie sa conversation à la main si la connexion échoue.",
+    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relancez : vérifiez sa conversation à la main si la connexion échoue.",
     "id": "terminal.notice.selftools.link_unrecorded"
   },
   {
@@ -382,7 +382,7 @@
   },
   {
     "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
-    "other": "herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours.",
+    "other": "herrscher : le démon est revenu après la relancez que vous avez demandée. Reprenez la tâche en cours.",
     "id": "terminal.notice.selftools.restart_resumed"
   },
   {
@@ -447,7 +447,7 @@
   },
   {
     "description": "Notice d'une session dont le dossier a disparu : elle est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
-    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la.",
+    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Fermez-la avec force:true pour la supprimer, ou rétablissez le dossier puis reprenez-la.",
     "id": "terminal.notice.session.workdir_gone"
   }
 ]

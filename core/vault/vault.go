@@ -135,7 +135,7 @@ func Open(ctx context.Context, dir string) (*Vault, error) {
 	return opened, err
 }
 
-// Read runs read on the vault in dir while holding a shared lock: readers run together and wait only for a write, and nothing is created or swept. It returns the errors Open does.
+// Read runs read on the vault in dir while holding a shared lock: readers run together and wait only for a write. It creates the vault directory when it is missing, and it may promote a key that a write staged; it never sweeps leftover files, which only the next writer does. It returns the errors Open does.
 func Read(ctx context.Context, dir string, read func(*Vault) error) error {
 	return readWith(ctx, dir, osRing(), read)
 }

@@ -830,8 +830,10 @@ func TestAKeyringReaderQueuedBehindAnotherGivesUpWhenItsContextEnds(t *testing.T
 	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
 	t.Cleanup(ring.unblock)
 	gate := &ringGate{backend: ring, wait: time.Minute}
+	first := make(chan error, 1)
 	go func() {
-		_, _ = gate.get(context.Background(), "vault-test")
+		_, err := gate.get(context.Background(), "vault-test")
+		first <- err
 	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for ring.gets.Load() == 0 {

@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -88,11 +89,21 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	case err != nil:
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
+	if input.JSON {
+		return jsonResult(sessionProjectView{Session: name, Project: project, Repo: repo})
+	}
 	return contracts.DataResult(h.text(clitext.SessionProjectSet, clitext.Params{clitext.ParamName: name, clitext.ParamProject: project})), nil
 }
 
-func (h *Handler) projectListRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (h *Handler) projectListRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	projects := h.st.SnapshotProjects()
+	if input.JSON {
+		infos := make([]contracts.ProjectInfo, 0, len(projects))
+		for idx := range projects {
+			infos = append(infos, projectInfo(projects[idx]))
+		}
+		return jsonResult(infos)
+	}
 	if len(projects) == 0 {
 		return contracts.DataResult(h.text(clitext.ProjectListEmpty, clitext.Params{})), nil
 	}
@@ -108,7 +119,7 @@ func (h *Handler) projectShowRun(_ context.Context, input contracts.Input) (cont
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(projectRow(h, project)), nil
+	return h.projectReply(input, project, projectRow(h, project))
 }
 
 func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -122,10 +133,11 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	if _, exists := h.st.FindProject(name); exists {
 		return contracts.Result{}, &ProjectExistsError{Name: name}
 	}
-	if err := h.persisted(func() error { return h.st.AddProject(state.Project{Name: name, Repos: []string{}}) }); err != nil {
+	created := state.Project{Name: name, Repos: []string{}}
+	if err := h.persisted(func() error { return h.st.AddProject(created) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
-	return contracts.DataResult(h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name})), nil
+	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
 
 func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -146,7 +158,8 @@ func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (c
 	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
-	return contracts.DataResult(h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo})), nil
+	added := state.Project{Name: project.Name, Repos: append(slices.Clone(project.Repos), repo)}
+	return h.projectReply(input, added, h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
 }
 
 func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -161,7 +174,8 @@ func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input)
 	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
-	return contracts.DataResult(h.text(clitext.ProjectRepoRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo})), nil
+	removed := state.Project{Name: project.Name, Repos: slices.DeleteFunc(slices.Clone(project.Repos), func(listed string) bool { return listed == repo })}
+	return h.projectReply(input, removed, h.text(clitext.ProjectRepoRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
 }
 
 func (h *Handler) projectArg(input contracts.Input) (state.Project, error) {
@@ -193,6 +207,31 @@ func (h *Handler) checkRepoDirectory(repo string) error {
 
 func projectRow(h *Handler, project state.Project) string {
 	return h.text(clitext.ProjectRow, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepos: strings.Join(project.Repos, ", ")})
+}
+
+type sessionProjectView struct {
+	Session string `json:"session"`
+	Project string `json:"project"`
+	Repo    string `json:"repo"`
+}
+
+func (h *Handler) projectReply(input contracts.Input, project state.Project, text string) (contracts.Result, error) {
+	if input.JSON {
+		return jsonResult(projectInfo(project))
+	}
+	return contracts.DataResult(text), nil
+}
+
+func projectInfo(project state.Project) contracts.ProjectInfo {
+	return contracts.ProjectInfo{Name: project.Name, Repos: project.Repos}
+}
+
+func jsonResult(value any) (contracts.Result, error) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(body)), nil
 }
 
 func (h *Handler) registerProject(project string) {

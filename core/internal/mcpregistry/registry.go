@@ -34,6 +34,9 @@ func vaultNames(records []state.MCPServer) []string {
 		for _, key := range record.EnvKeys {
 			names = append(names, agent.VaultNameOfEnv(record.Name, key))
 		}
+		if record.OAuth != nil {
+			names = append(names, OAuthSlot(record.Name))
+		}
 	}
 	return names
 }
@@ -61,7 +64,7 @@ func Renew(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.M
 }
 
 func resolveRecord(ctx context.Context, record state.MCPServer, keeper *Keeper, renew bool) (agent.MCPServer, error) {
-	values, err := vault.Values(ctx, keeper.Dir, vaultNames([]state.MCPServer{record}))
+	values, err := keeper.read(ctx, keeper.Dir, vaultNames([]state.MCPServer{record}))
 	if err != nil {
 		return agent.MCPServer{}, fmt.Errorf("read the environment of MCP server %q: %w", record.Name, err)
 	}
@@ -69,10 +72,10 @@ func resolveRecord(ctx context.Context, record state.MCPServer, keeper *Keeper, 
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
-	return resolve(ctx, record, keeper, env, renew)
+	return resolve(ctx, record, keeper, env, heldOf(values, record), renew)
 }
 
-func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, env map[string]string, renew bool) (agent.MCPServer, error) {
+func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, env map[string]string, kept heldTokens, renew bool) (agent.MCPServer, error) {
 	server := agent.MCPServer{
 		Name:     record.Name,
 		Type:     record.Transport,
@@ -97,7 +100,7 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, env ma
 	}
 	bounded, cancel := context.WithTimeout(ctx, launchBudget)
 	defer cancel()
-	renewed, err := authorized(bounded, record, keeper, server, renew)
+	renewed, err := authorized(bounded, record, keeper, server, kept, renew)
 	if err != nil && ctx.Err() == nil && bounded.Err() != nil && !NeedsSignIn(err) {
 		err = fmt.Errorf("%w: no answer within %s: %w", oauthflow.ErrProviderUnavailable, launchBudget, err)
 	}
@@ -110,9 +113,9 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, env ma
 	return renewed, err
 }
 
-func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer, renew bool) (agent.MCPServer, error) {
-	renewed := renew || !storedFresh(ctx, keeper, record)
-	token, err := accessToken(ctx, keeper, record, renew)
+func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, server agent.MCPServer, kept heldTokens, renew bool) (agent.MCPServer, error) {
+	renewed := renew || !kept.fresh()
+	token, err := currentToken(ctx, keeper, record, renew, kept)
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
@@ -134,9 +137,29 @@ func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, ser
 	return again, nil
 }
 
-func storedFresh(ctx context.Context, keeper *Keeper, record state.MCPServer) bool {
-	tokens, err := oauthflow.VaultStore{Dir: keeper.Dir}.Load(ctx, OAuthSlot(record.Name))
-	return err == nil && tokens.Fresh(time.Now())
+func currentToken(ctx context.Context, keeper *Keeper, record state.MCPServer, force bool, kept heldTokens) (string, error) {
+	if !force && kept.fresh() && !kept.tokens.NeedsSignIn {
+		return kept.tokens.AccessToken, nil
+	}
+	return accessToken(ctx, keeper, record, force)
+}
+
+type heldTokens struct {
+	tokens oauthflow.Tokens
+	ok     bool
+}
+
+func (h heldTokens) fresh() bool {
+	return h.ok && h.tokens.Fresh(time.Now())
+}
+
+func heldOf(values map[string]string, record state.MCPServer) heldTokens {
+	raw, ok := values[OAuthSlot(record.Name)]
+	if !ok {
+		return heldTokens{}
+	}
+	tokens, err := oauthflow.ParseTokens(raw)
+	return heldTokens{tokens: tokens, ok: err == nil}
 }
 
 func bearer(server agent.MCPServer, token string) agent.MCPServer {
@@ -162,7 +185,7 @@ type Scope struct {
 // Servers returns the usable servers of the registry sorted by name; an OAuth server that cannot sign in is marked and left out.
 func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) ([]agent.MCPServer, error) {
 	records := store.SnapshotMCPServers()
-	values, err := vault.Values(ctx, keeper.Dir, vaultNames(records))
+	values, err := keeper.read(ctx, keeper.Dir, vaultNames(records))
 	if err != nil {
 		return nil, fmt.Errorf("read the environment of the MCP servers: %w", err)
 	}
@@ -222,7 +245,7 @@ func usableServer(ctx context.Context, store *state.State, keeper *Keeper, recor
 	if err != nil {
 		return serverOutcome{err: err}
 	}
-	server, err := resolve(ctx, record, keeper, env, false)
+	server, err := resolve(ctx, record, keeper, env, heldOf(values, record), false)
 	switch {
 	case NeedsSignIn(err):
 		return serverOutcome{err: MarkSignInNeeded(store, record.Name)}

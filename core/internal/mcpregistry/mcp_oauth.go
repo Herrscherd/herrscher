@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -25,10 +26,14 @@ const CauseOAuthExpired = "oauth_expired"
 // CauseOAuthUnavailable is the cause of an OAuth MCP server whose provider could not answer the token request.
 const CauseOAuthUnavailable = "oauth_unavailable"
 
+type valueReader func(ctx context.Context, dir string, names []string) (map[string]string, error)
+
 // Keeper is the vault of the daemon's MCP servers with the refresher that renews their OAuth tokens, shared by everything that reads them.
 type Keeper struct {
 	Dir         string
 	client      *http.Client
+	store       oauthflow.Store
+	read        valueReader
 	refresher   *oauthflow.Refresher
 	mu          sync.Mutex
 	unavailable map[string]time.Time
@@ -41,7 +46,8 @@ func NewKeeper(dir string) *Keeper {
 
 // NewKeeperWithClient returns the keeper of the vault in dir, whose calls to the providers go through client.
 func NewKeeperWithClient(dir string, client *http.Client) *Keeper {
-	return &Keeper{Dir: dir, client: client, refresher: oauthflow.NewRefresher(oauthflow.VaultStore{Dir: dir}, client)}
+	store := oauthflow.VaultStore{Dir: dir}
+	return &Keeper{Dir: dir, client: client, store: store, read: vault.Values, refresher: oauthflow.NewRefresher(store, client)}
 }
 
 // Client returns the client of the calls the daemon makes to the providers of its OAuth MCP servers.
@@ -123,7 +129,7 @@ func (k *Keeper) LacksTokens(ctx context.Context, record state.MCPServer) bool {
 	if k == nil || record.OAuth == nil || record.Status == state.MCPDisabled || record.Cause == CauseOAuthUnavailable || k.isHeldUnavailable(record.Name) {
 		return false
 	}
-	_, err := oauthflow.VaultStore{Dir: k.Dir}.Load(ctx, OAuthSlot(record.Name))
+	_, err := k.store.Load(ctx, OAuthSlot(record.Name))
 	return errors.Is(err, oauthflow.ErrNoTokens)
 }
 

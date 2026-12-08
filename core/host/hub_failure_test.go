@@ -13,25 +13,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func TestSessionFailureNoticeIsWrittenInTheSessionLanguage(t *testing.T) {
+func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	var published []contracts.Event
 	h.eventPublisher = func(_ string, event contracts.Event) {
 		published = append(published, event)
 	}
-	cause := errors.New("boom")
-	sess := state.Session{Name: "revue", Language: "fr"}
-	h.reportSessionFailure(sess, supervisor.StagePrepare, cause)
-
-	params := map[string]any{nameParam: "revue", detailParam: cause.Error()}
-	owner := newHostMessages()
-	inFrench := localizeHostError(owner, clitext.NewMessages(), i18n.French, wrapHost(owner, cause, sessionFailureKey(supervisor.StagePrepare), params)).Error()
-	inEnglish := localizeHostError(owner, clitext.NewMessages(), i18n.English, wrapHost(owner, cause, sessionFailureKey(supervisor.StagePrepare), params)).Error()
-	if inFrench == inEnglish {
-		t.Fatal("the two languages render the same notice, the test proves nothing")
+	h.reportSessionFailure(state.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
+	if len(published) != 1 || published[0].Notice == nil {
+		t.Fatalf("published = %+v, want one notice", published)
 	}
-	if len(published) != 1 || published[0].Text != inFrench {
-		t.Fatalf("notice = %+v, want the French text %q", published, inFrench)
+	notice := *published[0].Notice
+	if notice.Code != contracts.CodeSessionPrepareFailed {
+		t.Fatalf("code = %v, want the prepare failure", notice.Code.Key())
+	}
+	text := renderNoticeIn(t, i18n.English, notice)
+	if !strings.Contains(text, "revue") || !strings.Contains(text, "boom") {
+		t.Fatalf("rendered %q, want the session name and the cause", text)
 	}
 }
 

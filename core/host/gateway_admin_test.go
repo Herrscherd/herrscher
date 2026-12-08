@@ -61,13 +61,13 @@ func TestAGatewayWithoutChannelAdminStillReceivesItsSessionBanner(t *testing.T) 
 func TestAnAccountNoticeReachesTheGatewayTheSessionAdopted(t *testing.T) {
 	home := newNoticeGateway()
 	telegram := newNoticeGateway()
-	fallback := newAccountFallback(nil, []Deps{
+	notices := gatewayNotices{gateways: []Deps{
 		{Gateway: kindedNoticeGateway{home, "chat"}, Admin: labeledAdmin{"chat"}},
 		{Gateway: kindedNoticeGateway{telegram, "telegram"}},
-	})
+	}}
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	fallback.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"telegram"}, "42", i18n.English, notice)
+	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"telegram"}, "42", i18n.English, notice)
 
 	record := awaitNotice(t, telegram)
 	if record.conv != (contracts.Conversation{Gateway: "telegram", ID: "42"}) {
@@ -80,10 +80,10 @@ func TestAnAccountNoticeReachesTheGatewayTheSessionAdopted(t *testing.T) {
 
 func TestAnAccountNoticeForAGatewayThatIsNotRunningIsDropped(t *testing.T) {
 	home := newNoticeGateway()
-	fallback := newAccountFallback(nil, []Deps{{Gateway: kindedNoticeGateway{home, "chat"}, Admin: labeledAdmin{"chat"}}})
+	notices := gatewayNotices{gateways: []Deps{{Gateway: kindedNoticeGateway{home, "chat"}, Admin: labeledAdmin{"chat"}}}}
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	fallback.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"telegram"}, "43", i18n.English, notice)
+	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"telegram"}, "43", i18n.English, notice)
 
 	if len(home.delivered) != 0 {
 		t.Fatal("the home gateway got the notice of a conversation it does not own")

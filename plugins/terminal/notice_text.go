@@ -22,7 +22,8 @@ func loadNoticeCatalog() (*i18n.Catalog, error) {
 	return i18n.NewCatalog(slog.Default(), locales)
 }
 
-func renderNotice(lang i18n.Language, notice contracts.Notice) (string, error) {
+// RenderNotice renders notice in lang from the terminal catalogue, the one the TUI and the attach window show notices with.
+func RenderNotice(lang i18n.Language, notice contracts.Notice) (string, error) {
 	if _, err := contracts.NewRenderer().Render(lang, notice); err != nil {
 		return "", err
 	}

@@ -304,5 +304,150 @@
     "description": "Le fournisseur a refusé de renouveler l'accès d'une instance, qui doit être reconnectée",
     "other": "herrscher : le fournisseur a refusé de renouveler l'accès du {{.Family}} {{.Instance}}, il faut donc le reconnecter. Lance herrscher {{.Family}} remove {{.Instance}}, puis herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}} dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
     "id": "terminal.notice.connector.reconnect"
+  },
+  {
+    "description": "The pull request of a session was merged, Name and Number give the session and the pull request",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name {{.Name}}",
+    "id": "terminal.notice.session.pr_merged"
+  },
+  {
+    "description": "The pull request of a session was closed without merging, Name and Number give the session and the pull request",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name {{.Name}}",
+    "id": "terminal.notice.session.pr_closed"
+  },
+  {
+    "description": "A session did not start because its remote host could not be prepared, Name is the session and Detail the cause",
+    "other": "la session {{.Name}} n'a pas démarré : son hôte distant n'a pas pu être préparé. {{.Detail}}",
+    "id": "terminal.notice.session.prepare_failed"
+  },
+  {
+    "description": "A session did not start because its bridge could not be launched, Name is the session and Detail the cause",
+    "other": "la session {{.Name}} n'a pas démarré : son pont n'a pas pu être lancé. {{.Detail}}",
+    "id": "terminal.notice.session.launch_failed"
+  },
+  {
+    "description": "The operator refused a self tool call the session asked for, Subject is the call and Detail the reason",
+    "other": "herrscher : la session a demandé {{.Subject}}, refusé : {{.Detail}}",
+    "id": "terminal.notice.selftools.refused"
+  },
+  {
+    "description": "The session ran a self tool call the operator allowed",
+    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur",
+    "id": "terminal.notice.selftools.ran_asked"
+  },
+  {
+    "description": "The session ran a self tool call as its steward",
+    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward",
+    "id": "terminal.notice.selftools.ran_steward"
+  },
+  {
+    "description": "The session ran a self tool call directly",
+    "other": "herrscher : la session a lancé {{.Subject}}",
+    "id": "terminal.notice.selftools.ran_direct"
+  },
+  {
+    "description": "A self tool call the operator allowed failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur, et l'appel a échoué : {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_asked"
+  },
+  {
+    "description": "A self tool call run as the steward failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward, et l'appel a échoué : {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_steward"
+  },
+  {
+    "description": "A self tool call run directly failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué : {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_direct"
+  },
+  {
+    "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
+    "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}",
+    "id": "terminal.notice.selftools.env_requested"
+  },
+  {
+    "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
+    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relance : vérifie sa conversation à la main si la connexion échoue.",
+    "id": "terminal.notice.selftools.link_unrecorded"
+  },
+  {
+    "description": "The ledger of posts for the operator of a connector family is unreadable, so its sign in is refused, Family names the family",
+    "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifie ses conversations, puis supprime seulement l'entrée sans jeton.",
+    "id": "terminal.notice.selftools.ledger_unreadable"
+  },
+  {
+    "description": "The session asks the operator to connect an instance of a connector family, Command connects it from a terminal on the daemon's machine",
+    "other": "herrscher : la session te demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que toi seul tapes, alors lance ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```",
+    "id": "terminal.notice.selftools.connector_add_requested"
+  },
+  {
+    "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
+    "other": "herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours.",
+    "id": "terminal.notice.selftools.restart_resumed"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports the new session's greeting with its isolated worktree",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}",
+    "id": "terminal.notice.session.banner.worktree"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session with its isolated worktree and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}\n• Modèle : {{.Model}}",
+    "id": "terminal.notice.session.banner.worktree_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}",
+    "id": "terminal.notice.session.banner.shared"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}",
+    "id": "terminal.notice.session.banner.shared_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}",
+    "id": "terminal.notice.session.banner.not_git"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}",
+    "id": "terminal.notice.session.banner.not_git_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and which it leaves out",
+    "other": "Profil du rôle {{.Role}} : chargés {{.Kept}}, écartés {{.Dropped}}.",
+    "id": "terminal.notice.session.mcp_profile"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads no MCP server and which it leaves out",
+    "other": "Profil du rôle {{.Role}} : chargés aucun, écartés {{.Dropped}}.",
+    "id": "terminal.notice.session.mcp_profile.kept_none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and that it leaves none out",
+    "other": "Profil du rôle {{.Role}} : chargés {{.Kept}}, écartés aucun.",
+    "id": "terminal.notice.session.mcp_profile.dropped_none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads and leaves out no MCP server",
+    "other": "Profil du rôle {{.Role}} : chargés aucun, écartés aucun.",
+    "id": "terminal.notice.session.mcp_profile.none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base was not applied to a session that has its own worktree",
+    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session",
+    "id": "terminal.notice.session.base_ignored"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base is ignored because the session is shared",
+    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle",
+    "id": "terminal.notice.session.base_ignored_shared"
+  },
+  {
+    "description": "Notice d'une session dont le dossier a disparu : elle est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
+    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la.",
+    "id": "terminal.notice.session.workdir_gone"
   }
 ]

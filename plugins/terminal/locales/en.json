@@ -304,5 +304,150 @@
     "description": "The provider refused to renew the access of an instance, which must be signed in again",
     "other": "herrscher: the provider refused to renew the access of the {{.Family}} {{.Instance}}, so it must be signed in again. Run herrscher {{.Family}} remove {{.Instance}}, then herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}} in a terminal on the daemon's machine. The other instances are not affected.",
     "id": "terminal.notice.connector.reconnect"
+  },
+  {
+    "description": "The pull request of a session was merged, Name and Number give the session and the pull request",
+    "other": "session {{.Name}}: pull request #{{.Number}} was merged. To close the session and remove its worktree and branch, run: herrscher session end --name {{.Name}}",
+    "id": "terminal.notice.session.pr_merged"
+  },
+  {
+    "description": "The pull request of a session was closed without merging, Name and Number give the session and the pull request",
+    "other": "session {{.Name}}: pull request #{{.Number}} was closed without merge. To close the session and remove its worktree and branch, run: herrscher session end --name {{.Name}}",
+    "id": "terminal.notice.session.pr_closed"
+  },
+  {
+    "description": "A session did not start because its remote host could not be prepared, Name is the session and Detail the cause",
+    "other": "session {{.Name}} did not start: its remote host could not be prepared. {{.Detail}}",
+    "id": "terminal.notice.session.prepare_failed"
+  },
+  {
+    "description": "A session did not start because its bridge could not be launched, Name is the session and Detail the cause",
+    "other": "session {{.Name}} did not start: its bridge could not be launched. {{.Detail}}",
+    "id": "terminal.notice.session.launch_failed"
+  },
+  {
+    "description": "The operator refused a self tool call the session asked for, Subject is the call and Detail the reason",
+    "other": "herrscher: the session asked for {{.Subject}}, refused: {{.Detail}}",
+    "id": "terminal.notice.selftools.refused"
+  },
+  {
+    "description": "The session ran a self tool call the operator allowed",
+    "other": "herrscher: the session ran {{.Subject}}, allowed by the operator",
+    "id": "terminal.notice.selftools.ran_asked"
+  },
+  {
+    "description": "The session ran a self tool call as its steward",
+    "other": "herrscher: the session ran {{.Subject}} as steward",
+    "id": "terminal.notice.selftools.ran_steward"
+  },
+  {
+    "description": "The session ran a self tool call directly",
+    "other": "herrscher: the session ran {{.Subject}}",
+    "id": "terminal.notice.selftools.ran_direct"
+  },
+  {
+    "description": "A self tool call the operator allowed failed, Subject is the call and Detail the cause",
+    "other": "herrscher: the session ran {{.Subject}}, allowed by the operator, and it failed: {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_asked"
+  },
+  {
+    "description": "A self tool call run as the steward failed, Subject is the call and Detail the cause",
+    "other": "herrscher: the session ran {{.Subject}} as steward, and it failed: {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_steward"
+  },
+  {
+    "description": "A self tool call run directly failed, Subject is the call and Detail the cause",
+    "other": "herrscher: the session ran {{.Subject}}, and it failed: {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_direct"
+  },
+  {
+    "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
+    "other": "herrscher: the session asks you to set {{.Key}} in the daemon's settings file. Run `herrscher env set --key {{.Key}} --value …` in a terminal, then `herrscher service restart`. {{.Reason}}",
+    "id": "terminal.notice.selftools.env_requested"
+  },
+  {
+    "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
+    "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails.",
+    "id": "terminal.notice.selftools.link_unrecorded"
+  },
+  {
+    "description": "The ledger of posts for the operator of a connector family is unreadable, so its sign in is refused, Family names the family",
+    "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token.",
+    "id": "terminal.notice.selftools.ledger_unreadable"
+  },
+  {
+    "description": "The session asks the operator to connect an instance of a connector family, Command connects it from a terminal on the daemon's machine",
+    "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```",
+    "id": "terminal.notice.selftools.connector_add_requested"
+  },
+  {
+    "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
+    "other": "herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on.",
+    "id": "terminal.notice.selftools.restart_resumed"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports the new session's greeting with its isolated worktree",
+    "other": "🚀 Session **{{.Name}}** ready.\n• Project: **{{.Project}}**{{.Repo}}\n• Mode: isolated worktree\n• Worktree: {{.Path}}\n• Branch: {{.Branch}}\n• Command: {{.Command}}",
+    "id": "terminal.notice.session.banner.worktree"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session with its isolated worktree and the model it runs",
+    "other": "🚀 Session **{{.Name}}** ready.\n• Project: **{{.Project}}**{{.Repo}}\n• Mode: isolated worktree\n• Worktree: {{.Path}}\n• Branch: {{.Branch}}\n• Command: {{.Command}}\n• Model: {{.Model}}",
+    "id": "terminal.notice.session.banner.worktree_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout",
+    "other": "🚀 Session **{{.Name}}** ready.\n• Project: **{{.Project}}**{{.Repo}}\n• Mode: shared (main checkout)\n• Branch: none (runs on current branch)\n• Command: {{.Command}}",
+    "id": "terminal.notice.session.banner.shared"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout and the model it runs",
+    "other": "🚀 Session **{{.Name}}** ready.\n• Project: **{{.Project}}**{{.Repo}}\n• Mode: shared (main checkout)\n• Branch: none (runs on current branch)\n• Command: {{.Command}}\n• Model: {{.Model}}",
+    "id": "terminal.notice.session.banner.shared_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository",
+    "other": "🚀 Session **{{.Name}}** ready.\n• Project: **{{.Project}}**{{.Repo}}\n• Mode: shared (not a git repo)\n• Command: {{.Command}}",
+    "id": "terminal.notice.session.banner.not_git"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository and the model it runs",
+    "other": "🚀 Session **{{.Name}}** ready.\n• Project: **{{.Project}}**{{.Repo}}\n• Mode: shared (not a git repo)\n• Command: {{.Command}}\n• Model: {{.Model}}",
+    "id": "terminal.notice.session.banner.not_git_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and which it leaves out",
+    "other": "Profile of role {{.Role}}: loaded {{.Kept}}, left out {{.Dropped}}.",
+    "id": "terminal.notice.session.mcp_profile"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads no MCP server and which it leaves out",
+    "other": "Profile of role {{.Role}}: loaded none, left out {{.Dropped}}.",
+    "id": "terminal.notice.session.mcp_profile.kept_none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and that it leaves none out",
+    "other": "Profile of role {{.Role}}: loaded {{.Kept}}, left out none.",
+    "id": "terminal.notice.session.mcp_profile.dropped_none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads and leaves out no MCP server",
+    "other": "Profile of role {{.Role}}: loaded none, left out none.",
+    "id": "terminal.notice.session.mcp_profile.none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base was not applied to a session that has its own worktree",
+    "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session",
+    "id": "terminal.notice.session.base_ignored"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base is ignored because the session is shared",
+    "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it",
+    "id": "terminal.notice.session.base_ignored_shared"
+  },
+  {
+    "description": "Notice of a session whose folder is gone: it is paused and its bridge is not started, Name names the session and Detail gives the path that is missing",
+    "other": "session {{.Name}} is paused and its bridge did not start ({{.Detail}}). Close it with force:true to remove it, or restore the folder and resume it.",
+    "id": "terminal.notice.session.workdir_gone"
   }
 ]

@@ -106,8 +106,12 @@ func gatewayOfSession(gws []Deps, home state.HomeRef, gateways []string) (Deps, 
 	return Deps{}, false
 }
 
-func (f *accountFallback) Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
-	gateway, ok := gatewayOfSession(f.gateways, home, gateways)
+type gatewayNotices struct {
+	gateways []Deps
+}
+
+func (r gatewayNotices) Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
+	gateway, ok := gatewayOfSession(r.gateways, home, gateways)
 	if !ok {
 		slog.Warn("account notice dropped, no gateway for the home", "code", notice.Code)
 		return

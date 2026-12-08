@@ -77,10 +77,10 @@ func TestNoticeTextInEachLanguage(t *testing.T) {
 		{contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", "boom")}}, "unexpected error: boom", "erreur inattendue : boom"},
 	}
 	for _, c := range cases {
-		if got, err := renderNotice(i18n.English, c.notice); err != nil || got != c.en {
+		if got, err := RenderNotice(i18n.English, c.notice); err != nil || got != c.en {
 			t.Errorf("notice %q in English = %q (%v), want %q", c.notice.Code.Key(), got, err, c.en)
 		}
-		if got, err := renderNotice(i18n.French, c.notice); err != nil || got != c.fr {
+		if got, err := RenderNotice(i18n.French, c.notice); err != nil || got != c.fr {
 			t.Errorf("notice %q in French = %q (%v), want %q", c.notice.Code.Key(), got, err, c.fr)
 		}
 	}
@@ -89,7 +89,7 @@ func TestNoticeTextInEachLanguage(t *testing.T) {
 func TestAnUnknownNoticeCodeIsRefusedInEachLanguage(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.Code(9999), Args: []contracts.Arg{contracts.Text("Name", "x")}}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		if _, err := renderNotice(lang, notice); err == nil {
+		if _, err := RenderNotice(lang, notice); err == nil {
 			t.Errorf("unknown notice in %v rendered without error", lang)
 		}
 	}

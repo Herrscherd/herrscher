@@ -125,10 +125,6 @@ func clippedSubject(subject string) string {
 	return string(runes[:announcedSubjectRunes]) + "…"
 }
 
-func (h *hub) announceSelfCall(session, key, subject, detail string) {
-	h.announce(session, key, map[string]any{"Subject": subject, "Detail": detail})
-}
-
 func (h *hub) operatorChannel() operatorChannel {
 	return operatorChannel{
 		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
@@ -147,12 +143,11 @@ func (h *hub) operatorChannel() operatorChannel {
 	}
 }
 
-func (h *hub) announce(session, key string, params map[string]any) {
+func (h *hub) announce(session string, notice contracts.Notice) {
 	if h.eventPublisher == nil || session == "" {
 		return
 	}
-	text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
-	h.eventPublisher(session, contracts.Event{T: eventwire.EventNotice, Text: text})
+	h.eventPublisher(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
 const (

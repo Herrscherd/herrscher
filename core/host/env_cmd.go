@@ -175,7 +175,7 @@ func refuseSecretFromSession(ctx context.Context, key string) error {
 	return nil
 }
 
-type noticeFunc func(session, key string, params map[string]any)
+type noticeFunc func(session string, notice contracts.Notice)
 
 type operatorChannel struct {
 	reaches  func(session string) bool
@@ -188,12 +188,7 @@ type noticeSlot struct {
 	mu       sync.Mutex
 	notify   noticeFunc
 	operator operatorChannel
-	held     []heldNotice
-}
-
-type heldNotice struct {
-	key    string
-	params map[string]any
+	held     []contracts.Notice
 }
 
 func (s *noticeSlot) bind(notify noticeFunc) {
@@ -208,14 +203,14 @@ func (s *noticeSlot) bindOperator(channel operatorChannel) {
 	s.operator = channel
 }
 
-func (s *noticeSlot) send(session, key string, params map[string]any) bool {
-	return s.deliver(func() noticeFunc { return s.notify }, session, key, params)
+func (s *noticeSlot) send(session string, notice contracts.Notice) bool {
+	return s.deliver(func() noticeFunc { return s.notify }, session, notice)
 }
 
-func (s *noticeSlot) hold(key string, params map[string]any) {
+func (s *noticeSlot) hold(notice contracts.Notice) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.held = append(s.held, heldNotice{key: key, params: params})
+	s.held = append(s.held, notice)
 }
 
 func (s *noticeSlot) deliverHeldTo(sessions []string) {
@@ -229,7 +224,7 @@ func (s *noticeSlot) deliverHeldTo(sessions []string) {
 	s.mu.Unlock()
 	for _, session := range sessions {
 		for _, notice := range pending {
-			s.send(session, notice.key, notice.params)
+			s.send(session, notice)
 		}
 	}
 }
@@ -244,7 +239,7 @@ func (s *noticeSlot) deliverHeld(session string) {
 	s.held = nil
 	s.mu.Unlock()
 	for _, notice := range pending {
-		s.send(session, notice.key, notice.params)
+		s.send(session, notice)
 	}
 }
 
@@ -269,7 +264,7 @@ func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice 
 	}
 	withdraw, posted, err := channel.post(ctx, session, notice, ledger)
 	if errors.Is(err, errLinkUnrecorded) {
-		s.send(session, noticeLinkUnrecorded, nil)
+		s.send(session, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded})
 	}
 	return withdraw, posted
 }
@@ -287,7 +282,7 @@ func (s *noticeSlot) tellOperator(ctx context.Context, session string, notice co
 	}
 }
 
-func (s *noticeSlot) deliver(pick func() noticeFunc, session, key string, params map[string]any) bool {
+func (s *noticeSlot) deliver(pick func() noticeFunc, session string, notice contracts.Notice) bool {
 	if s == nil {
 		return false
 	}
@@ -297,7 +292,7 @@ func (s *noticeSlot) deliver(pick func() noticeFunc, session, key string, params
 	if notify == nil {
 		return false
 	}
-	notify(session, key, params)
+	notify(session, notice)
 	return true
 }
 
@@ -324,7 +319,7 @@ func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices 
 			if session == "" {
 				return contracts.Result{}, errEnvRequestOutside
 			}
-			if !notices.send(session, "selftools.env_requested", map[string]any{keyParam: key, reasonParam: strings.TrimSpace(input.Get(paramReason))}) {
+			if !notices.send(session, contracts.Notice{Code: contracts.CodeSelfToolsEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
 				return contracts.Result{}, errEnvRequestUnheard
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil

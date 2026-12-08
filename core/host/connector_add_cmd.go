@@ -18,22 +18,19 @@ import (
 )
 
 const (
-	paramConnectorKind        = "kind"
-	paramConnectorFolders     = "folders"
-	paramConnectorAgents      = "agents"
-	paramGlobalJSON           = "json"
-	connectorSignInWait       = 10 * time.Minute
-	operatorWithdrawWait      = 30 * time.Second
-	plainSettingPunctuation   = "._/:@+=-"
-	noticeConnectorAddRequest = "selftools.connector_add_requested"
-	noticeLinkUnrecorded      = "selftools.link_unrecorded"
-	noticeLedgerUnreadable    = "selftools.ledger_unreadable"
-	noticeParamFamily         = "Family"
-	noticeParamInstance       = "Instance"
-	noticeParamKind           = "Kind"
-	noticeParamLink           = "Link"
-	noticeParamNote           = "Note"
-	noticeParamCommand        = "Command"
+	paramConnectorKind      = "kind"
+	paramConnectorFolders   = "folders"
+	paramConnectorAgents    = "agents"
+	paramGlobalJSON         = "json"
+	connectorSignInWait     = 10 * time.Minute
+	operatorWithdrawWait    = 30 * time.Second
+	plainSettingPunctuation = "._/:@+=-"
+	noticeParamFamily       = "Family"
+	noticeParamInstance     = "Instance"
+	noticeParamKind         = "Kind"
+	noticeParamLink         = "Link"
+	noticeParamNote         = "Note"
+	noticeParamCommand      = "Command"
 )
 
 var (
@@ -306,8 +303,8 @@ func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller,
 }
 
 func (v *connectorVerbs) askOperatorToAdd(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
-	params := map[string]any{noticeParamFamily: v.family, noticeParamInstance: request.name.String(), noticeParamKind: request.kind.Name, noticeParamCommand: request.operatorCommand(v.family)}
-	if !v.notices.send(caller.Session, noticeConnectorAddRequest, params) {
+	notice := contracts.Notice{Code: contracts.CodeSelfToolsConnectorAddRequested, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, request.name.String()), contracts.Text(noticeParamKind, request.kind.Name), contracts.Text(noticeParamCommand, request.operatorCommand(v.family))}}
+	if !v.notices.send(caller.Session, notice) {
 		return contracts.Result{}, errEnvRequestUnheard
 	}
 	if err := v.service.RecordAdd(ctx, caller, request.name.String(), connectors.OutcomeRequested, nil); err != nil {

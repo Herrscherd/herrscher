@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -73,14 +72,27 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	h.registerProject(place.project)
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
-	banner := h.sessionBanner(h.noticeLanguage(req.lang), place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared) + h.mcpProfileLine(h.noticeLanguage(req.lang), place.mcp) + h.baseIgnoredLine(h.noticeLanguage(req.lang), req.base, place.space.base, req.shared)
+	notices := sessionCreateNotices(place, req)
 	if req.admin != nil {
-		h.warnIfFailed(req.admin.Send(ctx, sess.ChannelID, banner), "send banner for "+req.name)
+		for _, notice := range notices {
+			h.notifyChannel(ctx, req, sess.ChannelID, notice)
+		}
 	} else {
 		h.log.Warn("session banner not sent, no running gateway owns its conversation", "session", req.name, "gateways", req.options.gateways)
 	}
 	h.announceAccount(ctx, req, sess.ChannelID)
-	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
+	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: h.renderNotices(h.noticeLanguage(req.lang), notices), clitext.ParamApprovals: approvalsNote})), nil
+}
+
+func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
+	notices := []contracts.Notice{sessionBannerNotice(place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared)}
+	if notice, ok := mcpProfileNotice(place.mcp); ok {
+		notices = append(notices, notice)
+	}
+	if notice, ok := baseIgnoredNotice(req.base, place.space.base, req.shared); ok {
+		notices = append(notices, notice)
+	}
+	return notices
 }
 
 func (h *Handler) personOfCaller(ctx context.Context) string {
@@ -225,11 +237,15 @@ func (h *Handler) checkCreateBase(base string) error {
 	return nil
 }
 
-func (h *Handler) baseIgnoredLine(lang i18n.Language, requested, applied string, shared bool) string {
+func baseIgnoredNotice(requested, applied string, shared bool) (contracts.Notice, bool) {
 	if requested == "" || requested == applied {
-		return ""
+		return contracts.Notice{}, false
 	}
-	return "\n" + h.textIn(lang, baseIgnoredKey(shared), clitext.Params{clitext.ParamRef: strconv.Quote(requested)})
+	code := contracts.CodeSessionBaseIgnored
+	if shared {
+		code = contracts.CodeSessionBaseIgnoredShared
+	}
+	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Text(refParam, strconv.Quote(requested))}}, true
 }
 
 func baseIgnoredKey(shared bool) clitext.Key {

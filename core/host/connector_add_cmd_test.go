@@ -706,14 +706,12 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 }
 
 func TestTheStartupNoticesReadInEnglishAndFrench(t *testing.T) {
-	messages := newHostMessages()
-	params := map[string]any{noticeParamFamily: "drive"}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		unreadable := messages.text(lang, noticeLedgerUnreadable, params)
+		unreadable := renderNoticeIn(t, lang, ledgerUnreadable())
 		if !strings.Contains(unreadable, "drive") || strings.Contains(unreadable, "operator-posts") || strings.Contains(unreadable, "selftools.") {
 			t.Fatalf("%v ledger notice = %q, want the family and no path or key", lang, unreadable)
 		}
-		if linked := messages.text(lang, noticeLinkUnrecorded, nil); strings.Contains(linked, "selftools.") || linked == "" {
+		if linked := renderNoticeIn(t, lang, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded}); strings.Contains(linked, "selftools.") || linked == "" {
 			t.Fatalf("%v link notice = %q, want its text", lang, linked)
 		}
 	}
@@ -755,7 +753,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	rig.hub.connectors.families["drive"].notices.send("s1", noticeLedgerUnreadable, map[string]any{noticeParamFamily: "drive"})
+	rig.hub.connectors.families["drive"].notices.send("s1", ledgerUnreadable())
 	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
 		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
 	}
@@ -801,7 +799,7 @@ func (g *recordingGateway) Menu(_ context.Context, conv contracts.Conversation, 
 }
 
 func (g *recordingGateway) EmitTo(conv contracts.Conversation, event contracts.Event) {
-	g.record(conv.ID + ": emit " + event.Text)
+	g.record(conv.ID + ": emit " + eventText(event))
 }
 
 func (g *recordingGateway) Notify(_ context.Context, conv contracts.Conversation, _ i18n.Language, _ contracts.Notice) (contracts.MessageID, error) {
@@ -810,7 +808,7 @@ func (g *recordingGateway) Notify(_ context.Context, conv contracts.Conversation
 }
 
 func (g *recordingGateway) Emit(event contracts.Event) {
-	g.record("emit " + event.Text)
+	g.record("emit " + eventText(event))
 }
 
 func (g *recordingGateway) received() []string {
@@ -832,8 +830,8 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 	notices := rig.hub.connectors.families["drive"].notices
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
-		notices.send(name, noticeLedgerUnreadable, map[string]any{noticeParamFamily: "drive"})
-		notices.send(name, noticeLinkUnrecorded, nil)
+		notices.send(name, ledgerUnreadable())
+		notices.send(name, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded})
 	}
 	if got := len(rig.events.all()); got != 2*len(sessions) {
 		t.Fatalf("the event stream carried %d notices, want %d: the notices did not go through hub.announce", got, 2*len(sessions))

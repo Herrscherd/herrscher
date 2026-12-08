@@ -100,8 +100,8 @@ func TestPRAnnouncesAMergedPullRequestOnceAcrossARestart(t *testing.T) {
 		t.Fatalf("announcement = %q %+v, want a notice for alpha", first.sessions[0], first.events[0])
 	}
 	want := endText(t, clitext.SessionPREndedMerged, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber})
-	if first.events[0].Text != want {
-		t.Fatalf("announcement text = %q, want %q", first.events[0].Text, want)
+	if eventText(first.events[0]) != want {
+		t.Fatalf("announcement text = %q, want %q", eventText(first.events[0]), want)
 	}
 
 	reloaded, err := state.LoadState(path)
@@ -131,7 +131,7 @@ func TestPRAnnouncesAClosedPullRequestWithItsOwnText(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := endText(t, clitext.SessionPREndedClosed, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber})
-	if len(rec.events) != 1 || rec.events[0].Text != want {
+	if len(rec.events) != 1 || eventText(rec.events[0]) != want {
 		t.Fatalf("announcements = %+v, want the closed text once", rec.events)
 	}
 }

@@ -131,6 +131,11 @@ func TestAnArchivedThenUnarchivedSessionStaysDownAfterAnUnsavedClose(t *testing.
 	if err := st.SetArchived("kept", true); err != nil {
 		t.Fatal(err)
 	}
+	h.reconcile(t.Context())
+	archived, _ := st.FindSession("kept")
+	if _, marked := h.closes.of(archived); !marked {
+		t.Fatal("the unrecorded close mark was lost while the session is archived")
+	}
 	if err := st.SetArchived("kept", false); err != nil {
 		t.Fatal(err)
 	}

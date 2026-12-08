@@ -23,7 +23,7 @@ func (h *hub) admitWorkdir(sess state.Session) error {
 }
 
 func (h *hub) holdWorkdirGone(name string) {
-	if err := h.st.SetPausedReason(name, state.PausedWorkdirGone); err != nil {
+	if err := h.st.HoldPausedReason(name, state.PausedWorkdirGone); err != nil {
 		slog.Warn("pause of a session whose folder is gone was not saved", "session", name, "err", err)
 	}
 }

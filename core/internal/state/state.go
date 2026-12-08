@@ -151,8 +151,7 @@ type Session struct {
 	PausedReason string `json:"paused_reason,omitempty"`
 }
 
-// PausedWorkdirGone is the PausedReason of a session whose folder is missing, so
-// its bridge was not started.
+// PausedWorkdirGone is the PausedReason of a session whose folder is missing.
 const PausedWorkdirGone = "workdir_missing"
 
 // BoundGateways returns the gateway kinds this session is bound to.

@@ -2,6 +2,7 @@ package host
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -47,5 +48,53 @@ func TestResumeAndRestartRefuseASessionWhoseFolderIsGone(t *testing.T) {
 	}
 	if len(starts) != 0 || h.isLive("gone") {
 		t.Fatalf("a reprise started %v although the folder is gone", starts)
+	}
+}
+
+func TestAFolderGonePauseDoesNotOverwriteABudgetPause(t *testing.T) {
+	st := goneFolderState(t)
+	if err := st.SetPausedReason("gone", "cost"); err != nil {
+		t.Fatal(err)
+	}
+	var starts []string
+	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
+
+	h.reconcile(t.Context())
+
+	sess, _ := st.FindSession("gone")
+	if sess.PausedReason != "cost" {
+		t.Fatalf("PausedReason = %q, want the budget pause kept while the folder is gone", sess.PausedReason)
+	}
+	if err := os.MkdirAll(sess.Worktree, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.reconcile(t.Context())
+	sess, _ = st.FindSession("gone")
+	if sess.PausedReason != "cost" {
+		t.Fatalf("PausedReason = %q after the folder came back, want the budget pause kept", sess.PausedReason)
+	}
+}
+
+func TestAFolderBackLiftsOnlyItsOwnPauseAndStartsTheSession(t *testing.T) {
+	st := goneFolderState(t)
+	var starts []string
+	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
+	h.reconcile(t.Context())
+	sess, _ := st.FindSession("gone")
+	if sess.PausedReason != state.PausedWorkdirGone {
+		t.Fatalf("PausedReason = %q, want workdir_missing while the folder is gone", sess.PausedReason)
+	}
+	if err := os.MkdirAll(sess.Worktree, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	h.reconcile(t.Context())
+
+	sess, _ = st.FindSession("gone")
+	if sess.PausedReason != "" {
+		t.Fatalf("PausedReason = %q after the folder came back, want the folder pause lifted", sess.PausedReason)
+	}
+	if len(starts) != 1 {
+		t.Fatalf("starts = %v, want the session started once its folder is back", starts)
 	}
 }

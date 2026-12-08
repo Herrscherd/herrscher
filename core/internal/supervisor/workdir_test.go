@@ -41,7 +41,9 @@ func TestAFolderlessSessionIsNotTakenForAGoneOne(t *testing.T) {
 }
 
 func TestAGoneFolderRunLeavesNoRunBehindToBlockALaterStart(t *testing.T) {
-	sup := NewSupervisor(context.Background(), "/bin/true", testLayout(t), nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	sup := NewSupervisor(ctx, "/bin/true", testLayout(t), nil)
 	reported := make(chan struct{}, 1)
 	sup.SetFailureSink(func(state.Session, Stage, error) { reported <- struct{}{} })
 	sess := state.Session{Name: "gone", Dir: filepath.Join(t.TempDir(), "missing")}
@@ -49,7 +51,11 @@ func TestAGoneFolderRunLeavesNoRunBehindToBlockALaterStart(t *testing.T) {
 	if err := sup.StartWithin(sess, time.Second); err != nil {
 		t.Fatal(err)
 	}
-	<-reported
+	select {
+	case <-reported:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the folder that is gone was never reported")
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		sup.mu.Lock()

@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var errSessionCloseUnrecorded = errors.New("the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, it pauses the session instead, since its folder is gone: the session list shows it paused")
+var errSessionCloseUnrecorded = errors.New("the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone")
 
 var errSessionCloseInProgress = errors.New("the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it")
 

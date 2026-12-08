@@ -1,9 +1,11 @@
 package usage
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -347,5 +349,21 @@ func TestLedgerAppendRefusesARecordOneByteOverTheLargestLine(t *testing.T) {
 	over := Record{Time: testNow(), Session: "b", Model: strings.Repeat("m", maxLedgerLine-len(base))}
 	if err := ledger.Append(t.Context(), []Record{over}); !errors.Is(err, ErrRecordTooLong) {
 		t.Fatalf("Append error = %v, want ErrRecordTooLong for a line of %d bytes plus its newline", err, maxLedgerLine)
+	}
+}
+
+func TestLedgerWarnsOnTheInjectedLoggerForADayItCannotRead(t *testing.T) {
+	dir := t.TempDir()
+	now := testNow()
+	if err := os.Mkdir(filepath.Join(dir, fileName(now)), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	ledger := Ledger{Dir: dir, Now: clock(now), Log: slog.New(slog.NewTextHandler(&logs, nil))}
+	if _, err := ledger.Records(Range7d); err == nil {
+		t.Fatal("Records over a day that cannot be read returned no error")
+	}
+	if !strings.Contains(logs.String(), "day left out") {
+		t.Fatalf("the warning did not reach the injected logger: %q", logs.String())
 	}
 }

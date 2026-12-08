@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,7 +47,7 @@ type worktreeCandidate struct {
 	session *string
 }
 
-func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanceID string) contracts.Cmd {
+func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) contracts.Cmd {
 	return contracts.New(nsWorktree, "list").Reads().
 		Help(clitext.CmdWorktreeListHelp).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -54,7 +55,7 @@ func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanc
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			entries, err := describeWorktrees(ctx, worktrees, candidates)
+			entries, err := describeWorktrees(ctx, worktrees, candidates, log)
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -128,7 +129,7 @@ type describedWorktree struct {
 	err    error
 }
 
-func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate) ([]worktreeEntry, error) {
+func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candidates []worktreeCandidate, log *slog.Logger) ([]worktreeEntry, error) {
 	bases := newBaseResolver()
 	results := make([]describedWorktree, len(candidates))
 	slots := make(chan struct{}, worktreeListParallelism)
@@ -137,7 +138,7 @@ func describeWorktrees(ctx context.Context, worktrees *worktree.Worktreer, candi
 		group.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			entry, listed, err := describeWorktree(ctx, worktrees, bases, candidate)
+			entry, listed, err := describeWorktree(ctx, worktrees, bases, candidate, log)
 			results[index] = describedWorktree{entry: entry, listed: listed, err: err}
 		})
 	}
@@ -182,13 +183,14 @@ func (r *baseResolver) resolve(ctx context.Context, repo, path string) (string, 
 	return slot.name, slot.err
 }
 
-func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *baseResolver, candidate worktreeCandidate) (worktreeEntry, bool, error) {
+func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases *baseResolver, candidate worktreeCandidate, log *slog.Logger) (worktreeEntry, bool, error) {
 	_, err := os.Stat(candidate.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session, Missing: true}, true, nil
 	}
 	if err != nil {
-		return worktreeEntry{}, false, fmt.Errorf("%w: %w", errWorktreeStat, err)
+		log.Warn("worktree list: a worktree cannot be inspected, listed as broken", "path", candidate.path, "err", err)
+		return brokenEntry(candidate), true, nil
 	}
 	own, err := isOwnToplevel(ctx, candidate.path)
 	if err != nil {

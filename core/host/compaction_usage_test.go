@@ -400,7 +400,7 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 		t.Fatalf("Append: %v", err)
 	}
 	unreadable := filepath.Join(dir, now.AddDate(0, 0, -1).Format(time.DateOnly)+".jsonl")
-	if err := os.WriteFile(unreadable, []byte(strings.Repeat("x", 64<<10+1)+"\n"), 0o600); err != nil {
+	if err := os.Mkdir(unreadable, 0o700); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	history := lastCompactions(ledger)

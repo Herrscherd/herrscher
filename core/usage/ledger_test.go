@@ -149,7 +149,7 @@ func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	}
 }
 
-func TestLedgerRecordsKeepsTheDaysAfterAHardReadFailure(t *testing.T) {
+func TestLedgerRecordsSkipsAnOversizedLineOfADay(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow())}
 	if err := ledger.Append(t.Context(), []Record{
@@ -163,11 +163,11 @@ func TestLedgerRecordsKeepsTheDaysAfterAHardReadFailure(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	got, err := ledger.Records(Range7d)
-	if err == nil || errors.Is(err, ErrLedgerTruncated) {
-		t.Fatalf("Records error = %v, want the hard read failure of the unreadable day", err)
+	if err != nil {
+		t.Fatalf("Records error = %v, want the interrupted line skipped without an error", err)
 	}
 	if len(got) != 2 || got[0].Model != "opus" || got[1].Model != "sonnet" {
-		t.Fatalf("Records = %+v, want the records of the days after the unreadable one", got)
+		t.Fatalf("Records = %+v, want the records of both days around the oversized line", got)
 	}
 }
 
@@ -295,5 +295,57 @@ func TestLedgerPruneRemovesAnOrphanLockPastRetention(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ledger.lockDir(), name+lockExt)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("orphan lock past retention still there: %v", err)
+	}
+}
+
+func TestLedgerAppendRefusesARecordTooLongForALineAndWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	path := filepath.Join(dir, fileName(testNow()))
+	seed := `{"time":"2026-11-08T11:00:00Z","session":"a"}` + "\n"
+	if err := os.WriteFile(path, []byte(seed), fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	huge := Record{Time: testNow(), Session: "b", Model: strings.Repeat("m", maxLedgerLine)}
+	err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "c"}, huge})
+	if !errors.Is(err, ErrRecordTooLong) {
+		t.Fatalf("Append error = %v, want ErrRecordTooLong", err)
+	}
+	got, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(got) != seed {
+		t.Fatalf("day file changed after a refused append:\n%q", got)
+	}
+}
+
+func TestLedgerAppendAcceptsARecordThatFitsALineAndReadsItBack(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	base, err := json.Marshal(Record{Time: testNow(), Session: "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fits := Record{Time: testNow(), Session: "b", Model: strings.Repeat("m", maxLedgerLine-1-len(base))}
+	if err = ledger.Append(t.Context(), []Record{fits}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	got, err := ledger.Records(Range24h)
+	if err != nil || len(got) != 1 || got[0].Model != fits.Model {
+		t.Fatalf("Records = %d records, %v; want the record of the largest size a line holds", len(got), err)
+	}
+}
+
+func TestLedgerAppendRefusesARecordOneByteOverTheLargestLine(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	base, err := json.Marshal(Record{Time: testNow(), Session: "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	over := Record{Time: testNow(), Session: "b", Model: strings.Repeat("m", maxLedgerLine-len(base))}
+	if err := ledger.Append(t.Context(), []Record{over}); !errors.Is(err, ErrRecordTooLong) {
+		t.Fatalf("Append error = %v, want ErrRecordTooLong for a line of %d bytes plus its newline", err, maxLedgerLine)
 	}
 }

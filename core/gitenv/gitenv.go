@@ -14,7 +14,16 @@ import (
 
 const disabledValue = "false"
 
-const commandKeys = `^(filter\..+\.(clean|smudge|process|required)|diff\..+\.(textconv|command)|merge\..+\.driver|gpg(\..+)?\.program|log\.showsignature)$`
+func commandVariables() []string {
+	return []string{
+		"program", "command", "cmd", "driver", "clean", "smudge", "process",
+		"external", "editor", "pager", "fsmonitor", "askpass", "gitproxy", "helper",
+	}
+}
+
+func readOnlyWorktreeSubcommands() []string {
+	return []string{"list", "prune"}
+}
 
 // Environ returns the process environment without the variables that steer git to another repository or configuration, whatever their case.
 func Environ() []string {
@@ -76,7 +85,7 @@ func runsConfiguredCommands(words []string) bool {
 		"fetch", "push", "branch", "init", "clone", "version":
 		return false
 	case "worktree":
-		return subcommand(words[1:]) == "add"
+		return !slices.Contains(readOnlyWorktreeSubcommands(), subcommand(words[1:]))
 	}
 	return true
 }
@@ -91,7 +100,7 @@ func subcommand(words []string) string {
 }
 
 func neutralisers(ctx context.Context, dir string, globals []string) ([]setting, error) {
-	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", commandKeys)...)
+	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", ".")...)
 	listing.Dir = dir
 	listing.Env = Environ()
 	out, err := listing.Output()
@@ -134,15 +143,30 @@ func neutralised(entry setting) (setting, bool) {
 	if isCanonicalLFS(entry.key, entry.value) {
 		return setting{}, false
 	}
-	switch entry.key[strings.LastIndex(entry.key, ".")+1:] {
-	case "required":
-		return setting{key: entry.key, value: disabledValue}, true
-	case "textconv":
-		return setting{key: entry.key, value: "cat"}, true
-	case "showsignature":
-		return setting{key: entry.key, value: disabledValue}, true
+	value, ok := neutralisedValue(entry.key)
+	return setting{key: entry.key, value: value}, ok
+}
+
+func neutralisedValue(key string) (string, bool) {
+	lower := strings.ToLower(key)
+	last := lower[strings.LastIndex(lower, ".")+1:]
+	switch {
+	case strings.HasPrefix(lower, "pager."):
+		return disabledValue, true
+	case lower == "log.showsignature", last == "required" && strings.HasPrefix(lower, "filter."), last == "fsmonitor":
+		return disabledValue, true
+	case last == "textconv":
+		return "cat", true
+	case endsWithCommandVariable(last):
+		return "", true
 	}
-	return setting{key: entry.key, value: ""}, true
+	return "", false
+}
+
+func endsWithCommandVariable(last string) bool {
+	return slices.ContainsFunc(commandVariables(), func(variable string) bool {
+		return strings.HasSuffix(last, variable)
+	})
 }
 
 func isCanonicalLFS(key, value string) bool {

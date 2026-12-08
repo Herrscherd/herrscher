@@ -438,5 +438,16 @@ func copyIndex(source, destination string) error {
 	if err := os.WriteFile(destination, content, indexFileMode); err != nil {
 		return fmt.Errorf("copy git index: %w", err)
 	}
+	return keepIndexTimestamp(source, destination)
+}
+
+func keepIndexTimestamp(source, destination string) error {
+	info, err := os.Stat(source)
+	if err != nil {
+		return fmt.Errorf("stat git index: %w", err)
+	}
+	if err := os.Chtimes(destination, info.ModTime(), info.ModTime()); err != nil {
+		return fmt.Errorf("keep git index timestamp: %w", err)
+	}
 	return nil
 }

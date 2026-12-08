@@ -249,7 +249,7 @@ func (l *operatorPostLedger) recordRefusals(tokens []string) error {
 			if slices.Contains(tokens, record.Token) {
 				record.Attempts++
 				if record.Attempts >= maxLeftAttempts {
-					slog.Warn("a post for the operator was dropped from the ledger after its withdrawal was refused at every restart: withdraw it by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
+					slog.Warn("a post for the operator was dropped from the ledger after its withdrawal or its abandoned notice was refused at every restart: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation, "message", record.Message, "attempts", record.Attempts)
 					continue
 				}
 			}

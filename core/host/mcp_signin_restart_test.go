@@ -3,8 +3,12 @@
 package host
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io"
+	"log/slog"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -196,5 +200,47 @@ func TestAWithdrawalRefusedOnceIsRetriedAtTheNextRestart(t *testing.T) {
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want nothing left after the withdrawal", left, err)
+	}
+}
+
+var errPostRefused = errors.New("the platform refused the post")
+
+type abandonRefusingGateway struct {
+	*operatorGateway
+}
+
+func (g abandonRefusingGateway) PostForOperator(context.Context, contracts.Conversation, string) (contracts.MessageID, error) {
+	return "", errPostRefused
+}
+
+func TestAPartlyDoneWaitIsDroppedOnceItsRestartsRunOut(t *testing.T) {
+	dir := t.TempDir()
+	if err := newOperatorPostLedger(dir).save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-partial", Abandon: abandonedWait{ID: "wait-9", Text: abandonedWaitText}},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	operator := &operatorGateway{}
+	gateway := abandonRefusingGateway{operator}
+
+	for range maxLeftAttempts + 1 {
+		if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+			t.Fatalf("withdrawLeft: %v", err)
+		}
+	}
+
+	left, err := newOperatorPostLedger(dir).load()
+	if err != nil || len(left) != 0 {
+		t.Fatalf("ledger = %+v, err %v, want the partly done post dropped after %d refused restarts", left, err, maxLeftAttempts)
+	}
+	if strings.Contains(logs.String(), "was not withdrawn") {
+		t.Fatalf("the log says the withdrawal failed although it succeeded: %s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "dropped from the ledger after its withdrawal or its abandoned notice was refused") {
+		t.Fatalf("the purge warning does not say what was refused: %s", logs.String())
 	}
 }

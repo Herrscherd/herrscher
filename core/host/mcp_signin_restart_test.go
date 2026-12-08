@@ -1,0 +1,89 @@
+//go:build !windows
+
+package host
+
+import (
+	"context"
+	"io"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+const abandonedWaitText = "The last message got no reply, send it again if needed."
+
+type namedGateway struct {
+	plainGateway
+	kind string
+}
+
+func (g *namedGateway) Manifest() contracts.Manifest {
+	return contracts.Manifest{Kind: g.kind}
+}
+
+func timesSaid(lines []string, want string) int {
+	count := 0
+	for _, line := range lines {
+		if line == want {
+			count++
+		}
+	}
+	return count
+}
+
+func TestAKilledDaemonLeavesItsWaitWithdrawnAndAbandoned(t *testing.T) {
+	ledger := newOperatorPostLedger(t.TempDir())
+	if err := ledger.save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-operator", Abandon: abandonedWaitText},
+		{Gateway: "lobby", Conversation: "hall", Message: "m-2", Token: "t-gateway", Abandon: abandonedWaitText},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{}
+	lobby := &namedGateway{kind: "lobby"}
+
+	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: operator}, {Gateway: lobby}}); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
+
+	if len(operator.withdrawn) != 1 || operator.withdrawn[0] != "m-1" {
+		t.Fatalf("withdrawn = %v, want the operator's sign in notice m-1", operator.withdrawn)
+	}
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitText); got != 1 {
+		t.Fatalf("the operator conversation received the abandoned wait %d times, want 1: %v", got, operator.received())
+	}
+	if got := timesSaid(lobby.received(), "lobby: "+abandonedWaitText); got != 1 {
+		t.Fatalf("the gateway that cannot withdraw received the abandoned wait %d times, want 1: %v", got, lobby.received())
+	}
+	records, err := ledger.load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("records left after the restart = %+v, want none", records)
+	}
+}
+
+func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
+	ledger := newOperatorPostLedger(t.TempDir())
+	gateway := &namedGateway{kind: "lobby"}
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+
+	forget := table.tellGatewaysRecorded(context.Background(), "alpha", "wait", abandonedWaitText, ledger)
+	if recorded, err := ledger.load(); err != nil || len(recorded) != 1 {
+		t.Fatalf("recorded = %+v, err %v, want the gateway notice recorded while the wait lasts", recorded, err)
+	}
+	forget()
+
+	if left, err := ledger.load(); err != nil || len(left) != 0 {
+		t.Fatalf("ledger = %+v, err %v, want nothing left once the wait is resolved", left, err)
+	}
+	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
+	if got := timesSaid(gateway.received(), "lobby: "+abandonedWaitText); got != 0 {
+		t.Fatalf("a resolved wait was abandoned at the next start %d times, want 0", got)
+	}
+}

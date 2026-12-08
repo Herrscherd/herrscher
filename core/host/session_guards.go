@@ -137,7 +137,7 @@ func (h *hub) operatorChannel() operatorChannel {
 				return func(context.Context) bool { return true }, false, nil
 			}
 			text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
-			return h.sessions.postToOperator(ctx, session, text, ledger)
+			return h.sessions.postToOperator(ctx, session, text, "", ledger)
 		},
 		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
 		tell: func(ctx context.Context, session, key string, params map[string]any) {

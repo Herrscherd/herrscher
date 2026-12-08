@@ -120,7 +120,7 @@ func TestMCPWeightWithoutServersReportsAnEmptyList(t *testing.T) {
 func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) {
 	store := weightRegistry(t,
 		state.MCPServer{Name: "local", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
-		state.MCPServer{Name: "remote", Transport: transportHTTP, URL: "https://example.invalid/mcp", Status: state.MCPPending},
+		state.MCPServer{Name: "remote", Transport: transportHTTP, URL: "https://example.invalid/mcp", Status: state.MCPConnected},
 	)
 	useFor(t, store, "described", "local", "remote")
 	agents := singleAgent{name: "described", home: t.TempDir()}

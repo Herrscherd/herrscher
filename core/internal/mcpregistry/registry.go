@@ -76,10 +76,7 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew 
 		return server, nil
 	}
 	if record.OAuth == nil {
-		if record.URL == "" {
-			return server, nil
-		}
-		return server, oauthflow.ErrNeedsSignIn
+		return server, nil
 	}
 	if urlErr := mcpauth.CheckServerURL(record.URL); urlErr != nil {
 		return agent.MCPServer{}, urlErr
@@ -170,11 +167,16 @@ func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scop
 	return servers, nil
 }
 
+func unconnectedRemote(record state.MCPServer) bool {
+	return record.OAuth == nil && record.URL != "" && record.Status != state.MCPConnected && record.Status != state.MCPDisabled
+}
+
 func usableServer(ctx context.Context, store *state.State, keeper *Keeper, record state.MCPServer) (agent.MCPServer, bool, error) {
+	if unconnectedRemote(record) {
+		return agent.MCPServer{}, false, nil
+	}
 	server, err := Resolve(ctx, record, keeper)
 	switch {
-	case record.OAuth == nil && NeedsSignIn(err):
-		return server, true, nil
 	case NeedsSignIn(err):
 		return agent.MCPServer{}, false, MarkSignInNeeded(store, record.Name)
 	case ProviderUnavailable(err):

@@ -113,12 +113,9 @@ func ProviderUnavailable(err error) bool {
 	return errors.Is(err, oauthflow.ErrProviderUnavailable)
 }
 
-// AwaitsSignIn reports whether a turn must wait for the sign in of the server of record: an OAuth server marked to sign in again, or a remote server without OAuth that is not connected.
+// AwaitsSignIn reports whether a turn must wait for the sign in of the server of record: an OAuth server marked to sign in again, the only sign in that mcp connect can repair.
 func AwaitsSignIn(record state.MCPServer) bool {
-	if record.Status == state.MCPDisabled {
-		return false
-	}
-	return record.Cause == CauseOAuthExpired || (record.OAuth == nil && record.URL != "" && record.Status != state.MCPConnected)
+	return record.OAuth != nil && record.Cause == CauseOAuthExpired && record.Status != state.MCPDisabled
 }
 
 // MarkSignInNeeded records on the server of store that its sign in must be done again.

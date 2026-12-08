@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -32,7 +31,7 @@ type recordedSignInNotice struct {
 	announced chan string
 }
 
-func (n *recordedSignInNotice) post(_ context.Context, _, text string) func(context.Context) bool {
+func (n *recordedSignInNotice) post(_ context.Context, _, text, _ string) func(context.Context) bool {
 	n.posted = append(n.posted, text)
 	select {
 	case n.announced <- text:
@@ -44,8 +43,9 @@ func (n *recordedSignInNotice) post(_ context.Context, _, text string) func(cont
 	}
 }
 
-func (n *recordedSignInNotice) tell(_ context.Context, _, text string) {
+func (n *recordedSignInNotice) tell(_ context.Context, _, text, _ string) func() {
 	n.told = append(n.told, text)
+	return func() {}
 }
 
 type signInFixture struct {
@@ -59,7 +59,7 @@ type signInFixture struct {
 func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) signInFixture {
 	t.Helper()
 	store := state.NewState(t.TempDir() + "/state.json")
-	if err := store.AddMCPServers([]state.MCPServer{{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: state.MCPPending, Owner: owner, Cause: mcpregistry.CauseOAuthExpired}}); err != nil {
+	if err := store.AddMCPServers([]state.MCPServer{{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: state.MCPPending, Owner: owner, Cause: mcpregistry.CauseOAuthExpired, OAuth: &state.MCPOAuth{ClientID: "client"}}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	if err := store.SetMCPDefaultUse(signInTestServer, true); err != nil {
@@ -178,7 +178,7 @@ func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
 func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 	const second = "calendrier"
-	if err := fixture.driver.signInStore.AddMCPServers([]state.MCPServer{{Name: second, Transport: "http", URL: "https://cal.example/mcp", Status: state.MCPPending, Owner: signInTestPerson, Cause: mcpregistry.CauseOAuthExpired}}); err != nil {
+	if err := fixture.driver.signInStore.AddMCPServers([]state.MCPServer{{Name: second, Transport: "http", URL: "https://cal.example/mcp", Status: state.MCPPending, Owner: signInTestPerson, Cause: mcpregistry.CauseOAuthExpired, OAuth: &state.MCPOAuth{ClientID: "client"}}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	if err := fixture.driver.signInStore.SetMCPDefaultUse(second, true); err != nil {
@@ -300,44 +300,57 @@ func TestSignInIgnoresAnotherPersonsServer(t *testing.T) {
 	}
 }
 
-func TestSignInHoldsANeverConnectedServerOfTheLocalPerson(t *testing.T) {
-	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
-	if _, err := fixture.store.UpdateMCPServer(signInTestServer, func(server *state.MCPServer) { server.Cause = "" }); err != nil {
+func setSignInServer(t *testing.T, fixture signInFixture, change func(*state.MCPServer)) {
+	t.Helper()
+	if _, err := fixture.store.UpdateMCPServer(signInTestServer, change); err != nil {
 		t.Fatalf("UpdateMCPServer: %v", err)
-	}
-
-	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signInExpired {
-		t.Fatalf("outcome = %v, want the never connected server to hold the turn", outcome)
-	}
-	if len(fixture.notice.posted) != 1 {
-		t.Fatalf("posted %d notices, want 1", len(fixture.notice.posted))
 	}
 }
 
-func TestConnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
-	if _, err := fixture.store.UpdateMCPServer(signInTestServer, func(server *state.MCPServer) {
-		server.Cause, server.Status = "", state.MCPConnected
-	}); err != nil {
-		t.Fatalf("UpdateMCPServer: %v", err)
-	}
-
+func requireReadyWithoutNotice(t *testing.T, fixture signInFixture, why string) {
+	t.Helper()
 	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signInReady {
-		t.Fatalf("outcome = %v, want a connected remote server not to hold the turn", outcome)
+		t.Fatalf("outcome = %v, want the turn to run: %s", outcome, why)
 	}
 	if len(fixture.notice.posted) != 0 {
-		t.Fatalf("posted %d notices for a connected server, want none", len(fixture.notice.posted))
+		t.Fatalf("posted %d notices, want none: %s", len(fixture.notice.posted), why)
 	}
 }
 
-func TestNeverConnectedRemoteServerNeedsSignIn(t *testing.T) {
-	useVaultState(t)
-	record := state.MCPServer{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: state.MCPPending}
+func TestAnUnconnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
+	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	setSignInServer(t, fixture, func(server *state.MCPServer) {
+		server.OAuth, server.Cause, server.Status = nil, "", state.MCPPending
+	})
 
-	_, err := mcpregistry.Resolve(context.Background(), record, mcpregistry.NewKeeper(vault.DefaultDir()))
-	if !mcpregistry.NeedsSignIn(err) {
-		t.Fatalf("Resolve of a never connected remote server = %v, want a sign in needed", err)
-	}
+	requireReadyWithoutNotice(t, fixture, "a remote server without OAuth is left to mcp connect")
+}
+
+func TestAConnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
+	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	setSignInServer(t, fixture, func(server *state.MCPServer) {
+		server.OAuth, server.Cause, server.Status = nil, "", state.MCPConnected
+	})
+
+	requireReadyWithoutNotice(t, fixture, "a connected remote server is served")
+}
+
+func TestAnUnreachableRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
+	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	setSignInServer(t, fixture, func(server *state.MCPServer) {
+		server.OAuth, server.Cause, server.Status = nil, "unreachable", state.MCPFailed
+	})
+
+	requireReadyWithoutNotice(t, fixture, "an unreachable server without OAuth is reported through its failed state")
+}
+
+func TestAnUnavailableOAuthProviderDoesNotHoldTurns(t *testing.T) {
+	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	setSignInServer(t, fixture, func(server *state.MCPServer) {
+		server.Cause, server.Status = mcpregistry.CauseOAuthUnavailable, state.MCPFailed
+	})
+
+	requireReadyWithoutNotice(t, fixture, "a provider that does not answer is reported through its failed state")
 }
 
 func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {

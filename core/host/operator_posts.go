@@ -29,6 +29,7 @@ type operatorPostRecord struct {
 	Conversation string `json:"conversation"`
 	Message      string `json:"message"`
 	Token        string `json:"token"`
+	Abandon      string `json:"abandon,omitempty"`
 }
 
 func newRecordToken() string {
@@ -36,7 +37,7 @@ func newRecordToken() string {
 }
 
 func recordOf(post operatorPost) operatorPostRecord {
-	return operatorPostRecord{Gateway: post.conv.Gateway, Conversation: post.conv.ID, Message: string(post.id), Token: post.token}
+	return operatorPostRecord{Gateway: post.conv.Gateway, Conversation: post.conv.ID, Message: string(post.id), Token: post.token, Abandon: post.abandon}
 }
 
 type operatorPostLedger struct {
@@ -190,7 +191,7 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 			settled = append(settled, record.Token)
 			continue
 		}
-		if withdrawLeftPost(ctx, gateways, record) {
+		if leftSettled(ctx, gateways, record) {
 			settled = append(settled, record.Token)
 		}
 	}
@@ -198,6 +199,35 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		slog.Warn("the posts for the operator left by the previous run were not cleared from the ledger", "path", l.path, "err", err)
 	}
 	return nil
+}
+
+func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {
+	withdrawn := withdrawLeftPost(ctx, gateways, record)
+	if record.Abandon == "" {
+		return withdrawn
+	}
+	return abandonLeftPost(ctx, gateways, record)
+}
+
+func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {
+	for _, gateway := range gateways {
+		if gateway.Gateway == nil || gateway.Gateway.Manifest().Kind != record.Gateway {
+			continue
+		}
+		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
+		var err error
+		if poster, private := contracts.OperatorPosterOf(gateway.Gateway); private {
+			_, err = poster.PostForOperator(ctx, conv, record.Abandon)
+		} else {
+			_, err = gateway.Gateway.Post(ctx, conv, record.Abandon)
+		}
+		if err == nil {
+			return true
+		}
+		slog.Warn("the abandoned wait was not posted after the restart", "gateway", record.Gateway, "conversation", record.Conversation, "err", err)
+		return false
+	}
+	return false
 }
 
 func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) bool {

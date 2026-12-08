@@ -94,8 +94,8 @@ func pendingSignIns(store *state.State, session string) []string {
 }
 
 type signInNotice interface {
-	post(ctx context.Context, session, text string) func(context.Context) bool
-	tell(ctx context.Context, session, text string)
+	post(ctx context.Context, session, text, abandon string) func(context.Context) bool
+	tell(ctx context.Context, session, text, abandon string) func()
 }
 
 type operatorSignInNotice struct {
@@ -103,8 +103,8 @@ type operatorSignInNotice struct {
 	ledger *operatorPostLedger
 }
 
-func (n operatorSignInNotice) post(ctx context.Context, session, text string) func(context.Context) bool {
-	withdraw, _, err := n.table.postToOperator(ctx, session, text, n.ledger)
+func (n operatorSignInNotice) post(ctx context.Context, session, text, abandon string) func(context.Context) bool {
+	withdraw, _, err := n.table.postToOperator(ctx, session, text, abandon, n.ledger)
 	if err != nil {
 		slog.Warn("the sign in notice for the operator was not posted", "err", err)
 		return func(context.Context) bool { return true }
@@ -112,8 +112,8 @@ func (n operatorSignInNotice) post(ctx context.Context, session, text string) fu
 	return withdraw
 }
 
-func (n operatorSignInNotice) tell(ctx context.Context, session, text string) {
-	n.table.tellGateways(ctx, session, text)
+func (n operatorSignInNotice) tell(ctx context.Context, session, text, abandon string) func() {
+	return n.table.tellGatewaysRecorded(ctx, session, text, abandon, n.ledger)
 }
 
 func (d *sessionDriver) suspend() <-chan struct{} {
@@ -184,16 +184,24 @@ func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
 	}
 	notice := signInExpiredNotice(remaining)
 	d.fanOutNotice(ctx, notice)
-	d.notice.tell(ctx, d.name, d.renderNotice(notice))
+	d.notice.tell(ctx, d.name, d.renderNotice(notice), "")
 	return signInExpired
 }
 
 func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice) func(context.Context) bool {
 	d.fanOutNotice(ctx, notice)
 	text := d.renderNotice(notice)
-	withdraw := d.notice.post(ctx, d.name, text)
-	d.notice.tell(ctx, d.name, text)
-	return withdraw
+	abandon := d.renderNotice(abandonedSignInNotice())
+	withdraw := d.notice.post(ctx, d.name, text, abandon)
+	forget := d.notice.tell(ctx, d.name, text, abandon)
+	return func(withdrawCtx context.Context) bool {
+		forget()
+		return withdraw(withdrawCtx)
+	}
+}
+
+func abandonedSignInNotice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeTurnInterrupted}
 }
 
 func signInRequiredNotice(name string) contracts.Notice {

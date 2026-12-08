@@ -162,3 +162,15 @@ func TestSightingsOfVanishedSessionsAreDropped(t *testing.T) {
 		t.Fatalf("sightings kept %d sessions, want the two seen within the window", n)
 	}
 }
+
+func TestSightingExactlyAtTheWindowEdgeSurvivesAPurge(t *testing.T) {
+	clock := &prWatchTestClock{now: time.Unix(0, 0)}
+	sightings := newPRSightings(clock)
+	pull := prNumbered(t)
+	sightings.remember("edge", pull, clock.Now())
+	clock.Advance(sessionPRObservationAge)
+	sightings.remember("other", pull, clock.Now())
+	if _, ok := sightings.byName["edge"]; !ok {
+		t.Fatal("a sighting exactly 30 s old was purged, want it kept at the window edge")
+	}
+}

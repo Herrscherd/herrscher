@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"log/slog"
 	"path/filepath"
 	"testing"
 
@@ -22,7 +21,7 @@ func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
 	var warned int
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return &agent.HandEditedError{Path: ".mcp.json"}
-	}, slog.New(slog.DiscardHandler), drift, func(string, string) { warned++ })
+	}, discardLogger(), drift, func(string, string) { warned++ })
 	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
 	if missing := drift.missing(); len(missing) != 0 {
 		t.Fatalf("missing herrscher entries of a session removed during its launch = %q, want none", missing)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"path/filepath"
 	"time"
 
@@ -29,8 +30,12 @@ func (t tally) spend() spend {
 	return spend{tokens: t.tokens, usd: t.usd}
 }
 
+func newLedger(dir string) usage.Ledger {
+	return usage.Ledger{Dir: dir, Now: time.Now, Log: slog.New(slog.DiscardHandler)}
+}
+
 func readTally(stateDir string) (tally, error) {
-	ledger := usage.Ledger{Dir: filepath.Join(stateDir, usageSubdir), Now: time.Now}
+	ledger := newLedger(filepath.Join(stateDir, usageSubdir))
 	records, err := ledger.Records(usage.Range24h)
 	var total tally
 	for i := range records {

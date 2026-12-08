@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,7 +41,7 @@ func TestCloseGatewaysClosesEveryCloserWithALiveDeadline(t *testing.T) {
 	failing := &closingGateway{err: errors.New("stuck")}
 	plain := struct{ contracts.Gateway }{}
 
-	closeGateways(parent, []contracts.Gateway{first, plain, failing}, slog.New(slog.DiscardHandler))
+	closeGateways(parent, []contracts.Gateway{first, plain, failing}, discardLogger())
 
 	for name, gateway := range map[string]*closingGateway{"first": first, "failing": failing} {
 		if !gateway.closed {

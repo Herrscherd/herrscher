@@ -31,7 +31,7 @@ func FitToolOutputs(record Record, outputs []contextwindow.ToolOutput) ([]contex
 	used := base
 	listed := false
 	for _, index := range order {
-		size, err := marshaledLen(outputs[index])
+		size, err := toolOutputLen(outputs[index])
 		if err != nil {
 			return nil, err
 		}
@@ -62,11 +62,15 @@ func toolOutputsFrame(record Record, base int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	empty, err := marshaledLen(contextwindow.ToolOutput{})
+	empty, err := toolOutputLen(contextwindow.ToolOutput{})
 	if err != nil {
 		return 0, err
 	}
 	return withProbe - base - empty - 1, nil
+}
+
+func toolOutputLen(output contextwindow.ToolOutput) (int, error) {
+	return marshaledLen(output)
 }
 
 func marshaledLen(value any) (int, error) {

@@ -1,10 +1,12 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"testing"
@@ -107,9 +109,9 @@ func TestWithToolOutputsReturnsTheEncodingErrorAndKeepsTheRecordWithoutOutputs(t
 }
 
 func TestRecordUsageWarnsAndSendsTheSpendWhenTheToolOutputsCannotBeEncoded(t *testing.T) {
-	logs := captureDefaultLog(t)
+	var logs bytes.Buffer
 	var sent []usage.Record
-	driver := &sessionDriver{name: "s", sink: sessionSink{Usage: func(_ context.Context, records []usage.Record) {
+	driver := &sessionDriver{name: "s", noticeLog: slog.New(slog.NewTextHandler(&logs, nil)), sink: sessionSink{Usage: func(_ context.Context, records []usage.Record) {
 		sent = append(sent, records...)
 	}}}
 	at := time.Date(2026, time.December, 8, 10, 0, 0, 0, time.UTC)

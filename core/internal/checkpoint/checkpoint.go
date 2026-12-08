@@ -8,6 +8,7 @@ package checkpoint
 import (
 	"bytes"
 	"cmp"
+	"container/list"
 	"context"
 	"errors"
 	"fmt"
@@ -55,11 +56,11 @@ var (
 
 // Store serializes the git operations of each worktree, so two checkpoints under one key never share a number.
 type Store struct {
-	mu          sync.Mutex
-	dirs        map[string]*sync.Mutex
-	changesMu   sync.Mutex
-	changes     map[changesKey]changeEntry
-	changesTick uint64
+	mu           sync.Mutex
+	dirs         map[string]*sync.Mutex
+	changesMu    sync.Mutex
+	changes      map[changesKey]*list.Element
+	changesOrder list.List
 }
 
 type changesKey struct {
@@ -69,8 +70,8 @@ type changesKey struct {
 }
 
 type changeEntry struct {
+	key     changesKey
 	changes []Change
-	used    uint64
 }
 
 // Meta describes the user message a checkpoint is taken before.
@@ -172,13 +173,15 @@ func (s *Store) Changes(ctx context.Context, dir, before, after string) ([]Chang
 func (s *Store) cachedChanges(key changesKey) ([]Change, bool) {
 	s.changesMu.Lock()
 	defer s.changesMu.Unlock()
-	entry, ok := s.changes[key]
+	element, ok := s.changes[key]
 	if !ok {
 		return nil, false
 	}
-	s.changesTick++
-	entry.used = s.changesTick
-	s.changes[key] = entry
+	s.changesOrder.MoveToFront(element)
+	entry, ok := element.Value.(changeEntry)
+	if !ok {
+		return nil, false
+	}
 	return slices.Clone(entry.changes), true
 }
 
@@ -186,25 +189,29 @@ func (s *Store) rememberChanges(key changesKey, changes []Change) {
 	s.changesMu.Lock()
 	defer s.changesMu.Unlock()
 	if s.changes == nil {
-		s.changes = make(map[changesKey]changeEntry)
+		s.changes = make(map[changesKey]*list.Element)
 	}
-	if _, known := s.changes[key]; !known && len(s.changes) >= changesCacheLimit {
+	if element, known := s.changes[key]; known {
+		element.Value = changeEntry{key: key, changes: changes}
+		s.changesOrder.MoveToFront(element)
+		return
+	}
+	if len(s.changes) >= changesCacheLimit {
 		s.evictLeastRecentChanges()
 	}
-	s.changesTick++
-	s.changes[key] = changeEntry{changes: changes, used: s.changesTick}
+	s.changes[key] = s.changesOrder.PushFront(changeEntry{key: key, changes: changes})
 }
 
 func (s *Store) evictLeastRecentChanges() {
-	var oldest changesKey
-	var oldestUse uint64
-	first := true
-	for key, entry := range s.changes {
-		if first || entry.used < oldestUse {
-			oldest, oldestUse, first = key, entry.used, false
-		}
+	oldest := s.changesOrder.Back()
+	if oldest == nil {
+		return
 	}
-	delete(s.changes, oldest)
+	entry, ok := oldest.Value.(changeEntry)
+	if ok {
+		delete(s.changes, entry.key)
+	}
+	s.changesOrder.Remove(oldest)
 }
 
 // Restore rewinds the worktree dir to checkpoint index under key. It first

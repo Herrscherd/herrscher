@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 )
@@ -364,5 +365,55 @@ func TestChangesCacheKeepsPairsTouchedBeforeAFullInsertion(t *testing.T) {
 	}
 	if _, ok := store.cachedChanges(keyOf(2)); ok {
 		t.Fatal("the least recently used pair was kept")
+	}
+}
+
+func TestChangesCacheIsSafeForConcurrentUse(t *testing.T) {
+	store := &Store{}
+	keyOf := func(index int) changesKey {
+		return changesKey{dir: "d", from: strconv.Itoa(index), to: "t"}
+	}
+	const workers, rounds = 8, 2000
+	var wg sync.WaitGroup
+	for worker := range workers {
+		wg.Go(func() {
+			for round := range rounds {
+				key := keyOf(worker*rounds + round)
+				store.rememberChanges(key, []Change{{Path: "f", Added: 1}})
+				store.cachedChanges(key)
+			}
+		})
+	}
+	wg.Wait()
+	if n := len(store.changes); n > changesCacheLimit || n != store.changesOrder.Len() {
+		t.Fatalf("cache holds %d intervals over a list of %d, want at most %d and one list entry each", n, store.changesOrder.Len(), changesCacheLimit)
+	}
+}
+
+func TestCachedChangesCannotBeAlteredThroughACallersResult(t *testing.T) {
+	var store Store
+	dir := initRepo(t)
+	ctx := context.Background()
+	first, err := store.Take(ctx, dir, "alpha", Meta{Turn: "t1", Text: "premier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "tui/frame.go", "package tui\nvar x = 1\n")
+	second, err := store.Take(ctx, dir, "alpha", Meta{Turn: "t2", Text: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Changes(ctx, dir, first.Commit, second.Commit); err != nil {
+		t.Fatal(err)
+	}
+	cached, err := store.Changes(ctx, dir, first.Commit, second.Commit)
+	if err != nil || len(cached) != 1 {
+		t.Fatalf("cached listing = %+v, %v", cached, err)
+	}
+	want := cached[0]
+	cached[0].Path = "altered by the caller"
+	again, err := store.Changes(ctx, dir, first.Commit, second.Commit)
+	if err != nil || len(again) != 1 || again[0] != want {
+		t.Fatalf("listing after a caller altered its result = %+v, %v, want %+v", again, err, want)
 	}
 }

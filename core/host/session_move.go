@@ -94,7 +94,7 @@ func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *s
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},
 		handoff: func(ctx context.Context, name string) bool {
-			return manager.DeliverHandoff(ctx, sessions.Seed, state.TranscriptPath(partDir, name), name)
+			return manager.DeliverHandoff(ctx, store.Log(), sessions.Seed, state.TranscriptPath(partDir, name), name)
 		},
 	}))
 }

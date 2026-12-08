@@ -156,7 +156,7 @@ func assertLinkStaysOffTheSession(t *testing.T, rig driveRig, provider *oauthPro
 	if events := strings.Join(rig.events.all(), "\n"); strings.Contains(events, provider.server.URL) {
 		t.Fatalf("the events of the session hold the link: %q", events)
 	}
-	transcript := state.ReadTranscript(state.TranscriptPath(rig.partDir, "s1"), 0)
+	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(rig.partDir, "s1"), 0)
 	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), provider.server.URL) {
 		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
 	}

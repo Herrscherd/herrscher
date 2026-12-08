@@ -403,6 +403,7 @@ A day file that shrinks, or that keeps its size but gets a new modification time
 decoded again from the start; a rewrite that keeps both the size and the modification
 time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
 A write that was interrupted can leave a last line without its newline: the reader skips that line, and the next write ends it with a newline first, so the record written after it is read.
+A line longer than 64 KiB is skipped the same way, terminated or not, and the other records of its day are read: the reader never holds more than 64 KiB of one line. The writer refuses first: a record whose line, its newline included, would be longer than 64 KiB is not written, and `Append` returns `usage.ErrRecordTooLong` with nothing of its batch written; the caller reports it through the session usage warning. The line of a record that the writer accepted is therefore always read back whole, so the reader's skip only meets lines that did not come from the writer. A line of that length that is not yet terminated is skipped once its newline is written; until then each read scans it again and skips it.
 
 Appends to a day file are serialized by a lock per day, kept in a file named `<day>.jsonl.lock`
 in a directory beside the ledger directory, `<ledger>.locks`, created on the first write. The ledger

@@ -63,6 +63,7 @@ got there first.
 | Requirement | Why |
 |-------------|-----|
 | **Go 1.27** | Builds the single binary and, when a source checkout is present, rebuilds it with the compiled-in plugins. |
+| **Git 2.31 or newer** | Isolated session worktrees and the worktree commands. The repository checks use `git rev-parse --path-format=absolute`, which older git rejects. |
 | **A Discord bot token** | Only if you enable the Discord gateway, which needs `DISCORD_BOT_TOKEN`. The terminal path needs none. |
 
 If you later swap the gateway for another platform, the token requirement follows the plugin, not the host. The host resolves whatever the active gateway declares.

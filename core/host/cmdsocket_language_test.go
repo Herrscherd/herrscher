@@ -72,7 +72,7 @@ func (d registryDispatcher) Dispatch(ctx context.Context, argv []string) (string
 func TestSocketRequestInFrenchGetsTheRealScrollbackVerbInFrench(t *testing.T) {
 	partDir := interruptedTurnTranscript(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(sessionScrollbackVerb(partDir, fixedLanguageSource(i18n.English))); err != nil {
+	if err := reg.Add(sessionScrollbackVerb(discardLogger(), partDir, fixedLanguageSource(i18n.English))); err != nil {
 		t.Fatal(err)
 	}
 	path := testSocketPath(t, "cmd.sock")

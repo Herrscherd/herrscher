@@ -19,7 +19,7 @@ func TestSummarizeFindsOlderContextBeyondTheTailWindow(t *testing.T) {
 	body.WriteString(`{"ts":"2026-01-01T11:00:00Z","role":"user","text":"newest"}` + "\n")
 	writeFile(t, path, body.String())
 
-	sum := Summarize(path)
+	sum := Summarize(quietLog(), path)
 	if sum.LastTs != "2026-01-01T11:00:00Z" || sum.ContextTokens != 900 {
 		t.Fatalf("Summarize = %+v, want last ts of the newest entry and the context of the older turn", sum)
 	}
@@ -43,7 +43,7 @@ func TestSummarizeDoesNotScanPastItsByteBudget(t *testing.T) {
 	body.WriteString(closing)
 	writeFile(t, path, body.String())
 
-	sum := Summarize(path)
+	sum := Summarize(quietLog(), path)
 	if sum.LastTs != "2026-01-01T11:00:00Z" || sum.ContextTokens != 0 {
 		t.Fatalf("Summarize = %+v, want the last ts and no context beyond the %d-byte budget", sum, summaryScanBytes)
 	}
@@ -56,7 +56,7 @@ func TestSummaryCacheReusesTheSummaryUntilTheFileChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	if got := cache.Summary(path).LastTs; got != "2026-01-01T10:00:00Z" {
 		t.Fatalf("first summary = %q", got)
 	}

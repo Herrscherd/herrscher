@@ -199,6 +199,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"session.go_live":                        {"Detail", "Name"},
 		"session.launch_failed":                  {"Detail", "Name"},
 		"session.prepare_failed":                 {"Detail", "Name"},
+		"session.workdir_gone":                   {"Detail", "Name"},
 		"lock.unsafe":                            {"Detail", "Path"},
 		"runtime.unsafe_dir":                     {"Detail", "Path"},
 		"runtime.unsafe_dir.symlink":             {"Path"},

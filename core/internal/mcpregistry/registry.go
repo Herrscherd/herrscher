@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -26,42 +27,52 @@ func ProbeEnvironment() []string {
 	return []string{"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER", "LOGNAME"}
 }
 
-func readEnv(ctx context.Context, dir string, record state.MCPServer) (map[string]string, error) {
-	env := make(map[string]string, len(record.EnvKeys))
-	if len(record.EnvKeys) == 0 {
-		return env, nil
-	}
-	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
+func vaultNames(records []state.MCPServer) []string {
+	var names []string
+	for idx := range records {
+		record := &records[idx]
 		for _, key := range record.EnvKeys {
-			value, err := opened.Value(agent.VaultNameOfEnv(record.Name, key))
-			if errors.Is(err, vault.ErrNotFound) {
-				return &agent.MissingMCPEnvError{Server: record.Name, Key: key}
-			}
-			if err != nil {
-				return fmt.Errorf("read the environment of MCP server %q: %w", record.Name, err)
-			}
-			env[key] = value
+			names = append(names, agent.VaultNameOfEnv(record.Name, key))
 		}
-		return nil
-	})
-	return env, err
+	}
+	return names
+}
+
+func envOf(record state.MCPServer, values map[string]string) (map[string]string, error) {
+	env := make(map[string]string, len(record.EnvKeys))
+	for _, key := range record.EnvKeys {
+		value, ok := values[agent.VaultNameOfEnv(record.Name, key)]
+		if !ok {
+			return nil, &agent.MissingMCPEnvError{Server: record.Name, Key: key}
+		}
+		env[key] = value
+	}
+	return env, nil
 }
 
 // Resolve returns the server of the record with its environment and, for an OAuth server, its token renewed once on a 401.
 func Resolve(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
-	return resolve(ctx, record, keeper, false)
+	return resolveRecord(ctx, record, keeper, false)
 }
 
 // Renew is Resolve with the access token renewed first, for a caller that the server just refused.
 func Renew(ctx context.Context, record state.MCPServer, keeper *Keeper) (agent.MCPServer, error) {
-	return resolve(ctx, record, keeper, true)
+	return resolveRecord(ctx, record, keeper, true)
 }
 
-func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew bool) (agent.MCPServer, error) {
-	env, err := readEnv(ctx, keeper.Dir, record)
+func resolveRecord(ctx context.Context, record state.MCPServer, keeper *Keeper, renew bool) (agent.MCPServer, error) {
+	values, err := vault.Values(ctx, keeper.Dir, vaultNames([]state.MCPServer{record}))
+	if err != nil {
+		return agent.MCPServer{}, fmt.Errorf("read the environment of MCP server %q: %w", record.Name, err)
+	}
+	env, err := envOf(record, values)
 	if err != nil {
 		return agent.MCPServer{}, err
 	}
+	return resolve(ctx, record, keeper, env, renew)
+}
+
+func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, env map[string]string, renew bool) (agent.MCPServer, error) {
 	server := agent.MCPServer{
 		Name:     record.Name,
 		Type:     record.Transport,
@@ -151,18 +162,29 @@ type Scope struct {
 // Servers returns the usable servers of the registry sorted by name; an OAuth server that cannot sign in is marked and left out.
 func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scope) ([]agent.MCPServer, error) {
 	records := store.SnapshotMCPServers()
+	values, err := vault.Values(ctx, keeper.Dir, vaultNames(records))
+	if err != nil {
+		return nil, fmt.Errorf("read the environment of the MCP servers: %w", err)
+	}
 	kept := store.ActiveMCPNames(scope.Agent, scope.Parent, scope.Session)
+	outcomes := make([]serverOutcome, len(records))
+	probeEach(len(records), func(idx int) {
+		outcomes[idx] = usableServer(ctx, store, keeper, records[idx], values)
+	})
 	servers := make([]agent.MCPServer, 0, len(records))
-	for idx := range records {
-		server, usable, err := usableServer(ctx, store, keeper, records[idx])
-		if err != nil {
-			return nil, err
+	var errs []error
+	for idx := range outcomes {
+		outcome := &outcomes[idx]
+		switch {
+		case outcome.err != nil:
+			errs = append(errs, outcome.err)
+		case outcome.usable:
+			outcome.server.Unused = !slices.Contains(kept, outcome.server.Name)
+			servers = append(servers, outcome.server)
 		}
-		if !usable {
-			continue
-		}
-		server.Unused = !slices.Contains(kept, server.Name)
-		servers = append(servers, server)
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
 	}
 	return servers, nil
 }
@@ -171,25 +193,50 @@ func unconnectedRemote(record state.MCPServer) bool {
 	return record.OAuth == nil && record.URL != "" && record.Status != state.MCPConnected && record.Status != state.MCPDisabled
 }
 
-func usableServer(ctx context.Context, store *state.State, keeper *Keeper, record state.MCPServer) (agent.MCPServer, bool, error) {
-	if unconnectedRemote(record) {
-		return agent.MCPServer{}, false, nil
+const probeConcurrency = 4
+
+func probeEach(count int, probe func(idx int)) {
+	slots := make(chan struct{}, probeConcurrency)
+	var probes sync.WaitGroup
+	for idx := range count {
+		probes.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			probe(idx)
+		})
 	}
-	server, err := Resolve(ctx, record, keeper)
+	probes.Wait()
+}
+
+type serverOutcome struct {
+	server agent.MCPServer
+	usable bool
+	err    error
+}
+
+func usableServer(ctx context.Context, store *state.State, keeper *Keeper, record state.MCPServer, values map[string]string) serverOutcome {
+	if unconnectedRemote(record) {
+		return serverOutcome{}
+	}
+	env, err := envOf(record, values)
+	if err != nil {
+		return serverOutcome{err: err}
+	}
+	server, err := resolve(ctx, record, keeper, env, false)
 	switch {
 	case NeedsSignIn(err):
-		return agent.MCPServer{}, false, MarkSignInNeeded(store, record.Name)
+		return serverOutcome{err: MarkSignInNeeded(store, record.Name)}
 	case ProviderUnavailable(err):
-		return agent.MCPServer{}, false, markUnavailable(store, record.Name)
+		return serverOutcome{err: markUnavailable(store, record.Name)}
 	case err != nil:
-		return agent.MCPServer{}, false, err
+		return serverOutcome{err: err}
 	}
 	if record.Cause == CauseOAuthUnavailable {
 		if err := markAvailable(store, record.Name); err != nil {
-			return agent.MCPServer{}, false, err
+			return serverOutcome{err: err}
 		}
 	}
-	return server, true, nil
+	return serverOutcome{server: server, usable: true}
 }
 
 // Source returns the registry of store as the MCP source of a session with the given scope.

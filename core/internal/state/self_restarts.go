@@ -18,6 +18,8 @@ func (s *State) LastSelfRestart(session string) (time.Time, bool) {
 func (s *State) RecordSelfRestart(session string, when, forgetBefore time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previousRestarts := maps.Clone(s.SelfRestarts)
+	previousResumes := slices.Clone(s.RestartResumes)
 	if s.SelfRestarts == nil {
 		s.SelfRestarts = make(map[string]time.Time)
 	}
@@ -26,7 +28,10 @@ func (s *State) RecordSelfRestart(session string, when, forgetBefore time.Time) 
 	if !slices.Contains(s.RestartResumes, session) {
 		s.RestartResumes = append(s.RestartResumes, session)
 	}
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() {
+		s.SelfRestarts = previousRestarts
+		s.RestartResumes = previousResumes
+	})
 }
 
 // ForgetRestartResume drops session from the sessions to resume, when the restart it asked for did not happen.
@@ -37,8 +42,7 @@ func (s *State) ForgetRestartResume(session string) error {
 	if len(kept) == len(s.RestartResumes) {
 		return nil
 	}
-	s.RestartResumes = kept
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.RestartResumes, kept)
 }
 
 // TakeRestartResumes returns the sessions waiting to be told the daemon is back, and forgets them.
@@ -49,6 +53,8 @@ func (s *State) TakeRestartResumes() ([]string, error) {
 	if len(taken) == 0 {
 		return nil, nil
 	}
-	s.RestartResumes = nil
-	return taken, s.saveLocked()
+	if err := setAndSaveLocked[[]string](s, &s.RestartResumes, nil); err != nil {
+		return nil, err
+	}
+	return taken, nil
 }

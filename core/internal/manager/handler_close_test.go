@@ -175,13 +175,13 @@ func TestSessionClosePurgesParticipants(t *testing.T) {
 		t.Fatal(err)
 	}
 	jp := state.ParticipantsPath(h.PartDir(), "demo")
-	if _, err := state.AppendParticipant(jp, "h1"); err != nil {
+	if _, err := state.AppendParticipant(quietLog(), jp, "h1"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
-	if got := state.ReadParticipants(jp); len(got) != 0 {
+	if got := state.ReadParticipants(quietLog(), jp); len(got) != 0 {
 		t.Fatalf("close must purge the participants journal, got %+v", got)
 	}
 }

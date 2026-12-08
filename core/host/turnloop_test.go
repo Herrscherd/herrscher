@@ -433,7 +433,7 @@ func TestDriverJournalsParticipants(t *testing.T) {
 		go d.run(ctx)
 
 		requireSettled(t, func() bool {
-			ids := state.ReadParticipants(journal)
+			ids := state.ReadParticipants(discardLogger(), journal)
 			return len(ids) == 1 && ids[0] == "u1"
 		}, "author journaled for /session who")
 	})

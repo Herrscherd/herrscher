@@ -96,7 +96,7 @@ func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 		Help(clitext.CmdHelpVaultRotate).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
-				if err := opened.Rotate(); err != nil {
+				if err := opened.Rotate(ctx); err != nil {
 					return "", err
 				}
 				return vaultReply(cliMessages, lang(), clitext.HostVaultRotate, nil, opened.Home())

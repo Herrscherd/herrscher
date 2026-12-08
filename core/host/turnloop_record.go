@@ -44,7 +44,7 @@ func (d *sessionDriver) journal(authorID string) {
 	if first {
 		end := d.persists.begin()
 		defer end()
-		_, appendErr := state.AppendParticipant(d.participants, authorID)
+		_, appendErr := state.AppendParticipant(d.noticeLog, d.participants, authorID)
 		logCleanup(appendErr)
 	}
 }

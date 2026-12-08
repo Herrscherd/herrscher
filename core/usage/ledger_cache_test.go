@@ -3,6 +3,7 @@ package usage
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -135,5 +136,36 @@ func TestDayCacheReadsTheRecordAppendedAfterAnUnterminatedLine(t *testing.T) {
 	got, err := ledger.Records(Range24h)
 	if err != nil || len(got) != 1 || got[0].Session != "b" {
 		t.Fatalf("Records after append = %+v, %v; want only b", got, err)
+	}
+}
+
+func TestDecodeLinesSkipsAnOversizedLineAndReadsTheRest(t *testing.T) {
+	first := `{"time":"2026-11-08T11:00:00Z","session":"a"}` + "\n"
+	last := `{"time":"2026-11-08T12:00:00Z","session":"b"}` + "\n"
+	input := first + strings.Repeat("x", maxLedgerLine+1) + "\n" + last
+	got, consumed, err := decodeLines(strings.NewReader(input), "day.jsonl")
+	if err != nil {
+		t.Fatalf("decodeLines: %v", err)
+	}
+	if len(got) != 2 || got[0].Session != "a" || got[1].Session != "b" {
+		t.Fatalf("records = %+v, want a and b around the oversized line", got)
+	}
+	if consumed != int64(len(input)) {
+		t.Fatalf("consumed = %d, want %d: the oversized line is skipped once", consumed, len(input))
+	}
+}
+
+func TestDecodeLinesLeavesAnOversizedUnterminatedTailForTheNextRead(t *testing.T) {
+	first := `{"time":"2026-11-08T11:00:00Z","session":"a"}` + "\n"
+	input := first + strings.Repeat("x", maxLedgerLine+1)
+	got, consumed, err := decodeLines(strings.NewReader(input), "day.jsonl")
+	if err != nil {
+		t.Fatalf("decodeLines: %v", err)
+	}
+	if len(got) != 1 || got[0].Session != "a" {
+		t.Fatalf("records = %+v, want only a", got)
+	}
+	if consumed != int64(len(first)) {
+		t.Fatalf("consumed = %d, want %d: the unterminated tail is read again once its line ends", consumed, len(first))
 	}
 }

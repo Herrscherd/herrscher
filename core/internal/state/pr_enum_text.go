@@ -59,12 +59,12 @@ func encodeEnum[Enum enumText](value Enum, parse func(string) (Enum, error)) ([]
 	return []byte(name), nil
 }
 
-func decodeEnum[Enum enumText](data []byte, parseText func(string) (Enum, error), known func(Enum) bool) Enum {
+func decodeEnum[Enum enumText](data []byte, log *slog.Logger, parseText func(string) (Enum, error), known func(Enum) bool) Enum {
 	var text string
 	if err := json.Unmarshal(data, &text); err == nil {
 		value, parseErr := parseText(text)
 		if parseErr != nil {
-			return unrecognisedEnum[Enum](text)
+			return unrecognisedEnum[Enum](log, text)
 		}
 		return value
 	}
@@ -72,11 +72,18 @@ func decodeEnum[Enum enumText](data []byte, parseText func(string) (Enum, error)
 	if err := json.Unmarshal(data, &number); err == nil && known(Enum(number)) {
 		return Enum(number)
 	}
-	return unrecognisedEnum[Enum](string(data))
+	return unrecognisedEnum[Enum](log, string(data))
 }
 
-func unrecognisedEnum[Enum enumText](value string) Enum {
-	slog.Warn("state: pull request value not recognised, read as unknown", "value", value)
+func decodePersistedEnum[Enum enumText](raw json.RawMessage, current Enum, log *slog.Logger, parseText func(string) (Enum, error), known func(Enum) bool) Enum {
+	if raw == nil {
+		return current
+	}
+	return decodeEnum(raw, log, parseText, known)
+}
+
+func unrecognisedEnum[Enum enumText](log *slog.Logger, value string) Enum {
+	log.Warn("state: pull request value not recognised, read as unknown", "value", value)
 	var unknown Enum
 	return unknown
 }
@@ -87,31 +94,16 @@ func (s persistedPullRequestState) MarshalText() ([]byte, error) {
 	return encodeEnum(contracts.PullRequestState(s), contracts.ParsePullRequestState)
 }
 
-func (s *persistedPullRequestState) UnmarshalJSON(data []byte) error {
-	*s = persistedPullRequestState(decodeEnum(data, contracts.ParsePullRequestState, knownPullRequestState))
-	return nil
-}
-
 type persistedMergeState contracts.MergeState
 
 func (s persistedMergeState) MarshalText() ([]byte, error) {
 	return encodeEnum(contracts.MergeState(s), parseMergeState)
 }
 
-func (s *persistedMergeState) UnmarshalJSON(data []byte) error {
-	*s = persistedMergeState(decodeEnum(data, parseMergeState, knownMergeState))
-	return nil
-}
-
 type persistedChecksState contracts.ChecksState
 
 func (s persistedChecksState) MarshalText() ([]byte, error) {
 	return encodeEnum(contracts.ChecksState(s), contracts.ParseChecksState)
-}
-
-func (s *persistedChecksState) UnmarshalJSON(data []byte) error {
-	*s = persistedChecksState(decodeEnum(data, contracts.ParseChecksState, knownChecksState))
-	return nil
 }
 
 // MarshalJSON stores the pull request enums as text.
@@ -131,27 +123,20 @@ func (s Session) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// UnmarshalJSON reads the pull request enums from text or from the integers older builds wrote,
-// unrecognised values giving the unknown value.
-func (s *Session) UnmarshalJSON(data []byte) error {
+func decodeSession(data []byte, log *slog.Logger, session *Session) error {
 	type plain Session
 	decoded := struct {
 		*plain
 
-		PullRequestState  persistedPullRequestState `json:"pullRequestState,omitempty"`
-		PullRequestMerge  persistedMergeState       `json:"pullRequestMerge,omitempty"`
-		PullRequestChecks persistedChecksState      `json:"pullRequestChecks,omitempty"`
-	}{
-		plain:             (*plain)(s),
-		PullRequestState:  persistedPullRequestState(s.PullRequestState),
-		PullRequestMerge:  persistedMergeState(s.PullRequestMerge),
-		PullRequestChecks: persistedChecksState(s.PullRequestChecks),
-	}
+		PullRequestState  json.RawMessage `json:"pullRequestState,omitempty"`
+		PullRequestMerge  json.RawMessage `json:"pullRequestMerge,omitempty"`
+		PullRequestChecks json.RawMessage `json:"pullRequestChecks,omitempty"`
+	}{plain: (*plain)(session)}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
-	s.PullRequestState = contracts.PullRequestState(decoded.PullRequestState)
-	s.PullRequestMerge = contracts.MergeState(decoded.PullRequestMerge)
-	s.PullRequestChecks = contracts.ChecksState(decoded.PullRequestChecks)
+	session.PullRequestState = decodePersistedEnum(decoded.PullRequestState, session.PullRequestState, log, contracts.ParsePullRequestState, knownPullRequestState)
+	session.PullRequestMerge = decodePersistedEnum(decoded.PullRequestMerge, session.PullRequestMerge, log, parseMergeState, knownMergeState)
+	session.PullRequestChecks = decodePersistedEnum(decoded.PullRequestChecks, session.PullRequestChecks, log, contracts.ParseChecksState, knownChecksState)
 	return nil
 }

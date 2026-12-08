@@ -168,7 +168,7 @@ func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contr
 		b, err := json.Marshal(row)
 		return contracts.DataResult(string(b)), err
 	}
-	ids := state.ReadParticipants(state.ParticipantsPath(h.partDir, name))
+	ids := state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
 	if len(ids) == 0 {
 		return contracts.DataResult(h.text(clitext.SessionWhoEmpty, nil)), nil
 	}
@@ -192,7 +192,7 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 		}
 		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
 	}
-	entries := transcripts.Last(state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
+	entries := transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
 	if input.JSON {
 		if entries == nil {
 			entries = []state.TranscriptEntry{}

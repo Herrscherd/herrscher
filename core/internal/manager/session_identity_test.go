@@ -24,7 +24,7 @@ func TestSessionListJSONCarriesIncarnation(t *testing.T) {
 		t.Fatal("session demo missing")
 	}
 
-	h := &Handler{st: st, folds: transcripts.NewCache()}
+	h := &Handler{st: st, folds: transcripts.NewCache(quietLog())}
 	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)

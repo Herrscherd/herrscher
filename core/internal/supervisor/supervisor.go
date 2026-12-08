@@ -3,6 +3,7 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -180,6 +181,8 @@ const (
 	StageLaunch Stage = iota + 1
 	// StagePrepare is a remote host that could not be readied for the bridge.
 	StagePrepare
+	// StageWorkdir is a session whose folder is gone, so its bridge is not started.
+	StageWorkdir
 )
 
 // SetFailureSink installs the callback told of a session whose bridge could not
@@ -293,6 +296,10 @@ func (s *Supervisor) runLoop(ctx context.Context, sess state.Session) {
 	backoff := obs.RestartBackoff()
 	for {
 		if ctx.Err() != nil {
+			return
+		}
+		if dir, gone := MissingDir(sess); gone {
+			s.reportFailure(sess, StageWorkdir, "the session folder is gone", fmt.Errorf("%w: %s", ErrWorkdirGone, dir))
 			return
 		}
 		start := s.now()

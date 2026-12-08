@@ -9,7 +9,8 @@ import (
 )
 
 func TestSessionResumeRunUnarchivesAndStarts(t *testing.T) {
-	h, _, sup, _, _, st := newTestHandler(t, "category")
+	h, _, sup, wt, _, st := newTestHandler(t, "category")
+	wt.path = t.TempDir()
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}

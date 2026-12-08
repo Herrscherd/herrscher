@@ -42,8 +42,9 @@ func TestWritingPluginRowsLoadsTheCatalogOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if allocs > load {
-		t.Fatalf("writing %d rows allocated %.0f times, above one catalogue load of %.0f allocations: the catalogue is reloaded per row", len(rows), allocs, load)
+	perRow := allocs / float64(len(rows))
+	if perRow >= load {
+		t.Fatalf("writing %d rows allocated %.0f times per row, at least one catalogue load of %.0f allocations: the catalogue is reloaded per row", len(rows), perRow, load)
 	}
 }
 

@@ -71,7 +71,7 @@ func TestSessionListAggregatesUsage(t *testing.T) {
 		{Ts: "2026-07-26T00:01:00Z", Role: "user", Text: "now add a door"},
 		{Ts: "2026-07-26T00:01:08Z", Role: "assistant", Text: "ok", Cost: 0.03, TokensIn: 40, TokensOut: 60, CacheRead: 5, CacheCreate: 1, DurMs: 8000},
 	} {
-		if err := state.AppendTranscript(p, e); err != nil {
+		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -208,10 +208,10 @@ func TestSessionWhoListsParticipants(t *testing.T) {
 		t.Fatal(err)
 	}
 	jp := state.ParticipantsPath(h.PartDir(), "demo")
-	if _, err := state.AppendParticipant(jp, "h1"); err != nil {
+	if _, err := state.AppendParticipant(quietLog(), jp, "h1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := state.AppendParticipant(jp, "h2"); err != nil {
+	if _, err := state.AppendParticipant(quietLog(), jp, "h2"); err != nil {
 		t.Fatal(err)
 	}
 

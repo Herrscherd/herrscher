@@ -112,7 +112,15 @@ func decodeLines(file io.Reader, name string) ([]Record, int64, error) {
 		case errors.Is(err, io.EOF):
 			return out, consumed, nil
 		case errors.Is(err, bufio.ErrBufferFull):
-			return nil, 0, fmt.Errorf("usage ledger %s: %w", name, bufio.ErrTooLong)
+			skipped, terminated, skipErr := skipToNewline(reader)
+			if skipErr != nil {
+				return nil, 0, fmt.Errorf("usage ledger %s: %w", name, skipErr)
+			}
+			if !terminated {
+				return out, consumed, nil
+			}
+			consumed += int64(len(line)) + skipped
+			continue
 		case err != nil:
 			return nil, 0, fmt.Errorf("usage ledger %s: %w", name, err)
 		}
@@ -120,6 +128,23 @@ func decodeLines(file io.Reader, name string) ([]Record, int64, error) {
 		var record Record
 		if json.Unmarshal(bytes.TrimSuffix(line, []byte{'\n'}), &record) == nil {
 			out = append(out, record)
+		}
+	}
+}
+
+func skipToNewline(reader *bufio.Reader) (int64, bool, error) {
+	var skipped int64
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		skipped += int64(len(chunk))
+		switch {
+		case err == nil:
+			return skipped, true, nil
+		case errors.Is(err, bufio.ErrBufferFull):
+		case errors.Is(err, io.EOF):
+			return skipped, false, nil
+		default:
+			return 0, false, err
 		}
 	}
 }

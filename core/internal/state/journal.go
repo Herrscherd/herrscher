@@ -2,6 +2,7 @@ package state
 
 import (
 	"bufio"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,11 +14,11 @@ import (
 //
 // Append uses O_APPEND so concurrent appenders (the bridge child) never race
 // with the daemon's reads; the daemon only reads this file, never writes it.
-func AppendParticipant(path, userID string) (bool, error) {
+func AppendParticipant(log *slog.Logger, path, userID string) (bool, error) {
 	if path == "" || userID == "" {
 		return false, nil
 	}
-	for _, id := range ReadParticipants(path) {
+	for _, id := range ReadParticipants(log, path) {
 		if id == userID {
 			return false, nil
 		}
@@ -30,7 +31,7 @@ func AppendParticipant(path, userID string) (bool, error) {
 		return false, err
 	}
 	if _, err := file.WriteString(userID + "\n"); err != nil {
-		CloseLogged(file)
+		CloseLogged(log, file)
 		return false, err
 	}
 	if err := file.Close(); err != nil {
@@ -42,7 +43,7 @@ func AppendParticipant(path, userID string) (bool, error) {
 // ReadParticipants returns the de-duplicated user ids in the journal at path,
 // in first-seen order. A missing file yields an empty slice (no error: the
 // journal is best-effort observability).
-func ReadParticipants(path string) []string {
+func ReadParticipants(log *slog.Logger, path string) []string {
 	if path == "" {
 		return nil
 	}
@@ -50,7 +51,7 @@ func ReadParticipants(path string) []string {
 	if err != nil {
 		return nil
 	}
-	defer CloseLogged(file)
+	defer CloseLogged(log, file)
 	var out []string
 	seen := make(map[string]bool)
 	scanner := bufio.NewScanner(file)

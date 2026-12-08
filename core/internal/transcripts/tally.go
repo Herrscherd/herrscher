@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -87,6 +88,7 @@ func (u *Usage) add(entry state.TranscriptEntry) {
 
 // Cache is the one reader of session transcripts a daemon shares: it folds each transcript incrementally, reading only the bytes appended since the previous call, and remembers each transcript's Summary until the file changes.
 type Cache struct {
+	log       *slog.Logger
 	mu        sync.Mutex
 	files     map[string]*fileFold
 	summaries map[string]cachedSummary
@@ -101,8 +103,8 @@ type fileFold struct {
 }
 
 // NewCache returns an empty Cache.
-func NewCache() *Cache {
-	return &Cache{files: make(map[string]*fileFold), summaries: make(map[string]cachedSummary)}
+func NewCache(log *slog.Logger) *Cache {
+	return &Cache{log: log, files: make(map[string]*fileFold), summaries: make(map[string]cachedSummary)}
 }
 
 // Tally returns the fold of the transcript at path. Each file has its own lock, so a slow read of one transcript never blocks the others; a missing transcript folds to the zero Tally and is forgotten.
@@ -118,7 +120,7 @@ func (c *Cache) Tally(path string) Tally {
 	}
 	c.mu.Unlock()
 	fold.mu.Lock()
-	tally, gone := fold.advance(path)
+	tally, gone := fold.advance(c.log, path)
 	fold.mu.Unlock()
 	if gone {
 		c.drop(path, fold)
@@ -142,17 +144,17 @@ func (c *Cache) drop(path string, fold *fileFold) {
 	}
 }
 
-func (f *fileFold) advance(path string) (Tally, bool) {
+func (f *fileFold) advance(log *slog.Logger, path string) (Tally, bool) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return f.fail(err)
 	}
-	defer state.CloseLogged(root)
+	defer state.CloseLogged(log, root)
 	file, err := root.Open(filepath.Base(path))
 	if err != nil {
 		return f.fail(err)
 	}
-	defer state.CloseLogged(file)
+	defer state.CloseLogged(log, file)
 	info, err := file.Stat()
 	if err != nil {
 		return f.fail(err)

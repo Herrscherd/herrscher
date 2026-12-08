@@ -150,7 +150,7 @@ func TestAFailedSaveRestoresTheRegistryInMemory(t *testing.T) {
 	}
 }
 
-func TestAFailedEnrollmentSaveRestoresTheDeviceAndItsRole(t *testing.T) {
+func TestAFailedWriteAfterAnApprovedEnrollmentRestoresTheDeviceAndItsRole(t *testing.T) {
 	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -170,6 +170,38 @@ func TestAFailedEnrollmentSaveRestoresTheDeviceAndItsRole(t *testing.T) {
 	}
 	if len(st.DeviceRegistry().Devices) != 0 || len(st.RoleNames()) != 0 {
 		t.Fatal("a failed enrolment must leave neither the device nor its role in memory")
+	}
+}
+
+func TestAFailedWriteAfterARefusedPairingRestoresTheFailureCount(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, roleErr := st.SetRole("local", string(authz.RoleOperator), "local"); roleErr != nil {
+		t.Fatal(roleErr)
+	}
+	if openErr := st.UpdateDevices(time.Now(), func(registry *devices.Registry) error {
+		registry.Pairing = &devices.Window{Name: "phone", Role: authz.RoleOperator}
+		return nil
+	}); openErr != nil {
+		t.Fatal(openErr)
+	}
+	st.write = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
+	refused := errors.New("fingerprint refused")
+	_, _, err = st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
+		registry.Pairing.Failures++
+		return devices.Enrolment{}, refused
+	})
+	if !errors.Is(err, refused) {
+		t.Fatalf("enrol = %v, want the refusal", err)
+	}
+	pairing := st.DeviceRegistry().Pairing
+	if pairing == nil || pairing.Failures != 0 {
+		t.Fatalf("pairing = %+v, a refusal that was not saved must leave the failure count untouched", pairing)
+	}
+	if len(st.RoleNames()) != 1 {
+		t.Fatal("a refusal that was not saved must leave the roles it found untouched")
 	}
 }
 

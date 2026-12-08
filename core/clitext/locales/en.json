@@ -6485,7 +6485,7 @@
   },
   {
     "id": "cli.worktree.branches.outside",
-    "description": "Error: the project, the repository or its git directory resolves outside the workspace (symlink, gitdir file or worktree of another repository)",
+    "description": "Error: the project, the repository or its git directory resolves outside the workspace (symlink, gitdir file, or worktree of the workspace reached from outside)",
     "other": "{{.Name}} resolves outside the workspace"
   },
   {

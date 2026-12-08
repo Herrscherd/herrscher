@@ -3,104 +3,144 @@ package gitenv
 
 import (
 	"context"
-	"maps"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
 )
 
+const commandKeys = `^(filter\..+\.(clean|smudge|process|required)|diff\..+\.(textconv|command)|merge\..+\.driver)$`
+
 // Environ returns the process environment without the variables that steer git to another repository or configuration, whatever their case.
 func Environ() []string {
 	return slices.DeleteFunc(os.Environ(), steersGit)
 }
 
-// Command returns git run with args in the current directory, bound to ctx, under Environ and with the repository settings that run commands switched off.
+// Command returns git run with args in the current directory, bound to ctx, under Environ and with the repository's command-running settings switched off; building it reads that configuration, and a failed read leaves the command unstarted.
 func Command(ctx context.Context, args ...string) *exec.Cmd {
 	return CommandIn(ctx, "", args...)
 }
 
-// CommandIn is Command run in dir, which is where the repository whose settings are read is found.
+// CommandIn is Command run in dir, whose repository configuration is the one read and switched off; building it reads that configuration, and a failed read leaves the command unstarted.
 func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", harden(ctx, dir, args)...)
+	hardened, err := harden(ctx, dir, args)
+	cmd := exec.CommandContext(ctx, "git", hardened...)
 	cmd.Env = Environ()
 	cmd.Dir = dir
+	if err != nil {
+		cmd.Err = err
+	}
 	return cmd
 }
 
-func harden(ctx context.Context, dir string, args []string) []string {
+func harden(ctx context.Context, dir string, args []string) ([]string, error) {
 	verb := verbAt(args)
 	hardened := []string{"-c", "core.fsmonitor=false"}
-	if verb < len(args) && runsFilters(args[verb]) {
-		hardened = append(hardened, localFilterOff(ctx, dir, args[:verb])...)
+	if verb < len(args) && runsConfiguredCommands(args[verb:]) {
+		off, err := neutralisers(ctx, dir, args[:verb])
+		if err != nil {
+			return nil, err
+		}
+		hardened = append(hardened, off...)
 	}
 	hardened = append(hardened, args[:verb]...)
 	if verb == len(args) {
-		return hardened
+		return hardened, nil
 	}
 	hardened = append(hardened, args[verb])
 	if isDiffVerb(args[verb]) {
 		hardened = append(hardened, "--no-ext-diff", "--no-textconv")
 	}
-	return append(hardened, args[verb+1:]...)
+	return append(hardened, args[verb+1:]...), nil
 }
 
-func runsFilters(verb string) bool {
-	switch verb {
-	case "add", "apply", "checkout", "cherry-pick", "commit", "diff", "diff-files", "diff-index",
-		"merge", "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "status",
-		"switch", "update-index", "worktree":
-		return true
+func runsConfiguredCommands(words []string) bool {
+	switch words[0] {
+	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "remote", "ls-remote",
+		"fetch", "push", "branch", "tag", "init", "clone", "version":
+		return false
+	case "worktree":
+		return subcommand(words[1:]) == "add"
 	}
-	return false
+	return true
 }
 
-func localFilterOff(ctx context.Context, dir string, globals []string) []string {
-	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--name-only", "--get-regexp", `^filter\.`)...)
+func subcommand(words []string) string {
+	for _, word := range words {
+		if !strings.HasPrefix(word, "-") {
+			return word
+		}
+	}
+	return ""
+}
+
+func neutralisers(ctx context.Context, dir string, globals []string) ([]string, error) {
+	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", commandKeys)...)
 	listing.Dir = dir
 	listing.Env = Environ()
 	out, err := listing.Output()
 	if err != nil {
-		return nil
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read the repository command settings: %w", err)
 	}
-	return filterOff(localFilterDrivers(out))
+	var off []string
+	for _, entry := range localSettings(out) {
+		if neutral, ok := neutralised(entry.key, entry.value); ok {
+			off = append(off, "-c", neutral)
+		}
+	}
+	return off, nil
 }
 
-func localFilterDrivers(listing []byte) []string {
+type setting struct {
+	key   string
+	value string
+}
+
+func localSettings(listing []byte) []setting {
 	fields := strings.Split(string(listing), "\x00")
-	drivers := make(map[string]bool)
+	var settings []setting
 	for position := 0; position+1 < len(fields); position += 2 {
-		scope, key := fields[position], fields[position+1]
+		scope, entry := fields[position], fields[position+1]
 		if scope != "local" && scope != "worktree" {
 			continue
 		}
-		if driver, ok := filterDriver(key); ok {
-			drivers[driver] = true
-		}
+		key, value, _ := strings.Cut(entry, "\n")
+		settings = append(settings, setting{key: key, value: value})
 	}
-	return slices.Sorted(maps.Keys(drivers))
+	return settings
 }
 
-func filterDriver(key string) (string, bool) {
-	rest, found := strings.CutPrefix(key, "filter.")
-	if !found {
+func neutralised(key, value string) (string, bool) {
+	if isCanonicalLFS(key, value) {
 		return "", false
 	}
-	for _, variable := range []string{"clean", "smudge", "process", "required"} {
-		if driver, ok := strings.CutSuffix(rest, "."+variable); ok && driver != "" {
-			return driver, true
-		}
+	switch key[strings.LastIndex(key, ".")+1:] {
+	case "required":
+		return key + "=false", true
+	case "textconv":
+		return key + "=cat", true
 	}
-	return "", false
+	return key + "=", true
 }
 
-func filterOff(drivers []string) []string {
-	var off []string
-	for _, driver := range drivers {
-		prefix := "filter." + driver + "."
-		off = append(off, "-c", prefix+"clean=", "-c", prefix+"smudge=", "-c", prefix+"process=", "-c", prefix+"required=false")
+func isCanonicalLFS(key, value string) bool {
+	switch key {
+	case "filter.lfs.clean":
+		return value == "git-lfs clean -- %f"
+	case "filter.lfs.smudge":
+		return value == "git-lfs smudge -- %f"
+	case "filter.lfs.process":
+		return value == "git-lfs filter-process"
+	case "filter.lfs.required":
+		return value == "true"
 	}
-	return off
+	return false
 }
 
 func isDiffVerb(verb string) bool {

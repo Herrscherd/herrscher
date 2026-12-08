@@ -8,6 +8,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
+func newTestRepo(t *testing.T) string {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	return gitenvtest.NewRepo(t, "main")
+}
+
 func TestLocalGitDoesNotRunTheFsmonitorOfTheRepoItReads(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)

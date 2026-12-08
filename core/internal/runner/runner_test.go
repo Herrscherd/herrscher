@@ -11,8 +11,9 @@ import (
 )
 
 func TestLocalRunsInPlace(t *testing.T) {
-	cmd := Local{}.Command(context.Background(), "/srv/work/proj", "git", "status")
-	if cmd.Dir != "/srv/work/proj" {
+	repo := newTestRepo(t)
+	cmd := Local{}.Command(context.Background(), repo, "git", "status")
+	if cmd.Dir != repo {
 		t.Fatalf("Dir = %q", cmd.Dir)
 	}
 	if got := strings.Join(cmd.Args, " "); got != "git -c core.fsmonitor=false status" {

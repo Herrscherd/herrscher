@@ -58,6 +58,7 @@ type prGroup struct {
 	forge    contracts.Forge
 	saveMu   sync.Mutex
 	last     contracts.PullRequest
+	lastSeen time.Time
 	hasLast  bool
 	ciMu     sync.Mutex
 	ciBusy   bool
@@ -319,7 +320,7 @@ func (w *prWatcher) catchUp(ctx context.Context, group *prGroup, name string) {
 	if !group.hasLast {
 		return
 	}
-	if err := w.saveMember(ctx, name, group.key.number, group.last); err != nil && ctx.Err() == nil {
+	if err := w.saveMember(ctx, name, group.key.number, group.last, group.lastSeen); err != nil && ctx.Err() == nil {
 		slog.Warn("session pull request catch-up not saved", "session", name, "err", err)
 	}
 }
@@ -336,11 +337,11 @@ func (w *prWatcher) save(group *prGroup) func(context.Context, contracts.PullReq
 func (w *prWatcher) saveMembers(ctx context.Context, group *prGroup, pull contracts.PullRequest) ([]string, error) {
 	group.saveMu.Lock()
 	defer group.saveMu.Unlock()
-	group.last, group.hasLast = pull, true
+	group.last, group.lastSeen, group.hasLast = pull, time.Now(), true
 	names := w.members(group)
 	var first error
 	for _, name := range names {
-		if err := w.saveMember(ctx, name, group.key.number, pull); err != nil && first == nil {
+		if err := w.saveMember(ctx, name, group.key.number, pull, group.lastSeen); err != nil && first == nil {
 			first = err
 		}
 	}
@@ -403,7 +404,7 @@ func (w *prWatcher) members(group *prGroup) []string {
 	return names
 }
 
-func (w *prWatcher) saveMember(ctx context.Context, name string, number int, pull contracts.PullRequest) error {
+func (w *prWatcher) saveMember(ctx context.Context, name string, number int, pull contracts.PullRequest, seen time.Time) error {
 	release, err := w.prs.refreshes.acquire(ctx, name)
 	if err != nil {
 		return err
@@ -414,6 +415,6 @@ func (w *prWatcher) saveMember(ctx context.Context, name string, number int, pul
 		slog.Warn("session pull request state not saved", "session", name, "err", err)
 		return err
 	}
-	w.prs.sightings.remember(name, pull)
+	w.prs.sightings.remember(name, pull, seen)
 	return nil
 }

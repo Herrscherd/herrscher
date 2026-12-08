@@ -11,26 +11,26 @@ const sessionPRObservationAge = 30 * time.Second
 
 type prSightings struct {
 	mu     sync.Mutex
-	maxAge time.Duration
 	byName map[string]prSighting
 }
 
 type prSighting struct {
 	pull contracts.PullRequest
-	at   time.Time
+	seen time.Time
 }
 
-func newPRSightings(maxAge time.Duration) *prSightings {
-	return &prSightings{maxAge: maxAge, byName: make(map[string]prSighting)}
+func newPRSightings() *prSightings {
+	return &prSightings{byName: make(map[string]prSighting)}
 }
 
-func (s *prSightings) remember(name string, pull contracts.PullRequest) {
+func (s *prSightings) remember(name string, pull contracts.PullRequest, seen time.Time) {
 	if s == nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.byName[name] = prSighting{pull: pull, at: time.Now()}
+	s.dropExpiredLocked(time.Now())
+	s.byName[name] = prSighting{pull: pull, seen: seen}
 }
 
 func (s *prSightings) fresh(name string, ref contracts.PullRequestRef) (contracts.PullRequest, bool) {
@@ -39,9 +39,25 @@ func (s *prSightings) fresh(name string, ref contracts.PullRequestRef) (contract
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now()
 	sighting, ok := s.byName[name]
-	if !ok || sighting.pull.Ref != ref || time.Since(sighting.at) >= s.maxAge {
+	if !ok {
+		return contracts.PullRequest{}, false
+	}
+	if now.Sub(sighting.seen) >= sessionPRObservationAge {
+		delete(s.byName, name)
+		return contracts.PullRequest{}, false
+	}
+	if sighting.pull.Ref != ref {
 		return contracts.PullRequest{}, false
 	}
 	return sighting.pull, true
+}
+
+func (s *prSightings) dropExpiredLocked(now time.Time) {
+	for name, sighting := range s.byName {
+		if now.Sub(sighting.seen) >= sessionPRObservationAge {
+			delete(s.byName, name)
+		}
+	}
 }

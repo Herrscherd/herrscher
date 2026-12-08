@@ -163,7 +163,7 @@ func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
 	if driver == nil {
 		return false
 	}
-	driver.tellAllGateways(context.Background(), notice)
+	driver.tellAllGateways(notice)
 	return true
 }
 
@@ -209,9 +209,9 @@ func pendingRecordsOf(targets []operatorTarget) []operatorPostRecord {
 	return pending
 }
 
-func (t *sessionTable) tellGateways(ctx context.Context, session string, notice contracts.Notice) {
+func (t *sessionTable) tellGateways(session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		driver.tellAllGateways(ctx, notice)
+		driver.tellAllGateways(notice)
 	}
 }
 

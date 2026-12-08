@@ -259,7 +259,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
-	deps.handler.SetNoticeRouter(gatewayNotices{gateways: gws})
+	notices := newGatewayNotices(gws)
+	defer notices.Wait()
+	deps.handler.SetNoticeRouter(notices)
 	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}

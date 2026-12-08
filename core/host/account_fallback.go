@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -107,7 +108,16 @@ func gatewayOfSession(gws []Deps, home state.HomeRef, gateways []string) (Deps, 
 }
 
 type gatewayNotices struct {
-	gateways []Deps
+	gateways   []Deps
+	delivering *sync.WaitGroup
+}
+
+func newGatewayNotices(gateways []Deps) gatewayNotices {
+	return gatewayNotices{gateways: gateways, delivering: &sync.WaitGroup{}}
+}
+
+func (r gatewayNotices) Wait() {
+	r.delivering.Wait()
 }
 
 func (r gatewayNotices) Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
@@ -121,9 +131,17 @@ func (r gatewayNotices) Notify(ctx context.Context, home state.HomeRef, gateways
 		slog.Warn("account notice dropped, gateway has no notice sink", "code", notice.Code)
 		return
 	}
+	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channelID}
+	r.delivering.Add(1)
+	go func() {
+		defer r.delivering.Done()
+		r.deliver(ctx, sink, conv, lang, notice)
+	}()
+}
+
+func (r gatewayNotices) deliver(ctx context.Context, sink contracts.NoticeSink, conv contracts.Conversation, lang i18n.Language, notice contracts.Notice) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), noticeTimeout)
 	defer cancel()
-	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channelID}
 	if _, err := sink.Notify(ctx, conv, lang, notice); err != nil && !errors.Is(err, contracts.ErrNoticeFallbackPosted) {
 		slog.Warn("account notice not rendered by the gateway", "code", notice.Code, "err", err)
 	}

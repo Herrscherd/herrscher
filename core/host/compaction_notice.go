@@ -178,18 +178,21 @@ func (d *sessionDriver) notifyBackendNotice(event contracts.Event) {
 	d.tapEvent(d.stamp(event))
 }
 
-func (d *sessionDriver) tellAllGateways(ctx context.Context, notice contracts.Notice) {
+func (d *sessionDriver) tellAllGateways(notice contracts.Notice) {
 	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
 		if gateway.Gateway == nil {
 			return
 		}
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-		sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
-		if !ok {
-			return
-		}
-		d.deliverNotice(ctx, noticeDelivery{sink: sink, conv: conv, lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
+		d.enqueueNotice(index, gateway, notice)
 	})
+}
+
+func (d *sessionDriver) enqueueNotice(index int, gateway contracts.GatewaySet, notice contracts.Notice) bool {
+	sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+	if !ok {
+		return false
+	}
+	return d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
 }
 
 func (d *sessionDriver) tellLanguage() i18n.Language {
@@ -204,13 +207,19 @@ func (d *sessionDriver) queueNotice(index int, gateway contracts.GatewaySet, not
 	if !ok {
 		return false
 	}
-	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-	delivery := noticeDelivery{sink: sink, conv: conv, lang: d.textLanguage(), notice: notice, index: index, gateway: gateway, fallback: fallback}
+	return d.sendNoticeDelivery(noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.textLanguage(), notice: notice, index: index, gateway: gateway, fallback: fallback})
+}
+
+func (d *sessionDriver) noticeConversation(gateway contracts.GatewaySet) contracts.Conversation {
+	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+}
+
+func (d *sessionDriver) sendNoticeDelivery(delivery noticeDelivery) bool {
 	select {
 	case d.notices <- delivery:
 		return true
 	default:
-		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", notice.Code, "gateway", conv.Gateway)
+		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
 		return false
 	}
 }

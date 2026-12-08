@@ -29,7 +29,6 @@ const (
 	noticeParamInstance     = "Instance"
 	noticeParamKind         = "Kind"
 	noticeParamLink         = "Link"
-	noticeParamNote         = "Note"
 	noticeParamCommand      = "Command"
 )
 
@@ -373,8 +372,8 @@ func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, r
 func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) error {
 	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(notice contracts.Notice)) error {
 		run := contracts.SignInRun{
-			Link: func(linkURL, note string) {
-				link(connectorSignInNotice(v.family, instance, linkURL, note))
+			Link: func(linkURL, _ string) {
+				link(connectorSignInNotice(v.family, instance, linkURL))
 			},
 			Text: v.pluginText(v.notices.languageOf(session)),
 		}
@@ -390,13 +389,12 @@ func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, ins
 	})
 }
 
-func connectorSignInNotice(family string, instance connectors.Instance, link, note string) contracts.Notice {
+func connectorSignInNotice(family string, instance connectors.Instance, link string) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeConnectorSignIn, Args: []contracts.Arg{
 		contracts.Text(noticeParamFamily, family),
 		contracts.Text(noticeParamInstance, instance.Name),
 		contracts.Text(noticeParamKind, instance.Kind),
 		contracts.Text(noticeParamLink, link),
-		contracts.Text(noticeParamNote, note),
 	}}
 }
 

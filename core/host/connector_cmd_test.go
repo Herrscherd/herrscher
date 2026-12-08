@@ -94,7 +94,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, drive 
 		eventSockets.Publish(session, event)
 	}
 	gateway := &operatorGateway{}
-	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}, nil, nil, io.Discard))
+	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
@@ -695,4 +695,11 @@ func TestTheLogShowsEveryPathOfACallWhole(t *testing.T) {
 	if !strings.Contains(line, `move gdrive:a.md "Mon Archive/a.md"  done`) {
 		t.Fatalf("log line = %q, want both paths, the one with a space quoted", line)
 	}
+}
+
+func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *sessionDriver {
+	t.Helper()
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, gateways, nil, nil, io.Discard)
+	go driver.deliverNotices(t.Context())
+	return driver
 }

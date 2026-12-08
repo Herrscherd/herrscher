@@ -362,7 +362,7 @@
   },
   {
     "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
-    "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}",
+    "other": "herrscher : la session te demande de régler {{.Key}} dans le fichier de réglages du démon. Lance `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}",
     "id": "terminal.notice.selftools.env_requested"
   },
   {
@@ -382,7 +382,7 @@
   },
   {
     "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
-    "other": "herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours.",
+    "other": "herrscher : le démon est revenu après la relance que tu as demandée. Reprends la tâche en cours.",
     "id": "terminal.notice.selftools.restart_resumed"
   },
   {

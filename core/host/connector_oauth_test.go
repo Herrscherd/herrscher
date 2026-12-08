@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -303,7 +302,7 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
 	plain := &plainGateway{}
-	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}, nil, nil, io.Discard))
+	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 
 	out, err := rig.dispatch(t, "drive", "add", "box", "--kind", "oauth")
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {

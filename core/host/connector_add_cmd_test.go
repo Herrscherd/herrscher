@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -24,7 +23,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	telegram "github.com/Herrscherd/herrscher-telegram-gateway"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -247,7 +245,7 @@ func followedLines(t *testing.T, received <-chan string) []string {
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig := newDriveAddRig(t)
 	plain := &plainGateway{}
-	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}, nil, nil, io.Discard))
+	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 	rig.fake.Hold()
 
 	out, err := rig.dispatch(t, "drive", "add", "box", "--kind", "linked")
@@ -267,7 +265,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 
 func TestATelegramOnlySessionMayAskForASignIn(t *testing.T) {
 	rig := newDriveAddRig(t)
-	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&telegram.Gateway{})}}, nil, nil, io.Discard))
+	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&telegram.Gateway{})}}))
 
 	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
@@ -825,7 +823,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		name := "watch" + strconv.Itoa(index)
 		watcher := &recordingGateway{}
 		watchers = append(watchers, watcher)
-		rig.sessions.register(name, newSessionDriver(newHostMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: watcher}}, nil, nil, io.Discard))
+		rig.sessions.register(name, startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
 	}
 	notices := rig.hub.connectors.families["drive"].notices
 	sessions := []string{"s1", "watch0", "watch1"}

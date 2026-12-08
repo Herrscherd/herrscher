@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,16 +13,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func currentDirName() string {
-	dir, err := os.Getwd()
-	if err != nil {
-		return ""
-	}
-	return filepath.Base(dir)
-}
+const noProjectMark = "-"
 
 func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shared bool) contracts.Notice {
-	project, repoRef := currentDirName(), ""
+	project, repoRef := noProjectMark, ""
 	if repo != "" {
 		project, repoRef = filepath.Base(repo), " ("+fmt.Sprintf("%#q", repo)+")"
 	}

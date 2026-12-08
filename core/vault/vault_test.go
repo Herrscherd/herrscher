@@ -936,6 +936,64 @@ func TestAWaiterWhoseContextEndsLeavesNoTokenBehind(t *testing.T) {
 	}
 }
 
+func TestAKeyInTheFileServesARead(t *testing.T) {
+	v, dir := openWritable(t)
+	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
+	t.Cleanup(ring.unblock)
+	gate := &ringGate{backend: ring, wait: time.Minute}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	read := make(chan error, 1)
+	go func() {
+		read <- readWith(ctx, dir, gate, func(opened *Vault) error {
+			got, err := opened.Value("anthropic-main")
+			if err != nil {
+				return err
+			}
+			if got != sentinel {
+				return fmt.Errorf("value %q, want the stored one", got)
+			}
+			return nil
+		})
+	}()
+	select {
+	case err := <-read:
+		if err != nil {
+			t.Fatalf("read whose keyring call ends with its context: %v, want the key file to serve it", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("read still waiting on the keyring after its context ended")
+	}
+}
+
+func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
+	dir := t.TempDir()
+	ring := &stubbornRing{stallSet: true, release: make(chan struct{})}
+	t.Cleanup(ring.unblock)
+	gate := &ringGate{backend: ring, wait: time.Minute}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	created := make(chan error, 1)
+	go func() {
+		v, err := openVault(ctx, dir, true, gate)
+		if err == nil && v.Home().Path == "" {
+			err = errors.New("the new key stayed out of the key file")
+		}
+		created <- err
+	}()
+	select {
+	case err := <-created:
+		if err != nil {
+			t.Fatalf("create whose keyring call ends with its context: %v, want the key file used", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("create still waiting on the keyring after its context ended")
+	}
+}
+
 type fixedRing struct {
 	account string
 	secret  string

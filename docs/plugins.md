@@ -196,6 +196,11 @@ forge port: `Plugin.Connector` is set beside `Plugin.Forge`, whatever its catego
 finds the family of a forge the same way it finds any other connector. The family
 name is the forge kind, `github` for GitHub, and its connections are the
 instances that name the repositories a session may reach through that forge.
+`herrscher connect github` creates the connection `github` (see
+[GitHub connection](github.md)). A forge port receives its credentials for one
+call, from the connection that covers the repository of that call: no plugin
+keeps a token between calls, and no environment variable or CLI login supplies
+one.
 
 A connector is refused at startup, logged and left out, while the daemon
 starts without it, when its declaration fails its check (an operation named

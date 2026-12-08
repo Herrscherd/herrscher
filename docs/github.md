@@ -13,14 +13,13 @@ herrscher connect github --host ghe.example.com
 
 The command starts the device flow of the herrscher GitHub App. It prints a
 verification URL and a one-time code. Open the URL, enter the code, and approve.
-Herrscher then saves the access token and the refresh token in the vault of the
-state directory (`HERRSCHER_STATE_DIR`, by default `~/.config/herrscher`), as an
-entry of type `forge` named by a digest of the host. The vault holds only
-ciphertext on disk. Tokens are never printed, never passed on the command line
-and never written to a log. Herrscher reads the saved tokens from the vault only:
-a `forge-connections.json` left in plaintext by an earlier version is not read,
-and nothing is migrated from it. Run `herrscher connect` to save the connection
-again. See [Secrets](secrets.md).
+Herrscher then saves a connection named `github` for github.com, or
+`github-<host>` for another host with its dots and colons turned into dashes.
+The access token and the refresh token of the connection go to the vault of the
+state directory (`HERRSCHER_STATE_DIR`, by default `~/.config/herrscher`), as the
+entry `oauth.github.<name>`. The vault holds only ciphertext on disk. Tokens are
+never printed, never passed on the command line and never written to a log. See
+[Secrets](secrets.md) and [Connections](connections.md).
 
 The access token expires after eight hours. Herrscher renews it with the refresh
 token five minutes before it expires, and saves the new access token together
@@ -28,11 +27,16 @@ with the new refresh token: GitHub replaces the refresh token at each renewal.
 You do not have to reconnect.
 
 The refresh token has its own lifetime. When it runs out, the connection cannot
-be renewed. Status warns you 14 days before that date, and you run
-`herrscher connect github` again once it has passed.
+be renewed, and you run `herrscher connect github` again.
 
 For GitHub Enterprise Server, pass `--host` with the instance name. The device
 flow then runs against that host.
+
+Pass `--folders owner/name,other/repo` to name the repositories the connection
+covers. A connection covers only the repositories its folders name, so a
+connection made without `--folders` covers none: no session and no operator can
+reach a repository through it. The connect button of `setup` makes a connection
+without folders.
 
 The token and the forge port only ever go to github.com. Opening a pull request
 works on github.com only: the forge port does not support GitHub Enterprise
@@ -74,17 +78,13 @@ creates them again when it needs them.
 herrscher connect status
 ```
 
-For each known host, the output gives:
+For each connection, the output gives its host, its name, the source of its
+token (`saved`), and whether an access token is held (`valid`) or missing
+(`missing`). Then it gives the link to install the GitHub App and the link to
+revoke it. Without a connection it says so and names `herrscher connect github`.
 
-- the source of the active token: `saved`, `env` (an environment variable),
-  `cli` (the `gh` login), or `none`;
-- the login of the account, when it can be read;
-- until when the saved connection can be renewed, that it expired, that it was
-  refused, or that the GitHub App is misconfigured on the forge;
-- the link to install the GitHub App and the link to revoke it.
-
-Status reads the saved connection through the same path as forge operations, so
-a saved token that is due for renewal is renewed by `status` too.
+Status does not contact the forge: it does not read the login of the account,
+does not show when the token expires, and does not renew it.
 
 `herrscher health` adds a GitHub line to the health table: the token source and the
 login, the permission on the repository of the current directory (the session worktree
@@ -101,8 +101,8 @@ the App. Skipping the section changes nothing.
 
 A saved token the forge has refused is marked as refused. The token itself is
 kept until you connect again or log out. An expired connection is not sent to
-the forge: no renewal is attempted with it, and status falls back to the other
-sources as forge operations do.
+the forge: no renewal is attempted with it, and forge operations for that host
+fail until you connect again.
 
 ## Warnings
 
@@ -125,22 +125,19 @@ herrscher connect logout
 herrscher connect logout --host ghe.example.com
 ```
 
-This removes the saved tokens of the host from the vault. It does not revoke
-them on GitHub: the grant of the herrscher App stays active until you revoke it.
+This removes the connection of the host, its vault entries and its saved tokens.
+It does not revoke the tokens on GitHub: the grant of the herrscher App stays
+active until you revoke it.
 Logout prints the page where you revoke it, and status prints the same link.
 
-## Without the GitHub App
+## Without a connection
 
-Herrscher also takes a token from the environment or from the GitHub CLI, in
-this order (see [Environment variables](env.md#forge-github)):
-
-1. the token saved by `herrscher connect github` for the host;
-2. `GH_TOKEN`, then `GITHUB_TOKEN`, for `github.com`, or for the host named by
-   `GH_HOST`;
-3. the login of `gh auth token --hostname <host>`.
-
-The first valid token wins. If none of them holds a token, forge operations
-fail with a message saying herrscher is not connected to that host.
+Herrscher reads no other GitHub token: not `GH_TOKEN`, not `GITHUB_TOKEN`, not
+the login of the GitHub CLI. A forge operation on a repository uses only the
+connection that covers it (see
+[Repositories covered by a connection](connections.md#repositories-covered-by-a-connection)).
+When no connection covers the repository, the operation is refused, and the
+message names `herrscher connect github`.
 
 Cloning a repository for a session and opening its pull request from the
 terminal use the same token, and only for `github.com`. An `owner/name` or an
@@ -658,11 +655,11 @@ isolation of the agents from the user that runs herrscher.
   App (GitHub Enterprise Server without it), or the App's client ID is refused
   there, or the device sign-in is turned off in the App's settings. Install the
   GitHub App on the account or instance (the install link is printed by
-  `connect status`), or use `GH_TOKEN` or `gh auth login`. If the host should
-  accept the App, report the problem to the herrscher maintainers.
+  `connect status`). If the host should accept the App, report the problem to
+  the herrscher maintainers.
 - **A saved token is marked as refused.** Run `herrscher connect github` again
-  for that host. A refused token is never used, and the next source takes over
-  until then.
+  for that host. A refused token is never used, and forge operations for that
+  host fail until then.
 - **The device code expired or was denied.** Run `herrscher connect github`
   again and approve within the time the code gives.
 - **The forge connections in the vault cannot be read.** The message names the
@@ -673,12 +670,8 @@ isolation of the agents from the user that runs herrscher.
   token: the saved connection is not marked refused, and no other source takes
   its place.
 
-  `connect status` shows that the herrscher GitHub App is misconfigured on the
-  forge, and asks you to report it to the herrscher maintainers, only when that
-  same `connect status` run tried a renewal and the forge refused the App's
-  credentials. A renewal is tried when the saved access token is due, that is in
-  its last five minutes or after it expired. A renewal run by another herrscher
-  process, such as the daemon, is not visible to `connect status`.
+  A renewal is tried when the saved access token is due, that is in its last
+  five minutes or after it expired.
 
   After such a refusal, herrscher does not send the renewal to the forge again
   for the same host for one minute. While the saved token is still valid, forge

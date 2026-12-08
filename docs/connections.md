@@ -159,7 +159,8 @@ the list.
 ## Repositories covered by a connection
 
 A connector connection with folders named `owner/name`, such as a GitHub
-connection, covers those repositories and no others. A forge operation asks the
+connection, covers those repositories and no others. A GitHub connection made without
+`--folders` covers none. A forge operation asks the
 connection to admit the repository at the level it needs before it reaches the
 forge. The repository is canonicalised first: letters are lowercased, it must be
 exactly `owner/name`, and `..` in either part is refused.

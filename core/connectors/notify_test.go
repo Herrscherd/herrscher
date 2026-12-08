@@ -28,7 +28,7 @@ func notifyService(t *testing.T, run notifier, instances ...Instance) Service {
 }
 
 func TestNotifiesAreDeliveredWithTheirInstance(t *testing.T) {
-	notice := contracts.OperatorNotice{Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
+	notice := contracts.OperatorNotice{ID: "dentist-1", Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
 	service := notifyService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
 		return []contracts.OperatorNotice{notice}, nil
 	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
@@ -152,7 +152,7 @@ func TestAFailingInstanceDoesNotStopTheOthersNotices(t *testing.T) {
 		if config.Instance.String() == "broken" {
 			return nil, failure
 		}
-		return []contracts.OperatorNotice{{Key: "fake.notice.due"}}, nil
+		return []contracts.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}, nil
 	}, Instance{Name: "broken", Kind: connectorstest.KindKeyed}, Instance{Name: "fine", Kind: connectorstest.KindKeyed})
 	delivered := make(chan string, 8)
 	warned := make(chan string, 8)
@@ -172,5 +172,78 @@ func TestAFailingInstanceDoesNotStopTheOthersNotices(t *testing.T) {
 	}
 	if got := receive(t, delivered); got != "fine" {
 		t.Fatalf("delivered for %q, want the healthy instance", got)
+	}
+}
+
+func TestAnAcknowledgementThatFailsIsRetriedWithoutPostingAgain(t *testing.T) {
+	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
+	failure := errors.New("the calendar cannot write its state")
+	fake := connectorstest.New(t, testFamily)
+	rounds := make(chan int, 64)
+	var calls atomic.Int32
+	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+		rounds <- int(calls.Add(1))
+		return []contracts.OperatorNotice{notice}, nil
+	})
+	fake.SetAcknowledge(func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error {
+		return failure
+	})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	var posts atomic.Int32
+	warned := make(chan error, 64)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		NewService(catalog, fake.Connector()).RunNotifies(ctx, func(string, contracts.OperatorNotice) bool {
+			posts.Add(1)
+			return true
+		}, func(_ string, err error) {
+			warned <- err
+		})
+	}()
+	for range 3 {
+		receive(t, rounds)
+	}
+	if got := posts.Load(); got != 1 {
+		t.Fatalf("notice posted %d times across three rounds with a failing acknowledgement, want once", got)
+	}
+	if err := receive(t, warned); !errors.Is(err, failure) {
+		t.Fatalf("warned %v, want the acknowledgement failure", err)
+	}
+	stop()
+	waitStopped(t, done)
+}
+
+func TestANoticeWithoutIdentifierIsRefusedAndWarned(t *testing.T) {
+	fake := connectorstest.New(t, testFamily)
+	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+		return []contracts.OperatorNotice{{Key: "fake.notice.due"}}, nil
+	})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	delivered := make(chan struct{}, 8)
+	warned := make(chan error, 8)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	go NewService(catalog, fake.Connector()).RunNotifies(ctx, func(string, contracts.OperatorNotice) bool {
+		delivered <- struct{}{}
+		return true
+	}, func(_ string, err error) {
+		warned <- err
+	})
+	if err := receive(t, warned); !errors.Is(err, ErrNoticeWithoutID) {
+		t.Fatalf("warned %v, want ErrNoticeWithoutID", err)
+	}
+	select {
+	case <-delivered:
+		t.Fatal("a notice without identifier was delivered")
+	case <-time.After(20 * syncPeriod):
 	}
 }

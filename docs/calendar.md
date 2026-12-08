@@ -80,16 +80,23 @@ identifier and is written to the operator, in the operator's language, through
 the first session that reaches the operator. The text comes from the plugin's
 own catalogue, so the host never knows what a notice says.
 
-Once the host has posted a notice, it calls `Acknowledge` with the identifiers
-of the posted notices. Until then the connector keeps returning the notice at
-each period, so a notice that cannot be posted, because no session reaches the
-operator or the post does not land, is passed again until it is posted. The
-state lives in the connector, not in the host: a restart of the daemon loses
-nothing, and a reminder that came due while the daemon was down is announced
-once the operator can be reached. The host keeps no queue of its own.
+A notice without identifier is refused: the host cannot acknowledge it, so it
+would be returned forever. The host reports the refusal as a warning and posts
+nothing for it.
 
-The one case that can repeat a notice is a post that lands while its
-acknowledgement is lost: the notice is then returned again and posted twice.
+Once the host has posted a notice, it keeps its identifier in memory and calls
+`Acknowledge` with the identifiers it has posted. While the acknowledgement
+fails, the host retries it at each period and does not post those notices
+again. A notice that cannot be posted, because no session reaches the operator
+or the post does not land, is not kept: the connector returns it at each period
+until it is posted. The state lives in the connector, not in the host: a
+reminder that came due while the daemon was down is announced once the operator
+can be reached.
+
+A restart of the daemon forgets the identifiers kept in memory. The one case
+that repeats a notice is then a post that landed while its acknowledgement was
+lost: the connector returns it again after the restart and it is posted once
+more.
 
 The calendar uses this for reminders: `calendar remind` keeps a reminder in the
 family directory, `calendar reminders` lists the pending ones with the fired

@@ -48,7 +48,7 @@ func TestNoticeReachesTheOperatorThroughTheFirstReachableSession(t *testing.T) {
 func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 	var posts []string
 	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
-	notice := contracts.OperatorNotice{Key: "fake.notice.due"}
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	if !verbs.deliverNotice(context.Background(), operatorPosting(&posts, true, "alpha"), []string{"alpha"}, notice) {
 		t.Fatal("deliverNotice = false, want true once the operator post was made")
 	}
@@ -59,7 +59,7 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 
 func TestANoticeNotPostedIsNotDelivered(t *testing.T) {
 	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
-	notice := contracts.OperatorNotice{Key: "fake.notice.due"}
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	if verbs.deliverNotice(context.Background(), operatorPosting(nil, false, "alpha"), []string{"alpha"}, notice) {
 		t.Fatal("deliverNotice = true, want false when the post did not land so the host retries it")
 	}

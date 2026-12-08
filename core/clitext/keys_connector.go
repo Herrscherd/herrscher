@@ -47,30 +47,13 @@ const (
 	HostConnectorProposed                   = "cli.host.connector.proposed"
 	HostConnectorIgnored                    = "cli.host.connector.ignored"
 	HostConnectorNoProposals                = "cli.host.connector.no_proposals"
-	HostConnectorAgendaPoint                = "cli.host.connector.agenda_point"
-	HostConnectorAgendaSpan                 = "cli.host.connector.agenda_span"
-	HostConnectorAgendaEmpty                = "cli.host.connector.agenda_empty"
-	HostConnectorOriginCalendar             = "cli.host.connector.origin_calendar"
-	HostConnectorOriginSchedule             = "cli.host.connector.origin_schedule"
-	HostConnectorAgendaSnapshot             = "cli.host.connector.agenda_snapshot"
-	HostConnectorAgendaHidden               = "cli.host.connector.agenda_hidden"
-	HostConnectorAgendaHiddenAtLeast        = "cli.host.connector.agenda_hidden_at_least"
-	HostConnectorFreeSlot                   = "cli.host.connector.free_slot"
-	HostConnectorFreeEmpty                  = "cli.host.connector.free_empty"
-	HostConnectorAlreadyKept                = "cli.host.connector.already_kept"
 	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
 	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
+	HostFaultConnectorProposalOperation     = "cli.host.fault.connector_proposal_operation"
 	HostFaultConnectorProposalBusy          = "cli.host.fault.connector_proposal_busy"
-	HostFaultConnectorSlotTaken             = "cli.host.fault.connector_slot_taken"
-	HostFaultConnectorSlotUnchecked         = "cli.host.fault.connector_slot_unchecked"
-	HostFaultConnectorWindowReversed        = "cli.host.fault.connector_window_reversed"
-	HostFaultConnectorWindowTooLong         = "cli.host.fault.connector_window_too_long"
-	HostFaultFreeRead                       = "cli.host.fault.connector_free_read"
-	HostFaultMinutesInvalid                 = "cli.host.fault.connector_minutes_invalid"
-	HostFaultScheduleCapped                 = "cli.host.fault.connector_schedule_capped"
 	HostFaultConnectorProposalsRead         = "cli.host.fault.connector_proposals_read"
 	HostFaultConnectorProposalsWrite        = "cli.host.fault.connector_proposals_write"
-	HostFaultConnectorEventsRead            = "cli.host.fault.connector_events_read"
+	HostFaultConnectorProposalsFull         = "cli.host.fault.connector_proposals_full"
 	HostFaultConnectorCreateFromSession     = "cli.host.fault.connector_create_from_session"
 	ConnectorUsage                          = "cli.connector.usage"
 	ConnectorAdded                          = "cli.connector.added"
@@ -166,31 +149,14 @@ func connectorKeys() map[Key][]string {
 		HostConnectorProposed:                      {ParamID, ParamInstance},
 		HostConnectorIgnored:                       {ParamID},
 		HostConnectorNoProposals:                   {ParamFamily},
-		HostConnectorAgendaPoint:                   {ParamStart, ParamTitle, ParamOrigin},
-		HostConnectorAgendaSpan:                    {ParamStart, ParamEnd, ParamTitle, ParamOrigin},
-		HostConnectorAgendaEmpty:                   nil,
-		HostConnectorOriginCalendar:                nil,
-		HostConnectorOriginSchedule:                nil,
-		HostConnectorAgendaSnapshot:                {ParamStart},
-		HostConnectorAgendaHidden:                  {ParamCount},
-		HostConnectorAgendaHiddenAtLeast:           {ParamCount},
-		HostConnectorFreeSlot:                      {ParamStart, ParamEnd, ParamMinutes},
-		HostConnectorFreeEmpty:                     nil,
-		HostConnectorAlreadyKept:                   {ParamID},
 		HostFaultConnectorProposalMissing:          nil,
 		HostFaultConnectorProposalName:             nil,
+		HostFaultConnectorProposalOperation:        nil,
 		HostFaultConnectorProposalBusy:             nil,
-		HostFaultConnectorSlotTaken:                nil,
-		HostFaultConnectorSlotUnchecked:            nil,
-		HostFaultConnectorWindowReversed:           nil,
-		HostFaultConnectorWindowTooLong:            nil,
-		HostFaultFreeRead:                          nil,
-		HostFaultMinutesInvalid:                    nil,
-		HostFaultScheduleCapped:                    nil,
 		HostFaultConnectorProposalsRead:            nil,
 		HostFaultConnectorProposalsWrite:           nil,
-		HostFaultConnectorEventsRead:               nil,
-		HostFaultConnectorCreateFromSession:        nil,
+		HostFaultConnectorProposalsFull:            {ParamCount},
+		HostFaultConnectorCreateFromSession:        {ParamOperation},
 		ConnectorUsage:                             {ParamFamily, ParamKind, ParamUsage},
 		ConnectorAdded:                             {ParamInstance, ParamKind, ParamAccess, ParamFamily},
 		ConnectorDefaultNotSet:                     {ParamID},

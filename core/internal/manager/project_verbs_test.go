@@ -145,6 +145,9 @@ func TestSessionCreateRegistersAnUnknownProjectOnlyOnceTheSessionIsSaved(t *test
 	if _, registered := st.FindProject("fresh"); registered {
 		t.Fatal("the unknown project was registered although the session was never saved")
 	}
+	if _, exists := st.FindSession("demo"); exists {
+		t.Fatal("the session is in memory although its save failed")
+	}
 }
 
 func assertCreatedIn(t *testing.T, st *state.State, wt *fakeWT, err error, project, repo string) {

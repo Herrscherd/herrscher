@@ -401,11 +401,12 @@ func (v *Vault) swapKey(ctx context.Context, fresh []byte, next file) error {
 	if err := v.writeFile(next); err != nil {
 		return errors.Join(err, v.keys.pending().remove(ctx))
 	}
-	home, err := v.keys.current().store(ctx, fresh)
+	finishing := context.WithoutCancel(ctx)
+	home, err := v.keys.current().store(finishing, fresh)
 	if err != nil {
 		return err
 	}
-	if err := v.keys.pending().remove(ctx); err != nil {
+	if err := v.keys.pending().remove(finishing); err != nil {
 		return err
 	}
 	v.key, v.file, v.home = fresh, next, home

@@ -60,7 +60,7 @@ func TestACloseWhileRelaunchingDoesNotReviveTheSessionBeforeItsCloseIsSettled(t 
 	}
 }
 
-func TestAFailedCloseAfterAnUnsavedOneLetsTheSessionComeBack(t *testing.T) {
+func TestAFailedCloseAfterAnUnsavedOneKeepsTheSessionDown(t *testing.T) {
 	path, st := keptSessionState(t)
 	unwritableStateDir(t, path)
 	var starts []string
@@ -80,8 +80,8 @@ func TestAFailedCloseAfterAnUnsavedOneLetsTheSessionComeBack(t *testing.T) {
 		t.Fatal("second Close succeeded, want its refusal")
 	}
 
-	if len(starts) != 1 || starts[0] != "kept" {
-		t.Fatalf("starts = %v, want the session started back once a close failed before its removal", starts)
+	if len(starts) != 0 || h.isLive("kept") {
+		t.Fatalf("starts = %v, want the unrecorded session kept down after a failed close", starts)
 	}
 }
 
@@ -119,7 +119,7 @@ func TestRestartWithResumeRefusesASessionWhoseCloseWasNotRecorded(t *testing.T) 
 	}
 }
 
-func TestAnArchivedThenUnarchivedSessionIsStartedAgainAfterAnUnsavedClose(t *testing.T) {
+func TestAnArchivedThenUnarchivedSessionStaysDownAfterAnUnsavedClose(t *testing.T) {
 	path, st := keptSessionState(t)
 	unwritableStateDir(t, path)
 	var starts []string
@@ -137,12 +137,12 @@ func TestAnArchivedThenUnarchivedSessionIsStartedAgainAfterAnUnsavedClose(t *tes
 
 	h.reconcile(t.Context())
 
-	if len(starts) != 1 || starts[0] != "kept" {
-		t.Fatalf("starts = %v, want the session started again after its archive", starts)
+	if len(starts) != 0 || h.isLive("kept") {
+		t.Fatalf("starts = %v, want the unrecorded session kept down after its archive and unarchive", starts)
 	}
 }
 
-func TestARenamedBackSessionIsStartedAgainAfterAnUnsavedClose(t *testing.T) {
+func TestARenamedBackSessionStaysDownAfterAnUnsavedClose(t *testing.T) {
 	path, st := keptSessionState(t)
 	unwritableStateDir(t, path)
 	var starts []string
@@ -160,15 +160,38 @@ func TestARenamedBackSessionIsStartedAgainAfterAnUnsavedClose(t *testing.T) {
 
 	h.reconcile(t.Context())
 
-	if len(starts) != 1 || starts[0] != "kept" {
-		t.Fatalf("starts = %v, want the session started again after its rename", starts)
+	if len(starts) != 0 || h.isLive("kept") {
+		t.Fatalf("starts = %v, want the unrecorded session kept down after its rename back", starts)
+	}
+}
+
+func TestARenamedUnsavedSessionKeepsItsCloseRecord(t *testing.T) {
+	path, st := keptSessionState(t)
+	unwritableStateDir(t, path)
+	var starts []string
+	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
+	}
+	restoreStateDir(t, path)
+	if err := st.RenameSession("kept", "moved"); err != nil {
+		t.Fatal(err)
+	}
+
+	h.reconcile(t.Context())
+
+	if len(starts) != 0 || h.isLive("moved") {
+		t.Fatalf("starts = %v, want the renamed unrecorded session kept down", starts)
+	}
+	if err := h.Resume("moved"); !errors.Is(err, errSessionCloseUnrecorded) {
+		t.Fatalf("Resume of the renamed session = %v, want errSessionCloseUnrecorded", err)
 	}
 }
 
 func TestACloseMarkOfAnOldIncarnationIsDropped(t *testing.T) {
 	var marks closeMarks
 	marks.begin("kept", "old")
-	marks.finish("kept", true)
+	marks.finish("kept", manager.ErrSessionCloseUnsaved)
 
 	if _, ok := marks.of(state.Session{Name: "kept", Incarnation: "new"}); ok {
 		t.Fatal("a mark of another incarnation still blocks the session")

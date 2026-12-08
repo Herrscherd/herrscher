@@ -34,6 +34,7 @@ func (s *Supervisor) startWithin(ctx context.Context, sess state.Session, expire
 			go func() {
 				defer close(run.done)
 				s.run(cctx, sess)
+				s.forgetRun(sess.Name, run)
 			}()
 			return true
 		case !run.stopping:
@@ -60,6 +61,15 @@ func (s *Supervisor) startWithin(ctx context.Context, sess state.Session, expire
 // in the background.
 func (s *Supervisor) StopWithin(name string, grace time.Duration) error {
 	return s.stopUntil(name, time.After(grace))
+}
+
+func (s *Supervisor) forgetRun(name string, run *supervisedRun) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.runs[name] == run {
+		delete(s.runs, name)
+	}
+	run.cancel()
 }
 
 func (s *Supervisor) stopUntil(name string, expired <-chan time.Time) error {

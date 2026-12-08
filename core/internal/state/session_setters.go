@@ -187,13 +187,7 @@ func (s *State) SetArchived(name string, archived bool) error {
 			if s.Sessions[idx].Archived == archived {
 				return nil
 			}
-			if err := setAndSaveLocked(s, &s.Sessions[idx].Archived, archived); err != nil || !archived {
-				return err
-			}
-			for _, observe := range s.sessionArchived {
-				observe(name)
-			}
-			return nil
+			return setAndSaveLocked(s, &s.Sessions[idx].Archived, archived)
 		}
 	}
 	return nil

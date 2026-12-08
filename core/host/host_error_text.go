@@ -53,6 +53,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errLinkUnrecorded, clitext.HostFaultLinkUnrecorded},
 		{errSessionCloseUnrecorded, clitext.HostFaultSessionCloseUnrecorded},
 		{errSessionCloseInProgress, clitext.HostFaultSessionCloseInProgress},
+		{errSessionWorkdirGone, clitext.HostFaultSessionWorkdirGone},
 		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{errClaudeTokenExhausted, clitext.HostFaultClaudeQuotaExhausted},

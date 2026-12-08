@@ -1,0 +1,29 @@
+package host
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+)
+
+var errSessionWorkdirGone = errors.New("its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first")
+
+func (h *hub) admitWorkdir(sess state.Session) error {
+	if dir, gone := supervisor.MissingDir(sess); gone {
+		h.holdWorkdirGone(sess.Name)
+		return h.localized(fmt.Errorf("%s: %w (%s)", sess.Name, errSessionWorkdirGone, dir))
+	}
+	if sess.PausedReason == state.PausedWorkdirGone {
+		return h.st.SetPausedReason(sess.Name, "")
+	}
+	return nil
+}
+
+func (h *hub) holdWorkdirGone(name string) {
+	if err := h.st.SetPausedReason(name, state.PausedWorkdirGone); err != nil {
+		slog.Warn("pause of a session whose folder is gone was not saved", "session", name, "err", err)
+	}
+}

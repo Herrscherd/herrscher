@@ -128,8 +128,7 @@ func (h *hub) bindSessionState() {
 	h.persists = h.sessions.persists
 	h.checkpoints = &h.sessions.checkpoints
 	if h.st != nil {
-		h.st.OnSessionArchived(h.closes.forget)
-		h.st.OnSessionRenamed(func(oldName, _ string) { h.closes.forget(oldName) })
+		h.st.OnSessionRenamed(func(oldName, newName string) { h.closes.rename(oldName, newName) })
 	}
 }
 
@@ -172,14 +171,22 @@ func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, c
 		slog.Warn("session failure not published, no event sink bound yet", "session", sess.Name, "stage", stage, "err", cause)
 		return
 	}
+	if stage == supervisor.StageWorkdir {
+		h.holdWorkdirGone(sess.Name)
+	}
 	lang := sessionLanguage(sess, h.textLanguage()())
 	text := localizeHostError(h.messages, h.cliMessages, lang, wrapHost(h.messages, cause, sessionFailureKey(stage), map[string]any{nameParam: sess.Name, detailParam: cause.Error()})).Error()
 	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Text: text})
 }
 
 func sessionFailureKey(stage supervisor.Stage) string {
-	if stage == supervisor.StagePrepare {
+	switch stage {
+	case supervisor.StageLaunch:
+		return "session.launch_failed"
+	case supervisor.StagePrepare:
 		return "session.prepare_failed"
+	case supervisor.StageWorkdir:
+		return "session.workdir_gone"
 	}
 	return "session.launch_failed"
 }
@@ -439,6 +446,9 @@ func (h *hub) Resume(name string) error {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if err := h.refuseClosingSession(sess); err != nil {
+		return err
+	}
+	if err := h.admitWorkdir(sess); err != nil {
 		return err
 	}
 	waiting, stopWaiting := h.untilStopped()

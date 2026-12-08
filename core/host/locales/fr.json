@@ -340,6 +340,11 @@
     "other": "la session {{.Name}} n'a pas démarré : son hôte distant n'a pas pu être préparé. {{.Detail}}"
   },
   {
+    "id": "session.workdir_gone",
+    "description": "Une session dont le dossier a disparu est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
+    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la."
+  },
+  {
     "id": "session.go_live",
     "description": "A session cannot go live, Name names the session and Detail carries the cause",
     "other": "session \"{{.Name}}\" ne peut pas démarrer : {{.Detail}}"

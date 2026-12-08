@@ -10,7 +10,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/control"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -230,7 +229,7 @@ func (h *hub) BeginClose(name string) func(error) {
 	return func(err error) {
 		h.lifecycle.Lock()
 		defer h.lifecycle.Unlock()
-		h.closes.finish(name, errors.Is(err, manager.ErrSessionCloseUnsaved))
+		h.closes.finish(name, err)
 	}
 }
 
@@ -238,6 +237,10 @@ func (h *hub) reviveLocked(ctx context.Context, name string, window teardownWind
 	sess, ok := h.st.FindSession(name)
 	if _, closing := h.closes.of(sess); !ok || sess.Archived || closing {
 		return nil, nil
+	}
+	if err := h.admitWorkdir(sess); err != nil {
+		h.journalStart(name, err)
+		return nil, err
 	}
 	retired, err := h.goLiveBridgedLocked(ctx, sess, window)
 	h.journalStart(name, err)

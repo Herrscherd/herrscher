@@ -10,6 +10,9 @@ func (h *hub) RestartWithResume(name, token string) error {
 	if err := h.refuseClosingSession(sess); err != nil {
 		return err
 	}
+	if err := h.admitWorkdir(sess); err != nil {
+		return err
+	}
 	h.goDead(name)
 	sess.ResumeToken = token
 	sess.InterruptedTurn = ""

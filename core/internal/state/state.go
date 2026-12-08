@@ -151,6 +151,10 @@ type Session struct {
 	PausedReason string `json:"paused_reason,omitempty"`
 }
 
+// PausedWorkdirGone is the PausedReason of a session whose folder is missing, so
+// its bridge was not started.
+const PausedWorkdirGone = "workdir_missing"
+
 // BoundGateways returns the gateway kinds this session is bound to.
 func (s Session) BoundGateways() []string {
 	return append([]string(nil), s.Gateways...)
@@ -175,7 +179,6 @@ type State struct {
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
-	sessionArchived []func(name string)                                    `json:"-"`
 	Home            HomeRef                                                `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
 	Source          string                                                 `json:"source,omitempty"`
@@ -552,13 +555,6 @@ func (s *State) OnSessionRemoved(observe func(name string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sessionGone = append(s.sessionGone, observe)
-}
-
-// OnSessionArchived registers observe, run under the state lock with each archived name.
-func (s *State) OnSessionArchived(observe func(name string)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.sessionArchived = append(s.sessionArchived, observe)
 }
 
 // OnSessionRenamed registers observe, run under the state lock with each old and new name.

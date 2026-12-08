@@ -90,6 +90,7 @@ const (
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
 	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
 	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
+	HostFaultSessionWorkdirGone             = "cli.host.fault.session_workdir_gone"
 )
 
 const (
@@ -207,6 +208,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultLinkUnrecorded:                    nil,
 		HostFaultSessionCloseUnrecorded:            nil,
 		HostFaultSessionCloseInProgress:            nil,
+		HostFaultSessionWorkdirGone:                nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

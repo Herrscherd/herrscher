@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var errSessionCloseUnrecorded = errors.New("the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, it starts the session again, and its bridge cannot start while the folder is missing: the daemon log shows it")
+var errSessionCloseUnrecorded = errors.New("the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, it pauses the session instead, since its folder is gone: the session list shows it paused")
 
 var errSessionCloseInProgress = errors.New("the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it")
 
@@ -28,22 +29,37 @@ func (m *closeMarks) begin(name, incarnation string) {
 	if m.marks == nil {
 		m.marks = make(map[string]closeMark)
 	}
+	if mark, ok := m.marks[name]; ok && mark.unsaved && mark.incarnation == incarnation {
+		return
+	}
 	m.marks[name] = closeMark{incarnation: incarnation}
 }
 
-func (m *closeMarks) finish(name string, unsaved bool) {
+func (m *closeMarks) finish(name string, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	mark, ok := m.marks[name]
-	if !ok {
-		return
-	}
-	if !unsaved {
+	switch {
+	case !ok:
+	case err == nil:
 		delete(m.marks, name)
+	case errors.Is(err, manager.ErrSessionCloseUnsaved):
+		mark.unsaved = true
+		m.marks[name] = mark
+	case !mark.unsaved:
+		delete(m.marks, name)
+	}
+}
+
+func (m *closeMarks) rename(oldName, newName string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	mark, ok := m.marks[oldName]
+	if !ok || !mark.unsaved {
 		return
 	}
-	mark.unsaved = true
-	m.marks[name] = mark
+	delete(m.marks, oldName)
+	m.marks[newName] = mark
 }
 
 func (m *closeMarks) of(sess state.Session) (closeMark, bool) {
@@ -60,12 +76,6 @@ func (m *closeMarks) of(sess state.Session) (closeMark, bool) {
 	return mark, true
 }
 
-func (m *closeMarks) forget(name string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	delete(m.marks, name)
-}
-
 func (h *hub) refuseClosingSession(sess state.Session) error {
 	mark, ok := h.closes.of(sess)
 	switch {
@@ -76,4 +86,21 @@ func (h *hub) refuseClosingSession(sess state.Session) error {
 	default:
 		return h.localized(fmt.Errorf("%s: %w", sess.Name, errSessionCloseInProgress))
 	}
+}
+
+func (h *hub) RefuseResume(name string) error {
+	sess, ok := h.st.FindSession(name)
+	if !ok {
+		return nil
+	}
+	return h.refuseClosingSession(sess)
+}
+
+func (h *hub) Unrecorded(name string) bool {
+	sess, ok := h.st.FindSession(name)
+	if !ok {
+		return false
+	}
+	mark, marked := h.closes.of(sess)
+	return marked && mark.unsaved
 }

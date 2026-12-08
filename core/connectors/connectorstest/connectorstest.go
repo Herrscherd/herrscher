@@ -69,6 +69,7 @@ type Fake struct {
 	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
 	notifyEvery   time.Duration
 	notifyFn      func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error)
+	ackFn         func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error
 	afterClaim    func()
 }
 
@@ -136,7 +137,7 @@ func (f *Fake) Connector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod(), Notify: f.notify, NotifyEvery: f.notifyPeriod()})
+	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod(), Notify: f.notify, NotifyEvery: f.notifyPeriod(), Acknowledge: f.acknowledge})
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
@@ -413,6 +414,23 @@ func (f *Fake) SetNotify(every time.Duration, run func(context.Context, contract
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.notifyEvery, f.notifyFn = every, run
+}
+
+// SetAcknowledge gives the fake connector an acknowledge run, called with the identifiers of the notices the host posted.
+func (f *Fake) SetAcknowledge(run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ackFn = run
+}
+
+func (f *Fake) acknowledge(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets, ids []string) error {
+	f.mu.Lock()
+	run := f.ackFn
+	f.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	return run(ctx, config, secrets, ids)
 }
 
 func (f *Fake) notifyPeriod() time.Duration {

@@ -3,7 +3,6 @@ package connectors
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,9 +10,10 @@ import (
 
 // RunNotifies calls the connector's Notify on every instance of the catalogue,
 // once at start and then every NotifyEvery, until ctx ends. Each notice is
-// passed to deliver with the instance it came from; a notice deliver reports
-// undelivered is held and passed again on the next round. A failure goes to
-// warn. It returns at once when the connector notifies nothing.
+// passed to deliver with the instance it came from; the notices deliver reports
+// posted are acknowledged to the connector, which returns the others again on
+// the next round. A failure goes to warn. It returns at once when the connector
+// notifies nothing.
 func (s Service) RunNotifies(ctx context.Context, deliver func(instance string, notice contracts.OperatorNotice) bool, warn func(instance string, err error)) {
 	period := s.connector.NotifyEvery()
 	if period <= 0 {
@@ -31,40 +31,7 @@ func (s Service) RunNotifies(ctx context.Context, deliver func(instance string, 
 	}
 }
 
-type notifyBacklog struct {
-	mu   sync.Mutex
-	held []heldNotice
-}
-
-type heldNotice struct {
-	instance string
-	notice   contracts.OperatorNotice
-}
-
-func (b *notifyBacklog) take() []heldNotice {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	held := b.held
-	b.held = nil
-	return held
-}
-
-func (b *notifyBacklog) hold(held heldNotice) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.held = append(b.held, held)
-}
-
-func (s Service) deliverOrHold(instance string, notice contracts.OperatorNotice, deliver func(string, contracts.OperatorNotice) bool) {
-	if !deliver(instance, notice) {
-		s.backlog.hold(heldNotice{instance: instance, notice: notice})
-	}
-}
-
 func (s Service) notifyRound(ctx context.Context, deliver func(string, contracts.OperatorNotice) bool, warn func(string, error)) {
-	for _, held := range s.backlog.take() {
-		s.deliverOrHold(held.instance, held.notice, deliver)
-	}
 	instances, err := s.catalog.Load()
 	if err != nil {
 		if ctx.Err() == nil {
@@ -100,8 +67,14 @@ func (s Service) notifyInstance(ctx context.Context, name string, deliver func(s
 		return err
 	}
 	notices, err := s.connector.Notify(ctx, config, secrets)
+	var posted []string
 	for _, notice := range notices {
-		s.deliverOrHold(name, notice, deliver)
+		if deliver(name, notice) && notice.ID != "" {
+			posted = append(posted, notice.ID)
+		}
+	}
+	if ackErr := s.connector.Acknowledge(ctx, config, secrets, posted); ackErr != nil && err == nil {
+		err = ackErr
 	}
 	return err
 }

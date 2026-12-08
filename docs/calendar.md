@@ -74,27 +74,37 @@ proposal, so running `keep` again is safe.
 
 ## Notices
 
-A connector may declare a `Notify` hook with a period. The host calls it every
-period, and each notice it returns is written to the operator, in the
-operator's language, through the first session that reaches the operator. The
-text comes from the plugin's own catalogue, so the host never knows what a
-notice says. A notice that cannot be posted, because no session reaches the
-operator or the post does not land, is held by the host and passed again at
-the next period, until it is posted. The plugin does not repeat it: it is
-marked as announced when it is handed over, so the host alone keeps it.
+A connector may declare a `Notify` hook with a period and an `Acknowledge` hook.
+The host calls `Notify` every period. Each notice it returns carries an
+identifier and is written to the operator, in the operator's language, through
+the first session that reaches the operator. The text comes from the plugin's
+own catalogue, so the host never knows what a notice says.
 
-The held notices live in the memory of the daemon. A restart of the daemon
-drops the notices not yet posted, and a reminder that came due before the
-restart is then not announced again.
+Once the host has posted a notice, it calls `Acknowledge` with the identifiers
+of the posted notices. Until then the connector keeps returning the notice at
+each period, so a notice that cannot be posted, because no session reaches the
+operator or the post does not land, is passed again until it is posted. The
+state lives in the connector, not in the host: a restart of the daemon loses
+nothing, and a reminder that came due while the daemon was down is announced
+once the operator can be reached. The host keeps no queue of its own.
+
+The one case that can repeat a notice is a post that lands while its
+acknowledgement is lost: the notice is then returned again and posted twice.
 
 The calendar uses this for reminders: `calendar remind` keeps a reminder in the
 family directory, `calendar reminders` lists the pending ones with the fired
-ones, and `calendar unremind <id>` removes one. A reminder that comes due is
-announced once, and it stays listed as announced until you remove it. Reminders
-appear in `calendar events` beside the scheduled runs and the events of the
-calendar, with the origin `reminder`. In `calendar free`, a reminder takes one
-minute, as a scheduled occupation does: the free slots stop before its moment
-and resume one minute after it.
+ones, and `calendar unremind <id>` removes one. A reminder becomes fired only
+when the host acknowledges its notice, so a reminder that is due is announced
+exactly once, then stays listed as fired until you remove it. Reminders appear
+in `calendar events` beside the scheduled runs and the events of the calendar,
+with the origin `reminder`.
+
+Two choices are deliberate. The notice goes to the first session that reaches
+the operator, in the order the host lists them, and not to every session, so
+the operator receives one copy. A reminder takes one minute in `calendar free`,
+as a scheduled occupation does: the free slots stop before its moment and
+resume one minute after it, so a reminder and the slot it marks are never
+offered together.
 
 ## Operations that are never an agent's
 

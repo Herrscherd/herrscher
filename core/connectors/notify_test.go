@@ -77,30 +77,71 @@ func TestNoNotifyLoopWhenTheConnectorNotifiesNothing(t *testing.T) {
 	waitStopped(t, done)
 }
 
-func TestAnUndeliveredNoticeIsRetriedUntilDeliveredOnce(t *testing.T) {
-	notice := contracts.OperatorNotice{Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
-	var calls atomic.Int32
-	service := notifyService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
-		if calls.Add(1) == 1 {
-			return []contracts.OperatorNotice{notice}, nil
+func TestAnUndeliveredNoticeIsDeliveredOnceAfterARestart(t *testing.T) {
+	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due", Params: map[string]any{"Title": "dentist"}}
+	fake := connectorstest.New(t, testFamily)
+	var acked atomic.Bool
+	rounds := make(chan struct{}, 64)
+	fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+		select {
+		case rounds <- struct{}{}:
+		default:
 		}
-		return nil, nil
-	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
-	var attempts atomic.Int32
-	arrived := make(chan struct{}, 8)
+		if acked.Load() {
+			return nil, nil
+		}
+		return []contracts.OperatorNotice{notice}, nil
+	})
+	acks := make(chan []string, 8)
+	fake.SetAcknowledge(func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets, ids []string) error {
+		acked.Store(true)
+		acks <- ids
+		return nil
+	})
+	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
+	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	attempts := make(chan struct{}, 8)
+	first := NewService(catalog, fake.Connector())
 	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	go service.RunNotifies(ctx, func(string, contracts.OperatorNotice) bool {
-		if attempts.Add(1) == 1 {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		first.RunNotifies(ctx, func(string, contracts.OperatorNotice) bool {
+			attempts <- struct{}{}
 			return false
-		}
-		arrived <- struct{}{}
+		}, nil)
+	}()
+	receive(t, attempts)
+	receive(t, rounds)
+	receive(t, rounds)
+	select {
+	case ids := <-acks:
+		t.Fatalf("acknowledged %v after an undelivered notice, want nothing", ids)
+	default:
+	}
+	stop()
+	waitStopped(t, done)
+
+	arrived := make(chan string, 8)
+	restarted := NewService(catalog, fake.Connector())
+	ctx, stop = context.WithCancel(t.Context())
+	defer stop()
+	go restarted.RunNotifies(ctx, func(_ string, got contracts.OperatorNotice) bool {
+		arrived <- got.ID
 		return true
 	}, nil)
-	receive(t, arrived)
+	if got := receive(t, arrived); got != notice.ID {
+		t.Fatalf("delivered %q, want %q", got, notice.ID)
+	}
+	if ids := receive(t, acks); len(ids) != 1 || ids[0] != notice.ID {
+		t.Fatalf("acknowledged %v, want the delivered notice", ids)
+	}
 	select {
-	case <-arrived:
-		t.Fatal("the notice arrived twice")
+	case got := <-arrived:
+		t.Fatalf("the notice %q arrived twice", got)
 	case <-time.After(20 * syncPeriod):
 	}
 }

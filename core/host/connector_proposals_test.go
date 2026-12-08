@@ -456,6 +456,58 @@ func TestAnOccurrenceAtTheEndOfTheWindowIsNotHanded(t *testing.T) {
 	}
 }
 
+func TestSixSchedulesWithTiesAreHandedInStartOrder(t *testing.T) {
+	rig, remote := newDeskRig(t)
+	for _, sched := range []schedule.Schedule{
+		{Name: "a", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T00:00:00Z"},
+		{Name: "b", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T00:10:00Z"},
+		{Name: "c", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T00:20:00Z"},
+		{Name: "d", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T00:10:00Z"},
+		{Name: "e", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T00:00:00Z"},
+		{Name: "f", Task: "revue", Every: "1h", CreatedAt: "2027-02-28T00:30:00Z"},
+	} {
+		if err := rig.store.PutSchedule(sched); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := rig.dispatch(t, deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-01T03:00:00Z", "--zone", "UTC"); err != nil {
+		t.Fatalf("desk events: %v", err)
+	}
+	occupations, capped := remote.occupations()
+	want := []struct {
+		minute int
+		title  string
+	}{
+		{0, "a"},
+		{0, "e"},
+		{10, "b"},
+		{10, "d"},
+		{20, "c"},
+		{30, "f"},
+		{60, "a"},
+		{60, "e"},
+		{70, "b"},
+		{70, "d"},
+		{80, "c"},
+		{90, "f"},
+		{120, "a"},
+		{120, "e"},
+		{130, "b"},
+		{130, "d"},
+		{140, "c"},
+		{150, "f"},
+	}
+	if capped || len(occupations) != len(want) {
+		t.Fatalf("occupations: %d handed, capped %v, want %d handed and not capped", len(occupations), capped, len(want))
+	}
+	for index, expected := range want {
+		start := utc(0).Add(time.Duration(expected.minute) * time.Minute)
+		if !occupations[index].Start.Equal(start) || occupations[index].Title != expected.title {
+			t.Fatalf("occupation %d = %s at %v, want %s at %v", index, occupations[index].Title, occupations[index].Start, expected.title, start)
+		}
+	}
+}
+
 func TestSchedulesWithTheSameStartAreCutInCreationOrder(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	for _, name := range []string{"first", "second"} {

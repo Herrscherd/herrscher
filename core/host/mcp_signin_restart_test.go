@@ -130,3 +130,24 @@ func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 		t.Fatalf("a resolved wait was abandoned at the next start %d times, want 0", got)
 	}
 }
+
+func TestAFailedWithdrawalOfAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
+	dir := t.TempDir()
+	operator := &operatorGateway{withdrawFails: 100}
+	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: operator}}, nil, nil, io.Discard)
+	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	notice := operatorSignInNotice{table: table, ledger: newOperatorPostLedger(dir)}
+
+	withdraw := notice.post(context.Background(), "alpha", "sign in", abandonedWait{ID: "wait-3", Text: abandonedWaitText})
+	if withdraw(context.Background()) {
+		t.Fatal("the resumed wait's post was withdrawn although the platform refused the withdrawal")
+	}
+
+	operator.withdrawFails = 0
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("withdrawLeft after the restart: %v", err)
+	}
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitText); got != 0 {
+		t.Fatalf("a resumed wait was abandoned after the restart %d times, want 0: %v", got, operator.received())
+	}
+}

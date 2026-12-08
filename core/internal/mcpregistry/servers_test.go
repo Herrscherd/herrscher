@@ -82,3 +82,11 @@ func TestResolveOfAnUnconnectedRemoteServerWithoutOAuthReturnsIt(t *testing.T) {
 		t.Fatalf("URL = %q, want %q", server.URL, remoteServerURL)
 	}
 }
+
+func TestAStaleSignInCauseOnAServerWithoutOAuthDoesNotHoldTheTurn(t *testing.T) {
+	record := remoteWithoutOAuth(state.MCPPending)
+	record.Cause = CauseOAuthExpired
+	if AwaitsSignIn(record) {
+		t.Fatal("a server without OAuth holds the turn for a sign in that mcp connect cannot repair")
+	}
+}

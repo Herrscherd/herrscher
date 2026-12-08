@@ -200,7 +200,13 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		if err := ledger.forget(withdrawn); err != nil {
 			slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
 		}
-		return len(withdrawn) == len(posts)
+		if len(withdrawn) == len(posts) {
+			return true
+		}
+		if err := ledger.disarm(posts); err != nil {
+			slog.Warn("the abandon of the posts for the operator left by a resumed wait was not cleared", "err", err)
+		}
+		return false
 	}
 	return withdraw, len(posts) > 0, unrecorded
 }

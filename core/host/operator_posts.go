@@ -115,6 +115,24 @@ func (l *operatorPostLedger) forgetTokens(tokens []string) error {
 	})
 }
 
+func (l *operatorPostLedger) disarm(posts []operatorPost) error {
+	if l == nil || len(posts) == 0 {
+		return nil
+	}
+	tokens := make([]string, 0, len(posts))
+	for _, post := range posts {
+		tokens = append(tokens, post.token)
+	}
+	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+		for idx := range records {
+			if slices.Contains(tokens, records[idx].Token) {
+				records[idx].Abandon = abandonedWait{}
+			}
+		}
+		return records
+	})
+}
+
 func (l *operatorPostLedger) change(edit func([]operatorPostRecord) []operatorPostRecord) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -177,3 +177,21 @@ func TestACloseMarkOfAnOldIncarnationIsDropped(t *testing.T) {
 		t.Fatal("the stale mark was kept")
 	}
 }
+
+func TestResumeAndRestartRefuseASessionWhoseCloseIsStillRunning(t *testing.T) {
+	_, st := keptSessionState(t)
+	var starts []string
+	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
+	settle := h.BeginClose("kept")
+
+	if err := h.Resume("kept"); !errors.Is(err, errSessionCloseInProgress) {
+		t.Fatalf("Resume = %v, want errSessionCloseInProgress", err)
+	}
+	if err := h.RestartWithResume("kept", "token"); !errors.Is(err, errSessionCloseInProgress) {
+		t.Fatalf("RestartWithResume = %v, want errSessionCloseInProgress", err)
+	}
+	if len(starts) != 0 || h.isLive("kept") {
+		t.Fatalf("a reprise started %v while its close was running", starts)
+	}
+	settle(nil)
+}

@@ -438,7 +438,7 @@ func (h *hub) Resume(name string) error {
 	if !ok {
 		return &NotFoundError{Kind: kindSession, Name: name}
 	}
-	if err := h.refuseUnrecordedClose(sess); err != nil {
+	if err := h.refuseClosingSession(sess); err != nil {
 		return err
 	}
 	waiting, stopWaiting := h.untilStopped()

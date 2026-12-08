@@ -10,6 +10,8 @@ import (
 
 var errSessionCloseUnrecorded = errors.New("the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, it starts the session again, and its bridge cannot start while the folder is missing: the daemon log shows it")
 
+var errSessionCloseInProgress = errors.New("the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it")
+
 type closeMark struct {
 	incarnation string
 	unsaved     bool
@@ -64,9 +66,14 @@ func (m *closeMarks) forget(name string) {
 	delete(m.marks, name)
 }
 
-func (h *hub) refuseUnrecordedClose(sess state.Session) error {
-	if mark, ok := h.closes.of(sess); ok && mark.unsaved {
+func (h *hub) refuseClosingSession(sess state.Session) error {
+	mark, ok := h.closes.of(sess)
+	switch {
+	case !ok:
+		return nil
+	case mark.unsaved:
 		return h.localized(fmt.Errorf("%s: %w", sess.Name, errSessionCloseUnrecorded))
+	default:
+		return h.localized(fmt.Errorf("%s: %w", sess.Name, errSessionCloseInProgress))
 	}
-	return nil
 }

@@ -554,18 +554,14 @@ func (s *State) OnSessionRemoved(observe func(name string)) {
 	s.sessionGone = append(s.sessionGone, observe)
 }
 
-// OnSessionArchived registers observe to run with the name of each session
-// SetArchived archives. It runs under the state lock and must not call back
-// into the State.
+// OnSessionArchived registers observe, run under the state lock with each archived name.
 func (s *State) OnSessionArchived(observe func(name string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sessionArchived = append(s.sessionArchived, observe)
 }
 
-// OnSessionRenamed registers observe to run with the old and the new name of
-// each session RenameSession renames. Like OnSessionRemoved, it runs under the
-// state lock and must not call back into the State.
+// OnSessionRenamed registers observe, run under the state lock with each old and new name.
 func (s *State) OnSessionRenamed(observe func(oldName, newName string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

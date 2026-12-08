@@ -89,6 +89,7 @@ const (
 	HostFaultLedgerWithoutToken             = "cli.host.fault.ledger_without_token"
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
 	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
+	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
 )
 
 const (
@@ -205,6 +206,7 @@ func connectorKeys() map[Key][]string {
 		HostFaultLedgerWithoutToken:                nil,
 		HostFaultLinkUnrecorded:                    nil,
 		HostFaultSessionCloseUnrecorded:            nil,
+		HostFaultSessionCloseInProgress:            nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

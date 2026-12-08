@@ -13,11 +13,12 @@ import (
 )
 
 const (
-	mcpSignInWait        = 10 * time.Minute
-	signInCommandParam   = "Command"
-	signInNamesParam     = "Names"
-	signInCommand        = nsMCP + " " + verbMCPConnect
-	signInNamesSeparator = ", "
+	mcpSignInWait          = 10 * time.Minute
+	signInCommandParam     = "Command"
+	signInNamesParam       = "Names"
+	signInCommand          = nsMCP + " " + verbMCPConnect
+	signInNamesSeparator   = ", "
+	signInCommandSeparator = " "
 )
 
 type signInOutcome uint8
@@ -198,8 +199,12 @@ func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Not
 func signInRequiredNotice(name string) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
 		contracts.Text(nameParam, name),
-		contracts.Text(signInCommandParam, signInCommand+" "+name),
+		contracts.Text(signInCommandParam, signInCommandLine(name)),
 	}}
+}
+
+func signInCommandLine(name string) string {
+	return strings.Join([]string{signInCommand, name}, signInCommandSeparator)
 }
 
 func signInExpiredNotice(names []string) contracts.Notice {

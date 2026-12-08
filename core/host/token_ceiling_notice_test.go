@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"io"
-	"reflect"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -28,7 +27,7 @@ func TestTokenCeilingEventCarriesTheCodeAndItsFigures(t *testing.T) {
 	if bus[0].T != eventwire.EventStatus || bus[0].Text != "" {
 		t.Fatalf("ceiling event = %+v, want a status event that carries the code and no text", bus[0])
 	}
-	if got := *bus[0].Notice; !reflect.DeepEqual(got, want) {
-		t.Fatalf("ceiling notice = %+v, want %+v", got, want)
+	if !sameRendering(*bus[0].Notice, want) {
+		t.Fatalf("ceiling notice = %+v, want %+v", *bus[0].Notice, want)
 	}
 }

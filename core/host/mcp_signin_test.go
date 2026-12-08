@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"io"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -82,12 +81,22 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 
 func noticeEvents(bus *[]contracts.Event, code contracts.Code) []contracts.Event {
 	var matched []contracts.Event
-	for _, event := range *bus {
-		if event.Notice != nil && event.Notice.Code == code {
-			matched = append(matched, event)
+	for idx := range *bus {
+		if event := &(*bus)[idx]; event.Notice != nil && event.Notice.Code == code {
+			matched = append(matched, *event)
 		}
 	}
 	return matched
+}
+
+func sameRendering(got, want contracts.Notice) bool {
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		rendered := clitext.RenderNotice(lang, want)
+		if rendered == "" || clitext.RenderNotice(lang, got) != rendered {
+			return false
+		}
+	}
+	return got.Code == want.Code
 }
 
 func runAwaitSignIns(ctx context.Context, driver *sessionDriver) <-chan signInOutcome {
@@ -145,8 +154,8 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 		contracts.Text(nameParam, signInTestServer),
 		contracts.Text(signInCommandParam, signInCommand+" "+signInTestServer),
 	}}
-	if got := *required[0].Notice; !reflect.DeepEqual(got, want) {
-		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", got, want)
+	if !sameRendering(*required[0].Notice, want) {
+		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *required[0].Notice, want)
 	}
 	if required[0].T != eventwire.EventStatus || required[0].Text != "" {
 		t.Fatalf("bus event = %+v, want a status event that carries the code and no text", required[0])

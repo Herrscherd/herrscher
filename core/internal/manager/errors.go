@@ -29,6 +29,10 @@ var (
 	ErrMissingChannel = clitext.SentinelError("missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = clitext.SentinelError("missing name")
+	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
+	ErrSessionCloseUnsaved = clitext.SentinelError("the session is stopped and still listed, because its removal was not saved")
+	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
+	ErrSessionWorkdirGone = clitext.SentinelError("the session folder no longer exists")
 	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
 	ErrAgentMCPRemoved = clitext.SentinelError("agent create no longer takes --mcp")
 	// ErrMissingPath is returned when a command omits the path it operates on.
@@ -225,6 +229,18 @@ func restartLostError(messages *clitext.Messages, lang i18n.Language, name strin
 	english := fmt.Sprintf("backend restart: %v; rollback failed, session %s out of service: %v", restartErr, name, rollbackErr)
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: restartErr.Error(), clitext.ParamRollbackErr: rollbackErr.Error()}
 	return localize(messages, lang, english, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
+}
+
+func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, name string, cause error) error {
+	english := fmt.Sprintf("session %s is stopped and still listed: its removal was not saved (%v)", name, cause)
+	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: cause.Error()}
+	return localize(messages, lang, english, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
+}
+
+func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name, dir string) error {
+	english := fmt.Sprintf("session %s cannot be resumed: its folder %s no longer exists", name, dir)
+	params := clitext.Params{clitext.ParamName: name}
+	return localize(messages, lang, english, clitext.SessionWorkdirGone, params, ErrSessionWorkdirGone)
 }
 
 func newDirtyWorktreeError(name, branch string, cause error) error {

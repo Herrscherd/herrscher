@@ -222,10 +222,25 @@ func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, er
 	return batch, err
 }
 
+func (h *hub) BeginClose(name string) func(error) {
+	h.lifecycle.Lock()
+	defer h.lifecycle.Unlock()
+	h.closes.begin(name, h.incarnationOf(name))
+	return func(err error) {
+		h.lifecycle.Lock()
+		defer h.lifecycle.Unlock()
+		h.closes.finish(name, err)
+	}
+}
+
 func (h *hub) reviveLocked(ctx context.Context, name string, window teardownWindow) ([]retirement, error) {
 	sess, ok := h.st.FindSession(name)
-	if !ok || sess.Archived {
+	if _, closing := h.closes.of(sess); !ok || sess.Archived || closing {
 		return nil, nil
+	}
+	if err := h.admitWorkdir(sess); err != nil {
+		h.journalStart(name, err)
+		return nil, err
 	}
 	retired, err := h.goLiveBridgedLocked(ctx, sess, window)
 	h.journalStart(name, err)

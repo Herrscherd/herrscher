@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func renamedCoordinator(t *testing.T, sessions []state.Session, cr *fakeCreator, seeded *[]string) *coordinator {
@@ -36,7 +37,7 @@ func commitIn(t *testing.T, dir, file string) {
 		t.Fatal(err)
 	}
 	for _, argv := range [][]string{{"add", file}, {"commit", "-q", "-m", file}} {
-		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, argv...)...).CombinedOutput(); err != nil {
+		if out, err := gitenv.Command(t.Context(), append([]string{"-C", dir}, argv...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", argv, err, out)
 		}
 	}

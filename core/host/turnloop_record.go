@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -68,19 +67,27 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 	if d.sink.Usage == nil {
 		return
 	}
-	records := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
+	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
+	if err != nil {
+		d.noticeLog.Warn("usage tool outputs not recorded", "err", err)
+	}
 	if len(records) == 0 {
 		return
 	}
 	d.sink.Usage(ctx, records)
 }
 
-func withToolOutputs(records []usage.Record, calls []timeline.Call) []usage.Record {
+func withToolOutputs(records []usage.Record, calls []timeline.Call) ([]usage.Record, error) {
 	outputs := timeline.OutputsByTool(calls)
-	if len(records) > 0 && len(outputs) > 0 {
-		records[0].ToolOutputs = outputs
+	if len(records) == 0 || len(outputs) == 0 {
+		return records, nil
 	}
-	return records
+	fitted, err := usage.FitToolOutputs(records[0], outputs)
+	if err != nil {
+		return records, err
+	}
+	records[0].ToolOutputs = fitted
+	return records, nil
 }
 
 func usageRecords(session string, when time.Time, model string, event contracts.Event) []usage.Record {
@@ -163,7 +170,14 @@ func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard
 		return
 	}
 	d.Interrupt()
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("turn.token_ceiling", map[string]any{"Spent": strconv.FormatUint(spent, 10), "Margin": strconv.FormatUint(guard.headroom, 10)})})
+	d.fanOutNotice(ctx, tokenCeilingNotice(spent, guard.headroom))
+}
+
+func tokenCeilingNotice(spent, margin uint64) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeTurnTokenCeiling, Args: []contracts.Arg{
+		contracts.Text("Spent", strconv.FormatUint(spent, 10)),
+		contracts.Text("Margin", strconv.FormatUint(margin, 10)),
+	}}
 }
 
 func promptSize(e contracts.Event) int {

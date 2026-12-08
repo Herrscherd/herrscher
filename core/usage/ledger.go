@@ -79,12 +79,9 @@ func (l Ledger) Append(ctx context.Context, records []Record) error {
 	}
 	lines := make(map[string][]byte)
 	for index := range records {
-		line, err := json.Marshal(records[index])
+		line, err := encodeLine(records[index])
 		if err != nil {
-			return fmt.Errorf("usage record: %w", err)
-		}
-		if len(line) >= maxLedgerLine {
-			return fmt.Errorf("usage record: %w", ErrRecordTooLong)
+			return err
 		}
 		name := fileName(records[index].Time)
 		lines[name] = append(append(lines[name], line...), '\n')
@@ -93,6 +90,17 @@ func (l Ledger) Append(ctx context.Context, records []Record) error {
 		return err
 	}
 	return l.Prune()
+}
+
+func encodeLine(record Record) ([]byte, error) {
+	line, err := json.Marshal(record)
+	if err != nil {
+		return nil, fmt.Errorf("usage record: %w", err)
+	}
+	if len(line) >= maxLedgerLine {
+		return nil, fmt.Errorf("usage record: %w", ErrRecordTooLong)
+	}
+	return line, nil
 }
 
 func (l Ledger) lockDir() string {

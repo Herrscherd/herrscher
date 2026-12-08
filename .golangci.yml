@@ -259,6 +259,9 @@ linters:
       - path: ^core/internal/sessionmove/sessionmove\.go$
         linters: [gosec]
         text: "^G204:"
+      - path: ^core/gitenv/gitenv\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^core/envx/hide\.go$
         linters: [gochecknoglobals]
         text: "^hidden is a global variable"
@@ -312,6 +315,12 @@ linters:
       - path: ^manage/version.go$
         linters: [nilerr]
         text: "returns nil"
+      - path: ^core/clitext/clitext\.go$
+        linters: [gochecknoglobals]
+        text: "^(hostCatalog|pluginCatalogMemo) is a global"
+      - path: ^core/host/messages\.go$
+        linters: [gochecknoglobals]
+        text: "^embeddedHostCatalog is a global"
       - path: ^core/bridge/log.go$
         linters: [gochecknoglobals]
         text: "^logger is a global"

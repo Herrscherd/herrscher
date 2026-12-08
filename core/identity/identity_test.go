@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func gitRepo(t *testing.T) string {
@@ -17,8 +19,8 @@ func gitRepo(t *testing.T) string {
 
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(gitenv.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
@@ -52,8 +54,20 @@ func TestFromDirLeavesUnsetKeysEmpty(t *testing.T) {
 
 func isolate(t *testing.T) {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	useGlobalConfig(t, "")
+}
+
+func useGlobalConfig(t *testing.T, content string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "gitconfig")
+	t.Setenv("GIT_CONFIG_GLOBAL", path)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	if content == "" {
+		return
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestFromDirIsSilentWhenNothingIsConfigured(t *testing.T) {
@@ -71,13 +85,7 @@ func TestFromDirIsSilentOutsideARepositoryWithNoGlobalConfig(t *testing.T) {
 }
 
 func TestFromDirFallsBackToTheGlobalConfigOutsideARepository(t *testing.T) {
-	home := t.TempDir()
-	global := filepath.Join(home, "gitconfig")
-	if err := os.WriteFile(global, []byte("[user]\n\tname = Jane Doe\n\temail = jane@example.com\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	useGlobalConfig(t, "[user]\n\tname = Jane Doe\n\temail = jane@example.com\n")
 
 	got := FromDir(t.Context(), t.TempDir())
 	want := Identity{Name: "Jane Doe", Email: "jane@example.com"}
@@ -87,13 +95,7 @@ func TestFromDirFallsBackToTheGlobalConfigOutsideARepository(t *testing.T) {
 }
 
 func TestFromDirPrefersTheRepositoryConfigOverTheGlobalOne(t *testing.T) {
-	home := t.TempDir()
-	global := filepath.Join(home, "gitconfig")
-	if err := os.WriteFile(global, []byte("[user]\n\tname = Global Name\n\temail = global@example.com\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
+	useGlobalConfig(t, "[user]\n\tname = Global Name\n\temail = global@example.com\n")
 
 	repo := gitRepo(t)
 	git(t, repo, "config", "user.email", "local@example.com")

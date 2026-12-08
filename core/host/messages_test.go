@@ -209,7 +209,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"handoff.account_inherited":              {"Account", "Command", "Detail", "Source"},
 		"handoff.not_delivered":                  {"Detail", "Name"},
 		"turn.budget_refused":                    {"Reason"},
-		"turn.token_ceiling":                     {"Margin", "Spent"},
 		"coordination.report_refused":            nil,
 		"coordination.report_delivered":          {"Parent"},
 		"coordination.delegate_refused":          nil,

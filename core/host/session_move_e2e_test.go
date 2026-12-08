@@ -36,7 +36,6 @@ var errLinkCut = errors.New("the ssh link was cut in the middle of the transfer"
 
 type moveWorld struct {
 	t        *testing.T
-	layout   RuntimeLayout
 	st       *state.State
 	placer   hostPlacer
 	host     state.Host
@@ -48,7 +47,6 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	t.Helper()
 	ctx := t.Context()
 	src := sourceRoot(t)
-	layout := testRuntime(t)
 	isolateMoveHome(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.SetSource(src); err != nil {
@@ -58,14 +56,14 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	if err := st.SetWorkspace(workspace); err != nil {
 		t.Fatal(err)
 	}
-	host := provisionE2EHost(ctx, t, layout, st, target, src)
+	host := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, workspace)
-	placer := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), func() string { return service.SourceVersion(ctx, src) })
+	placer := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), func() string { return service.SourceVersion(ctx, src) })
 	repo := host.Workspace + "/" + moveProject
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)
 	}
-	return &moveWorld{t: t, layout: layout, st: st, placer: placer, host: host, local: workspace}
+	return &moveWorld{t: t, st: st, placer: placer, host: host, local: workspace}
 }
 
 func (w *moveWorld) startSession() string {
@@ -154,7 +152,7 @@ func (w *moveWorld) localSnapshot(path string) string {
 }
 
 func (w *moveWorld) remoteRun() hostRunner {
-	return runnerForTest(w.t, w.layout, w.host)
+	return runnerForTest(w.t, w.host)
 }
 
 func (w *moveWorld) remoteSnapshot(path string) string {

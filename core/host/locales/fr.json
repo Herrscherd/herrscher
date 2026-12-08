@@ -715,11 +715,6 @@
     "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
   },
   {
-    "id": "turn.token_ceiling",
-    "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
-    "other": "tour interrompu, plafond de tokens atteint ({{.Spent}} tokens sur ce tour, marge {{.Margin}})"
-  },
-  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refusé"

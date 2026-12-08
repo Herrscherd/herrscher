@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -25,10 +26,14 @@ const CauseOAuthExpired = "oauth_expired"
 // CauseOAuthUnavailable is the cause of an OAuth MCP server whose provider could not answer the token request.
 const CauseOAuthUnavailable = "oauth_unavailable"
 
+type valueReader func(ctx context.Context, dir string, names []string) (map[string]string, error)
+
 // Keeper is the vault of the daemon's MCP servers with the refresher that renews their OAuth tokens, shared by everything that reads them.
 type Keeper struct {
 	Dir         string
 	client      *http.Client
+	store       oauthflow.Store
+	read        valueReader
 	refresher   *oauthflow.Refresher
 	mu          sync.Mutex
 	unavailable map[string]time.Time
@@ -41,7 +46,11 @@ func NewKeeper(dir string) *Keeper {
 
 // NewKeeperWithClient returns the keeper of the vault in dir, whose calls to the providers go through client.
 func NewKeeperWithClient(dir string, client *http.Client) *Keeper {
-	return &Keeper{Dir: dir, client: client, refresher: oauthflow.NewRefresher(oauthflow.VaultStore{Dir: dir}, client)}
+	return newKeeper(dir, client, oauthflow.VaultStore{Dir: dir}, vault.Values)
+}
+
+func newKeeper(dir string, client *http.Client, store oauthflow.Store, read valueReader) *Keeper {
+	return &Keeper{Dir: dir, client: client, store: store, read: read, refresher: oauthflow.NewRefresher(store, client)}
 }
 
 // Client returns the client of the calls the daemon makes to the providers of its OAuth MCP servers.
@@ -111,6 +120,20 @@ func NeedsSignIn(err error) bool {
 // ProviderUnavailable reports whether the provider of an OAuth MCP server could not answer, which leaves its sign in as it is.
 func ProviderUnavailable(err error) bool {
 	return errors.Is(err, oauthflow.ErrProviderUnavailable)
+}
+
+// AwaitsSignIn reports whether a turn must wait for the sign in of the server of record: an OAuth server marked to sign in again, the only sign in that mcp connect can repair.
+func AwaitsSignIn(record state.MCPServer) bool {
+	return record.OAuth != nil && record.Cause == CauseOAuthExpired && record.Status != state.MCPDisabled
+}
+
+// LacksTokens reports whether an OAuth server that is meant to serve turns has no token stored, so that its first turn must wait for the sign in.
+func (k *Keeper) LacksTokens(ctx context.Context, record state.MCPServer) bool {
+	if k == nil || record.OAuth == nil || record.Status == state.MCPDisabled || record.Cause == CauseOAuthUnavailable || k.isHeldUnavailable(record.Name) {
+		return false
+	}
+	_, err := k.store.Load(ctx, OAuthSlot(record.Name))
+	return errors.Is(err, oauthflow.ErrNoTokens)
 }
 
 // MarkSignInNeeded records on the server of store that its sign in must be done again.

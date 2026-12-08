@@ -145,7 +145,8 @@ The tokens of tool results are measured per turn and per tool, with the same
 estimate of about four bytes per token. The size comes from the bytes the backend
 gives for each finished call. A call whose size the backend did not give is counted
 as unmeasured and adds no tokens. The `tokens` view of `herrscher usage` lists the
-tools of the period, and `--json` gives every tool under `spend.toolOutputs`.
+tools of the period, and `--json` gives every tool under `spend.toolOutputs`. A turn
+that ran very many tools keeps only its heaviest ones in the ledger.
 This is a measurement only: no switch changes it, and it changes no prompt.
 See [Usage](observability.md#usage-from-the-ledger).
 

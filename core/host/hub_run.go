@@ -238,6 +238,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
+	sessions.ledger = newOperatorPostLedger(partDir)
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
@@ -245,6 +246,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)
 	}
+	sessions.keeper = deps.handler.MCPKeeper()
 	kinds := contributedKinds(options.ContributedCommands)
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
@@ -331,7 +333,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}()
 	deps.schedSlot.sched = intake.sched
 	intake.startScheduler(ctx)
-	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify)
+	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify, sessions.prSightings)
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)

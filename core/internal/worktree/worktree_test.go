@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func TestPathAndBranch(t *testing.T) {
@@ -68,7 +69,7 @@ func initRepoWith(t *testing.T, initFlags ...string) string {
 		{"config", "user.name", "t"},
 		{"commit", "--allow-empty", "-m", "init"},
 	} {
-		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+		cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
@@ -80,7 +81,7 @@ func initRepoWith(t *testing.T, initFlags ...string) string {
 		{"add", ".gitignore"},
 		{"commit", "-m", "ignore worktree scratch dir"},
 	} {
-		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+		cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
@@ -90,7 +91,7 @@ func initRepoWith(t *testing.T, initFlags ...string) string {
 
 func gitAt(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %s", args, out)
 	}
@@ -419,7 +420,7 @@ func TestCreateWithBaseBranchesOffIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "work"}} {
-		if out, runErr := exec.CommandContext(t.Context(), "git", append([]string{"-C", pa}, args...)...).CombinedOutput(); runErr != nil {
+		if out, runErr := gitenv.Command(t.Context(), append([]string{"-C", pa}, args...)...).CombinedOutput(); runErr != nil {
 			t.Fatalf("git %v: %v (%s)", args, runErr, out)
 		}
 	}
@@ -511,7 +512,7 @@ func TestASessionThatComesBackReturnsToItsBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"add", "."}, {"commit", "-m", "the work"}} {
-		if out, runErr := exec.CommandContext(t.Context(), "git", append([]string{"-C", p}, args...)...).CombinedOutput(); runErr != nil {
+		if out, runErr := gitenv.Command(t.Context(), append([]string{"-C", p}, args...)...).CombinedOutput(); runErr != nil {
 			t.Fatalf("git %v: %v\n%s", args, runErr, out)
 		}
 	}
@@ -540,7 +541,7 @@ func TestANewSessionStillBranchesFromItsBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"add", "."}, {"commit", "-m", "a"}} {
-		if out, runErr := exec.CommandContext(t.Context(), "git", append([]string{"-C", first}, args...)...).CombinedOutput(); runErr != nil {
+		if out, runErr := gitenv.Command(t.Context(), append([]string{"-C", first}, args...)...).CombinedOutput(); runErr != nil {
 			t.Fatalf("git %v: %v\n%s", args, runErr, out)
 		}
 	}

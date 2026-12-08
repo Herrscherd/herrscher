@@ -21,6 +21,8 @@ func (usageReplyBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent 
 
 func (usageReplyBackend) Close() error { return nil }
 
+const outlivedSeedBudget = 500 * time.Millisecond
+
 type blockingCompactBackend struct{ usageReplyBackend }
 
 func (blockingCompactBackend) Compact(ctx context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
@@ -62,7 +64,7 @@ func seedWithAutomaticCompactionAndPublish(backend contracts.Backend, timeout ti
 
 func TestSeedReturnsItsReplyWhenTheAutomaticCompactionOutlivesTheSeed(t *testing.T) {
 	for range 5 {
-		reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, cutSeedBudget, nil)
+		reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, outlivedSeedBudget, nil)
 		if err != nil {
 			t.Fatalf("seed error = %v, want the reply that the turn already produced", err)
 		}

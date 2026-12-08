@@ -33,11 +33,35 @@ func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	note := func(key clitext.Key, params clitext.Params) {
 		probe.notes = append(probe.notes, textOrError(cliMessages.Text(lang, key, params)))
 	}
+	var (
+		key       runner.HostKey
+		keyErr    error
+		digestOut string
+		digestErr error
+		load      float64
+		loadErr   error
+	)
+	together(
+		func() {
+			if host.SSH != "" {
+				key, keyErr = runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
+			}
+		},
+		func() {
+			if run != nil && host.Bin != "" && host.BinSHA256 != "" {
+				digestOut, digestErr = capture(ctx, run, runner.BinaryDigestArgv(host.Bin)...)
+			}
+		},
+		func() {
+			if run != nil {
+				load, loadErr = measureLoad(ctx, run)
+			}
+		},
+	)
 	if host.SSH != "" {
-		key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 		switch {
-		case err != nil:
-			probe.notes = append(probe.notes, localizeHostError(messages, cliMessages, lang, err).Error())
+		case keyErr != nil:
+			probe.notes = append(probe.notes, localizeHostError(messages, cliMessages, lang, keyErr).Error())
 		case host.HostKey == "":
 			note(clitext.HostKeyUnpinned, clitext.Params{clitext.ParamHost: host.Name, clitext.ParamFingerprint: key.Fingerprint})
 		case key.Fingerprint != host.HostKey:
@@ -47,9 +71,9 @@ func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	}
 	if run != nil {
 		if host.Bin != "" {
-			probe.notes = append(probe.notes, binaryNotes(ctx, cliMessages, lang, host, run)...)
+			probe.notes = append(probe.notes, binaryNotes(cliMessages, lang, host, digestOut, digestErr)...)
 		}
-		if load, err := measureLoad(ctx, run); err == nil {
+		if loadErr == nil {
 			probe.load, probe.loadAt = &load, time.Now()
 		}
 	}
@@ -78,16 +102,15 @@ func (probe hostProbe) apply(host *state.Host) error {
 	return nil
 }
 
-func binaryNotes(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner) []string {
+func binaryNotes(cliMessages *clitext.Messages, lang i18n.Language, host state.Host, digestOut string, digestErr error) []string {
 	if host.BinSHA256 == "" {
 		text, err := cliMessages.Text(lang, clitext.HostBinaryUnrecorded, clitext.Params{clitext.ParamHost: host.Name})
 		return []string{textOrError(text, err)}
 	}
-	out, err := capture(ctx, run, runner.BinaryDigestArgv(host.Bin)...)
-	if err != nil {
+	if digestErr != nil {
 		return nil
 	}
-	got, err := runner.ParseDigest(out)
+	got, err := runner.ParseDigest(digestOut)
 	if err != nil || got == host.BinSHA256 {
 		return nil
 	}

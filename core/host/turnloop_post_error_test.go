@@ -45,7 +45,7 @@ func operatorThrough(table *sessionTable) *noticeSlot {
 	slot.bindOperator(operatorChannel{
 		reaches: table.reachesOperator,
 		post: func(ctx context.Context, session, _ string, _ map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
-			return table.postToOperator(ctx, session, "text", ledger)
+			return table.postToOperator(ctx, session, "text", abandonedWait{}, ledger)
 		},
 	})
 	return slot
@@ -64,7 +64,7 @@ func TestAnIdentifierReturnedWithAnErrorIsNeverAcknowledged(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
-	if _, landed := driver.postForOperator(t.Context(), "link", targets); landed {
+	if _, landed := driver.postForOperator(t.Context(), "link", abandonedWait{}, targets); landed {
 		t.Fatal("postForOperator reported a landed post for an identifier returned with an error, want none")
 	}
 }
@@ -73,7 +73,7 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnOnAbandon(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
-	posts, _ := driver.postForOperator(t.Context(), "link", targets)
+	posts, _ := driver.postForOperator(t.Context(), "link", abandonedWait{}, targets)
 	driver.withdrawForOperator(t.Context(), posts)
 	if !slices.Contains(gateway.withdrawn, "message-1") {
 		t.Fatalf("withdrawn %v, want message-1 withdrawn on abandon", gateway.withdrawn)
@@ -85,11 +85,11 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
 	ledger := newOperatorPostLedger(t.TempDir())
-	reserved, err := ledger.reserve(pendingRecordsOf(targets))
+	reserved, err := ledger.reserve(pendingRecordsOf(targets, abandonedWait{}))
 	if err != nil {
 		t.Fatalf("reserve: %v", err)
 	}
-	posts, _ := driver.postForOperator(t.Context(), "link", targets)
+	posts, _ := driver.postForOperator(t.Context(), "link", abandonedWait{}, targets)
 	if err := ledger.settle(reserved, posts); err != nil {
 		t.Fatalf("settle: %v", err)
 	}

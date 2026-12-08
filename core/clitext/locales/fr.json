@@ -3444,11 +3444,6 @@
     "other": "clone attend owner/name, ou une URL de clonage en https ou en ssh"
   },
   {
-    "id": "cli.host.err.config_count",
-    "description": "Reply of a host command, err config count",
-    "other": "GIT_CONFIG_COUNT n'est pas un compte utilisable : retirez-le, ou donnez-lui un nombre de 0 à 1000"
-  },
-  {
     "id": "cli.host.err.no_host",
     "description": "Reply of a host command, err no host",
     "other": "la session veut l'hôte \"{{.Host}}\" mais aucun hôte n'est enregistré"
@@ -9256,6 +9251,11 @@
     "id": "cli.help.param.mcp.header.session",
     "description": "Aide du paramètre session de mcp header",
     "other": "la session qui demande les en-têtes"
+  },
+  {
+    "id": "cli.mcp.error.connect_other_owner",
+    "description": "Raison pour laquelle un serveur MCP n'est pas connecté parce qu'une autre personne en est propriétaire, Name est le nom",
+    "other": "le serveur MCP {{.Name}} appartient à une autre personne, il ne peut pas être connecté d'ici"
   },
   {
     "id": "cli.mcp.error.oauth_expired",

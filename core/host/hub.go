@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -97,6 +98,7 @@ type hub struct {
 
 	approvals    *approvalTable
 	sessions     *sessionTable
+	folds        *transcripts.Cache
 	desk         *approvalDesk
 	selfRestarts *selfRestarts
 }
@@ -117,13 +119,17 @@ func withForge(credentials *forgecreds.Credentials) hubOption {
 	return func(h *hub) { h.forge = credentials }
 }
 
+func withTranscripts(folds *transcripts.Cache) hubOption {
+	return func(h *hub) { h.folds = folds }
+}
+
 func (h *hub) bindSessionState() {
 	h.persists = h.sessions.persists
 	h.checkpoints = &h.sessions.checkpoints
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+	created := &hub{folds: transcripts.NewCache(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -239,8 +245,8 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		sessions:        h.sessions,
 		desk:            h.desk,
 		persists:        oneShot,
-		recordUsage: func(sess state.Session, records []usage.Record) {
-			h.recordUsageWith(oneShot, sess, records)
+		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
+			h.recordUsageWith(ctx, oneShot, sess, records)
 		},
 		resume: func(session, token string) {
 			h.keepResumeTokenWith(oneShot, session, token)
@@ -276,6 +282,13 @@ func (h *hub) CreateCoordinated(ctx context.Context, spec contracts.CreateSessio
 }
 
 func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+	args := createArgs(spec, vendor, model)
+	return h.reconciling(ctx, func() (contracts.Result, error) {
+		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
+	})
+}
+
+func createArgs(spec contracts.CreateSession, vendor, model string) map[string]string {
 	args := map[string]string{paramName: spec.Name}
 	setStr := func(key, value string) {
 		if value != "" {
@@ -284,6 +297,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	}
 	setStr("channel_id", spec.ChannelID)
 	setStr("project", spec.Project)
+	setStr("repo", spec.Repo)
 	setStr("clone", spec.Clone)
 	setStr("cmd", spec.Cmd)
 	setStr("backend", spec.Backend)
@@ -311,9 +325,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	if spec.ConsolidateEvery != 0 {
 		args["consolidate_every"] = strconv.Itoa(spec.ConsolidateEvery)
 	}
-	return h.reconciling(ctx, func() (contracts.Result, error) {
-		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
-	})
+	return args
 }
 
 func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Result, error) {
@@ -327,15 +339,15 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 }
 
 func (h *hub) Sessions() []contracts.SessionInfo {
-	return sessionInfos(h.st, h.partDir, h.sessions.compaction, modelTermsFor(h.models))
+	return sessionInfos(h.st, h.partDir, h.folds, h.sessions.compaction, modelTermsFor(h.models))
 }
 
-func sessionInfos(st *state.State, partDir string, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
+func sessionInfos(st *state.State, partDir string, folds *transcripts.Cache, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
 	sessions := st.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	for idx := range sessions {
 		live := sessions[idx]
-		sum := state.ReadTranscriptSummary(state.TranscriptPath(partDir, live.Name))
+		sum := folds.Summary(state.TranscriptPath(partDir, live.Name))
 		out = append(out, contracts.SessionInfo{
 			Name:               live.Name,
 			Incarnation:        live.Incarnation,
@@ -346,6 +358,7 @@ func sessionInfos(st *state.State, partDir string, policy compactionPolicy, term
 			Model:              sessionModel(live),
 			Effort:             sessionEffort(live),
 			Project:            live.Project,
+			Repo:               live.RepoName(),
 			Archived:           live.Archived,
 			Resumable:          live.ResumeToken != "",
 			LastTs:             sum.LastTs,
@@ -383,7 +396,7 @@ func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
 }
 
 func scrollbackOf(partDir, name string) []contracts.ScrollbackLine {
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, name), scrollbackCap)
+	entries := transcripts.Last(state.TranscriptPath(partDir, name), scrollbackCap)
 	if len(entries) == 0 {
 		return nil
 	}

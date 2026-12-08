@@ -136,8 +136,8 @@ func TestLimitLinesChipShowsPlansThatAreNotAccountNames(t *testing.T) {
 	}{
 		{
 			name:     "a plan is chipped",
-			accounts: []AccountLimits{{Vendor: "claude", Plan: "Max 20×", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}}},
-			want:     "✳ CLAUDE  [Max 20×]  ● ok",
+			accounts: []AccountLimits{{Vendor: "claude", Plan: "Ultra", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}}},
+			want:     "✳ CLAUDE  [Ultra]  ● ok",
 		},
 		{
 			name: "a plan named like an account is not chipped",

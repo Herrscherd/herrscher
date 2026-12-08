@@ -30,7 +30,7 @@ func AppendParticipant(path, userID string) (bool, error) {
 		return false, err
 	}
 	if _, err := file.WriteString(userID + "\n"); err != nil {
-		closeLogged(file)
+		CloseLogged(file)
 		return false, err
 	}
 	if err := file.Close(); err != nil {
@@ -50,7 +50,7 @@ func ReadParticipants(path string) []string {
 	if err != nil {
 		return nil
 	}
-	defer closeLogged(file)
+	defer CloseLogged(file)
 	var out []string
 	seen := make(map[string]bool)
 	scanner := bufio.NewScanner(file)

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -60,7 +61,7 @@ func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(st, t.TempDir(), compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(), compactPolicy(0), modelTermsFor(nil))
 	want := contracts.SessionPullRequest{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}
 	if len(infos) != 1 || infos[0].PullRequest != want {
 		t.Fatalf("session info pull request = %+v, want %+v", infos, want)
@@ -76,7 +77,7 @@ func TestSessionInfoOmitsAPullRequestWhoseStateIsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(st, t.TempDir(), compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(), compactPolicy(0), modelTermsFor(nil))
 	if len(infos) != 1 || infos[0].PullRequest != (contracts.SessionPullRequest{}) {
 		t.Fatalf("session info pull request = %+v, want none for an unknown state", infos)
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -16,6 +17,7 @@ import (
 
 const (
 	paramProject         = "project"
+	paramRepo            = "repo"
 	verbWorktreeBranches = "branches"
 )
 
@@ -27,22 +29,32 @@ func (r worktreeBranchesError) Error() string { return string(r.key) }
 
 type worktreeBranchesView struct {
 	Project    string   `json:"project"`
+	Repo       string   `json:"repo"`
 	Current    string   `json:"current"`
 	Default    string   `json:"default"`
 	CheckedOut []string `json:"checkedOut"`
+}
+
+type worktreeRefusal struct {
+	key  clitext.Key
+	name string
 }
 
 func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsWorktree, verbWorktreeBranches).Reads().
 		Help(clitext.CmdWorktreeBranchesHelp).
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
+		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			project := in.Get(paramProject)
-			repo, refusal := worktreeBranchesRepo(ctx, store, project)
-			if refusal != "" {
-				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal}, refusal, clitext.Params{clitext.ParamName: escapeLine(project)})
+			project, repo := in.Get(paramProject), in.Get(paramRepo)
+			if err := repoOfProject(store, project, repo); err != nil {
+				return contracts.Result{}, err
 			}
-			view, err := readWorktreeBranches(ctx, project, repo)
+			dir, refusal := worktreeBranchesDir(ctx, store, project, repo)
+			if refusal.key != "" {
+				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
+			}
+			view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -51,24 +63,52 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 		})
 }
 
-func worktreeBranchesRepo(ctx context.Context, store *state.State, project string) (string, clitext.Key) {
+func repoOfProject(store *state.State, project, repo string) error {
+	if repo == "" {
+		return nil
+	}
+	known, ok := store.FindProject(project)
+	if !ok || slices.Contains(known.Repos, repo) {
+		return nil
+	}
+	return &manager.RepoNotInProjectError{Repo: repo, Project: project}
+}
+
+func repoName(project, repo string) string {
+	if repo != "" {
+		return repo
+	}
+	return project
+}
+
+func worktreeBranchesDir(ctx context.Context, store *state.State, project, repo string) (string, worktreeRefusal) {
 	workspace := store.WorkspaceRoot()
 	if !manager.ValidProject(project) || workspace == "" {
-		return "", clitext.WorktreeBranchesProject
+		return "", worktreeRefusal{key: clitext.WorktreeBranchesProject, name: project}
 	}
-	repo, err := filepath.EvalSymlinks(manager.RepoFor(workspace, project))
+	if repo == "" {
+		return gitRepoDir(ctx, manager.RepoFor(workspace, project), project, clitext.WorktreeBranchesNotRepo)
+	}
+	if !manager.ValidProject(repo) {
+		return "", worktreeRefusal{key: clitext.WorktreeBranchesRepoNotRepo, name: repo}
+	}
+	return gitRepoDir(ctx, manager.RepoFor(workspace, repo), repo, clitext.WorktreeBranchesRepoNotRepo)
+}
+
+func gitRepoDir(ctx context.Context, path, name string, notRepo clitext.Key) (string, worktreeRefusal) {
+	repo, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", clitext.WorktreeBranchesNotRepo
+		return "", worktreeRefusal{key: notRepo, name: name}
 	}
 	top, err := sessiondiff.Toplevel(ctx, repo)
 	if err != nil || top != repo {
-		return "", clitext.WorktreeBranchesNotRepo
+		return "", worktreeRefusal{key: notRepo, name: name}
 	}
-	return repo, ""
+	return repo, worktreeRefusal{}
 }
 
-func readWorktreeBranches(ctx context.Context, project, repo string) (worktreeBranchesView, error) {
-	view := worktreeBranchesView{Project: project}
+func readWorktreeBranches(ctx context.Context, project, name, repo string) (worktreeBranchesView, error) {
+	view := worktreeBranchesView{Project: project, Repo: name}
 	current, err := sessiondiff.Branch(ctx, repo)
 	if err != nil {
 		return view, err

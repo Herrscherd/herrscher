@@ -110,7 +110,7 @@ func TestFailedCallIsChargedFromTheLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	ledger := usage.Ledger{Dir: filepath.Join(box.state, usageSubdir), Now: time.Now}
-	if err = ledger.Append([]usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
+	if err = ledger.Append(t.Context(), []usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
 		t.Fatal(err)
 	}
 	bench := &runner{binary: binary, meter: &meter{}}
@@ -135,7 +135,7 @@ func TestUnreadableLedgerDayStillChargesTheReadableSpend(t *testing.T) {
 	}
 	dir := filepath.Join(box.state, usageSubdir)
 	ledger := usage.Ledger{Dir: dir, Now: time.Now}
-	if err = ledger.Append([]usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
+	if err = ledger.Append(t.Context(), []usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
 		t.Fatal(err)
 	}
 	unreadable := time.Now().Add(-24*time.Hour).UTC().Format(time.DateOnly) + ".jsonl"

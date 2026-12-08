@@ -96,6 +96,7 @@ func sessionArgs() map[string]string {
 		"session undo":          paramName,
 		"session fork":          paramName,
 		"session move":          paramName,
+		"session set-project":   paramName,
 		"session pr open":       paramName,
 		"session end":           paramName,
 		"session pr status":     paramName,
@@ -120,6 +121,8 @@ func notASessionArgs() map[string]bool {
 	return map[string]bool{
 		"session create name":   true,
 		"agent create name":     true,
+		"project create name":   true,
+		"project show name":     true,
 		"agent show name":       true,
 		"agent set-soul name":   true,
 		"agent set-reply name":  true,

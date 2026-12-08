@@ -188,7 +188,7 @@ func TestCompactionRecordRoundTripsThroughTheLedger(t *testing.T) {
 		t.Run(outcome.String(), func(t *testing.T) {
 			ledger := Ledger{Dir: t.TempDir(), Now: clock(testNow())}
 			want := compactRecord(testNow(), "claude", "", Compaction{Stage: "jev", Outcome: outcome, Calls: 3, CharsBefore: 40, CharsAfter: 10, Duration: time.Second})
-			if err := ledger.Append([]Record{want}); err != nil {
+			if err := ledger.Append(t.Context(), []Record{want}); err != nil {
 				t.Fatalf("Append: %v", err)
 			}
 			got, err := ledger.Records(Range24h)

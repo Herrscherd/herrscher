@@ -331,15 +331,15 @@ func (p hostPlacer) moveTargetFor(sess state.Session, destination string) (moveT
 	if err != nil {
 		return moveTarget{}, err
 	}
-	origin, err := p.moveEndAt(sess.Host, sess.Project, sess.Name, sess.Worktree, home, false)
+	origin, err := p.moveEndAt(sess.Host, sess.RepoName(), sess.Name, sess.Worktree, home, false)
 	if err != nil {
 		return moveTarget{}, err
 	}
-	destinationDir, err := p.sessionDirOn(destination, sess.Project, sess.Name)
+	destinationDir, err := p.sessionDirOn(destination, sess.RepoName(), sess.Name)
 	if err != nil {
 		return moveTarget{}, err
 	}
-	target, err := p.moveEndAt(destination, sess.Project, sess.Name, destinationDir, home, true)
+	target, err := p.moveEndAt(destination, sess.RepoName(), sess.Name, destinationDir, home, true)
 	if err != nil {
 		return moveTarget{}, err
 	}

@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
 
 // Retention is how long a daily ledger file is kept before it is pruned.
@@ -26,6 +28,8 @@ var ErrLedgerTruncated = errors.New("usage: a day of the ledger is too large, it
 const (
 	dayLayout     = time.DateOnly
 	fileExt       = ".jsonl"
+	lockExt       = ".lock"
+	lockDirExt    = ".locks"
 	maxLedgerFile = 64 << 20
 	maxLedgerLine = 64 << 10
 	dirMode       = 0o700
@@ -66,7 +70,7 @@ type Ledger struct {
 
 // Append writes the records to the files of their days, then prunes the files
 // past the retention.
-func (l Ledger) Append(records []Record) error {
+func (l Ledger) Append(ctx context.Context, records []Record) error {
 	if len(records) == 0 {
 		return nil
 	}
@@ -79,14 +83,21 @@ func (l Ledger) Append(records []Record) error {
 		name := fileName(records[index].Time)
 		lines[name] = append(append(lines[name], line...), '\n')
 	}
-	if err := writeDays(l.Dir, lines); err != nil {
+	if err := writeDays(ctx, l.Dir, l.lockDir(), lines); err != nil {
 		return err
 	}
 	return l.Prune()
 }
 
-func writeDays(dir string, lines map[string][]byte) error {
+func (l Ledger) lockDir() string {
+	return filepath.Clean(l.Dir) + lockDirExt
+}
+
+func writeDays(ctx context.Context, dir, lockDir string, lines map[string][]byte) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return fmt.Errorf("usage ledger: %w", err)
+	}
+	if err := os.MkdirAll(lockDir, dirMode); err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	root, err := os.OpenRoot(dir)
@@ -94,33 +105,57 @@ func writeDays(dir string, lines map[string][]byte) error {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	for _, name := range slices.Sorted(maps.Keys(lines)) {
-		if err := appendFile(root, name, lines[name]); err != nil {
+		if err := appendDay(ctx, lockDir, root, name, lines[name]); err != nil {
 			return errors.Join(err, root.Close())
 		}
 	}
 	return root.Close()
 }
 
-// Prune removes the daily files older than the retention.
+func appendDay(ctx context.Context, lockDir string, root *os.Root, name string, data []byte) error {
+	release, err := filelock.Acquire(ctx, filepath.Join(lockDir, name+lockExt))
+	if err != nil {
+		return fmt.Errorf("usage ledger: %w", err)
+	}
+	defer release()
+	return appendFile(root, name, data)
+}
+
+// Prune removes the daily files older than the retention, and the lock files of those days.
 func (l Ledger) Prune() error {
-	entries, err := os.ReadDir(l.Dir)
+	cutoff := truncDay(l.Now().Add(-Retention))
+	if err := removeBefore(l.Dir, cutoff, dayOf); err != nil {
+		return err
+	}
+	return removeBefore(l.lockDir(), cutoff, lockDay)
+}
+
+func removeBefore(dir string, cutoff time.Time, parse func(string) (time.Time, bool)) error {
+	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
-	cutoff := truncDay(l.Now().Add(-Retention))
 	for _, entry := range entries {
-		at, ok := dayOf(entry.Name())
+		at, ok := parse(entry.Name())
 		if !ok || !at.Before(cutoff) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(l.Dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("usage ledger: %w", err)
 		}
 	}
 	return nil
+}
+
+func lockDay(name string) (time.Time, bool) {
+	base, ok := strings.CutSuffix(name, lockExt)
+	if !ok {
+		return time.Time{}, false
+	}
+	return dayOf(base)
 }
 
 // Records returns the records of the period, read-only and shared with the cache.
@@ -173,15 +208,37 @@ func (l Ledger) readDay(root *os.Root, name string, since time.Time) ([]Record, 
 }
 
 func appendFile(root *os.Root, name string, data []byte) error {
-	file, err := root.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	file, err := root.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
-	_, writeErr := file.Write(data)
+	payload, err := terminatedPayload(file, data)
+	if err != nil {
+		return errors.Join(err, file.Close())
+	}
+	_, writeErr := file.Write(payload)
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	return nil
+}
+
+func terminatedPayload(file *os.File, data []byte) ([]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("usage ledger: %w", err)
+	}
+	if info.Size() == 0 {
+		return data, nil
+	}
+	var last [1]byte
+	if _, err := file.ReadAt(last[:], info.Size()-1); err != nil {
+		return nil, fmt.Errorf("usage ledger: %w", err)
+	}
+	if last[0] == '\n' {
+		return data, nil
+	}
+	return append([]byte{'\n'}, data...), nil
 }
 
 func fileName(at time.Time) string {

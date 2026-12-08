@@ -22,6 +22,7 @@ type createRequest struct {
 	options    sessionOptions
 	hostName   string
 	account    string
+	repo       string
 	notice     *contracts.Notice
 	mode       string
 	shared     bool
@@ -51,7 +52,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if runDir == "" {
 		runDir = place.repo
 	}
-	sess := newSessionRecord(req, place.space, place.project, runDir)
+	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
 	sess.Person = h.personOfCaller(ctx)
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
@@ -70,6 +71,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		}
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
+	h.registerProject(place.project)
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	banner := h.sessionBanner(h.noticeLanguage(req.lang), place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared) + h.mcpProfileLine(h.noticeLanguage(req.lang), place.mcp) + h.baseIgnoredLine(h.noticeLanguage(req.lang), req.base, place.space.base, req.shared)
 	if req.admin != nil {
@@ -152,7 +154,9 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != ""
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	repo, _ := input.Lookup(repoParam)
 	return createRequest{
+		repo:     repo,
 		lang:     lang,
 		name:     name,
 		base:     base,
@@ -201,11 +205,11 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 	return state.HomeRef{ID: under, Type: kind}, admin, nil
 }
 
-func newSessionRecord(req createRequest, space workspace, project, runDir string) state.Session {
+func newSessionRecord(req createRequest, space workspace, project, repo, runDir string) state.Session {
 	runtime, options := req.runtime, req.options
 	return state.Session{
 		Name: req.name, Cmd: runtime.cmd, Backend: runtime.backend, Vendor: runtime.vendor, ModelID: runtime.model,
-		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Agent: runtime.agent,
+		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Repo: repo, Agent: runtime.agent,
 		MemoryProject: options.memProject, MemoryAgent: options.memAgent, ProjectPinned: options.projectPinned,
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,

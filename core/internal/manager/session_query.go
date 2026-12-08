@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type sessionJSON struct {
@@ -19,6 +20,7 @@ type sessionJSON struct {
 	Name         string            `json:"name"`
 	Agent        string            `json:"agent"`
 	Project      string            `json:"project"`
+	Repo         string            `json:"repo"`
 	Status       string            `json:"status"`
 	Worktree     string            `json:"worktree"`
 	Gateways     []string          `json:"gateways"`
@@ -100,7 +102,7 @@ func sessionJSONRow(session state.Session) sessionJSON {
 		status = "archived"
 	}
 	row := sessionJSON{
-		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Status: status,
+		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Repo: session.RepoName(), Status: status,
 		Worktree: session.Worktree, Gateways: gateways, Parent: session.Parent,
 		Resumable: session.ResumeToken != "",
 	}
@@ -190,7 +192,7 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 		}
 		return contracts.DataResult(h.text(clitext.SessionLogEmpty, nil)), nil
 	}
-	entries := state.ReadTranscript(state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
+	entries := transcripts.Last(state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
 	if input.JSON {
 		if entries == nil {
 			entries = []state.TranscriptEntry{}

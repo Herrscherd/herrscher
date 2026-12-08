@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -160,54 +159,6 @@ func ReadTranscript(path string, limit int) []TranscriptEntry {
 	}
 	if limit > 0 && len(out) > limit {
 		out = append([]TranscriptEntry(nil), out[len(out)-limit:]...)
-	}
-	return out
-}
-
-// ReadTranscriptTail returns up to limit entries from the file's last 64 KiB.
-func ReadTranscriptTail(path string, limit int) []TranscriptEntry {
-	lines := transcriptTailLines(path)
-	if limit > 0 && len(lines) > limit {
-		lines = lines[len(lines)-limit:]
-	}
-	out := make([]TranscriptEntry, 0, len(lines))
-	for _, line := range lines {
-		var entry TranscriptEntry
-		if json.Unmarshal(line, &entry) == nil {
-			out = append(out, entry)
-		}
-	}
-	return out
-}
-
-const transcriptTailBytes = 64 * 1024
-
-func transcriptTailLines(path string) [][]byte {
-	if path == "" {
-		return nil
-	}
-	file, err := os.Open(filepath.Clean(path))
-	if err != nil {
-		return nil
-	}
-	defer CloseLogged(file)
-	info, err := file.Stat()
-	if err != nil || info.Size() == 0 {
-		return nil
-	}
-	start := info.Size() - transcriptTailBytes
-	if start < 0 {
-		start = 0
-	}
-	buf := make([]byte, info.Size()-start)
-	if _, err := file.ReadAt(buf, start); err != nil && err != io.EOF {
-		return nil
-	}
-	var out [][]byte
-	for _, line := range bytes.Split(buf, []byte{'\n'}) {
-		if line = bytes.TrimSpace(line); len(line) > 0 {
-			out = append(out, line)
-		}
 	}
 	return out
 }

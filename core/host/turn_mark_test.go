@@ -205,3 +205,31 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 		t.Fatalf("mark = %q after the restart, want cleared", got.InterruptedTurn)
 	}
 }
+
+func TestAnnounceInterruptedTurnDoesNotRepeatANoticeOlderThanTheByteWindow(t *testing.T) {
+	partDir := t.TempDir()
+	h, st := newMarkHub(t, partDir, state.Session{Name: "main", InterruptedTurn: "turn-1"})
+	path := state.TranscriptPath(partDir, "main")
+	if err := state.AppendTranscript(path, interruptedTurnEntry("turn-1")); err != nil {
+		t.Fatal(err)
+	}
+	for range 150 {
+		if err := state.AppendTranscript(path, state.TranscriptEntry{Ts: "t", Role: "assistant", Text: strings.Repeat("x", 1024)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.announceInterruptedTurn(state.Session{Name: "main", InterruptedTurn: "turn-1"})
+
+	notices := 0
+	for _, entry := range state.ReadTranscript(path, 0) {
+		if entry.Kind == turnInterruptedKind && entry.TurnID == "turn-1" {
+			notices++
+		}
+	}
+	if notices != 1 {
+		t.Fatalf("%d interruption notices for turn-1, want the one already written", notices)
+	}
+	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {
+		t.Fatalf("mark = %q after announce, want cleared", got.InterruptedTurn)
+	}
+}

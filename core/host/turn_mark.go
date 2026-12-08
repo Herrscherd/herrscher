@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const turnInterruptedKind = state.KindTurnInterrupted
@@ -36,7 +37,7 @@ func (h *hub) clearTurnMark(session, turnID string) {
 }
 
 func (h *hub) interruptionAnnounced(name, turnID string) bool {
-	entries := state.ReadTranscriptTail(state.TranscriptPath(h.partDir, name), scrollbackCap)
+	entries := transcripts.Last(state.TranscriptPath(h.partDir, name), scrollbackCap)
 	for i := range entries {
 		if entries[i].Kind == turnInterruptedKind && entries[i].TurnID == turnID {
 			return true

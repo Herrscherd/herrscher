@@ -67,6 +67,8 @@ type Fake struct {
 	limit         int
 	syncEvery     time.Duration
 	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
+	notifyEvery   time.Duration
+	notifyFn      func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error)
 	afterClaim    func()
 }
 
@@ -134,7 +136,7 @@ func (f *Fake) Connector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod()})
+	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod(), Notify: f.notify, NotifyEvery: f.notifyPeriod()})
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
@@ -404,6 +406,29 @@ func (f *Fake) SetSync(every time.Duration, run func(context.Context, contracts.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.syncEvery, f.syncFn = every, run
+}
+
+// SetNotify gives the fake connector a notify run by notify every period, before Connector declares it.
+func (f *Fake) SetNotify(every time.Duration, run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notifyEvery, f.notifyFn = every, run
+}
+
+func (f *Fake) notifyPeriod() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.notifyEvery
+}
+
+func (f *Fake) notify(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	f.mu.Lock()
+	run := f.notifyFn
+	f.mu.Unlock()
+	if run == nil {
+		return nil, nil
+	}
+	return run(ctx, config, secrets)
 }
 
 func (f *Fake) syncPeriod() time.Duration {

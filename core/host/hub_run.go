@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -289,16 +290,21 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
-	syncStopped := make(chan struct{})
-	go func() {
-		defer close(syncStopped)
-		deps.connectors.runSyncs(ctx, log)
-	}()
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
+	syncStopped := make(chan struct{})
+	go func() {
+		defer close(syncStopped)
+		var running sync.WaitGroup
+		running.Go(func() { deps.connectors.runSyncs(ctx, log) })
+		running.Go(func() {
+			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) })
+		})
+		running.Wait()
+	}()
 	runningHub.contributedKinds = kinds
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime

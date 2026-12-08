@@ -1190,6 +1190,11 @@
     "description": "Notice: a session asks the operator to set a secret",
     "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
   },
+{
+    "id": "selftools.connector_notice",
+    "description": "Notice : un connecteur signale quelque chose à l'opérateur ; {{.Text}} est le texte qu'il a rédigé dans la langue de l'opérateur",
+    "other": "{{.Text}}"
+  },
   {
     "id": "selftools.connector_sign_in",
     "description": "Notice: the link the operator opens to sign in to an instance a session asked for",

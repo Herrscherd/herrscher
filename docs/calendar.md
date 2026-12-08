@@ -72,6 +72,22 @@ When `keep` creates the event but cannot remove the proposal, the next `keep`
 finds the identical event in the calendar, counts it as kept and removes the
 proposal, so running `keep` again is safe.
 
+## Notices
+
+A connector may declare a `Notify` hook with a period. The host calls it every
+period, and each notice it returns is written to the operator, in the
+operator's language, through the first session that reaches the operator. The
+text comes from the plugin's own catalogue, so the host never knows what a
+notice says. When no session reaches the operator, the notice is logged and
+dropped: the plugin has already recorded it, so it is not repeated.
+
+The calendar uses this for reminders: `calendar remind` keeps a reminder in the
+family directory, `calendar reminders` lists the pending ones with the fired
+ones, and `calendar unremind <id>` removes one. A reminder that comes due is
+announced once, and it stays listed as announced until you remove it. Reminders
+appear in `calendar events` beside the scheduled runs and the events of the
+calendar, with the origin `reminder`.
+
 ## Operations that are never an agent's
 
 An operation of the `admin` effect (`calendar invite` in the plugin) is never a

@@ -361,6 +361,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.connector_add_requested":      {"Family", "Instance", "Kind", "Command"},
 		"selftools.connector_reconnect":          {"Family", "Instance", "Kind"},
 		"selftools.link_unrecorded":              nil,
+		"selftools.connector_notice":             {"Text"},
 		"selftools.ledger_unreadable":            {"Family"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))

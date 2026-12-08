@@ -244,3 +244,32 @@ func TestAPartlyDoneWaitIsDroppedOnceItsRestartsRunOut(t *testing.T) {
 		t.Fatalf("the purge warning does not say what was refused: %s", logs.String())
 	}
 }
+
+func TestAWithdrawalRefusedAfterTheAbandonIsRetriedAloneAtTheNextRestart(t *testing.T) {
+	dir := t.TempDir()
+	if err := newOperatorPostLedger(dir).save([]operatorPostRecord{
+		{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-after", Abandon: abandonedWait{ID: "wait-4", Text: abandonedWaitText}},
+	}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	operator := &operatorGateway{withdrawFails: 2}
+
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("first withdrawLeft: %v", err)
+	}
+	left, err := newOperatorPostLedger(dir).load()
+	if err != nil || len(left) != 1 || left[0].Abandon.Text != "" {
+		t.Fatalf("ledger = %+v, err %v, want the refused withdrawal kept with its abandoned message disarmed", left, err)
+	}
+
+	operator.withdrawFails = 0
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+		t.Fatalf("second withdrawLeft: %v", err)
+	}
+	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
+		t.Fatalf("ledger = %+v, err %v, want nothing left after the retried withdrawal", left, err)
+	}
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitText); got != 1 {
+		t.Fatalf("the abandoned message was posted %d times, want 1: %v", got, operator.received())
+	}
+}

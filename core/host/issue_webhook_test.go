@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +37,7 @@ func (f *fakeOffer) Offer(target issuetrigger.Target, _ contracts.Issue, _ []str
 }
 
 func newRoutes(targets []issuetrigger.Target, offer issueOffer) issueWebhookRoutes {
-	return issueWebhookRoutes{poller: offer, targets: targets, opening: &webhookOpenings{}, log: slog.New(slog.DiscardHandler)}
+	return issueWebhookRoutes{poller: offer, targets: targets, opening: &webhookOpenings{}, log: discardLogger()}
 }
 
 func webhookEvent(t *testing.T, repo string) issuewebhook.Event {
@@ -122,7 +121,7 @@ func TestWebhookServerReadsBodiesWithinTenSeconds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := newWebhookServer(context.Background(), cfg, newRoutes(nil, &fakeOffer{}).bind(context.Background()), slog.New(slog.DiscardHandler))
+	srv := newWebhookServer(context.Background(), cfg, newRoutes(nil, &fakeOffer{}).bind(context.Background()), discardLogger())
 	if srv.ReadTimeout <= 0 || srv.ReadTimeout > 10*time.Second {
 		t.Fatalf("ReadTimeout = %v, want within 10s", srv.ReadTimeout)
 	}
@@ -201,7 +200,7 @@ func TestStartupReleasesClaimsWhoseSessionNeverOpened(t *testing.T) {
 	if err := store.AddSession(state.Session{Name: "issue-kept-2"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := releaseOrphanClaims(store, slog.New(slog.DiscardHandler)); err != nil {
+	if err := releaseOrphanClaims(store, discardLogger()); err != nil {
 		t.Fatal(err)
 	}
 	if claimed, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil || !claimed {

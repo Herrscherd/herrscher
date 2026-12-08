@@ -80,19 +80,19 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, ModelsCommands(sessions.messages, sessions.cliMessages, options.live.Get)...); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings); err != nil {
+	if err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings)); err != nil {
 		return nil, hostDeps{}, err
 	}
 	if err := addVerbs(reg, worktreeBranchesVerb(sessions.cliMessages, options.languageSource(), hostState), worktreeListVerb(hostState, worktrees, instID, operatorLogger(options.Warnings))); err != nil {
 		return nil, hostDeps{}, err
 	}
-	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings))
+	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	handoff, err := sessionHandoffCmd(sessions.cliMessages, options.live.Get, hdl.Commands(), hostState, sessions, brief, hdl.PreflightAccount)
 	if err != nil {
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) })
-	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper())...)
+	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)...)
 	if err := addVerbs(reg, moveVerbs...); err != nil {
 		return nil, hostDeps{}, err
 	}

@@ -20,7 +20,6 @@ func TestCloneErrorMapsForgeFailuresToTheirCatalogueKey(t *testing.T) {
 		key      clitext.Key
 	}{
 		{name: "invalid repo spec", cause: forge.ErrRepoSpec, sentinel: forge.ErrRepoSpec, key: clitext.HostErrRepoSpec},
-		{name: "config count", cause: forge.ErrConfigCount, sentinel: forge.ErrConfigCount, key: clitext.HostErrConfigCount},
 		{name: "forge not connected", cause: contracts.ErrForgeNotConnected, sentinel: contracts.ErrForgeNotConnected, key: clitext.HostErrForgeNotConnected},
 	}
 	for _, tc := range cases {

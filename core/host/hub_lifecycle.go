@@ -161,7 +161,7 @@ func (h *hub) releaseLifecycle() {
 	pending := h.deferred
 	h.deferred = nil
 	h.lifecycle.Unlock()
-	budget, stop := writeBudget()
+	budget, stop := writeBudget(h.warnBudget)
 	defer stop()
 	for _, await := range pending {
 		logCleanup(await(budget))

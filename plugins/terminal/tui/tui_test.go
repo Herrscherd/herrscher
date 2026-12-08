@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -843,6 +844,26 @@ func TestHostErrorRendersAsAnError(t *testing.T) {
 	}
 	if tb.entries[1].role != roleTool {
 		t.Fatalf("a tool line must stay a tool, got %q", tb.entries[1].role)
+	}
+}
+
+func TestNoticeStatusRendersInTheLanguageOfTheTranscript(t *testing.T) {
+	notice := contracts.Notice{Code: contracts.CodeTurnTokenCeiling, Args: []contracts.Arg{contracts.Text("Spent", "80"), contracts.Text("Margin", "20")}}
+	cases := []struct {
+		lang i18n.Language
+		want string
+	}{
+		{i18n.English, "turn interrupted, token ceiling reached (80 tokens this turn, margin 20)"},
+		{i18n.French, "tour interrompu, plafond de tokens atteint (80 tokens sur ce tour, marge 20)"},
+	}
+	for _, tc := range cases {
+		m := newTestModel()
+		m.localize(tc.lang)
+		tb := m.ensureTab("a")
+		m.renderInto(tb, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
+		if got := tb.entries[0].text; got != tc.want {
+			t.Fatalf("status notice in %v = %q, want %q", tc.lang, got, tc.want)
+		}
 	}
 }
 

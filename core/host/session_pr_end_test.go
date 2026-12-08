@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +15,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 type noticeRecorder struct {
@@ -56,7 +57,7 @@ func endText(t *testing.T, key clitext.Key, params clitext.Params) string {
 
 func endGit(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", args...)
+	cmd := gitenv.Command(t.Context(), args...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err

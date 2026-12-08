@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,7 +21,7 @@ func keysWithUpstream(t *testing.T, provider, upstream string, env map[string]st
 		provider: {BaseURL: upstream, Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	proxy, err := keyproxy.Open(context.Background(), keys, loader, slog.New(slog.DiscardHandler))
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger())
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)
 	}

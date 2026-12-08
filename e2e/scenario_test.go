@@ -16,6 +16,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/e2e/vendortest"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func TestMain(m *testing.M) {
@@ -148,7 +150,7 @@ func isolate(env *testscript.Env, binDir string) error {
 		name, value, _ := strings.Cut(pair, "=")
 		env.Setenv(name, value)
 	}
-	if out, err := exec.CommandContext(context.Background(), "git", "init", "-q", repo).CombinedOutput(); err != nil {
+	if out, err := gitenv.Command(context.Background(), "init", "-q", repo).CombinedOutput(); err != nil {
 		return fmt.Errorf("git init: %w: %s", err, out)
 	}
 	env.Cd = repo

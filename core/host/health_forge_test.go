@@ -303,7 +303,7 @@ func TestGitHubForgeCredentialsReachTheProbe(t *testing.T) {
 			return connectedAs(4000), nil
 		},
 	})
-	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), []connectors.ForgeConnection{{Name: "octo", Host: testGitHubHost(), Credentials: creds}})
+	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), []connectors.ForgeConnection{{Name: "octo", Host: testGitHubHost(), Credentials: creds}}, discardLogger())
 	probes := forgeProbes(inputs)
 	if len(probes) != 1 {
 		t.Fatalf("forge probes = %d, want the GitHub probe", len(probes))

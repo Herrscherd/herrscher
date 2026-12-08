@@ -75,6 +75,7 @@ type warningSink struct {
 	finished     chan struct{}
 	lastLogged   chan struct{}
 	idleWait     time.Duration
+	budget       time.Duration
 	stillRunning func() string
 	log          boundedLog
 }
@@ -83,6 +84,10 @@ type sinkOption func(*warningSink)
 
 func withIdleWait(wait time.Duration) sinkOption {
 	return func(s *warningSink) { s.idleWait = wait }
+}
+
+func withWriteBudget(budget time.Duration) sinkOption {
+	return func(s *warningSink) { s.budget = budget }
 }
 
 func withStillRunningLine(line func() string) sinkOption {
@@ -95,10 +100,11 @@ func newWarningSink(messages *hostMessages, out io.Writer, lostLine func(lost in
 		lostLine:     lostLine,
 		commands:     make(chan func(), warningCommandLimit),
 		finished:     make(chan struct{}),
-		idleWait:     warningWriteBudget,
+		budget:       warningWriteBudget,
 		stillRunning: func() string { return messages.text(i18n.English, "warn.write_still_running", nil) },
 		log:          boundedLog{logger: logger},
 	}
+	created.idleWait = created.budget
 	for _, opt := range opts {
 		opt(created)
 	}
@@ -133,7 +139,7 @@ func ask[T any](sink *warningSink, task func() T) T {
 }
 
 func (s *warningSink) Write(data []byte) (int, error) {
-	budget, stop := writeBudget()
+	budget, stop := writeBudget(s.budget)
 	defer stop()
 	if err := s.submit(bytes.Clone(data), false)(budget); err != nil {
 		return 0, err
@@ -339,7 +345,7 @@ func (s *warningSink) quiet() sinkQuiet {
 func (s *warningSink) flush(window teardownWindow) bool {
 	quiet := s.quiet()
 	if quiet.stalled {
-		return waitWithin(quiet.idle, warningWriteBudget)
+		return waitWithin(quiet.idle, s.budget)
 	}
 	return window.finished(quiet.idle)
 }
@@ -372,7 +378,7 @@ func (s *warningSink) Close() {
 			logger.Warn("a warning write was still running when Close returned", "note", note)
 		})
 	}
-	logged, stopLogged := writeBudget()
+	logged, stopLogged := writeBudget(s.budget)
 	defer stopLogged()
 	s.log.drain(logged)
 }
@@ -382,7 +388,7 @@ func (s *warningSink) joinLastWrite() bool {
 	if logged == nil {
 		return true
 	}
-	budget, stop := writeBudget()
+	budget, stop := writeBudget(s.budget)
 	defer stop()
 	return waitLogged(logged, budget)
 }
@@ -434,7 +440,7 @@ func (s *warningSink) seal() bilan {
 }
 
 func (s *warningSink) announce(text string) error {
-	budget, stop := writeBudget()
+	budget, stop := writeBudget(s.budget)
 	defer stop()
 	return s.submit([]byte(text+"\n"), true)(budget)
 }
@@ -461,8 +467,8 @@ func writeNotConfirmed(logger *slog.Logger, lost, unconfirmed int) {
 	logger.Warn("warnings were not all confirmed when the sink closed", "lost", lost, "unconfirmed", unconfirmed)
 }
 
-func writeBudget() (<-chan struct{}, func()) {
-	return budgetAfter(warningWriteBudget)
+func writeBudget(budget time.Duration) (<-chan struct{}, func()) {
+	return budgetAfter(budget)
 }
 
 func budgetAfter(duration time.Duration) (<-chan struct{}, func()) {

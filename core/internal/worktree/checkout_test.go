@@ -2,16 +2,17 @@ package worktree
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func checkoutGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	out, err := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}

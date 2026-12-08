@@ -117,8 +117,8 @@ func TestDirectWriteBehindAStalledSinkNeverWaitsAndIsLostNeverWritten(t *testing
 	if err := sink.announce("SECOND"); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("the second announce behind a stalled sink returned %v, want errWarningAbandoned", err)
 	}
-	if elapsed := time.Since(started); elapsed > warningWriteBudget/2 {
-		t.Fatalf("two announces behind a stalled sink held %v, want under %v", elapsed.Round(time.Millisecond), warningWriteBudget/2)
+	if elapsed := time.Since(started); elapsed > sink.budget/2 {
+		t.Fatalf("two announces behind a stalled sink held %v, want under %v", elapsed.Round(time.Millisecond), sink.budget/2)
 	}
 	if got := droppedWarnings(sink); got != 2 {
 		t.Fatalf("dropped %d warnings, want 2: both announces never obtained the writer", got)

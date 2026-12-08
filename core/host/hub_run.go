@@ -227,7 +227,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	approvals := newApprovalTable(options.Warnings).withRules(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
-	options.usage = newUsageSource(messages, partDir)
+	options.usage = newUsageSource(messages, partDir, log)
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.modelDiscovery(messages))
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
@@ -237,6 +237,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
+	sessions.ledger = newOperatorPostLedger(partDir)
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
@@ -244,6 +245,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)
 	}
+	sessions.keeper = deps.handler.MCPKeeper()
 	kinds := contributedKinds(options.ContributedCommands)
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
@@ -271,7 +273,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
-	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forges)
+	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forges, log)
 	inputs.selfTools = selfTools
 	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors

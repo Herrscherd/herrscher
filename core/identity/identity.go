@@ -9,10 +9,11 @@ package identity
 
 import (
 	"context"
-	"os/exec"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const gitTimeout = 2 * time.Second
@@ -61,7 +62,7 @@ func gitConfig(ctx context.Context, dir string) map[string]string {
 	values := make(map[string]string)
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get-regexp", "-z", identityKeys).Output()
+	out, err := gitenv.Command(ctx, "-C", dir, "config", "--get-regexp", "-z", identityKeys).Output()
 	if err != nil {
 		return values
 	}

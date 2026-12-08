@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,7 +42,7 @@ func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
 			return failure
 		}
 		return &agent.HandEditedError{Path: ".mcp.json"}
-	}, slog.New(slog.DiscardHandler), drift, func(string, string) { warnings++ })
+	}, discardLogger(), drift, func(string, string) { warnings++ })
 	sess := state.Session{Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sess)
 	failure = errors.New("symbolic link refused")
@@ -65,7 +64,7 @@ func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
 			nil,
 			errors.Join(&agent.HandEditedError{Path: ".cursor/mcp.json"}, errors.New("unrelated")),
 		)
-	}, slog.New(slog.DiscardHandler), drift, func(session, path string) {
+	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
@@ -92,7 +91,7 @@ func TestTheSelfToolsPreparerWarnsOfTheHandEditsOfTheRealProvisionJoin(t *testin
 	}
 	drift := newSelfToolsDrift(presentAsS1())
 	var warned []string
-	prepare := selfToolsPreparer(provision, slog.New(slog.DiscardHandler), drift, func(_, path string) {
+	prepare := selfToolsPreparer(provision, discardLogger(), drift, func(_, path string) {
 		warned = append(warned, path)
 	})
 	prepare(t.Context(), state.Session{Name: "s1", Worktree: worktree})

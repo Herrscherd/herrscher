@@ -506,7 +506,7 @@ func compactorPlugin(name string) (contracts.Plugin, bool) {
 	return contracts.Plugin{}, false
 }
 
-func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection) healthInputs {
+func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection, log *slog.Logger) healthInputs {
 	store, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)
@@ -518,7 +518,7 @@ func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceI
 		memory:     firstMemoryKind(),
 		accounts:   store,
 		compaction: policy,
-		ledger:     usage.Ledger{Dir: usageDir(partDir), Now: time.Now},
+		ledger:     usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Log: log},
 		now:        time.Now,
 		forges:     forges,
 		probes:     newProbeCache(time.Now),

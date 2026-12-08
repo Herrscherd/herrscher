@@ -363,6 +363,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.link_unrecorded":              nil,
 		"selftools.connector_notice":             {"Text"},
 		"selftools.ledger_unreadable":            {"Family"},
+		"selftools.ledger_post_undrawn":          {"Family"},
 		"selftools.connector_withdraw_stuck":     {"Family", "Instance"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))

@@ -105,7 +105,7 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 	if err := ledger.settle(reserved, posts); err != nil {
 		t.Fatalf("settle: %v", err)
 	}
-	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if !slices.Contains(gateway.withdrawn, "message-1") {
@@ -133,7 +133,7 @@ func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want a landed reminder", posted, err)
 	}
-	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if len(gateway.withdrawn) != 0 {
@@ -213,7 +213,7 @@ func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 		t.Fatalf("ledger after the refusal = %v, %v, want the visible message recorded", records, err)
 	}
 	gateway.refuseWithdraw = false
-	if _, err := restarted.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+	if _, err := restarted.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
@@ -276,7 +276,7 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 		t.Fatal("first run: want the unconfirmed post reported")
 	}
 	after := noticeVerbs(newOperatorPostLedger(dir))
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gateway}} }, nil)
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gateway}} }, nil, nil)
 	if !after.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}) {
 		t.Fatal("restart: the refused withdrawal is not kept as pending for its notice")
 	}

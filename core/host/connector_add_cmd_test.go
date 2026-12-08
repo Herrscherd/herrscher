@@ -326,7 +326,7 @@ func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
 	gateway := &operatorGateway{}
 	refusing := &refusingOperatorGateway{operatorGateway: gateway, stuck: contracts.MessageID(stuck.Message)}
 
-	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}}); err != nil {
+	if _, err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: contracts.Degrade(refusing)}}, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 
@@ -700,7 +700,7 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 	var reported []string
 	rig.hub.connectors.withdrawLeft(t.Context(), func() []Deps { return nil }, func(family string) {
 		reported = append(reported, family)
-	})
+	}, nil)
 	if !slices.Equal(reported, []string{"drive"}) {
 		t.Fatalf("the startup reported %v, want the drive family once", reported)
 	}

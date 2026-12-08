@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"slices"
@@ -130,7 +131,7 @@ func TestAReminderWhoseGatewayIsAbsentAtRestartIsWithdrawnOnceItReturns(t *testi
 	}
 	var gateways []Deps
 	after := noticeVerbs(newOperatorPostLedger(dir))
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return gateways }, nil)
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return gateways }, nil, nil)
 	if !after.retained.pending(key) {
 		t.Fatal("restart without the gateway: the refused withdrawal is not kept as pending")
 	}
@@ -253,4 +254,95 @@ func TestAWithdrawalBlockedInTheRetryLoopDoesNotHoldUpAnotherNotice(t *testing.T
 	}
 	releaseOnce()
 	<-retried
+}
+
+type absentAfterRefusals struct {
+	contracts.Gateway
+
+	err           error
+	refusalsLeft  int
+	posts         int
+	withdrawCalls int
+}
+
+func (g *absentAfterRefusals) Manifest() contracts.Manifest {
+	return contracts.Manifest{Kind: "chat"}
+}
+
+func (g *absentAfterRefusals) PostForOperator(context.Context, contracts.Conversation, string) (contracts.MessageID, error) {
+	g.posts++
+	return "message-1", g.err
+}
+
+func (g *absentAfterRefusals) WithdrawForOperator(context.Context, contracts.Conversation, contracts.MessageID) error {
+	g.withdrawCalls++
+	if g.refusalsLeft > 0 {
+		g.refusalsLeft--
+		return errors.New("the gateway refused the withdrawal")
+	}
+	return fmt.Errorf("the message was deleted by hand: %w", contracts.ErrMessageAbsent)
+}
+
+func TestAReminderWhoseMessageIsAlreadyGoneIsUnblockedAndRepostedOnce(t *testing.T) {
+	gateway := &absentAfterRefusals{err: errors.New("the gateway refused the post"), refusalsLeft: 6}
+	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	notices := operatorThrough(sessionOwning(gateway))
+	warnings := 0
+	notices.bind(func(_, key string, _ map[string]any) {
+		if key == noticeConnectorWithdrawStuck {
+			warnings++
+		}
+	})
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	if _, err := verbs.deliverNotice(t.Context(), notices, "agenda", []string{"alpha"}, notice); err == nil {
+		t.Fatal("first post: want the unconfirmed post reported")
+	}
+	gateway.err = nil
+	reposted := false
+	for range 10 {
+		posted, err := verbs.deliverNotice(t.Context(), notices, "agenda", []string{"alpha"}, notice)
+		if posted && err == nil {
+			reposted = true
+			break
+		}
+	}
+	if !reposted {
+		t.Fatal("the message was already gone but the reminder was never reposted")
+	}
+	if gateway.posts != 2 {
+		t.Fatalf("posts = %d, want the first post and exactly one repost", gateway.posts)
+	}
+	if warnings != 1 {
+		t.Fatalf("operator warnings = %d, want exactly one", warnings)
+	}
+	if verbs.retained.pending(noticeKey{instance: "agenda", id: "notice-1"}) {
+		t.Fatal("the message is absent: its entry is still kept in memory")
+	}
+}
+
+func TestAReminderLeftAtRestartWhoseMessageIsAlreadyGoneIsForgottenAndRepostedOnce(t *testing.T) {
+	dir := t.TempDir()
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	key := noticeKey{instance: "agenda", id: "notice-1"}
+	before := noticeVerbs(newOperatorPostLedger(dir))
+	if _, err := before.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice); err == nil {
+		t.Fatal("first run: want the unconfirmed post reported")
+	}
+	gone := &absentAfterRefusals{}
+	after := noticeVerbs(newOperatorPostLedger(dir))
+	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gone}} }, nil, nil)
+	if after.retained.pending(key) {
+		t.Fatal("restart: the message is already gone but its withdrawal is kept as pending")
+	}
+	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
+		t.Fatalf("ledger = %+v, err %v, want the absent message forgotten", left, err)
+	}
+	gateway.err = nil
+	if posted, err := after.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice); err != nil || !posted {
+		t.Fatalf("deliverNotice after the restart = %v, %v, want one repost", posted, err)
+	}
+	if gateway.calls != 2 {
+		t.Fatalf("posts = %d, want the first post and exactly one repost", gateway.calls)
+	}
 }

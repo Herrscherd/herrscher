@@ -22,7 +22,7 @@ func TestAPendingRecordLeftByAStopIsDroppedAtRestart(t *testing.T) {
 		t.Fatalf("the reserved conversation is not noted: %v", err)
 	}
 
-	if _, err := ledger.withdrawLeft(context.Background(), nil); err != nil {
+	if _, err := ledger.withdrawLeft(context.Background(), nil, nil); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 
@@ -68,7 +68,7 @@ func TestALedgerWithAnEntryWithoutATokenIsRefusedAndKeptAsItIs(t *testing.T) {
 	if err := ledger.forgetTokens([]string{"t-any"}); !errors.Is(err, errLedgerEntryWithoutToken) {
 		t.Fatalf("forgetTokens = %v, want errLedgerEntryWithoutToken", err)
 	}
-	if _, err := ledger.withdrawLeft(context.Background(), nil); !errors.Is(err, errLedgerEntryWithoutToken) {
+	if _, err := ledger.withdrawLeft(context.Background(), nil, nil); !errors.Is(err, errLedgerEntryWithoutToken) {
 		t.Fatalf("withdrawLeft = %v, want errLedgerEntryWithoutToken", err)
 	}
 

@@ -1226,6 +1226,11 @@
     "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifie ses conversations, puis supprime seulement l'entrée sans jeton."
   },
   {
+    "id": "selftools.ledger_post_undrawn",
+    "description": "Notice : un message pour l'opérateur d'un connecteur n'a pas pu être retiré après des refus répétés et n'est plus suivi",
+    "other": "herrscher : un message destiné à l'opérateur du connecteur {{.Family}} n'a pas pu être retiré après des refus répétés. L'ancien message reste visible dans votre conversation et le registre ne le suit plus. Vérifiez cette conversation à la main."
+  },
+  {
     "id": "selftools.connector_add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
     "other": "herrscher : la session te demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que toi seul tapes, alors lance ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```"

@@ -301,7 +301,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.connectors = deps.connectors
 	runningHub.pluginWrites = settings.pluginWrites.policy
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, options.gatewayResolver(gws), unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	deps.connectors.withdrawLeft(withdrawCtx, options.gatewayResolver(gws), unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
@@ -376,6 +376,13 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
 	return func(family string) {
 		notices.hold(noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
+		notices.deliverHeldTo(sessions())
+	}
+}
+
+func undrawnLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
+	return func(family string) {
+		notices.hold(noticeLedgerPostUndrawn, map[string]any{noticeParamFamily: family})
 		notices.deliverHeldTo(sessions())
 	}
 }

@@ -1226,6 +1226,11 @@
     "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token."
   },
   {
+    "id": "selftools.ledger_post_undrawn",
+    "description": "Notice: a post for the operator of a connector could not be withdrawn after repeated refusals and is no longer tracked",
+    "other": "herrscher: a message for the operator of the {{.Family}} connector could not be withdrawn after repeated refusals. The old message stays visible in your conversation and the ledger no longer tracks it. Check that conversation by hand."
+  },
+  {
     "id": "selftools.connector_add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
     "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```"

@@ -30,7 +30,7 @@ func TestAReservationMadeDuringAStartupWithdrawalSurvivesIt(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() {
-		if _, err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
+		if _, err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}, nil); err != nil {
 			t.Errorf("withdrawLeft: %v", err)
 		}
 		close(done)

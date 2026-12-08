@@ -241,7 +241,7 @@ func (l *operatorPostLedger) save(records []operatorPostRecord) error {
 	return l.write(l.path, raw, operatorPostsFileMode)
 }
 
-func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) ([]operatorPostRecord, error) {
+func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps, undrawn func()) ([]operatorPostRecord, error) {
 	if l == nil {
 		return nil, nil
 	}
@@ -269,11 +269,17 @@ func (l *operatorPostLedger) withdrawLeft(ctx context.Context, gateways []Deps) 
 		}
 		remainders[record.Token] = outcome
 	}
-	if err := l.forgetTokens(settled); err != nil {
+	if err = l.forgetTokens(settled); err != nil {
 		slog.Warn("the posts for the operator left by the previous run were not cleared from the ledger", "path", l.path, "err", err)
 	}
-	if err := l.recordRefusals(remainders); err != nil {
+	dropped, err := l.recordRefusals(remainders)
+	if err != nil {
 		slog.Warn("the refused withdrawals of the posts for the operator were not counted in the ledger", "path", l.path, "err", err)
+	}
+	for range dropped {
+		if undrawn != nil {
+			undrawn()
+		}
 	}
 	return l.reminderRemainders(remainders)
 }
@@ -307,19 +313,24 @@ func (l *operatorPostLedger) withdrawRecord(gateways func() []Deps, record opera
 	}
 }
 
-func (l *operatorPostLedger) recordRefusals(remainders map[string]leftOutcome) error {
+func (l *operatorPostLedger) recordRefusals(remainders map[string]leftOutcome) ([]operatorPostRecord, error) {
 	if len(remainders) == 0 {
-		return nil
+		return nil, nil
 	}
-	return l.change(func(records []operatorPostRecord) []operatorPostRecord {
+	var dropped []operatorPostRecord
+	err := l.change(func(records []operatorPostRecord) []operatorPostRecord {
 		kept := make([]operatorPostRecord, 0, len(records))
 		for idx := range records {
-			if record, keep := recountRefusal(records[idx], remainders); keep {
+			record, keep := recountRefusal(records[idx], remainders)
+			if keep {
 				kept = append(kept, record)
+				continue
 			}
+			dropped = append(dropped, record)
 		}
 		return kept
 	})
+	return dropped, err
 }
 
 func recountRefusal(record operatorPostRecord, remainders map[string]leftOutcome) (operatorPostRecord, bool) {
@@ -391,14 +402,22 @@ func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostR
 		}
 		withdrawable = true
 		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
-		err := poster.WithdrawForOperator(ctx, conv, contracts.MessageID(record.Message))
-		if err != nil {
-			err = poster.WithdrawForOperator(ctx, conv, contracts.MessageID(record.Message))
-		}
+		err := withdrawOnce(ctx, poster, conv, contracts.MessageID(record.Message))
 		if err == nil {
 			return true, true
 		}
 		slog.Warn("a post for the operator left by the previous run was not withdrawn", "gateway", record.Gateway, "conversation", record.Conversation, "err", err)
 	}
 	return false, withdrawable
+}
+
+func withdrawOnce(ctx context.Context, poster contracts.OperatorPoster, conv contracts.Conversation, msg contracts.MessageID) error {
+	err := poster.WithdrawForOperator(ctx, conv, msg)
+	if err != nil && !errors.Is(err, contracts.ErrMessageAbsent) {
+		err = poster.WithdrawForOperator(ctx, conv, msg)
+	}
+	if errors.Is(err, contracts.ErrMessageAbsent) {
+		return nil
+	}
+	return err
 }

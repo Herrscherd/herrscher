@@ -31,6 +31,7 @@ const (
 	noticeConnectorReconnect  = "selftools.connector_reconnect"
 	noticeLinkUnrecorded      = "selftools.link_unrecorded"
 	noticeLedgerUnreadable    = "selftools.ledger_unreadable"
+	noticeLedgerPostUndrawn   = "selftools.ledger_post_undrawn"
 	noticeParamFamily         = "Family"
 	noticeParamInstance       = "Instance"
 	noticeParamKind           = "Kind"

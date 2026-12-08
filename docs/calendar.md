@@ -119,7 +119,17 @@ kind in the live gateway hub, so a gateway that was absent at the start is
 reached once it is back. At the next start the host tries to withdraw the
 message again, and the reminder is not posted again until the withdrawal is
 confirmed. If the gateway accepts, the message is removed and its ledger entry
-is erased, then the reminder is posted once.
+is erased, then the reminder is posted once. A gateway that reports the message
+already absent, with the `ErrMessageAbsent` sentinel of the contracts, counts as
+an accepted withdrawal: the entry is erased at once and the reminder is posted
+once. The gateways map their native not-found answer to that sentinel: Discord
+answers `Unknown Message` (code 10008), Telegram answers `message to delete not
+found`.
+
+A turn or sign in message whose withdrawal is refused at five consecutive starts
+leaves the ledger: the operator is warned once, in the operator's language, that
+the old message could not be withdrawn and stays visible. The message is no longer
+tracked, so later starts do not retry it.
 
 A reminder has no abandonment ceiling: while its withdrawal is refused, the
 message stays visible and the reminder is never posted beside it. After three

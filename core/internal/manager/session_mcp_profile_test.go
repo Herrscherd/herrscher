@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -109,6 +111,28 @@ func TestProvisionWorkerKeepsOnlyTheWorkerServers(t *testing.T) {
 	}
 	if !selection.Applied || selection.Role != agent.RoleWorker || !slices.Equal(selection.Dropped, []string{"beta"}) {
 		t.Fatalf("selection = %+v, want the worker profile applied", selection)
+	}
+}
+
+func TestProvisionAgentResolvesTheRegistryOnce(t *testing.T) {
+	h, wt := profiledSessionHandler(t, `{"worker": ["alpha"]}`)
+	resolutions := 0
+	h.mcpSource = countingRegistry(&resolutions)
+	if _, _, err := provisionChild(t, h, wt, "lead-session"); err != nil {
+		t.Fatal(err)
+	}
+	if resolutions != 1 {
+		t.Fatalf("a provisioning pass resolved the MCP registry %d times, want 1", resolutions)
+	}
+}
+
+func countingRegistry(resolutions *int) func(context.Context, *state.State, *mcpregistry.Keeper, mcpregistry.Scope) agent.MCPSource {
+	return func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource {
+		registry := mcpregistry.Source(ctx, st, keeper, scope)
+		return func() ([]agent.MCPServer, error) {
+			*resolutions++
+			return registry()
+		}
 	}
 }
 

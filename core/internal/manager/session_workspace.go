@@ -183,7 +183,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		req.runtime.cmd = agentSpec.Cmd
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
-	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent}).Once()
+	agentSpec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent}).Once()
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
@@ -209,7 +209,7 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	}
 	scope := mcpregistry.Scope{Parent: req.options.parent}
 	role := agent.DelegationRole(req.options.parent)
-	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
+	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}

@@ -2,10 +2,37 @@ package manager
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+const (
+	foldEarlierCost   = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":1}` + "\n"
+	foldRewrittenCost = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":6}` + "\n"
+	foldClosingTurn   = `{"ts":"2026-08-04T00:00:01Z","role":"user","text":"a closing turn long enough to fill the whole anchor window of the fold"}` + "\n"
+)
+
+func writeFoldTranscript(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func linkFoldAlias(t *testing.T, path string) string {
+	t.Helper()
+	alias := filepath.Join(filepath.Dir(path), ".fold-alias")
+	if err := os.Link(path, alias); err != nil {
+		t.Fatal(err)
+	}
+	return alias
+}
 
 func TestSessionCloseForgetsTheTranscriptFold(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
@@ -16,19 +43,21 @@ func TestSessionCloseForgetsTheTranscriptFold(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := state.TranscriptPath(h.PartDir(), "demo")
-	if err := state.AppendTranscript(path, state.TranscriptEntry{Ts: "t", Role: "user", Text: "salut"}); err != nil {
-		t.Fatal(err)
+	writeFoldTranscript(t, path, foldEarlierCost+foldClosingTurn)
+	if got := h.Transcripts().Tally(path).Cost; got != 1 {
+		t.Fatalf("first fold cost = %v, want 1", got)
 	}
-	h.Transcripts().Tally(path)
-	if !h.Transcripts().Holds(path) {
-		t.Fatal("the fold of the transcript must be held before the close")
-	}
+	alias := linkFoldAlias(t, path)
 
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
-	if h.Transcripts().Holds(path) {
-		t.Fatal("closing a session must forget the transcript fold it leaves behind")
+	if err := os.Link(alias, path); err != nil {
+		t.Fatal(err)
+	}
+	writeFoldTranscript(t, alias, foldRewrittenCost+foldClosingTurn)
+	if got := h.Transcripts().Tally(path).Cost; got != 6 {
+		t.Fatalf("after a close and a same-inode rewrite, Tally cost = %v, want 6 (a stale fold was served)", got)
 	}
 }
 
@@ -42,16 +71,21 @@ func TestSessionRenameForgetsTheOldTranscriptFold(t *testing.T) {
 	}
 	old := state.TranscriptPath(h.PartDir(), "avant")
 	seedTranscriptAndJournal(t, h, old)
+	writeFoldTranscript(t, old, foldEarlierCost+foldClosingTurn)
 	sup.started, sup.stopped = nil, nil
-	h.Transcripts().Tally(old)
-	if !h.Transcripts().Holds(old) {
-		t.Fatal("the fold of the old transcript must be held before the rename")
+	if got := h.Transcripts().Tally(old).Cost; got != 1 {
+		t.Fatalf("first fold cost = %v, want 1", got)
 	}
+	alias := linkFoldAlias(t, old)
 
 	if _, err := h.sessionRenameRun(context.Background(), args("name", "avant", "to", "apres")); err != nil {
 		t.Fatal(err)
 	}
-	if h.Transcripts().Holds(old) {
-		t.Fatal("renaming a session must forget the fold left at the old transcript path")
+	if err := os.Link(alias, old); err != nil {
+		t.Fatal(err)
+	}
+	writeFoldTranscript(t, alias, foldRewrittenCost+foldClosingTurn)
+	if got := h.Transcripts().Tally(old).Cost; got != 6 {
+		t.Fatalf("after a rename and a same-inode rewrite at the old path, Tally cost = %v, want 6 (a stale fold was served)", got)
 	}
 }

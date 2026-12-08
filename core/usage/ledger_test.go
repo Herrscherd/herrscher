@@ -149,7 +149,7 @@ func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	}
 }
 
-func TestLedgerRecordsKeepsTheDaysAfterAHardReadFailure(t *testing.T) {
+func TestLedgerRecordsSkipsAnOversizedLineOfADay(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow())}
 	if err := ledger.Append(t.Context(), []Record{
@@ -163,11 +163,11 @@ func TestLedgerRecordsKeepsTheDaysAfterAHardReadFailure(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	got, err := ledger.Records(Range7d)
-	if err == nil || errors.Is(err, ErrLedgerTruncated) {
-		t.Fatalf("Records error = %v, want the hard read failure of the unreadable day", err)
+	if err != nil {
+		t.Fatalf("Records error = %v, want the interrupted line skipped without an error", err)
 	}
 	if len(got) != 2 || got[0].Model != "opus" || got[1].Model != "sonnet" {
-		t.Fatalf("Records = %+v, want the records of the days after the unreadable one", got)
+		t.Fatalf("Records = %+v, want the records of both days around the oversized line", got)
 	}
 }
 

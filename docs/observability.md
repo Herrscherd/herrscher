@@ -406,10 +406,13 @@ A write that was interrupted can leave a last line without its newline: the read
 
 Appends to a day file are serialized by a lock per day, kept in a file named `<day>.jsonl.lock`
 in a directory beside the ledger directory, `<ledger>.locks`, created on the first write. The ledger
-directory itself holds only the day files. The lock file is removed with its day file when the day is pruned. The lock is taken before the
-last byte is checked and held until the day file is written and closed, with no timeout. On a
-platform without a file lock, such as js/wasm, an append fails with an error: no fallback
-without a lock is offered.
+directory itself holds only the day files. Pruning removes a day file past the retention with its
+lock file, and also removes any lock file past the retention whose day file is gone. The lock is
+taken before the last byte is checked and held until the day file is written and closed. Waiting
+for the lock has no timeout. A usage record is not abandoned when the turn that produced it is
+cancelled: it is written with a context that cannot be cancelled, so it waits for the lock and is
+written once the holder releases it. On a platform without a file lock, such as js/wasm, an append
+fails with an error: no fallback without a lock is offered.
 
 The transcript index assumes a transcript only grows: a file read before resumes at the
 offset it was left at. The first start after an upgrade that changes the index format

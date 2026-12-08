@@ -37,11 +37,23 @@ func openWritable(t *testing.T) (*Vault, string) {
 	t.Helper()
 	keyringDown(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
+	return openWritableAt(t, dir), dir
+}
+
+func openWritableAt(t *testing.T, dir string) *Vault {
+	t.Helper()
+	var opened *Vault
+	if err := Edit(t.Context(), dir, true, func(v *Vault) error {
+		opened = v
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	return v, dir
+	return opened
+}
+
+func createWritable(ctx context.Context, dir string) error {
+	return Edit(ctx, dir, true, func(*Vault) error { return nil })
 }
 
 func TestSetThenValueRoundTrips(t *testing.T) {
@@ -244,17 +256,14 @@ func TestRefusesBlankValueAndBadName(t *testing.T) {
 func TestKeyLivesInTheKeyringWhenItAnswers(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = v.Set("forge", "token", sentinel); err != nil {
+	v := openWritableAt(t, dir)
+	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	if !v.Home().Keyring {
 		t.Fatalf("Home = %+v, want the keyring", v.Home())
 	}
-	if _, err = os.Stat(filepath.Join(dir, keyFileName)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(dir, keyFileName)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("key file written beside a working keyring: %v", err)
 	}
 	stored, err := keyring.Get(keyringService, v.Home().Account)
@@ -273,10 +282,7 @@ func TestKeyLivesInTheKeyringWhenItAnswers(t *testing.T) {
 func TestKeyFallsBackToTheKeyFileWhenKeyringIsDown(t *testing.T) {
 	keyringDown(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := openWritableAt(t, dir)
 	if v.Home().Keyring || v.Home().Path != filepath.Join(dir, keyFileName) {
 		t.Fatalf("Home = %+v, want the key file beside the vault", v.Home())
 	}
@@ -288,14 +294,11 @@ func TestKeyFallsBackToTheKeyFileWhenKeyringIsDown(t *testing.T) {
 func TestMissingKeyOfAVaultWithEntriesIsNeverRegenerated(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
+	v := openWritableAt(t, dir)
+	if err := v.Set("first", "token", "value-one-123456"); err != nil {
 		t.Fatal(err)
 	}
-	if err = v.Set("first", "token", "value-one-123456"); err != nil {
-		t.Fatal(err)
-	}
-	if err = v.Set("second", "token", "value-two-123456"); err != nil {
+	if err := v.Set("second", "token", "value-two-123456"); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(filepath.Join(dir, fileName))
@@ -305,8 +308,8 @@ func TestMissingKeyOfAVaultWithEntriesIsNeverRegenerated(t *testing.T) {
 	if err = keyring.Delete(keyringService, v.Home().Account); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = OpenForWrite(dir); !errors.Is(err, ErrKeyAbsent) {
-		t.Fatalf("OpenForWrite without its key: %v, want ErrKeyAbsent", err)
+	if err = createWritable(t.Context(), dir); !errors.Is(err, ErrKeyAbsent) {
+		t.Fatalf("vault without its key: %v, want ErrKeyAbsent", err)
 	}
 	after, err := os.ReadFile(filepath.Join(dir, fileName))
 	if err != nil {
@@ -323,18 +326,15 @@ func TestMissingKeyOfAVaultWithEntriesIsNeverRegenerated(t *testing.T) {
 func TestMissingKeyOfAVaultWithEntriesLeavesNoKeyFileInFallback(t *testing.T) {
 	keyringDown(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := openWritableAt(t, dir)
 	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(filepath.Join(dir, keyFileName)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenForWrite(dir); !errors.Is(err, ErrKeyAbsent) {
-		t.Fatalf("OpenForWrite without the key file: %v, want ErrKeyAbsent", err)
+	if err := createWritable(t.Context(), dir); !errors.Is(err, ErrKeyAbsent) {
+		t.Fatalf("vault without the key file: %v, want ErrKeyAbsent", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, keyFileName)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a key file was regenerated for a vault with entries: %v", err)
@@ -349,10 +349,7 @@ func TestInterruptedRotationStillOpensEveryEntry(t *testing.T) {
 		t.Run(mode.name, func(t *testing.T) {
 			mode.up(t)
 			dir := t.TempDir()
-			v, err := OpenForWrite(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
+			v := openWritableAt(t, dir)
 			if err := v.Set("forge", "token", sentinel); err != nil {
 				t.Fatal(err)
 			}
@@ -422,13 +419,51 @@ func TestRotateKeepsRecoverableBackups(t *testing.T) {
 	}
 }
 
+func TestEditSweepsStagingResiduesAndKeepsRotationBackups(t *testing.T) {
+	keyringDown(t)
+	dir := t.TempDir()
+	v := openWritableAt(t, dir)
+	if err := v.Set("forge", "token", sentinel); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Rotate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	kept := []string{fileName, keyFileName, fileName + backupSuffix, keyFileName + backupSuffix}
+	orphans := []string{".vault.json.4001", ".vault.json.bak.4002", ".vault.key.4003", ".vault.key.bak.4004", ".vault.key.new.4005"}
+	old := time.Now().Add(-time.Hour)
+	for _, name := range orphans {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("residue"), fileMode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const live = ".vault.json.4006"
+	if err := os.WriteFile(filepath.Join(dir, live), []byte("writer in progress"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := Edit(t.Context(), dir, true, func(*Vault) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range orphans {
+		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("staging residue %s survived the sweep: %v", name, err)
+		}
+	}
+	for _, name := range append(kept, live) {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatalf("sweep removed %s, which a write or a rotation keeps: %v", name, err)
+		}
+	}
+}
+
 func TestRotateWithKeyringWritesNoKeyBackupFile(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := openWritableAt(t, dir)
 	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +547,7 @@ func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 	dir := t.TempDir()
 	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
 	if err != nil {
-		t.Fatalf("OpenForWrite with a silent keyring: %v", err)
+		t.Fatalf("Edit with a silent keyring: %v", err)
 	}
 	if v.Home().Keyring || !errors.Is(v.Home().Fallback, ErrKeyringTimeout) {
 		t.Fatalf("Home = %+v, want the key file with a keyring timeout as its reason", v.Home())
@@ -536,7 +571,7 @@ func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
 	dir := t.TempDir()
 	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
 	if err != nil {
-		t.Fatalf("OpenForWrite with a Set that never returns: %v", err)
+		t.Fatalf("Edit with a Set that never returns: %v", err)
 	}
 	if !errors.Is(v.Home().Fallback, ErrKeyringTimeout) {
 		t.Fatalf("Home = %+v, want the keyring timeout as the fallback reason", v.Home())
@@ -559,11 +594,8 @@ func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
 func TestStaleKeyringKeyDoesNotWinOverTheKeyFile(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = v.Set("forge", "token", sentinel); err != nil {
+	v := openWritableAt(t, dir)
+	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	right, err := newKey()
@@ -588,18 +620,15 @@ func TestStaleKeyringKeyDoesNotWinOverTheKeyFile(t *testing.T) {
 func TestAbsentKeyNamesTheKeyringAccountItWasExpectedIn(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = v.Set("forge", "token", sentinel); err != nil {
+	v := openWritableAt(t, dir)
+	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	account := v.Home().Account
-	if err = keyring.Delete(keyringService, account); err != nil {
+	if err := keyring.Delete(keyringService, account); err != nil {
 		t.Fatal(err)
 	}
-	_, err = Open(t.Context(), dir)
+	_, err := Open(t.Context(), dir)
 	var absent KeyAbsentError
 	if !errors.Is(err, ErrKeyAbsent) || !errors.As(err, &absent) {
 		t.Fatalf("Open without the keyring key: %v, want a KeyAbsentError", err)
@@ -612,17 +641,14 @@ func TestAbsentKeyNamesTheKeyringAccountItWasExpectedIn(t *testing.T) {
 func TestAbsentKeyNamesTheKeyFileItWasExpectedIn(t *testing.T) {
 	keyringDown(t)
 	dir := t.TempDir()
-	v, err := OpenForWrite(dir)
-	if err != nil {
+	v := openWritableAt(t, dir)
+	if err := v.Set("forge", "token", sentinel); err != nil {
 		t.Fatal(err)
 	}
-	if err = v.Set("forge", "token", sentinel); err != nil {
+	if err := os.Remove(filepath.Join(dir, keyFileName)); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.Remove(filepath.Join(dir, keyFileName)); err != nil {
-		t.Fatal(err)
-	}
-	_, err = Open(t.Context(), dir)
+	_, err := Open(t.Context(), dir)
 	var absent KeyAbsentError
 	if !errors.Is(err, ErrKeyAbsent) || !errors.As(err, &absent) {
 		t.Fatalf("Open without the key file: %v, want a KeyAbsentError", err)
@@ -1270,7 +1296,7 @@ func TestOpenGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	keyringDown(t)
 	shortenLockWait(t)
 	dir := t.TempDir()
-	if _, err := OpenForWrite(dir); err != nil {
+	if err := createWritable(t.Context(), dir); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -1289,7 +1315,7 @@ func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	keyringDown(t)
 	shortenLockWait(t)
 	dir := t.TempDir()
-	if _, err := OpenForWrite(dir); err != nil {
+	if err := createWritable(t.Context(), dir); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

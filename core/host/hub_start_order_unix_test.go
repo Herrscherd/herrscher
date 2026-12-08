@@ -160,11 +160,9 @@ func TestAMissingVaultKeyReleasesTheInstanceItClaimed(t *testing.T) {
 
 func storeVaultKey(t *testing.T, name string) {
 	t.Helper()
-	opened, err := vault.OpenForWrite(vault.DefaultDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := opened.Set(name, "api_key", "sk-test-vault-key"); err != nil {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {
+		return opened.Set(name, "api_key", "sk-test-vault-key")
+	}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -3,9 +3,17 @@ package host
 import (
 	"context"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func operatorReaching(sessions ...string) *noticeSlot {
+	return operatorPosting(nil, true, sessions...)
+}
+
+func operatorPosting(posts *[]string, posted bool, sessions ...string) *noticeSlot {
 	reached := make(map[string]bool, len(sessions))
 	for _, session := range sessions {
 		reached[session] = true
@@ -13,17 +21,47 @@ func operatorReaching(sessions ...string) *noticeSlot {
 	slot := &noticeSlot{}
 	slot.bindOperator(operatorChannel{
 		reaches: func(session string) bool { return reached[session] },
-		post: func(context.Context, string, string, map[string]any, *operatorPostLedger) (func(context.Context) bool, bool, error) {
-			return nil, false, nil
+		post: func(_ context.Context, session, key string, _ map[string]any, _ *operatorPostLedger) (func(context.Context) bool, bool, error) {
+			if posts != nil {
+				*posts = append(*posts, session+" "+key)
+			}
+			return nil, posted, nil
 		},
 	})
 	return slot
 }
 
 func TestNoticeGoesToTheFirstSessionThatReachesTheOperator(t *testing.T) {
+	session, ok := operatorSession(operatorReaching("alpha", "beta"), []string{"alpha", "beta", "gamma"})
+	if !ok || session != "alpha" {
+		t.Fatalf("operatorSession = %q, %v, want alpha, true", session, ok)
+	}
+}
+
+func TestNoticeReachesTheOperatorThroughTheFirstReachableSession(t *testing.T) {
 	session, ok := operatorSession(operatorReaching("beta"), []string{"alpha", "beta", "gamma"})
 	if !ok || session != "beta" {
 		t.Fatalf("operatorSession = %q, %v, want beta, true", session, ok)
+	}
+}
+
+func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
+	var posts []string
+	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
+	notice := contracts.OperatorNotice{Key: "fake.notice.due"}
+	if !verbs.deliverNotice(context.Background(), operatorPosting(&posts, true, "alpha"), []string{"alpha"}, notice) {
+		t.Fatal("deliverNotice = false, want true once the operator post was made")
+	}
+	if len(posts) != 1 || posts[0] != "alpha "+noticeConnectorNotice {
+		t.Fatalf("posts = %v, want one connector notice to alpha", posts)
+	}
+}
+
+func TestANoticeNotPostedIsNotDelivered(t *testing.T) {
+	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
+	notice := contracts.OperatorNotice{Key: "fake.notice.due"}
+	if verbs.deliverNotice(context.Background(), operatorPosting(nil, false, "alpha"), []string{"alpha"}, notice) {
+		t.Fatal("deliverNotice = true, want false when the post did not land so the host retries it")
 	}
 }
 

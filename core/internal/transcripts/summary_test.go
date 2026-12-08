@@ -27,13 +27,20 @@ func TestSummarizeFindsOlderContextBeyondTheTailWindow(t *testing.T) {
 
 func TestSummarizeDoesNotScanPastItsByteBudget(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
-	filler := strings.Repeat("z", 64<<10)
+	const fileBytes = 4<<20 + 1<<10
+	old := `{"ts":"2026-01-01T10:00:00Z","role":"assistant","text":"ancien contexte","ctx_tokens":900}` + "\n"
+	closing := `{"ts":"2026-01-01T11:00:00Z","role":"user","text":"newest"}` + "\n"
+	const padPrefix = `{"role":"user","text":"`
+	const padSuffix = `"}` + "\n"
+	filler := `{"role":"user","text":"` + strings.Repeat("z", 64<<10) + `"}` + "\n"
 	var body strings.Builder
-	body.WriteString(`{"ts":"2026-01-01T10:00:00Z","role":"assistant","text":"ancien contexte","ctx_tokens":900}` + "\n")
-	for range 80 {
-		body.WriteString(`{"role":"user","text":"` + filler + `"}` + "\n")
+	body.WriteString(old)
+	for body.Len()+len(filler)+len(closing) <= fileBytes-len(padPrefix)-len(padSuffix)-1 {
+		body.WriteString(filler)
 	}
-	body.WriteString(`{"ts":"2026-01-01T11:00:00Z","role":"user","text":"newest"}` + "\n")
+	padding := fileBytes - body.Len() - len(closing) - len(padPrefix) - len(padSuffix)
+	body.WriteString(padPrefix + strings.Repeat("z", padding) + padSuffix)
+	body.WriteString(closing)
 	writeFile(t, path, body.String())
 
 	sum := Summarize(path)

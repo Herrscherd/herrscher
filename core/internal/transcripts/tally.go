@@ -134,15 +134,6 @@ func (c *Cache) Forget(path string) {
 	delete(c.summaries, path)
 }
 
-// Holds reports whether the cache keeps a fold or a summary for the transcript at path.
-func (c *Cache) Holds(path string) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	_, folded := c.files[path]
-	_, summed := c.summaries[path]
-	return folded || summed
-}
-
 func (c *Cache) drop(path string, fold *fileFold) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

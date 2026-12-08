@@ -175,7 +175,10 @@ the same token and only for github.com:
   its state, draft flag and URL in the session. If the state cannot be stored, the status
   is still shown, with a notice that the state was not recorded; in `--json` the field
   `unrecorded` is then `true`. No option forces the forge read: a status older than
-  30 seconds always reads the forge.
+  30 seconds always reads the forge. A `304 Not Modified` answer from the forge
+  (`ErrForgeNotModified`, the pull request unchanged since the watcher's last read) does
+  not renew the instant of that read: the status reads the forge again once the read is
+  30 seconds old, even if nothing changed.
 - `herrscher session pr show --name <session>` shows what the daemon already recorded
   for the pull request of the session. It does not ask the forge, does not refresh
   the state, does not publish any notice and does not write the session state. Without

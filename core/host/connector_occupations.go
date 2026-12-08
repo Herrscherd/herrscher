@@ -11,7 +11,6 @@ import (
 const (
 	occupationLimit     = 200
 	maxOccupationWindow = 31 * 24 * time.Hour
-	heapArity           = 2
 )
 
 func (v *connectorVerbs) withOccupations(spec contracts.OperationSpec, request connectors.Request) connectors.Request {
@@ -41,7 +40,7 @@ func (v *connectorVerbs) occupationsIn(from, until time.Time) ([]contracts.Occup
 			cursors = append(cursors, runCursor{sched: schedules[index], index: index, next: run})
 		}
 	}
-	for root := len(cursors)/heapArity - 1; root >= 0; root-- {
+	for root := len(cursors) - 1; root >= 0; root-- {
 		siftDown(cursors, root)
 	}
 	var occupations []contracts.Occupation
@@ -79,7 +78,7 @@ func earlier(left, right *runCursor) bool {
 func siftDown(cursors []runCursor, root int) {
 	for {
 		least := root
-		left := heapArity*root + 1
+		left := root + root + 1
 		if left < len(cursors) && earlier(&cursors[left], &cursors[least]) {
 			least = left
 		}

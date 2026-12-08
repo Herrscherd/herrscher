@@ -257,6 +257,8 @@ func exitControlMaster(ctx context.Context, t *testing.T, layout RuntimeLayout, 
 		t.Log(err)
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	if out, err := exec.CommandContext(ctx, "ssh", "-O", "exit", "-o", "ControlPath="+path, "--", target).CombinedOutput(); err != nil {
 		t.Logf("ssh -O exit: %v: %s", err, out)
 	}

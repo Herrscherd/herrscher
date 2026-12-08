@@ -19,6 +19,16 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
 	}
+	var out contracts.Result
+	err := GuardClose(ctx, name, func() error {
+		var closeErr error
+		out, closeErr = h.closeNamed(ctx, name, input.Bool("force"))
+		return closeErr
+	})
+	return out, err
+}
+
+func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (contracts.Result, error) {
 	sess, exists := h.st.FindSession(name)
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
@@ -34,15 +44,15 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 		return contracts.Result{}, err
 	}
 	repo := RepoFor(repoRoot, sess.RepoName())
-	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, input.Bool("force")); err != nil {
-		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
+	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, force); err != nil {
+		if !closeRecordedUnsaved(ctx, name) {
+			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
+		}
 		return contracts.Result{}, err
 	}
 	note := h.tidyChannel(ctx, sess)
 	if err := h.persisted(func() error { return h.st.RemoveSession(name) }); err != nil {
-		sess.Worktree, sess.Dir = "", repo
-		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveTranscript(state.TranscriptPath(h.partDir, name)) }), "remove transcript of "+name)
@@ -105,7 +115,7 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 	return contracts.DataResult(h.text(clitext.SessionArchived, clitext.Params{clitext.ParamName: name}) + note), nil
 }
 
-func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
@@ -131,8 +141,11 @@ func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (co
 	if err := h.sup.StopWithin(name, supervisorGrace); err != nil {
 		return contracts.Result{}, err
 	}
+	unrecorded := closeRecordedUnsaved(ctx, name)
 	if err := h.persisted(func() error { return h.st.RenameSession(name, target) }); err != nil {
-		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
+		if !unrecorded {
+			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
+		}
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	note := ""
@@ -151,7 +164,9 @@ func (h *Handler) sessionRenameRun(_ context.Context, input contracts.Input) (co
 		note += "\n" + h.text(clitext.SessionScheduleOwnsSession, clitext.Params{clitext.ParamSchedule: quoted(sc), clitext.ParamName: quoted(name)})
 	}
 	sess.Name = target
-	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+target)
+	if !unrecorded {
+		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+target)
+	}
 	return contracts.DataResult(h.text(clitext.SessionRenamed, clitext.Params{clitext.ParamName: name, clitext.ParamTo: target}) + note), nil
 }
 
@@ -187,6 +202,12 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	sess, exists := h.st.FindSession(name)
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
+	}
+	if err := refuseResume(ctx, name); err != nil {
+		return contracts.Result{}, err
+	}
+	if err := h.admitWorkdir(sess); err != nil {
+		return contracts.Result{}, err
 	}
 	place, readyErr := h.resumeSlot(ctx, sess)
 	if readyErr != nil {

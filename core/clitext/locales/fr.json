@@ -1284,7 +1284,7 @@
   {
     "id": "cli.session.close.unsaved",
     "description": "Erreur de fermeture de session dont la suppression n'a pas pu être écrite dans le fichier d'état : la session est remise en place, arrêtée, et reste listée",
-    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée ({{.Err}}) : elle reste listée, arrêtée. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis ferme-la à nouveau, avec force:true si son dossier n'existe plus."
+    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée ({{.Err}}) : elle reste listée et arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis ferme-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, il la relance : son bridge ne peut pas démarrer tant que le dossier manque, et le journal du démon le signale."
   },
   {
     "id": "cli.session.closed",

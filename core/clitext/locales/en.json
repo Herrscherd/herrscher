@@ -1284,7 +1284,7 @@
   {
     "id": "cli.session.close.unsaved",
     "description": "Error of a session close whose removal could not be written to the state file: the session is put back, stopped, and still listed",
-    "other": "session {{.Name}} is stopped, but its removal could not be saved ({{.Err}}): it is still listed, stopped. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists."
+    "other": "session {{.Name}} is stopped, but its removal could not be saved ({{.Err}}): it is still listed and stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, it starts the session again, and its bridge cannot start while the folder is missing: the daemon log shows it."
   },
   {
     "id": "cli.session.closed",

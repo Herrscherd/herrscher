@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -222,9 +223,27 @@ func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, er
 	return batch, err
 }
 
+func (h *hub) noteClose(name string, err error) {
+	h.lifecycle.Lock()
+	defer h.lifecycle.Unlock()
+	if !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+		delete(h.closeUnsaved, name)
+		return
+	}
+	if h.closeUnsaved == nil {
+		h.closeUnsaved = make(map[string]string)
+	}
+	h.closeUnsaved[name] = h.incarnationOf(name)
+}
+
+func (h *hub) closeUnsavedLocked(sess state.Session) bool {
+	incarnation, ok := h.closeUnsaved[sess.Name]
+	return ok && incarnation == sess.Incarnation
+}
+
 func (h *hub) reviveLocked(ctx context.Context, name string, window teardownWindow) ([]retirement, error) {
 	sess, ok := h.st.FindSession(name)
-	if !ok || sess.Archived {
+	if !ok || sess.Archived || h.closeUnsavedLocked(sess) {
 		return nil, nil
 	}
 	retired, err := h.goLiveBridgedLocked(ctx, sess, window)

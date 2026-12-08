@@ -87,6 +87,7 @@ type hub struct {
 	stopBridge       func(name string) error
 	stopping         func(name string) <-chan struct{}
 	refused          map[string]string
+	closeUnsaved     map[string]string
 	relaunching      map[string]struct{}
 	relaunchStop     chan struct{}
 	relaunches       inflight
@@ -334,7 +335,9 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 		args["force"] = valueTrue
 	}
 	return h.reconciling(ctx, func() (contracts.Result, error) {
-		return h.reg.Run(ctx, []string{nsSession, "close"}, contracts.Input{Args: args})
+		out, err := h.reg.Run(ctx, []string{nsSession, "close"}, contracts.Input{Args: args})
+		h.noteClose(name, err)
+		return out, err
 	})
 }
 

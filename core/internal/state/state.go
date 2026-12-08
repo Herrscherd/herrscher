@@ -525,10 +525,7 @@ func (s *State) addSessionLocked(sess Session) error {
 	return nil
 }
 
-// RemoveSession drops the session named name, then persists. The observers
-// registered with OnSessionRemoved are told once the removal is saved, while the
-// state lock is still held. A failed save puts the session back where it was,
-// and returns its error without telling the observers.
+// RemoveSession drops name and persists it; observers hear of it only once saved.
 func (s *State) RemoveSession(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

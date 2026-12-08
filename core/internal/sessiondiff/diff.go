@@ -386,7 +386,7 @@ func countLines(content []byte) int {
 }
 
 func untrackedPatch(ctx context.Context, dir, path string) (string, error) {
-	return gitRawAllowing(ctx, dir, nil, gitDifferencesExit, "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "--", os.DevNull, path)
+	return gitRawAllowing(ctx, dir, gitDifferencesExit, "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "--", os.DevNull, path)
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {

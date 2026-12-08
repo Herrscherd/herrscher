@@ -112,16 +112,16 @@ func scanError(scanner *bufio.Scanner) error {
 }
 
 func gitOutput(ctx context.Context, dir string, args ...string) (string, error) {
-	out, err := gitRaw(ctx, dir, nil, args...)
+	out, err := gitRaw(ctx, dir, args...)
 	return strings.TrimSpace(out), err
 }
 
-func gitRaw(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	return gitRawAllowing(ctx, dir, env, noExitCode, args...)
+func gitRaw(ctx context.Context, dir string, args ...string) (string, error) {
+	return gitRawAllowing(ctx, dir, noExitCode, args...)
 }
 
-func gitRawAllowing(ctx context.Context, dir string, env []string, benignExit int, args ...string) (string, error) {
-	cmd := gitCommand(ctx, dir, env, args...)
+func gitRawAllowing(ctx context.Context, dir string, benignExit int, args ...string) (string, error) {
+	cmd := gitCommand(ctx, dir, nil, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

@@ -1,4 +1,4 @@
-// Package gitenv keeps inherited environment variables from steering git to another repository.
+// Package gitenv keeps inherited GIT_ variables from steering git to another repository or configuration.
 package gitenv
 
 import (
@@ -7,26 +7,12 @@ import (
 	"strings"
 )
 
-// Environ returns the process environment without the variables that make git read another repository.
+// Environ returns the process environment without any GIT_ variable, whatever its case.
 func Environ() []string {
-	environment := os.Environ()
-	return slices.DeleteFunc(environment, redirectsRepository)
+	return slices.DeleteFunc(os.Environ(), isGitVariable)
 }
 
-func redirectsRepository(entry string) bool {
+func isGitVariable(entry string) bool {
 	name, _, _ := strings.Cut(entry, "=")
-	return slices.ContainsFunc(redirectingVariables(), func(variable string) bool {
-		return strings.EqualFold(variable, name)
-	})
-}
-
-func redirectingVariables() []string {
-	return []string{
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES",
-		"GIT_COMMON_DIR",
-		"GIT_DIR",
-		"GIT_INDEX_FILE",
-		"GIT_OBJECT_DIRECTORY",
-		"GIT_WORK_TREE",
-	}
+	return strings.HasPrefix(strings.ToUpper(name), "GIT_")
 }

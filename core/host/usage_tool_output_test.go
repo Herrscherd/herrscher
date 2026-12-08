@@ -17,7 +17,10 @@ func TestWithToolOutputsStampsTheFirstRecordOfAMeasuredTurn(t *testing.T) {
 		{Tool: "bash", OutputTokens: 2, OutputMeasured: true},
 		{Tool: "read"},
 	}
-	got := withToolOutputs(records, calls)
+	got, err := withToolOutputs(records, calls)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := contextwindow.ToolOutput{Tool: "bash", Calls: 2, Unmeasured: 0, Tokens: 5}
 	if len(got[0].ToolOutputs) != 2 || got[0].ToolOutputs[0] != want || got[0].ToolOutputs[1] != (contextwindow.ToolOutput{Tool: "read", Unmeasured: 1}) {
 		t.Fatalf("first record outputs = %+v, want bash %+v then read unmeasured", got[0].ToolOutputs, want)
@@ -28,7 +31,10 @@ func TestWithToolOutputsStampsTheFirstRecordOfAMeasuredTurn(t *testing.T) {
 }
 
 func TestWithToolOutputsKeepsAMeasuredEmptyResultAsMeasured(t *testing.T) {
-	got := withToolOutputs([]usage.Record{{Model: "opus"}}, []timeline.Call{{Tool: "bash", OutputMeasured: true}})
+	got, err := withToolOutputs([]usage.Record{{Model: "opus"}}, []timeline.Call{{Tool: "bash", OutputMeasured: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := contextwindow.ToolOutput{Tool: "bash", Calls: 1, Tokens: 0}
 	if len(got[0].ToolOutputs) != 1 || got[0].ToolOutputs[0] != want {
 		t.Fatalf("outputs = %+v, want one measured call at zero tokens", got[0].ToolOutputs)
@@ -36,7 +42,10 @@ func TestWithToolOutputsKeepsAMeasuredEmptyResultAsMeasured(t *testing.T) {
 }
 
 func TestWithToolOutputsCountsAnUnmeasuredTurnAsUnmeasured(t *testing.T) {
-	got := withToolOutputs([]usage.Record{{Model: "opus"}}, []timeline.Call{{Tool: "bash"}})
+	got, err := withToolOutputs([]usage.Record{{Model: "opus"}}, []timeline.Call{{Tool: "bash"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := contextwindow.ToolOutput{Tool: "bash", Calls: 0, Unmeasured: 1, Tokens: 0}
 	if len(got[0].ToolOutputs) != 1 || got[0].ToolOutputs[0] != want {
 		t.Fatalf("outputs = %+v, want one unmeasured call", got[0].ToolOutputs)
@@ -50,11 +59,14 @@ func TestTurnWithLargeToolOutputsIsWrittenAndReadBackWithItsSpend(t *testing.T) 
 	for index := range 2000 {
 		calls = append(calls, timeline.Call{Tool: fmt.Sprintf("mcp_tool_%04d", index), OutputTokens: index + 1, OutputMeasured: true})
 	}
-	turn := withToolOutputs([]usage.Record{
+	turn, err := withToolOutputs([]usage.Record{
 		{Time: now, Session: "s1", Model: "opus", In: 10, Out: 20, CacheRead: 30, CacheCreate: 40, Cost: 0.25},
 		{Time: now, Session: "s1", Model: "haiku", In: 1, Out: 2, Cost: 0.01},
 	}, calls)
-	if err := ledger.Append(t.Context(), turn); err != nil {
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = ledger.Append(t.Context(), turn); err != nil {
 		t.Fatalf("Append = %v, want the turn written", err)
 	}
 	got, err := ledger.Records(usage.Range24h)

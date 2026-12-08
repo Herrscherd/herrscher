@@ -68,19 +68,27 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 	if d.sink.Usage == nil {
 		return
 	}
-	records := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
+	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
+	if err != nil {
+		Logger(false).Warn("usage tool outputs not recorded", "err", err)
+	}
 	if len(records) == 0 {
 		return
 	}
 	d.sink.Usage(ctx, records)
 }
 
-func withToolOutputs(records []usage.Record, calls []timeline.Call) []usage.Record {
+func withToolOutputs(records []usage.Record, calls []timeline.Call) ([]usage.Record, error) {
 	outputs := timeline.OutputsByTool(calls)
-	if len(records) > 0 && len(outputs) > 0 {
-		records[0].ToolOutputs = usage.FitToolOutputs(records[0], outputs)
+	if len(records) == 0 || len(outputs) == 0 {
+		return records, nil
 	}
-	return records
+	fitted, err := usage.FitToolOutputs(records[0], outputs)
+	if err != nil {
+		return records, err
+	}
+	records[0].ToolOutputs = fitted
+	return records, nil
 }
 
 func usageRecords(session string, when time.Time, model string, event contracts.Event) []usage.Record {

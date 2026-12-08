@@ -16,7 +16,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-var abandonedWaitKey = noticeTrace(contracts.Notice{Code: contracts.CodeTurnInterrupted})
+func abandonedWaitKey() string {
+	return noticeTrace(contracts.Notice{Code: contracts.CodeTurnInterrupted})
+}
 
 func turnInterrupted(id string) abandonedWait {
 	return abandonedWait{ID: id, Lang: i18n.English, Code: contracts.CodeTurnInterrupted}
@@ -60,10 +62,10 @@ func TestAKilledDaemonLeavesItsWaitWithdrawnAndAbandoned(t *testing.T) {
 	if len(operator.withdrawn) != 1 || operator.withdrawn[0] != "m-1" {
 		t.Fatalf("withdrawn = %v, want the operator's sign in notice m-1", operator.withdrawn)
 	}
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the operator conversation received the abandoned wait %d times, want 1: %v", got, operator.received())
 	}
-	if got := timesSaid(lobby.received(), "lobby: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(lobby.received(), "lobby: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the gateway that cannot withdraw received the abandoned wait %d times, want 1: %v", got, lobby.received())
 	}
 	records, err := ledger.load()
@@ -93,7 +95,7 @@ func TestAKilledWaitIsAbandonedOncePerConversation(t *testing.T) {
 	if len(operator.withdrawn) != 2 {
 		t.Fatalf("withdrawn = %v, want both posts of the wait withdrawn", operator.withdrawn)
 	}
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the conversation received the abandoned wait %d times, want 1: %v", got, operator.received())
 	}
 }
@@ -112,7 +114,7 @@ func TestTwoWaitsInOneConversationAreAbandonedOneEach(t *testing.T) {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
 
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey); got != 2 {
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 2 {
 		t.Fatalf("the conversation received the abandoned waits %d times, want 2, one per wait: %v", got, operator.received())
 	}
 }
@@ -135,7 +137,7 @@ func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 	if err := ledger.withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
 		t.Fatalf("withdrawLeft: %v", err)
 	}
-	if got := timesSaid(gateway.received(), "lobby: "+abandonedWaitKey); got != 0 {
+	if got := timesSaid(gateway.received(), "lobby: "+abandonedWaitKey()); got != 0 {
 		t.Fatalf("a resolved wait was abandoned at the next start %d times, want 0", got)
 	}
 }
@@ -156,7 +158,7 @@ func TestAFailedWithdrawalOfAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.
 	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
 		t.Fatalf("withdrawLeft after the restart: %v", err)
 	}
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey); got != 0 {
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 0 {
 		t.Fatalf("a resumed wait was abandoned after the restart %d times, want 0: %v", got, operator.received())
 	}
 }
@@ -274,7 +276,7 @@ func TestAWithdrawalRefusedAfterTheAbandonIsRetriedAloneAtTheNextRestart(t *test
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want nothing left after the retried withdrawal", left, err)
 	}
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the abandoned message was posted %d times, want 1: %v", got, operator.received())
 	}
 }
@@ -317,7 +319,7 @@ func TestAWithdrawnEntryWhoseAbandonIsRefusedIsSettledAtTheNextStartWithoutAnoth
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want the entry settled once its abandoned message goes out, without a second withdrawal", left, err)
 	}
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(operator.received(), "chat: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the abandoned message was posted %d times, want 1: %v", got, operator.received())
 	}
 }
@@ -361,7 +363,7 @@ func TestARefusedWithdrawalOfASecondRecordOfTheSameWaitIsRetriedAloneWithOneAban
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want nothing left after the retried withdrawal", left, err)
 	}
-	if got := timesSaid(gateway.received(), "chat: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(gateway.received(), "chat: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the abandoned message was posted %d times across both starts, want 1: %v", got, gateway.received())
 	}
 }
@@ -381,7 +383,7 @@ func TestAGatewayThatCannotWithdrawSettlesItsEntryOnceItsAbandonedMessageIsPoste
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want the entry settled: a gateway that cannot withdraw has nothing left to retry", left, err)
 	}
-	if got := timesSaid(lobby.received(), "lobby: "+abandonedWaitKey); got != 1 {
+	if got := timesSaid(lobby.received(), "lobby: "+abandonedWaitKey()); got != 1 {
 		t.Fatalf("the abandoned message was posted %d times, want 1: %v", got, lobby.received())
 	}
 }

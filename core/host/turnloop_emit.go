@@ -186,6 +186,7 @@ func (d *sessionDriver) postRecordedToGateways(ctx context.Context, notice contr
 	}
 	return posts
 }
+
 func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {
 	if origin.Gateway == "" {
 		return false

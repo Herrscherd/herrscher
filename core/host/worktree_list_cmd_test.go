@@ -1,8 +1,10 @@
 package host
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,9 +50,14 @@ func managedWorktree(t *testing.T, repo, name string) string {
 
 func worktreeRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
+	return worktreeRegistryLogging(t, st, slog.New(slog.DiscardHandler))
+}
+
+func worktreeRegistryLogging(t *testing.T, st *state.State, log *slog.Logger) *cli.Registry {
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	worktrees := worktree.NewWorktreer(clitext.NewMessages(), worktreeListInstance)
-	if err := addVerbs(reg, worktreeListVerb(st, worktrees, worktreeListInstance)); err != nil {
+	if err := addVerbs(reg, worktreeListVerb(st, worktrees, worktreeListInstance, log)); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -213,13 +220,17 @@ func TestWorktreeListMarksAWorktreeThatCannotBeInspectedWithoutFailing(t *testin
 	if err := st.AddSession(state.Session{Name: "unreadable", ChannelID: "chan-unreadable", Worktree: unreadable}); err != nil {
 		t.Fatal(err)
 	}
+	var logged bytes.Buffer
 
-	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	list := listWorktreesOutput(t, worktreeRegistryLogging(t, st, slog.New(slog.NewTextHandler(&logged, nil))))
 	if got := worktreeAt(t, list, unreadable); !got.Broken || got.Missing || got.Session == nil || *got.Session != "unreadable" || got.Branch != "" {
 		t.Fatalf("unreadable = %+v", got)
 	}
 	if got := worktreeAt(t, list, healthy); got.Broken || got.Branch != "session/ab12/healthy" {
 		t.Fatalf("healthy = %+v", got)
+	}
+	if !strings.Contains(logged.String(), "cannot be inspected") || !strings.Contains(logged.String(), "unreadable") {
+		t.Fatalf("log = %q, want the cause of the unreadable worktree", logged.String())
 	}
 }
 

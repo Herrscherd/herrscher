@@ -13,13 +13,15 @@ import (
 )
 
 type repositoryGate interface {
-	AdmitRepository(ctx context.Context, caller connectors.Caller, repository string, effect contracts.Effect) (connectors.Instance, error)
+	ForgeCredentials(ctx context.Context, caller connectors.Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
 }
+
+type sessionOpener func(ctx context.Context, forgeHost contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error)
 
 type closedRepositoryGate struct{}
 
-func (closedRepositoryGate) AdmitRepository(context.Context, connectors.Caller, string, contracts.Effect) (connectors.Instance, error) {
-	return connectors.Instance{}, connectors.ErrRepositoryRefused
+func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller, contracts.ForgeRepoRef, contracts.Effect) (contracts.ForgeCredentials, error) {
+	return nil, connectors.ErrRepositoryRefused
 }
 
 func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
@@ -31,11 +33,16 @@ func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
 	return closedRepositoryGate{}
 }
 
-func (p sessionPRs) admit(ctx context.Context, language i18n.Language, repo contracts.ForgeRepoRef, effect contracts.Effect) error {
-	if _, err := p.gate.AdmitRepository(ctx, connectorCallerOf(p.store, principalOf(ctx)), repo.Namespace()+"/"+repo.Name(), effect); err != nil {
-		return p.failure(language, err)
+func openGitHubSession(ctx context.Context, forgeHost contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error) {
+	return forgeport.Open(ctx, forgeport.KindGitHub, forgeHost, credentials)
+}
+
+func (p sessionPRs) grant(ctx context.Context, language i18n.Language, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
+	credentials, err := p.gate.ForgeCredentials(ctx, connectorCallerOf(p.store, principalOf(ctx)), repo, effect)
+	if err != nil {
+		return nil, p.failure(language, err)
 	}
-	return nil
+	return credentials, nil
 }
 
 func (p sessionPRs) admitSession(ctx context.Context, language i18n.Language, name string, sess state.Session, effect contracts.Effect) error {
@@ -47,5 +54,6 @@ func (p sessionPRs) admitSession(ctx context.Context, language i18n.Language, na
 	if err != nil {
 		return p.failure(language, err)
 	}
-	return p.admit(ctx, language, repo, effect)
+	_, err = p.grant(ctx, language, repo, effect)
+	return err
 }

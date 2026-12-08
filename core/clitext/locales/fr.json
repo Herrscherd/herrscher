@@ -8783,6 +8783,11 @@
     "other": "ouvre ce lien dans un navigateur pour te connecter, puis reviens ici : {{.Link}}"
   },
   {
+    "id": "cli.connector.device_code",
+    "description": "Reply of herrscher <family> add when the forge signs in with a code typed on its own page",
+    "other": "ouvre {{.Link}} dans un navigateur et saisis le code {{.Code}} pour autoriser herrscher, puis reviens ici."
+  },
+  {
     "id": "cli.connector.oauth_note",
     "description": "Note affichée avec le lien d'une connexion OAuth, qui dit où revient la redirection",
     "other": "ouvre-le dans un navigateur sur la machine du démon, ou transfère sur la machine où tu l'ouvres le port de bouclage de la redirection."

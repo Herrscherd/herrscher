@@ -349,7 +349,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 		return err
 	}
 	reviews := sessions.reviewLoopFor()
-	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, reviews)
+	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openGitHubSession, sessions.notices, reviews)
 }
 
 func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error)) error {

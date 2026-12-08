@@ -28,24 +28,24 @@ type recordingGate struct {
 	calls []gateCall
 }
 
-func (g *recordingGate) AdmitRepository(ctx context.Context, caller connectors.Caller, repository string, effect contracts.Effect) (connectors.Instance, error) {
-	g.calls = append(g.calls, gateCall{repository: repository, effect: effect})
-	return g.inner.AdmitRepository(ctx, caller, repository, effect)
+func (g *recordingGate) ForgeCredentials(ctx context.Context, caller connectors.Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
+	g.calls = append(g.calls, gateCall{repository: repo.Namespace() + "/" + repo.Name(), effect: effect})
+	return g.inner.ForgeCredentials(ctx, caller, repo, effect)
 }
 
 func coveringGate(t *testing.T, folders ...string) repositoryGate {
 	t.Helper()
 	fake := connectorstest.New(t, forgeport.KindGitHub)
 	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
-	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindPlain, Folders: folders}
-	if err := catalog.Add(t.Context(), instance, nil, ""); err != nil {
+	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: folders}
+	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-test-token"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	return connectors.NewService(catalog, fake.Connector())
 }
 
-func countingOpener(client contracts.Forge, opened *int) forgeOpener {
-	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) {
+func countingOpener(client contracts.Forge, opened *int) sessionOpener {
+	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 		*opened++
 		return client, nil
 	}
@@ -78,6 +78,35 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			opened := 0
 			reg := newPRRegistryWithGate(t, st, gate, countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
 			_, _ = runPR(t, reg, tc.args...)
+			if len(gate.calls) != 1 {
+				t.Fatalf("gate asked %d times, want once: %+v", len(gate.calls), gate.calls)
+			}
+			if gate.calls[0].repository != prFixtureRepository || gate.calls[0].effect != tc.effect {
+				t.Fatalf("gate call = %+v, want %s with effect %s", gate.calls[0], prFixtureRepository, tc.effect)
+			}
+		})
+	}
+}
+
+func TestIssueVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
+	cases := []struct {
+		name   string
+		args   []string
+		effect contracts.Effect
+	}{
+		{name: "list", args: []string{verbIssueList, "--name", "alpha"}, effect: contracts.EffectRead},
+		{name: "show", args: []string{verbIssueShow, "--name", "alpha", "--number", "7"}, effect: contracts.EffectRead},
+		{name: "open", args: []string{verbIssueOpen, "--name", "alpha", "--title", "T"}, effect: contracts.EffectSend},
+		{name: "comment", args: []string{verbIssueComment, "--name", "alpha", "--number", "7", "--body", "b"}, effect: contracts.EffectSend},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := prFixtureRepo(t)
+			st := prState(t, dir, "")
+			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+			opened := 0
+			reg := newPRRegistryWithGate(t, st, gate, countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+			_, _ = reg.Dispatch(t.Context(), append([]string{nsSession, verbIssue}, tc.args...))
 			if len(gate.calls) != 1 {
 				t.Fatalf("gate asked %d times, want once: %+v", len(gate.calls), gate.calls)
 			}
@@ -161,10 +190,26 @@ func TestPRVerbsRefuseAFolderThatEscapesItsRepository(t *testing.T) {
 	}
 }
 
-func newPRRegistryWithGate(t *testing.T, st *state.State, gate repositoryGate, opener forgeOpener) *cli.Registry {
+func (f *fakePRForge) Issues(context.Context, contracts.ForgeRepoRef, contracts.IssueQuery, contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
+	return contracts.Page[contracts.Issue]{}, nil
+}
+
+func (f *fakePRForge) Issue(context.Context, contracts.IssueRef) (contracts.Issue, error) {
+	return contracts.Issue{}, nil
+}
+
+func (f *fakePRForge) OpenIssue(context.Context, contracts.IssueDraft) (contracts.Issue, error) {
+	return contracts.Issue{}, nil
+}
+
+func (f *fakePRForge) CommentOnIssue(context.Context, contracts.IssueRef, string) error {
+	return nil
+}
+
+func newPRRegistryWithGate(t *testing.T, st *state.State, gate repositoryGate, opener sessionOpener) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, opener, nil, nil, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, opener, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg

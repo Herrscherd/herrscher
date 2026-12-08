@@ -31,18 +31,18 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 	return st, path
 }
 
-func showRegistry(t *testing.T, st *state.State, opener forgeOpener, notices *sessionNotices) *cli.Registry {
+func showRegistry(t *testing.T, st *state.State, opener sessionOpener, notices *sessionNotices) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, notices, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, notices, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg
 }
 
-func refusingOpener(t *testing.T) forgeOpener {
+func refusingOpener(t *testing.T) sessionOpener {
 	t.Helper()
-	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) {
+	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 		t.Error("session pr show must not open the forge")
 		return nil, errors.New("forge opened")
 	}

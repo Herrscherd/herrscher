@@ -216,9 +216,9 @@ written as `owner/name`. The levels are:
 A repository that no connection covers at the level asked is refused for everyone,
 the operator included, with the same message whether the repository is unknown to
 herrscher or known and forbidden. Each refusal is written to the journal of the
-GitHub connector, with the repository as the command gave it and no token. Until
-connections carry their own token, the token used after the check is still the one
-of the daemon.
+GitHub connector, with the repository as the command gave it and no token. The
+token used after the check is the one saved for the connection that covers the
+repository, and no other token serves a `session pr` command.
 
 When the pull request of a session is merged or closed, the host announces it once
 in the session, and the announcement is kept in the state file so a restart does not

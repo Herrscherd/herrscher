@@ -17,6 +17,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -60,10 +61,18 @@ func prStateWith(t *testing.T, sess state.Session) *state.State {
 	return st
 }
 
-func prRegistryWithCredentials(t *testing.T, st *state.State, opener forgeOpener, credentials contracts.ForgeCredentials) *cli.Registry {
+type credentialsGate struct {
+	credentials contracts.ForgeCredentials
+}
+
+func (g credentialsGate) ForgeCredentials(context.Context, connectors.Caller, contracts.ForgeRepoRef, contracts.Effect) (contracts.ForgeCredentials, error) {
+	return g.credentials, nil
+}
+
+func prRegistryWithCredentials(t *testing.T, st *state.State, opener sessionOpener, credentials contracts.ForgeCredentials) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, credentials, nil, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, credentialsGate{credentials: credentials}, opener, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg

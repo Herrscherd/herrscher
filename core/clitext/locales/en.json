@@ -8585,6 +8585,11 @@
     "other": "No secret given: set {{.Name}}, or run the command in a terminal to type it."
   },
   {
+    "id": "cli.connector.device_code",
+    "description": "Reply of herrscher <family> add when the forge signs in with a code typed on its own page",
+    "other": "open {{.Link}} in a browser and enter the code {{.Code}} to authorise herrscher, then come back here."
+  },
+  {
     "id": "cli.connector.setting_missing",
     "description": "Refusal of an add without a setting its kind requires",
     "other": "A {{.Kind}} {{.Family}} needs --{{.Name}}."

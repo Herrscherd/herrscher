@@ -156,6 +156,20 @@ that connection with `ErrConnectionInUse`. The remove verb of a connector does
 not check the bindings: removing a connector instance removes its connection from
 the list.
 
+## Repositories covered by a connection
+
+A connector connection with folders named `owner/name`, such as a GitHub
+connection, covers those repositories and no others. A forge operation asks the
+connection to admit the repository at the level it needs before it reaches the
+forge. The repository is canonicalised first: letters are lowercased, it must be
+exactly `owner/name`, and `..` in either part is refused.
+
+A repository that no connection covers at the level asked is refused for
+everyone, the operator included, with the same message whether the repository is
+unknown or forbidden. Each refusal is journalled without any token. The token of
+an admitted operation is the one saved for the covering connection, never the
+token of another connection.
+
 ## Claude tokens
 
 A `claude` connection can hold a long-lived OAuth token, so the machine runs

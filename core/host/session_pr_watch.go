@@ -74,8 +74,8 @@ type prRefusal struct {
 	retry  obs.Backoff
 }
 
-func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
-	prs := newSessionPRs(messages, lang, store, gate, opener, credentials, sessionPRForgeLimit, notices)
+func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *prWatcher {
+	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices)
 	prs.reviews = reviews
 	return &prWatcher{
 		prs:      prs,

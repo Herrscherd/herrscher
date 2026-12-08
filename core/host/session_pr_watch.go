@@ -76,6 +76,9 @@ type prRefusal struct {
 }
 
 func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, opener forgeOpener, credentials contracts.ForgeCredentials, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool, sightings *prSightings) *prWatcher {
+	if sightings == nil {
+		sightings = newPRSightings(prwatch.SystemClock())
+	}
 	prs := newSessionPRs(messages, lang, store, opener, credentials, sessionPRForgeLimit, notices, sightings)
 	prs.reviews = reviews
 	return &prWatcher{
@@ -83,7 +86,7 @@ func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store 
 		ci:       &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
 		store:    store,
 		reviews:  reviews,
-		clock:    prwatch.SystemClock(),
+		clock:    sightings.clock,
 		limit:    &prwatch.Limit{},
 		policy:   prWatchPolicy(),
 		stagger:  prWatchStagger,

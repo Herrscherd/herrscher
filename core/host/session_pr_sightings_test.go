@@ -45,6 +45,7 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 		wantTitle string
 	}{
 		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
+		{name: "30 s old, same pull request", age: 30 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 0, wantTitle: watchedTitle},
 		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, prTestNumber, watchedTitle), wantReads: 1, wantTitle: "Titre"},
 		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber+1, watchedTitle), wantReads: 1, wantTitle: "Titre"},
 	}
@@ -56,8 +57,7 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 				t.Fatal(err)
 			}
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}
-			sightings := newPRSightings()
-			sightings.now = clock.Now
+			sightings := newPRSightings(clock)
 			sightings.remember("alpha", c.seen, clock.Now().Add(-c.age))
 			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
 			reg := prRegistryWithSightings(t, st, prForgeOpener(client), sightings)
@@ -83,6 +83,7 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 		wantKept bool
 	}{
 		{name: "replayed read older than the window is not served", age: 31 * time.Second, wantKept: false},
+		{name: "replayed read at the edge of the window is served", age: 30 * time.Second, wantKept: true},
 		{name: "replayed read younger than the window is served", age: 29 * time.Second, wantKept: true},
 	}
 	for _, c := range cases {
@@ -92,11 +93,9 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 			openPRSession(t, st, "beta", dir, prTestNumber)
 			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}
-			sightings := newPRSightings()
-			sightings.now = clock.Now
+			sightings := newPRSightings(clock)
 			lang := fixedLanguage(i18n.English)
 			w := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(client), nil, &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
-			w.clock = clock
 			pull := prNumbered(t)
 			group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: client, last: pull, lastSeen: clock.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
 
@@ -114,11 +113,10 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir, prTestNumber)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
-	sightings := newPRSightings()
+	clock := &prWatchTestClock{now: time.Unix(0, 0)}
+	sightings := newPRSightings(clock)
 	lang := fixedLanguage(i18n.English)
 	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(client), nil, &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
-	w.clock = &prWatchTestClock{now: time.Unix(0, 0)}
-	sightings.now = w.clock.Now
 	w.stagger = func() time.Duration { return 0 }
 	ctx := prWatchTestContext(t)
 
@@ -136,14 +134,31 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	if got := client.reads.Load(); got != reads {
 		t.Fatalf("status read the forge %d more time(s) after the watcher saved its value, want none", got-reads)
 	}
+	clock.Advance(31 * time.Second)
+	if _, err := runPR(t, reg, verbPRStatus, "--name", "beta"); err != nil {
+		t.Fatalf("status after 31 s: %v", err)
+	}
+	if got := client.reads.Load(); got != reads+1 {
+		t.Fatalf("status read the forge %d time(s) 31 s after the watcher saved its value, want 1", got-reads)
+	}
 }
 
 func TestSightingsOfVanishedSessionsAreDropped(t *testing.T) {
-	sightings := newPRSightings()
+	clock := &prWatchTestClock{now: time.Unix(0, 0)}
+	sightings := newPRSightings(clock)
 	pull := prNumbered(t)
-	sightings.remember("gone", pull, time.Now().Add(-time.Minute))
-	sightings.remember("alive", pull, time.Now())
-	if n := len(sightings.byName); n != 1 {
-		t.Fatalf("sightings kept %d sessions, want only the one seen recently", n)
+	sightings.remember("kept", pull, clock.Now())
+	clock.Advance(29 * time.Second)
+	sightings.remember("other", pull, clock.Now())
+	if n := len(sightings.byName); n != 2 {
+		t.Fatalf("sightings kept %d sessions 29 s after the first, want 2", n)
+	}
+	clock.Advance(2 * time.Second)
+	sightings.remember("third", pull, clock.Now())
+	if _, ok := sightings.byName["kept"]; ok {
+		t.Fatal("a sighting 31 s old was kept")
+	}
+	if n := len(sightings.byName); n != 2 {
+		t.Fatalf("sightings kept %d sessions, want the two seen within the window", n)
 	}
 }

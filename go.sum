@@ -44,6 +44,8 @@ github.com/Herrscherd/herrscher-pixellab-backend v0.1.1 h1:wFBXof+M2Uf1MpyDojxuU
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1/go.mod h1:nDgNZs364zy9ynsZ26WmRztixBuqVp9n7Qgvbs+pfso=
 github.com/Herrscherd/herrscher-rclone-drive v0.1.0 h1:4AO2F7dg3Hh7ZLgF2tyj3EFD0QPZycH1ajoEcMQi8ZU=
 github.com/Herrscherd/herrscher-rclone-drive v0.1.0/go.mod h1:r6yKIUIv4PAwrgfWQXoJgWo8LpUt7jWi5G5dU3UdM/M=
+github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261208192706-6cee1e34e814 h1:v9lgtngfr6BsU/tMYQSbVVao1FGe+lyXnyam0Ie6PZQ=
+github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261208192706-6cee1e34e814/go.mod h1:OrR+tvr9AQGCAd77F8lirU4487dplwxIAPk8vqNQ5k4=
 github.com/Herrscherd/herrscher-superset-skills v0.4.0 h1:3HFejzZKqDXcVwtYYc9/47JCUFynIVJkmI+ykpaXKtI=
 github.com/Herrscherd/herrscher-superset-skills v0.4.0/go.mod h1:W0QWCDWkqY2mnyIsum0gnGPy7NInifNMCVY/0fxGnTw=
 github.com/Herrscherd/herrscher-telegram-gateway v0.5.0 h1:p/CTvD9vxvH6rVBq4O56clsd3zx8GLqh2EkONOYjgQ0=

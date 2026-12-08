@@ -42,17 +42,6 @@ func (l *eventLog) publish(session string, event contracts.Event) {
 	l.notice = append(l.notice, session+": "+eventText(event))
 }
 
-func eventText(event contracts.Event) string {
-	if event.Notice == nil {
-		return event.Text
-	}
-	text, err := contracts.NewRenderer().Render(i18n.English, *event.Notice)
-	if err != nil {
-		return err.Error()
-	}
-	return text
-}
-
 func (l *eventLog) all() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

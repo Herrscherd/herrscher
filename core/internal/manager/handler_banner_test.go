@@ -83,8 +83,8 @@ func TestSessionBanner(t *testing.T) {
 
 func TestSessionBannerEmptyRepo(t *testing.T) {
 	got := renderedBanner(t, "", "demo", "", "session/demo", "claude", "", true)
-	if !strings.Contains(got, "Project: **(cwd)**") {
-		t.Errorf("empty repo should render (cwd), got:\n%s", got)
+	if !strings.Contains(got, "Project: **"+currentDirName()+"**") {
+		t.Errorf("empty repo should render the current directory, got:\n%s", got)
 	}
 	if strings.Contains(got, "**.**") || strings.Contains(got, "(``)") {
 		t.Errorf("empty repo must not render misleading path, got:\n%s", got)

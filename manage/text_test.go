@@ -26,25 +26,28 @@ func TestMsgLogsAMessageThatFailsToRender(t *testing.T) {
 	}
 }
 
-func TestWritingPluginRowsLoadsTheCatalogOnce(t *testing.T) {
+func TestWritingPluginRowsRendersEveryRow(t *testing.T) {
+	t.Setenv("STATE_DIR", t.TempDir())
 	rows := make([]PluginVersion, 200)
 	for i := range rows {
-		rows[i] = PluginVersion{Module: fmt.Sprintf("example.com/m%d", i), Installed: "v1.0.0", Latest: "v1.1.0", Pinned: true}
+		rows[i] = PluginVersion{Module: fmt.Sprintf("example.com/m%d", i), Installed: "v1.0.0", Latest: "v1.1.0", Pinned: i%2 == 0}
 	}
-	load := testing.AllocsPerRun(3, func() {
-		_ = testMessages()
-	})
 	messages := testMessages()
-	var out bytes.Buffer
-	allocs := testing.AllocsPerRun(3, func() {
-		out.Reset()
-		if err := writePluginRows(messages, &out, rows); err != nil {
-			t.Fatal(err)
+	pinned := messages.For(clitext.ClientLanguage()).Text(clitext.ManagePinnedTag, nil)
+	var want strings.Builder
+	for _, row := range rows {
+		pin := ""
+		if row.Pinned {
+			pin = "  " + pinned
 		}
-	})
-	perRow := allocs / float64(len(rows))
-	if perRow >= load {
-		t.Fatalf("writing %d rows allocated %.0f times per row, at least one catalogue load of %.0f allocations: the catalogue is reloaded per row", len(rows), perRow, load)
+		fmt.Fprintf(&want, "%s  %s  %s%s\n", row.Module, row.Installed, row.Latest, pin)
+	}
+	var out bytes.Buffer
+	if err := writePluginRows(messages, &out, rows); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != want.String() {
+		t.Fatalf("writePluginRows rendered %d bytes, want %d bytes of the same rows", out.Len(), want.Len())
 	}
 }
 

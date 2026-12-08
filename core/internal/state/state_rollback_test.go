@@ -122,3 +122,98 @@ func TestSetInstanceIDRollsBackSoTheIdStaysOpenWhenTheWriteFails(t *testing.T) {
 		t.Fatalf("instance id = %q, want i2 once a save succeeds", s.InstanceID)
 	}
 }
+
+func newStateWithLead(t *testing.T) *State {
+	t.Helper()
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddSession(Session{Name: "lead", ChannelID: "1"}))
+	return s
+}
+
+func leadSession(t *testing.T, s *State) Session {
+	t.Helper()
+	sess, ok := s.FindSession("lead")
+	if !ok {
+		t.Fatal("lead session missing")
+	}
+	return sess
+}
+
+func TestSetPausedReasonRollsBackWhenTheWriteFails(t *testing.T) {
+	s := newStateWithLead(t)
+	must(t, s.SetPausedReason("lead", "budget"))
+	s.write = failEveryWrite
+
+	if err := s.SetPausedReason("lead", ""); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetPausedReason = %v, want the save failure", err)
+	}
+	if got := leadSession(t, s).PausedReason; got != "budget" {
+		t.Fatalf("paused reason after a failed save = %q, want budget", got)
+	}
+}
+
+func TestSetBudgetRollsBackWhenTheWriteFails(t *testing.T) {
+	s := newStateWithLead(t)
+	must(t, s.SetBudget("lead", 5, 100, 7, 200, "budget"))
+	s.write = failEveryWrite
+
+	if err := s.SetBudget("lead", 9, 900, 9, 900, ""); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetBudget = %v, want the save failure", err)
+	}
+	got := leadSession(t, s)
+	if got.CostCap != 5 || got.TokenCap != 100 || got.CohortCostCap != 7 || got.CohortTokenCap != 200 || got.PausedReason != "budget" {
+		t.Fatalf("budget after a failed save = %+v, want the caps of the last successful write", got)
+	}
+}
+
+func TestSetCompactPercentRollsBackWhenTheWriteFails(t *testing.T) {
+	s := newStateWithLead(t)
+	percent := 70
+	must(t, func() error { _, err := s.SetCompactPercent("lead", &percent); return err }())
+	s.write = failEveryWrite
+
+	if ok, err := s.SetCompactPercent("lead", nil); !ok || !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetCompactPercent = (%v, %v), want the save failure", ok, err)
+	}
+	if got := leadSession(t, s).CompactPercent; got == nil || *got != 70 {
+		t.Fatalf("compact percent after a failed save = %v, want 70", got)
+	}
+}
+
+func TestSetArchivedRollsBackWhenTheWriteFails(t *testing.T) {
+	s := newStateWithLead(t)
+	s.write = failEveryWrite
+
+	if err := s.SetArchived("lead", true); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetArchived = %v, want the save failure", err)
+	}
+	if leadSession(t, s).Archived {
+		t.Fatal("the session is archived in memory although its save failed")
+	}
+}
+
+func TestSetSessionApprovalsRollsBackWhenTheWriteFails(t *testing.T) {
+	s := newStateWithLead(t)
+	must(t, s.SetSessionApprovals("lead", "auto"))
+	s.write = failEveryWrite
+
+	if err := s.SetSessionApprovals("lead", "manual"); !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetSessionApprovals = %v, want the save failure", err)
+	}
+	if got := leadSession(t, s).Approvals; got != "auto" {
+		t.Fatalf("approvals after a failed save = %q, want auto", got)
+	}
+}
+
+func TestSetSessionLanguageRollsBackWhenTheWriteFails(t *testing.T) {
+	s := newStateWithLead(t)
+	must(t, func() error { _, err := s.SetSessionLanguage("lead", "fr"); return err }())
+	s.write = failEveryWrite
+
+	if ok, err := s.SetSessionLanguage("lead", "en"); !ok || !errors.Is(err, errInjectedSave) {
+		t.Fatalf("SetSessionLanguage = (%v, %v), want the save failure", ok, err)
+	}
+	if got := leadSession(t, s).Language; got != "fr" {
+		t.Fatalf("language after a failed save = %q, want fr", got)
+	}
+}

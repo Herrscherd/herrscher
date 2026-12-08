@@ -34,7 +34,12 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 		defer close(done)
 		ledger.record(cancelled, newPersistWrites(), lang, state.Session{Name: "solo"}, []usage.Record{{Time: now, In: 3}})
 	}()
-	time.Sleep(100 * time.Millisecond)
+	select {
+	case <-done:
+		release()
+		t.Fatal("record returned while the day lock was held: the usage of the cancelled turn was abandoned")
+	case <-time.After(200 * time.Millisecond):
+	}
 	release()
 	<-done
 	records, err := usage.Ledger{Dir: usageDir(partDir), Now: time.Now}.Records(usage.Range24h)

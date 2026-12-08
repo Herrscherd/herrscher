@@ -34,7 +34,7 @@ func TestPluginCatalogIsNotReopenedPerRow(t *testing.T) {
 		measurePluginCatalogOpens(t)
 		return
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestPluginCatalogIsNotReopenedPerRow$", "-test.count=1")
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPluginCatalogIsNotReopenedPerRow$", "-test.count=1")
 	cmd.Env = append(os.Environ(), pluginCatalogChildEnv+"=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -46,6 +46,7 @@ func TestPluginCatalogIsNotReopenedPerRow(t *testing.T) {
 }
 
 func measurePluginCatalogOpens(t *testing.T) {
+	t.Helper()
 	var opens int
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "manage-catalog-probe"},
@@ -74,7 +75,9 @@ func measurePluginCatalogOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	during := opens - loaded
-	fmt.Fprintf(os.Stdout, "%s %d\n", pluginCatalogMarker, during)
+	if _, err := fmt.Fprintf(os.Stdout, "%s %d\n", pluginCatalogMarker, during); err != nil {
+		t.Fatal(err)
+	}
 	if during != 0 {
 		t.Fatalf("writing %d rows opened the plugin catalogue %d times: the catalogue is reloaded per row", len(rows), during)
 	}

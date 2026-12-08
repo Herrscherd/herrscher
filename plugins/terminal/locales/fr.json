@@ -296,8 +296,8 @@
     "id": "terminal.notice.connector.sign_in_oauth"
   },
   {
-    "description": "La connexion d'une instance est finie, mais le message qui en portait le lien n'a pas pu être retiré",
-    "other": "herrscher : la connexion du {{.Family}} {{.Instance}} est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
+    "description": "La connexion d'une instance est finie, mais le message qui en donnait le lien n'a pas pu être retiré",
+    "other": "herrscher : la connexion du {{.Family}} {{.Instance}} est finie, mais le message qui t'en donnait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
     "id": "terminal.notice.connector.sign_in_link_stays"
   },
   {

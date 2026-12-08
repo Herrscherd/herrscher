@@ -184,7 +184,10 @@ func (d *sessionDriver) tellAllGateways(ctx context.Context, notice contracts.No
 			return
 		}
 		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-		sink := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+		sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+		if !ok {
+			return
+		}
 		d.deliverNotice(ctx, noticeDelivery{sink: sink, conv: conv, lang: d.tellLanguage, notice: notice, index: index, gateway: gateway})
 	})
 }

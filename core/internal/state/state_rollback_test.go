@@ -2,7 +2,9 @@ package state
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
@@ -49,8 +51,8 @@ func TestSetHomeRollsBackWhenTheWriteFails(t *testing.T) {
 	if err := s.SetHome(HomeRef{ID: "other", Type: "chat"}); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("SetHome = %v, want the save failure", err)
 	}
-	if s.Home.ID != "home" {
-		t.Fatalf("home = %q after a failed save, want home", s.Home.ID)
+	if want := (HomeRef{ID: "home", Type: "chat"}); s.Home != want {
+		t.Fatalf("home after a failed save = %+v, want %+v", s.Home, want)
 	}
 }
 
@@ -215,5 +217,36 @@ func TestSetSessionLanguageRollsBackWhenTheWriteFails(t *testing.T) {
 	}
 	if got := leadSession(t, s).Language; got != "fr" {
 		t.Fatalf("language after a failed save = %q, want fr", got)
+	}
+}
+
+func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.json")
+	s := NewState(path)
+	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	s.write = func(name string, data []byte, perm os.FileMode) error {
+		if err := atomicfile.Write(name, data, perm); err != nil {
+			return err
+		}
+		return os.Chmod(dir, 0o600)
+	}
+
+	if err := s.SetHome(HomeRef{ID: "other", Type: "chat"}); err != nil {
+		t.Fatalf("SetHome = %v, want success: the snapshot was written", err)
+	}
+	if s.Home.ID != "other" {
+		t.Fatalf("home in memory = %q, want other, the state on disk", s.Home.ID)
+	}
+	must(t, os.Chmod(dir, 0o700))
+	raw, err := os.ReadFile(path)
+	must(t, err)
+	if !strings.Contains(string(raw), `"other"`) {
+		t.Fatalf("state on disk = %s, want the new home", raw)
 	}
 }

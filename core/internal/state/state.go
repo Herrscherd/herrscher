@@ -454,11 +454,9 @@ func (s *State) writeSnapshot(buf []byte) error {
 	if err := s.writeFile(s.path, buf, privateFileMode); err != nil {
 		return err
 	}
-	info, err := os.Stat(s.path)
-	if err != nil {
-		return err
+	if info, err := os.Stat(s.path); err == nil {
+		s.lastWritten, s.lastWrittenInfo = buf, info
 	}
-	s.lastWritten, s.lastWrittenInfo = buf, info
 	return nil
 }
 

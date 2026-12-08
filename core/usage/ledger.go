@@ -121,29 +121,41 @@ func appendDay(ctx context.Context, lockDir string, root *os.Root, name string, 
 	return appendFile(root, name, data)
 }
 
-// Prune removes the daily files older than the retention.
+// Prune removes the daily files older than the retention, and the lock files of those days.
 func (l Ledger) Prune() error {
-	entries, err := os.ReadDir(l.Dir)
+	cutoff := truncDay(l.Now().Add(-Retention))
+	if err := removeBefore(l.Dir, cutoff, dayOf); err != nil {
+		return err
+	}
+	return removeBefore(l.lockDir(), cutoff, lockDay)
+}
+
+func removeBefore(dir string, cutoff time.Time, parse func(string) (time.Time, bool)) error {
+	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
-	cutoff := truncDay(l.Now().Add(-Retention))
 	for _, entry := range entries {
-		at, ok := dayOf(entry.Name())
+		at, ok := parse(entry.Name())
 		if !ok || !at.Before(cutoff) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(l.Dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("usage ledger: %w", err)
-		}
-		if err := os.Remove(filepath.Join(l.lockDir(), entry.Name()+lockExt)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("usage ledger: %w", err)
 		}
 	}
 	return nil
+}
+
+func lockDay(name string) (time.Time, bool) {
+	base, ok := strings.CutSuffix(name, lockExt)
+	if !ok {
+		return time.Time{}, false
+	}
+	return dayOf(base)
 }
 
 // Records returns the records of the period, read-only and shared with the cache.

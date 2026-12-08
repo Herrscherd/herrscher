@@ -279,3 +279,21 @@ func TestLedgerPruneRemovesTheLockOfAFilePastRetention(t *testing.T) {
 		t.Fatalf("lock of a file past retention still there: %v", err)
 	}
 }
+
+func TestLedgerPruneRemovesAnOrphanLockPastRetention(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "usage")
+	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	name := fileName(testNow().Add(-Retention - 48*time.Hour))
+	if err := os.MkdirAll(ledger.lockDir(), dirMode); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(ledger.lockDir(), name+lockExt), nil, fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := ledger.Prune(); err != nil {
+		t.Fatalf("Prune: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(ledger.lockDir(), name+lockExt)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("orphan lock past retention still there: %v", err)
+	}
+}

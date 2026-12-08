@@ -2,26 +2,35 @@ package state
 
 import "testing"
 
-const rollbackRule = "allow fs.read"
+const (
+	rollbackRule       = "allow fs.read"
+	rollbackMiddleRule = "allow net.dial"
+	rollbackLastRule   = "allow exec.run"
+)
 
-func seedApprovalRule(s *State) error {
-	return s.AddApprovalRule(rollbackRule)
+func seedApprovalRules(s *State) error {
+	for _, rule := range []string{rollbackRule, rollbackMiddleRule, rollbackLastRule} {
+		if err := s.AddApprovalRule(rule); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func TestApprovalRuleMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 	runRollbackCases(t, []rollbackCase{
 		{
 			name: "AddApprovalRule",
-			seed: noSeed,
+			seed: seedApprovalRules,
 			mutate: func(s *State) error {
-				return s.AddApprovalRule(rollbackRule)
+				return s.AddApprovalRule("allow fs.write")
 			},
 		},
 		{
 			name: "RemoveApprovalRule",
-			seed: seedApprovalRule,
+			seed: seedApprovalRules,
 			mutate: func(s *State) error {
-				_, err := s.RemoveApprovalRule(rollbackRule)
+				_, err := s.RemoveApprovalRule(rollbackMiddleRule)
 				return err
 			},
 		},

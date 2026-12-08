@@ -46,7 +46,7 @@ func TestBudgetReason(t *testing.T) {
 func TestSessionBudgetGate_CheckTrips(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "game", CostCap: 5}}
-	if err := state.AppendTranscript(state.TranscriptPath(h.PartDir(), "game"), state.TranscriptEntry{
+	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "game"), state.TranscriptEntry{
 		Ts: "2026-07-27T00:00:00Z", Role: "assistant", Text: "done", Cost: 6,
 	}); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestSessionBudgetGate_CheckHeadroom(t *testing.T) {
 		in   int
 		out  int
 	}{{"parent", 200, 100}, {"child", 400, 100}} {
-		if err := state.AppendTranscript(state.TranscriptPath(h.PartDir(), s.name), state.TranscriptEntry{
+		if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), s.name), state.TranscriptEntry{
 			Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", TokensIn: s.in, TokensOut: s.out,
 		}); err != nil {
 			t.Fatal(err)
@@ -99,7 +99,7 @@ func TestSessionBudgetGate_CheckHeadroom(t *testing.T) {
 func TestSessionBudgetGate_HeadroomFloorsAtZero(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "spent", TokenCap: 100}}
-	if err := state.AppendTranscript(state.TranscriptPath(h.PartDir(), "spent"), state.TranscriptEntry{
+	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "spent"), state.TranscriptEntry{
 		Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", TokensIn: 500, TokensOut: 500,
 	}); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestSessionBudgetGate_HeadroomFloorsAtZero(t *testing.T) {
 func TestSessionBudgetGate_UncappedNeverTrips(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "free"}}
-	if err := state.AppendTranscript(state.TranscriptPath(h.PartDir(), "free"), state.TranscriptEntry{
+	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "free"), state.TranscriptEntry{
 		Ts: "2026-07-27T00:00:00Z", Role: "assistant", Text: "done", Cost: 999,
 	}); err != nil {
 		t.Fatal(err)

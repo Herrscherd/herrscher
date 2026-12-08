@@ -25,7 +25,7 @@ func TestLastMatchesFullReadForEveryLimit(t *testing.T) {
 	writeFile(t, path, body.String())
 
 	for _, limit := range []int{1, 3, 50, 200, 5000} {
-		requireSameEntries(t, Last(path, limit), state.ReadTranscript(path, limit), limit)
+		requireSameEntries(t, Last(quietLog(), path, limit), state.ReadTranscript(quietLog(), path, limit), limit)
 	}
 }
 
@@ -37,10 +37,10 @@ func TestLastKeepsAnEntryLargerThanTheFirstWindow(t *testing.T) {
 			`{"ts":"b","role":"assistant","text":"`+huge+`"}`+"\n"+
 			`{"ts":"c","role":"user","text":"after"}`+"\n")
 
-	got := Last(path, 2)
-	requireSameEntries(t, got, state.ReadTranscript(path, 2), 2)
+	got := Last(quietLog(), path, 2)
+	requireSameEntries(t, got, state.ReadTranscript(quietLog(), path, 2), 2)
 	if len(got) != 2 || got[0].Ts != "b" || len(got[0].Text) != len(huge) {
-		t.Fatalf("Last(2) lost the oversized entry: %d entries", len(got))
+		t.Fatalf("Last(quietLog(), 2) lost the oversized entry: %d entries", len(got))
 	}
 }
 
@@ -49,8 +49,8 @@ func TestLastOfMissingOrEmptyTranscriptIsNil(t *testing.T) {
 	empty := filepath.Join(dir, "empty.jsonl")
 	writeFile(t, empty, "")
 	for _, path := range []string{filepath.Join(dir, "absent.jsonl"), empty} {
-		if got := Last(path, 200); got != nil {
-			t.Fatalf("Last(%s) = %d entries, want nil", filepath.Base(path), len(got))
+		if got := Last(quietLog(), path, 200); got != nil {
+			t.Fatalf("Last(quietLog(), %s) = %d entries, want nil", filepath.Base(path), len(got))
 		}
 	}
 }

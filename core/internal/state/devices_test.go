@@ -150,7 +150,7 @@ func TestAFailedSaveRestoresTheRegistryInMemory(t *testing.T) {
 	}
 }
 
-func TestAFailedEnrollmentSaveRestoresTheDeviceAndItsRole(t *testing.T) {
+func TestAFailedWriteAfterAnApprovedEnrollmentRestoresTheDeviceAndItsRole(t *testing.T) {
 	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -170,6 +170,35 @@ func TestAFailedEnrollmentSaveRestoresTheDeviceAndItsRole(t *testing.T) {
 	}
 	if len(st.DeviceRegistry().Devices) != 0 || len(st.RoleNames()) != 0 {
 		t.Fatal("a failed enrolment must leave neither the device nor its role in memory")
+	}
+}
+
+func TestAFailedWriteAfterAnEnrollmentErrorRestoresTheDeviceAndItsRole(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, roleErr := st.SetRole("local", string(authz.RoleOperator), "local"); roleErr != nil {
+		t.Fatal(roleErr)
+	}
+	st.write = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
+	id, err := devices.NewDeviceID(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enrollErr := errors.New("fingerprint refused")
+	_, _, err = st.EnrollDevice(time.Now(), func(registry *devices.Registry) (devices.Enrolment, error) {
+		registry.Devices = append(registry.Devices, devices.Device{ID: id, LastSeen: time.Now()})
+		return devices.Enrolment{}, enrollErr
+	})
+	if !errors.Is(err, enrollErr) {
+		t.Fatalf("enrol = %v, want the enrolment error", err)
+	}
+	if len(st.DeviceRegistry().Devices) != 0 {
+		t.Fatal("a failed enrolment write must leave the device out of memory")
+	}
+	if len(st.RoleNames()) != 1 {
+		t.Fatal("a failed enrolment write must leave the roles it found untouched")
 	}
 }
 

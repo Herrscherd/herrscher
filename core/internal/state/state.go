@@ -238,7 +238,7 @@ type RoleAssignment struct {
 // Option configures a State at construction.
 type Option func(*State)
 
-// Logger returns an Option that sends the state's best-effort failures to log. Without it they go to slog.Default.
+// Logger returns an Option that sends the best-effort failures the State records itself to log. Without it they go to slog.Default. The journal and transcript functions take their logger as an argument instead.
 func Logger(log *slog.Logger) Option {
 	return func(s *State) { s.log = log }
 }
@@ -255,6 +255,14 @@ func NewStateWith(path string, write func(name string, data []byte, perm os.File
 		opt(store)
 	}
 	return store
+}
+
+// Log returns the logger the State reports through, the one given to Logger or slog.Default.
+func (s *State) Log() *slog.Logger {
+	if s == nil {
+		return slog.Default()
+	}
+	return s.logger()
 }
 
 func (s *State) logger() *slog.Logger {

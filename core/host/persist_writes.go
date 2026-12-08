@@ -101,7 +101,7 @@ func (h *hub) appendTranscript(session string, entry state.TranscriptEntry) erro
 func (h *hub) appendTranscriptWith(persists *persistWrites, session string, entry state.TranscriptEntry) error {
 	end := persists.begin()
 	defer end()
-	return state.AppendTranscript(state.TranscriptPath(h.partDir, session), entry)
+	return state.AppendTranscript(h.st.Log(), state.TranscriptPath(h.partDir, session), entry)
 }
 
 func (h *hub) awaitPersists() {

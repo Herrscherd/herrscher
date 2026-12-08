@@ -163,12 +163,11 @@ func (s *State) TouchConnection(connID, connectionType string, live map[string]b
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	previous := slices.Clone(s.ConnectionMarks)
-	idx := s.ensureMarkLocked(connID, connectionType)
-	if !touched(s.ConnectionMarks[idx].LastUsed, now) {
-		s.ConnectionMarks = previous
+	if idx := s.markIndexLocked(connID); idx >= 0 && !touched(s.ConnectionMarks[idx].LastUsed, now) {
 		return nil
 	}
+	previous := slices.Clone(s.ConnectionMarks)
+	idx := s.ensureMarkLocked(connID, connectionType)
 	s.ConnectionMarks[idx].LastUsed = &now
 	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }

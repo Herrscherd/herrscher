@@ -13,14 +13,14 @@ func TestCLIScrollbackCarriesTheInterruptionText(t *testing.T) {
 		t.Run(lang.String(), func(t *testing.T) {
 			partDir := t.TempDir()
 			entry := state.TranscriptEntry{Role: "notice", Kind: turnInterruptedKind, TurnID: "t-1"}
-			if err := state.AppendTranscript(state.TranscriptPath(partDir, "resumed"), entry); err != nil {
+			if err := state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "resumed"), entry); err != nil {
 				t.Fatal(err)
 			}
 			want, err := contracts.NewRenderer().Render(lang, contracts.Notice{Code: contracts.CodeTurnInterrupted})
 			if err != nil {
 				t.Fatalf("contracts render: %v", err)
 			}
-			lines := cliScrollback(partDir, "resumed", lang)
+			lines := cliScrollback(discardLogger(), partDir, "resumed", lang)
 			if len(lines) != 1 || lines[0].Role != "notice" || lines[0].Text != want {
 				t.Fatalf("cliScrollback = %+v, want one notice line carrying %q", lines, want)
 			}

@@ -291,7 +291,7 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 		t.Fatalf("terminal coordination = %+v", terminal.Coordination)
 	}
 
-	transcript := state.ReadTranscript(state.TranscriptPath(partDir, "orchestrator"), 0)
+	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "orchestrator"), 0)
 	if len(transcript) != 2 ||
 		transcript[0].Role != "user" ||
 		transcript[0].Text != "Délègue une inspection strictement en lecture seule." ||

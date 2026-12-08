@@ -13,7 +13,7 @@ func TestTallyFoldsAppendedEntriesIncrementally(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	writeFile(t, path, `{"ts":"2026-01-01T10:00:00Z","role":"user","text":"salut"}`+"\n"+
 		`{"ts":"2026-01-01T10:00:05Z","role":"assistant","text":"bonjour","cost":0.25}`+"\n")
-	cache := NewCache()
+	cache := NewCache(quietLog())
 
 	if got := cache.Tally(path); got.Cost != 0.25 || got.LastTs != "2026-01-01T10:00:05Z" || got.LastText != "bonjour" || got.LastUser != "salut" {
 		t.Fatalf("first tally = %+v", got)
@@ -29,7 +29,7 @@ func TestTallyMatchesAFreshFoldAfterCompaction(t *testing.T) {
 	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"one","cost":1}`+"\n"+
 		`{"ts":"t2","role":"assistant","text":"two","cost":2}`+"\n"+
 		`{"ts":"t3","role":"assistant","text":"three","cost":4}`+"\n")
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	cache.Tally(path)
 
 	if err := atomicfile.Write(path, []byte(`{"ts":"t9","role":"assistant","text":"kept","cost":8}`+"\n"), 0o600); err != nil {
@@ -38,7 +38,7 @@ func TestTallyMatchesAFreshFoldAfterCompaction(t *testing.T) {
 	appendFile(t, path, `{"ts":"t10","role":"user","text":"grown past the old offset","cost":16}`+"\n"+
 		`{"ts":"t11","role":"assistant","text":"more","cost":32}`+"\n")
 
-	if got, want := cache.Tally(path), NewCache().Tally(path); got != want {
+	if got, want := cache.Tally(path), NewCache(quietLog()).Tally(path); got != want {
 		t.Fatalf("tally after compaction = %+v, fresh fold = %+v", got, want)
 	}
 }
@@ -46,7 +46,7 @@ func TestTallyMatchesAFreshFoldAfterCompaction(t *testing.T) {
 func TestTallyCountsAnUnterminatedEntryOnceAndNotTwice(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"a","cost":1}`)
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	if got := cache.Tally(path); got.Entries != 1 || got.Cost != 1 {
 		t.Fatalf("unterminated entry tally = %+v, want it counted", got)
 	}
@@ -64,7 +64,7 @@ func TestTallyKeepsTheAssistantUsageApartFromEverySpend(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	writeFile(t, path, `{"ts":"t1","role":"user","text":"q","cost":2}`+"\n"+
 		`{"ts":"t2","role":"assistant","text":"a","cost":3,"tokens_in":10,"tokens_out":5}`+"\n")
-	got := NewCache().Tally(path)
+	got := NewCache(quietLog()).Tally(path)
 	if got.Cost != 5 || got.Assistant.Cost != 3 || got.Assistant.Turns != 1 || got.Assistant.TokensIn != 10 || got.Assistant.TokensOut != 5 {
 		t.Fatalf("tally = %+v, want all spend 5 and assistant spend 3", got)
 	}
@@ -73,7 +73,7 @@ func TestTallyKeepsTheAssistantUsageApartFromEverySpend(t *testing.T) {
 func TestTallyOfAMissingTranscriptIsEmptyAndForgetsARemovedOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"a","cost":1}`+"\n")
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	cache.Tally(path)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
 	long := strings.Repeat("é", textMax+60)
 	writeFile(t, path, `{"ts":"t1","role":"user","text":"`+long+`"}`+"\n"+
 		`{"ts":"t2","role":"assistant","text":"`+long+`","cost":1}`+"\n")
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	got := cache.Tally(path)
 	want := strings.Repeat("é", textMax)
 	if got.LastUser != want || got.LastText != want {
@@ -103,7 +103,7 @@ func TestTallyClipsTheLastTextAndUserToTextMax(t *testing.T) {
 func TestTallyDropsTheEntryOfATranscriptThatIsGone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"a","cost":1}`+"\n")
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	cache.Tally(path)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func TestTallyDropsTheEntryOfATranscriptThatIsGone(t *testing.T) {
 func TestForgetDropsTheFoldAndTheSummaryOfATranscript(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	writeFile(t, path, `{"ts":"t1","role":"assistant","text":"a","cost":1}`+"\n")
-	cache := NewCache()
+	cache := NewCache(quietLog())
 	cache.Tally(path)
 	cache.Summary(path)
 	cache.Forget(path)
@@ -139,14 +139,14 @@ func TestTallyRereadsAFileRewrittenInPlaceThenAppended(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "s.jsonl")
 			writeFile(t, path, tallyLine("t1", "aaaa", "1")+tallyLine("t2", "bbbb", "1"))
-			cache := NewCache()
+			cache := NewCache(quietLog())
 			cache.Tally(path)
 
 			writeFile(t, path, rewrite)
 			appendFile(t, path, tallyLine("t9", "ffff", "1"))
 
 			got := cache.Tally(path)
-			if want := NewCache().Tally(path); got != want {
+			if want := NewCache(quietLog()).Tally(path); got != want {
 				t.Fatalf("incremental fold after an in-place rewrite = %+v, fresh fold = %+v", got, want)
 			}
 		})

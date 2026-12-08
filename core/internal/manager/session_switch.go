@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -69,7 +70,7 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switch
 		return h.text(clitext.SessionSwitchedNoResume, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})
 	}
 	seedText := buildHandoffSeed(
-		transcripts.Last(state.TranscriptPath(h.partDir, name), sessionLogTranscriptCap),
+		transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogTranscriptCap),
 		handoff,
 	)
 	if seedText != "" && h.seed != nil && !h.injectSeed(ctx, name, seedText) {
@@ -87,8 +88,8 @@ func (h *Handler) injectSeed(ctx context.Context, name, task string) bool {
 // DeliverHandoff sends the earlier turns recorded in transcript to the live session name through seed, so a
 // backend that keeps no transcript of its own carries the conversation on. It reports true when there is nothing
 // to send.
-func DeliverHandoff(ctx context.Context, seed func(name, task string) bool, transcript, name string) bool {
-	text := buildHandoffSeed(transcripts.Last(transcript, sessionLogTranscriptCap), "full")
+func DeliverHandoff(ctx context.Context, log *slog.Logger, seed func(name, task string) bool, transcript, name string) bool {
+	text := buildHandoffSeed(transcripts.Last(log, transcript, sessionLogTranscriptCap), "full")
 	if text == "" {
 		return true
 	}

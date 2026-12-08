@@ -2,20 +2,27 @@ package state
 
 import "testing"
 
-func seedHost(s *State) error { return s.AddHost(Host{Name: "build1"}) }
+func seedHosts(s *State) error {
+	for _, name := range []string{"build1", "build2", "build3"} {
+		if err := s.AddHost(Host{Name: name}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func TestHostMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 	runRollbackCases(t, []rollbackCase{
 		{
 			name: "AddHost",
-			seed: noSeed,
+			seed: seedHosts,
 			mutate: func(s *State) error {
-				return s.AddHost(Host{Name: "build2", SSH: "build2.local"})
+				return s.AddHost(Host{Name: "build4", SSH: "build4.local"})
 			},
 		},
 		{
 			name: "UpdateHost",
-			seed: seedHost,
+			seed: seedHosts,
 			mutate: func(s *State) error {
 				_, err := s.UpdateHost("build1", func(h *Host) error {
 					h.MaxSessions = 3
@@ -26,9 +33,9 @@ func TestHostMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 		},
 		{
 			name: "RemoveHost",
-			seed: seedHost,
+			seed: seedHosts,
 			mutate: func(s *State) error {
-				_, err := s.RemoveHost("build1")
+				_, err := s.RemoveHost("build2")
 				return err
 			},
 		},

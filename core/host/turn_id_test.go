@@ -65,11 +65,11 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"ts":"t","role":"user","text":"avant"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(path, state.TranscriptEntry{Ts: "t", Role: "assistant", Text: "ok", TurnID: "turn-7"}); err != nil {
+	if err := state.AppendTranscript(discardLogger(), path, state.TranscriptEntry{Ts: "t", Role: "assistant", Text: "ok", TurnID: "turn-7"}); err != nil {
 		t.Fatal(err)
 	}
 
-	got := scrollbackOf(partDir, "s")
+	got := scrollbackOf(discardLogger(), partDir, "s")
 	want := []contracts.ScrollbackLine{
 		{Role: "user", Text: "avant"},
 		{Role: "assistant", Text: "ok", TurnID: "turn-7"},

@@ -5,50 +5,70 @@ import (
 	"time"
 )
 
-func seedDeclaredConnection(id string) func(*State) error {
-	return func(s *State) error {
-		if err := seedPeople(s); err != nil {
+func rollbackConnections() []string {
+	return []string{"c1", "c2", "c3"}
+}
+
+func seedConnections(s *State) error {
+	if err := seedPeople(s); err != nil {
+		return err
+	}
+	for _, id := range rollbackConnections() {
+		if err := s.AddDeclaredConnection(id, "git", "alice", false, liveIDs()); err != nil {
 			return err
 		}
-		return s.AddDeclaredConnection(id, "git", "alice", false, liveIDs())
 	}
+	touchedAt := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	for _, id := range rollbackConnections() {
+		if err := s.TouchConnection(id, "git", map[string]bool{id: true}, touchedAt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func seedConnectionsAndLead(s *State) error {
+	if err := seedConnections(s); err != nil {
+		return err
+	}
+	return seedLead(s)
 }
 
 func TestConnectionMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 	runRollbackCases(t, []rollbackCase{
 		{
 			name: "SetDefaultConnection",
-			seed: seedDeclaredConnection("c1"),
+			seed: seedConnections,
 			mutate: func(s *State) error {
 				return s.SetDefaultConnection("c1", "git", liveIDs("c1"))
 			},
 		},
 		{
 			name: "AddDeclaredConnection",
-			seed: seedPeople,
+			seed: seedConnections,
 			mutate: func(s *State) error {
-				return s.AddDeclaredConnection("c2", "git", "alice", true, liveIDs("c2"))
+				return s.AddDeclaredConnection("c4", "git", "alice", true, liveIDs())
 			},
 		},
 		{
 			name: "RemoveDeclaredConnection",
-			seed: seedDeclaredConnection("c3"),
+			seed: seedConnections,
 			mutate: func(s *State) error {
-				return s.RemoveDeclaredConnection("c3")
+				return s.RemoveDeclaredConnection("c2")
 			},
 		},
 		{
 			name: "SetSessionConnection",
-			seed: seedLead,
+			seed: seedConnectionsAndLead,
 			mutate: func(s *State) error {
-				return s.SetSessionConnection("lead", "c9")
+				return s.SetSessionConnection("lead", "c1")
 			},
 		},
 		{
 			name: "TouchConnection",
-			seed: seedDeclaredConnection("c4"),
+			seed: seedConnections,
 			mutate: func(s *State) error {
-				return s.TouchConnection("c4", "git", map[string]bool{"c4": true}, time.Now())
+				return s.TouchConnection("c1", "git", map[string]bool{"c1": true}, time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
 			},
 		},
 	})

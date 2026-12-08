@@ -2,6 +2,8 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,8 +48,6 @@ type rollbackCase struct {
 	mutate func(*State) error
 }
 
-func noSeed(*State) error { return nil }
-
 func seedPeople(s *State) error { return s.AddPerson(Person{ID: "alice"}) }
 
 func seedLead(s *State) error { return s.AddSession(Session{Name: "lead", ChannelID: "1"}) }
@@ -68,8 +68,12 @@ func runRollbackCases(t *testing.T, cases []rollbackCase) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := readOnlyStore(t, tc.seed)
 			before := stateJSON(t, s)
-			if err := tc.mutate(s); err == nil {
+			err := tc.mutate(s)
+			if err == nil {
 				t.Fatal("the mutation succeeded although its save could not be written")
+			}
+			if !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("the mutation failed for another reason than the refused write: %v", err)
 			}
 			if after := stateJSON(t, s); after != before {
 				t.Fatalf("memory after a failed save differs from before the call:\nbefore %s\nafter  %s", before, after)

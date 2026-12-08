@@ -299,8 +299,8 @@ func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 }
 
 func hasAbandonedEvent(events []contracts.Event, text string) bool {
-	for _, event := range events {
-		if event.T == eventwire.EventAbandoned && event.Text == text {
+	for idx := range events {
+		if events[idx].T == eventwire.EventAbandoned && events[idx].Text == text {
 			return true
 		}
 	}

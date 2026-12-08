@@ -117,11 +117,7 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	select {
-	case <-woken:
-	default:
-		t.Fatal("the connect did not wake the turns waiting for the local person's sign in")
-	}
+	assertWoken(t, woken)
 	if len(linked) != 1 {
 		t.Fatalf("%d authorization links handed to the operator, want one", len(linked))
 	}
@@ -243,5 +239,14 @@ func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
 	record, ok := store.FindMCPServer(oauthTestServer)
 	if !ok || record.Owner != headerOtherPerson || record.OAuth != nil {
 		t.Fatalf("the refused connect changed the server: %+v", record)
+	}
+}
+
+func assertWoken(t *testing.T, woken <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-woken:
+	default:
+		t.Fatal("the connect did not wake the turns waiting for the local person's sign in")
 	}
 }

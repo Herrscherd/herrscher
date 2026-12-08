@@ -288,7 +288,7 @@ func TestGitHubForgeCredentialsReachTheProbe(t *testing.T) {
 		},
 	})
 	creds := forgecreds.New(filepath.Join(t.TempDir(), "forge.json"))
-	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), forgeCredentials(creds))
+	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), forgeCredentials(creds), discardLogger())
 	probes := forgeProbes(inputs)
 	if len(probes) != 1 {
 		t.Fatalf("forge probes = %d, want the GitHub probe", len(probes))

@@ -17,7 +17,7 @@ import (
 func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testing.T) {
 	partDir := t.TempDir()
 	now := time.Now().UTC()
-	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), newHostMessages(), io.Discard)
+	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), newHostMessages(), io.Discard, discardLogger())
 	lockPath := filepath.Join(partDir, "usage.locks", now.Format(time.DateOnly)+".jsonl.lock")
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		t.Fatalf("mkdir: %v", err)
@@ -42,7 +42,7 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	}
 	release()
 	<-done
-	records, err := usage.Ledger{Dir: usageDir(partDir), Now: time.Now}.Records(usage.Range24h)
+	records, err := usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Log: discardLogger()}.Records(usage.Range24h)
 	if err != nil {
 		t.Fatalf("Records: %v", err)
 	}

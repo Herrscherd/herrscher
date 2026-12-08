@@ -31,8 +31,7 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	target := server.target(t)
 	confirmed, pinned := pinFor(t, target)
 	server.restartWithNewHostKey(t)
-	layout := testRuntime(t)
-	t.Cleanup(func() { exitControlMaster(t, layout, target) })
+	layout := noMultiplexingLayout()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned, Projects: []string{"app"}, MaxSessions: 1, WhenFull: state.FullWait}
 	if err := st.AddHost(host); err != nil {
@@ -72,7 +71,7 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
-	reg := hostRegistryAt(t, st, testRuntime(t))
+	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
 	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
@@ -188,7 +187,7 @@ func TestHostTrustLeavesTheKnownHostsAloneWhenTheStateCannotSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	stateFails.Store(true)
-	reg := hostRegistryAt(t, st, testRuntime(t))
+	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
 	_, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint})
 	if !errors.Is(err, errStateWrite) {
@@ -222,7 +221,7 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 	if err := os.Chtimes(orphan, past, past); err != nil {
 		t.Fatal(err)
 	}
-	reg := hostRegistryAt(t, st, testRuntime(t))
+	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
 	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
@@ -269,7 +268,7 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 	if err := os.Chtimes(orphan, past, past); err != nil {
 		t.Fatal(err)
 	}
-	reg := hostRegistryAt(t, st, testRuntime(t))
+	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
 	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)

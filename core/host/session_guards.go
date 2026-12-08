@@ -132,7 +132,7 @@ func (h *hub) operatorChannel() operatorChannel {
 			if h.sessions == nil {
 				return func(context.Context) bool { return true }, false, nil
 			}
-			return h.sessions.postToOperator(ctx, session, notice, ledger)
+			return h.sessions.postToOperator(ctx, session, notice, abandonedWait{}, ledger)
 		},
 		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
 		tell: func(_ context.Context, session string, notice contracts.Notice) {

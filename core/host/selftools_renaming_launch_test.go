@@ -29,7 +29,7 @@ func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testin
 			return err
 		}
 		return &agent.HandEditedError{Path: ".mcp.json"}
-	}, slog.New(slog.DiscardHandler), drift, func(session, path string) {
+	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), sess)

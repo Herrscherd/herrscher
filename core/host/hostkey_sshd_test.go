@@ -2,7 +2,6 @@ package host
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +10,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -24,10 +24,9 @@ import (
 const sshdReadyWait = 5 * time.Second
 
 type testSSHD struct {
-	dir        string
-	port       int
-	cmd        *exec.Cmd
-	stopOnExit bool
+	dir  string
+	port int
+	cmd  *exec.Cmd
 }
 
 func requireSSHTools(t *testing.T) {
@@ -83,14 +82,26 @@ func closeListener(t *testing.T, listener net.Listener) {
 	}
 }
 
+func startDaemon(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	tieToOwner(cmd)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { stopProcess(t, cmd) })
+}
+
 func stopProcess(t *testing.T, cmd *exec.Cmd) {
 	t.Helper()
+	if cmd.ProcessState != nil {
+		return
+	}
 	if err := cmd.Process.Kill(); err != nil {
-		t.Log(err)
+		t.Error(err)
 	}
 	var exited *exec.ExitError
 	if err := cmd.Wait(); err != nil && !errors.As(err, &exited) {
-		t.Log(err)
+		t.Error(err)
 	}
 }
 
@@ -111,11 +122,7 @@ func startTestSSHD(t *testing.T) *testSSHD {
 	server.writeConfig(t)
 	server.start(t)
 	agentSock := testSocketPath(t, "agent.sock")
-	agent := exec.CommandContext(t.Context(), "ssh-agent", "-D", "-a", agentSock)
-	if err := agent.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { stopProcess(t, agent) })
+	startDaemon(t, exec.CommandContext(t.Context(), "ssh-agent", "-D", "-a", agentSock))
 	waitForAgentSocket(t, agentSock)
 	t.Setenv("SSH_AUTH_SOCK", agentSock)
 	if out, err := exec.CommandContext(t.Context(), "ssh-add", filepath.Join(dir, "client")).CombinedOutput(); err != nil {
@@ -162,14 +169,8 @@ func (s *testSSHD) start(t *testing.T) {
 	var logs bytes.Buffer
 	cmd := exec.CommandContext(t.Context(), sshd, "-D", "-e", "-f", filepath.Join(s.dir, "sshd_config"))
 	cmd.Stderr = &logs
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
+	startDaemon(t, cmd)
 	s.cmd = cmd
-	if !s.stopOnExit {
-		s.stopOnExit = true
-		t.Cleanup(func() { stopProcess(t, s.cmd) })
-	}
 	deadline := time.Now().Add(sshdReadyWait)
 	var dialer net.Dialer
 	for time.Now().Before(deadline) {
@@ -274,7 +275,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 		t.Fatal("the restarted host must present a new key for the test to mean anything")
 	}
 	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
-	run, err := runnerFor(newHostMessages(), testLanguage(), io.Discard, testRuntime(t), host)
+	run, err := runnerFor(newHostMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), host)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if !strings.Contains(strings.Join(probe.notes, "\n"), seen.Fingerprint) {
 		t.Fatalf("host check must say which key replaced the pinned one, notes %q", probe.notes)
 	}
-	p := placerWith(t, checked, "")
+	p := placerWithLayout(t, checked, "", noMultiplexingLayout())
 	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyChanged) {
 		t.Fatalf("a blocked host must take no new session, got %v", err)
 	}
@@ -299,8 +300,7 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	_, pinned := pinFor(t, target)
-	layout := testRuntime(t)
-	t.Cleanup(func() { exitControlMaster(t, layout, target) })
+	layout := noMultiplexingLayout()
 	bin := filepath.Join(t.TempDir(), "herrscher")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -328,14 +328,28 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	}
 }
 
-func exitControlMaster(t *testing.T, layout RuntimeLayout, target string) {
-	t.Helper()
-	path, err := runner.ControlPathFor(layout, target)
-	if err != nil {
-		t.Log(err)
-		return
+func TestStartDaemonStopsAndReapsTheProcessWhenItsTestEnds(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sleep is not available on windows")
 	}
-	if out, err := exec.CommandContext(context.Background(), "ssh", "-O", "exit", "-o", "ControlPath="+path, "--", target).CombinedOutput(); err != nil {
-		t.Logf("ssh -O exit: %v: %s", err, out)
+	var daemon *exec.Cmd
+	t.Run("daemon", func(t *testing.T) {
+		daemon = exec.CommandContext(t.Context(), "sleep", "60")
+		startDaemon(t, daemon)
+	})
+	if daemon.ProcessState == nil {
+		t.Fatal("a daemon must be killed and reaped when the test that started it ends")
 	}
+}
+
+func TestStopProcessIsSafeToCallTwice(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sleep is not available on windows")
+	}
+	cmd := exec.CommandContext(t.Context(), "sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	stopProcess(t, cmd)
+	stopProcess(t, cmd)
 }

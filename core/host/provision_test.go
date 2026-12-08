@@ -4,7 +4,9 @@ import (
 	"context"
 	"os/exec"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -12,12 +14,15 @@ import (
 )
 
 type scriptedRunner struct {
+	mu      sync.Mutex
 	replies []string
 	seen    [][]string
 	copies  [][2]string
 }
 
 func (s *scriptedRunner) Command(ctx context.Context, _ string, argv ...string) *exec.Cmd {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.seen = append(s.seen, argv)
 	body := "true"
 	if len(s.seen) <= len(s.replies) {
@@ -119,5 +124,65 @@ func TestCheckSaysWhenNothingIsProvisioned(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(rep.Notes, " "), "host provision") {
 		t.Fatalf("notes = %v", rep.Notes)
+	}
+}
+
+type steppedRunner struct {
+	mu      sync.Mutex
+	arrived int
+	all     chan struct{}
+	delay   map[string]time.Duration
+	refuse  bool
+}
+
+func newSteppedRunner(delay map[string]time.Duration, refuse bool) *steppedRunner {
+	return &steppedRunner{all: make(chan struct{}), delay: delay, refuse: refuse}
+}
+
+func (s *steppedRunner) Command(ctx context.Context, _ string, argv ...string) *exec.Cmd {
+	if len(argv) == 1 && argv[0] == valueTrue {
+		return exec.CommandContext(ctx, "sh", "-c", "true")
+	}
+	s.mu.Lock()
+	s.arrived++
+	if s.arrived == 3 {
+		close(s.all)
+	}
+	s.mu.Unlock()
+	select {
+	case <-s.all:
+	case <-time.After(10 * time.Second):
+		return exec.CommandContext(ctx, "sh", "-c", "echo no other probe started >&2; exit 1")
+	}
+	time.Sleep(s.delay[argv[0]])
+	if s.refuse {
+		return exec.CommandContext(ctx, "sh", "-c", "echo refused >&2; exit 1")
+	}
+	return exec.CommandContext(ctx, "sh", "-c", "true")
+}
+
+func (s *steppedRunner) Copy(ctx context.Context, _, _ string) *exec.Cmd {
+	return exec.CommandContext(ctx, "true")
+}
+
+func (s *steppedRunner) Describe() string { return "stepped" }
+
+func TestCheckRunsItsIndependentChecksTogether(t *testing.T) {
+	run := newSteppedRunner(nil, false)
+	rep := checkHost(t.Context(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234")
+	if rep.Herrscher != "abc1234" || !rep.Workspace || !rep.Git {
+		t.Fatalf("the checks did not all answer together: %+v", rep)
+	}
+}
+
+func TestCheckKeepsItsNotesInSequenceWhenChecksFinishOutOfOrder(t *testing.T) {
+	run := newSteppedRunner(map[string]time.Duration{"/hs": 150 * time.Millisecond, "test": 80 * time.Millisecond}, true)
+	rep := checkHost(t.Context(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs"}, "v")
+	notes := strings.Join(rep.Notes, "\n")
+	binary := strings.Index(notes, "does not answer --help")
+	workspace := strings.Index(notes, "is not a directory over there")
+	git := strings.Index(notes, "git is not on the remote PATH")
+	if binary < 0 || workspace < 0 || git < 0 || binary >= workspace || workspace >= git {
+		t.Fatalf("notes out of sequence: %v", rep.Notes)
 	}
 }

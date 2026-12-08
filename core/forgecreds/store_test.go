@@ -26,11 +26,9 @@ func mustHost(t *testing.T, name string) contracts.ForgeHost {
 
 func writeRawRecord(t *testing.T, dir string, host contracts.ForgeHost, raw string) {
 	t.Helper()
-	opened, err := vault.OpenForWrite(dir)
-	if err != nil {
-		t.Fatalf("OpenForWrite: %v", err)
-	}
-	if err := opened.Set(entryName(host.String()), entryKind, raw); err != nil {
+	if err := vault.Edit(t.Context(), dir, true, func(opened *vault.Vault) error {
+		return opened.Set(entryName(host.String()), entryKind, raw)
+	}); err != nil {
 		t.Fatalf("Set raw record: %v", err)
 	}
 }

@@ -14,6 +14,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -296,8 +298,8 @@ func Discard(ctx context.Context, dir string) error {
 }
 
 func gitCommand(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(os.Environ(), env...)
+	cmd := gitenv.Command(ctx, append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(cmd.Env, env...)
 	return cmd
 }
 

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,6 +15,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -152,7 +153,7 @@ func declaresOurServer(home homeFS, rel, herrscherBin string) (bool, error) {
 }
 
 func tracked(ctx context.Context, worktree, rel string) bool {
-	err := exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run()
+	err := gitenv.Command(ctx, "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run()
 	return err == nil
 }
 

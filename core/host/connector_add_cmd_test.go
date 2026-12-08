@@ -332,7 +332,7 @@ func TestAStartWithdrawsTheLinksAStoppedDaemonLeft(t *testing.T) {
 		t.Fatalf("withdrawn = %v, want the link the stopped daemon left", withdrawn)
 	}
 	records, err := ledger.load()
-	if err != nil || len(records) != 1 || records[0] != stuck {
+	if err != nil || len(records) != 1 || records[0].Token != stuck.Token || records[0].Attempts != 1 {
 		t.Fatalf("ledger = %+v, %v, want only the link that still could not be withdrawn", records, err)
 	}
 }

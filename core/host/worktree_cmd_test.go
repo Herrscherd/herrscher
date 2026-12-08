@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -15,6 +14,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func tempRepo(t *testing.T) string {
@@ -26,7 +27,7 @@ func tempRepo(t *testing.T) string {
 		{"git", "config", "user.name", "t"},
 		{"git", "commit", "-q", "--allow-empty", "-m", "root"},
 	} {
-		cmd := exec.CommandContext(t.Context(), argv[0], argv[1:]...)
+		cmd := gitenv.Command(t.Context(), argv[1:]...)
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v: %v: %s", argv, err, out)

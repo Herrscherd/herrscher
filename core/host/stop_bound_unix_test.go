@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"io"
-	"log/slog"
 	"net"
 	"testing"
 	"time"
@@ -19,7 +18,7 @@ func (d delayedDrainer) DrainBridges() error {
 }
 
 func TestStopDurationGrowsWithEachStuckPhase(t *testing.T) {
-	window := 2 * time.Second
+	window := time.Second
 	cases := []struct {
 		name    string
 		write   bool
@@ -81,7 +80,7 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	}()
 	started := time.Now()
 	stopped := runInBackground(func() {
-		logCleanup(awaitHubStop(ctx, h, delayedDrainer{hold: drainHold}, liveStopped, released, slog.New(slog.DiscardHandler)))
+		logCleanup(awaitHubStop(ctx, h, delayedDrainer{hold: drainHold}, liveStopped, released, discardLogger()))
 	})
 	cancel()
 	select {

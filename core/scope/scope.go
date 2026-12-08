@@ -8,7 +8,6 @@ package scope
 
 import (
 	"context"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -16,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const gitTimeout = 2 * time.Second
@@ -36,7 +37,7 @@ func ProjectFromDir(ctx context.Context, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--git-common-dir").Output()
+	out, err := gitenv.Command(ctx, "-C", dir, "rev-parse", "--git-common-dir").Output()
 	if err != nil {
 		return ""
 	}
@@ -63,7 +64,7 @@ func RepoRoot(ctx context.Context, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	out, err := gitenv.Command(ctx, "-C", dir, "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return ""
 	}

@@ -54,7 +54,7 @@ func (p sessionPRs) status(ctx context.Context, input contracts.Input) (contract
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	pullRequest, unrecorded, err := p.refresh(ctx, target)
+	pullRequest, unrecorded, err := p.statusRead(ctx, target)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -100,6 +100,13 @@ func (p sessionPRs) status(ctx context.Context, input contracts.Input) (contract
 		text += "\n" + notice
 	}
 	return cli.Data(text, nil)
+}
+
+func (p sessionPRs) statusRead(ctx context.Context, target prTarget) (contracts.PullRequest, bool, error) {
+	if pullRequest, ok := p.sightings.fresh(target.name, target.ref); ok {
+		return pullRequest, false, nil
+	}
+	return p.refresh(ctx, target)
 }
 
 func (p sessionPRs) refresh(ctx context.Context, target prTarget) (contracts.PullRequest, bool, error) {

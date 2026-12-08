@@ -42,12 +42,11 @@ func TestDeferredWarningsKeepTheOrderOfTheLockHolders(t *testing.T) {
 
 func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
 	const deferred = 20
+	const budget = 50 * time.Millisecond
 	gate := newGatedWarnings("frozen")
 	t.Cleanup(gate.open)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second})
-	if _, err := h.warnings.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
-	}
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
+	h.sink.Enqueue([]byte("frozen\n"))
 	awaitGatedWrite(t, gate)
 
 	h.lifecycle.Lock()
@@ -56,7 +55,7 @@ func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
 	}
 	started := time.Now()
 	h.releaseLifecycle()
-	if elapsed := time.Since(started); elapsed > 2*time.Second {
-		t.Fatalf("releaseLifecycle took %v to release %d deferred warnings behind a frozen writer, want one budget of about %v", elapsed.Round(time.Millisecond), deferred, warningWriteBudget)
+	if elapsed := time.Since(started); elapsed >= 2*budget {
+		t.Fatalf("releaseLifecycle took %v to release %d deferred warnings behind a frozen writer, want one shared budget of about %v", elapsed.Round(time.Millisecond), deferred, budget)
 	}
 }

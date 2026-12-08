@@ -167,7 +167,7 @@ func TestLedgerReadsAnOldLedgerWithoutCompactionEntries(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "2026-11-08.jsonl"), []byte(tc.body), fileMode); err != nil {
 				t.Fatalf("seed: %v", err)
 			}
-			ledger := Ledger{Dir: dir, Now: clock(testNow())}
+			ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 			records, err := ledger.Records(Range7d)
 			if err != nil {
 				t.Fatalf("Records: %v", err)
@@ -186,7 +186,7 @@ func TestLedgerReadsAnOldLedgerWithoutCompactionEntries(t *testing.T) {
 func TestCompactionRecordRoundTripsThroughTheLedger(t *testing.T) {
 	for _, outcome := range contracts.CompactOutcomes() {
 		t.Run(outcome.String(), func(t *testing.T) {
-			ledger := Ledger{Dir: t.TempDir(), Now: clock(testNow())}
+			ledger := Ledger{Dir: t.TempDir(), Now: clock(testNow()), Log: discardLog()}
 			want := compactRecord(testNow(), "claude", "", Compaction{Stage: "jev", Outcome: outcome, Calls: 3, CharsBefore: 40, CharsAfter: 10, Duration: time.Second})
 			if err := ledger.Append(t.Context(), []Record{want}); err != nil {
 				t.Fatalf("Append: %v", err)

@@ -137,17 +137,21 @@ func (g *operatorGateway) PostNoticeForOperator(_ context.Context, conv contract
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.private = append(g.private, conv.Gateway+": "+noticeLink(notice))
+	g.private = append(g.private, conv.Gateway+": "+noticeTrace(notice))
 	return contracts.MessageID("private-" + strconv.Itoa(len(g.private))), nil
 }
 
-func noticeLink(notice contracts.Notice) string {
+func noticeTrace(notice contracts.Notice) string {
 	for _, arg := range notice.Args {
 		if link, ok := arg.Value().(string); ok && arg.Name() == "Link" {
 			return link
 		}
 	}
-	return ""
+	text, err := contracts.NewRenderer().Render(i18n.English, notice)
+	if err != nil {
+		return notice.Code.Key()
+	}
+	return text
 }
 
 func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {
@@ -181,6 +185,13 @@ func (g *plainGateway) Post(_ context.Context, conv contracts.Conversation, text
 	defer g.mu.Unlock()
 	g.posts = append(g.posts, conv.Gateway+": "+text)
 	return "", nil
+}
+
+func (g *plainGateway) Notify(_ context.Context, conv contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.posts = append(g.posts, conv.Gateway+": "+noticeTrace(notice))
+	return contracts.MessageID("notice-" + strconv.Itoa(len(g.posts))), nil
 }
 
 func (g *plainGateway) Reply(context.Context, contracts.Conversation, contracts.MessageID, string) (contracts.MessageID, error) {

@@ -55,7 +55,7 @@ func (g *gatedWarnings) open() {
 	g.openOnce.Do(func() { close(g.release) })
 }
 
-func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer) *hub {
+func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer, opts ...hubOption) *hub {
 	t.Helper()
 	layout := isolatedRuntimeDir(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
@@ -66,7 +66,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	owner := newHostMessages()
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(owner, clitext.NewMessages(), nil, nil), withWarnings(warnings))
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(owner, clitext.NewMessages(), nil, nil), append([]hubOption{withWarnings(warnings)}, opts...)...)
 	h.runtime = layout
 	h.teardownGrace = grace
 	t.Cleanup(func() {
@@ -163,15 +163,15 @@ type blockedWriterCase struct {
 	want   func(h *hub, name string) string
 }
 
-func blockedWriterCases() []blockedWriterCase {
+func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 	return []blockedWriterCase{
 		{
 			name:  "accept failure",
 			paths: inflightPaths(),
-			bound: blockedStopBound(),
+			bound: blockedStopBound(budget),
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
-				h := newInflightHub(t, name, grace, warnings)
+				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
 				if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
@@ -183,10 +183,10 @@ func blockedWriterCases() []blockedWriterCase {
 		{
 			name:  "teardown overrun",
 			paths: []inflightPath{{name: "goDead", run: func(h *hub, session string) { h.goDead(session) }}},
-			bound: blockedStopBound(),
+			bound: blockedStopBound(budget),
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
-				h := newInflightHub(t, name, grace, warnings)
+				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
@@ -203,10 +203,10 @@ func blockedWriterCases() []blockedWriterCase {
 		{
 			name:  "session start",
 			paths: inflightPaths(),
-			bound: blockedStopBound(),
+			bound: blockedStopBound(budget),
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
-				h := newInflightHub(t, name, grace, warnings)
+				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.startBridge = func(state.Session, time.Duration) error { return errors.New("bridge refused") }
 				sess := state.Session{Name: name, ChannelID: "c1"}
 				sessionStart := runInBackground(func() { logCleanup(h.goLiveBridged(t.Context(), sess)) })
@@ -221,10 +221,10 @@ func blockedWriterCases() []blockedWriterCase {
 		{
 			name:  "startup ignoring cancel",
 			paths: []inflightPath{{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { logCleanup(h.closeAndRemoveSockets()) }}},
-			bound: blockedStopBound(),
+			bound: blockedStopBound(budget),
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
-				h := newInflightHub(t, name, grace, warnings)
+				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
 				if err := h.goLive(t.Context(), state.Session{Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
@@ -239,17 +239,19 @@ func blockedWriterCases() []blockedWriterCase {
 }
 
 const (
-	blockedGrace      = 300 * time.Millisecond
+	blockedGrace      = 100 * time.Millisecond
 	blockedStopMargin = 250 * time.Millisecond
 	stuckStartupName  = "stuck"
 )
 
-func blockedStopBound() time.Duration {
-	return 3*blockedGrace + 7*warningWriteBudget + blockedStopMargin
+const fastWarningBudget = 25 * time.Millisecond
+
+func blockedStopBound(budget time.Duration) time.Duration {
+	return 3*blockedGrace + 7*budget + blockedStopMargin
 }
 
 func TestBlockedWarningWriterDoesNotHoldStopPastTheBudget(t *testing.T) {
-	for _, c := range blockedWriterCases() {
+	for _, c := range blockedWriterCases(fastWarningBudget) {
 		for _, path := range c.paths {
 			t.Run(c.name+"/"+path.name, func(t *testing.T) {
 				runBlockedWriterCase(t, c, path)

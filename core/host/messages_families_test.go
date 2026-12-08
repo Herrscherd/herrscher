@@ -44,7 +44,6 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"turn": {
 			{"turn.budget_refused", map[string]any{"Reason": "daily"}, "tour refusé, plafond de budget atteint (daily) ; augmentez le plafond puis renvoyez le message", "turn refused, budget ceiling reached (daily); raise the ceiling, then resend the message"},
-			{"turn.token_ceiling", map[string]any{"Spent": "80", "Margin": "20"}, "tour interrompu, plafond de tokens atteint (80 tokens sur ce tour, marge 20)", "turn interrupted, token ceiling reached (80 tokens this turn, margin 20)"},
 		},
 		"models": {
 			{"models.cache_read", map[string]any{"Detail": "boom"}, "lecture du cache des modèles impossible : boom", "read model cache: boom"},

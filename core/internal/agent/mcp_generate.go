@@ -10,10 +10,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const backendCodex = "codex"
@@ -271,7 +272,7 @@ func IsTrackedFile(ctx context.Context, path string) (bool, error) {
 }
 
 func listTracked(ctx context.Context, dir string) ([]byte, error) {
-	listing := exec.CommandContext(ctx, "git", "ls-files", "-z", "--", ".")
+	listing := gitenv.Command(ctx, "ls-files", "-z", "--", ".")
 	listing.Dir = dir
 	return listing.Output()
 }
@@ -295,7 +296,7 @@ func trackedProviderFiles(ctx context.Context, worktree string) ([]trackedFile, 
 	if !inside {
 		return nil, nil
 	}
-	listing := exec.CommandContext(ctx, "git", "ls-files", "--", trackedClaudeSpec, trackedCursorSpec, trackedCodexSpec)
+	listing := gitenv.Command(ctx, "ls-files", "--", trackedClaudeSpec, trackedCursorSpec, trackedCodexSpec)
 	listing.Dir = worktree
 	out, err := listing.Output()
 	if err != nil {

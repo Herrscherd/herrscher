@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -57,6 +58,13 @@ func (m *model) route(routed RoutedEvent) tea.Cmd {
 	return tea.Batch(flushCmd, gitCmd, notice, images)
 }
 
+func (m *model) statusText(event contracts.Event) string {
+	if event.Text == "" && event.Notice != nil {
+		return clitext.RenderNotice(m.tr.lang, *event.Notice)
+	}
+	return event.Text
+}
+
 func (m *model) replyImages(tab *tab) tea.Cmd {
 	last := lastAgentIndex(tab.entries)
 	if last < 0 {
@@ -100,9 +108,10 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 	case eventwire.EventStatus:
 		target.busy = true
 		target.endStream()
-		target.noteToolFile(event.Text)
-		text, _ := hostError(event.Text)
-		target.appendEntry(entry{role: statusRole(event.Text), text: text})
+		raw := m.statusText(event)
+		target.noteToolFile(raw)
+		text, _ := hostError(raw)
+		target.appendEntry(entry{role: statusRole(raw), text: text})
 	case eventwire.EventReply:
 		target.appendReply(m.tr, event)
 	case eventwire.EventTodos:

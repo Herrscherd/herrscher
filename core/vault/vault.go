@@ -127,15 +127,33 @@ func DefaultDir() string {
 
 // Open reads the vault in dir under a shared lock, so the vault file and its key are read from the same rotation; it returns ErrWriteInProgress when a write holds the lock for longer than the wait allows, and ErrKeyAbsent when the vault holds entries and its key is in neither the keyring nor the key file.
 func Open(ctx context.Context, dir string) (*Vault, error) {
+	var opened *Vault
+	err := readWith(ctx, dir, osRing(), func(vault *Vault) error {
+		opened = vault
+		return nil
+	})
+	return opened, err
+}
+
+// Read runs read on the vault in dir while holding a shared lock: readers run together and wait only for a write. It creates the vault directory when it is missing, and it may promote a key that a write staged; it never sweeps leftover files, which only the next writer does. It returns the errors Open does.
+func Read(ctx context.Context, dir string, read func(*Vault) error) error {
+	return readWith(ctx, dir, osRing(), read)
+}
+
+func readWith(ctx context.Context, dir string, ring *ringGate, read func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return nil, fmt.Errorf("create vault directory: %w", err)
+		return fmt.Errorf("create vault directory: %w", err)
 	}
 	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer release()
-	return openVault(dir, false, osRing())
+	opened, err := openVault(ctx, dir, false, ring)
+	if err != nil {
+		return err
+	}
+	return read(opened)
 }
 
 func lockWithin(ctx context.Context, path string, wait time.Duration, take func(context.Context, string) (func(), error)) (func(), error) {
@@ -151,14 +169,6 @@ func lockWithin(ctx context.Context, path string, wait time.Duration, take func(
 	return release, nil
 }
 
-// OpenForWrite opens the vault in dir and creates its key when the vault holds no entry yet; it refuses to make a new key for a vault that has entries.
-func OpenForWrite(dir string) (*Vault, error) {
-	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return nil, fmt.Errorf("create vault directory: %w", err)
-	}
-	return openVault(dir, true, osRing())
-}
-
 // Edit runs edit on the vault in dir while holding the vault lock, so no other write interleaves with it. It reads vault.json and the key under the lock, and creates a key only when create is true and the vault holds no entry. It waits for the lock as long as Open does, and returns ErrWriteInProgress when a write holds it for longer; the wait does not cover edit.
 func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
@@ -169,15 +179,47 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 		return err
 	}
 	defer release()
-	atomicfile.SweepLogged(FilePath(dir))
-	opened, err := openVault(dir, create, osRing())
+	sweepStaging(dir)
+	opened, err := openVault(ctx, dir, create, osRing())
 	if err != nil {
 		return err
 	}
 	return edit(opened)
 }
 
-func openVault(dir string, create bool, ring *ringGate) (*Vault, error) {
+func sweepStaging(dir string) {
+	for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
+		atomicfile.SweepLogged(filepath.Join(dir, name))
+	}
+}
+
+// Values reads the named entries of the vault in dir under one shared lock and one key resolution, however many names it is given. A name with no entry is left out of the result; any other failure fails the whole read.
+func Values(ctx context.Context, dir string, names []string) (map[string]string, error) {
+	return valuesWith(ctx, dir, names, osRing())
+}
+
+func valuesWith(ctx context.Context, dir string, names []string, ring *ringGate) (map[string]string, error) {
+	values := make(map[string]string, len(names))
+	if len(names) == 0 {
+		return values, nil
+	}
+	err := readWith(ctx, dir, ring, func(opened *Vault) error {
+		for _, name := range names {
+			value, err := opened.Value(name)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			values[name] = value
+		}
+		return nil
+	})
+	return values, err
+}
+
+func openVault(ctx context.Context, dir string, create bool, ring *ringGate) (*Vault, error) {
 	keys, err := newKeyStore(dir, ring)
 	if err != nil {
 		return nil, err
@@ -186,9 +228,9 @@ func openVault(dir string, create bool, ring *ringGate) (*Vault, error) {
 	if err != nil {
 		return nil, err
 	}
-	key, home, err := resolveKey(keys, stored)
+	key, home, err := resolveKey(ctx, keys, stored)
 	if create && len(stored.Entries) == 0 && errors.Is(err, ErrKeyAbsent) {
-		key, home, err = createKey(keys)
+		key, home, err = createKey(ctx, keys)
 	}
 	if absent, isAbsent := errors.AsType[KeyAbsentError](err); isAbsent && !create && len(stored.Entries) == 0 {
 		return &Vault{dir: dir, home: absent.Home, keys: keys, file: stored}, nil
@@ -202,21 +244,21 @@ func openVault(dir string, create bool, ring *ringGate) (*Vault, error) {
 	return &Vault{dir: dir, key: key, home: home, keys: keys, file: stored}, nil
 }
 
-func createKey(keys keyStore) ([]byte, KeyHome, error) {
+func createKey(ctx context.Context, keys keyStore) ([]byte, KeyHome, error) {
 	key, err := newKey()
 	if err != nil {
 		return nil, KeyHome{}, err
 	}
-	home, err := keys.current().store(key)
+	home, err := keys.current().store(ctx, key)
 	if err != nil {
 		return nil, KeyHome{}, err
 	}
 	return key, home, nil
 }
 
-func resolveKey(keys keyStore, stored file) ([]byte, KeyHome, error) {
-	current, currentErr := keys.current().candidates()
-	staged, stagedErr := keys.pending().staged()
+func resolveKey(ctx context.Context, keys keyStore, stored file) ([]byte, KeyHome, error) {
+	current, currentErr := keys.current().candidates(ctx)
+	staged, stagedErr := keys.pending().staged(ctx)
 	if stagedErr != nil {
 		return nil, KeyHome{}, stagedErr
 	}
@@ -235,7 +277,7 @@ func resolveKey(keys keyStore, stored file) ([]byte, KeyHome, error) {
 		return nil, KeyHome{}, lockedError(len(stored.Entries), fault)
 	}
 	if best.staged && opened == len(stored.Entries) {
-		return promote(keys, best.key)
+		return promote(ctx, keys, best.key)
 	}
 	return best.key, withKeyringFault(best.home, fault), nil
 }
@@ -251,12 +293,12 @@ func withKeyringFault(home KeyHome, fault error) KeyHome {
 	return home
 }
 
-func promote(keys keyStore, key []byte) ([]byte, KeyHome, error) {
-	home, err := keys.current().store(key)
+func promote(ctx context.Context, keys keyStore, key []byte) ([]byte, KeyHome, error) {
+	home, err := keys.current().store(ctx, key)
 	if err != nil {
 		return nil, KeyHome{}, err
 	}
-	if err := keys.pending().remove(); err != nil {
+	if err := keys.pending().remove(ctx); err != nil {
 		return nil, KeyHome{}, err
 	}
 	return key, home, nil
@@ -332,7 +374,7 @@ func (v *Vault) Home() KeyHome {
 }
 
 // Rotate replaces the vault key and re-encrypts every entry under it with fresh nonces. The old vault file and key are kept as .bak copies, and the new key is staged before the vault file is rewritten, so an interrupted rotation still opens.
-func (v *Vault) Rotate() error {
+func (v *Vault) Rotate(ctx context.Context) error {
 	if len(v.file.Entries) == 0 {
 		return ErrNothingToRotate
 	}
@@ -344,24 +386,25 @@ func (v *Vault) Rotate() error {
 	if err != nil {
 		return err
 	}
-	return v.swapKey(fresh, next)
+	return v.swapKey(ctx, fresh, next)
 }
 
-func (v *Vault) swapKey(fresh []byte, next file) error {
+func (v *Vault) swapKey(ctx context.Context, fresh []byte, next file) error {
 	if err := v.backup(); err != nil {
 		return err
 	}
-	if _, err := v.keys.pending().store(fresh); err != nil {
+	if _, err := v.keys.pending().store(ctx, fresh); err != nil {
 		return err
 	}
 	if err := v.writeFile(next); err != nil {
-		return errors.Join(err, v.keys.pending().remove())
+		return errors.Join(err, v.keys.pending().remove(ctx))
 	}
-	home, err := v.keys.current().store(fresh)
+	finishing := context.WithoutCancel(ctx)
+	home, err := v.keys.current().store(finishing, fresh)
 	if err != nil {
 		return err
 	}
-	if err := v.keys.pending().remove(); err != nil {
+	if err := v.keys.pending().remove(finishing); err != nil {
 		return err
 	}
 	v.key, v.file, v.home = fresh, next, home

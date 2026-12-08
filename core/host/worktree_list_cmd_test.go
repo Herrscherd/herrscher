@@ -50,7 +50,7 @@ func managedWorktree(t *testing.T, repo, name string) string {
 
 func worktreeRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
-	return worktreeRegistryLogging(t, st, slog.New(slog.DiscardHandler))
+	return worktreeRegistryLogging(t, st, discardLogger())
 }
 
 func worktreeRegistryLogging(t *testing.T, st *state.State, log *slog.Logger) *cli.Registry {

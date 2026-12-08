@@ -199,6 +199,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"session.go_live":                   {"Detail", "Name"},
 		"session.launch_failed":             {"Detail", "Name"},
 		"session.prepare_failed":            {"Detail", "Name"},
+		"session.workdir_gone":              {"Detail", "Name"},
 		"lock.unsafe":                       {"Detail", "Path"},
 		"runtime.unsafe_dir":                {"Detail", "Path"},
 		"runtime.unsafe_dir.symlink":        {"Path"},
@@ -208,7 +209,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"handoff.account_inherited":         {"Account", "Command", "Detail", "Source"},
 		"handoff.not_delivered":             {"Detail", "Name"},
 		"turn.budget_refused":               {"Reason"},
-		"turn.token_ceiling":                {"Margin", "Spent"},
 		"coordination.report_refused":       nil,
 		"coordination.report_delivered":     {"Parent"},
 		"coordination.delegate_refused":     nil,
@@ -359,7 +359,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.connector_add_requested": {"Family", "Instance", "Kind", "Command"},
 		"selftools.link_unrecorded":         nil,
 		"selftools.ledger_unreadable":       {"Family"},
-		"session.workdir_gone":              {"Detail", "Name"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

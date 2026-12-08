@@ -153,9 +153,9 @@ func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
 		return contracts.LimitReport{}, ctx.Err()
 	}
 	source := newFallbackSource(t, block, "work", "perso")
-	source.limits.Timeout = time.Hour
 	fallback := newAccountFallback(source, nil)
 	fallback.timeout = 10 * time.Millisecond
+	source.limits.Timeout = fallback.timeout
 
 	got := fallback.Balance(t.Context(), "claude", "work")
 	if got.Outcome != usage.ChoiceKept {

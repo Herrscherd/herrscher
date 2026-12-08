@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Herrscherd/herrscher/core/config"
 )
@@ -35,6 +36,11 @@ type MCPServer struct {
 
 // MCPSource returns the servers of the daemon's MCP registry, each with its environment values resolved.
 type MCPSource func() ([]MCPServer, error)
+
+// Once returns the source that resolves the registry on its first call and hands that same result to every later call: one provisioning pass reads the registry once, however many of its steps select servers.
+func (source MCPSource) Once() MCPSource {
+	return sync.OnceValues[[]MCPServer, error](source)
+}
 
 // InvalidMCPNameError reports a server name outside the characters a server may carry: letters, digits, dash and underscore, starting with a letter or a digit, at most 32 characters.
 type InvalidMCPNameError struct {

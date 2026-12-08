@@ -5,17 +5,18 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func trackSettingsFile(t *testing.T, wt string) {
 	t.Helper()
 	for _, args := range [][]string{{"init", "-q"}, {"add", ".claude/settings.json"}} {
-		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", wt}, args...)...).CombinedOutput(); err != nil {
+		if out, err := gitenv.Command(t.Context(), append([]string{"-C", wt}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}

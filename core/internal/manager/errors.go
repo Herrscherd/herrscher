@@ -29,6 +29,8 @@ var (
 	ErrMissingChannel = clitext.SentinelError("missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = clitext.SentinelError("missing name")
+	// ErrSessionCloseUnsaved is returned when a session was closed in this daemon but the state file could not record it.
+	ErrSessionCloseUnsaved = clitext.SentinelError("the session is closed in this daemon, but the state file still lists it")
 	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
 	ErrAgentMCPRemoved = clitext.SentinelError("agent create no longer takes --mcp")
 	// ErrMissingPath is returned when a command omits the path it operates on.
@@ -225,6 +227,12 @@ func restartLostError(messages *clitext.Messages, lang i18n.Language, name strin
 	english := fmt.Sprintf("backend restart: %v; rollback failed, session %s out of service: %v", restartErr, name, rollbackErr)
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: restartErr.Error(), clitext.ParamRollbackErr: rollbackErr.Error()}
 	return localize(messages, lang, english, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
+}
+
+func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, name string, cause error) error {
+	english := fmt.Sprintf("close session %s: %v (%v)", name, ErrSessionCloseUnsaved, cause)
+	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: cause.Error()}
+	return localize(messages, lang, english, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
 }
 
 func newDirtyWorktreeError(name, branch string, cause error) error {

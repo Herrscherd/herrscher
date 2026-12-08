@@ -1282,6 +1282,11 @@
     "other": "branch {{.Branch}} is kept."
   },
   {
+    "id": "cli.session.close.unsaved",
+    "description": "Error of a session close whose removal could not be written to the state file: the session stays closed in this daemon and comes back at the next start",
+    "other": "session {{.Name}} is closed in this daemon, but the state file still lists it, so it comes back at the next daemon start ({{.Err}}). Restore the write (disk space, permissions on the state file), restart the daemon, then close it again, with force:true if the close is refused."
+  },
+  {
     "id": "cli.session.closed",
     "description": "Confirmation of session close, before any note about the channel",
     "other": "🗄️ Session **{{.Name}}** closed."

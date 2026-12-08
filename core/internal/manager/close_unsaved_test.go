@@ -1,0 +1,48 @@
+package manager
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestAClosePersistFailureIsReportedAndNotRestarted(t *testing.T) {
+	h, _, sup, _, _, st := newTestHandler(t, "")
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "gone", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
+		t.Fatal(err)
+	}
+	makeStateDirUnwritable(t, st.Path())
+	sup.started = nil
+
+	_, err := h.sessionCloseRun(context.Background(), args("name", "gone", "force", "true"))
+	if !errors.Is(err, ErrSessionCloseUnsaved) {
+		t.Fatalf("err = %v, want ErrSessionCloseUnsaved", err)
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("err = %v, want the write failure kept in its chain", err)
+	}
+	if len(sup.started) != 0 {
+		t.Fatalf("started=%v, want no bridge restarted for a session that was closed", sup.started)
+	}
+}
+
+func makeStateDirUnwritable(t *testing.T, statePath string) {
+	t.Helper()
+	dir := filepath.Dir(statePath)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Errorf("restore %s: %v", dir, err)
+		}
+	})
+}

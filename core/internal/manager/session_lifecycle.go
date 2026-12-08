@@ -40,9 +40,7 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 	}
 	note := h.tidyChannel(ctx, sess)
 	if err := h.persisted(func() error { return h.st.RemoveSession(name) }); err != nil {
-		sess.Worktree, sess.Dir = "", repo
-		h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveTranscript(state.TranscriptPath(h.partDir, name)) }), "remove transcript of "+name)

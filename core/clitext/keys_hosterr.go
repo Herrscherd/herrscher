@@ -99,7 +99,6 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.worktree_subcommand":           nil,
 		"cli.host.fault.worktree_materialize_required": nil,
 		"cli.host.fault.worktree_sessions_read":        nil,
-		"cli.host.fault.worktree_stat":                 nil,
 		"cli.host.fault.seed_timeout":                  nil,
 		"cli.host.fault.seed_archived_session":         nil,
 		"cli.host.fault.no_backend_plugin":             nil,

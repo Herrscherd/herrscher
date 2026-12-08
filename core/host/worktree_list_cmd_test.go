@@ -203,6 +203,26 @@ func TestWorktreeListMarksLinkedWorktreeWhoseGitStateIsBrokenWithoutFailing(t *t
 	}
 }
 
+func TestWorktreeListMarksAWorktreeThatCannotBeInspectedWithoutFailing(t *testing.T) {
+	repo, st := worktreeListFixture(t)
+	healthy := managedWorktree(t, repo, "healthy")
+	unreadable := filepath.Join(repo, ".herrscher-sessions", worktreeListInstance, "unreadable") + "\x00"
+	if err := st.AddSession(state.Session{Name: "healthy", ChannelID: "chan-healthy", Worktree: healthy}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "unreadable", ChannelID: "chan-unreadable", Worktree: unreadable}); err != nil {
+		t.Fatal(err)
+	}
+
+	list := listWorktreesOutput(t, worktreeRegistry(t, st))
+	if got := worktreeAt(t, list, unreadable); !got.Broken || got.Missing || got.Session == nil || *got.Session != "unreadable" || got.Branch != "" {
+		t.Fatalf("unreadable = %+v", got)
+	}
+	if got := worktreeAt(t, list, healthy); got.Broken || got.Branch != "session/ab12/healthy" {
+		t.Fatalf("healthy = %+v", got)
+	}
+}
+
 func TestWorktreeListResolvesTheBaseOncePerRepository(t *testing.T) {
 	repo, st := worktreeListFixture(t)
 	linked := managedWorktree(t, repo, "one")

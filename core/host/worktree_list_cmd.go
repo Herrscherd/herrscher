@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -188,7 +189,8 @@ func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases 
 		return worktreeEntry{Path: candidate.path, Repo: candidate.repo, Session: candidate.session, Missing: true}, true, nil
 	}
 	if err != nil {
-		return worktreeEntry{}, false, fmt.Errorf("%w: %w", errWorktreeStat, err)
+		slog.Warn("worktree list: a worktree cannot be inspected, listed as broken", "path", candidate.path, "err", err)
+		return brokenEntry(candidate), true, nil
 	}
 	own, err := isOwnToplevel(ctx, candidate.path)
 	if err != nil {

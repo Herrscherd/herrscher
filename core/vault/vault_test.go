@@ -1005,18 +1005,17 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 	}
 }
 
-type cancellingRing struct {
+type hookedRing struct {
 	*countingRing
 
-	calls    atomic.Int32
-	onSecond func()
+	calls atomic.Int32
+	hooks map[int32]func()
 }
 
-func (r *cancellingRing) Set(service, account, secret string) error {
+func (r *hookedRing) Set(service, account, secret string) error {
 	err := r.countingRing.Set(service, account, secret)
-	if r.calls.Add(1) == 2 {
-		r.onSecond()
-		time.Sleep(50 * time.Millisecond)
+	if hook := r.hooks[r.calls.Add(1)]; hook != nil {
+		hook()
 	}
 	return err
 }
@@ -1025,7 +1024,7 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	dir, ring := seededVault(t, "anthropic-main")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	wrapped := &cancellingRing{countingRing: ring, onSecond: cancel}
+	wrapped := &hookedRing{countingRing: ring, hooks: map[int32]func(){2: cancel}}
 	v, err := openVault(ctx, dir, false, &ringGate{backend: wrapped, wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
@@ -1044,6 +1043,112 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	if err != nil || got != "anthropic-main-value" {
 		t.Fatalf("value after the rotation: %q, %v", got, err)
 	}
+}
+
+func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *testing.T) {
+	dir, ring := seededVault(t, "anthropic-main")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var gate *ringGate
+	holding := make(chan error, 1)
+	queued := make(chan bool, 1)
+	wrapped := &hookedRing{countingRing: ring, hooks: map[int32]func(){2: func() {
+		cancel()
+		go func() {
+			err := gate.acquire(context.Background())
+			if err == nil {
+				time.AfterFunc(100*time.Millisecond, gate.release)
+			}
+			holding <- err
+		}()
+		queued <- awaitSlotWaiter(t.Name())
+	}}}
+	gate = &ringGate{backend: wrapped, wait: 5 * time.Second}
+	v, err := openVault(ctx, dir, false, gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = v.Rotate(ctx); err != nil {
+		t.Fatalf("rotation whose context ends while the slot is busy: %v, want success", err)
+	}
+	if !<-queued {
+		t.Fatal("holder never queued for the slot before the swap released it")
+	}
+	if err = <-holding; err != nil {
+		t.Fatalf("holder could not take the slot: %v", err)
+	}
+	pending, err := newKeyStore(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring.mu.Lock()
+	_, left := ring.secrets[pending.pending().account]
+	ring.mu.Unlock()
+	if left {
+		t.Fatal("pending key left in the keyring after the rotation")
+	}
+}
+
+func TestARotationKeepsTheKeyringWhenItsContextEndsWhileTheSwapWaitsForTheSlot(t *testing.T) {
+	dir, ring := seededVault(t, "anthropic-main")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var gate *ringGate
+	holding := make(chan error, 1)
+	queued := make(chan bool, 1)
+	wrapped := &hookedRing{countingRing: ring, hooks: map[int32]func(){1: func() {
+		go func() {
+			err := gate.acquire(context.Background())
+			if err == nil {
+				cancel()
+				time.AfterFunc(100*time.Millisecond, gate.release)
+			}
+			holding <- err
+		}()
+		queued <- awaitSlotWaiter(t.Name())
+	}}}
+	gate = &ringGate{backend: wrapped, wait: 5 * time.Second}
+	v, err := openVault(ctx, dir, false, gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = v.Rotate(ctx); err != nil {
+		t.Fatalf("rotation whose context ends while the swap waits for the slot: %v, want success", err)
+	}
+	if !<-queued {
+		t.Fatal("holder never queued for the slot before the pending key was stored")
+	}
+	if err = <-holding; err != nil {
+		t.Fatalf("holder could not take the slot: %v", err)
+	}
+	if !v.Home().Keyring {
+		t.Fatalf("home after the rotation %+v, want the keyring: the swap fell back to the key file", v.Home())
+	}
+}
+
+func awaitSlotWaiter(testName string) bool {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if queuedForSlot(testName) {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		runtime.Gosched()
+	}
+}
+
+func queuedForSlot(testName string) bool {
+	buf := make([]byte, 1<<22)
+	stacks := string(buf[:runtime.Stack(buf, true)])
+	for _, goroutine := range strings.Split(stacks, "\n\n") {
+		if strings.Contains(goroutine, "created by") && strings.Contains(goroutine, testName) &&
+			strings.Contains(goroutine, "ringGate).acquire") && strings.Contains(goroutine, "[select]") {
+			return true
+		}
+	}
+	return false
 }
 
 type fixedRing struct {

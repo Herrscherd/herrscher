@@ -435,6 +435,7 @@ type operatorLinks struct {
 	mu        sync.Mutex
 	closed    bool
 	withdraws []func(context.Context) bool
+	wait      time.Duration
 }
 
 func (l *operatorLinks) post(send func() (func(context.Context) bool, bool), refused func()) {
@@ -462,11 +463,19 @@ func (l *operatorLinks) withdraw(ctx context.Context) bool {
 	withdraws := l.withdraws
 	l.withdraws = nil
 	l.mu.Unlock()
-	withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
+	wait := l.wait
+	if wait == 0 {
+		wait = operatorWithdrawWait
+	}
+	withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), wait)
 	defer cancel()
 	withdrawn := true
 	for _, withdraw := range withdraws {
-		withdrawn = withdraw(withdrawCtx) && withdrawn
+		var done bool
+		if !runWithin(withdrawCtx, func() { done = withdraw(withdrawCtx) }) {
+			return false
+		}
+		withdrawn = done && withdrawn
 	}
 	return withdrawn
 }

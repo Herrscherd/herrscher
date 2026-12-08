@@ -45,7 +45,10 @@ func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot,
 		return false, nil
 	}
 	text := v.pluginText(notices.languageOf(session))(notice.Key, notice.Params)
-	_, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, nil)
+	withdraw, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, nil)
+	if !posted {
+		withdraw(ctx)
+	}
 	return posted, err
 }
 

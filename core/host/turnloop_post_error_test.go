@@ -19,6 +19,7 @@ type privateErrorGateway struct {
 
 	id        contracts.MessageID
 	err       error
+	calls     int
 	withdrawn []contracts.MessageID
 }
 
@@ -27,6 +28,7 @@ func (g *privateErrorGateway) Manifest() contracts.Manifest {
 }
 
 func (g *privateErrorGateway) PostForOperator(context.Context, contracts.Conversation, string) (contracts.MessageID, error) {
+	g.calls++
 	return g.id, g.err
 }
 
@@ -126,6 +128,24 @@ func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 	}
 	if len(gateway.withdrawn) != 0 {
 		t.Fatalf("withdrawn %v after the restart, want a landed reminder kept", gateway.withdrawn)
+	}
+}
+
+func TestAReminderReturnedWithAnErrorLeavesNoMessageAcrossPeriods(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	slot := operatorThrough(sessionOwning(gateway))
+	for range 3 {
+		posted, err := verbs.deliverNotice(t.Context(), slot, []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		if posted || err == nil {
+			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
+		}
+	}
+	if gateway.calls != 3 {
+		t.Fatalf("posts = %d, want one post per period", gateway.calls)
+	}
+	if len(gateway.withdrawn) != gateway.calls {
+		t.Fatalf("withdrawn %d of %d posts, want every message left by an unconfirmed reminder withdrawn", len(gateway.withdrawn), gateway.calls)
 	}
 }
 

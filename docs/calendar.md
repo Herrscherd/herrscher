@@ -94,11 +94,14 @@ reminder that came due while the daemon was down is announced once the operator
 can be reached.
 
 A post that returns an error is not a post, even with an identifier: the notice
-is not acknowledged and is returned again at the next period, so it may be
-posted twice. A reminder never enters the withdrawal ledger that the host uses
-to withdraw the messages of a turn or a sign in: a reminder that landed stays in
-the operator's chat on abandon and at the next start, and so does an identifier
-returned with an error. Removing an instance drops the identifiers kept for it.
+is not acknowledged, and the host withdraws at once the message that the post
+left, so a single message stays in the operator's chat and the notice is
+returned again at the next period. If that withdrawal fails, the host logs it
+and the message may stay visible, and the notice may then be posted twice. A
+reminder never enters the withdrawal ledger that the host uses to withdraw the
+messages of a turn or a sign in: a reminder that landed stays in the operator's
+chat on abandon and at the next start. Removing an instance drops the
+identifiers kept for it.
 
 A restart of the daemon forgets the identifiers kept in memory. The one case
 that repeats a notice is then a post that landed while its acknowledgement was

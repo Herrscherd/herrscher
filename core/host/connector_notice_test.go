@@ -25,7 +25,7 @@ func operatorPosting(posts *[]string, posted bool, sessions ...string) *noticeSl
 			if posts != nil {
 				*posts = append(*posts, session+" "+key)
 			}
-			return nil, posted, nil
+			return func(context.Context) bool { return true }, posted, nil
 		},
 	})
 	return slot

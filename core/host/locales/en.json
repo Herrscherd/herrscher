@@ -340,6 +340,11 @@
     "other": "session {{.Name}} did not start: its remote host could not be prepared. {{.Detail}}"
   },
   {
+    "id": "session.workdir_gone",
+    "description": "A session whose folder is gone is paused and its bridge is not started, Name names the session and Detail gives the path that is missing",
+    "other": "session {{.Name}} is paused and its bridge did not start ({{.Detail}}). Close it with force:true to remove it, or restore the folder and resume it."
+  },
+  {
     "id": "session.go_live",
     "description": "A session cannot go live, Name names the session and Detail carries the cause",
     "other": "session \"{{.Name}}\" cannot go live: {{.Detail}}"

@@ -87,6 +87,9 @@ const (
 	HostFaultUnknownEffect                  = "cli.host.fault.unknown_effect"
 	HostFaultLedgerWithoutToken             = "cli.host.fault.ledger_without_token"
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
+	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
+	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
+	HostFaultSessionWorkdirGone             = "cli.host.fault.session_workdir_gone"
 )
 
 const (
@@ -201,6 +204,9 @@ func connectorKeys() map[Key][]string {
 		HostFaultUnknownEffect:                     nil,
 		HostFaultLedgerWithoutToken:                nil,
 		HostFaultLinkUnrecorded:                    nil,
+		HostFaultSessionCloseUnrecorded:            nil,
+		HostFaultSessionCloseInProgress:            nil,
+		HostFaultSessionWorkdirGone:                nil,
 		"cli.host.fault.connector_add_setting":     nil,
 	}
 }

@@ -1282,6 +1282,12 @@
     "other": "la branche {{.Branch}} est conservée."
   },
   {
+    "id": "cli.session.close.unsaved",
+    "description": "Erreur de fermeture de session dont la suppression n'a pas pu être écrite dans le fichier d'état : la session est remise en place, arrêtée, et reste listée",
+    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée ({{.Err}}) : elle reste listée et arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis ferme-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."
+  },
+  {"id": "cli.session.workdir_gone", "description": "Erreur d'une reprise de session refusée parce que son dossier n'existe plus, Name nomme la session", "other": "la session {{.Name}} ne peut pas être reprise, son dossier n'existe plus. Ferme-la avec force:true pour la supprimer, ou rétablis d'abord le dossier."},
+  {
     "id": "cli.session.closed",
     "description": "Confirmation de la fermeture d'une session, avant une éventuelle note sur le salon",
     "other": "🗄️ Session **{{.Name}}** fermée."
@@ -9799,6 +9805,9 @@
   {"id": "cli.host.connector.proposed", "description": "Réponse du verbe propose", "other": "la proposition {{.ID}} pour {{.Instance}} attend l'opérateur : rien n'a été écrit."},
   {"id": "cli.host.connector.ignored", "description": "Réponse du verbe ignore", "other": "la proposition {{.ID}} est ignorée et retirée."},
   {"id": "cli.host.connector.no_proposals", "description": "Texte quand aucune proposition n'attend dans une famille", "other": "aucune proposition n'attend pour la famille {{.Family}}"},
+  {"id": "cli.host.fault.session_close_in_progress", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est en cours de fermeture et ne peut pas encore être reprise", "other": "la session est en cours de fermeture et ne peut pas être reprise tant que sa fermeture n'est pas terminée. Attends la fin de la fermeture, puis reprends-la"},
+  {"id": "cli.host.fault.session_workdir_gone", "description": "Erreur d'un verbe de session montrée à l'opérateur quand le dossier de la session n'existe plus, donc elle ne peut pas être reprise", "other": "son dossier n'existe plus, donc la session ne peut pas être reprise. Ferme-la avec force:true pour la supprimer, ou rétablis d'abord le dossier"},
+  {"id": "cli.host.fault.session_close_unrecorded", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est arrêtée parce que sa fermeture n'a pas été enregistrée", "other": "la session est arrêtée parce que sa fermeture n'a pas été enregistrée : sa suppression n'a pas pu être écrite, donc elle reste arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis ferme-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."},
   {"id": "cli.host.fault.connector_proposal_operation", "description": "Error of a connector proposal whose operation the connector no longer proposes", "other": "la proposition nomme une opération que ce connecteur ne propose pas"},
   {"id": "cli.host.fault.connector_proposal_missing", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "aucune proposition de cet identifiant n'attend"},
   {"id": "cli.host.fault.connector_proposal_name", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "nommez une proposition (voir le verbe proposals de sa famille)"},

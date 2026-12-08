@@ -82,6 +82,36 @@ func (s *State) SetPausedReason(name, reason string) error {
 	return nil
 }
 
+// HoldPausedReason records reason only when the session has no pause yet, so a budget pause keeps its own reason.
+func (s *State) HoldPausedReason(name, reason string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Name == name {
+			if s.Sessions[idx].PausedReason != "" {
+				return nil
+			}
+			return setAndSaveLocked(s, &s.Sessions[idx].PausedReason, reason)
+		}
+	}
+	return nil
+}
+
+// LiftPausedReason clears the pause only while it still holds reason, so a budget pause set meanwhile survives.
+func (s *State) LiftPausedReason(name, reason string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Name == name {
+			if s.Sessions[idx].PausedReason != reason {
+				return nil
+			}
+			return setAndSaveLocked(s, &s.Sessions[idx].PausedReason, "")
+		}
+	}
+	return nil
+}
+
 // SetBudget persists the budget caps and paused reason for the named session
 // in one write. Mirrors SetResumeToken/SetPausedReason's locking + persistence.
 // Used by session set-budget so raising a cap (which clears PausedReason)

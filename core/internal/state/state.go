@@ -151,6 +151,9 @@ type Session struct {
 	PausedReason string `json:"paused_reason,omitempty"`
 }
 
+// PausedWorkdirGone is the PausedReason of a session whose folder is missing.
+const PausedWorkdirGone = "workdir_missing"
+
 // BoundGateways returns the gateway kinds this session is bound to.
 func (s Session) BoundGateways() []string {
 	return append([]string(nil), s.Gateways...)
@@ -559,24 +562,23 @@ func (s *State) addSessionLocked(sess Session) error {
 	return nil
 }
 
-// RemoveSession drops the session named name from memory, then persists. The
-// observers registered with OnSessionRemoved are told while the state lock is
-// held, so no session of the same name can be added between the drop and the
-// notice. A failed save returns its error, but the session stays dropped.
+// RemoveSession drops name and persists it; observers hear of it only once saved.
 func (s *State) RemoveSession(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := s.Sessions[:0]
+	kept := make([]Session, 0, len(s.Sessions))
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name != name {
-			out = append(out, s.Sessions[idx])
+			kept = append(kept, s.Sessions[idx])
 		}
 	}
-	s.Sessions = out
+	if err := setAndSaveLocked(s, &s.Sessions, kept); err != nil {
+		return err
+	}
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
-	return s.saveLocked()
+	return nil
 }
 
 // OnSessionRemoved registers observe to run with the name of each session
@@ -588,9 +590,7 @@ func (s *State) OnSessionRemoved(observe func(name string)) {
 	s.sessionGone = append(s.sessionGone, observe)
 }
 
-// OnSessionRenamed registers observe to run with the old and the new name of
-// each session RenameSession renames. Like OnSessionRemoved, it runs under the
-// state lock and must not call back into the State.
+// OnSessionRenamed registers observe, run under the state lock with each old and new name.
 func (s *State) OnSessionRenamed(observe func(oldName, newName string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

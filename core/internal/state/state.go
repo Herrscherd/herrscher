@@ -374,6 +374,16 @@ func (s *State) saveLocked() error {
 	return s.flush(gen)
 }
 
+func setAndSaveLocked[T any](store *State, field *T, value T) error {
+	previous := *field
+	*field = value
+	if err := store.saveLocked(); err != nil {
+		*field = previous
+		return err
+	}
+	return nil
+}
+
 func (s *State) commit(change func() (undo func(), changed bool)) error {
 	s.mu.Lock()
 	undo, changed := change()
@@ -504,8 +514,13 @@ func (s *State) addSessionLocked(sess Session) error {
 	if sess.Person == "" {
 		sess.Person = LocalPersonID
 	}
+	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)
-	return s.saveLocked()
+	if err := s.saveLocked(); err != nil {
+		s.Sessions = previous
+		return err
+	}
+	return nil
 }
 
 // RemoveSession drops the session named name from memory, then persists. The
@@ -611,16 +626,14 @@ func (s *State) RenameSession(oldName, newName string) error {
 func (s *State) SetHome(home HomeRef) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Home = home
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Home, home)
 }
 
 // SetWorkspace records the workspace root and persists.
 func (s *State) SetWorkspace(path string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Workspace = path
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Workspace, path)
 }
 
 // WorkspaceRoot returns the configured workspace, else "".
@@ -634,16 +647,14 @@ func (s *State) WorkspaceRoot() string {
 func (s *State) SetSource(path string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Source = path
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Source, path)
 }
 
 // SetOperatorLang records the operator language chosen with /set lang, "" to fall back to the configured one, and persists.
 func (s *State) SetOperatorLang(lang string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.OperatorLang = lang
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.OperatorLang, lang)
 }
 
 // SourceDir returns the configured herrscher source checkout, else "".
@@ -657,8 +668,7 @@ func (s *State) SourceDir() string {
 func (s *State) SetStatusMessageID(messageID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.StatusMessageID = messageID
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.StatusMessageID, messageID)
 }
 
 // SnapshotSessions returns a copy of the current sessions.
@@ -694,6 +704,5 @@ func (s *State) SetInstanceID(instanceID string) error {
 	if s.InstanceID != "" && s.InstanceID != instanceID {
 		return ErrInstanceIDRecorded
 	}
-	s.InstanceID = instanceID
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.InstanceID, instanceID)
 }

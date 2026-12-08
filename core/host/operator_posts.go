@@ -266,7 +266,7 @@ func (l *operatorPostLedger) recordRefusals(refused, disarmed []string) error {
 	})
 }
 
-func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) (done, abandonPosted bool) {
+func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord, abandoned map[abandonKey]bool) (bool, bool) {
 	withdrawn, withdrawable := withdrawLeftPost(ctx, gateways, record)
 	if record.Abandon.Text == "" {
 		return withdrawn, false
@@ -303,7 +303,8 @@ func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRe
 	return false
 }
 
-func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) (withdrawn, withdrawable bool) {
+func withdrawLeftPost(ctx context.Context, gateways []Deps, record operatorPostRecord) (bool, bool) {
+	withdrawable := false
 	for _, gateway := range gateways {
 		if gateway.Gateway == nil || gateway.Gateway.Manifest().Kind != record.Gateway {
 			continue

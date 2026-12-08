@@ -20,11 +20,11 @@ func protoSnapshot() Snapshot {
 	return Snapshot{
 		At: now,
 		Limits: []AccountLimits{
-			{Vendor: "claude", Plan: "Max 20×", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
+			{Vendor: "claude", Plan: "Ultra", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
 				{Window: contracts.LimitWeekly, UsedPercent: 49, Span: week, ResetsAt: now.Add(74 * time.Hour)},
 				{Window: contracts.LimitWeekly, Scope: "Fable", UsedPercent: 0, Span: week, ResetsAt: now.Add(74 * time.Hour)},
 			}},
-			{Vendor: "claude", Account: "pro", Plan: "Max 20×", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
+			{Vendor: "claude", Account: "pro", Plan: "Ultra", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
 				{Window: contracts.LimitFiveHour, UsedPercent: 82, Span: fiveHours, ResetsAt: now.Add(114 * time.Minute)},
 			}},
 			{Vendor: "codex", Plan: "Pro", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
@@ -46,7 +46,7 @@ const protoGolden = `herrscher usage · limites · 4 fournisseurs · 5 comptes �
 
    COMPTE / FENÊTRE      RESTANT                      REPRISE     RYTHME
 
-✳ CLAUDE  [Max 20×]  ● ok
+✳ CLAUDE  [Ultra]  ● ok
 ●  natif · hebdo         █████████│░░░░░░░░░░   51 %  ↻ 3 j 2 h   ▲ en avance de 7 pts
 ●    └ Fable             █████████│██████████  100 %  ↻ 3 j 2 h   pas entamé
 ◐  pro · 5 h             ████░░░░│░░░░░░░░░░░   18 %  ↻ 1 h 54    ▼ fin vers 15:40

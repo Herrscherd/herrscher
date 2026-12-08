@@ -1,0 +1,89 @@
+// Package transcripts reads session transcripts without re-reading them whole: views that need only the end, a summary or a running total share one incremental fold per file.
+package transcripts
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const initialWindowBytes = 64 << 10
+
+// Last returns the newest limit entries of the transcript at path in file order, the same entries state.ReadTranscript(path, limit) returns.
+func Last(path string, limit int) []state.TranscriptEntry {
+	if limit <= 0 {
+		return state.ReadTranscript(path, 0)
+	}
+	var newest []state.TranscriptEntry
+	backward(path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
+		newest = append(newest, entry)
+		return len(newest) < limit
+	})
+	slices.Reverse(newest)
+	return newest
+}
+
+func backward(path string, maxWindow int64, yield func(state.TranscriptEntry) bool) {
+	yielded := 0
+	window := min(initialWindowBytes, maxWindow)
+	for {
+		entries, whole := tailEntries(path, window)
+		for idx := len(entries) - 1 - yielded; idx >= 0; idx-- {
+			if !yield(entries[idx]) {
+				return
+			}
+		}
+		yielded = len(entries)
+		if whole || window >= maxWindow {
+			return
+		}
+		window = min(window+window, maxWindow)
+	}
+}
+
+func tailEntries(path string, window int64) ([]state.TranscriptEntry, bool) {
+	file, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return nil, true
+	}
+	defer state.CloseLogged(file)
+	info, err := file.Stat()
+	if err != nil {
+		return nil, true
+	}
+	start := max(info.Size()-window, 0)
+	buf := make([]byte, info.Size()-start)
+	if _, err := file.ReadAt(buf, start); err != nil && !errors.Is(err, io.EOF) {
+		return nil, true
+	}
+	lines := bytes.Split(buf, []byte{'\n'})
+	if start > 0 {
+		lines = lines[1:]
+	}
+	var entries []state.TranscriptEntry
+	for _, line := range lines {
+		if entry, ok := parseEntry(line); ok {
+			entries = append(entries, entry)
+		}
+	}
+	return entries, start == 0
+}
+
+func parseEntry(line []byte) (state.TranscriptEntry, bool) {
+	trimmed := bytes.TrimSpace(line)
+	if len(trimmed) == 0 {
+		return state.TranscriptEntry{}, false
+	}
+	var entry state.TranscriptEntry
+	if json.Unmarshal(trimmed, &entry) != nil {
+		return state.TranscriptEntry{}, false
+	}
+	return entry, true
+}

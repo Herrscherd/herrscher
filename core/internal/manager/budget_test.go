@@ -3,6 +3,8 @@ package manager
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -142,5 +144,52 @@ func TestSessionSetBudgetReportsAnUnknownSession(t *testing.T) {
 	_, err := h.sessionSetBudgetRun(context.Background(), args("name", "ghost", "cost_cap", "5"))
 	if _, ok := errors.AsType[*SessionNotFoundError](err); !ok {
 		t.Fatalf("err = %v, want a *SessionNotFoundError", err)
+	}
+}
+
+func TestSessionBudgetGate_UncappedSessionLeavesTheSharedFoldUntouched(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.Sessions = []state.Session{{Name: "free"}}
+	path := state.TranscriptPath(h.PartDir(), "free")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const before = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":1}` + "\n"
+	const after = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":6}` + "\n"
+	if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	h.BudgetGate().Check("free")
+	if err := os.WriteFile(path, []byte(after), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := h.Transcripts().Tally(path).Cost; got != 6 {
+		t.Fatalf("Tally after an uncapped Check = %v, want 6: the gate folded the transcript it had no cap to check", got)
+	}
+}
+
+func TestSessionBudgetGate_CheckReadsNoCohortMemberWithoutACohortCap(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	st.Sessions = []state.Session{{Name: "lead", CostCap: 5}, {Name: "kid", Parent: "lead"}}
+	path := state.TranscriptPath(h.PartDir(), "kid")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const earlier = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":1}` + "\n"
+	const rewritten = `{"ts":"2026-08-04T00:00:00Z","role":"assistant","text":"done","cost":6}` + "\n"
+	const closing = `{"ts":"2026-08-04T00:00:01Z","role":"user","text":"a closing turn long enough to fill the whole anchor window of the fold"}` + "\n"
+	if err := os.WriteFile(path, []byte(earlier+closing), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	h.BudgetGate().Check("lead")
+	if err := os.WriteFile(path, []byte(rewritten+closing), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := h.Transcripts().Tally(path).Cost; got != 6 {
+		t.Fatalf("Tally after a Check with no cohort cap = %v, want 6: the gate read a cohort member it had no cohort cap to weigh", got)
 	}
 }

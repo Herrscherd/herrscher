@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionChangesRecordedBaseIsUsed(t *testing.T) {
@@ -80,7 +81,7 @@ func TestSessionInfosExposeRecordedBase(t *testing.T) {
 	}
 
 	bases := make(map[string]string)
-	for _, info := range sessionInfos(st, t.TempDir(), compactPolicy(0), modelTermsFor(nil)) {
+	for _, info := range sessionInfos(st, t.TempDir(), transcripts.NewCache(), compactPolicy(0), modelTermsFor(nil)) {
 		bases[info.Name] = info.Base
 	}
 	if bases["gamma"] != "develop" || bases["alpha"] != "" {

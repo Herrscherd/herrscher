@@ -12,6 +12,7 @@ type boundForgeCredentials struct {
 	secrets instanceSecrets
 }
 
+// ForgeCredentials returns the token of the connection that covers repo at the effect asked, or refuses.
 func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
 	instance, err := s.AdmitRepository(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect)
 	if err != nil {

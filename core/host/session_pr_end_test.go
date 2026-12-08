@@ -41,6 +41,7 @@ func endState(t *testing.T, path, dir string) *state.State {
 }
 
 func endPRs(t *testing.T, st *state.State, notices *sessionNotices) sessionPRs {
+	t.Helper()
 	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), prForgeOpener(&fakePRForge{}), sessionPRForgeLimit, notices)
 }
 

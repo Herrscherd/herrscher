@@ -25,9 +25,10 @@ func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller,
 }
 
 func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
-	for _, plugin := range contracts.Default.Connectors() {
-		if plugin.Connector.Family() == forgeport.KindGitHub {
-			return connectorService(filepath.Dir(stateFile), store, plugin.Connector)
+	plugins := contracts.Default.Connectors()
+	for index := range plugins {
+		if plugins[index].Connector.Family() == forgeport.KindGitHub {
+			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector)
 		}
 	}
 	return closedRepositoryGate{}

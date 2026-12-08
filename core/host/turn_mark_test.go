@@ -206,7 +206,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	}
 }
 
-func TestAnnounceInterruptedTurnDoesNotRepeatANoticeOlderThanTheByteWindow(t *testing.T) {
+func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Name: "main", InterruptedTurn: "turn-1"})
 	path := state.TranscriptPath(partDir, "main")

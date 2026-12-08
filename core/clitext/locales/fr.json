@@ -1283,8 +1283,8 @@
   },
   {
     "id": "cli.session.close.unsaved",
-    "description": "Erreur de fermeture de session dont la suppression n'a pas pu être écrite dans le fichier d'état : la session reste fermée dans ce démon et revient au prochain démarrage",
-    "other": "la session « {{.Name}} » est fermée dans ce démon, mais le fichier d'état la liste encore, elle reviendra donc au prochain démarrage du démon ({{.Err}}). Rétablis l'écriture (espace disque, droits sur le fichier d'état), redémarre le démon, puis ferme-la à nouveau, avec force:true si la fermeture est refusée."
+    "description": "Erreur de fermeture de session dont la suppression n'a pas pu être écrite dans le fichier d'état : la session est remise en place, arrêtée, et reste listée",
+    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée ({{.Err}}) : elle reste listée, arrêtée. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis ferme-la à nouveau, avec force:true si son dossier n'existe plus."
   },
   {
     "id": "cli.session.closed",

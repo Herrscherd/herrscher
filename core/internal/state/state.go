@@ -508,24 +508,29 @@ func (s *State) addSessionLocked(sess Session) error {
 	return s.saveLocked()
 }
 
-// RemoveSession drops the session named name from memory, then persists. The
-// observers registered with OnSessionRemoved are told while the state lock is
-// held, so no session of the same name can be added between the drop and the
-// notice. A failed save returns its error, but the session stays dropped.
+// RemoveSession drops the session named name, then persists. The observers
+// registered with OnSessionRemoved are told once the removal is saved, while the
+// state lock is still held. A failed save puts the session back where it was,
+// and returns its error without telling the observers.
 func (s *State) RemoveSession(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := s.Sessions[:0]
+	previous := append([]Session(nil), s.Sessions...)
+	kept := make([]Session, 0, len(s.Sessions))
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name != name {
-			out = append(out, s.Sessions[idx])
+			kept = append(kept, s.Sessions[idx])
 		}
 	}
-	s.Sessions = out
+	s.Sessions = kept
+	if err := s.saveLocked(); err != nil {
+		s.Sessions = previous
+		return err
+	}
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
-	return s.saveLocked()
+	return nil
 }
 
 // OnSessionRemoved registers observe to run with the name of each session

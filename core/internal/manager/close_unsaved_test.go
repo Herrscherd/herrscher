@@ -32,6 +32,9 @@ func TestAClosePersistFailureIsReportedAndNotRestarted(t *testing.T) {
 	if len(sup.started) != 0 {
 		t.Fatalf("started=%v, want no bridge restarted for a session that was closed", sup.started)
 	}
+	if _, ok := st.FindSession("gone"); !ok {
+		t.Fatal("the session must stay listed when its removal was not saved")
+	}
 }
 
 func makeStateDirUnwritable(t *testing.T, statePath string) {
@@ -45,4 +48,7 @@ func makeStateDirUnwritable(t *testing.T, statePath string) {
 			t.Errorf("restore %s: %v", dir, err)
 		}
 	})
+	if err := os.WriteFile(filepath.Join(dir, "probe"), nil, 0o600); err == nil {
+		t.Fatal("the state directory is still writable (root?): the close cannot fail")
+	}
 }

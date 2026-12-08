@@ -6484,6 +6484,11 @@
     "other": "repository {{.Name}} is not a git repository of the workspace"
   },
   {
+    "id": "cli.worktree.branches.outside",
+    "description": "Error: the project or repository resolves through a symlink to a place outside the workspace",
+    "other": "{{.Name}} resolves outside the workspace"
+  },
+  {
     "id": "cli.help.param.worktree.branches.repo",
     "description": "Help of the --repo param of the command worktree branches",
     "other": "workspace repository name, by default the repository of the project"

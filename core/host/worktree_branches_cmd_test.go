@@ -104,12 +104,115 @@ func TestWorktreeBranchesRefusesASymlinkToARepositoryOutsideTheWorkspace(t *test
 		t.Fatal(err)
 	}
 
-	out, err := runBranches(t, branchesRegistry(t, st), "--project=link", "--json")
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=link", "--json")
+}
+
+func requireOutsideRefusal(t *testing.T, reg *cli.Registry, args ...string) {
+	t.Helper()
+	out, err := runBranches(t, reg, args...)
 	if err == nil {
-		t.Fatalf("symlink to an external repository accepted, leaking branches: %s", out)
+		t.Fatalf("accepted a path outside the workspace: %s", out)
 	}
-	if strings.Contains(out, "secret") {
-		t.Fatalf("external branch leaked: %s", out)
+	if !strings.Contains(err.Error(), "outside the workspace") {
+		t.Fatalf("refusal does not name the outside-workspace cause: %v", err)
+	}
+}
+
+func TestWorktreeBranchesRefusesASiblingSharingTheWorkspacePrefix(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	sibling := workspace + "-evil"
+	gitIn(t.Context(), t, workspace, "init", "-q", "-b", "secret", sibling)
+	commitFrame(t, sibling, "leak\n")
+	if err := os.Symlink(sibling, filepath.Join(workspace, "link")); err != nil {
+		t.Fatal(err)
+	}
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=link", "--json")
+}
+
+func TestWorktreeBranchesAcceptsAWorkspaceReachedThroughASymlink(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	alias := workspace + "-alias"
+	if err := os.Symlink(workspace, alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetWorkspace(alias); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--json")
+	if err != nil {
+		t.Fatalf("repository refused through a symlinked workspace: %v: %s", err, out)
+	}
+}
+
+func TestWorktreeBranchesRefusesARepoFlagSymlinkOutsideTheWorkspace(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	outside := t.TempDir()
+	gitIn(t.Context(), t, outside, "init", "-q", "-b", "secret", filepath.Join(outside, "external"))
+	commitFrame(t, filepath.Join(outside, "external"), "leak\n")
+	if err := os.Symlink(filepath.Join(outside, "external"), filepath.Join(workspace, "link")); err != nil {
+		t.Fatal(err)
+	}
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=work", "--repo=link", "--json")
+}
+
+func TestWorktreeBranchesRefusesASymlinkToTheParentOfTheWorkspace(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	parent := filepath.Dir(workspace)
+	gitIn(t.Context(), t, parent, "init", "-q", "-b", "parentsecret")
+	gitIn(t.Context(), t, parent, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "up")
+	if err := os.Symlink(parent, filepath.Join(workspace, "link")); err != nil {
+		t.Fatal(err)
+	}
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=link", "--json")
+}
+
+func TestWorktreeBranchesRefusesAGitSymlinkToAnExternalRepository(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	outside := t.TempDir()
+	gitIn(t.Context(), t, outside, "init", "-q", "-b", "secret", filepath.Join(outside, "external"))
+	commitFrame(t, filepath.Join(outside, "external"), "leak\n")
+	planted := filepath.Join(workspace, "planted")
+	if err := os.MkdirAll(planted, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "external", ".git"), filepath.Join(planted, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=planted", "--json")
+}
+
+func TestWorktreeBranchesRefusesAGitFilePointingOutsideTheWorkspace(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	outside := t.TempDir()
+	gitIn(t.Context(), t, outside, "init", "-q", "-b", "secret", filepath.Join(outside, "external"))
+	commitFrame(t, filepath.Join(outside, "external"), "leak\n")
+	planted := filepath.Join(workspace, "planted")
+	if err := os.MkdirAll(planted, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitFile := "gitdir: " + filepath.Join(outside, "external", ".git") + "\n"
+	if err := os.WriteFile(filepath.Join(planted, ".git"), []byte(gitFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=planted", "--json")
+}
+
+func TestWorktreeBranchesRefusesAWorktreeOfTheWorkspaceReachedFromOutside(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	outsideWorktree := filepath.Join(t.TempDir(), "wt")
+	gitIn(t.Context(), t, filepath.Join(workspace, "work"), "worktree", "add", "-q", "-b", "wt-outside", outsideWorktree)
+	if err := os.Symlink(outsideWorktree, filepath.Join(workspace, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=alias", "--json")
+}
+
+func TestWorktreeBranchesAcceptsALinkedWorktreeOfTheWorkspace(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	gitIn(t.Context(), t, filepath.Join(workspace, "work"), "worktree", "add", "-q", "-b", "wt-inside", filepath.Join(workspace, "wt"))
+	out, err := runBranches(t, branchesRegistry(t, st), "--project=wt", "--json")
+	if err != nil {
+		t.Fatalf("linked worktree of the workspace refused: %v: %s", err, out)
 	}
 }
 

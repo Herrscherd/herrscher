@@ -6484,6 +6484,11 @@
     "other": "le dépôt {{.Name}} n'est pas un dépôt git de l'espace de travail"
   },
   {
+    "id": "cli.worktree.branches.outside",
+    "description": "Erreur : le projet ou le dépôt pointe par un lien symbolique hors de l'espace de travail",
+    "other": "{{.Name}} pointe hors de l'espace de travail"
+  },
+  {
     "id": "cli.help.param.worktree.branches.repo",
     "description": "Aide du paramètre --repo de la commande worktree branches",
     "other": "nom du dépôt de l'espace de travail, par défaut le dépôt du projet"

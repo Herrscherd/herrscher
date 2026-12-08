@@ -102,14 +102,32 @@ func gitRepoDir(ctx context.Context, workspace, path, name string, notRepo clite
 		return "", worktreeRefusal{key: notRepo, name: name}
 	}
 	repo, err := filepath.EvalSymlinks(path)
-	if err != nil || !within(root, repo) {
+	if err != nil {
 		return "", worktreeRefusal{key: notRepo, name: name}
+	}
+	if !within(root, repo) {
+		return "", worktreeRefusal{key: clitext.WorktreeBranchesOutside, name: name}
 	}
 	top, err := sessiondiff.Toplevel(ctx, repo)
 	if err != nil || top != repo {
 		return "", worktreeRefusal{key: notRepo, name: name}
 	}
+	gitDir, err := resolvedCommonDir(ctx, repo)
+	if err != nil {
+		return "", worktreeRefusal{key: notRepo, name: name}
+	}
+	if !within(root, gitDir) {
+		return "", worktreeRefusal{key: clitext.WorktreeBranchesOutside, name: name}
+	}
 	return repo, worktreeRefusal{}
+}
+
+func resolvedCommonDir(ctx context.Context, repo string) (string, error) {
+	common, err := sessiondiff.CommonDir(ctx, repo)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(common)
 }
 
 func within(root, path string) bool {
@@ -117,7 +135,7 @@ func within(root, path string) bool {
 	if err != nil || rel == "." || rel == ".." {
 		return false
 	}
-	return !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && filepath.IsAbs(root)
+	return !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func readWorktreeBranches(ctx context.Context, project, name, repo string) (worktreeBranchesView, error) {

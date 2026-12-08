@@ -78,7 +78,7 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 func withToolOutputs(records []usage.Record, calls []timeline.Call) []usage.Record {
 	outputs := timeline.OutputsByTool(calls)
 	if len(records) > 0 && len(outputs) > 0 {
-		records[0].ToolOutputs = outputs
+		records[0].ToolOutputs = usage.FitToolOutputs(records[0], outputs)
 	}
 	return records
 }

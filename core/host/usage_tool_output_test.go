@@ -1,7 +1,9 @@
 package host
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -38,5 +40,36 @@ func TestWithToolOutputsCountsAnUnmeasuredTurnAsUnmeasured(t *testing.T) {
 	want := contextwindow.ToolOutput{Tool: "bash", Calls: 0, Unmeasured: 1, Tokens: 0}
 	if len(got[0].ToolOutputs) != 1 || got[0].ToolOutputs[0] != want {
 		t.Fatalf("outputs = %+v, want one unmeasured call", got[0].ToolOutputs)
+	}
+}
+
+func TestTurnWithLargeToolOutputsIsWrittenAndReadBackWithItsSpend(t *testing.T) {
+	now := time.Date(2026, time.December, 8, 10, 0, 0, 0, time.UTC)
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }}
+	calls := make([]timeline.Call, 0, 2000)
+	for index := range 2000 {
+		calls = append(calls, timeline.Call{Tool: fmt.Sprintf("mcp_tool_%04d", index), OutputTokens: index + 1, OutputMeasured: true})
+	}
+	turn := withToolOutputs([]usage.Record{
+		{Time: now, Session: "s1", Model: "opus", In: 10, Out: 20, CacheRead: 30, CacheCreate: 40, Cost: 0.25},
+		{Time: now, Session: "s1", Model: "haiku", In: 1, Out: 2, Cost: 0.01},
+	}, calls)
+	if err := ledger.Append(t.Context(), turn); err != nil {
+		t.Fatalf("Append = %v, want the turn written", err)
+	}
+	got, err := ledger.Records(usage.Range24h)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("Records = %d records, %v; want the two records of the turn", len(got), err)
+	}
+	opus, haiku := got[0], got[1]
+	if opus.Model != "opus" || opus.In != 10 || opus.Out != 20 || opus.CacheRead != 30 || opus.CacheCreate != 40 || opus.Cost != 0.25 {
+		t.Errorf("opus record = %+v, want its spend unchanged", opus)
+	}
+	if haiku.Model != "haiku" || haiku.In != 1 || haiku.Out != 2 || haiku.Cost != 0.01 || haiku.ToolOutputs != nil {
+		t.Errorf("haiku record = %+v, want its spend unchanged and no tool outputs", haiku)
+	}
+	heaviest := contextwindow.ToolOutput{Tool: "mcp_tool_1999", Calls: 1, Tokens: 2000}
+	if len(opus.ToolOutputs) == 0 || opus.ToolOutputs[len(opus.ToolOutputs)-1] != heaviest {
+		t.Errorf("opus tool outputs end with %+v, want the heaviest tool kept last in the order they ran", opus.ToolOutputs)
 	}
 }

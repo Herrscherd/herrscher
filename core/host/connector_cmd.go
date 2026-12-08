@@ -133,6 +133,7 @@ type connectorVerbs struct {
 	pending   *proposalLedger
 	decisions *sync.Mutex
 	claimed   map[string]struct{}
+	retained  retainedWithdrawals
 }
 
 func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {

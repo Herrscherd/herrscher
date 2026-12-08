@@ -17,10 +17,11 @@ import (
 type privateErrorGateway struct {
 	contracts.Gateway
 
-	id        contracts.MessageID
-	err       error
-	calls     int
-	withdrawn []contracts.MessageID
+	id             contracts.MessageID
+	err            error
+	calls          int
+	refuseWithdraw bool
+	withdrawn      []contracts.MessageID
 }
 
 func (g *privateErrorGateway) Manifest() contracts.Manifest {
@@ -33,6 +34,9 @@ func (g *privateErrorGateway) PostForOperator(context.Context, contracts.Convers
 }
 
 func (g *privateErrorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {
+	if g.refuseWithdraw {
+		return errors.New("the gateway refused the withdrawal")
+	}
 	g.withdrawn = append(g.withdrawn, msg)
 	return nil
 }
@@ -119,7 +123,7 @@ func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	verbs := noticeVerbs(ledger)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), []string{"alpha"}, notice)
+	posted, err := verbs.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "agenda", []string{"alpha"}, notice)
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want a landed reminder", posted, err)
 	}
@@ -136,7 +140,7 @@ func TestAReminderReturnedWithAnErrorLeavesNoMessageAcrossPeriods(t *testing.T) 
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
 	for range 3 {
-		posted, err := verbs.deliverNotice(t.Context(), slot, []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		posted, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
 		if posted || err == nil {
 			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
 		}
@@ -146,6 +150,44 @@ func TestAReminderReturnedWithAnErrorLeavesNoMessageAcrossPeriods(t *testing.T) 
 	}
 	if len(gateway.withdrawn) != gateway.calls {
 		t.Fatalf("withdrawn %d of %d posts, want every message left by an unconfirmed reminder withdrawn", len(gateway.withdrawn), gateway.calls)
+	}
+}
+
+func TestAReminderWhoseWithdrawalIsRefusedLeavesAtMostOneMessage(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
+	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	slot := operatorThrough(sessionOwning(gateway))
+	for range 3 {
+		posted, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		if posted || err == nil {
+			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
+		}
+	}
+	if gateway.calls != 1 {
+		t.Fatalf("posts = %d, want no repost while the withdrawal is refused", gateway.calls)
+	}
+	if visible := gateway.calls - len(gateway.withdrawn); visible > 1 {
+		t.Fatalf("%d messages visible, want at most one per reminder", visible)
+	}
+}
+
+func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
+	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	slot := operatorThrough(sessionOwning(gateway))
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	if _, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, notice); err == nil {
+		t.Fatal("first period: want the unconfirmed post reported")
+	}
+	gateway.refuseWithdraw = false
+	if _, err := verbs.deliverNotice(t.Context(), slot, "agenda", []string{"alpha"}, notice); err == nil {
+		t.Fatal("second period: want the unconfirmed post reported")
+	}
+	if gateway.calls != 2 {
+		t.Fatalf("posts = %d, want exactly one repost once the withdrawal succeeds", gateway.calls)
+	}
+	if visible := gateway.calls - len(gateway.withdrawn); visible != 0 {
+		t.Fatalf("%d messages visible at the end, want none", visible)
 	}
 }
 

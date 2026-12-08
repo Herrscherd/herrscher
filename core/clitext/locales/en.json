@@ -8688,6 +8688,11 @@
     "other": "a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it"
   },
   {
+    "id": "cli.host.fault.notice_withdraw_pending",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds"
+  },
+  {
     "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider refused the refresh of this instance: sign in again"

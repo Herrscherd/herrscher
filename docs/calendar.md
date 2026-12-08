@@ -95,10 +95,11 @@ can be reached.
 
 A post that returns an error is not a post, even with an identifier: the notice
 is not acknowledged, and the host withdraws at once the message that the post
-left, so a single message stays in the operator's chat and the notice is
-returned again at the next period. If that withdrawal fails, the host logs it
-and the message may stay visible, and the notice may then be posted twice. A
-reminder never enters the withdrawal ledger that the host uses to withdraw the
+left, so the notice is returned again at the next period. If that withdrawal
+fails, the host keeps it pending: before any new post of that notice it retries
+the withdrawal, and the notice is posted again only once the withdrawal has
+succeeded. Until then the notice is not posted and the failure is logged, so at
+most one message stays visible per notice. A reminder never enters the withdrawal ledger that the host uses to withdraw the
 messages of a turn or a sign in: a reminder that landed stays in the operator's
 chat on abandon and at the next start. Removing an instance drops the
 identifiers kept for it.
@@ -106,7 +107,9 @@ identifiers kept for it.
 A restart of the daemon forgets the identifiers kept in memory. The one case
 that repeats a notice is then a post that landed while its acknowledgement was
 lost: the connector returns it again after the restart and it is posted once
-more.
+more. A withdrawal still pending at the restart is forgotten with the
+identifiers: the notice is then posted again, and the message that the failed
+withdrawal left may stay beside the new one.
 
 The calendar uses this for reminders: `calendar remind` keeps a reminder in the
 family directory, `calendar reminders` lists the pending ones with the fired

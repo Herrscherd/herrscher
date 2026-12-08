@@ -188,6 +188,7 @@ func connectorKeys() map[Key][]string {
 		"cli.host.fault.connector_sign_in_late":        nil,
 		"cli.host.fault.connector_sign_in_nowhere":     nil,
 		"cli.host.fault.connector_sign_in_unconfirmed": nil,
+		"cli.host.fault.notice_withdraw_pending":       nil,
 		HostFaultOAuthReconnect:                        nil,
 		HostFaultOAuthNoTokens:                         nil,
 		HostFaultOAuthLate:                             nil,

@@ -200,15 +200,13 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 	} else if err != nil {
 		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
 	}
+	remaining := posts
 	withdraw := func(withdrawCtx context.Context) bool {
-		withdrawn := driver.withdrawForOperator(withdrawCtx, posts)
-		if err := ledger.forget(withdrawn); err != nil {
-			slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
-		}
-		if len(withdrawn) == len(posts) {
+		remaining = withdrawOperatorPosts(withdrawCtx, driver, ledger, remaining)
+		if len(remaining) == 0 {
 			return true
 		}
-		if err := ledger.disarm(posts); err != nil {
+		if err := ledger.disarm(remaining); err != nil {
 			slog.Warn("the abandon of the posts for the operator left by a resumed wait was not cleared", "err", err)
 		}
 		return false
@@ -218,6 +216,21 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		unconfirmed = errLinkUnconfirmed
 	}
 	return withdraw, landed, errors.Join(unrecorded, unconfirmed)
+}
+
+func withdrawOperatorPosts(ctx context.Context, driver *sessionDriver, ledger *operatorPostLedger, posts []operatorPost) []operatorPost {
+	var withdrawn, left []operatorPost
+	for _, post := range posts {
+		if len(driver.withdrawForOperator(ctx, []operatorPost{post})) > 0 {
+			withdrawn = append(withdrawn, post)
+		} else {
+			left = append(left, post)
+		}
+	}
+	if err := ledger.forget(withdrawn); err != nil {
+		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
+	}
+	return left
 }
 
 func pendingRecordsOf(targets []operatorTarget, abandon abandonedWait) []operatorPostRecord {

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -897,7 +898,7 @@ func TestAStalledKeyringCallEndsWhenItsContextEnds(t *testing.T) {
 }
 
 func TestAWaiterWhoseContextEndsLeavesNoTokenBehind(t *testing.T) {
-	for iteration := range 500 {
+	for iteration := range 5000 {
 		assertNoTokenLeftBehind(t, iteration)
 	}
 }
@@ -1002,6 +1003,30 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("create still waiting on the keyring after its context ended")
+	}
+}
+
+func TestAKeyStoredWithAnEndedContextGoesToAFreeKeyring(t *testing.T) {
+	dir := t.TempDir()
+	ring := &countingRing{secrets: make(map[string]string)}
+	slot := keySlot{ring: &ringGate{backend: ring, wait: 5 * time.Second}, account: "vault-test", file: filepath.Join(dir, keyFileName)}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	home, err := slot.store(ctx, []byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatalf("store with an ended context on a free keyring: %v, want success", err)
+	}
+	if !home.Keyring || home.Fallback != nil {
+		t.Fatalf("home = %+v, want the key in the keyring", home)
+	}
+	ring.mu.Lock()
+	_, inKeyring := ring.secrets["vault-test"]
+	ring.mu.Unlock()
+	if !inKeyring {
+		t.Fatal("the key is not in the keyring")
+	}
+	if _, err := os.Stat(slot.file); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("key file stat: %v, want no key file next to a keyring key", err)
 	}
 }
 

@@ -30,7 +30,7 @@ func TestTheSelfToolsEntryFollowsItsSessionThroughARename(t *testing.T) {
 	}
 }
 
-func TestTheSelfToolsEntryLeavesEvenWhenTheSaveFails(t *testing.T) {
+func TestTheSelfToolsEntryStaysWhenItsRemovalIsNotSaved(t *testing.T) {
 	saving := true
 	errSave := errors.New("save refused")
 	store := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), func(name string, data []byte, perm os.FileMode) error {
@@ -48,10 +48,10 @@ func TestTheSelfToolsEntryLeavesEvenWhenTheSaveFails(t *testing.T) {
 	if err := store.RemoveSession("s1"); !errors.Is(err, errSave) {
 		t.Fatalf("RemoveSession with a refused save = %v, want the save error", err)
 	}
-	if _, stillThere := store.FindSession("s1"); stillThere {
-		t.Fatal("the session stayed in memory after its removal")
+	if _, stillThere := store.FindSession("s1"); !stillThere {
+		t.Fatal("the session left memory although its removal was not saved")
 	}
-	if missing := drift.missing(); len(missing) != 0 {
-		t.Fatalf("missing herrscher entries after a removal whose save failed = %q, want none", missing)
+	if missing := drift.missing(); len(missing) != 1 || missing[0] != "s1: .mcp.json" {
+		t.Fatalf("missing herrscher entries after a removal whose save failed = %q, want s1: .mcp.json alone", missing)
 	}
 }

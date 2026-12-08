@@ -66,8 +66,9 @@ func makeDirUnwritable(t *testing.T, dir string) {
 
 func sessionNames(s *State) []string {
 	var names []string
-	for _, sess := range s.SnapshotSessions() {
-		names = append(names, sess.Name)
+	sessions := s.SnapshotSessions()
+	for idx := range sessions {
+		names = append(names, sessions[idx].Name)
 	}
 	return names
 }

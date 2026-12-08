@@ -532,16 +532,13 @@ func (s *State) addSessionLocked(sess Session) error {
 func (s *State) RemoveSession(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := append([]Session(nil), s.Sessions...)
 	kept := make([]Session, 0, len(s.Sessions))
 	for idx := range s.Sessions {
 		if s.Sessions[idx].Name != name {
 			kept = append(kept, s.Sessions[idx])
 		}
 	}
-	s.Sessions = kept
-	if err := s.saveLocked(); err != nil {
-		s.Sessions = previous
+	if err := setAndSaveLocked(s, &s.Sessions, kept); err != nil {
 		return err
 	}
 	for _, observe := range s.sessionGone {

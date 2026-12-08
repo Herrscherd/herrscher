@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 )
@@ -117,7 +119,7 @@ func TestChangesListsFilesTouchedBetweenCheckpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes, err := Changes(ctx, dir, first.Commit, second.Commit)
+	changes, err := store.Changes(ctx, dir, first.Commit, second.Commit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,5 +280,140 @@ func TestSymlinkedWorktreePathWaitsOnTheSameLock(t *testing.T) {
 	case <-acquired:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the symlink never acquired the lock after the worktree released it")
+	}
+}
+
+func TestChangesOfAKnownIntervalAreAnsweredWithoutGit(t *testing.T) {
+	var store Store
+	dir := initRepo(t)
+	ctx := context.Background()
+	first, err := store.Take(ctx, dir, "alpha", Meta{Turn: "t1", Text: "premier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "tui/frame.go", "package tui\nvar x = 1\n")
+	second, err := store.Take(ctx, dir, "alpha", Meta{Turn: "t2", Text: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.Changes(ctx, dir, first.Commit, second.Commit)
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("first listing = %+v, %v", listed, err)
+	}
+
+	t.Setenv("PATH", t.TempDir())
+	again, err := store.Changes(ctx, dir, first.Commit, second.Commit)
+	if err != nil {
+		t.Fatalf("a listed interval asked git again: %v", err)
+	}
+	if len(again) != 1 || again[0] != listed[0] {
+		t.Fatalf("cached changes = %+v, want %+v", again, listed)
+	}
+	if _, err := store.Changes(ctx, dir, second.Commit, first.Commit); err == nil {
+		t.Fatal("an unknown interval answered without git")
+	}
+}
+
+func TestChangesCacheEvictsTheLeastRecentlyUsedPair(t *testing.T) {
+	store := &Store{}
+	keyOf := func(index int) changesKey {
+		return changesKey{dir: "d", from: strconv.Itoa(index), to: "t"}
+	}
+	for index := range changesCacheLimit {
+		store.rememberChanges(keyOf(index), []Change{{Path: "f", Added: 1}})
+	}
+	if _, ok := store.cachedChanges(keyOf(0)); !ok {
+		t.Fatal("the oldest pair is missing before any eviction")
+	}
+	store.rememberChanges(keyOf(changesCacheLimit), []Change{{Path: "g", Added: 1}})
+	if _, ok := store.cachedChanges(keyOf(0)); !ok {
+		t.Fatal("the pair used most recently was evicted")
+	}
+	if _, ok := store.cachedChanges(keyOf(1)); ok {
+		t.Fatal("the least recently used pair was kept")
+	}
+}
+
+func TestChangesCacheStaysWithinItsLimit(t *testing.T) {
+	var store Store
+	for index := range 3 * changesCacheLimit {
+		store.rememberChanges(changesKey{dir: "d", from: strconv.Itoa(index), to: "t"}, []Change{{Path: "f", Added: 1}})
+	}
+	if n := len(store.changes); n > changesCacheLimit {
+		t.Fatalf("cache holds %d intervals, want at most %d", n, changesCacheLimit)
+	}
+}
+
+func TestChangesCacheKeepsPairsTouchedBeforeAFullInsertion(t *testing.T) {
+	store := &Store{}
+	keyOf := func(index int) changesKey {
+		return changesKey{dir: "d", from: strconv.Itoa(index), to: "t"}
+	}
+	for index := range changesCacheLimit {
+		store.rememberChanges(keyOf(index), []Change{{Path: "f", Added: 1}})
+	}
+	if _, ok := store.cachedChanges(keyOf(0)); !ok {
+		t.Fatal("the oldest pair is missing before any eviction")
+	}
+	store.rememberChanges(keyOf(1), []Change{{Path: "h", Added: 2}})
+	store.rememberChanges(keyOf(changesCacheLimit), []Change{{Path: "g", Added: 1}})
+	if _, ok := store.cachedChanges(keyOf(0)); !ok {
+		t.Fatal("the pair read most recently was evicted")
+	}
+	if _, ok := store.cachedChanges(keyOf(1)); !ok {
+		t.Fatal("the pair stored again most recently was evicted")
+	}
+	if _, ok := store.cachedChanges(keyOf(2)); ok {
+		t.Fatal("the least recently used pair was kept")
+	}
+}
+
+func TestChangesCacheIsSafeForConcurrentUse(t *testing.T) {
+	store := &Store{}
+	keyOf := func(index int) changesKey {
+		return changesKey{dir: "d", from: strconv.Itoa(index), to: "t"}
+	}
+	const workers, rounds = 8, 2000
+	var wg sync.WaitGroup
+	for worker := range workers {
+		wg.Go(func() {
+			for round := range rounds {
+				key := keyOf(worker*rounds + round)
+				store.rememberChanges(key, []Change{{Path: "f", Added: 1}})
+				store.cachedChanges(key)
+			}
+		})
+	}
+	wg.Wait()
+	if n := len(store.changes); n > changesCacheLimit || n != store.changesOrder.Len() {
+		t.Fatalf("cache holds %d intervals over a list of %d, want at most %d and one list entry each", n, store.changesOrder.Len(), changesCacheLimit)
+	}
+}
+
+func TestCachedChangesCannotBeAlteredThroughACallersResult(t *testing.T) {
+	var store Store
+	dir := initRepo(t)
+	ctx := context.Background()
+	first, err := store.Take(ctx, dir, "alpha", Meta{Turn: "t1", Text: "premier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "tui/frame.go", "package tui\nvar x = 1\n")
+	second, err := store.Take(ctx, dir, "alpha", Meta{Turn: "t2", Text: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Changes(ctx, dir, first.Commit, second.Commit); err != nil {
+		t.Fatal(err)
+	}
+	cached, err := store.Changes(ctx, dir, first.Commit, second.Commit)
+	if err != nil || len(cached) != 1 {
+		t.Fatalf("cached listing = %+v, %v", cached, err)
+	}
+	want := cached[0]
+	cached[0].Path = "altered by the caller"
+	again, err := store.Changes(ctx, dir, first.Commit, second.Commit)
+	if err != nil || len(again) != 1 || again[0] != want {
+		t.Fatalf("listing after a caller altered its result = %+v, %v, want %+v", again, err, want)
 	}
 }

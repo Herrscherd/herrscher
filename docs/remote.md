@@ -145,7 +145,8 @@ herrscher host set build1 --allow-all-projects
   waits like a new session. Resuming a session that is already live takes none.
 - `host check` reads the 1-minute load average on the host and stores it, and
   `host list` shows each host's key state, sessions and last measured load. The
-  same figures are in `host list --json`.
+  same figures are in `host list --json`. The independent ssh calls of one host
+  run at the same time, and their notes are printed in a fixed order.
 
 ### Hosts registered before pinning
 

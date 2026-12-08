@@ -56,6 +56,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errSessionWorkdirGone, clitext.HostFaultSessionWorkdirGone},
 		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
+		{ErrGitHubConnectorMissing, clitext.HostFaultGitHubConnectorMissing},
+		{errGitHubKindMissing, clitext.HostFaultGitHubKindMissing},
 		{errClaudeTokenExhausted, clitext.HostFaultClaudeQuotaExhausted},
 		{errClaudeTokenRefused, clitext.HostFaultClaudeAccessRefused},
 		{errMCPSessionName, clitext.MCPErrSessionName},

@@ -6130,26 +6130,6 @@
     "other": "installer l'application sur ton compte : {{.URL}}"
   },
   {
-    "id": "cli.setup.github.code",
-    "description": "Connections screen: device code to enter on GitHub",
-    "other": "ouvre {{.URL}} et saisis le code {{.UserCode}}"
-  },
-  {
-    "id": "cli.setup.github.denied",
-    "description": "Connections screen: the GitHub sign-in was refused",
-    "other": "la connexion a été refusée sur GitHub"
-  },
-  {
-    "id": "cli.setup.github.expired",
-    "description": "Connections screen: the device code expired",
-    "other": "le code de connexion a expiré, recommence"
-  },
-  {
-    "id": "cli.setup.github.app_unavailable",
-    "description": "Connections screen: GitHub offers no usable herrscher app",
-    "other": "GitHub n'a aucune application herrscher utilisable pour la connexion"
-  },
-  {
     "id": "cli.setup.github.failed",
     "description": "Connections screen: the GitHub connection failed",
     "other": "la connexion a échoué : {{.Err}}"
@@ -6245,29 +6225,9 @@
     "other": "hôte forge invalide : {{.Err}}"
   },
   {
-    "id": "cli.connect.start",
-    "description": "Invite : le code d'appareil à saisir sur le forge pour connecter un hôte",
-    "other": "Pour connecter {{.Host}}, ouvre {{.URL}} et saisis le code {{.UserCode}}. En attente de l'autorisation."
-  },
-  {
     "id": "cli.connect.done",
     "description": "Confirmation : l'hôte est connecté",
     "other": "connecté à {{.Host}}. Lance herrscher connect status pour voir le compte."
-  },
-  {
-    "id": "cli.connect.app_unavailable",
-    "description": "Erreur : l'hôte de forge n'offre aucune application herrscher utilisable pour la connexion",
-    "other": "{{.Host}} n'a pas d'application herrscher pour la connexion, ou l'application refuse ses identifiants ou a la connexion par appareil désactivée. Utilise GH_TOKEN, ou connecte-toi avec gh auth login. Si cet hôte doit accepter herrscher, signale le problème aux mainteneurs de herrscher."
-  },
-  {
-    "id": "cli.connect.device_expired",
-    "description": "Erreur : le code d'appareil a expiré avant d'être saisi",
-    "other": "le code de connexion a expiré avant d'être saisi. Relance la commande."
-  },
-  {
-    "id": "cli.connect.device_denied",
-    "description": "Erreur : l'utilisateur a refusé la connexion sur le forge",
-    "other": "la connexion a été refusée sur le forge."
   },
   {
     "id": "cli.connect.failed",
@@ -6277,7 +6237,22 @@
   {
     "id": "cli.connect.status.line",
     "description": "Ligne d'état : un hôte de forge avec la source de son jeton, son compte et l'expiration du jeton",
-    "other": "{{.Host}} : source {{.Source}}, compte {{.Login}}, jeton {{.Access}}"
+    "other": "{{.Host}} : connexion {{.Name}}, source {{.Source}}, jeton {{.Access}}"
+  },
+  {
+    "id": "cli.connect.status.none",
+    "description": "État : aucune connexion à un hôte de forge",
+    "other": "aucun hôte de forge n'est connecté. Lance herrscher connect github pour en connecter un."
+  },
+  {
+    "id": "cli.connect.status.access_valid",
+    "description": "État : la connexion détient un jeton utilisable",
+    "other": "valide"
+  },
+  {
+    "id": "cli.connect.status.access_missing",
+    "description": "État : la connexion ne détient aucun jeton utilisable",
+    "other": "absent"
   },
   {
     "id": "cli.connect.status.source_none",
@@ -6288,21 +6263,6 @@
     "id": "cli.connect.status.login_unknown",
     "description": "Valeur d'état : le compte de l'hôte n'a pas pu être lu",
     "other": "inconnu"
-  },
-  {
-    "id": "cli.connect.status.access_never",
-    "description": "Valeur d'état : le jeton enregistré n'expire pas",
-    "other": "sans expiration"
-  },
-  {
-    "id": "cli.connect.status.access_expires",
-    "description": "Valeur d'état : le jeton enregistré expire à cet instant",
-    "other": "expire le {{.Time}}"
-  },
-  {
-    "id": "cli.connect.status.access_rejected",
-    "description": "Valeur d'état : le forge a refusé le jeton enregistré",
-    "other": "refusé par le forge, relance herrscher connect github"
   },
   {
     "id": "cli.connect.status.install",
@@ -6328,31 +6288,6 @@
     "id": "cli.connect.logout_revoke",
     "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur le forge",
     "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur le forge, ouvre {{.URL}}"
-  },
-  {
-    "id": "cli.connect.store_corrupt",
-    "description": "Erreur : les connexions aux forges dans le coffre ne peuvent pas être lues, avec son chemin",
-    "other": "Les connexions aux forges dans le coffre {{.Path}} ne peuvent pas être lues. Lance herrscher connect logout pour l'hôte illisible, puis reconnecte-toi."
-  },
-  {
-    "id": "cli.connect.status.access_expired",
-    "description": "Valeur de statut : la connexion enregistrée est échue et ne peut plus être renouvelée",
-    "other": "expirée, relance herrscher connect github"
-  },
-  {
-    "id": "cli.connect.status.access_renews",
-    "description": "Valeur de statut : la connexion enregistrée se renouvelle jusqu'à ce moment",
-    "other": "renouvelable jusqu'au {{.Time}}"
-  },
-  {
-    "id": "cli.connect.status.renew_soon",
-    "description": "Avertissement : le jeton de renouvellement de la connexion arrive bientôt à échéance",
-    "other": "avertissement : le jeton de renouvellement expire le {{.Time}}. Relance herrscher connect github avant cette date."
-  },
-  {
-    "id": "cli.connect.status.access_app_misconfigured",
-    "description": "Valeur de statut : l'application herrscher est mal configurée sur le forge, le jeton enregistré ne peut pas être renouvelé",
-    "other": "ne peut pas être renouvelé : l'application herrscher est mal configurée sur le forge, signale-le aux mainteneurs de herrscher"
   },
   {
     "id": "cli.health.group.forge",
@@ -9683,11 +9618,6 @@
     "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
   },
   {
-    "id": "cli.connect.status.insecure",
-    "description": "Avertissement : le fichier des connexions du forge est lisible par d'autres utilisateurs, avec son chemin",
-    "other": "avertissement : {{.Path}} est lisible par d'autres utilisateurs de cette machine. Reconnecte-toi pour le réécrire en accès réservé au propriétaire."
-  },
-  {
     "id": "cli.host.fault.connector_forget_stalled",
     "description": "Error of a connector verb shown to the operator",
     "other": "le connecteur n'a pas fini de retirer cette instance : relance remove pour finir"
@@ -9900,6 +9830,16 @@
     "id": "cli.host.fault.connection_token_vendor",
     "description": "Erreur de connection add : --token est donné pour une connexion qui n’est pas une connexion claude",
     "other": "herrscher : --token ne s’applique qu’à une connexion claude : retirez --token"
+  },
+  {
+    "id": "cli.host.fault.github_connector_missing",
+    "description": "Erreur de connect github : le connecteur github n’est pas compilé dans ce herrscher",
+    "other": "le connecteur github n’est pas compilé"
+  },
+  {
+    "id": "cli.host.fault.github_kind_missing",
+    "description": "Erreur de connect github : le connecteur github ne déclare aucune connexion interactive avec un réglage d’hôte",
+    "other": "le connecteur github ne déclare aucune connexion interactive avec un réglage d’hôte"
   },
   {
     "id": "cli.host.fault.connection_token_empty",

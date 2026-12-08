@@ -11,7 +11,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
+)
+
+const (
+	fakeGitHubLink = "https://github.com/login/device"
+	fakeGitHubNote = "To connect github.com, open https://github.com/login/device and enter the code ABCD-1234."
 )
 
 type fakeGitHub struct {
@@ -22,7 +26,8 @@ type fakeGitHub struct {
 	statusErr  error
 	connectErr error
 	forgeErr   error
-	code       forgecreds.DeviceCode
+	link       string
+	note       string
 	connects   int
 	block      bool
 	stubborn   chan struct{}
@@ -35,7 +40,7 @@ func (fake *fakeGitHub) status(context.Context) (gitHubStatus, error) {
 	return gitHubStatus{connected: fake.connected, login: fake.login, source: contracts.TokenSourceSaved, forgeErr: fake.forgeErr}, fake.statusErr
 }
 
-func (fake *fakeGitHub) connect(ctx context.Context, show func(forgecreds.DeviceCode) error) error {
+func (fake *fakeGitHub) connect(ctx context.Context, _ func(key string, params map[string]any) string, show func(link, note string)) error {
 	fake.connects++
 	if fake.stubborn != nil {
 		close(fake.entered)
@@ -50,9 +55,7 @@ func (fake *fakeGitHub) connect(ctx context.Context, show func(forgecreds.Device
 		close(fake.returned)
 		return ctx.Err()
 	}
-	if err := show(fake.code); err != nil {
-		return err
-	}
+	show(fake.link, fake.note)
 	if fake.connectErr != nil {
 		return fake.connectErr
 	}
@@ -137,7 +140,7 @@ func TestConnectionsSkipLeavesEverythingUnchanged(t *testing.T) {
 }
 
 func TestGitHubConnectSavesTheAccountOnSuccess(t *testing.T) {
-	fake := &fakeGitHub{account: "octo", code: forgecreds.DeviceCode{UserCode: "ABCD-1234", VerificationURI: "https://github.com/login/device"}}
+	fake := &fakeGitHub{account: "octo", link: fakeGitHubLink, note: fakeGitHubNote}
 	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
 	harness.choose(t, harness.text(clitext.SetupGitHubConnect))
 	if fake.connects != 1 {
@@ -155,10 +158,10 @@ func TestGitHubConnectSavesTheAccountOnSuccess(t *testing.T) {
 }
 
 func TestGitHubConnectFailureSaysWhy(t *testing.T) {
-	fake := &fakeGitHub{connectErr: forgecreds.ErrDeviceDenied}
+	fake := &fakeGitHub{connectErr: errors.New("the sign-in code was denied")}
 	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
 	harness.choose(t, harness.text(clitext.SetupGitHubConnect))
-	want := harness.text(clitext.SetupGitHubDenied)
+	want := msg(testMessages(), clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: "the sign-in code was denied"})
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -167,35 +170,28 @@ func TestGitHubConnectFailureSaysWhy(t *testing.T) {
 	}
 }
 
-func TestGitHubConnectMapsEachDeviceFailure(t *testing.T) {
-	cases := []struct {
-		cause  error
-		key    clitext.Key
-		params clitext.Params
-	}{
-		{forgecreds.ErrDeviceDenied, clitext.SetupGitHubDenied, nil},
-		{forgecreds.ErrDeviceExpired, clitext.SetupGitHubExpired, nil},
-		{forgecreds.ErrAppUnavailable, clitext.SetupGitHubAppUnavailable, nil},
-		{errors.New("network is down"), clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: "network is down"}},
+func TestGitHubConnectReportsEachFailureWithItsCause(t *testing.T) {
+	cases := []error{
+		errors.New("the sign-in code expired before it was entered"),
+		errors.New("the herrscher app is not usable on this host"),
+		errors.New("network is down"),
 	}
-	for _, tc := range cases {
-		harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{connectErr: tc.cause})
+	for _, cause := range cases {
+		harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{connectErr: cause})
 		harness.choose(t, harness.text(clitext.SetupGitHubConnect))
-		want := msg(testMessages(), tc.key, tc.params)
+		want := msg(testMessages(), clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: cause.Error()})
 		if text := rowsText(harness.model); !strings.Contains(text, want) {
-			t.Fatalf("cause %v: connections = %q, want %q", tc.cause, text, want)
+			t.Fatalf("cause %v: connections = %q, want %q", cause, text, want)
 		}
 	}
 }
 
-func TestGitHubDeviceCodeIsShownWhileAwaitingTheSignIn(t *testing.T) {
+func TestGitHubDeviceNoteIsShownWhileAwaitingTheSignIn(t *testing.T) {
 	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{})
-	code := forgecreds.DeviceCode{UserCode: "WXYZ-9876", VerificationURI: "https://github.com/login/device"}
 	events := make(chan tea.Msg, 1)
-	harness.model.gitHubCodeShown(gitHubCodeMsg{code: code, events: events})
-	want := msg(testMessages(), clitext.SetupGitHubCode, clitext.Params{clitext.ParamURL: code.VerificationURI, clitext.ParamUserCode: code.UserCode})
-	if text := rowsText(harness.model); !strings.Contains(text, want) {
-		t.Fatalf("connections = %q, want %q", text, want)
+	harness.model.gitHubCodeShown(gitHubCodeMsg{note: fakeGitHubNote, events: events})
+	if text := rowsText(harness.model); !strings.Contains(text, fakeGitHubNote) {
+		t.Fatalf("connections = %q, want the device note %q", text, fakeGitHubNote)
 	}
 }
 
@@ -247,7 +243,7 @@ func TestLeavingConnectionsDoesNotWaitForASignInThatIgnoresCancellation(t *testi
 }
 
 func TestGitHubSignInFinishesWhileNobodyReadsItsEvents(t *testing.T) {
-	fake := &fakeGitHub{account: "octo", code: forgecreds.DeviceCode{UserCode: "WXYZ-9876"}}
+	fake := &fakeGitHub{account: "octo", link: fakeGitHubLink, note: fakeGitHubNote}
 	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
 	harness.model.connectGitHub()
 	finished := harness.model.github.finished

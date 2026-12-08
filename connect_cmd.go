@@ -5,14 +5,12 @@ import (
 	"errors"
 	"io"
 	"os"
-	"slices"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -23,18 +21,16 @@ const (
 	connectSubStatus       = "status"
 	connectSubLogout       = "logout"
 	connectArgHost         = "--host"
-	connectFlagName        = "host"
+	connectArgFolders      = "--folders"
 	connectDefaultHost     = "github.com"
-	connectGitHubHostEnv   = "GH_HOST"
 	gitHubAppRevokeURLBase = "https://github.com/settings/connections/applications/"
-	connectExpiryLayout    = time.RFC3339
-	connectLookupTimeout   = 10 * time.Second
 )
 
 var errConnectUsage = errors.New("connect usage")
 
 type connectOptions struct {
-	host contracts.ForgeHost
+	host    contracts.ForgeHost
+	folders []string
 }
 
 func runConnect(ctx context.Context, messages *clitext.Messages, args []string) error {
@@ -42,25 +38,35 @@ func runConnect(ctx context.Context, messages *clitext.Messages, args []string) 
 	if len(args) == 0 {
 		return connectUsage(messages, lang)
 	}
-	creds := forgecreds.New(host.DefaultStatePath())
+	github, err := host.TerminalGitHub()
+	if err != nil {
+		return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: connectDefaultHost, clitext.ParamErr: termpaint.Escape(err.Error()).String()})
+	}
+	return dispatchConnect(ctx, messages, lang, github, args, os.Stdout)
+}
+
+func dispatchConnect(ctx context.Context, messages *clitext.Messages, lang i18n.Language, github host.GitHubConnections, args []string, output io.Writer) error {
 	switch args[0] {
 	case connectProviderGitHub:
 		opts, err := parseConnectArgs(messages, lang, args[1:])
 		if err != nil {
 			return err
 		}
-		return connectGitHub(ctx, messages, lang, creds, opts.host, os.Stdout)
+		return connectGitHub(ctx, messages, lang, github, opts, output)
 	case connectSubStatus:
 		if len(args) != 1 {
 			return connectUsage(messages, lang)
 		}
-		return connectStatus(ctx, messages, lang, creds, os.Stdout)
+		return connectStatus(ctx, messages, lang, github, output)
 	case connectSubLogout:
 		opts, err := parseConnectArgs(messages, lang, args[1:])
 		if err != nil {
 			return err
 		}
-		return connectLogout(ctx, messages, lang, creds, opts.host, os.Stdout)
+		if len(opts.folders) > 0 {
+			return connectUsage(messages, lang)
+		}
+		return connectLogout(ctx, messages, lang, github, opts.host, output)
 	}
 	return connectUsage(messages, lang)
 }
@@ -88,15 +94,23 @@ func parseConnectArgs(messages *clitext.Messages, lang i18n.Language, args []str
 	}
 	for index := 0; index < len(args); index++ {
 		name, value, inline := strings.Cut(args[index], "=")
-		if name != connectArgHost {
+		if name != connectArgHost && name != connectArgFolders {
 			return opts, connectUsage(messages, lang)
 		}
 		if !inline {
 			if index+1 >= len(args) {
-				return opts, renderError(messages, lang, errConnectUsage, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: connectVerb, clitext.ParamName: connectFlagName})
+				return opts, renderError(messages, lang, errConnectUsage, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: connectVerb, clitext.ParamName: strings.TrimPrefix(name, "--")})
 			}
 			value = args[index+1]
 			index++
+		}
+		if name == connectArgFolders {
+			folders, err := connectors.ParseFolders(value)
+			if err != nil {
+				return opts, err
+			}
+			opts.folders = folders
+			continue
 		}
 		parsed, parseErr := contracts.ParseForgeHost(value)
 		if parseErr != nil {
@@ -107,184 +121,89 @@ func parseConnectArgs(messages *clitext.Messages, lang i18n.Language, args []str
 	return opts, nil
 }
 
-func connectGitHub(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, output io.Writer) error {
+func connectGitHub(ctx context.Context, messages *clitext.Messages, lang i18n.Language, github host.GitHubConnections, opts connectOptions, output io.Writer) error {
 	translator := messages.For(lang)
-	err := creds.Connect(ctx, forgeHost, func(code forgecreds.DeviceCode) error {
-		return writeText(output, translator, clitext.ConnectStart, clitext.Params{
-			clitext.ParamHost:     forgeHost.String(),
-			clitext.ParamURL:      code.VerificationURI,
-			clitext.ParamUserCode: code.UserCode,
-		})
-	})
-	if err != nil {
-		return connectFailure(messages, lang, forgeHost, err)
+	var showErr error
+	run := contracts.SignInRun{
+		Link: func(_, note string) {
+			if showErr == nil {
+				showErr = emitf(output, "%s\n", note)
+			}
+		},
+		Text: func(key string, params map[string]any) string { return translator.Text(clitext.Key(key), params) },
 	}
-	return writeText(output, translator, clitext.ConnectDone, clitext.Params{clitext.ParamHost: forgeHost.String()})
+	if err := github.Connect(ctx, opts.host, opts.folders, run); err != nil {
+		return connectFailure(messages, lang, opts.host, err)
+	}
+	if showErr != nil {
+		return showErr
+	}
+	return writeText(output, translator, clitext.ConnectDone, clitext.Params{clitext.ParamHost: opts.host.String()})
 }
 
 func connectFailure(messages *clitext.Messages, lang i18n.Language, forgeHost contracts.ForgeHost, cause error) error {
-	params := clitext.Params{clitext.ParamHost: forgeHost.String()}
-	switch {
-	case errors.Is(cause, forgecreds.ErrAppUnavailable):
-		return renderError(messages, lang, cause, clitext.ConnectAppUnavailable, params)
-	case errors.Is(cause, forgecreds.ErrDeviceExpired):
-		return renderError(messages, lang, cause, clitext.ConnectDeviceExpired, nil)
-	case errors.Is(cause, forgecreds.ErrDeviceDenied):
-		return renderError(messages, lang, cause, clitext.ConnectDeviceDenied, nil)
-	}
-	params[clitext.ParamErr] = termpaint.Escape(cause.Error()).String()
-	return renderError(messages, lang, cause, clitext.ConnectFailed, params)
+	return renderError(messages, lang, cause, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String(), clitext.ParamErr: termpaint.Escape(cause.Error()).String()})
 }
 
-func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, output io.Writer) error {
+func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, github host.GitHubConnections, output io.Writer) error {
 	translator := messages.For(lang)
-	hosts, err := statusHosts(ctx, creds)
-	if errors.Is(err, forgecreds.ErrStoreCorrupt) {
-		return renderError(messages, lang, err, clitext.ConnectStoreCorrupt, clitext.Params{clitext.ParamPath: creds.Store().Path()})
-	}
+	connections, err := github.Connections(ctx)
 	if err != nil {
 		return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: connectDefaultHost, clitext.ParamErr: termpaint.Escape(err.Error()).String()})
 	}
-	for _, forgeHost := range hosts {
-		line, err := statusLine(ctx, messages, lang, creds, forgeHost)
-		if err != nil {
-			return err
-		}
-		if err := emitf(output, "%s\n", line); err != nil {
-			return err
-		}
-		if err := renewalWarning(ctx, messages, lang, creds, forgeHost, output); err != nil {
+	if len(connections) == 0 {
+		if err := writeText(output, translator, clitext.ConnectNone, nil); err != nil {
 			return err
 		}
 	}
-	if err := writeText(output, translator, clitext.ConnectInstallLine, clitext.Params{clitext.ParamURL: forgecreds.AppInstallURL}); err != nil {
+	for _, connection := range connections {
+		if err := writeStatusLine(ctx, translator, connection, output); err != nil {
+			return err
+		}
+	}
+	if err := writeText(output, translator, clitext.ConnectInstallLine, clitext.Params{clitext.ParamURL: host.GitHubAppInstallURL}); err != nil {
 		return err
 	}
-	return writeText(output, translator, clitext.ConnectRevokeLine, clitext.Params{clitext.ParamURL: gitHubAppRevokeURLBase + forgecreds.ClientID})
+	return writeText(output, translator, clitext.ConnectRevokeLine, clitext.Params{clitext.ParamURL: gitHubAppRevokeURLBase + github.ClientID()})
 }
 
-func statusHosts(ctx context.Context, creds *forgecreds.Credentials) ([]contracts.ForgeHost, error) {
-	saved, err := creds.Store().Hosts(ctx)
-	if err != nil {
-		return nil, err
-	}
-	names := []string{connectDefaultHost}
-	slices.Sort(saved)
-	names = append(names, saved...)
-	if named := strings.TrimSpace(os.Getenv(connectGitHubHostEnv)); named != "" {
-		names = append(names, named)
-	}
-	hosts := make([]contracts.ForgeHost, 0, len(names))
-	for _, name := range names {
-		parsed, err := contracts.ParseForgeHost(name)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(hosts, parsed) {
-			hosts = append(hosts, parsed)
-		}
-	}
-	return hosts, nil
-}
-
-func renewalWarning(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, output io.Writer) error {
-	record, found, err := creds.Store().Get(ctx, forgeHost)
-	now := time.Now()
-	if err != nil || !found || record.Expired(now) || !record.RenewSoon(now) {
-		return err
-	}
-	return writeText(output, messages.For(lang), clitext.ConnectRenewSoon, clitext.Params{clitext.ParamTime: record.RefreshExpiresAt.UTC().Format(connectExpiryLayout)})
-}
-
-func statusLine(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost) (string, error) {
-	translator := messages.For(lang)
-	access, err := accessText(ctx, messages, lang, creds, forgeHost, time.Now())
-	if err != nil {
-		return "", err
-	}
+func writeStatusLine(ctx context.Context, translator *clitext.Translator, connection connectors.ForgeConnection, output io.Writer) error {
 	source := translator.Text(clitext.ConnectSourceNone, nil)
-	login := translator.Text(clitext.ConnectLoginUnknown, nil)
-	token, tokenErr := creds.Token(ctx, forgeHost)
-	if tokenErr == nil {
+	access := translator.Text(clitext.ConnectAccessMissing, nil)
+	if token, err := connection.Credentials.Token(ctx, connection.Host); err == nil {
 		source = token.Source().String()
-		login = connectionLogin(ctx, creds, forgeHost, translator)
-	}
-	if creds.AppMisconfigured(forgeHost) || errors.Is(tokenErr, forgecreds.ErrAppMisconfigured) {
-		access = translator.Text(clitext.ConnectAccessAppBad, nil)
+		access = translator.Text(clitext.ConnectAccessValid, nil)
 	}
 	if err := translator.Err(); err != nil {
-		return "", err
+		return err
 	}
-	return translator.Render(clitext.ConnectStatusLine, clitext.Printable(clitext.Params{
-		clitext.ParamHost:   forgeHost.String(),
+	line, err := translator.Render(clitext.ConnectStatusLine, clitext.Printable(clitext.Params{
+		clitext.ParamHost:   connection.Host.String(),
+		clitext.ParamName:   connection.Name,
 		clitext.ParamSource: source,
-		clitext.ParamLogin:  login,
 		clitext.ParamAccess: access,
 	}))
-}
-
-func connectionLogin(ctx context.Context, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, translator *clitext.Translator) string {
-	unknown := translator.Text(clitext.ConnectLoginUnknown, nil)
-	newForge, found := gitHubForge()
-	if !found {
-		return unknown
-	}
-	lookup, cancel := context.WithTimeout(ctx, connectLookupTimeout)
-	defer cancel()
-	forge, err := newForge(lookup, contracts.PluginConfig{}, forgeHost, creds)
 	if err != nil {
-		return unknown
+		return err
 	}
-	connection, err := forge.Connection(lookup)
-	if err != nil || connection.Login == "" {
-		return unknown
-	}
-	return connection.Login
+	return emitf(output, "%s\n", line)
 }
 
-func gitHubForge() (contracts.ForgeFactory, bool) {
-	forges := contracts.Default.Forges()
-	for index := range forges {
-		plugin := &forges[index]
-		if plugin.Manifest.Kind == connectProviderGitHub && plugin.Forge != nil {
-			return plugin.Forge, true
-		}
-	}
-	return nil, false
-}
-
-func accessText(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, now time.Time) (string, error) {
+func connectLogout(ctx context.Context, messages *clitext.Messages, lang i18n.Language, github host.GitHubConnections, forgeHost contracts.ForgeHost, output io.Writer) error {
 	translator := messages.For(lang)
-	record, found, err := creds.Store().Get(ctx, forgeHost)
-	if err != nil {
-		return "", renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String(), clitext.ParamErr: termpaint.Escape(err.Error()).String()})
-	}
-	switch {
-	case !found:
-	case record.Rejected:
-		return translator.Text(clitext.ConnectAccessRejected, nil), nil
-	case record.Expired(now):
-		return translator.Text(clitext.ConnectAccessExpired, nil), nil
-	case record.RefreshToken != "" && !record.RefreshExpiresAt.IsZero():
-		return translator.Text(clitext.ConnectAccessRenews, clitext.Params{clitext.ParamTime: record.RefreshExpiresAt.UTC().Format(connectExpiryLayout)}), nil
-	case !record.AccessExpiresAt.IsZero():
-		return translator.Text(clitext.ConnectAccessExpires, clitext.Params{clitext.ParamTime: record.AccessExpiresAt.UTC().Format(connectExpiryLayout)}), nil
-	}
-	return translator.Text(clitext.ConnectAccessNever, nil), nil
-}
-
-func connectLogout(ctx context.Context, messages *clitext.Messages, lang i18n.Language, creds *forgecreds.Credentials, forgeHost contracts.ForgeHost, output io.Writer) error {
-	removed, err := creds.Store().Delete(ctx, forgeHost)
-	if err != nil {
-		return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String(), clitext.ParamErr: termpaint.Escape(err.Error()).String()})
-	}
 	params := clitext.Params{clitext.ParamHost: forgeHost.String()}
-	translator := messages.For(lang)
-	if !removed {
+	found, outcome, err := github.Disconnect(ctx, forgeHost)
+	if err != nil {
+		return connectFailure(messages, lang, forgeHost, err)
+	}
+	if !found {
 		return writeText(output, translator, clitext.ConnectLogoutNothing, params)
 	}
 	if err := writeText(output, translator, clitext.ConnectLogoutDone, params); err != nil {
 		return err
 	}
-	return writeText(output, translator, clitext.ConnectLogoutRevoke, clitext.Params{clitext.ParamURL: gitHubAppRevokeURLBase + forgecreds.ClientID})
+	if outcome == connectors.RevocationConfirmed {
+		return nil
+	}
+	return writeText(output, translator, clitext.ConnectLogoutRevoke, clitext.Params{clitext.ParamURL: gitHubAppRevokeURLBase + github.ClientID()})
 }

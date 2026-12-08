@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 )
 
@@ -156,7 +157,7 @@ func createRaw(dir *os.Root) (string, *os.File, error) {
 }
 
 func execute(ctx context.Context, argv []string, out io.Writer) (int, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := commandFor(ctx, argv)
 	cmd.Stdout = out
 	cmd.Stderr = out
 	err := cmd.Run()
@@ -171,6 +172,13 @@ func execute(ctx context.Context, argv []string, out io.Writer) (int, error) {
 		return exitSignaled, nil
 	}
 	return 0, err
+}
+
+func commandFor(ctx context.Context, argv []string) *exec.Cmd {
+	if argv[0] == "git" {
+		return gitenv.Command(ctx, argv[1:]...)
+	}
+	return exec.CommandContext(ctx, argv[0], argv[1:]...)
 }
 
 func show(ctx context.Context, job Job, dir *os.Root, name, path string) error {

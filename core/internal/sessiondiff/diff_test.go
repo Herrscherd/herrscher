@@ -455,7 +455,7 @@ func TestDiffSpawnsNoNoIndexDiffForAnUntrackedFileWithoutBudget(t *testing.T) {
 		t.Skip("the git spy is a POSIX shell script")
 	}
 	dir := newRepo(t)
-	writeFile(t, filepath.Join(dir, "a.txt"), "changed and longer\n")
+	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
 	writeFile(t, filepath.Join(dir, "new.txt"), "new\n")
 	logPath := installGitSpy(t)
 

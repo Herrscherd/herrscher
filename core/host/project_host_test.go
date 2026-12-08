@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
@@ -61,7 +62,7 @@ func TestSessionInfosCarryTheRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := make(map[string]string)
-	for _, info := range sessionInfos(st, t.TempDir(), compactPolicy(0), modelTermsFor(nil)) {
+	for _, info := range sessionInfos(st, t.TempDir(), transcripts.NewCache(), compactPolicy(0), modelTermsFor(nil)) {
 		got[info.Name] = info.Repo
 	}
 	if got["demo"] != "api" {

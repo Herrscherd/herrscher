@@ -898,41 +898,52 @@ func TestAStalledKeyringCallEndsWhenItsContextEnds(t *testing.T) {
 
 func TestAWaiterWhoseContextEndsLeavesNoTokenBehind(t *testing.T) {
 	for iteration := range 500 {
-		ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
-		gate := &ringGate{backend: ring, wait: time.Second}
-		holder := make(chan error, 1)
-		go func() {
-			_, err := gate.get(context.Background(), "vault-test")
-			holder <- err
-		}()
-		deadline := time.Now().Add(5 * time.Second)
-		for ring.gets.Load() == 0 {
-			if time.Now().After(deadline) {
-				t.Fatalf("iteration %d: the holder never reached the keyring", iteration)
-			}
-			runtime.Gosched()
+		assertNoTokenLeftBehind(t, iteration)
+	}
+}
+
+func assertNoTokenLeftBehind(t *testing.T, iteration int) {
+	t.Helper()
+	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
+	gate := &ringGate{backend: ring, wait: time.Second}
+	holder := make(chan error, 1)
+	go func() {
+		_, err := gate.get(context.Background(), "vault-test")
+		holder <- err
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for ring.gets.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("iteration %d: the holder never reached the keyring", iteration)
 		}
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		waiter := make(chan error, 1)
-		go func() {
-			_, err := gate.get(ctx, "vault-test")
-			waiter <- err
-		}()
-		ring.unblock()
-		select {
-		case <-waiter:
-		case <-time.After(2 * time.Second):
-			t.Fatalf("iteration %d: the waiter whose context ended hung", iteration)
+		runtime.Gosched()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	waiter := make(chan error, 1)
+	go func() {
+		_, err := gate.get(ctx, "vault-test")
+		waiter <- err
+	}()
+	ring.unblock()
+	select {
+	case err := <-waiter:
+		if !errors.Is(err, context.Canceled) && !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatalf("iteration %d: waiter: %v, want its context error or a served read", iteration, err)
 		}
-		select {
-		case <-holder:
-		case <-time.After(2 * time.Second):
-			t.Fatalf("iteration %d: the holder never gave the keyring back", iteration)
+	case <-time.After(2 * time.Second):
+		t.Fatalf("iteration %d: the waiter whose context ended hung", iteration)
+	}
+	select {
+	case err := <-holder:
+		if !errors.Is(err, keyring.ErrNotFound) {
+			t.Fatalf("iteration %d: holder: %v, want keyring.ErrNotFound", iteration, err)
 		}
-		if _, err := gate.get(context.Background(), "vault-test"); !errors.Is(err, keyring.ErrNotFound) {
-			t.Fatalf("iteration %d: fresh reader: %v, want keyring.ErrNotFound: the waiter left its token behind", iteration, err)
-		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("iteration %d: the holder never gave the keyring back", iteration)
+	}
+	if _, err := gate.get(context.Background(), "vault-test"); !errors.Is(err, keyring.ErrNotFound) {
+		t.Fatalf("iteration %d: fresh reader: %v, want keyring.ErrNotFound: the waiter left its token behind", iteration, err)
 	}
 }
 
@@ -996,6 +1007,7 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 
 type cancellingRing struct {
 	*countingRing
+
 	calls    atomic.Int32
 	onSecond func()
 }
@@ -1018,7 +1030,7 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Rotate(ctx); err != nil {
+	if err = v.Rotate(ctx); err != nil {
 		t.Fatalf("rotation whose context ends after the file is rewritten: %v, want success", err)
 	}
 	if !v.Home().Keyring {

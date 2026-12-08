@@ -250,3 +250,29 @@ func TestMCPHeaderRefusesAPlainHTTPServerInFrench(t *testing.T) {
 		t.Fatalf("french refusal = %q, still carries the English text", text)
 	}
 }
+
+func TestMCPHeaderMarksTheServerWhenItsTokenIsRefused(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-nobody")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if !errors.Is(err, errMCPHeaderNotYours) {
+		t.Fatalf("error = %v, want errMCPHeaderNotYours", err)
+	}
+	record, ok := fx.store.FindMCPServer(oauthTestServer)
+	if !ok || record.Cause != mcpregistry.CauseOAuthExpired {
+		t.Fatalf("cause after a refused token = %q, want %q", record.Cause, mcpregistry.CauseOAuthExpired)
+	}
+}
+
+func TestMCPHeaderMarksTheServerWhenItsRenewedTokenIsRefused(t *testing.T) {
+	provider, _ := oauthProviderServing(t, "AT-nobody")
+	fx := newHeaderFixture(t, provider, expiredTokens())
+	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
+	if !errors.Is(err, errMCPHeaderNotYours) {
+		t.Fatalf("error = %v, want errMCPHeaderNotYours", err)
+	}
+	record, ok := fx.store.FindMCPServer(oauthTestServer)
+	if !ok || record.Cause != mcpregistry.CauseOAuthExpired {
+		t.Fatalf("cause after a refused renewed token = %q, want %q", record.Cause, mcpregistry.CauseOAuthExpired)
+	}
+}

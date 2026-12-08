@@ -3,11 +3,10 @@ package host
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -18,34 +17,64 @@ const (
 	turnSignInExpiredKey  = "turn.mcp_signin_expired"
 	signInCommandParam    = "Command"
 	signInCommand         = nsMCP + " " + verbMCPConnect
+	signInNamesSeparator  = ", "
+)
+
+type signInOutcome uint8
+
+const (
+	signInReady signInOutcome = iota
+	signInInterrupted
+	signInExpired
+	signInStopped
 )
 
 type signInWaits struct {
 	mu      sync.Mutex
-	changed chan struct{}
+	changed map[string]chan struct{}
 }
 
 func newSignInWaits() *signInWaits {
-	return &signInWaits{changed: make(chan struct{})}
+	return &signInWaits{changed: make(map[string]chan struct{})}
 }
 
-func (w *signInWaits) watch() <-chan struct{} {
+func (w *signInWaits) watch(owner string) <-chan struct{} {
 	if w == nil {
 		return nil
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.changed
+	if w.changed[owner] == nil {
+		w.changed[owner] = make(chan struct{})
+	}
+	return w.changed[owner]
 }
 
-func (w *signInWaits) signalConnected() {
+func (w *signInWaits) signalConnected(owner string) {
 	if w == nil {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	close(w.changed)
-	w.changed = make(chan struct{})
+	if waiting := w.changed[owner]; waiting != nil {
+		close(waiting)
+		delete(w.changed, owner)
+	}
+}
+
+func effectiveOwner(record state.MCPServer) string {
+	if record.Owner == "" {
+		return state.LocalPersonID
+	}
+	return record.Owner
+}
+
+func sessionPerson(store *state.State, session string) string {
+	sess, found := store.FindSession(session)
+	if !found {
+		return ""
+	}
+	return sess.Person
 }
 
 func pendingSignIns(store *state.State, session string) []string {
@@ -56,7 +85,7 @@ func pendingSignIns(store *state.State, session string) []string {
 	var pending []string
 	for _, name := range store.ActiveMCPNames(sess.Agent, sess.Parent, session) {
 		record, ok := store.FindMCPServer(name)
-		if ok && record.Owner != "" && record.Owner == sess.Person && record.Cause == mcpregistry.CauseOAuthExpired {
+		if ok && effectiveOwner(record) == sess.Person && mcpregistry.AwaitsSignIn(record) {
 			pending = append(pending, name)
 		}
 	}
@@ -86,18 +115,43 @@ func (n operatorSignInNotice) tell(ctx context.Context, session, text string) {
 	n.table.tellGateways(ctx, session, text)
 }
 
-func (d *sessionDriver) awaitSignIns(ctx context.Context) bool {
+func (d *sessionDriver) suspend() <-chan struct{} {
+	d.suspendMu.Lock()
+	defer d.suspendMu.Unlock()
+	d.suspended = make(chan struct{})
+	return d.suspended
+}
+
+func (d *sessionDriver) resume() {
+	d.suspendMu.Lock()
+	defer d.suspendMu.Unlock()
+	d.suspended = nil
+}
+
+func (d *sessionDriver) cancelSuspension() {
+	d.suspendMu.Lock()
+	defer d.suspendMu.Unlock()
+	if d.suspended != nil {
+		close(d.suspended)
+		d.suspended = nil
+	}
+}
+
+func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 	if d.signInStore == nil || d.notice == nil {
-		return true
+		return signInReady
 	}
 	pending := pendingSignIns(d.signInStore, d.name)
 	if len(pending) == 0 {
-		return true
+		return signInReady
 	}
+	owner := sessionPerson(d.signInStore, d.name)
+	interrupted := d.suspend()
+	defer d.resume()
 	var withdrawals []func(context.Context) bool
 	defer func() {
 		for _, withdraw := range withdrawals {
-			withdraw(ctx)
+			withdraw(context.WithoutCancel(ctx))
 		}
 	}()
 	for _, name := range pending {
@@ -108,17 +162,28 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) bool {
 	timer := time.NewTimer(d.signInWait)
 	defer timer.Stop()
 	for {
-		changed := d.signIns.watch()
+		changed := d.signIns.watch(owner)
 		if len(pendingSignIns(d.signInStore, d.name)) == 0 {
-			return true
+			return signInReady
 		}
 		select {
 		case <-ctx.Done():
-			return false
+			return signInStopped
+		case <-interrupted:
+			return signInInterrupted
 		case <-timer.C:
-			d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(turnSignInExpiredKey, map[string]any{nameParam: pending[0]})})
-			return false
+			return d.expireSignIns(ctx)
 		case <-changed:
 		}
 	}
+}
+
+func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
+	remaining := pendingSignIns(d.signInStore, d.name)
+	if len(remaining) == 0 {
+		return signInReady
+	}
+	text := d.hostText(turnSignInExpiredKey, map[string]any{nameParam: strings.Join(remaining, signInNamesSeparator)})
+	d.notice.tell(ctx, d.name, text)
+	return signInExpired
 }

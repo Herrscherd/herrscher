@@ -38,6 +38,9 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	if record.URL == "" {
 		return "", r.fail(nil, clitext.MCPErrConnectNotRemote, clitext.Params{clitext.ParamName: name})
 	}
+	if effectiveOwner(record) != state.LocalPersonID {
+		return "", r.fail(nil, clitext.MCPErrConnectOtherOwner, clitext.Params{clitext.ParamName: name})
+	}
 	if err := mcpauth.CheckServerURL(record.URL); err != nil {
 		return "", r.connectFailure(err)
 	}
@@ -77,7 +80,7 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	if restartErr != nil {
 		return out, restartErr
 	}
-	r.signIns.signalConnected()
+	r.signIns.signalConnected(state.LocalPersonID)
 	return out, nil
 }
 

@@ -102,6 +102,8 @@ type sessionDriver struct {
 	signInStore *state.State
 	notice      signInNotice
 	signInWait  time.Duration
+	suspendMu   sync.Mutex
+	suspended   chan struct{}
 
 	attachHosts map[string]bool
 

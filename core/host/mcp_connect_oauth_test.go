@@ -104,16 +104,23 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 			probed = append(probed, server.Headers["Authorization"])
 			return mcpweight.Result{Measured: true}
 		},
-		keeper: mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
-		signIn: new(oauthflow.Gate),
+		keeper:  mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+		signIn:  new(oauthflow.Gate),
+		signIns: newSignInWaits(),
 		linkTo: func(authURL string) {
 			linked = append(linked, authURL)
 			browserReturnsFromTheProvider(t, authURL)
 		},
 	}
+	woken := registry.signIns.watch(state.LocalPersonID)
 	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); err != nil {
 		t.Fatalf("connect: %v", err)
+	}
+	select {
+	case <-woken:
+	default:
+		t.Fatal("the connect did not wake the turns waiting for the local person's sign in")
 	}
 	if len(linked) != 1 {
 		t.Fatalf("%d authorization links handed to the operator, want one", len(linked))
@@ -215,5 +222,26 @@ func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
 	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); !errors.Is(err, mcpauth.ErrInsecureServer) {
 		t.Fatalf("connect = %v, want ErrInsecureServer", err)
+	}
+}
+
+func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: "https://agenda.example/mcp", Status: state.MCPPending, Owner: headerOtherPerson}}); err != nil {
+		t.Fatalf("AddMCPServers: %v", err)
+	}
+	registry := mcpRegistry{
+		cliMessages: clitext.NewMessages(),
+		lang:        func() i18n.Language { return i18n.English },
+		store:       store,
+		signIn:      new(oauthflow.Gate),
+	}
+	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
+	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); err == nil {
+		t.Fatal("connect accepted a server that belongs to another person")
+	}
+	record, ok := store.FindMCPServer(oauthTestServer)
+	if !ok || record.Owner != headerOtherPerson || record.OAuth != nil {
+		t.Fatalf("the refused connect changed the server: %+v", record)
 	}
 }

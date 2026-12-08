@@ -9237,6 +9237,11 @@
     "other": "la session qui demande les en-têtes"
   },
   {
+    "id": "cli.mcp.error.connect_other_owner",
+    "description": "Raison pour laquelle un serveur MCP n'est pas connecté parce qu'une autre personne en est propriétaire, Name est le nom",
+    "other": "le serveur MCP {{.Name}} appartient à une autre personne, il ne peut pas être connecté d'ici"
+  },
+  {
     "id": "cli.mcp.error.oauth_expired",
     "description": "Raison pour laquelle un serveur MCP OAuth n'est pas lancé, Name est le nom",
     "other": "la connexion du serveur MCP {{.Name}} a expiré, reconnecte-le"

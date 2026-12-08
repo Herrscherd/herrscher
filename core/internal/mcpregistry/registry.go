@@ -71,8 +71,14 @@ func resolve(ctx context.Context, record state.MCPServer, keeper *Keeper, renew 
 		Disabled: record.Status == state.MCPDisabled,
 		OAuth:    record.OAuth != nil,
 	}
-	if record.OAuth == nil || server.Disabled {
+	if server.Disabled {
 		return server, nil
+	}
+	if record.OAuth == nil {
+		if record.URL == "" {
+			return server, nil
+		}
+		return server, oauthflow.ErrNeedsSignIn
 	}
 	if urlErr := mcpauth.CheckServerURL(record.URL); urlErr != nil {
 		return agent.MCPServer{}, urlErr
@@ -101,8 +107,11 @@ func authorized(ctx context.Context, record state.MCPServer, keeper *Keeper, ser
 		return agent.MCPServer{}, err
 	}
 	withToken := bearer(server, token)
-	if renew || !refusedBy(ctx, keeper, withToken) {
+	if !refusedBy(ctx, keeper, withToken) {
 		return withToken, nil
+	}
+	if renew {
+		return agent.MCPServer{}, oauthflow.ErrNeedsSignIn
 	}
 	token, err = accessToken(ctx, keeper, record, true)
 	if err != nil {
@@ -157,6 +166,8 @@ func Servers(ctx context.Context, store *state.State, keeper *Keeper, scope Scop
 func usableServer(ctx context.Context, store *state.State, keeper *Keeper, record state.MCPServer) (agent.MCPServer, bool, error) {
 	server, err := Resolve(ctx, record, keeper)
 	switch {
+	case record.OAuth == nil && NeedsSignIn(err):
+		return server, true, nil
 	case NeedsSignIn(err):
 		return agent.MCPServer{}, false, MarkSignInNeeded(store, record.Name)
 	case ProviderUnavailable(err):

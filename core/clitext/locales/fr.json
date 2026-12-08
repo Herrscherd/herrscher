@@ -3938,11 +3938,6 @@
     "other": "worktree : impossible de lire le répertoire des sessions"
   },
   {
-    "id": "cli.host.fault.worktree_stat",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree stat)",
-    "other": "worktree : impossible d'inspecter le worktree"
-  },
-  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
     "other": "worktree : attend une de ces sous-commandes : create, pre-existing, remove, materialize"

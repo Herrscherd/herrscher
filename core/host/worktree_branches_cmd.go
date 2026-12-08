@@ -47,12 +47,12 @@ func worktreeBranchesVerb(messages *clitext.Messages, lang languageSource, store
 		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			project, repo := in.Get(paramProject), in.Get(paramRepo)
+			if err := repoOfProject(store, project, repo); err != nil {
+				return contracts.Result{}, err
+			}
 			dir, refusal := worktreeBranchesDir(ctx, store, project, repo)
 			if refusal.key != "" {
 				return contracts.Result{}, messages.Failure(clitext.CallerLanguage(ctx, lang), worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
-			}
-			if err := repoOfProject(store, project, repo); err != nil {
-				return contracts.Result{}, err
 			}
 			view, err := readWorktreeBranches(ctx, project, repoName(project, repo), dir)
 			if err != nil {

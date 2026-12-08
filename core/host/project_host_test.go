@@ -116,6 +116,26 @@ func TestWorktreeBranchesRefusesAFolderInsideAnotherRepository(t *testing.T) {
 	}
 }
 
+func TestWorktreeBranchesRefusesAFolderOutsideTheProjectWhateverItIs(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	if err := os.MkdirAll(filepath.Join(workspace, "plain"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(workspace, "other")
+	gitIn(t.Context(), t, workspace, "init", "-q", "-b", "feature", other)
+	commitFrame(t, other, "v2\n")
+	if err := st.AddProject(state.Project{Name: "work", Repos: []string{"work"}}); err != nil {
+		t.Fatal(err)
+	}
+	reg := branchesRegistry(t, st)
+	for _, repo := range []string{"plain", "other"} {
+		_, err := runBranches(t, reg, "--project=work", "--repo="+repo, "--json")
+		if !errors.Is(err, manager.ErrRepoNotInProject) {
+			t.Fatalf("repo %s: err = %v, want the folder refused as outside the project before any git check", repo, err)
+		}
+	}
+}
+
 func TestWorktreeBranchesRefusesARepoOutsideTheProject(t *testing.T) {
 	workspace, st := branchesFixture(t)
 	other := filepath.Join(workspace, "other")

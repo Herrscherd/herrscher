@@ -317,18 +317,31 @@ func TestAWithdrawnEntryWhoseAbandonIsRefusedIsSettledAtTheNextStartWithoutAnoth
 	}
 }
 
+type messageRefusingGateway struct {
+	*operatorGateway
+
+	refused contracts.MessageID
+}
+
+func (g *messageRefusingGateway) WithdrawForOperator(ctx context.Context, conv contracts.Conversation, msg contracts.MessageID) error {
+	if msg == g.refused {
+		return errWithdrawRefused
+	}
+	return g.operatorGateway.WithdrawForOperator(ctx, conv, msg)
+}
+
 func TestARefusedWithdrawalOfASecondRecordOfTheSameWaitIsRetriedAloneWithOneAbandonedMessage(t *testing.T) {
 	dir := t.TempDir()
 	wait := abandonedWait{ID: "wait-5", Text: abandonedWaitText}
 	if err := newOperatorPostLedger(dir).save([]operatorPostRecord{
-		{Gateway: "chat", Conversation: "room", Message: "m-refused", Token: "t-refused", Abandon: wait},
 		{Gateway: "chat", Conversation: "room", Message: "m-ok", Token: "t-ok", Abandon: wait},
+		{Gateway: "chat", Conversation: "room", Message: "m-refused", Token: "t-refused", Abandon: wait},
 	}); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	operator := &operatorGateway{withdrawFails: 2}
+	gateway := &messageRefusingGateway{operatorGateway: &operatorGateway{}, refused: "m-refused"}
 
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
 		t.Fatalf("first withdrawLeft: %v", err)
 	}
 	left, err := newOperatorPostLedger(dir).load()
@@ -336,15 +349,15 @@ func TestARefusedWithdrawalOfASecondRecordOfTheSameWaitIsRetriedAloneWithOneAban
 		t.Fatalf("ledger = %+v, err %v, want only the refused record kept, with its abandoned message disarmed and one attempt", left, err)
 	}
 
-	operator.withdrawFails = 0
-	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: operator}}); err != nil {
+	gateway.refused = ""
+	if err := newOperatorPostLedger(dir).withdrawLeft(context.Background(), []Deps{{Gateway: gateway}}); err != nil {
 		t.Fatalf("second withdrawLeft: %v", err)
 	}
 	if left, err := newOperatorPostLedger(dir).load(); err != nil || len(left) != 0 {
 		t.Fatalf("ledger = %+v, err %v, want nothing left after the retried withdrawal", left, err)
 	}
-	if got := timesSaid(operator.received(), "chat: "+abandonedWaitText); got != 1 {
-		t.Fatalf("the abandoned message was posted %d times across both starts, want 1: %v", got, operator.received())
+	if got := timesSaid(gateway.received(), "chat: "+abandonedWaitText); got != 1 {
+		t.Fatalf("the abandoned message was posted %d times across both starts, want 1: %v", got, gateway.received())
 	}
 }
 

@@ -55,8 +55,8 @@ func (s *prSightings) fresh(name string, ref contracts.PullRequestRef) (contract
 }
 
 func (s *prSightings) dropExpiredLocked(now time.Time) {
-	for name, sighting := range s.byName {
-		if now.Sub(sighting.seen) >= sessionPRObservationAge {
+	for name := range s.byName {
+		if now.Sub(s.byName[name].seen) >= sessionPRObservationAge {
 			delete(s.byName, name)
 		}
 	}

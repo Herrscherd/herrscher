@@ -410,8 +410,7 @@ last read. A file is folded again from its start when it is now shorter than the
 to, when it is another file (another inode), or when the 64 bytes that precede that offset changed.
 It is not folded again when a file rewritten in place changes only the bytes before those 64 bytes,
 nor when a new file reuses the inode of a removed one, is at least as long as the offset, and keeps
-those 64 bytes. The daemon forgets the folds of the transcripts it removes or moves, but a file
-replaced from outside is not forgotten until it is shorter than the offset.
+those 64 bytes. The daemon forgets the folds of the transcripts it removes or moves.
 
 The estimated saving of a compaction is the tokens it removed, priced at the cache-read
 rate of the session's model in the LiteLLM price list, counted once per compaction. The

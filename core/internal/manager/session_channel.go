@@ -13,19 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const noProjectMark = "-"
-
 func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shared bool) contracts.Notice {
-	project, repoRef := noProjectMark, ""
+	args := []contracts.Arg{contracts.Text(noticeNameParam, name)}
 	if repo != "" {
-		project, repoRef = filepath.Base(repo), " ("+fmt.Sprintf("%#q", repo)+")"
+		args = append(args,
+			contracts.Text(noticeProjectParam, filepath.Base(repo)),
+			contracts.Text(noticeRepoParam, " ("+fmt.Sprintf("%#q", repo)+")"),
+		)
 	}
-	args := []contracts.Arg{
-		contracts.Text(noticeNameParam, name),
-		contracts.Text(noticeProjectParam, project),
-		contracts.Text(noticeRepoParam, repoRef),
-		contracts.Text(commandParam, fmt.Sprintf("%#q", cmd)),
-	}
+	args = append(args, contracts.Text(commandParam, fmt.Sprintf("%#q", cmd)))
 	code := contracts.CodeSessionBannerNotGit
 	switch {
 	case worktree != "":
@@ -38,6 +34,9 @@ func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shar
 		code = withModelBanner(code)
 		args = append(args, contracts.Text(modelParam, fmt.Sprintf("%#q", modelID)))
 	}
+	if repo == "" {
+		code = withoutRepoBanner(code)
+	}
 	return contracts.Notice{Code: code, Args: args}
 }
 
@@ -49,6 +48,25 @@ func withModelBanner(code contracts.Code) contracts.Code {
 		return contracts.CodeSessionBannerSharedModel
 	}
 	return contracts.CodeSessionBannerNotGitModel
+}
+
+func withoutRepoBanner(code contracts.Code) contracts.Code {
+	if code == contracts.CodeSessionBannerWorktree {
+		return contracts.CodeSessionBannerNoRepoWorktree
+	}
+	if code == contracts.CodeSessionBannerWorktreeModel {
+		return contracts.CodeSessionBannerNoRepoWorktreeModel
+	}
+	if code == contracts.CodeSessionBannerShared {
+		return contracts.CodeSessionBannerNoRepoShared
+	}
+	if code == contracts.CodeSessionBannerSharedModel {
+		return contracts.CodeSessionBannerNoRepoSharedModel
+	}
+	if code == contracts.CodeSessionBannerNotGitModel {
+		return contracts.CodeSessionBannerNoRepoNotGitModel
+	}
+	return contracts.CodeSessionBannerNoRepoNotGit
 }
 
 func (h *Handler) renderNotices(lang i18n.Language, notices []contracts.Notice) string {

@@ -83,12 +83,11 @@ func TestSessionBanner(t *testing.T) {
 
 func TestSessionBannerEmptyRepo(t *testing.T) {
 	got := renderedBanner(t, "", "demo", "", "session/demo", "claude", "", true)
-	const want = "Project: **-**"
-	if !strings.Contains(got, want) {
-		t.Errorf("empty repo must render the project mark %q, got:\n%s", want, got)
+	if strings.Contains(got, "Project") {
+		t.Errorf("session without repo must have no project line, got:\n%s", got)
 	}
-	if strings.Contains(got, "(`") {
-		t.Errorf("empty repo must not render a repo path, got:\n%s", got)
+	if strings.Contains(got, "**-**") || strings.Contains(got, "(`") {
+		t.Errorf("session without repo must have no project mark nor repo path, got:\n%s", got)
 	}
 }
 

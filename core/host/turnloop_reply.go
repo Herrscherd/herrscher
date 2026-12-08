@@ -32,7 +32,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	if d.sink.Project != nil && event.Project != "" {
 		d.sink.Project(event.Project)
 	}
-	d.recordUsage(event)
+	d.recordUsage(ctx, event)
 	if d.recordTurnTrace(event, shown, turnStart, live) {
 		d.settleTurn()
 	}

@@ -84,7 +84,7 @@ func seedSharingSession(backend contracts.Backend, budget time.Duration, log *st
 		sessions:    table,
 		publish:     func(string, contracts.Event) { log.note(eventwire.EventReply) },
 		record:      func(string, state.TranscriptEntry) error { log.note("transcript"); return nil },
-		recordUsage: func(state.Session, []usage.Record) {
+		recordUsage: func(context.Context, state.Session, []usage.Record) {
 			log.note("usage")
 		},
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
@@ -134,14 +134,14 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 		cliMessages: clitext.NewMessages(),
 		publish:     func(string, contracts.Event) { recorded = append(recorded, "publish") },
 		record:      func(string, state.TranscriptEntry) error { recorded = append(recorded, "transcript"); return nil },
-		recordUsage: func(state.Session, []usage.Record) { recorded = append(recorded, "usage") },
+		recordUsage: func(context.Context, state.Session, []usage.Record) { recorded = append(recorded, "usage") },
 	}
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
 	gate := attachOneShotTaps(driver, state.Session{Name: "seed-a"}, runtime)
 
 	driver.emitTap(contracts.Event{T: eventwire.EventReply})
 	logCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
-	driver.sink.Usage([]usage.Record{{In: 1}})
+	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("while the seed runs the taps recorded %v, want %v", recorded, want)
 	}
@@ -149,7 +149,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	gate.shut()
 	driver.emitTap(contracts.Event{T: eventwire.EventReply})
 	logCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
-	driver.sink.Usage([]usage.Record{{In: 1}})
+	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("after the seed returned the taps recorded %v, want nothing more than %v", recorded, want)
 	}

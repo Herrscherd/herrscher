@@ -36,12 +36,12 @@ func usageDir(partDir string) string {
 	return filepath.Join(partDir, "usage")
 }
 
-func (h *hub) recordUsage(sess state.Session, records []usage.Record) {
-	h.recordUsageWith(h.persists, sess, records)
+func (h *hub) recordUsage(ctx context.Context, sess state.Session, records []usage.Record) {
+	h.recordUsageWith(ctx, h.persists, sess, records)
 }
 
-func (h *hub) recordUsageWith(persists *persistWrites, sess state.Session, records []usage.Record) {
-	h.usageLedger().record(persists, h.sessionLanguageSource(sess.Name), sess, records)
+func (h *hub) recordUsageWith(ctx context.Context, persists *persistWrites, sess state.Session, records []usage.Record) {
+	h.usageLedger().record(ctx, persists, h.sessionLanguageSource(sess.Name), sess, records)
 }
 
 func (h *hub) usageLedger() usageLedger {
@@ -55,18 +55,18 @@ type usageLedger struct {
 	warnings io.Writer
 }
 
-func (l usageLedger) record(persists *persistWrites, lang languageSource, sess state.Session, records []usage.Record) {
+func (l usageLedger) record(ctx context.Context, persists *persistWrites, lang languageSource, sess state.Session, records []usage.Record) {
 	end := persists.begin()
 	defer end()
 	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now}
-	if err := ledger.Append(stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(context.Background(), connID) })); err != nil {
+	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(ctx, connID) })); err != nil {
 		warnLive(l.messages, l.warnings, lang, "warn.session_usage", map[string]any{nameParam: sess.Name, detailParam: err})
 	}
 }
 
-func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(state.Session, []usage.Record) {
-	return func(sess state.Session, records []usage.Record) {
-		l.record(runtime.persists, runtime.languageOf(sess), sess, records)
+func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(context.Context, state.Session, []usage.Record) {
+	return func(ctx context.Context, sess state.Session, records []usage.Record) {
+		l.record(ctx, runtime.persists, runtime.languageOf(sess), sess, records)
 	}
 }
 

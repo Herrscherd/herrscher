@@ -10,13 +10,13 @@ import (
 func TestDayCacheReadsOnlyTheAppendedLines(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
-	if err := ledger.Append([]Record{{Time: testNow(), Session: "a", In: 1}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "a", In: 1}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if got, err := ledger.Records(Range24h); err != nil || len(got) != 1 {
 		t.Fatalf("Records = %d, %v; want 1", len(got), err)
 	}
-	if err := ledger.Append([]Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	got, err := ledger.Records(Range24h)
@@ -107,7 +107,7 @@ func TestDayCacheFiltersByTheAskedPeriod(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
 	records := []Record{{Time: testNow().Add(-30 * time.Hour), Session: "old"}, {Time: testNow(), Session: "new"}}
-	if err := ledger.Append(records); err != nil {
+	if err := ledger.Append(t.Context(), records); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if got, err := ledger.Records(Range7d); err != nil || len(got) != 2 {
@@ -115,5 +115,25 @@ func TestDayCacheFiltersByTheAskedPeriod(t *testing.T) {
 	}
 	if got, err := ledger.Records(Range24h); err != nil || len(got) != 1 || got[0].Session != "new" {
 		t.Fatalf("24h = %+v, %v; want only new", got, err)
+	}
+}
+
+func TestDayCacheReadsTheRecordAppendedAfterAnUnterminatedLine(t *testing.T) {
+	dir := t.TempDir()
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	path := filepath.Join(dir, fileName(testNow()))
+	partial := `{"time":"2026-11-08T11:00:00Z","session":"a"`
+	if err := os.WriteFile(path, []byte(partial), fileMode); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if got, err := ledger.Records(Range24h); err != nil || len(got) != 0 {
+		t.Fatalf("first read = %d records, %v; want 0", len(got), err)
+	}
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "b", In: 2}}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	got, err := ledger.Records(Range24h)
+	if err != nil || len(got) != 1 || got[0].Session != "b" {
+		t.Fatalf("Records after append = %+v, %v; want only b", got, err)
 	}
 }

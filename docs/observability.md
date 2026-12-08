@@ -403,14 +403,15 @@ A day file that shrinks, or that keeps its size but gets a new modification time
 decoded again from the start; a rewrite that keeps both the size and the modification
 time is not detected: the records already decoded stay, and only the lines appended after the rewrite are read.
 
-
 The session list reads the context of a session's last turn from its transcript, scanning back from the end of the file. The scan stops after the last 4 MiB of the transcript, so when no turn that reports its context lies in that span, the list shows no context for the session while its last activity time still shows.
 
 The transcript index keeps each file's fold in memory and reads only the bytes appended since the
-last read. A file that was replaced, or that is now shorter than the offset it was read to, is folded
-again from its start. A file rewritten in place is folded again when the 64 bytes that precede that
-offset changed; a rewrite that keeps those 64 bytes and changes only what lies before them is not seen
-until the file is replaced or shrinks.
+last read. A file is folded again from its start when it is now shorter than the offset it was read
+to, when it is another file (another inode), or when the 64 bytes that precede that offset changed.
+It is not folded again when a file rewritten in place changes only the bytes before those 64 bytes,
+nor when a new file reuses the inode of a removed one, is at least as long as the offset, and keeps
+those 64 bytes. The daemon forgets the folds of the transcripts it removes or moves, but a file
+replaced from outside is not forgotten until it is shorter than the offset.
 
 The estimated saving of a compaction is the tokens it removed, priced at the cache-read
 rate of the session's model in the LiteLLM price list, counted once per compaction. The

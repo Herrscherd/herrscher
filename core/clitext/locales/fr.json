@@ -6479,6 +6479,16 @@
     "other": "le projet {{.Name}} n'est pas un dépôt git de l'espace de travail"
   },
   {
+    "id": "cli.worktree.branches.repo_not_repo",
+    "description": "Erreur : le dépôt n'est pas un dépôt git de l'espace de travail",
+    "other": "le dépôt {{.Name}} n'est pas un dépôt git de l'espace de travail"
+  },
+  {
+    "id": "cli.help.param.worktree.branches.repo",
+    "description": "Aide du paramètre --repo de la commande worktree branches",
+    "other": "nom du dépôt de l'espace de travail, par défaut le dépôt du projet"
+  },
+  {
     "id": "cli.help.cmd.session.pr.show",
     "description": "Aide de la commande session pr show",
     "other": "affiche la PR enregistrée par le daemon pour la session, sans interroger la forge"

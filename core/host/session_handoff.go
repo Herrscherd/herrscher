@@ -302,7 +302,7 @@ func inheritedAccountError(messages *hostMessages, input contracts.Input, source
 
 func retryCommand(source string, input contracts.Input) string {
 	parts := []string{"herrscher", paramSession, verbHandoff, retryFlag(paramName, source)}
-	for _, key := range []string{paramTo, "project", "model", "vendor", paramUnder, paramChannel} {
+	for _, key := range []string{paramTo, paramProject, "model", "vendor", paramUnder, paramChannel} {
 		if value := input.Get(key); value != "" {
 			parts = append(parts, retryFlag(key, value))
 		}

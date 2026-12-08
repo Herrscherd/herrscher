@@ -276,6 +276,13 @@ func (h *hub) CreateCoordinated(ctx context.Context, spec contracts.CreateSessio
 }
 
 func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+	args := createArgs(spec, vendor, model)
+	return h.reconciling(ctx, func() (contracts.Result, error) {
+		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
+	})
+}
+
+func createArgs(spec contracts.CreateSession, vendor, model string) map[string]string {
 	args := map[string]string{paramName: spec.Name}
 	setStr := func(key, value string) {
 		if value != "" {
@@ -284,6 +291,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	}
 	setStr("channel_id", spec.ChannelID)
 	setStr("project", spec.Project)
+	setStr("repo", spec.Repo)
 	setStr("clone", spec.Clone)
 	setStr("cmd", spec.Cmd)
 	setStr("backend", spec.Backend)
@@ -311,9 +319,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	if spec.ConsolidateEvery != 0 {
 		args["consolidate_every"] = strconv.Itoa(spec.ConsolidateEvery)
 	}
-	return h.reconciling(ctx, func() (contracts.Result, error) {
-		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
-	})
+	return args
 }
 
 func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Result, error) {
@@ -346,6 +352,7 @@ func sessionInfos(st *state.State, partDir string, policy compactionPolicy, term
 			Model:              sessionModel(live),
 			Effort:             sessionEffort(live),
 			Project:            live.Project,
+			Repo:               live.RepoName(),
 			Archived:           live.Archived,
 			Resumable:          live.ResumeToken != "",
 			LastTs:             sum.LastTs,

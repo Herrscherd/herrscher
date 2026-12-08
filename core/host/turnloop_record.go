@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -70,7 +71,7 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 	}
 	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
 	if err != nil {
-		Logger(false).Warn("usage tool outputs not recorded", "err", err)
+		slog.Warn("usage tool outputs not recorded", "err", err)
 	}
 	if len(records) == 0 {
 		return

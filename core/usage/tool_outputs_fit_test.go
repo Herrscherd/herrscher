@@ -2,6 +2,8 @@ package usage
 
 import (
 	"encoding/json"
+	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -150,5 +152,44 @@ func TestFitToolOutputsKeepsTheLastByteAndRefusesTheFirstOverTheLine(t *testing.
 		if err != nil || len(got) != 0 {
 			t.Fatalf("model length %d: FitToolOutputs = %+v, %v; want the output that reaches the bound refused", length+1, got, err)
 		}
+	}
+}
+
+func TestFitToolOutputsReturnsTheEncodingErrorOfARecordThatCannotBeEncoded(t *testing.T) {
+	var unsupported *json.UnsupportedValueError
+	got, err := FitToolOutputs(Record{Time: testNow(), Session: "s", Cost: math.NaN()}, []contextwindow.ToolOutput{{Tool: "bash", Calls: 1, Tokens: 3}})
+	if !errors.As(err, &unsupported) || got != nil {
+		t.Fatalf("FitToolOutputs = %+v, %v; want nil and the unsupported value error of the record", got, err)
+	}
+}
+
+func lineWithOutputs(record Record, outputs []contextwindow.ToolOutput) int {
+	record.ToolOutputs = outputs
+	line, err := json.Marshal(record)
+	if err != nil {
+		panic(err)
+	}
+	return len(line)
+}
+
+func TestFitToolOutputsPaysTheFrameOnceForAllTheKeptTools(t *testing.T) {
+	record := Record{Time: testNow(), Session: "s", Model: "opus"}
+	tail := []contextwindow.ToolOutput{{Tool: "b", Calls: 1, Tokens: 2}, {Tool: "c", Calls: 1, Tokens: 1}}
+	first := func(size int) []contextwindow.ToolOutput {
+		return append([]contextwindow.ToolOutput{{Tool: strings.Repeat("x", size), Calls: 1, Tokens: 3}}, tail...)
+	}
+	size := maxLedgerLine - 1 - lineWithOutputs(record, first(0))
+	all := first(size)
+	if lineWithOutputs(record, all) != maxLedgerLine-1 {
+		t.Fatalf("the probe does not fill the line to its last byte")
+	}
+	got, err := FitToolOutputs(record, all)
+	if err != nil || !slices.Equal(got, all) {
+		t.Fatalf("FitToolOutputs = %d outputs, %v; want the three of them, one frame for the whole list", len(got), err)
+	}
+	extra := append(slices.Clone(all), contextwindow.ToolOutput{Tool: "d", Calls: 1, Tokens: 0})
+	got, err = FitToolOutputs(record, extra)
+	if err != nil || !slices.Equal(got, all) {
+		t.Fatalf("FitToolOutputs = %d outputs, %v; want the three that fill the line and no fourth", len(got), err)
 	}
 }

@@ -1,11 +1,18 @@
 package host
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -83,5 +90,44 @@ func TestTurnWithLargeToolOutputsIsWrittenAndReadBackWithItsSpend(t *testing.T) 
 	heaviest := contextwindow.ToolOutput{Tool: "mcp_tool_1999", Calls: 1, Tokens: 2000}
 	if len(opus.ToolOutputs) == 0 || opus.ToolOutputs[len(opus.ToolOutputs)-1] != heaviest {
 		t.Errorf("opus tool outputs end with %+v, want the heaviest tool kept last in the order they ran", opus.ToolOutputs)
+	}
+}
+
+func TestWithToolOutputsReturnsTheEncodingErrorAndKeepsTheRecordWithoutOutputs(t *testing.T) {
+	var unsupported *json.UnsupportedValueError
+	records := []usage.Record{{Model: "opus", Cost: math.NaN()}}
+	calls := []timeline.Call{{Tool: "bash", OutputTokens: 3, OutputMeasured: true}}
+	got, err := withToolOutputs(records, calls)
+	if !errors.As(err, &unsupported) {
+		t.Fatalf("withToolOutputs error = %v, want the unsupported value error of the record", err)
+	}
+	if len(got) != 1 || got[0].ToolOutputs != nil || got[0].Model != "opus" {
+		t.Fatalf("withToolOutputs records = %+v, want the record returned as it was, without tool outputs", got)
+	}
+}
+
+func TestRecordUsageWarnsAndSendsTheSpendWhenTheToolOutputsCannotBeEncoded(t *testing.T) {
+	logs := captureDefaultLog(t)
+	var sent []usage.Record
+	driver := &sessionDriver{name: "s", sink: sessionSink{Usage: func(_ context.Context, records []usage.Record) {
+		sent = append(sent, records...)
+	}}}
+	at := time.Date(2026, time.December, 8, 10, 0, 0, 0, time.UTC)
+	size := 41
+	started := contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "a", Tool: "bash", State: contracts.ToolCallStarted, At: at}}
+	finished := contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "a", State: contracts.ToolCallSucceeded, At: at.Add(time.Second), OutputBytes: &size}}
+	for _, event := range []contracts.Event{started, finished} {
+		if _, _, err := driver.calls.Apply(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	driver.recordUsage(t.Context(), contracts.Event{TokensIn: 5, Cost: math.NaN()})
+
+	if count := strings.Count(logs.String(), "usage tool outputs not recorded"); count != 1 {
+		t.Fatalf("warnings = %d, want the tool outputs not recorded warning once:\n%s", count, logs.String())
+	}
+	if len(sent) != 1 || sent[0].In != 5 || sent[0].ToolOutputs != nil {
+		t.Fatalf("sent records = %+v, want the spend of the turn sent without tool outputs", sent)
 	}
 }

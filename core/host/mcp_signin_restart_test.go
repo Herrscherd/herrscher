@@ -15,6 +15,7 @@ const abandonedWaitText = "The last message got no reply, send it again if neede
 
 type namedGateway struct {
 	plainGateway
+
 	kind string
 }
 

@@ -152,8 +152,8 @@ func TestARefusalCarriesNoSecret(t *testing.T) {
 	}
 }
 
-func hostedConnection(name string, host string, repos []string, agents map[string]Access) Instance {
-	instance := keyedConnection(name, repos, agents)
+func hostedConnection(host string, repos []string, agents map[string]Access) Instance {
+	instance := keyedConnection("forge", repos, agents)
 	if host != "" {
 		instance.Settings = map[string]string{settingHost: host}
 	}
@@ -174,7 +174,7 @@ func TestARepositoryOnAnotherHostIsRefusedWithoutAnyToken(t *testing.T) {
 	for _, raw := range refused {
 		t.Run(raw, func(t *testing.T) {
 			service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-				hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessWrite}))
+				hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessWrite}))
 			repo, err := contracts.ParseRepoRef(raw)
 			if err != nil {
 				return
@@ -199,7 +199,7 @@ func TestANonAsciiHomographOfTheHostNeverReachesTheConnection(t *testing.T) {
 func TestTheSameHostWrittenInAnotherCaseIsTheSameConnection(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-		hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
 	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "GitHub.com/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
 		t.Fatalf("ForgeCredentials: %v", err)
@@ -212,7 +212,7 @@ func TestTheSameHostWrittenInAnotherCaseIsTheSameConnection(t *testing.T) {
 func TestAConnectionOnAnEnterpriseHostServesOnlyThatHost(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-		hostedConnection("forge", "forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+		hostedConnection("forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
 	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("github.com repository on an Enterprise connection: err = %v, want ErrRepositoryRefused", err)
 	}
@@ -244,7 +244,7 @@ func TestAHostWithUserinfoIsRefusedAtParsing(t *testing.T) {
 func TestAnExplicitDefaultPortIsTheSameGitHubHost(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-		hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
 	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com:443/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
 		t.Fatalf("ForgeCredentials on github.com:443: %v", err)
@@ -257,7 +257,7 @@ func TestAnExplicitDefaultPortIsTheSameGitHubHost(t *testing.T) {
 func TestAnExplicitPortNotRegisteredOnTheConnectionIsRefused(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-		hostedConnection("forge", "forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+		hostedConnection("forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
 	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.com:9443/herrscherd/herrscher"), contracts.EffectRead)
 	if !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused for a port the connection does not register", err)
@@ -270,7 +270,7 @@ func TestAnExplicitPortNotRegisteredOnTheConnectionIsRefused(t *testing.T) {
 func TestTheIssueTriggerIdentityGetsNoRightOfItsOwn(t *testing.T) {
 	trigger := Caller{Session: "issue-trigger", Incarnation: "issue-trigger", Agent: "karamon"}
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-		hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"reviewer": AccessWrite}))
+		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"reviewer": AccessWrite}))
 	creds, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead)
 	if !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused: the target agent has no right on the repository", err)
@@ -283,7 +283,7 @@ func TestTheIssueTriggerIdentityGetsNoRightOfItsOwn(t *testing.T) {
 func TestTheIssueTriggerIdentityActsWithTheRightOfTheTargetAgentOnly(t *testing.T) {
 	trigger := Caller{Session: "issue-trigger", Incarnation: "issue-trigger", Agent: "karamon"}
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
-		hostedConnection("forge", "", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
+		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
 	if _, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead); err != nil {
 		t.Fatalf("read by the target agent: %v", err)
 	}

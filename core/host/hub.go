@@ -109,10 +109,6 @@ type forgetter interface{ forget(string) }
 
 type hubOption func(*hub)
 
-func withLog(log *slog.Logger) hubOption {
-	return func(h *hub) { h.log = log }
-}
-
 func withWarnBudget(budget time.Duration) hubOption {
 	return func(h *hub) { h.warnBudget = budget }
 }

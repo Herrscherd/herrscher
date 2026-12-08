@@ -35,8 +35,10 @@ const (
 	// KindPlain needs no sign in.
 	KindPlain = "plain"
 	// KindOAuth signs in through a browser sign in the host runs, and the plugin reads only its access token.
-	KindOAuth    = "oauth"
+	KindOAuth = "oauth"
+	// KindRenewing signs in through a browser sign in whose tokens the host renews at a token endpoint.
 	KindRenewing = "renewing"
+	// RenewingHost is the setting that carries the forge host of a renewing instance.
 	RenewingHost = "host"
 	// Link is the link a linked sign in hands the operator, before the instance name.
 	Link = "https://sign.example/"
@@ -79,6 +81,7 @@ type grantedTokens struct {
 	expiry  time.Time
 }
 
+// GrantTokens makes the next sign in grant the given access and refresh tokens expiring at expiry.
 func (f *Fake) GrantTokens(access, refresh string, expiry time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

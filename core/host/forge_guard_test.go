@@ -46,29 +46,41 @@ func TestNoFileImportsTheForgecredsPackage(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(repositoryRoot, "core", "forgecreds")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("core/forgecreds still exists (stat err %v): the GitHub credentials live in connections", err)
 	}
-	fset := token.NewFileSet()
 	err := filepath.WalkDir(repositoryRoot, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() && path != repositoryRoot && strings.HasPrefix(entry.Name(), ".") {
-			return filepath.SkipDir
-		}
-		if entry.IsDir() || !strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
-		if err != nil {
-			return err
-		}
-		for _, spec := range file.Imports {
-			if strings.Trim(spec.Path.Value, `"`) == forgecredsImport {
-				t.Errorf("%s imports %s: connections are the only source of forge credentials", path, forgecredsImport)
-			}
-		}
-		return nil
+		return checkRepositoryEntry(t, path, entry, err)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func checkRepositoryEntry(t *testing.T, path string, entry fs.DirEntry, err error) error {
+	t.Helper()
+	if err != nil {
+		return err
+	}
+	if entry.IsDir() {
+		if path != repositoryRoot && strings.HasPrefix(entry.Name(), ".") {
+			return filepath.SkipDir
+		}
+		return nil
+	}
+	if !strings.HasSuffix(path, ".go") {
+		return nil
+	}
+	return checkForgecredsImports(t, path)
+}
+
+func checkForgecredsImports(t *testing.T, path string) error {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+	if err != nil {
+		return err
+	}
+	for _, spec := range file.Imports {
+		if strings.Trim(spec.Path.Value, `"`) == forgecredsImport {
+			t.Errorf("%s imports %s: connections are the only source of forge credentials", path, forgecredsImport)
+		}
+	}
+	return nil
 }

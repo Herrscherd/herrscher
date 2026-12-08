@@ -163,7 +163,7 @@ func TestRenewingForgeTokenRefreshesAndFailsClosedOnRefusal(t *testing.T) {
 	}
 
 	provider.refuseRefresh = true
-	if err := store.Save(t.Context(), service.tokenSlot(testInstance), stale); err != nil {
+	if err = store.Save(t.Context(), service.tokenSlot(testInstance), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	_, err = connection.Credentials.Token(t.Context(), connection.Host)

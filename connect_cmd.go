@@ -93,32 +93,41 @@ func parseConnectArgs(messages *clitext.Messages, lang i18n.Language, args []str
 		return opts, err
 	}
 	for index := 0; index < len(args); index++ {
-		name, value, inline := strings.Cut(args[index], "=")
-		if name != connectArgHost && name != connectArgFolders {
-			return opts, connectUsage(messages, lang)
+		last, err := applyConnectArg(messages, lang, &opts, args, index)
+		if err != nil {
+			return opts, err
 		}
-		if !inline {
-			if index+1 >= len(args) {
-				return opts, renderError(messages, lang, errConnectUsage, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: connectVerb, clitext.ParamName: strings.TrimPrefix(name, "--")})
-			}
-			value = args[index+1]
-			index++
-		}
-		if name == connectArgFolders {
-			folders, err := connectors.ParseFolders(value)
-			if err != nil {
-				return opts, err
-			}
-			opts.folders = folders
-			continue
-		}
-		parsed, parseErr := contracts.ParseForgeHost(value)
-		if parseErr != nil {
-			return opts, renderError(messages, lang, parseErr, clitext.ConnectHostInvalid, clitext.Params{clitext.ParamErr: termpaint.Escape(parseErr.Error()).String()})
-		}
-		opts.host = parsed
+		index = last
 	}
 	return opts, nil
+}
+
+func applyConnectArg(messages *clitext.Messages, lang i18n.Language, opts *connectOptions, args []string, index int) (int, error) {
+	name, value, inline := strings.Cut(args[index], "=")
+	if name != connectArgHost && name != connectArgFolders {
+		return index, connectUsage(messages, lang)
+	}
+	if !inline {
+		if index+1 >= len(args) {
+			return index, renderError(messages, lang, errConnectUsage, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: connectVerb, clitext.ParamName: strings.TrimPrefix(name, "--")})
+		}
+		value = args[index+1]
+		index++
+	}
+	if name == connectArgFolders {
+		folders, err := connectors.ParseFolders(value)
+		if err != nil {
+			return index, err
+		}
+		opts.folders = folders
+		return index, nil
+	}
+	parsed, parseErr := contracts.ParseForgeHost(value)
+	if parseErr != nil {
+		return index, renderError(messages, lang, parseErr, clitext.ConnectHostInvalid, clitext.Params{clitext.ParamErr: termpaint.Escape(parseErr.Error()).String()})
+	}
+	opts.host = parsed
+	return index, nil
 }
 
 func connectGitHub(ctx context.Context, messages *clitext.Messages, lang i18n.Language, github host.GitHubConnections, opts connectOptions, output io.Writer) error {

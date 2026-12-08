@@ -34,6 +34,7 @@ var ErrClientIDMissing = errors.New("the client ID of this instance is missing: 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")
 
+// ErrGrantTokens is returned when a sign in grants tokens that do not fit the kind of the instance.
 var ErrGrantTokens = errors.New("the sign in granted tokens that do not match the kind of this instance")
 
 type oauthTokens struct {

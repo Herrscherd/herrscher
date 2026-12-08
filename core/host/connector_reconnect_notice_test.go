@@ -31,7 +31,9 @@ func TestARefusedRenewalTellsTheOperatorToReconnectThatInstance(t *testing.T) {
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), operatorRecording(&told), connectorstest.New(t, "drive").Connector())
 	caller := connectors.Caller{Session: "s1", Incarnation: "inc_s1"}
 
-	verbs.runFailure(t.Context(), caller, "gdrive", oauthflow.ErrReconnect)
+	if err := verbs.runFailure(t.Context(), caller, "gdrive", oauthflow.ErrReconnect); err == nil {
+		t.Fatal("a refused renewal returned no error to the caller")
+	}
 
 	if len(told) != 1 {
 		t.Fatalf("the operator was told %d time(s) for a refused renewal, want 1", len(told))
@@ -48,7 +50,9 @@ func TestAFailureThatIsNotARefusedRenewalTellsTheOperatorNothing(t *testing.T) {
 	var told []toldOperator
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), operatorRecording(&told), connectorstest.New(t, "drive").Connector())
 
-	verbs.runFailure(t.Context(), connectors.Caller{Session: "s1"}, "gdrive", errors.New("network down"))
+	if err := verbs.runFailure(t.Context(), connectors.Caller{Session: "s1"}, "gdrive", errors.New("network down")); err == nil {
+		t.Fatal("an ordinary failure returned no error to the caller")
+	}
 
 	if len(told) != 0 {
 		t.Fatalf("the operator was told %v for an ordinary failure, want nothing", told)

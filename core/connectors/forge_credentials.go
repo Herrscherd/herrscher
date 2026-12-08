@@ -11,6 +11,7 @@ import (
 
 const settingHost = "host"
 
+// ForgeConnection is one admitted forge connection: its instance name, host and credentials.
 type ForgeConnection struct {
 	Name        string
 	Host        contracts.ForgeHost
@@ -23,6 +24,7 @@ type boundForgeCredentials struct {
 	secrets contracts.ConnectorSecrets
 }
 
+// ForgeCredentials returns the credentials of the connection that covers repo for caller and effect.
 func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
 	instance, err := s.AdmitRepository(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect)
 	if err != nil {
@@ -39,7 +41,8 @@ func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contr
 	return bound, nil
 }
 
-func (s Service) ForgeConnections(ctx context.Context) ([]ForgeConnection, error) {
+// ForgeConnections lists every forge connection whose instance binds to a host, skipping the others.
+func (s Service) ForgeConnections(_ context.Context) ([]ForgeConnection, error) {
 	instances, err := s.catalog.Load()
 	if err != nil {
 		return nil, err

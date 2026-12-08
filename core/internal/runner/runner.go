@@ -37,7 +37,7 @@ type Local struct{}
 func (Local) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd {
 	var cmd *exec.Cmd
 	if argv[0] == "git" {
-		cmd = gitenv.Command(ctx, argv[1:]...)
+		cmd = gitenv.CommandIn(ctx, dir, argv[1:]...)
 	} else {
 		cmd = exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Env = os.Environ()

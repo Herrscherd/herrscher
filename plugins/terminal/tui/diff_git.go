@@ -80,11 +80,10 @@ func execRunner(ctx context.Context, dir string, env []string, tool cliTool, arg
 	if len(args) == 0 {
 		return "", errNoArguments
 	}
-	cmd, err := commandFor(ctx, tool, args)
+	cmd, err := commandFor(ctx, dir, tool, args)
 	if err != nil {
 		return "", err
 	}
-	cmd.Dir = dir
 	cmd.Env = append(cmd.Env, env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -94,10 +93,10 @@ func execRunner(ctx context.Context, dir string, env []string, tool cliTool, arg
 	return stdout.String(), nil
 }
 
-func commandFor(ctx context.Context, tool cliTool, args []string) (*exec.Cmd, error) {
+func commandFor(ctx context.Context, dir string, tool cliTool, args []string) (*exec.Cmd, error) {
 	switch tool {
 	case toolGit:
-		return gitenv.Command(ctx, args...), nil
+		return gitenv.CommandIn(ctx, dir, args...), nil
 	default:
 		return nil, errUnknownTool
 	}

@@ -15,8 +15,8 @@ func TestLocalRunsInPlace(t *testing.T) {
 	if cmd.Dir != "/srv/work/proj" {
 		t.Fatalf("Dir = %q", cmd.Dir)
 	}
-	if cmd.Args[0] != "git" || cmd.Args[len(cmd.Args)-1] != "status" {
-		t.Fatalf("argv = %q", strings.Join(cmd.Args, " "))
+	if got := strings.Join(cmd.Args, " "); got != "git -c core.fsmonitor=false status" {
+		t.Fatalf("argv = %q", got)
 	}
 	if got := (Local{}).Describe(); got != "local" {
 		t.Fatalf("Describe = %q", got)

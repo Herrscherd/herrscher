@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -74,11 +75,12 @@ func (s *State) SetDefaultConnection(connID, connectionType string, computed fun
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
+	previous := slices.Clone(s.ConnectionMarks)
 	idx := s.ensureMarkLocked(connID, connectionType)
 	s.clearDefaultLocked(s.ConnectionMarks[idx].Owner, connectionType)
 	s.ConnectionMarks[idx].Default = true
 	s.pruneMarksLocked(live)
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
 // AddDeclaredConnection stores a connection the daemon itself lists, owned by a registered person, and makes it the default of its owner and type when asked.
@@ -95,13 +97,14 @@ func (s *State) AddDeclaredConnection(connID, connectionType, owner string, make
 	if s.personIndexLocked(owner) < 0 {
 		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
 	}
+	previous := slices.Clone(s.ConnectionMarks)
 	mark := ConnectionMark{ID: connID, Type: connectionType, Owner: owner, Declared: true}
 	if makeDefault {
 		s.clearDefaultLocked(owner, connectionType)
 		mark.Default = true
 	}
 	s.ConnectionMarks = append(s.ConnectionMarks, mark)
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
 // CheckNewConnection reports whether an owner the daemon holds may take a connection identifier that no declared connection holds.
@@ -118,6 +121,7 @@ func (s *State) AttachConnection(connID, connectionType, owner string, makeDefau
 	if err := s.checkNewLocked(connID, owner); err != nil {
 		return err
 	}
+	previous := slices.Clone(s.ConnectionMarks)
 	idx := s.ensureMarkLocked(connID, connectionType)
 	if makeDefault {
 		s.clearDefaultLocked(owner, connectionType)
@@ -125,7 +129,7 @@ func (s *State) AttachConnection(connID, connectionType, owner string, makeDefau
 	s.ConnectionMarks[idx].Owner = owner
 	s.ConnectionMarks[idx].Default = makeDefault
 	s.ConnectionMarks[idx].LastUsed = nil
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
 // HasDeclaredConnection reports whether connID is a connection the daemon holds as declared.
@@ -147,8 +151,9 @@ func (s *State) RemoveDeclaredConnection(connID string) error {
 	if user, inUse := s.connectionUserLocked(connID); inUse {
 		return &ConnectionInUseError{Connection: connID, Session: user}
 	}
+	previous := slices.Clone(s.ConnectionMarks)
 	s.ConnectionMarks = append(s.ConnectionMarks[:idx], s.ConnectionMarks[idx+1:]...)
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
 // TouchConnection records a resolution of a live connection, writing at most once per minute.
@@ -158,12 +163,13 @@ func (s *State) TouchConnection(connID, connectionType string, live map[string]b
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	idx := s.ensureMarkLocked(connID, connectionType)
-	if !touched(s.ConnectionMarks[idx].LastUsed, now) {
+	if idx := s.markIndexLocked(connID); idx >= 0 && !touched(s.ConnectionMarks[idx].LastUsed, now) {
 		return nil
 	}
+	previous := slices.Clone(s.ConnectionMarks)
+	idx := s.ensureMarkLocked(connID, connectionType)
 	s.ConnectionMarks[idx].LastUsed = &now
-	return s.saveLocked()
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
 // SetSessionConnection binds a session to a connection.
@@ -174,8 +180,7 @@ func (s *State) SetSessionConnection(sessionName, connID string) error {
 	if !found {
 		return fmt.Errorf("%w: %q", errNoSession, sessionName)
 	}
-	s.Sessions[sessionIdx].Connection = connID
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Sessions[sessionIdx].Connection, connID)
 }
 
 func (s *State) liveLocked(computed func() (map[string]bool, error)) (map[string]bool, error) {

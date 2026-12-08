@@ -51,7 +51,7 @@ func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 	event, guard := startTurn(t, d)
 	d.runTurn(context.Background(), event, guard)
 
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10)
+	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 2 || entries[0].Role != "user" || entries[1].Kind != turnInterruptedKind || entries[1].TurnID != event.TurnID {
 		t.Fatalf("transcript = %+v, want the question then the interruption of its turn", entries)
 	}
@@ -70,7 +70,7 @@ func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 	event, guard := startTurn(t, d)
 	d.runTurn(context.Background(), event, guard)
 
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10)
+	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Role != "user" {
 		t.Fatalf("transcript = %+v, want the question alone when the notice is refused", entries)
 	}
@@ -87,7 +87,7 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 	event, guard := startTurn(t, d)
 	d.runTurn(context.Background(), event, guard)
 
-	entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10)
+	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the question then the interruption", entries)
 	}
@@ -108,7 +108,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 	}
 	d.runTurn(ctx, event, guard)
 
-	if entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 {
+	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 {
 		t.Fatalf("transcript = %+v, want the question alone while the host stops", entries)
 	}
 	sess, _ := st.FindSession("main")
@@ -116,7 +116,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 		t.Fatalf("mark = %q, want %q kept for the next start", sess.InterruptedTurn, event.TurnID)
 	}
 	h.announceInterruptedTurn(sess)
-	if entries := state.ReadTranscript(state.TranscriptPath(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
+	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the notice written at the next start", entries)
 	}
 }

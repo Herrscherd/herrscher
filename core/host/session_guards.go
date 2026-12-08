@@ -164,7 +164,7 @@ const (
 func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, log *slog.Logger) {
 	pending, err := store.TakeRestartResumes()
 	if err != nil {
-		log.Warn("self restart: the sessions to resume were not read", "err", err)
+		log.Warn("self restart: the sessions to resume were not read, they remain pending until the next start", "err", err)
 	}
 	deadline := time.Now().Add(resumeWait)
 	for len(pending) > 0 {

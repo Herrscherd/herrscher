@@ -14,7 +14,7 @@ func (s *State) SessionApprovalRules(session string) ([]string, bool) {
 	return nil, false
 }
 
-// AddSessionApprovalRule appends a rendered rule to session, ignoring one already there, and persists. It returns false when no session matches.
+// AddSessionApprovalRule appends a rendered rule to session and persists it, leaving the state untouched when the rule is already there. It returns false when no session matches.
 func (s *State) AddSessionApprovalRule(session, rendered string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -22,10 +22,12 @@ func (s *State) AddSessionApprovalRule(session, rendered string) (bool, error) {
 		if s.Sessions[idx].Name != session {
 			continue
 		}
-		if !slices.Contains(s.Sessions[idx].ApprovalRules, rendered) {
-			s.Sessions[idx].ApprovalRules = append(s.Sessions[idx].ApprovalRules, rendered)
+		if slices.Contains(s.Sessions[idx].ApprovalRules, rendered) {
+			return true, nil
 		}
-		return true, s.saveLocked()
+		previous := slices.Clone(s.Sessions[idx].ApprovalRules)
+		s.Sessions[idx].ApprovalRules = append(s.Sessions[idx].ApprovalRules, rendered)
+		return true, s.saveOrRevertLocked(func() { s.Sessions[idx].ApprovalRules = previous })
 	}
 	return false, nil
 }
@@ -42,8 +44,8 @@ func (s *State) RemoveSessionApprovalRule(session, rendered string) (bool, error
 		if found < 0 {
 			return false, nil
 		}
-		s.Sessions[idx].ApprovalRules = slices.Delete(s.Sessions[idx].ApprovalRules, found, found+1)
-		return true, s.saveLocked()
+		kept := slices.Delete(slices.Clone(s.Sessions[idx].ApprovalRules), found, found+1)
+		return true, setAndSaveLocked(s, &s.Sessions[idx].ApprovalRules, kept)
 	}
 	return false, nil
 }

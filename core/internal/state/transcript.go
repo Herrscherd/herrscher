@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -70,7 +71,7 @@ const (
 // daemon's single writer never races a read; a missing parent is created. When
 // the file crosses transcriptMaxBytes it is compacted to its newest entries, so
 // scrollback stays cheap and the transcript is bounded.
-func AppendTranscript(path string, entry TranscriptEntry) error {
+func AppendTranscript(log *slog.Logger, path string, entry TranscriptEntry) error {
 	if path == "" {
 		return nil
 	}
@@ -83,11 +84,11 @@ func AppendTranscript(path string, entry TranscriptEntry) error {
 	}
 	payload, err := json.Marshal(entry)
 	if err != nil {
-		CloseLogged(file)
+		CloseLogged(log, file)
 		return err
 	}
 	if _, err := file.Write(append(payload, '\n')); err != nil {
-		CloseLogged(file)
+		CloseLogged(log, file)
 		return err
 	}
 	info, statErr := file.Stat()
@@ -95,13 +96,13 @@ func AppendTranscript(path string, entry TranscriptEntry) error {
 		return err
 	}
 	if statErr == nil && info.Size() > transcriptMaxBytes {
-		compactTranscript(path)
+		compactTranscript(log, path)
 	}
 	return nil
 }
 
-func compactTranscript(path string) {
-	all := ReadTranscript(path, 0)
+func compactTranscript(log *slog.Logger, path string) {
+	all := ReadTranscript(log, path, 0)
 	if len(all) == 0 {
 		return
 	}
@@ -127,14 +128,14 @@ func compactTranscript(path string) {
 		}
 		out.Write(append(payload, '\n'))
 	}
-	logFailure("compact transcript", atomicfile.Write(path, out.Bytes(), privateFileMode))
+	logFailure(log, "compact transcript", atomicfile.Write(path, out.Bytes(), privateFileMode))
 }
 
 // ReadTranscript returns entries in file order; when limit > 0, only the last
 // limit. A missing file yields nil (best-effort observability, never an error).
 // A bufio.Reader (not a Scanner) reads lines, so an oversized entry is parsed in
 // full rather than silently dropped at a fixed token cap.
-func ReadTranscript(path string, limit int) []TranscriptEntry {
+func ReadTranscript(log *slog.Logger, path string, limit int) []TranscriptEntry {
 	if path == "" {
 		return nil
 	}
@@ -142,7 +143,7 @@ func ReadTranscript(path string, limit int) []TranscriptEntry {
 	if err != nil {
 		return nil
 	}
-	defer CloseLogged(file)
+	defer CloseLogged(log, file)
 	var out []TranscriptEntry
 	reader := bufio.NewReader(file)
 	for {

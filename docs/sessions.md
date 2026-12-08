@@ -138,7 +138,10 @@ repository is skipped.
 worktree's HEAD is reachable from its base branch, and `null` when no base branch
 can be resolved. A session whose worktree directory no longer exists is listed
 with `"missing": true` and empty `branch` and `head`. A linked worktree that git
-can no longer read is listed with `"broken": true` and no git fields. An orphan is
+can no longer read is listed with `"broken": true` and no git fields. So is a
+worktree whose directory the system refuses to inspect, such as one behind a
+directory without search permission: its cause goes to the log, and the
+other worktrees are listed as usual. An orphan is
 a directory under `.herrscher-sessions/<instance>/` that git recognises as its own
 worktree root; any other stray directory is skipped. Orphans are only found in
 repositories that a session of this instance points to, and the disk size of a

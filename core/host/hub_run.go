@@ -196,7 +196,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options = options.withDefaultGateways(gws)
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
 	cfg, contextDelta, stablePrefix := settings.cfg, settings.contextDelta, settings.stablePrefix
-	store, err := loadHubState(options)
+	store, err := loadHubState(options, log)
 	if err != nil {
 		return wrapHost(messages, err, "serve.load_state", nil)
 	}

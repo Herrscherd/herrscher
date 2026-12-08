@@ -11,10 +11,10 @@ import (
 func TestTranscriptEntryPersistsUsage(t *testing.T) {
 	dir := t.TempDir()
 	p := TranscriptPath(dir, "s1")
-	if err := AppendTranscript(p, TranscriptEntry{Ts: "2026-07-26T00:00:00Z", Role: "assistant", Text: "ok", Cost: 0.004, TokensIn: 30, TokensOut: 55, CacheRead: 12, CacheCreate: 3, DurMs: 4200}); err != nil {
+	if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "2026-07-26T00:00:00Z", Role: "assistant", Text: "ok", Cost: 0.004, TokensIn: 30, TokensOut: 55, CacheRead: 12, CacheCreate: 3, DurMs: 4200}); err != nil {
 		t.Fatal(err)
 	}
-	got := ReadTranscript(p, -1)
+	got := ReadTranscript(quietLog(), p, -1)
 	if len(got) != 1 || got[0].TokensOut != 55 || got[0].CacheRead != 12 || got[0].DurMs != 4200 {
 		t.Fatalf("usage not persisted: %+v", got)
 	}
@@ -24,18 +24,18 @@ func TestTranscriptAppendReadCap(t *testing.T) {
 	dir := t.TempDir()
 	p := TranscriptPath(dir, "sess")
 	for i, role := range []string{"user", "assistant", "user", "assistant"} {
-		if err := AppendTranscript(p, TranscriptEntry{Ts: "t", Role: role, Text: string(rune('a' + i))}); err != nil {
+		if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: "t", Role: role, Text: string(rune('a' + i))}); err != nil {
 			t.Fatalf("append: %v", err)
 		}
 	}
-	all := ReadTranscript(p, 0)
+	all := ReadTranscript(quietLog(), p, 0)
 	if len(all) != 4 {
 		t.Fatalf("want 4 entries, got %d", len(all))
 	}
 	if all[0].Role != "user" || all[3].Role != "assistant" {
 		t.Fatalf("order wrong: %+v", all)
 	}
-	last2 := ReadTranscript(p, 2)
+	last2 := ReadTranscript(quietLog(), p, 2)
 	if len(last2) != 2 || last2[0].Text != "c" || last2[1].Text != "d" {
 		t.Fatalf("cap wrong: %+v", last2)
 	}
@@ -52,11 +52,11 @@ func TestReadTranscriptHandlesHugeLine(t *testing.T) {
 		{Ts: "t1", Role: "user", Text: "hi"},
 		{Ts: "t2", Role: "assistant", Text: huge},
 	} {
-		if err := AppendTranscript(p, e); err != nil {
+		if err := AppendTranscript(quietLog(), p, e); err != nil {
 			t.Fatalf("append: %v", err)
 		}
 	}
-	all := ReadTranscript(p, 0)
+	all := ReadTranscript(quietLog(), p, 0)
 	if len(all) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(all))
 	}
@@ -77,7 +77,7 @@ func TestTranscriptCompactionBoundsGrowth(t *testing.T) {
 	body := strings.Repeat("m", 5000)
 	const n = 1000
 	for i := range n {
-		if err := AppendTranscript(p, TranscriptEntry{Ts: fmt.Sprintf("t%04d", i), Role: "user", Text: body}); err != nil {
+		if err := AppendTranscript(quietLog(), p, TranscriptEntry{Ts: fmt.Sprintf("t%04d", i), Role: "user", Text: body}); err != nil {
 			t.Fatalf("append %d: %v", i, err)
 		}
 	}
@@ -88,7 +88,7 @@ func TestTranscriptCompactionBoundsGrowth(t *testing.T) {
 	if fi.Size() > transcriptMaxBytes {
 		t.Fatalf("transcript not bounded: %d bytes > %d", fi.Size(), transcriptMaxBytes)
 	}
-	all := ReadTranscript(p, 0)
+	all := ReadTranscript(quietLog(), p, 0)
 	if len(all) == 0 {
 		t.Fatal("compaction dropped every entry")
 	}
@@ -103,7 +103,7 @@ func TestTranscriptCompactionBoundsGrowth(t *testing.T) {
 func TestTranscriptReadMissingAndRemove(t *testing.T) {
 	dir := t.TempDir()
 	p := TranscriptPath(dir, "gone")
-	if got := ReadTranscript(p, 0); got != nil {
+	if got := ReadTranscript(quietLog(), p, 0); got != nil {
 		t.Fatalf("missing file should read nil, got %v", got)
 	}
 	if err := RemoveTranscript(p); err != nil {

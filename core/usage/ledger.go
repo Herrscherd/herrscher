@@ -25,6 +25,9 @@ const Retention = 120 * day
 // totals of its day would be wrong.
 var ErrLedgerTruncated = errors.New("usage: a day of the ledger is too large, its totals would be wrong")
 
+// ErrRecordTooLong reports a record whose ledger line would not fit the reader's line bound, so it is refused before any write.
+var ErrRecordTooLong = errors.New("usage: a record is too long for one ledger line")
+
 const (
 	dayLayout     = time.DateOnly
 	fileExt       = ".jsonl"
@@ -79,6 +82,9 @@ func (l Ledger) Append(ctx context.Context, records []Record) error {
 		line, err := json.Marshal(records[index])
 		if err != nil {
 			return fmt.Errorf("usage record: %w", err)
+		}
+		if len(line) >= maxLedgerLine {
+			return fmt.Errorf("usage record: %w", ErrRecordTooLong)
 		}
 		name := fileName(records[index].Time)
 		lines[name] = append(append(lines[name], line...), '\n')

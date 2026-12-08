@@ -5,13 +5,13 @@ import (
 	"log/slog"
 )
 
-func logFailure(action string, err error) {
+func logFailure(log *slog.Logger, action string, err error) {
 	if err != nil {
-		slog.Debug("state best-effort step failed", "action", action, "err", err)
+		log.Debug("state best-effort step failed", "action", action, "err", err)
 	}
 }
 
-// CloseLogged closes a handle whose close error changes nothing, logging the failure at debug level.
-func CloseLogged(closer io.Closer) {
-	logFailure("close", closer.Close())
+// CloseLogged closes a handle whose close error changes nothing, logging the failure at debug level through log.
+func CloseLogged(log *slog.Logger, closer io.Closer) {
+	logFailure(log, "close", closer.Close())
 }

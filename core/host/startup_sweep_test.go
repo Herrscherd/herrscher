@@ -1,6 +1,7 @@
 package host
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +27,7 @@ func TestLoadHubStateSweepsTheStagingFilesOfTheState(t *testing.T) {
 	stagingtest.Plant(t, ghostStale, time.Hour)
 	stagingtest.Plant(t, ghostFresh, time.Second)
 
-	if _, err := loadHubState(Options{StatePath: statePath}); err != nil {
+	if _, err := loadHubState(Options{StatePath: statePath}, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatalf("loadHubState: %v", err)
 	}
 

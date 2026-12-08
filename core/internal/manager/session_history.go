@@ -48,7 +48,7 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	if !h.hasHistory(name) {
 		return contracts.Result{}, &SessionNotFoundError{Name: raw}
 	}
-	turns := groupTurns(state.ReadTranscript(state.TranscriptPath(h.partDir, name), 0))
+	turns := groupTurns(state.ReadTranscript(h.log, state.TranscriptPath(h.partDir, name), 0))
 	if since, given := input.Lookup(sinceParam); given {
 		after, err := turnsAfter(turns, since)
 		if err != nil {

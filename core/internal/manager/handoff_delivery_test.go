@@ -13,7 +13,7 @@ import (
 func TestDeliverHandoffWithoutRecordedTurnsSendsNothing(t *testing.T) {
 	transcript := filepath.Join(t.TempDir(), "none.jsonl")
 	seeded := false
-	ok := DeliverHandoff(t.Context(), func(string, string) bool {
+	ok := DeliverHandoff(t.Context(), quietLog(), func(string, string) bool {
 		seeded = true
 		return true
 	}, transcript, "alpha")
@@ -25,12 +25,12 @@ func TestDeliverHandoffWithoutRecordedTurnsSendsNothing(t *testing.T) {
 func TestDeliverHandoffSendsTheEarlierTurnsToTheSession(t *testing.T) {
 	transcript := filepath.Join(t.TempDir(), "alpha.jsonl")
 	for _, entry := range entries(2) {
-		if err := state.AppendTranscript(transcript, entry); err != nil {
+		if err := state.AppendTranscript(quietLog(), transcript, entry); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var seeds []string
-	ok := DeliverHandoff(t.Context(), func(name, task string) bool {
+	ok := DeliverHandoff(t.Context(), quietLog(), func(name, task string) bool {
 		seeds = append(seeds, name+"|"+task)
 		return true
 	}, transcript, "alpha")
@@ -45,13 +45,13 @@ func TestDeliverHandoffSendsTheEarlierTurnsToTheSession(t *testing.T) {
 
 func TestDeliverHandoffGivesUpWhenTheSessionNeverTakesIt(t *testing.T) {
 	transcript := filepath.Join(t.TempDir(), "alpha.jsonl")
-	if err := state.AppendTranscript(transcript, entries(1)[0]); err != nil {
+	if err := state.AppendTranscript(quietLog(), transcript, entries(1)[0]); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var attempts []string
-	ok := DeliverHandoff(ctx, func(name, _ string) bool {
+	ok := DeliverHandoff(ctx, quietLog(), func(name, _ string) bool {
 		attempts = append(attempts, name)
 		return false
 	}, transcript, "alpha")

@@ -21,12 +21,35 @@ func (e *IncompatibleFormatError) Error() string {
 
 func (s *State) decode(buf []byte) error {
 	s.Format = 0
-	if err := json.Unmarshal(buf, s); err != nil {
+	var file struct {
+		*State
+
+		Sessions []json.RawMessage `json:"sessions"`
+	}
+	file.State = s
+	if err := json.Unmarshal(buf, &file); err != nil {
+		return err
+	}
+	if err := s.decodeSessions(file.Sessions); err != nil {
 		return err
 	}
 	if s.Format != CurrentFormat {
 		return &IncompatibleFormatError{Path: s.path, Found: s.Format, Supported: CurrentFormat}
 	}
+	return nil
+}
+
+func (s *State) decodeSessions(raws []json.RawMessage) error {
+	if raws == nil {
+		return nil
+	}
+	sessions := make([]Session, len(raws))
+	for idx, raw := range raws {
+		if err := decodeSession(raw, s.logger(), &sessions[idx]); err != nil {
+			return err
+		}
+	}
+	s.Sessions = sessions
 	return nil
 }
 

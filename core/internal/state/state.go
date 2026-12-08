@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -160,6 +161,7 @@ type State struct {
 	mu              sync.Mutex                                             `json:"-"`
 	path            string                                                 `json:"-"`
 	write           func(name string, data []byte, perm os.FileMode) error `json:"-"`
+	log             *slog.Logger                                           `json:"-"`
 	gen             uint64                                                 `json:"-"`
 	snapshotMu      sync.Mutex                                             `json:"-"`
 	snapshot        []byte                                                 `json:"-"`
@@ -233,12 +235,41 @@ type RoleAssignment struct {
 	Label string `json:"label,omitempty"`
 }
 
+// Option configures a State at construction.
+type Option func(*State)
+
+// Logger returns an Option that sends the best-effort failures the State records itself to log. Without it they go to slog.Default. The journal and transcript functions take their logger as an argument instead.
+func Logger(log *slog.Logger) Option {
+	return func(s *State) { s.log = log }
+}
+
 // NewState returns an empty state of the current format bound to path (not yet written).
-func NewState(path string) *State { return NewStateWith(path, atomicfile.Write) }
+func NewState(path string, opts ...Option) *State {
+	return NewStateWith(path, atomicfile.Write, opts...)
+}
 
 // NewStateWith returns an empty state of the current format bound to path whose file writes go through write.
-func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error) *State {
-	return &State{path: path, write: write, Format: CurrentFormat}
+func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error, opts ...Option) *State {
+	store := &State{path: path, write: write, Format: CurrentFormat}
+	for _, opt := range opts {
+		opt(store)
+	}
+	return store
+}
+
+// Log returns the logger the State reports through, the one given to Logger or slog.Default.
+func (s *State) Log() *slog.Logger {
+	if s == nil {
+		return slog.Default()
+	}
+	return s.logger()
+}
+
+func (s *State) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
 }
 
 // ApplyDefaults seeds declarative config.json values into the in-memory state
@@ -263,8 +294,8 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 // LoadState reads state from path; a missing file yields an empty state, and a file of another format is refused.
 // A current file whose sessions lacked an incarnation is saved with the ones it is given, so only the owner of the
 // state, under its lock, loads it this way; a client reads it with [ReadState].
-func LoadState(path string) (*State, error) {
-	fresh, backfilled, err := readState(path)
+func LoadState(path string, opts ...Option) (*State, error) {
+	fresh, backfilled, err := readState(path, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -278,13 +309,13 @@ func LoadState(path string) (*State, error) {
 
 // ReadState reads state from path as [LoadState] does but never writes the file, for a client that does not own the
 // state: the incarnations it backfills live in memory until a later save writes them.
-func ReadState(path string) (*State, error) {
-	fresh, _, err := readState(path)
+func ReadState(path string, opts ...Option) (*State, error) {
+	fresh, _, err := readState(path, opts...)
 	return fresh, err
 }
 
-func readState(path string) (*State, bool, error) {
-	fresh := NewState(path)
+func readState(path string, opts ...Option) (*State, bool, error) {
+	fresh := NewState(path, opts...)
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
 		fresh.ensurePeopleLocked()
@@ -374,6 +405,20 @@ func (s *State) saveLocked() error {
 	return s.flush(gen)
 }
 
+func setAndSaveLocked[T any](store *State, field *T, value T) error {
+	previous := *field
+	*field = value
+	return store.saveOrRevertLocked(func() { *field = previous })
+}
+
+func (s *State) saveOrRevertLocked(revert func()) error {
+	if err := s.saveLocked(); err != nil {
+		revert()
+		return err
+	}
+	return nil
+}
+
 func (s *State) commit(change func() (undo func(), changed bool)) error {
 	s.mu.Lock()
 	undo, changed := change()
@@ -446,7 +491,8 @@ func (s *State) writeSnapshot(buf []byte) error {
 	}
 	info, err := os.Stat(s.path)
 	if err != nil {
-		return err
+		s.logger().Warn("state: snapshot written but could not be checked, the next save rewrites it", "path", s.path, "err", err)
+		return nil
 	}
 	s.lastWritten, s.lastWrittenInfo = buf, info
 	return nil
@@ -504,8 +550,13 @@ func (s *State) addSessionLocked(sess Session) error {
 	if sess.Person == "" {
 		sess.Person = LocalPersonID
 	}
+	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)
-	return s.saveLocked()
+	if err := s.saveLocked(); err != nil {
+		s.Sessions = previous
+		return err
+	}
+	return nil
 }
 
 // RemoveSession drops the session named name from memory, then persists. The
@@ -611,16 +662,14 @@ func (s *State) RenameSession(oldName, newName string) error {
 func (s *State) SetHome(home HomeRef) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Home = home
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Home, home)
 }
 
 // SetWorkspace records the workspace root and persists.
 func (s *State) SetWorkspace(path string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Workspace = path
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Workspace, path)
 }
 
 // WorkspaceRoot returns the configured workspace, else "".
@@ -634,16 +683,14 @@ func (s *State) WorkspaceRoot() string {
 func (s *State) SetSource(path string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Source = path
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.Source, path)
 }
 
 // SetOperatorLang records the operator language chosen with /set lang, "" to fall back to the configured one, and persists.
 func (s *State) SetOperatorLang(lang string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.OperatorLang = lang
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.OperatorLang, lang)
 }
 
 // SourceDir returns the configured herrscher source checkout, else "".
@@ -657,8 +704,7 @@ func (s *State) SourceDir() string {
 func (s *State) SetStatusMessageID(messageID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.StatusMessageID = messageID
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.StatusMessageID, messageID)
 }
 
 // SnapshotSessions returns a copy of the current sessions.
@@ -694,6 +740,5 @@ func (s *State) SetInstanceID(instanceID string) error {
 	if s.InstanceID != "" && s.InstanceID != instanceID {
 		return ErrInstanceIDRecorded
 	}
-	s.InstanceID = instanceID
-	return s.saveLocked()
+	return setAndSaveLocked(s, &s.InstanceID, instanceID)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -47,7 +48,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		sessionChangesVerb(cliMessages, lang, store),
 		sessionOverviewVerb(overviewSource{st: store, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
 		sessionSeenVerb(seen),
-		sessionScrollbackVerb(partDir, lang),
+		sessionScrollbackVerb(store.Log(), partDir, lang),
 		sessionWatchVerb(sessions.messages, store, sessions.journal),
 		sessionInterruptVerb(cliMessages, lang, sessions),
 		sessionCompactVerb(cliMessages, lang, store, sessions),
@@ -172,18 +173,18 @@ func sessionOverviewVerb(src overviewSource) contracts.Cmd {
 		})
 }
 
-func sessionScrollbackVerb(partDir string, lang languageSource) contracts.Cmd {
+func sessionScrollbackVerb(log *slog.Logger, partDir string, lang languageSource) contracts.Cmd {
 	return contracts.New(nsSession, "scrollback").
 		Help(clitext.CmdHelpSessionScrollback).
 		Param(paramName, clitext.CmdParamSessionScrollbackName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(cliScrollback(partDir, in.Get(paramName), clitext.CallerLanguage(ctx, lang)))
+			b, err := json.Marshal(cliScrollback(log, partDir, in.Get(paramName), clitext.CallerLanguage(ctx, lang)))
 			return contracts.DataResult(string(b)), err
 		})
 }
 
-func cliScrollback(partDir, name string, lang i18n.Language) []contracts.ScrollbackLine {
-	lines := scrollbackOf(partDir, name)
+func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) []contracts.ScrollbackLine {
+	lines := scrollbackOf(log, partDir, name)
 	for idx := range lines {
 		if lines[idx].Notice != nil && lines[idx].Text == "" {
 			lines[idx].Text = clitext.RenderNotice(lang, *lines[idx].Notice)

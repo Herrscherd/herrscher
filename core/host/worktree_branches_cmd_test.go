@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -205,6 +206,29 @@ func TestWorktreeBranchesRefusesAWorktreeOfTheWorkspaceReachedFromOutside(t *tes
 		t.Fatal(err)
 	}
 	requireOutsideRefusal(t, branchesRegistry(t, st), "--project=alias", "--json")
+}
+
+func TestWorktreeBranchesRefusesCleanlyWhenGitIsTooOldForPathFormat(t *testing.T) {
+	_, st := branchesFixture(t)
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --path-format*) echo 'unknown option: --path-format' >&2; exit 129;;\n  esac\ndone\nexec " + realGit + " \"$@\"\n"
+	err = os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	out, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--json")
+	if err == nil {
+		t.Fatalf("accepted a repository whose git directory cannot be resolved: %s", out)
+	}
+	if !strings.Contains(err.Error(), "not a git repository of the workspace") {
+		t.Fatalf("refusal is not the clean not-a-repository one: %v", err)
+	}
 }
 
 func TestWorktreeBranchesAcceptsALinkedWorktreeOfTheWorkspace(t *testing.T) {

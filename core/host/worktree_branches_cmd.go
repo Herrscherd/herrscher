@@ -108,12 +108,8 @@ func gitRepoDir(ctx context.Context, workspace, path, name string, notRepo clite
 	if !within(root, repo) {
 		return "", worktreeRefusal{key: clitext.WorktreeBranchesOutside, name: name}
 	}
-	top, err := sessiondiff.Toplevel(ctx, repo)
-	if err != nil || top != repo {
-		return "", worktreeRefusal{key: notRepo, name: name}
-	}
-	gitDir, err := resolvedCommonDir(ctx, repo)
-	if err != nil {
+	gitDir, ok := repoGitDir(ctx, repo)
+	if !ok {
 		return "", worktreeRefusal{key: notRepo, name: name}
 	}
 	if !within(root, gitDir) {
@@ -122,12 +118,20 @@ func gitRepoDir(ctx context.Context, workspace, path, name string, notRepo clite
 	return repo, worktreeRefusal{}
 }
 
-func resolvedCommonDir(ctx context.Context, repo string) (string, error) {
+func repoGitDir(ctx context.Context, repo string) (string, bool) {
+	top, err := sessiondiff.Toplevel(ctx, repo)
+	if err != nil || top != repo {
+		return "", false
+	}
 	common, err := sessiondiff.CommonDir(ctx, repo)
 	if err != nil {
-		return "", err
+		return "", false
 	}
-	return filepath.EvalSymlinks(common)
+	gitDir, err := filepath.EvalSymlinks(common)
+	if err != nil {
+		return "", false
+	}
+	return gitDir, true
 }
 
 func within(root, path string) bool {

@@ -22,7 +22,10 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 		running.Go(func() {
 			verbs.service.RunNotifies(ctx,
 				func(instance string, notice contracts.OperatorNotice) bool {
-					delivered := verbs.deliverNotice(ctx, notices, sessions(), notice)
+					delivered, err := verbs.deliverNotice(ctx, notices, sessions(), notice)
+					if err != nil {
+						log.Warn("connector notice post reported an error", "family", verbs.family, "instance", instance, "key", notice.Key, "err", err)
+					}
 					if !delivered {
 						log.Warn("connector notice held back, the operator was not reached", "family", verbs.family, "instance", instance, "key", notice.Key)
 					}
@@ -36,14 +39,14 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 	running.Wait()
 }
 
-func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, sessions []string, notice contracts.OperatorNotice) bool {
+func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, sessions []string, notice contracts.OperatorNotice) (bool, error) {
 	session, reached := operatorSession(notices, sessions)
 	if !reached {
-		return false
+		return false, nil
 	}
 	text := v.pluginText(notices.languageOf(session))(notice.Key, notice.Params)
-	_, posted := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, v.ledger)
-	return posted
+	_, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, nil)
+	return posted, err
 }
 
 func operatorSession(notices *noticeSlot, sessions []string) (string, bool) {

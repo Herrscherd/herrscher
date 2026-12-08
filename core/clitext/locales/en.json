@@ -8688,6 +8688,11 @@
     "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`"
   },
   {
+    "id": "cli.host.fault.connector_sign_in_unconfirmed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it"
+  },
+  {
     "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider refused the refresh of this instance: sign in again"

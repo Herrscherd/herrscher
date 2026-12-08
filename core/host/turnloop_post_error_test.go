@@ -1,5 +1,3 @@
-//go:build !windows
-
 package host
 
 import (
@@ -8,24 +6,63 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
-type failingPrivateGateway struct {
-	operatorGateway
+type privateErrorGateway struct {
+	contracts.Gateway
 
-	id  contracts.MessageID
-	err error
+	id        contracts.MessageID
+	err       error
+	withdrawn []contracts.MessageID
 }
 
-func (g *failingPrivateGateway) PostForOperator(context.Context, contracts.Conversation, string) (contracts.MessageID, error) {
+func (g *privateErrorGateway) Manifest() contracts.Manifest {
+	return contracts.Manifest{Kind: "chat"}
+}
+
+func (g *privateErrorGateway) PostForOperator(context.Context, contracts.Conversation, string) (contracts.MessageID, error) {
 	return g.id, g.err
+}
+
+func (g *privateErrorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {
+	g.withdrawn = append(g.withdrawn, msg)
+	return nil
+}
+
+func sessionOwning(gateway contracts.Gateway) *sessionTable {
+	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler), gateways: []contracts.GatewaySet{{Gateway: gateway}}}
+	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+}
+
+func operatorThrough(table *sessionTable) *noticeSlot {
+	slot := &noticeSlot{}
+	slot.bindOperator(operatorChannel{
+		reaches: table.reachesOperator,
+		post: func(ctx context.Context, session, _ string, _ map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
+			return table.postToOperator(ctx, session, "text", ledger)
+		},
+	})
+	return slot
+}
+
+func noticeVerbs(ledger *operatorPostLedger) *connectorVerbs {
+	return &connectorVerbs{
+		family:   noticeRunFamily,
+		messages: clitext.NewMessages(),
+		lang:     func() i18n.Language { return i18n.English },
+		ledger:   ledger,
+	}
 }
 
 func TestAnIdentifierReturnedWithAnErrorIsNeverAcknowledged(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
-	gateway := &failingPrivateGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
 	if _, landed := driver.postForOperator(t.Context(), "link", targets); landed {
 		t.Fatal("postForOperator reported a landed post for an identifier returned with an error, want none")
@@ -34,7 +71,7 @@ func TestAnIdentifierReturnedWithAnErrorIsNeverAcknowledged(t *testing.T) {
 
 func TestAnIdentifierReturnedWithAnErrorIsWithdrawnOnAbandon(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
-	gateway := &failingPrivateGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
 	posts, _ := driver.postForOperator(t.Context(), "link", targets)
 	driver.withdrawForOperator(t.Context(), posts)
@@ -45,7 +82,7 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnOnAbandon(t *testing.T) {
 
 func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler)}
-	gateway := &failingPrivateGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	targets := []operatorTarget{{poster: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "room"}}}
 	ledger := newOperatorPostLedger(t.TempDir())
 	reserved, err := ledger.reserve(pendingRecordsOf(targets))
@@ -61,5 +98,54 @@ func TestAnIdentifierReturnedWithAnErrorIsWithdrawnAtRestart(t *testing.T) {
 	}
 	if !slices.Contains(gateway.withdrawn, "message-1") {
 		t.Fatalf("withdrawn %v after the restart, want message-1 withdrawn", gateway.withdrawn)
+	}
+}
+
+func TestAnIdentifierReturnedWithAnErrorIsNotAcknowledgedOnTheReminderPath(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	acknowledged := make(chan []string, 8)
+	runNoticeHost(t, operatorThrough(sessionOwning(gateway)), []string{"alpha"}, acknowledged)
+	select {
+	case ids := <-acknowledged:
+		t.Fatalf("acknowledged %v although the only post returned an identifier with an error", ids)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1"}
+	ledger := newOperatorPostLedger(t.TempDir())
+	verbs := noticeVerbs(ledger)
+	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
+	posted, err := verbs.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), []string{"alpha"}, notice)
+	if err != nil || !posted {
+		t.Fatalf("deliverNotice = %v, %v, want a landed reminder", posted, err)
+	}
+	if err := ledger.withdrawLeft(t.Context(), []Deps{{Gateway: gateway}}); err != nil {
+		t.Fatalf("withdrawLeft: %v", err)
+	}
+	if len(gateway.withdrawn) != 0 {
+		t.Fatalf("withdrawn %v after the restart, want a landed reminder kept", gateway.withdrawn)
+	}
+}
+
+func TestASignInLinkReturnedWithAnErrorRefusesWithItsOwnCause(t *testing.T) {
+	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
+	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
+	verbs.notices = operatorThrough(sessionOwning(gateway))
+	instance := connectors.Instance{Name: "gdrive", Kind: "keyed"}
+	err := verbs.runLinked(t.Context(), "alpha", instance, func(signInCtx context.Context, link func(link, note string)) error {
+		link("https://example.test/sign-in", "note")
+		<-signInCtx.Done()
+		return signInCtx.Err()
+	})
+	if !errors.Is(err, errLinkUnconfirmed) {
+		t.Fatalf("runLinked = %v, want the unconfirmed sign in refusal", err)
+	}
+	if errors.Is(err, errConnectorSignInNowhere) {
+		t.Fatalf("runLinked = %v, the refusal must not claim that no session reads the operator", err)
+	}
+	if !slices.Contains(gateway.withdrawn, "message-1") {
+		t.Fatalf("withdrawn %v, want the link withdrawn with the refused sign in", gateway.withdrawn)
 	}
 }

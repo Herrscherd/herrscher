@@ -15,6 +15,8 @@ import (
 
 var errLinkUnrecorded = errors.New("the link was sent to the operator but its ledger entry could not be written")
 
+var errLinkUnconfirmed = errors.New("a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it")
+
 type sessionTable struct {
 	mu          sync.Mutex
 	onRegister  func(name string)
@@ -198,7 +200,11 @@ func (t *sessionTable) postToOperator(ctx context.Context, session, text string,
 		}
 		return len(withdrawn) == len(posts)
 	}
-	return withdraw, landed, unrecorded
+	var unconfirmed error
+	if !landed && len(posts) > 0 {
+		unconfirmed = errLinkUnconfirmed
+	}
+	return withdraw, landed, errors.Join(unrecorded, unconfirmed)
 }
 
 func pendingRecordsOf(targets []operatorTarget) []operatorPostRecord {

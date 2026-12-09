@@ -153,12 +153,16 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 
 func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts.Cmd) error {
 	families := reg.Families()
+	var refused []error
+	admitted := make([]contracts.Cmd, 0, len(extra))
 	for _, cmd := range extra {
 		if len(cmd.Path) > 0 && families[cmd.Path[0]] {
-			return &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]}
+			refused = append(refused, &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]})
+			continue
 		}
+		admitted = append(admitted, cmd)
 	}
-	return addContributedVerbs(messages, reg, extra)
+	return errors.Join(append(refused, addContributedVerbs(messages, reg, admitted))...)
 }
 
 func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd) error {
@@ -416,13 +420,19 @@ func admitPluginVerbs(err error, options Options, sessions *sessionTable) error 
 	return hard
 }
 
+func isPluginRefusal(err error) bool {
+	_, isOverlap := errors.AsType[*pluginPathOverlapError](err)
+	_, isReserved := errors.AsType[*pluginKindReservedError](err)
+	return isOverlap || isReserved
+}
+
 func splitPluginRefusals(err error) ([]error, error) {
 	if err == nil {
 		return nil, nil
 	}
 	joined, isJoin := err.(interface{ Unwrap() []error })
 	if !isJoin {
-		if _, isOverlap := errors.AsType[*pluginPathOverlapError](err); isOverlap {
+		if isPluginRefusal(err) {
 			return []error{err}, nil
 		}
 		return nil, err

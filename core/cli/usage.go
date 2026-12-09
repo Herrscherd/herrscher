@@ -15,6 +15,7 @@ type usageKey struct {
 func usageKeys() []usageKey {
 	return []usageKey{
 		{errUnknownCommand, clitext.CommandUnknown},
+		{errContributedClash, clitext.CommandOverlapsContributed},
 		{errMissingRequired, clitext.ParamMissing},
 		{errUnknownFlag, clitext.FlagUnknown},
 		{errFlagNeedsValue, clitext.FlagNeedsValue},

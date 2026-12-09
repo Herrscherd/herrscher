@@ -155,6 +155,11 @@
     "other": "unknown command {{.Name}}"
   },
   {
+    "id": "cli.command.overlaps_contributed",
+    "description": "Error for a command whose path overlaps a command a plugin contributed",
+    "other": "command {{.Path}} overlaps the contributed command {{.Existing}}"
+  },
+  {
     "id": "cli.param.missing",
     "description": "Error for a required parameter that a command was given without",
     "other": "{{.Command}}: missing required --{{.Name}}"

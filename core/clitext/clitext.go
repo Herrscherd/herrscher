@@ -183,6 +183,7 @@ const (
 	ParamPrefix     = "Prefix"
 	ParamOffset     = "Offset"
 	ParamPath       = "Path"
+	ParamExisting   = "Existing"
 	ParamLang       = "Lang"
 	ParamMessage    = "Message"
 	ParamVerb       = "Verb"

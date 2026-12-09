@@ -3,7 +3,6 @@ package host
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"path/filepath"
 	"slices"
@@ -63,11 +62,35 @@ func TestAPluginMemoryVerbOverlappingAHostConnectionVerbIsLeftOutAndTheHostStart
 	}
 }
 
-func TestAPluginContributedConnectionVerbIsRefusedAtStartup(t *testing.T) {
+func TestAPluginContributedConnectionVerbIsSetAsideAndTheHostVerbKeepsItsLevel(t *testing.T) {
 	plugin := contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil)
-	err := buildRegistryWithPluginCommands(t, plugin)
-	var reserved *pluginKindReservedError
-	if !errors.As(err, &reserved) || reserved.Kind != "connection" {
-		t.Fatalf("a plugin contributing under the core family connection was accepted: err = %v", err)
+	var warnings bytes.Buffer
+	reg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	if warnings.Len() == 0 {
+		t.Fatal("no notice for the plugin verb under the core family connection")
+	}
+	path, _, taken := reg.Resolve([]string{"connection", "add", "--key", "x"})
+	if !taken || !slices.Equal(path, []string{"connection", "add"}) || reg.Contributed(path) {
+		t.Fatalf("the host connection add is not the verb that runs: path %v, taken %v", path, taken)
+	}
+}
+
+func TestTwoPluginContributedVerbsOverlappingAreSetAsideWithANotice(t *testing.T) {
+	first := contracts.New("acme", "keyed").Do(nil)
+	second := contracts.New("acme", "keyed", "--key").Do(nil)
+	var warnings bytes.Buffer
+	reg, err := buildRegistryWithPluginCommands(t, &warnings, first, second)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	if warnings.Len() == 0 {
+		t.Fatal("no notice for the overlapping plugin verb")
+	}
+	path, _, taken := reg.Resolve([]string{"acme", "keyed", "--key", "x"})
+	if !taken || !slices.Equal(path, []string{"acme", "keyed"}) || !reg.Contributed(path) {
+		t.Fatalf("the first plugin verb is not the one that runs: path %v, taken %v", path, taken)
 	}
 }

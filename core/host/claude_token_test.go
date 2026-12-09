@@ -11,8 +11,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -113,7 +113,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := BackendRequest{Connection: "claude:work", AccountRoot: fx.accounts}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, contracts.VendorClaude, modelRoute{})
+	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendkind.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 	if env[claudeOAuthEnv] != claudeTokenSentinel {
 		t.Fatalf("%s = %q, want the stored token in the session env", claudeOAuthEnv, env[claudeOAuthEnv])
 	}
-	for _, name := range []string{contracts.EnvAnthropicAPIKey, anthropicAuthEnv, contracts.EnvClaudeConfigDir} {
+	for _, name := range []string{"ANTHROPIC_API_KEY", anthropicAuthEnv, "CLAUDE_CONFIG_DIR"} {
 		if _, present := env[name]; present {
 			t.Fatalf("%s is in a token session env, want it absent: an empty value is still a value for the CLI", name)
 		}
@@ -133,9 +133,9 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 
 func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	isolateTokenTest(t)
-	root, _ := profileRoot(t, contracts.VendorClaude, "perso")
+	root, _ := profileRoot(t, backendkind.Claude, "perso")
 	req := BackendRequest{Connection: "claude:perso", AccountRoot: root, Account: "perso"}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, contracts.VendorClaude, modelRoute{})
+	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendkind.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	if _, ok := env[claudeOAuthEnv]; ok {
 		t.Fatal("no token is stored: the session must not carry one")
 	}
-	if env[contracts.EnvClaudeConfigDir] == "" {
+	if env["CLAUDE_CONFIG_DIR"] == "" {
 		t.Fatalf("env = %v, want the local profile when no token is stored", env)
 	}
 }

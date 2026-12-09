@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
@@ -30,6 +33,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv(proxyStandInEnv) == "1" {
 		os.Exit(runSSHStandIn())
 	}
+	backendfixture.Declare(&contracts.Default)
 	if os.Getenv(hostFakeMCPEnv) != "" {
 		os.Exit(m.Run())
 	}

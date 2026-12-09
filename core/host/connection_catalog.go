@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -52,7 +52,7 @@ func (c connectionCatalog) vendorEntries(messages *hostMessages) ([]connectionEn
 	if err != nil {
 		return nil, err
 	}
-	for _, vendor := range []string{contracts.VendorClaude, contracts.VendorCodex, contracts.VendorGrok} {
+	for _, vendor := range []string{backendkind.Claude, backendkind.Codex, backendkind.Grok} {
 		provider, known := providerByVendor(vendor)
 		if !known || !keys.ProxyEnabled() {
 			continue

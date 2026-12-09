@@ -4,6 +4,8 @@ import (
 	"os"
 	"sync"
 
+	"github.com/Herrscherd/herrscher/core/backendkind"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -67,22 +69,16 @@ func GatewayEnvPairs() []string {
 	}
 }
 
-func gatewayEnvFor(vendor string, creds contracts.GatewayCreds, modelArg string) map[string]string {
-	switch vendor {
-	case "claude":
-		return map[string]string{
-			contracts.EnvAnthropicBaseURL: creds.BaseURL(),
-			contracts.EnvAnthropicAPIKey:  creds.Token(),
-			"ANTHROPIC_MODEL":             modelArg,
-		}
-	case backendCodex:
-		return map[string]string{
-			contracts.EnvOpenAIBaseURL: creds.BaseURL(),
-			contracts.EnvNeubloxToken:  creds.Token(),
-		}
-	default:
+func gatewayEnvFor(backend string, creds contracts.GatewayCreds, modelArg string) map[string]string {
+	gateway, ok := backendkind.Gateway(backend)
+	if !ok {
 		return nil
 	}
+	env := map[string]string{gateway.BaseURLEnv: creds.BaseURL(), gateway.TokenEnv: creds.Token()}
+	if backend == backendkind.Claude {
+		env["ANTHROPIC_MODEL"] = modelArg
+	}
+	return env
 }
 
 func loadGatewayCreds(getenv func(string) string) (contracts.GatewayCreds, error) {

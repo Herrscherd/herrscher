@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -153,7 +154,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if err != nil {
 		return "", err
 	}
-	resume := sess.Vendor == contracts.VendorClaude && sess.ResumeToken != ""
+	resume := sess.Vendor == backendkind.Claude && sess.ResumeToken != ""
 	outcome, err := sessionmove.Run(ctx, sessionmove.Plan{
 		Origin:      target.origin,
 		Destination: target.destination,

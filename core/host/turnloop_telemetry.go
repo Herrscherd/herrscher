@@ -7,6 +7,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -52,7 +53,7 @@ func genAIProvider(vendor string) string {
 		return semconv.GenAIProviderNameAnthropic.Value.AsString()
 	case backendCodex:
 		return semconv.GenAIProviderNameOpenAI.Value.AsString()
-	case contracts.VendorGrok:
+	case backendkind.Grok:
 		return semconv.GenAIProviderNameXAI.Value.AsString()
 	}
 	return vendor

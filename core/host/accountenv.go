@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -28,11 +29,11 @@ const (
 
 func providerByVendor(vendor string) (string, bool) {
 	switch vendor {
-	case contracts.VendorClaude:
+	case backendkind.Claude:
 		return "anthropic", true
-	case contracts.VendorCodex:
+	case backendkind.Codex:
 		return "openai", true
-	case contracts.VendorGrok:
+	case backendkind.Grok:
 		return config.ProviderXAI, true
 	}
 	return "", false
@@ -78,7 +79,7 @@ func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[
 		return nil, noRelease, err
 	}
 	if profileDir != "" {
-		profileVars, profileErr := contracts.ProfileEnv(vendor, profileDir)
+		profileVars, profileErr := backendkind.ProfileEnv(vendor, profileDir)
 		if profileErr != nil {
 			return nil, noRelease, profileErr
 		}
@@ -96,7 +97,7 @@ func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[
 	if err != nil {
 		return nil, noRelease, err
 	}
-	if vendor == contracts.VendorCodex && profileDir != "" {
+	if vendor == backendkind.Codex && profileDir != "" {
 		proxyEnv, proxyErr := codexProfileProxyEnv(messages, profileDir, grant)
 		if proxyErr != nil {
 			grant.Release()
@@ -111,25 +112,25 @@ func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[
 func noRelease() {}
 
 func proxyEnvFor(vendor string, grant keyproxy.Grant) map[string]string {
-	switch vendor {
-	case contracts.VendorCodex:
-		return map[string]string{
-			contracts.EnvOpenAIBaseURL: grant.BaseURL + "/v1",
-			contracts.EnvNeubloxToken:  grant.Token,
-		}
-	case contracts.VendorGrok:
+	if vendor == backendkind.Grok {
 		return map[string]string{
 			grokAPIBaseURLEnv: grant.BaseURL + "/v1",
 			grokKeyVariable:   grant.Token,
 		}
 	}
-	return map[string]string{
-		contracts.EnvAnthropicBaseURL: grant.BaseURL,
-		contracts.EnvAnthropicAPIKey:  grant.Token,
+	gateway, _ := backendkind.Gateway(vendor)
+	baseURL := grant.BaseURL
+	if vendor == backendkind.Codex {
+		baseURL += "/v1"
 	}
+	return map[string]string{gateway.BaseURLEnv: baseURL, gateway.TokenEnv: grant.Token}
 }
 
 func codexProfileProxyEnv(messages *hostMessages, profileDir string, grant keyproxy.Grant) (map[string]string, error) {
+	homeEnv, err := backendkind.HomeEnv(backendkind.Codex)
+	if err != nil {
+		return nil, err
+	}
 	root, err := os.OpenRoot(profileDir)
 	if err != nil {
 		return nil, wrapHost(messages, err, "account.profile_open", nil)
@@ -139,8 +140,8 @@ func codexProfileProxyEnv(messages *hostMessages, profileDir string, grant keypr
 		return nil, wrapHost(messages, writeErr, "account.codex_home", nil)
 	}
 	return map[string]string{
-		contracts.EnvCodexHome: filepath.Join(profileDir, codexProxyHomeDir),
-		codexProxyGrantEnv:     grant.Token,
+		homeEnv:            filepath.Join(profileDir, codexProxyHomeDir),
+		codexProxyGrantEnv: grant.Token,
 	}, nil
 }
 
@@ -257,11 +258,8 @@ func gatewayAuthStyle(vendor string) keyproxy.AuthStyle {
 }
 
 func gatewayEnvThroughProxy(vendor string, env map[string]string, grant keyproxy.Grant) map[string]string {
-	baseKey, tokenKey := contracts.EnvAnthropicBaseURL, contracts.EnvAnthropicAPIKey
-	if vendor == backendCodex {
-		baseKey, tokenKey = contracts.EnvOpenAIBaseURL, contracts.EnvNeubloxToken
-	}
-	env[baseKey] = grant.BaseURL
-	env[tokenKey] = grant.Token
+	gateway, _ := backendkind.Gateway(vendor)
+	env[gateway.BaseURLEnv] = grant.BaseURL
+	env[gateway.TokenEnv] = grant.Token
 	return env
 }

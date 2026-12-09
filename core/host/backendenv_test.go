@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -33,7 +35,7 @@ func TestGatewayEnvClaudeSetsBothHalves(t *testing.T) {
 func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
 	env := gatewayEnvFor("claude", creds(t), "claude-opus-5")
 
-	if strings.TrimSpace(env[contracts.EnvAnthropicAPIKey]) == "" {
+	if strings.TrimSpace(env["ANTHROPIC_API_KEY"]) == "" {
 		t.Error("ANTHROPIC_API_KEY doit être posé avec une valeur non vide")
 	}
 	if _, hasOld := env["ANTHROPIC_AUTH_TOKEN"]; hasOld {
@@ -42,22 +44,19 @@ func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
 }
 
 func TestGatewayEnvNeverHalfSet(t *testing.T) {
-	for _, vendor := range []string{"claude", "codex"} {
+	for _, vendor := range []string{backendkind.Claude, backendkind.Codex} {
+		gateway, ok := backendkind.Gateway(vendor)
+		if !ok {
+			t.Fatalf("%s declares no gateway", vendor)
+		}
 		env := gatewayEnvFor(vendor, creds(t), "m")
-		var urlKeys, tokenKeys int
 		for k, v := range env {
 			if v == "" {
 				t.Errorf("%s: %q is set to the empty string", vendor, k)
 			}
-			switch {
-			case strings.HasSuffix(k, "_BASE_URL"):
-				urlKeys++
-			case strings.HasSuffix(k, "_AUTH_TOKEN"), strings.HasSuffix(k, "_API_KEY"), k == "NEUBLOX_TOKEN":
-				tokenKeys++
-			}
 		}
-		if urlKeys == 0 || tokenKeys == 0 {
-			t.Errorf("%s: produced %d url key(s) and %d token key(s); both must be present", vendor, urlKeys, tokenKeys)
+		if env[gateway.BaseURLEnv] == "" || env[gateway.TokenEnv] == "" {
+			t.Errorf("%s: gateway env %+v, want both the URL and the token", vendor, env)
 		}
 	}
 }
@@ -225,6 +224,7 @@ func TestBuildBackendForWithoutModelIDKeepsLegacyPath(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
@@ -244,6 +244,7 @@ func gatewayPlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
 			Kind: "claude", Category: contracts.CategoryBackend,
@@ -290,6 +291,7 @@ func nativePlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
 			Kind: "claude", Category: contracts.CategoryBackend,
@@ -448,6 +450,7 @@ func seedBackendSettings(t *testing.T, sess state.Session) contracts.PluginConfi
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	var got contracts.PluginConfig
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},

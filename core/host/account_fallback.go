@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -39,7 +40,7 @@ func accountFallbackFor(cfg config.Config, source *usageSource, gateways []Deps,
 
 func tokenDefaultOf(store *state.State) func(ctx context.Context, person, vendor string) bool {
 	return func(ctx context.Context, person, vendor string) bool {
-		if vendor != contracts.VendorClaude {
+		if vendor != backendkind.Claude {
 			return false
 		}
 		connID := store.DefaultConnection(person, vendor, declaredConnections(store))

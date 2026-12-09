@@ -230,13 +230,15 @@ func withSessionIdentity(env map[string]string, session, token string) map[strin
 	return identity
 }
 
+const envMCPConfig = "HERRSCHER_MCP_CONFIG"
+
 func withMCPConfigPath(env map[string]string, path string) map[string]string {
 	if path == "" {
 		return env
 	}
 	withPath := make(map[string]string, len(env)+1)
 	maps.Copy(withPath, env)
-	withPath[contracts.EnvMCPConfig] = path
+	withPath[envMCPConfig] = path
 	return withPath
 }
 

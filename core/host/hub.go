@@ -400,7 +400,7 @@ func sessionInfos(st *state.State, partDir string, folds *transcripts.Cache, pol
 			ChannelID:          live.ChannelID,
 			Type:               live.Type,
 			Gateways:           live.BoundGateways(),
-			Vendor:             live.Vendor,
+			Backend:            live.Vendor,
 			Model:              sessionModel(live),
 			Effort:             sessionEffort(live),
 			Project:            live.Project,

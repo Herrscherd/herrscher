@@ -40,7 +40,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 		t.Fatalf("want 1 session, got %d", len(infos))
 	}
 	si := infos[0]
-	if !si.Archived || !si.Resumable || si.Vendor != "claude" || si.Project != "alpha" || si.LastTs != "t2" {
+	if !si.Archived || !si.Resumable || si.Backend != "claude" || si.Project != "alpha" || si.LastTs != "t2" {
 		t.Fatalf("SessionInfo not enriched: %+v", si)
 	}
 

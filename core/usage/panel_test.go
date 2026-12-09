@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendkind"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -52,8 +54,8 @@ func spendSnapshot() Snapshot {
 		Tokens:   Tokens{In: 1000, Out: 2000, CacheRead: 3_000_000},
 		Split:    CostSplit{In: 10, Out: 20, CacheRead: 400, CacheWrite: 5},
 		Saved:    120,
-		Models:   []Share{{Vendor: contracts.VendorClaude, Model: "claude-opus-4-1", Cost: 430}, {Model: "gpt-5", Cost: 5}},
-		Accounts: []Share{{Vendor: contracts.VendorClaude, Cost: 435}},
+		Models:   []Share{{Vendor: backendkind.Claude, Model: "claude-opus-4-1", Cost: 430}, {Model: "gpt-5", Cost: 5}},
+		Accounts: []Share{{Vendor: backendkind.Claude, Cost: 435}},
 	}}
 }
 

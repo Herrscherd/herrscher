@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 )
 
 const (
@@ -37,9 +37,9 @@ type TranscriptSource struct {
 
 func (s TranscriptSource) dir() (string, bool) {
 	switch s.Vendor {
-	case contracts.VendorClaude:
+	case backendkind.Claude:
 		return filepath.Join(s.Home, claudeTranscripts), true
-	case contracts.VendorCodex:
+	case backendkind.Codex:
 		return filepath.Join(s.Home, codexTranscripts), true
 	}
 	return "", false
@@ -245,9 +245,9 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 
 func resumable(known *transcriptFile, size int64) bool {
 	switch known.Vendor {
-	case contracts.VendorClaude:
+	case backendkind.Claude:
 		return true
-	case contracts.VendorCodex:
+	case backendkind.Codex:
 		return known.Codex != nil && size >= known.Offset
 	}
 	return false
@@ -272,7 +272,7 @@ func (x *TranscriptIndex) readFile(ctx context.Context, root *os.Root, name stri
 }
 
 func (x *TranscriptIndex) lineReader(file *transcriptFile) func([]byte, func(tokenEvent)) {
-	if file.Vendor == contracts.VendorCodex {
+	if file.Vendor == backendkind.Codex {
 		if file.Codex == nil {
 			file.Codex = &codexReader{}
 		}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -97,7 +98,7 @@ func holdsStoredToken(ctx context.Context, connID string) bool {
 }
 
 func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, bool, error) {
-	if vendor != contracts.VendorClaude || req.Account != "" || req.Connection == "" {
+	if vendor != backendkind.Claude || req.Account != "" || req.Connection == "" {
 		return nil, false, nil
 	}
 	token, found, err := defaultClaudeTokens().load(ctx, req.Connection)
@@ -111,7 +112,7 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 }
 
 func (req BackendRequest) claudeTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
-	if plugin.Manifest.Kind != contracts.VendorClaude || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
+	if plugin.Manifest.Kind != backendkind.Claude || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
 		return nil
 	}
 	token, found, err := defaultClaudeTokens().load(ctx, req.Connection)

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -56,7 +55,7 @@ const (
 	envCursorKey    = "CURSOR_API_KEY"
 	envXAIKey       = "XAI_API_KEY"
 	envVault        = "OBSIDIAN_VAULT"
-	envAnthropicKey = contracts.EnvAnthropicAPIKey
+	envAnthropicKey = "ANTHROPIC_API_KEY"
 	envLanguage     = language.EnvVar
 	envPolicy       = host.EnvRoutePolicy
 	envModel        = host.EnvDefaultModel

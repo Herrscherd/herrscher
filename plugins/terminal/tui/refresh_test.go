@@ -60,7 +60,7 @@ func TestMuteDaemonDoesNotBlockTheTick(t *testing.T) {
 
 func TestViewNeverReadsTheDaemonOnTheUpdateLoop(t *testing.T) {
 	be := &silentBackend{
-		fakeBackend: &fakeBackend{sessions: []contracts.SessionInfo{{Name: "a", ChannelID: "c1", Vendor: "claude"}}},
+		fakeBackend: &fakeBackend{sessions: []contracts.SessionInfo{{Name: "a", ChannelID: "c1", Backend: "claude"}}},
 		release:     make(chan struct{}),
 	}
 	defer close(be.release)

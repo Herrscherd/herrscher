@@ -71,7 +71,7 @@ func TestViewNeverCallsTheDaemonOnAnySurface(t *testing.T) {
 	for _, surface := range surfaces {
 		t.Run(surface.name, func(t *testing.T) {
 			be := &probeBackend{fakeBackend: &fakeBackend{
-				sessions: []contracts.SessionInfo{{Name: "alpha", ChannelID: "c1", Vendor: "claude", Gateways: []string{"terminal"}, Dir: "/tmp/alpha"}},
+				sessions: []contracts.SessionInfo{{Name: "alpha", ChannelID: "c1", Backend: "claude", Gateways: []string{"terminal"}, Dir: "/tmp/alpha"}},
 				overview: boardOverviewJSON,
 			}}
 			m := startedModel(be)

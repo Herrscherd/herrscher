@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -46,7 +47,8 @@ type connectionRow struct {
 func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) error {
 	secrets := consoleSecrets()
 	tokens := defaultClaudeTokens()
-	return addVerbs(reg,
+	return addVerbs(
+		reg,
 		connectionListVerb(messages, cliMessages, lang, store, catalog),
 		connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens),
 		connectionRemoveVerb(messages, store, catalog, tokens),
@@ -202,7 +204,7 @@ func storeConnectionToken(ctx context.Context, messages *hostMessages, store *st
 }
 
 func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
-	if connType != contracts.VendorClaude {
+	if connType != backendkind.Claude {
 		return "", errConnectionTokenVendor
 	}
 	secret, err := secrets.read(cliMessages, lang)
@@ -230,7 +232,7 @@ func rollbackConnection(ctx context.Context, store *state.State, connID string, 
 
 func declarableType(connType string, families []string) bool {
 	switch connType {
-	case contracts.VendorClaude, contracts.VendorCodex, contracts.VendorGrok:
+	case backendkind.Claude, backendkind.Codex, backendkind.Grok:
 		return true
 	}
 	return slices.Contains(families, connType)
@@ -273,7 +275,7 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
 		return removeErr
 	}
-	if strings.HasPrefix(connID, contracts.VendorClaude+":") {
+	if strings.HasPrefix(connID, backendkind.Claude+":") {
 		if err = tokens.forget(ctx, connID); err != nil {
 			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: claudeTokenVaultName(connID)})
 		}

@@ -40,7 +40,7 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 		notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", choice.From), contracts.Text("To", choice.To)}}
 		return choice.To, &notice
 	case usage.ChoiceNoQuota:
-		notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Vendor", vendor), contracts.Text("Account", choice.From)}}
+		notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", vendor), contracts.Text("Account", choice.From)}}
 		return planned, &notice
 	case usage.ChoiceKept:
 	}

@@ -17,6 +17,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -83,6 +85,7 @@ func TestBuildBackendForSelectsByVendor(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 
 	var built string
 	makePlugin := func(kind string) contracts.Plugin {
@@ -109,6 +112,7 @@ func TestBuildBackendForInfersVendorFromCmd(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	setBackendEnv(t, "")
 
 	var built string
@@ -136,6 +140,7 @@ func TestNewSeedBackendResolvesRelativeWorktreeOnce(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 
 	relative := filepath.Join(".herrscher-sessions", "instance", "worker")
 	worker := filepath.Join(t.TempDir(), relative)
@@ -259,6 +264,7 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:     "codex",
@@ -419,6 +425,7 @@ func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	store := accounts.Store{Root: accounts.DefaultRoot(home)}
@@ -426,7 +433,7 @@ func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profileDir, err := store.Create(contracts.VendorClaude, name)
+	profileDir, err := store.Create(backendkind.Claude, name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,18 +447,18 @@ func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
 	keys := keysWithUpstream(t, "anthropic", upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
 	settings := registerClaudeWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: contracts.VendorClaude, Account: "perso"}, keys, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendkind.Claude, Account: "perso"}, keys, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	env := contracts.ParseEnvSetting(settings()["env"])
-	if got := env[contracts.EnvClaudeConfigDir]; got != profileDir {
+	if got := env["CLAUDE_CONFIG_DIR"]; got != profileDir {
 		t.Fatalf("seed profile dir = %q, want the stored account %q", got, profileDir)
 	}
-	token := env[contracts.EnvAnthropicAPIKey]
+	token := env["ANTHROPIC_API_KEY"]
 	if token == "" || token == "sk-main" {
 		t.Fatalf("seed carries %q, want a grant token and never the real key", token)
 	}
-	if status := askProxy(t, env[contracts.EnvAnthropicBaseURL], token); status != http.StatusOK {
+	if status := askProxy(t, env["ANTHROPIC_BASE_URL"], token); status != http.StatusOK {
 		t.Fatalf("grant token status %d, want 200 through the proxy", status)
 	}
 	if got := seenKey.Load(); got != "sk-main" {
@@ -463,6 +470,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
 	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gateway.example")
@@ -491,7 +499,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 			t.Fatalf("seed env %s carries the projet-a token", name)
 		}
 	}
-	if base := contracts.ParseEnvSetting(settings["env"])[contracts.EnvOpenAIBaseURL]; !strings.HasPrefix(base, "http://127.0.0.1") {
+	if base := contracts.ParseEnvSetting(settings["env"])["OPENAI_BASE_URL"]; !strings.HasPrefix(base, "http://127.0.0.1") {
 		t.Fatalf("gateway base = %q, want the local key proxy", base)
 	}
 }

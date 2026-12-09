@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -80,7 +80,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: contracts.VendorClaude, ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
+	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: backendkind.Claude, ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
 		w.t.Fatal(err)
 	}
 	return path

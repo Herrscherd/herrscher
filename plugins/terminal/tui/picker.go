@@ -20,7 +20,7 @@ func (m *model) openResume() {
 }
 
 func sessionSearchText(info contracts.SessionInfo) string {
-	return strings.Join(append([]string{info.Name, info.Project, info.Vendor}, info.Gateways...), " ")
+	return strings.Join(append([]string{info.Name, info.Project, info.Backend}, info.Gateways...), " ")
 }
 
 func (m *model) applyResumeFilter() {
@@ -152,8 +152,8 @@ func (m *model) resumeDetail(row contracts.SessionInfo) string {
 	if row.LastTs != "" {
 		cols = append(cols, termpaint.Escape(row.LastTs).String())
 	}
-	if row.Vendor != "" {
-		cols = append(cols, termpaint.Escape(row.Vendor).String())
+	if row.Backend != "" {
+		cols = append(cols, termpaint.Escape(row.Backend).String())
 	}
 	if pullRequest := m.pullRequestText(row.PullRequest); pullRequest != "" {
 		cols = append(cols, termpaint.Escape(pullRequest).String())

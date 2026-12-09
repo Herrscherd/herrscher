@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -172,7 +173,7 @@ func (s *usageSource) watch(ctx context.Context) {
 
 func (s *usageSource) transcriptSources() []usage.TranscriptSource {
 	var sources []usage.TranscriptSource
-	for _, vendor := range []string{contracts.VendorClaude, contracts.VendorCodex} {
+	for _, vendor := range []string{backendkind.Claude, backendkind.Codex} {
 		if home := nativeHome(vendor); home != "" {
 			sources = append(sources, usage.TranscriptSource{Vendor: vendor, Home: home})
 		}
@@ -188,7 +189,7 @@ func (s *usageSource) transcriptSources() []usage.TranscriptSource {
 }
 
 func nativeHome(vendor string) string {
-	name, err := contracts.ProfileHomeEnv(vendor)
+	name, err := backendkind.HomeEnv(vendor)
 	if err != nil {
 		return ""
 	}
@@ -338,7 +339,7 @@ func (s *usageSource) targets(query usageQuery) []usage.Target {
 			if profile.Vendor != kind {
 				continue
 			}
-			env, envErr := contracts.ProfileEnv(kind, profile.Dir)
+			env, envErr := backendkind.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				s.reportProfileEnv(kind, profile.Name, envErr)
 				continue

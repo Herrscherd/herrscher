@@ -232,7 +232,7 @@
   },
   {
     "description": "Account fallback notice",
-    "other": "aucun compte {{.Vendor}} n'a de quota disponible, la session garde {{.Account}}",
+    "other": "aucun compte {{.Backend}} n'a de quota disponible, la session garde {{.Account}}",
     "id": "terminal.notice.account.no_quota"
   },
   {

@@ -15,11 +15,11 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
 const (
-	grokCommand      = "grok"
 	grokSignedIn     = "You are logged in with "
 	grokUsingAPIKey  = "You are using XAI_API_KEY."
 	grokNotSignedIn  = "You are not authenticated."
@@ -58,7 +58,7 @@ func DefaultRoot(home string) string {
 
 // Dir returns the directory of one profile, refusing a vendor that has no profile home.
 func (s Store) Dir(vendor string, name contracts.ProfileName) (string, error) {
-	if _, err := contracts.ProfileHomeEnv(vendor); err != nil {
+	if err := requireProfileHome(vendor); err != nil {
 		return "", err
 	}
 	return filepath.Join(s.Root, vendor, string(name)), nil
@@ -278,7 +278,7 @@ func OSRunner(ctx context.Context, vendor string, env map[string]string) ([]byte
 }
 
 func inheritedEnv(vendor string, environ []string) []string {
-	if vendor != contracts.VendorGrok {
+	if vendor != backendkind.Grok {
 		return environ
 	}
 	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
@@ -300,17 +300,13 @@ func answerOf(stdout, stderr []byte) []byte {
 	return stderr
 }
 
-// LoginCommand returns the login command of a vendor CLI, not started yet.
-func LoginCommand(ctx context.Context, vendor string) (*exec.Cmd, error) {
-	switch vendor {
-	case contracts.VendorClaude:
-		return exec.CommandContext(ctx, "claude", "auth", "login"), nil
-	case contracts.VendorCodex:
-		return exec.CommandContext(ctx, "codex", "login"), nil
-	case contracts.VendorGrok:
-		return exec.CommandContext(ctx, grokCommand, "login"), nil
+// LoginCommand returns the login command of a backend CLI, not started yet.
+func LoginCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
+	declaration, ok := backendkind.Declaration(backend)
+	if !ok || len(declaration.Login.Command) == 0 {
+		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
 	}
-	return nil, fmt.Errorf("vendor %q: %w", vendor, contracts.ErrNoProfileHome)
+	return commandOf(ctx, declaration.Login.Command), nil
 }
 
 // AddCommand returns the command line that adds the account name of vendor.
@@ -320,7 +316,7 @@ func AddCommand(vendor string, name contracts.ProfileName) string {
 
 // Status reports whether the vendor CLI is logged in under env.
 func Status(ctx context.Context, run Runner, vendor string, env map[string]string) (bool, error) {
-	if _, err := contracts.ProfileHomeEnv(vendor); err != nil {
+	if err := requireProfileHome(vendor); err != nil {
 		return false, err
 	}
 	out, err := run(ctx, vendor, env)
@@ -330,20 +326,21 @@ func Status(ctx context.Context, run Runner, vendor string, env map[string]strin
 	return parseLoggedIn(vendor, out)
 }
 
-func statusCommand(ctx context.Context, vendor string) (*exec.Cmd, error) {
-	switch vendor {
-	case contracts.VendorClaude:
-		return exec.CommandContext(ctx, "claude", "auth", "status"), nil
-	case contracts.VendorCodex:
-		return exec.CommandContext(ctx, "codex", "login", "status"), nil
-	case contracts.VendorGrok:
-		return exec.CommandContext(ctx, grokCommand, "models"), nil
+func statusCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
+	declaration, ok := backendkind.Declaration(backend)
+	if !ok || len(declaration.Status) == 0 {
+		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
 	}
-	return nil, fmt.Errorf("vendor %q: %w", vendor, contracts.ErrNoProfileHome)
+	return commandOf(ctx, declaration.Status), nil
+}
+
+func commandOf(ctx context.Context, argv []string) *exec.Cmd {
+	//nolint:gosec // argv comes from a backend declaration, validated at startup
+	return exec.CommandContext(ctx, argv[0], argv[1:]...)
 }
 
 func parseLoggedIn(vendor string, out []byte) (bool, error) {
-	if vendor == contracts.VendorClaude {
+	if vendor == backendkind.Claude {
 		var status struct {
 			LoggedIn bool `json:"loggedIn"`
 		}
@@ -353,7 +350,7 @@ func parseLoggedIn(vendor string, out []byte) (bool, error) {
 		return status.LoggedIn, nil
 	}
 	text := strings.TrimSpace(string(out))
-	if vendor == contracts.VendorGrok {
+	if vendor == backendkind.Grok {
 		return parseGrokLoggedIn(text)
 	}
 	switch {
@@ -372,5 +369,5 @@ func parseGrokLoggedIn(text string) (bool, error) {
 	case strings.HasPrefix(text, grokNotSignedIn):
 		return false, nil
 	}
-	return false, fmt.Errorf("%s login status: %w", contracts.VendorGrok, errUnrecognisedLoginStatus)
+	return false, fmt.Errorf("%s login status: %w", backendkind.Grok, errUnrecognisedLoginStatus)
 }

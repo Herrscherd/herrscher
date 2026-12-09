@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 )
 
 const claudeTurn = `{"type":"assistant","timestamp":"2026-11-08T10:15:00Z","sessionId":"s1","requestId":"r1","message":{"id":"m1","model":"claude-opus-4-1","usage":{"input_tokens":10,"cache_read_input_tokens":100,"cache_creation_input_tokens":20,"output_tokens":5,"iterations":[{"type":"advisor_message","model":"claude-haiku-4-5","input_tokens":3,"output_tokens":2}]}}}`
@@ -170,8 +170,8 @@ func TestTranscriptIndexReadsOnlyTheNewLinesAndSkipsALinkedHome(t *testing.T) {
 	}
 	now := func() time.Time { return written.Add(12 * time.Hour) }
 	sources := []TranscriptSource{
-		{Vendor: contracts.VendorClaude, Account: "pro", Home: home},
-		{Vendor: contracts.VendorClaude, Account: "perso", Home: filepath.Join(root, "linked")},
+		{Vendor: backendkind.Claude, Account: "pro", Home: home},
+		{Vendor: backendkind.Claude, Account: "perso", Home: filepath.Join(root, "linked")},
 	}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
 	if err := index.Scan(context.Background(), sources); err != nil {
@@ -194,7 +194,7 @@ func TestTranscriptIndexReadsOnlyTheNewLinesAndSkipsALinkedHome(t *testing.T) {
 	if in != 26 {
 		t.Fatalf("input tokens = %d, want two turns and two advisors", in)
 	}
-	if !view.Covered[AccountKey{Vendor: contracts.VendorClaude, Account: "pro"}] || view.Covered[AccountKey{Vendor: contracts.VendorClaude, Account: "perso"}] || !view.Scanned {
+	if !view.Covered[AccountKey{Vendor: backendkind.Claude, Account: "pro"}] || view.Covered[AccountKey{Vendor: backendkind.Claude, Account: "perso"}] || !view.Scanned {
 		t.Fatalf("covered = %v, scanned = %v", view.Covered, view.Scanned)
 	}
 }
@@ -224,9 +224,9 @@ func TestTranscriptIndexSkipsAnUnreadableFileAndDropsAnUncoveredAccount(t *testi
 		t.Fatal(err)
 	}
 	sources := []TranscriptSource{
-		{Vendor: contracts.VendorClaude, Account: "a", Home: homes[0]},
-		{Vendor: contracts.VendorClaude, Account: "b", Home: homes[1]},
-		{Vendor: contracts.VendorClaude, Account: "c", Home: homes[2]},
+		{Vendor: backendkind.Claude, Account: "a", Home: homes[0]},
+		{Vendor: backendkind.Claude, Account: "b", Home: homes[1]},
+		{Vendor: backendkind.Claude, Account: "c", Home: homes[2]},
 	}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
 	if err := index.Scan(context.Background(), sources); err != nil {
@@ -256,7 +256,7 @@ func TestTranscriptIndexReadsAgainATruncatedTranscript(t *testing.T) {
 	}
 	writeTranscript(t, transcript, claudeTurn, turn("2"), turn("3"))
 	stampTranscript(t, transcript, written)
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: backendkind.Claude, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
@@ -283,7 +283,7 @@ func TestTranscriptIndexResumesACodexTranscriptAtItsOffset(t *testing.T) {
 	now := func() time.Time { return written.Add(time.Hour) }
 	writeTranscript(t, transcript, codexMeta, codexContext, codexCount("2026-11-08T10:01:00Z", 5, 5))
 	stampTranscript(t, transcript, written)
-	sources := []TranscriptSource{{Vendor: contracts.VendorCodex, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: backendkind.Codex, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
@@ -310,7 +310,7 @@ func TestTranscriptIndexSavesOnlyWhatChanged(t *testing.T) {
 	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	writeTranscript(t, transcript, claudeTurn)
 	stampTranscript(t, transcript, written)
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: backendkind.Claude, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return written.Add(time.Hour) }}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
@@ -346,7 +346,7 @@ func forgetsPastTheRetention(t *testing.T, root string) {
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC).Add(Retention + 24*time.Hour)
 	writeTranscript(t, transcript, claudeTurn)
 	stampTranscript(t, transcript, now)
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: backendkind.Claude, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return now }}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
@@ -388,7 +388,7 @@ func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: backendkind.Claude, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return written.Add(time.Hour) }}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)

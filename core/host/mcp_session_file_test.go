@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -14,7 +14,7 @@ func TestSessionNameMustBeASingleSegment(t *testing.T) {
 	useVaultState(t)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a/b", "../x", "..", ".", ""} {
-		path, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: contracts.VendorClaude})
+		path, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendkind.Claude})
 		if !errors.Is(err, errMCPSessionName) {
 			t.Fatalf("session %q: err = %v, want errMCPSessionName", name, err)
 		}
@@ -80,8 +80,8 @@ func TestSessionConfigWriteDoesNotFollowASymlinkAtItsPath(t *testing.T) {
 
 func TestWithMCPConfigPathHandsTheSessionFileToTheBackend(t *testing.T) {
 	env := withMCPConfigPath(map[string]string{"A": "1"}, "/state/mcp-sessions/s1/mcp.json")
-	if env[contracts.EnvMCPConfig] != "/state/mcp-sessions/s1/mcp.json" {
-		t.Fatalf("env = %v, want the session file under %s", env, contracts.EnvMCPConfig)
+	if env[envMCPConfig] != "/state/mcp-sessions/s1/mcp.json" {
+		t.Fatalf("env = %v, want the session file under %s", env, envMCPConfig)
 	}
 	if env["A"] != "1" {
 		t.Fatalf("env = %v, want the other variables kept", env)
@@ -91,7 +91,7 @@ func TestWithMCPConfigPathHandsTheSessionFileToTheBackend(t *testing.T) {
 func TestWithMCPConfigPathLeavesTheEnvironmentAloneWithoutAFile(t *testing.T) {
 	base := map[string]string{"A": "1"}
 	env := withMCPConfigPath(base, "")
-	if _, set := env[contracts.EnvMCPConfig]; set {
+	if _, set := env[envMCPConfig]; set {
 		t.Fatalf("env = %v, want no MCP config variable without a file", env)
 	}
 }

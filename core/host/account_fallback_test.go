@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -37,6 +38,7 @@ func newFallbackSource(t *testing.T, read contracts.LimitReader, profiles ...str
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},
 		Limits:   read,
@@ -261,7 +263,7 @@ func TestNoticeIsNotResentWhenTheGatewayPostedItsFallback(t *testing.T) {
 	gateway := &fallbackPostedSink{}
 	admin := &sendRecorder{}
 	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: admin}})
-	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Vendor", "claude"), contracts.Text("Account", "work")}}
+	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "claude"), contracts.Text("Account", "work")}}
 
 	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()

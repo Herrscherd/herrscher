@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -49,7 +50,7 @@ func createTestProfile(t *testing.T, catalog connectionCatalog, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: catalog.accounts}).Create(contracts.VendorClaude, profile); err != nil {
+	if _, err := (accounts.Store{Root: catalog.accounts}).Create(backendkind.Claude, profile); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -73,7 +74,7 @@ func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 func TestListShowsAProviderKeyOfTheConfiguration(t *testing.T) {
 	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"main","vault":"anthropic-main"}]}`)
 	rows := connectionRowsOf(t, catalog, connectionTestState(t))
-	if len(rows) != 1 || rows[0].ID != "provider:anthropic" || rows[0].Type != contracts.VendorClaude || rows[0].Source != connectionSourceProvider {
+	if len(rows) != 1 || rows[0].ID != "provider:anthropic" || rows[0].Type != backendkind.Claude || rows[0].Source != connectionSourceProvider {
 		t.Fatalf("rows = %+v, want the anthropic key shown as the claude connection", rows)
 	}
 }
@@ -103,7 +104,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := connectionTestState(t)
-	if err := st.AddDeclaredConnection("claude:work", contracts.VendorClaude, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.AddDeclaredConnection("claude:work", backendkind.Claude, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
 	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
@@ -348,7 +349,7 @@ func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
 	if !defaults["claude:main"] || defaults["claude:work"] {
 		t.Fatalf("defaults = %v, want claude:main alone as the default of its owner and type", defaults)
 	}
-	if got := st.DefaultConnection(state.LocalPersonID, contracts.VendorClaude, liveSetOf(t, catalog, st)); got != "claude:main" {
+	if got := st.DefaultConnection(state.LocalPersonID, backendkind.Claude, liveSetOf(t, catalog, st)); got != "claude:main" {
 		t.Fatalf("default = %q, want claude:main", got)
 	}
 }

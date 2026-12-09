@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -70,7 +71,7 @@ func accountArgs(messages *clitext.Messages, args []string) (string, contracts.P
 	if len(args) != accountArgCount {
 		return "", "", accountUsage(messages, clitext.ClientLanguage())
 	}
-	if _, err := contracts.ProfileHomeEnv(args[1]); err != nil {
+	if _, err := backendkind.HomeEnv(args[1]); err != nil {
 		return "", "", err
 	}
 	name, err := contracts.ParseProfileName(args[2])
@@ -100,13 +101,13 @@ func listAccounts(ctx context.Context, messages *clitext.Messages, store account
 		return err
 	}
 	native := translator.Text(clitext.AccountNativeLabel, nil)
-	for _, vendor := range []string{contracts.VendorClaude, contracts.VendorCodex, contracts.VendorGrok} {
+	for _, vendor := range []string{backendkind.Claude, backendkind.Codex, backendkind.Grok} {
 		if err := emitf(output, "%-8s %-10s %s\n", vendor, native, loginState(ctx, translator, vendor, nil)); err != nil {
 			return err
 		}
 	}
 	for _, profile := range profiles {
-		env, err := contracts.ProfileEnv(profile.Vendor, profile.Dir)
+		env, err := backendkind.ProfileEnv(profile.Vendor, profile.Dir)
 		if err != nil {
 			continue
 		}
@@ -139,7 +140,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	if err != nil {
 		return err
 	}
-	env, err := contracts.ProfileEnv(vendor, dir)
+	env, err := backendkind.ProfileEnv(vendor, dir)
 	if err != nil {
 		return err
 	}

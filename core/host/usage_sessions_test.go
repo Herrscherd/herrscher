@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -33,14 +34,14 @@ func coverClaudeTranscripts(t *testing.T, source *usageSource, now time.Time) {
 	if err := os.WriteFile(filepath.Join(dir, "session.jsonl"), []byte(line+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sources := []usage.TranscriptSource{{Vendor: contracts.VendorClaude, Home: home}}
+	sources := []usage.TranscriptSource{{Vendor: backendkind.Claude, Home: home}}
 	if err := source.transcripts.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func herrscherTurn(session, account string, at time.Time) usage.Record {
-	return usage.Record{Time: at, Session: session, Vendor: contracts.VendorClaude, Account: account, Model: "opus", In: 7, CacheRead: 300, Cost: 2}
+	return usage.Record{Time: at, Session: session, Vendor: backendkind.Claude, Account: account, Model: "opus", In: 7, CacheRead: 300, Cost: 2}
 }
 
 func TestSessionRowsKeepTheHerrscherNameWhenVendorTranscriptsCoverTheAccount(t *testing.T) {
@@ -105,8 +106,8 @@ func TestInjectionAverageFollowsTheAccountAndVendorFilters(t *testing.T) {
 		wantTurns int
 		wantTotal int64
 	}{
-		{name: "the account pro", query: usageQuery{rng: usage.Range7d, account: usage.AccountKey{Vendor: contracts.VendorClaude, Account: "pro"}}, wantCost: 2.5, wantTurns: 1, wantTotal: 400},
-		{name: "the vendor", query: usageQuery{rng: usage.Range7d, vendor: contracts.VendorClaude}, wantCost: 5.5, wantTurns: 2, wantTotal: 1300},
+		{name: "the account pro", query: usageQuery{rng: usage.Range7d, account: usage.AccountKey{Vendor: backendkind.Claude, Account: "pro"}}, wantCost: 2.5, wantTurns: 1, wantTotal: 400},
+		{name: "the vendor", query: usageQuery{rng: usage.Range7d, vendor: backendkind.Claude}, wantCost: 5.5, wantTurns: 2, wantTotal: 1300},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

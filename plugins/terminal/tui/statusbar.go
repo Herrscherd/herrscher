@@ -283,10 +283,10 @@ func (m *model) fieldPart(fieldID string, target *tab, info contracts.SessionInf
 }
 
 func (m *model) vendorPart(info contracts.SessionInfo) (barPart, bool) {
-	if info.Vendor == "" {
+	if info.Backend == "" {
 		return barPart{}, false
 	}
-	part := barPart{layers: []barLayer{{text: m.st.text.Bold(true).Render(info.Vendor), rank: rankNever}}}
+	part := barPart{layers: []barLayer{{text: m.st.text.Bold(true).Render(info.Backend), rank: rankNever}}}
 	if label := modelLabel(info); label != "" {
 		part.layers = append(part.layers, barLayer{text: " " + m.st.dim.Render(label), rank: rankModel})
 	}

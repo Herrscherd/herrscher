@@ -2,8 +2,7 @@ package gitenv
 
 import "strings"
 
-const builtinVerbs = `submodule
-add
+const builtinVerbs = `add
 am
 annotate
 apply

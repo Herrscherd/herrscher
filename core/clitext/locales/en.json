@@ -4159,6 +4159,11 @@
     "other": "refusing a base ref that looks like a flag: {{.Ref}}"
   },
   {
+    "id": "cli.worktree.flag_branch",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_branch)",
+    "other": "refusing a branch name that looks like a flag: {{.Branch}}"
+  },
+  {
     "id": "cli.worktree.not_a_worktree",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.not_a_worktree)",
     "other": "{{.Path}} already exists and is not a git worktree; move it aside to start this session"

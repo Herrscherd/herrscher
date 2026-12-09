@@ -16,3 +16,11 @@ func CheckBase(base string) error {
 	}
 	return nil
 }
+
+// CheckBranch refuses a branch name git would read as an option, since git takes the value of -b even when it starts with a dash.
+func CheckBranch(branch string) error {
+	if strings.HasPrefix(branch, "-") {
+		return ErrLooksLikeFlag
+	}
+	return nil
+}

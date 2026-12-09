@@ -22,6 +22,9 @@ const receivePackSegment = "receivepack"
 
 const gitProxySegment = "gitproxy"
 
+// EndOfOptions ends the options of a git command: every argument after it is a name, never an option.
+const EndOfOptions = "--end-of-options"
+
 const pushVerb = "push"
 
 const pullVerb = "pull"
@@ -574,10 +577,7 @@ func (refusal RecursionRefusalError) Error() string {
 }
 
 func refuseSubmoduleTransport(verb string, options []string) error {
-	switch verb {
-	case "submodule":
-		return SubmoduleRefusalError{}
-	case sendPackVerb:
+	if verb == sendPackVerb {
 		return nil
 	}
 	for _, option := range options {
@@ -763,14 +763,28 @@ const editOption = "edit"
 
 const configFileOption = "config-file"
 
+const strategyName = "strategy"
+
+const strategyOptionName = "strategy-option"
+
+const mergeVerb = "merge"
+
+const cherryPickVerb = "cherry-pick"
+
 func programOptionNames(verb string) []string {
 	switch verb {
 	case cloneVerb:
 		return []string{templateOption, uploadPackOption}
 	case pushVerb:
 		return []string{uploadPackOption, receivePackOption, execOption}
-	case fetchVerb, pullVerb, lsRemoteVerb:
+	case fetchVerb, lsRemoteVerb:
 		return []string{uploadPackOption, receivePackOption}
+	case pullVerb:
+		return []string{uploadPackOption, receivePackOption, strategyName, strategyOptionName}
+	case mergeVerb:
+		return []string{strategyName, strategyOptionName}
+	case cherryPickVerb:
+		return []string{strategyOptionName}
 	case fetchPackVerb:
 		return []string{uploadPackOption, execOption}
 	case sendPackVerb:
@@ -780,7 +794,7 @@ func programOptionNames(verb string) []string {
 	case grepVerb:
 		return []string{openFilesOption}
 	case rebaseVerb:
-		return []string{execOption}
+		return []string{execOption, strategyName, strategyOptionName}
 	case difftoolVerb:
 		return []string{extcmdOption}
 	case configVerb:
@@ -795,22 +809,45 @@ func programShortLetter(verb, option string) (rune, bool) {
 	if !strings.HasPrefix(option, "-") || strings.HasPrefix(option, "--") {
 		return 0, false
 	}
-	for _, letter := range programShortLetters(verb) {
-		if strings.ContainsRune(option, letter) {
-			return letter, true
+	letters := programShortLetters(verb)
+	valueLetters := programValueLetters(verb)
+	for _, flag := range option[1:] {
+		if strings.ContainsRune(letters, flag) {
+			return flag, true
+		}
+		if strings.ContainsRune(valueLetters, flag) {
+			return 0, false
 		}
 	}
 	return 0, false
+}
+
+func programValueLetters(verb string) string {
+	switch verb {
+	case mergeVerb, pullVerb:
+		return "mFSsX"
+	case rebaseVerb:
+		return "xsXCS"
+	case cherryPickVerb:
+		return "XmS"
+	}
+	return ""
 }
 
 func programShortLetters(verb string) string {
 	switch verb {
 	case grepVerb:
 		return "O"
-	case rebaseVerb, difftoolVerb:
+	case rebaseVerb:
+		return "xsX"
+	case difftoolVerb:
 		return "x"
 	case configVerb:
 		return "e"
+	case mergeVerb, pullVerb:
+		return "sX"
+	case cherryPickVerb:
+		return "X"
 	}
 	return ""
 }

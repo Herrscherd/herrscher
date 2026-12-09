@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 // Head returns the commit HEAD points to in the worktree at dir.
@@ -25,7 +27,7 @@ func Branch(ctx context.Context, dir string) (string, error) {
 
 // Merged reports whether the commit HEAD points to in dir is reachable from base.
 func Merged(ctx context.Context, dir, base string) (bool, error) {
-	_, reachable, err := probe(ctx, dir, "merge-base", "--is-ancestor", "HEAD", base)
+	_, reachable, err := probe(ctx, dir, "merge-base", "--is-ancestor", "HEAD", gitenv.EndOfOptions, base)
 	return reachable, err
 }
 

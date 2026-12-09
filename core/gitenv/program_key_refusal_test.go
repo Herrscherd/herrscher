@@ -22,6 +22,8 @@ func programKeys() []string {
 		"alias.probe", "browser.probe.cmd", "man.viewer", "man.probe.path", "web.browser", "help.browser",
 		"help.format", "instaweb.browser", "difftool.probe.cmd", "mergetool.probe.cmd", "diff.tool",
 		"merge.tool", "interactive.difffilter",
+		"hook.probe.command", "gpg.x509.program", "gpg.ssh.defaultKeyCommand", "core.alternateRefsCommand",
+		"sendemail.sendmailcmd", "sendemail.probe.sendmailcmd",
 	}
 }
 

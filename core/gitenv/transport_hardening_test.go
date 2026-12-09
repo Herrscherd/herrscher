@@ -413,14 +413,13 @@ func gitenvOutput(t *testing.T, repo string, args ...string) ([]byte, error) {
 func isGitenvError(err error) bool {
 	var settings gitenv.SettingsError
 	var upload gitenv.UploadPackRefusalError
-	var submodule gitenv.SubmoduleRefusalError
 	var recursion gitenv.RecursionRefusalError
 	var config gitenv.ConfigRefusalError
 	var commandConfig gitenv.CommandConfigRefusalError
 	var programOption gitenv.ProgramOptionRefusalError
 	var origin gitenv.OriginRefusalError
 	var globalOption gitenv.UnknownGlobalOptionError
-	return errors.As(err, &settings) || errors.As(err, &upload) || errors.As(err, &submodule) || errors.As(err, &recursion) || errors.As(err, &config) ||
+	return errors.As(err, &settings) || errors.As(err, &upload) || errors.As(err, &recursion) || errors.As(err, &config) ||
 		errors.As(err, &commandConfig) || errors.As(err, &programOption) || errors.As(err, &origin) || errors.As(err, &globalOption)
 }
 

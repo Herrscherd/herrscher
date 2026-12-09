@@ -97,10 +97,10 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 	case reusable:
 		return Checkout{Path: wtPath}, nil
 	}
-	args := []string{"-C", repo, subWorktree, "add", wtPath, branch}
+	args := []string{"-C", repo, subWorktree, "add", gitenv.EndOfOptions, wtPath, branch}
 	applied := ""
 	if exists, err := w.BranchExistsAt(ctx, repo, branch); err != nil || !exists {
-		args = []string{"-C", repo, subWorktree, "add", wtPath, "-b", branch}
+		args = []string{"-C", repo, subWorktree, "add", "-b", branch, gitenv.EndOfOptions, wtPath}
 		applied = base
 		if base != "" {
 			args = append(args, base)
@@ -246,7 +246,10 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 	if err != nil {
 		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeHeadUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(leadPath), clitext.ParamErr: err}, err)
 	}
-	out, mergeErr := gitenv.Command(ctx, "-C", leadPath, "merge", "--no-edit", branch).CombinedOutput()
+	if err := gitref.CheckBranch(branch); err != nil {
+		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeFlagBranch, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	out, mergeErr := gitenv.Command(ctx, "-C", leadPath, "merge", "--no-edit", gitenv.EndOfOptions, branch).CombinedOutput()
 	if mergeErr == nil {
 		post, err := w.headAt(ctx, leadPath)
 		if err != nil {
@@ -298,10 +301,11 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 			return NewFailure(w.messages, clitext.WorktreeUncommitted, clitext.Params{clitext.ParamName: strconv.Quote(name)}, nil)
 		}
 	}
-	args := []string{"-C", repo, subWorktree, "remove", wtPath}
+	args := []string{"-C", repo, subWorktree, "remove"}
 	if force {
 		args = append(args, "--force")
 	}
+	args = append(args, gitenv.EndOfOptions, wtPath)
 	out, err := gitenv.Command(ctx, args...).CombinedOutput()
 	if err != nil {
 		removeErr := NewFailure(w.messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)

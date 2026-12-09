@@ -11,9 +11,9 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.5.0
 	github.com/Herrscherd/herrscher-claude-backend v0.25.1
 	github.com/Herrscherd/herrscher-codex-backend v0.12.2
-	github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209004139-00e6124c2931
+	github.com/Herrscherd/herrscher-contracts v0.72.1-0.20261209020324-fcda49b4423b
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
-	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
+	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
 	github.com/Herrscherd/herrscher-github-forge v0.7.1-0.20261208193141-c8ce3ec5a4cd
 	github.com/Herrscherd/herrscher-grok-backend v0.2.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
@@ -24,7 +24,7 @@ require (
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261208193057-9571f6e13149
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.5.0
+	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261209002628-9ea74453103a
 	github.com/Herrscherd/herrscher-transport v0.8.1
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1
@@ -57,7 +57,7 @@ require (
 
 require (
 	filippo.io/hpke v0.4.0 // indirect
-	github.com/Herrscherd/dctl v1.11.0 // indirect
+	github.com/Herrscherd/dctl v1.11.1-0.20261208222912-2f053e5b486a // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect

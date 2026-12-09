@@ -28,6 +28,7 @@ type Handler struct {
 	td               channelAdmin
 	gatewayAdmins    map[string]contracts.ChannelAdmin
 	fallback         accountFallback
+	notices          noticeRouter
 	sup              supervisor
 	wt               Worktrees
 	fg               forges

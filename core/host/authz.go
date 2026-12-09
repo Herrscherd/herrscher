@@ -263,7 +263,7 @@ func (h *hub) displaySubject(path []string, input contracts.Input, subject strin
 func (h *hub) escalate(ctx context.Context, session string, path []string, subject, shown string) (admission, error) {
 	decision, reason := h.desk.decideVerb(ctx, session, approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown})
 	if decision != approval.Allow {
-		h.announceSelfCall(session, "selftools.refused", shown, reason)
+		h.announce(session, contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, shown), contracts.Text(detailParam, reason)}})
 		return admission{}, &accessDeniedError{Reason: reason}
 	}
 	if err := h.selfRestarts.admit(session, strings.Join(path, " ")); err != nil {

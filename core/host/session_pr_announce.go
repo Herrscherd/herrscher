@@ -2,10 +2,10 @@ package host
 
 import (
 	"log/slog"
+	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -43,17 +43,9 @@ func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
 	if !record.Ended() || !p.notices.linked() {
 		return
 	}
-	var key clitext.Key = clitext.SessionPREndedClosed
+	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(nameParam, escapeLine(name)), contracts.Text(numberParam, strconv.Itoa(record.Number))}}
 	if record.State == contracts.PullRequestMerged {
-		key = clitext.SessionPREndedMerged
-	}
-	text, err := p.messages.Text(namedSessionLanguage(p.store, name, p.lang()), key, clitext.Params{
-		clitext.ParamName:   escapeLine(name),
-		clitext.ParamNumber: record.Number,
-	})
-	if err != nil {
-		slog.Warn("session pull request end not announced", "session", name, "err", err)
-		return
+		notice.Code = contracts.CodeSessionPRMerged
 	}
 	claimed, err := p.store.ClaimPullRequestEnd(name)
 	if err != nil {
@@ -63,5 +55,5 @@ func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
 	if !claimed {
 		return
 	}
-	p.notices.emit(name, contracts.Event{T: eventwire.EventNotice, Text: text})
+	p.notices.emit(name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }

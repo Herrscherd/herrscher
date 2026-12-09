@@ -34,7 +34,7 @@ func driftRegistry(lang i18n.Language) mcpRegistry {
 func TestChangeUseSaysADriftInTheOperatorLanguage(t *testing.T) {
 	err := driftRegistry(i18n.French).changeUse(t.Context(), "alpha", true, func(bool) error { return nil })
 	msg := err.Error()
-	for _, want := range []string{"s1", ".claude/settings.json", "permissions.defaultMode", "le changement est annulé", "remets la valeur qu'Herrscher a écrite", "retire cette clé à la main", "relance la commande"} {
+	for _, want := range []string{"s1", ".claude/settings.json", "permissions.defaultMode", "le changement est annulé", "remettez la valeur qu'Herrscher a écrite", "retirez cette clé à la main", "relancez la commande"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("French message %q lacks %q", msg, want)
 		}

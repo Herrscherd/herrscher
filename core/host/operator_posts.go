@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
@@ -25,8 +26,9 @@ const (
 var errLedgerEntryWithoutToken = errors.New("the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
 
 type abandonedWait struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID   string         `json:"id"`
+	Lang i18n.Language  `json:"lang"`
+	Code contracts.Code `json:"code"`
 }
 
 type abandonKey struct {
@@ -355,7 +357,7 @@ func leftSettled(ctx context.Context, gateways []Deps, record operatorPostRecord
 	if !withdrawn {
 		withdrawn, withdrawable = withdrawLeftPost(ctx, gateways, record)
 	}
-	if record.Abandon.Text == "" {
+	if record.Abandon.Code == 0 {
 		return leftOutcome{settled: withdrawn, withdrawn: withdrawn}
 	}
 	key := abandonKey{gateway: record.Gateway, conversation: record.Conversation, wait: record.Abandon.ID}
@@ -375,11 +377,17 @@ func abandonLeftPost(ctx context.Context, gateways []Deps, record operatorPostRe
 			continue
 		}
 		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
+		notice := contracts.Notice{Code: record.Abandon.Code}
 		var err error
 		if poster, private := contracts.OperatorPosterOf(gateway.Gateway); private {
-			_, err = poster.PostForOperator(ctx, conv, record.Abandon.Text)
+			_, err = poster.PostNoticeForOperator(ctx, conv, record.Abandon.Lang, notice)
 		} else {
-			_, err = gateway.Gateway.Post(ctx, conv, record.Abandon.Text)
+			sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+			if !ok {
+				slog.Warn("the abandoned wait was not posted after the restart: the gateway cannot render a notice", "gateway", record.Gateway, "conversation", record.Conversation)
+				return false
+			}
+			_, err = sink.Notify(ctx, conv, record.Abandon.Lang, notice)
 		}
 		if err == nil {
 			return true

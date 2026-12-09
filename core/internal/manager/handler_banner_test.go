@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -66,7 +66,7 @@ func TestSessionBanner(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := (&Handler{messages: clitext.NewMessages()}).sessionBanner(i18n.English, repo, "demo", tc.worktree, tc.branch, "claude", "", tc.shared)
+			got := renderedBanner(t, repo, "demo", tc.worktree, tc.branch, "claude", "", tc.shared)
 			for _, s := range tc.want {
 				if !strings.Contains(got, s) {
 					t.Errorf("banner missing %q\n--- got ---\n%s", s, got)
@@ -82,17 +82,17 @@ func TestSessionBanner(t *testing.T) {
 }
 
 func TestSessionBannerEmptyRepo(t *testing.T) {
-	got := (&Handler{messages: clitext.NewMessages()}).sessionBanner(i18n.English, "", "demo", "", "session/demo", "claude", "", true)
-	if !strings.Contains(got, "Project: **(cwd)**") {
-		t.Errorf("empty repo should render (cwd), got:\n%s", got)
+	got := renderedBanner(t, "", "demo", "", "session/demo", "claude", "", true)
+	if strings.Contains(got, "Project") {
+		t.Errorf("session without repo must have no project line, got:\n%s", got)
 	}
-	if strings.Contains(got, "**.**") || strings.Contains(got, "(``)") {
-		t.Errorf("empty repo must not render misleading path, got:\n%s", got)
+	if strings.Contains(got, "**-**") || strings.Contains(got, "(`") {
+		t.Errorf("session without repo must have no project mark nor repo path, got:\n%s", got)
 	}
 }
 
 func TestSessionBannerNamesTheRequestedModel(t *testing.T) {
-	got := (&Handler{messages: clitext.NewMessages()}).sessionBanner(i18n.English, "/home/me/proj", "demo", "", "session/demo", "claude --model claude-opus-4-8", "claude-opus-5", true)
+	got := renderedBanner(t, "/home/me/proj", "demo", "", "session/demo", "claude --model claude-opus-4-8", "claude-opus-5", true)
 	if !strings.Contains(got, "Model: `claude-opus-5`") {
 		t.Errorf("banner must name the requested model, got:\n%s", got)
 	}
@@ -169,9 +169,28 @@ func TestSessionCreateBanner(t *testing.T) {
 	}
 }
 
+func renderedBanner(t *testing.T, repo, name, worktree, branch, cmd, modelID string, shared bool) string {
+	t.Helper()
+	return renderedNotice(t, sessionBannerNotice(repo, name, worktree, branch, cmd, modelID, shared))
+}
+
+type recordingNoticeRouter struct {
+	channels []string
+	gateways [][]string
+	notices  []contracts.Notice
+}
+
+func (r *recordingNoticeRouter) Notify(_ context.Context, _ state.HomeRef, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
+	r.channels = append(r.channels, channelID)
+	r.gateways = append(r.gateways, gateways)
+	r.notices = append(r.notices, notice)
+}
+
 func assertCreateBanner(t *testing.T, tc createBannerCase) {
 	t.Helper()
-	h, d, _, wt, _, st := newTestHandler(t, tc.homeType)
+	h, _, _, wt, _, st := newTestHandler(t, tc.homeType)
+	router := &recordingNoticeRouter{}
+	h.SetNoticeRouter(router)
 	wt.path = tc.wtPath
 	if err := st.SetHome(tc.homeRef); err != nil {
 		t.Fatal(err)
@@ -189,19 +208,20 @@ func assertCreateBanner(t *testing.T, tc createBannerCase) {
 			t.Errorf("reply missing %q\n--- got ---\n%s", s, reply)
 		}
 	}
-	if len(d.sent) != 1 {
-		t.Fatalf("expected exactly one in-channel Send, got %d: %+v", len(d.sent), d.sent)
+	if len(router.notices) != 1 {
+		t.Fatalf("expected exactly one in-channel banner, got %d: %+v", len(router.notices), router.notices)
 	}
 	sess, _ := st.FindSession("demo")
-	if d.sent[0].channelID != sess.ChannelID {
-		t.Errorf("Send went to %q, want session channel %q", d.sent[0].channelID, sess.ChannelID)
+	if router.channels[0] != sess.ChannelID {
+		t.Errorf("banner went to %q, want session channel %q", router.channels[0], sess.ChannelID)
 	}
+	banner := renderedNotice(t, router.notices[0])
 	for _, s := range tc.wantSend {
-		if !strings.Contains(d.sent[0].content, s) {
-			t.Errorf("in-channel banner missing %q\n--- got ---\n%s", s, d.sent[0].content)
+		if !strings.Contains(banner, s) {
+			t.Errorf("in-channel banner missing %q\n--- got ---\n%s", s, banner)
 		}
 	}
-	if strings.Contains(d.sent[0].content, "Running on") {
-		t.Errorf("in-channel banner must not carry the 'Running on' prefix:\n%s", d.sent[0].content)
+	if strings.Contains(banner, "Running on") {
+		t.Errorf("in-channel banner must not carry the 'Running on' prefix:\n%s", banner)
 	}
 }

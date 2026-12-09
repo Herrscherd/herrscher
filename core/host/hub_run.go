@@ -269,6 +269,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
+	notices := newGatewayNotices(gws)
+	defer notices.Wait()
+	deps.handler.SetNoticeRouter(notices)
 	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
@@ -298,8 +301,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, deps.handler.MCPKeeper())
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
 	runningHub.selfRestarts = newSelfRestarts(store)
-	deps.notices.bind(func(session, key string, params map[string]any) {
-		runningHub.announce(session, key, params)
+	deps.notices.bind(func(session string, notice contracts.Notice) {
+		runningHub.announce(session, notice)
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
@@ -355,7 +358,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	go func() {
 		defer close(resumesStopped)
 		resumeAfterSelfRestart(ctx, store, sessions.Seed, func(session string) string {
-			return messages.text(runningHub.sessionLanguageSource(session)(), "selftools.restart_resumed", nil)
+			return messages.text(runningHub.sessionLanguageSource(session)(), "daemon.restart_resumed", nil)
 		}, log)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
@@ -379,14 +382,14 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
 	return func(family string) {
-		notices.hold(noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
+		notices.hold(contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
 		notices.deliverHeldTo(sessions())
 	}
 }
 
 func undrawnLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
 	return func(family string) {
-		notices.hold(noticeLedgerPostUndrawn, map[string]any{noticeParamFamily: family})
+		notices.hold(contracts.Notice{Code: contracts.CodeOperatorPostUndrawn, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
 		notices.deliverHeldTo(sessions())
 	}
 }

@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	signInTestServer = "agenda"
+	signInTestServer = "family-b"
 	signInTestPerson = "alex"
 	signInTestURL    = "https://agenda.example/mcp"
 	signInTestWait   = 50 * time.Millisecond
@@ -26,13 +26,27 @@ const (
 )
 
 type recordedSignInNotice struct {
+	lang      i18n.Language
 	posted    []string
 	told      []string
 	withdrawn int
 	announced chan string
 }
 
-func (n *recordedSignInNotice) post(_ context.Context, _, text string, _ abandonedWait) func(context.Context) bool {
+func (n *recordedSignInNotice) render(notice contracts.Notice) string {
+	lang := n.lang
+	if lang == 0 {
+		lang = i18n.English
+	}
+	text, err := contracts.NewRenderer().Render(lang, notice)
+	if err != nil {
+		return err.Error()
+	}
+	return text
+}
+
+func (n *recordedSignInNotice) post(_ context.Context, _ string, notice contracts.Notice, _ abandonedWait) func(context.Context) bool {
+	text := n.render(notice)
 	n.posted = append(n.posted, text)
 	select {
 	case n.announced <- text:
@@ -44,9 +58,10 @@ func (n *recordedSignInNotice) post(_ context.Context, _, text string, _ abandon
 	}
 }
 
-func (n *recordedSignInNotice) tell(_ context.Context, _, text string, _ abandonedWait) func() {
+func (n *recordedSignInNotice) tell(_ context.Context, _ string, notice contracts.Notice, _ abandonedWait) func(context.Context) {
+	text := n.render(notice)
 	n.told = append(n.told, text)
-	return func() {}
+	return func(context.Context) {}
 }
 
 type signInFixture struct {
@@ -167,6 +182,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 	fixture.driver.language = func() i18n.Language { return i18n.French }
+	fixture.notice.lang = i18n.French
 
 	fixture.driver.awaitSignIns(context.Background())
 	if len(fixture.notice.posted) != 1 {

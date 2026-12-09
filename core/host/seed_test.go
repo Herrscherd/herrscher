@@ -488,7 +488,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 	}
 	for name, value := range contracts.ParseEnvSetting(settings["env"]) {
 		if strings.Contains(value, "neublox-secret") {
-			t.Fatalf("seed env %s carries the Neublox token", name)
+			t.Fatalf("seed env %s carries the projet-a token", name)
 		}
 	}
 	if base := contracts.ParseEnvSetting(settings["env"])[contracts.EnvOpenAIBaseURL]; !strings.HasPrefix(base, "http://127.0.0.1") {

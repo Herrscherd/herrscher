@@ -8,6 +8,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
+// SetNoticeRouter sends the host notices of new sessions to the gateway their home belongs to.
+func (h *Handler) SetNoticeRouter(router noticeRouter) {
+	h.notices = router
+}
+
 // SetAccountFallback wires the account balancer of new sessions. Until it is set,
 // a new session keeps the account it was planned on.
 func (h *Handler) SetAccountFallback(fallback accountFallback) {
@@ -58,9 +63,15 @@ func (h *Handler) announceAccount(ctx context.Context, req createRequest, channe
 	if req.notice == nil {
 		return
 	}
+	h.notifyChannel(ctx, req, channelID, *req.notice)
+}
+
+func (h *Handler) notifyChannel(ctx context.Context, req createRequest, channelID string, notice contracts.Notice) {
 	var gateways []string
 	if req.adopted != "" {
 		gateways = req.options.gateways
 	}
-	h.fallback.Notify(ctx, req.home, gateways, channelID, h.noticeLanguage(req.lang), *req.notice)
+	if h.notices != nil {
+		h.notices.Notify(ctx, req.home, gateways, channelID, h.noticeLanguage(req.lang), notice)
+	}
 }

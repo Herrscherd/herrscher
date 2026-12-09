@@ -66,8 +66,6 @@ const (
 	HealthConnectorNoTool                   = "cli.health.facts.connector_no_tool"
 	HealthConnectorCount                    = "cli.health.facts.connector_count"
 	ConnectorOAuthLink                      = "cli.connector.oauth_link"
-	ConnectorDeviceCode                     = "cli.connector.device_code"
-	ConnectorOAuthNote                      = "cli.connector.oauth_note"
 	ConnectorOAuthPageSuccess               = "cli.connector.oauth_page_success"
 	ConnectorOAuthPageFailure               = "cli.connector.oauth_page_failure"
 	HostFaultOAuthReconnect                 = "cli.host.fault.oauth_reconnect"
@@ -166,8 +164,6 @@ func connectorKeys() map[Key][]string {
 		ConnectorDefaultNotSet:                         {ParamID},
 		ConnectorSecretMissing:                         {ParamName},
 		ConnectorOAuthLink:                             {ParamLink},
-		ConnectorDeviceCode:                            {ParamLink, ParamCode},
-		ConnectorOAuthNote:                             nil,
 		ConnectorOAuthPageSuccess:                      nil,
 		ConnectorOAuthPageFailure:                      nil,
 		ConnectorSettingMissing:                        {ParamKind, ParamFamily, ParamName},

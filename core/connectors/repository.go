@@ -14,6 +14,9 @@ import (
 // ErrRepositoryRefused reports a repository no connection gives the caller at the level asked for.
 var ErrRepositoryRefused = errors.New("no connection of this connector gives you this repository at this level")
 
+// ErrUnknownPrincipal reports a caller that is neither a session nor the operator, so no connection reaches it.
+var ErrUnknownPrincipal = errors.New("your identity is not recognised, so no connection of this connector reaches you")
+
 // ErrRepositoryMalformed reports a repository name that is not one owner and one name, each made of letters, digits, dots, dashes and underscores.
 var ErrRepositoryMalformed = errors.New("the repository is not an owner/name pair")
 
@@ -48,6 +51,9 @@ func anyInstance(Instance) bool {
 
 func (s Service) admitRepositoryWhere(ctx context.Context, caller Caller, repository string, effect contracts.Effect, accept func(Instance) bool) (Instance, error) {
 	if !caller.isOperator() && caller.Incarnation == "" {
+		if caller.Session == "" {
+			return Instance{}, ErrUnknownPrincipal
+		}
 		return Instance{}, ErrNoIncarnation
 	}
 	instance, err := s.admitRepository(caller, repository, effect, accept)

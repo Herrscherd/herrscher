@@ -8703,6 +8703,16 @@
     "other": "le lien a été envoyé à l'opérateur mais son entrée au registre n'a pas pu être écrite"
   },
   {
+    "id": "cli.host.fault.unknown_principal",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "votre identité n'est pas reconnue, aucune connexion de ce connecteur ne vous atteint"
+  },
+  {
+    "id": "cli.host.fault.no_incarnation",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "votre session n'a pas d'identité enregistrée dans l'état du démon, elle n'atteint donc aucun connecteur"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvrez ce lien dans un navigateur pour vous connecter, puis revenez ici : {{.Link}}"

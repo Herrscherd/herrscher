@@ -8718,6 +8718,16 @@
     "other": "the link was sent to the operator but its ledger entry could not be written"
   },
   {
+    "id": "cli.host.fault.unknown_principal",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "your identity is not recognised, so no connection of this connector reaches you"
+  },
+  {
+    "id": "cli.host.fault.no_incarnation",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "this session has no persisted identity in the daemon's state, so it reaches no connector"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"

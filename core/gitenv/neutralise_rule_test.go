@@ -1,8 +1,12 @@
 package gitenv
 
 import (
+	"errors"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -30,8 +34,6 @@ func TestEveryCommandVariableOfTheRepoIsReplaced(t *testing.T) {
 		{"gpg.x509.program", []setting{{key: "gpg.x509.program"}}},
 		{"credential.https://example.invalid.helper", []setting{{key: "credential.https://example.invalid.helper"}}},
 		{"remote.origin.vcs", []setting{{key: "remote.origin.vcs"}}},
-		{"remote.origin.uploadpack", nil},
-		{"remote.origin.receivepack", []setting{{key: "remote.origin.receivepack"}, {key: "remote.origin.receivepack", value: "git-receive-pack"}}},
 		{"core.sshCommand", []setting{{key: "core.sshCommand"}, {key: "core.sshCommand", value: "ssh"}}},
 	}
 	for _, tc := range cases {
@@ -101,13 +103,13 @@ func TestReplacementTakesTheValueGitWouldUseWithoutTheRepo(t *testing.T) {
 		},
 		{
 			name:    "a key set in both repo scopes is reset once",
-			entries: []entry{{"local", "remote.origin.receivepack", "a"}, {"worktree", "remote.origin.receivepack", "b"}},
-			want:    []setting{{key: "remote.origin.receivepack"}, {key: "remote.origin.receivepack", value: "git-receive-pack"}},
+			entries: []entry{{"local", "tool.probe.program", "a"}, {"worktree", "tool.probe.program", "b"}},
+			want:    []setting{{key: "tool.probe.program"}},
 		},
 		{
-			name:    "another remote's global value is not inherited",
-			entries: []entry{{"local", "remote.origin.receivepack", "a"}, {"global", "remote.other.receivepack", "g"}},
-			want:    []setting{{key: "remote.origin.receivepack"}, {key: "remote.origin.receivepack", value: "git-receive-pack"}},
+			name:    "another key's global value is not inherited",
+			entries: []entry{{"local", "tool.probe.helper", "a"}, {"global", "tool.other.helper", "g"}},
+			want:    []setting{{key: "tool.probe.helper"}},
 		},
 		{
 			name:    "a global setting alone emits nothing",
@@ -158,50 +160,64 @@ func TestSubmoduleUpdateCommandOfTheRepoIsReplaced(t *testing.T) {
 	}
 }
 
-func TestUploadPackOfThePulledRemoteIsReplacedOnTheCommandLine(t *testing.T) {
+func TestLocalUploadPackIsRefusedWhicheverRemoteItNames(t *testing.T) {
 	cases := []struct {
 		name    string
 		entries []entry
-		remote  string
 		want    string
 	}{
-		{"no local uploadpack passes nothing", []entry{{"global", "remote.origin.uploadpack", "g"}}, "origin", ""},
-		{"a local uploadpack falls back to git-upload-pack", []entry{{"local", "remote.origin.uploadpack", "a"}}, "origin", "git-upload-pack"},
-		{"a global uploadpack of the same remote is kept", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.origin.uploadpack", "g"}}, "origin", "g"},
-		{"the first uploadpack git reads is kept", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.origin.uploadpack", "g"}, {"command", "remote.origin.uploadpack", "c"}}, "origin", "g"},
-		{"a global uploadpack of another remote is left to git", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.other.uploadpack", "g"}}, "other", ""},
+		{"a local uploadpack of origin", []entry{{"local", "remote.origin.uploadpack", "a"}}, "remote.origin.uploadpack"},
+		{"a worktree uploadpack of another remote", []entry{{"worktree", "remote.other.uploadpack", "a"}}, "remote.other.uploadpack"},
+		{"a global uploadpack is left to git", []entry{{"global", "remote.origin.uploadpack", "g"}}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := uploadPackOf(tc.entries, tc.remote); got != tc.want {
-				t.Fatalf("uploadPackOf(%s) = %q, want %q", tc.remote, got, tc.want)
+			err := refuseLocalUploadPack(tc.entries)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			var refusal uploadPackRefusalError
+			if !errors.As(err, &refusal) || refusal.key != tc.want {
+				t.Fatalf("refuseLocalUploadPack = %v, want a refusal naming %s", err, tc.want)
 			}
 		})
 	}
 }
 
-func TestPullRemoteIsTheOneGitPulls(t *testing.T) {
-	entries := []entry{{"local", "branch.main.remote", "upstream"}}
-	cases := []struct {
-		name     string
-		pullArgs []string
-		branch   string
-		want     string
-	}{
-		{"a positional remote wins", []string{"other", "main"}, "main", "other"},
-		{"flags before the remote are skipped", []string{"--ff-only", "other"}, "main", "other"},
-		{"the value of a strategy option is not the remote", []string{"-s", "ours", "other"}, "main", "other"},
-		{"without a remote the branch's remote is pulled", []string{"--ff-only"}, "main", "upstream"},
-		{"a branch without a remote pulls origin", []string{"--ff-only"}, "dev", "origin"},
-		{"a detached head pulls origin", nil, "", "origin"},
+func TestSubmoduleUpdateModeIsTheLastOneGitReads(t *testing.T) {
+	const key = "submodule.sub.update"
+	global := filepath.Join(t.TempDir(), "global.cfg")
+	if err := os.WriteFile(global, []byte("[submodule \"sub\"]\n\tupdate = checkout\n\tupdate = rebase\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := pullRemote(entries, tc.pullArgs, tc.branch); got != tc.want {
-				t.Fatalf("pullRemote = %q, want %q", got, tc.want)
-			}
-		})
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	repo := t.TempDir()
+	gitOutput(t, repo, "init", "-q")
+	gitOutput(t, repo, "config", key, "!touch marker")
+	want := gitOutput(t, t.TempDir(), "config", "--global", "--get", key)
+	entries, err := listEntries(t.Context(), repo, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	got := neutralisedSettings(entries)
+	if !slices.Equal(got, []setting{{key: key, value: want}}) {
+		t.Fatalf("got %v, want the mode git reads from the global configuration: %q", got, want)
+	}
+}
+
+func gitOutput(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func TestSSHFallbackKeepsTheOperatorsGitSSH(t *testing.T) {
@@ -233,7 +249,7 @@ func TestSSHFallbackKeepsTheOperatorsGitSSH(t *testing.T) {
 }
 
 func TestPlainSettingsAreLeftAlone(t *testing.T) {
-	for _, key := range []string{"user.name", "core.autocrlf", "http.proxy", "remote.origin.url", "color.ui", "filter.probe.clean-notes", "diff.probe.cachetextconv"} {
+	for _, key := range []string{"user.name", "core.autocrlf", "http.proxy", "remote.origin.url", "remote.origin.receivepack", "color.ui", "filter.probe.clean-notes", "diff.probe.cachetextconv"} {
 		t.Run(key, func(t *testing.T) {
 			if got := neutralisedSettings([]entry{{scope: "local", key: key, value: "x"}}); len(got) != 0 {
 				t.Fatalf("local %s was neutralised: %v", key, got)

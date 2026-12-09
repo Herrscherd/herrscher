@@ -11,21 +11,77 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
-func TestPullCannotRunTheUploadPackOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
-	origin, clone := originAndClone(t)
-	marker := filepath.Join(t.TempDir(), "fired")
-	script := filepath.Join(t.TempDir(), "upload.sh")
-	writeExecutable(t, script, "#!/bin/sh\necho fired >> '"+marker+"'\nexec git-upload-pack \"$@\"\n")
-	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", script)
-	advanceOrigin(t, origin, "two")
-	rawGit(t, clone, "pull", "--ff-only")
-	if !fired(marker) {
-		t.Fatal("control: raw git pull did not run the upload-pack of the repo")
+func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, origin, clone, script string)
+		pull  []string
+		key   string
+	}{
+		{
+			name: "origin",
+			setup: func(t *testing.T, _, clone, script string) {
+				t.Helper()
+				gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", script)
+			},
+			pull: []string{"pull", "--ff-only"},
+			key:  "remote.origin.uploadpack",
+		},
+		{
+			name: "another remote, with a tag main and the branch pointing at it",
+			setup: func(t *testing.T, origin, clone, script string) {
+				t.Helper()
+				gitenvtest.Git(t, clone, "remote", "add", "other", origin)
+				gitenvtest.Git(t, origin, "tag", "main")
+				gitenvtest.Git(t, clone, "config", "branch.main.remote", "other")
+				gitenvtest.Git(t, clone, "config", "branch.main.merge", "refs/heads/main")
+				gitenvtest.Git(t, clone, "config", "remote.other.uploadpack", script)
+			},
+			pull: []string{"pull", "--ff-only"},
+			key:  "remote.other.uploadpack",
+		},
+		{
+			name: "a positional remote after -j",
+			setup: func(t *testing.T, origin, clone, script string) {
+				t.Helper()
+				gitenvtest.Git(t, clone, "remote", "add", "other", origin)
+				gitenvtest.Git(t, clone, "config", "remote.other.uploadpack", script)
+			},
+			pull: []string{"pull", "-j", "2", "--ff-only", "other", "main"},
+			key:  "remote.other.uploadpack",
+		},
+		{
+			name: "a positional remote behind bundled short flags",
+			setup: func(t *testing.T, origin, clone, script string) {
+				t.Helper()
+				gitenvtest.Git(t, clone, "remote", "add", "other", origin)
+				gitenvtest.Git(t, clone, "config", "remote.other.uploadpack", script)
+			},
+			pull: []string{"pull", "-qs", "ort", "--ff-only", "other", "main"},
+			key:  "remote.other.uploadpack",
+		},
 	}
-	removeMarker(t, marker)
-	advanceOrigin(t, origin, "tre")
-	runHardened(t, clone, marker, []string{"pull", "--ff-only"})
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateGitConfig(t)
+			origin, clone := originAndClone(t)
+			marker := filepath.Join(t.TempDir(), "fired")
+			script := filepath.Join(t.TempDir(), "upload.sh")
+			writeExecutable(t, script, "#!/bin/sh\necho fired >> '"+marker+"'\nexec git-upload-pack \"$@\"\n")
+			tc.setup(t, origin, clone, script)
+			advanceOrigin(t, origin, "two")
+			rawGit(t, clone, tc.pull...)
+			if !fired(marker) {
+				t.Fatal("control: raw git pull did not run the upload-pack of the repo")
+			}
+			removeMarker(t, marker)
+			advanceOrigin(t, origin, "tre")
+			requireRefusal(t, gitenv.Command(t.Context(), append([]string{"-C", clone}, tc.pull...)...), tc.key)
+			if fired(marker) {
+				t.Fatal("git pull ran the upload-pack the repo sets")
+			}
+		})
+	}
 }
 
 func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
@@ -36,15 +92,8 @@ func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
 	globalScript := filepath.Join(t.TempDir(), "global-upload.sh")
 	writeExecutable(t, globalScript, "#!/bin/sh\necho global >> '"+globalMarker+"'\nexec git-upload-pack \"$@\"\n")
 	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"other\"]\n\tuploadpack = "+globalScript+"\n"))
-	localScript := filepath.Join(t.TempDir(), "local-upload.sh")
-	localMarker := filepath.Join(t.TempDir(), "local")
-	writeExecutable(t, localScript, "#!/bin/sh\necho local >> '"+localMarker+"'\nexit 1\n")
-	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", localScript)
 	advanceOrigin(t, origin, "two")
 	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only", "other", "main"), "")
-	if fired(localMarker) {
-		t.Fatal("git pull ran the upload-pack of origin, which the pulled remote does not use")
-	}
 	if !fired(globalMarker) {
 		t.Fatal("the upload-pack of the global configuration for the pulled remote did not run: it must be kept")
 	}
@@ -274,6 +323,17 @@ func unsetEnv(t *testing.T, name string) {
 	t.Setenv(name, "")
 	if err := os.Unsetenv(name); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func requireRefusal(t *testing.T, cmd *exec.Cmd, key string) {
+	t.Helper()
+	err := cmd.Run()
+	if err == nil {
+		t.Fatalf("%v succeeded, want a refusal naming %s", cmd.Args, key)
+	}
+	if !strings.Contains(err.Error(), key) {
+		t.Fatalf("%v failed with %v, want a refusal naming %s", cmd.Args, err, key)
 	}
 }
 

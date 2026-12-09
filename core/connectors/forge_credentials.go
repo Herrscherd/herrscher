@@ -15,6 +15,7 @@ const settingHost = "host"
 type ForgeConnection struct {
 	Name        string
 	Host        contracts.ForgeHost
+	Folders     []string
 	Credentials contracts.ForgeCredentials
 }
 
@@ -56,7 +57,7 @@ func (s Service) ForgeConnections(_ context.Context) ([]ForgeConnection, error) 
 		if err != nil {
 			continue
 		}
-		connections = append(connections, ForgeConnection{Name: instance.Name, Host: bound.host, Credentials: bound})
+		connections = append(connections, ForgeConnection{Name: instance.Name, Host: bound.host, Folders: instance.Folders, Credentials: bound})
 	}
 	return connections, nil
 }

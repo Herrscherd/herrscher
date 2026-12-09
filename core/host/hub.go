@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -533,9 +534,25 @@ func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 			slog.Warn("repos unavailable", "err", err)
 			continue
 		}
-		out = append(out, remoteRepos(repos)...)
+		out = append(out, remoteRepos(coveredRepos(connection.Folders, repos))...)
 	}
 	return out, nil
+}
+
+func coveredRepos(folders []string, repos []forge.Repo) []forge.Repo {
+	covered := make(map[string]bool, len(folders))
+	for _, folder := range folders {
+		if canonical, err := connectors.CanonicalRepository(folder); err == nil {
+			covered[canonical] = true
+		}
+	}
+	var out []forge.Repo
+	for _, repo := range repos {
+		if canonical, err := connectors.CanonicalRepository(repo.FullName); err == nil && covered[canonical] {
+			out = append(out, repo)
+		}
+	}
+	return out
 }
 
 func remoteRepos(repos []forge.Repo) []contracts.RepoRef {

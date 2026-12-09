@@ -27,7 +27,9 @@ type connectorHost struct {
 func newConnectorHost(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
 	host := &connectorHost{families: make(map[string]*connectorVerbs, len(declared))}
 	for _, connector := range declared {
-		host.families[connector.Family()] = newConnectorVerbs(hosts, cliMessages, lang, store, partDir, notices, connector)
+		verbs := newConnectorVerbs(hosts, cliMessages, lang, store, partDir, notices, connector)
+		verbs.bindPeers(declared)
+		host.families[connector.Family()] = verbs
 	}
 	return host
 }

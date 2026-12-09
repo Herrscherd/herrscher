@@ -117,6 +117,7 @@ type Service struct {
 	gates       *syncGates
 	posted      *postedNotices
 	forgetBound time.Duration
+	families    []*contracts.Connector
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
@@ -474,6 +475,7 @@ func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contrac
 		}
 		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
 	}
+	config.Peers = s.peerResolver(config.Settings)
 	return config, secrets, nil
 }
 

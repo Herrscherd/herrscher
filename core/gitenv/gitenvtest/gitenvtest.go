@@ -42,3 +42,14 @@ func PointInheritedGitDirAt(tb testing.TB, repo string) {
 	tb.Helper()
 	tb.Setenv("GIT_DIR", filepath.Join(repo, ".git"))
 }
+
+// HasVariable reports whether env sets the variable name, compared without regard to case.
+func HasVariable(env []string, name string) bool {
+	for _, entry := range env {
+		key, _, _ := strings.Cut(entry, "=")
+		if strings.EqualFold(key, name) {
+			return true
+		}
+	}
+	return false
+}

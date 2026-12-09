@@ -32,6 +32,14 @@ const lsRemoteVerb = "ls-remote"
 
 const cloneVerb = "clone"
 
+const archiveVerb = "archive"
+
+const fetchPackVerb = "fetch-pack"
+
+const sendPackVerb = "send-pack"
+
+const uploadArchiveSegment = "uploadarchive"
+
 const gitlinkMode = "160000"
 
 const hooksKey = "core.hooksPath"
@@ -225,7 +233,7 @@ func (state *hardening) clone(args []string, verb int) error {
 
 func isTransportVerb(verb string) bool {
 	switch verb {
-	case "fetch", pushVerb, lsRemoteVerb, "remote":
+	case "fetch", pushVerb, lsRemoteVerb, "remote", archiveVerb, fetchPackVerb, sendPackVerb:
 		return true
 	}
 	return false
@@ -506,6 +514,8 @@ func isUnoverridableTransportProgram(verb, key string) bool {
 		return true
 	case receivePackSegment:
 		return verb == pushVerb
+	case uploadArchiveSegment:
+		return verb == archiveVerb
 	}
 	return false
 }
@@ -676,6 +686,12 @@ func programOptionNames(verb string) []string {
 		return []string{uploadPackOption, receivePackOption, execOption}
 	case fetchVerb, pullVerb, lsRemoteVerb:
 		return []string{uploadPackOption, receivePackOption}
+	case fetchPackVerb:
+		return []string{uploadPackOption, execOption}
+	case sendPackVerb:
+		return []string{receivePackOption, execOption}
+	case archiveVerb:
+		return []string{execOption}
 	}
 	return nil
 }
@@ -914,7 +930,7 @@ func steersGit(entry string) bool {
 	}
 	switch name {
 	case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
-		"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
+		"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
 		"GIT_REPLACE_REF_BASE", "GIT_ATTR_SOURCE", "GIT_PREFIX", "GIT_EXEC_PATH",
 		"GIT_QUARANTINE_PATH", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
 		"GIT_LITERAL_PATHSPECS":

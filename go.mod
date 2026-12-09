@@ -20,7 +20,7 @@ require (
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
 	github.com/Herrscherd/herrscher-mail v0.3.1-0.20261209043116-1c94d76bc199
 	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209042904-6253bfb571d0
-	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209042906-11e1a455fa75
+	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209051057-ae0a97c3f0b3
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.2.1-0.20261209042816-88db2115cea5
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0

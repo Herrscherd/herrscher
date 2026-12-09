@@ -36,6 +36,8 @@ github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209042904-6253bfb5
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209042904-6253bfb571d0/go.mod h1:dhspkGSisTL9Mrl+LxRaVfG9+Bkw6yejp3rYCehAyeA=
 github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209042906-11e1a455fa75 h1:j00G71EyzL9JNBdEtLjjDi1n8n0rxL913cFreep+Klw=
 github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209042906-11e1a455fa75/go.mod h1:BbC73LbafW7GsI5nMrp5Cn5NxGzav42X9OZz11X0b40=
+github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209051057-ae0a97c3f0b3 h1:M4gvSNFh+oaKrXaA9lri1RwdPr1bUowQZQZy/zTUQC0=
+github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209051057-ae0a97c3f0b3/go.mod h1:BbC73LbafW7GsI5nMrp5Cn5NxGzav42X9OZz11X0b40=
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1 h1:wFBXof+M2Uf1MpyDojxuUgiBgRm47axupQClBBs/sYY=
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1/go.mod h1:nDgNZs364zy9ynsZ26WmRztixBuqVp9n7Qgvbs+pfso=
 github.com/Herrscherd/herrscher-rclone-drive v0.2.1-0.20261209042816-88db2115cea5 h1:V4Ku1717IOurp052RMJX1+Q5bvZkPnlKN701rcdTqCg=

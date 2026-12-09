@@ -4244,6 +4244,11 @@
     "other": "refused: the repository sets {{.Key}}, which would run a program during transport"
   },
   {
+    "id": "cli.worktree.git_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_config_refused)",
+    "other": "refused: the clone would set {{.Key}}, which would run a program or a hook"
+  },
+  {
     "id": "cli.worktree.git_settings_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
     "other": "cannot read the command settings of the repository: {{.Err}}"

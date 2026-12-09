@@ -24,6 +24,10 @@ const gitProxySegment = "gitproxy"
 
 const pushVerb = "push"
 
+const pullVerb = "pull"
+
+const cloneVerb = "clone"
+
 const gitlinkMode = "160000"
 
 const hooksKey = "core.hooksPath"
@@ -116,6 +120,8 @@ func parseCount(value string) int {
 	return count
 }
 
+type entryLister func(ctx context.Context, dir string, globals []string) ([]entry, error)
+
 type hardening struct {
 	settings  []setting
 	variables []string
@@ -142,8 +148,12 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 
 func (state *hardening) apply(ctx context.Context, dir string, args []string, verb int) error {
 	switch {
+	case args[verb] == cloneVerb:
+		return state.clone(args, verb)
+	case args[verb] == pullVerb:
+		return state.transport(ctx, dir, args, verb, listEntries)
 	case isTransportVerb(args[verb]):
-		return state.transport(ctx, dir, args, verb)
+		return state.transport(ctx, dir, args, verb, listOwnEntries)
 	case runsConfiguredCommands(args[verb:]):
 		return state.configured(ctx, dir, args, verb)
 	case isLocalVerb(args[verb]):
@@ -171,11 +181,11 @@ func (state *hardening) configured(ctx context.Context, dir string, args []strin
 	return nil
 }
 
-func (state *hardening) transport(ctx context.Context, dir string, args []string, verb int) error {
+func (state *hardening) transport(ctx context.Context, dir string, args []string, verb int, list entryLister) error {
 	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
-	entries, err := listOwnEntries(ctx, dir, args[:verb])
+	entries, err := list(ctx, dir, args[:verb])
 	if err != nil {
 		return err
 	}
@@ -185,6 +195,17 @@ func (state *hardening) transport(ctx context.Context, dir string, args []string
 	state.settings = append(state.settings, neutralisedSettings(entries)...)
 	state.settings = append(state.settings, noSubmoduleRecursion()...)
 	state.settings = append(state.settings, hooksSettings(entries)...)
+	return nil
+}
+
+func (state *hardening) clone(args []string, verb int) error {
+	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	if err := refuseTransportConfig(args); err != nil {
+		return err
+	}
+	state.settings = append(state.settings, noSubmoduleRecursion()...)
 	return nil
 }
 
@@ -513,8 +534,82 @@ func requestsRecursion(word string) bool {
 
 const recurseSubmodulesName = "recurse-submodules"
 
+const recursiveName = "recursive"
+
+const configOptionName = "config"
+
 func isRecurseSubmodulesOption(name string) bool {
-	return name != "" && (strings.HasPrefix(recurseSubmodulesName, name) || strings.HasPrefix(name, recurseSubmodulesName))
+	return name != "" && (isOptionNameOf(name, recurseSubmodulesName) || isOptionNameOf(name, recursiveName))
+}
+
+func isOptionNameOf(name, option string) bool {
+	return strings.HasPrefix(option, name) || strings.HasPrefix(name, option)
+}
+
+// ConfigRefusalError refuses a clone option that would set a key running a program or a hook of the new repository.
+type ConfigRefusalError struct {
+	Key string
+}
+
+func (refusal ConfigRefusalError) Error() string {
+	return fmt.Sprintf("refused: clone would set %s, which would run a program or a hook", refusal.Key)
+}
+
+func refuseTransportConfig(args []string) error {
+	for position := 0; position < len(args); position++ {
+		pair, skip, isConfig := configPair(args, position)
+		if !isConfig {
+			continue
+		}
+		position += skip
+		if key, _, _ := strings.Cut(pair, "="); steersTransport(key) {
+			return ConfigRefusalError{Key: key}
+		}
+	}
+	return nil
+}
+
+func configPair(args []string, position int) (string, int, bool) {
+	arg := args[position]
+	switch {
+	case arg == "-c":
+		return valueAfter(args, position), 1, true
+	case strings.HasPrefix(arg, "--"):
+		name, value, hasValue := strings.Cut(arg[len("--"):], "=")
+		if !isOptionNameOf(name, configOptionName) || name == "" {
+			return "", 0, false
+		}
+		if hasValue {
+			return value, 0, true
+		}
+		return valueAfter(args, position), 1, true
+	case strings.HasPrefix(arg, "-") && strings.ContainsRune(arg, 'c'):
+		rest := arg[strings.IndexByte(arg, 'c')+1:]
+		if rest == "" {
+			return valueAfter(args, position), 1, true
+		}
+		return rest, 0, true
+	}
+	return "", 0, false
+}
+
+func valueAfter(args []string, position int) string {
+	if position+1 < len(args) {
+		return args[position+1]
+	}
+	return ""
+}
+
+func steersTransport(key string) bool {
+	lower := strings.ToLower(key)
+	last := lastSegment(lower)
+	switch {
+	case endsWithCommandVariable(last), last == uploadPackSegment, last == receivePackSegment, last == gitProxySegment:
+		return true
+	case strings.EqualFold(key, hooksKey), strings.HasPrefix(lower, "protocol."), strings.HasPrefix(lower, "include"):
+		return true
+	}
+	return false
 }
 
 func noSubmoduleRecursion() []setting {

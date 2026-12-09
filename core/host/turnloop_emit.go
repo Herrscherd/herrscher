@@ -118,11 +118,12 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, text string, abandon abandonedWait, targets []operatorTarget) ([]operatorPost, bool) {
+func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, abandon abandonedWait, targets []operatorTarget) ([]operatorPost, bool) {
 	var posts []operatorPost
 	landed := false
+	lang := d.textLanguage()()
 	for _, target := range targets {
-		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
+		posted, err := target.poster.PostNoticeForOperator(ctx, target.conv, lang, notice)
 		if err != nil {
 			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", target.conv.Gateway, "err", err)
 		}
@@ -151,18 +152,6 @@ func (d *sessionDriver) gatewayConversation(gateway contracts.GatewaySet) contra
 	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
 }
 
-func (d *sessionDriver) postToGateways(ctx context.Context, text string) {
-	for _, gateway := range d.gateways {
-		if gateway.Gateway == nil {
-			continue
-		}
-		conv := d.gatewayConversation(gateway)
-		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
-			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
-		}
-	}
-}
-
 func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostRecord {
 	var records []operatorPostRecord
 	for _, gateway := range d.gateways {
@@ -175,14 +164,19 @@ func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostReco
 	return records
 }
 
-func (d *sessionDriver) postRecordedToGateways(ctx context.Context, text string, abandon abandonedWait) []operatorPost {
+func (d *sessionDriver) postRecordedToGateways(ctx context.Context, notice contracts.Notice, abandon abandonedWait) []operatorPost {
 	var posts []operatorPost
 	for _, gateway := range d.gateways {
 		if gateway.Gateway == nil {
 			continue
 		}
+		sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
 		conv := d.gatewayConversation(gateway)
-		posted, err := gateway.Gateway.Post(ctx, conv, text)
+		if !ok {
+			d.noticeLog.Warn("operator notice not posted: the gateway cannot render a notice", keySession, d.name, "gateway", conv.Gateway)
+			continue
+		}
+		posted, err := sink.Notify(ctx, conv, d.tellLanguage(), notice)
 		if err != nil {
 			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
 			continue

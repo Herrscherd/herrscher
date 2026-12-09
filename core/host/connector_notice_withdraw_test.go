@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 type withdrawingGateway struct {
@@ -19,7 +20,7 @@ func (g *withdrawingGateway) Manifest() contracts.Manifest {
 	return contracts.Manifest{Kind: "chat"}
 }
 
-func (g *withdrawingGateway) PostForOperator(context.Context, contracts.Conversation, string) (contracts.MessageID, error) {
+func (g *withdrawingGateway) PostNoticeForOperator(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
 	return "", errors.New("the post is not part of this test")
 }
 

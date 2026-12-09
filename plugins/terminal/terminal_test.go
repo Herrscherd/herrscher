@@ -158,7 +158,10 @@ func TestNotifyRendersTheNoticeInTheLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
-	if re.Event.T != eventwire.EventNotice || re.Event.Text != inFrench {
+	if re.Event.T != eventwire.EventNotice || re.Event.Notice == nil {
+		t.Fatalf("Notify emitted %+v, want a notice event", re.Event)
+	}
+	if rendered, err := RenderNotice(i18n.French, *re.Event.Notice); err != nil || rendered != inFrench {
 		t.Fatalf("Notify emitted %+v, want a notice event with %q", re.Event, inFrench)
 	}
 }

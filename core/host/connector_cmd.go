@@ -460,7 +460,7 @@ func (v *connectorVerbs) tellReconnect(ctx context.Context, session, instance st
 	if found, err := v.service.Catalog().Find(instance); err == nil {
 		kind = found.Kind
 	}
-	v.notices.tellOperator(context.WithoutCancel(ctx), session, noticeConnectorReconnect, map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance, noticeParamKind: kind})
+	v.notices.tellOperator(context.WithoutCancel(ctx), session, contracts.Notice{Code: contracts.CodeConnectorReconnect, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, instance), contracts.Text(noticeParamKind, kind)}})
 }
 
 func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) string {

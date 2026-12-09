@@ -20,16 +20,16 @@ import (
 )
 
 func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testing.T) {
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	rig := newConnectorRigOwnedBy(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, "sam")
 	rig.fake = fake
-	if err := rig.store.AddDeclaredConnection("drive:box", "drive", "sam", true, noComputedConnections); err != nil {
+	if err := rig.store.AddDeclaredConnection("alpha:box", "alpha", "sam", true, noComputedConnections); err != nil {
 		t.Fatal(err)
 	}
 	fake.SetForgetBroken(true)
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", connectorstest.KindPlain, "--agents", "read")
-	rig.allowOnly(t, "drive add box --kind plain --agents read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", connectorstest.KindPlain, "--agents", "read")
+	rig.allowOnly(t, "alpha add box --kind plain --agents read")
 	call := <-done
 	if call.err == nil {
 		t.Fatal("a plain add over a declared connection succeeded, want a refusal")
@@ -51,14 +51,14 @@ func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 	rig, tokens := newOAuthAddRigOwnedBy(t, provider, "sam")
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	waitFor(t, "the link to be noted with its message", func() bool {
 		raw, err := os.ReadFile(ledger)
 		return err == nil && strings.Contains(string(raw), "private-1")
 	})
-	if err := rig.store.AddDeclaredConnection("drive:box", "drive", "sam", false, noComputedConnections); err != nil {
-		t.Fatalf("declare drive:box during the sign in: %v", err)
+	if err := rig.store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); err != nil {
+		t.Fatalf("declare alpha:box during the sign in: %v", err)
 	}
 	private, _ := rig.gateway.operatorPosts()
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
@@ -77,7 +77,7 @@ func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 
 func assertDeclaredOwnedBy(t *testing.T, store *state.State) {
 	t.Helper()
-	const id, owner = "drive:box", "sam"
+	const id, owner = "alpha:box", "sam"
 	for _, mark := range store.SnapshotConnectionMarks() {
 		if mark.ID == id {
 			if mark.Owner != owner || !mark.Declared {
@@ -100,10 +100,10 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddDeclaredConnection("drive:box", "drive", "sam", true, noComputedConnections); err != nil {
+	if err = store.AddDeclaredConnection("alpha:box", "alpha", "sam", true, noComputedConnections); err != nil {
 		t.Fatal(err)
 	}
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	box := connectorNameOf(t, "box")
 
 	written := false
@@ -123,7 +123,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	}
 	assertDeclaredOwnedBy(t, reloaded)
 	for _, mark := range reloaded.SnapshotConnectionMarks() {
-		if mark.ID == "drive:box" && !mark.Default {
+		if mark.ID == "alpha:box" && !mark.Default {
 			t.Fatal("the refused terminal add took the default of sam, want it kept")
 		}
 	}
@@ -140,7 +140,7 @@ func TestTheTerminalWriteHoldsTheConnectionLockAcrossRecheckAndWrite(t *testing.
 	if _, err := state.LoadState(statePath); err != nil {
 		t.Fatal(err)
 	}
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), connectorNameOf(t, "box"), func(commit ConnectorTerminalWrite) error {
 		return commit(func() error {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
@@ -168,9 +168,9 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t, "")
-	catalog.families = []string{"drive"}
+	catalog.families = []string{"alpha"}
 	catalog.partDir = filepath.Dir(statePath)
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	connector := fake.Connector()
 	box := connectorNameOf(t, "box")
 
@@ -190,7 +190,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "drive:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
 		declaration <- addErr
 	}()
 	declarationErr := receive(t, declaration, "the declaration while the terminal prompt is open")
@@ -214,9 +214,9 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t, "")
-	catalog.families = []string{"drive"}
+	catalog.families = []string{"alpha"}
 	catalog.partDir = filepath.Dir(statePath)
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	connector := fake.Connector()
 	box := connectorNameOf(t, "box")
 
@@ -242,7 +242,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "drive:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
 		close(declared)
 		declaration <- addErr
 	}()
@@ -284,11 +284,11 @@ func receive[T any](t *testing.T, ch <-chan T, what string) T {
 func TestAnOAuthAddOverADeclaredConnectionPostsNoSignInLink(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRigOwnedBy(t, provider, "sam")
-	if err := rig.store.AddDeclaredConnection("drive:box", "drive", "sam", false, noComputedConnections); err != nil {
+	if err := rig.store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); err != nil {
 		t.Fatal(err)
 	}
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	call := <-done
 	if call.err == nil || !strings.Contains(call.err.Error(), "already exists") {

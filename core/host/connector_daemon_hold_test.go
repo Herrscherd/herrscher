@@ -20,14 +20,14 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	if _, err := state.LoadState(statePath); err != nil {
 		t.Fatal(err)
 	}
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	notices := &noticeSlot{}
 	notices.bindOperator(operatorChannel{
 		reaches: func(string) bool { return true },
-		post: func(context.Context, string, string, map[string]any, *operatorPostLedger) (func(context.Context) bool, bool, error) {
+		post: func(context.Context, string, contracts.Notice, *operatorPostLedger) (func(context.Context) bool, bool, error) {
 			return func(context.Context) bool { return true }, true, nil
 		},
-		tell: func(context.Context, string, string, map[string]any) {},
+		tell: func(context.Context, string, contracts.Notice) {},
 	})
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), testLanguage(), nil, partDir, notices, fake.Connector())
 	held, release := fake.Hold()

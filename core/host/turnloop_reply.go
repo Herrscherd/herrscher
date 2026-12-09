@@ -8,7 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -90,10 +89,6 @@ func (d *sessionDriver) fanOut(ctx context.Context, event contracts.Event) {
 
 func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notice) {
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
-}
-
-func (d *sessionDriver) renderNotice(notice contracts.Notice) string {
-	return clitext.RenderNotice(effectiveLanguage(d.textLanguage()()), notice)
 }
 
 func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {

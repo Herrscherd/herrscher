@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -21,9 +22,9 @@ func operatorPosting(posts *[]string, posted bool, sessions ...string) *noticeSl
 	slot := &noticeSlot{}
 	slot.bindOperator(operatorChannel{
 		reaches: func(session string) bool { return reached[session] },
-		post: func(_ context.Context, session, key string, _ map[string]any, _ *operatorPostLedger) (func(context.Context) bool, bool, error) {
+		post: func(_ context.Context, session string, notice contracts.Notice, _ *operatorPostLedger) (func(context.Context) bool, bool, error) {
 			if posts != nil {
-				*posts = append(*posts, session+" "+key)
+				*posts = append(*posts, session+" "+fmt.Sprint(notice.Code))
 			}
 			return func(context.Context) bool { return true }, posted, nil
 		},
@@ -49,11 +50,11 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 	var posts []string
 	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(&posts, true, "alpha"), "bravo", []string{"alpha"}, notice, nil)
+	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(&posts, true, "alpha"), "family-b", []string{"alpha"}, notice, nil)
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want true once the operator post was made", posted, err)
 	}
-	if len(posts) != 1 || posts[0] != "alpha "+noticeConnectorNotice {
+	if len(posts) != 1 || posts[0] != "alpha "+fmt.Sprint(contracts.CodeConnectorNotice) {
 		t.Fatalf("posts = %v, want one connector notice to alpha", posts)
 	}
 }
@@ -61,7 +62,7 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 func TestANoticeNotPostedIsNotDelivered(t *testing.T) {
 	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(nil, false, "alpha"), "bravo", []string{"alpha"}, notice, nil)
+	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(nil, false, "alpha"), "family-b", []string{"alpha"}, notice, nil)
 	if err != nil || posted {
 		t.Fatalf("deliverNotice = %v, %v, want false when the post did not land so the host retries it", posted, err)
 	}

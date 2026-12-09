@@ -125,35 +125,29 @@ func clippedSubject(subject string) string {
 	return string(runes[:announcedSubjectRunes]) + "…"
 }
 
-func (h *hub) announceSelfCall(session, key, subject, detail string) {
-	h.announce(session, key, map[string]any{"Subject": subject, "Detail": detail})
-}
-
 func (h *hub) operatorChannel() operatorChannel {
 	return operatorChannel{
 		reaches: func(session string) bool { return h.sessions != nil && h.sessions.reachesOperator(session) },
-		post: func(ctx context.Context, session, key string, params map[string]any, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
+		post: func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
 			if h.sessions == nil {
 				return func(context.Context) bool { return true }, false, nil
 			}
-			text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
-			return h.sessions.postToOperator(ctx, session, text, abandonedWait{}, ledger)
+			return h.sessions.postToOperator(ctx, session, notice, abandonedWait{}, ledger)
 		},
 		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
-		tell: func(ctx context.Context, session, key string, params map[string]any) {
+		tell: func(_ context.Context, session string, notice contracts.Notice) {
 			if h.sessions != nil {
-				h.sessions.tellGateways(ctx, session, h.messages.text(h.sessionLanguageSource(session)(), key, params))
+				h.sessions.tellGateways(session, notice)
 			}
 		},
 	}
 }
 
-func (h *hub) announce(session, key string, params map[string]any) {
+func (h *hub) announce(session string, notice contracts.Notice) {
 	if h.eventPublisher == nil || session == "" {
 		return
 	}
-	text := h.messages.text(h.sessionLanguageSource(session)(), key, params)
-	h.eventPublisher(session, contracts.Event{T: eventwire.EventNotice, Text: text})
+	h.eventPublisher(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
 const (

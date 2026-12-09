@@ -116,7 +116,7 @@ func TestSessionLimitKeepsItsEnglishTextAndItsSentinel(t *testing.T) {
 	if !errors.Is(err, ErrSessionLimit) {
 		t.Fatal("SessionLimitError must still match ErrSessionLimit")
 	}
-	if got, want := renderNotice(t, i18n.French, err), "limite de sessions atteinte : 3 sessions autorisées ; ferme-en une avant d'en créer une autre"; got != want {
+	if got, want := renderNotice(t, i18n.French, err), "limite de sessions atteinte : 3 sessions autorisées ; fermez-en une avant d'en créer une autre"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}
 	if got, want := renderNotice(t, i18n.English, err), "session limit reached: 3 sessions allowed; close one before creating another"; got != want {
@@ -159,7 +159,7 @@ func TestSentinelsKeepTheirIdentityAndRenderInFrench(t *testing.T) {
 	if ErrNoHome.Error() != "no home set; run `set home` first" {
 		t.Fatalf("ErrNoHome text changed: %q", ErrNoHome.Error())
 	}
-	if got, want := renderNotice(t, i18n.French, ErrNoHome), "aucun accueil défini ; lance d'abord `set home`"; got != want {
+	if got, want := renderNotice(t, i18n.French, ErrNoHome), "aucun accueil défini ; lancez d'abord `set home`"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}
 }

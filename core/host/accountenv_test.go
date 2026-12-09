@@ -149,7 +149,7 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 	}
 	for _, value := range env {
 		if strings.Contains(value, "nbx-secret-token") {
-			t.Fatal("the Neublox token reached the vendor child env")
+			t.Fatal("the projet-a token reached the vendor child env")
 		}
 	}
 }

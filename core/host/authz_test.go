@@ -120,7 +120,7 @@ func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 		}
 	}
 	if _, err := h.authorize(ctx, []string{"session", "send", "--name", "stranger"}); err == nil {
-		t.Fatal("lead must not drive a session it did not delegate")
+		t.Fatal("lead must not alpha a session it did not delegate")
 	}
 }
 
@@ -237,7 +237,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 }
 
 func TestEverySessionNamingVerbIsClassified(t *testing.T) {
-	reg, hosted := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "drive").Connector()})
+	reg, hosted := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
 	if len(hosted.families) == 0 {
 		t.Fatal("the registry hosts no connector, so its verbs go unclassified")
 	}

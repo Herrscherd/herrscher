@@ -313,6 +313,26 @@ func (l *operatorPostLedger) withdrawRecord(gateways func() []Deps, record opera
 	}
 }
 
+func (l *operatorPostLedger) withdrawNoticeRecords(notice noticeKey, gateways func() []Deps) func(context.Context) bool {
+	return func(ctx context.Context) bool {
+		if l == nil {
+			return true
+		}
+		records, err := l.load()
+		if err != nil {
+			slog.Warn("the posts for the operator could not be read to withdraw a notice", "path", l.path, "err", err)
+			return false
+		}
+		withdrawn := true
+		for index := range records {
+			if records[index].Instance == notice.instance && records[index].NoticeID == notice.id && !l.withdrawRecord(gateways, records[index])(ctx) {
+				withdrawn = false
+			}
+		}
+		return withdrawn
+	}
+}
+
 func (l *operatorPostLedger) recordRefusals(remainders map[string]leftOutcome) ([]operatorPostRecord, error) {
 	if len(remainders) == 0 {
 		return nil, nil

@@ -149,7 +149,7 @@ func (v *connectorVerbs) warnStuck(notices *noticeSlot, sessions []string, key n
 	}
 }
 
-func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notices *noticeSlot, sessions func() []string) {
+func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notices *noticeSlot, sessions func() []string, gateways func() []Deps) {
 	if c == nil {
 		return
 	}
@@ -158,7 +158,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 		running.Go(func() {
 			verbs.service.RunNotifies(ctx,
 				func(instance string, notice contracts.OperatorNotice) bool {
-					delivered, err := verbs.deliverNotice(ctx, notices, instance, sessions(), notice)
+					delivered, err := verbs.deliverNotice(ctx, notices, instance, sessions(), notice, gateways)
 					if err != nil {
 						log.Warn("connector notice post reported an error", "family", verbs.family, "instance", instance, "key", notice.Key, "err", err)
 					}
@@ -178,7 +178,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 	running.Wait()
 }
 
-func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, instance string, sessions []string, notice contracts.OperatorNotice) (bool, error) {
+func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, instance string, sessions []string, notice contracts.OperatorNotice, gateways func() []Deps) (bool, error) {
 	key := noticeKey{instance: instance, id: notice.ID}
 	cleared, stuck := v.retained.retry(ctx, key)
 	if stuck {
@@ -186,6 +186,9 @@ func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot,
 	}
 	if !cleared {
 		return false, errNoticeWithdrawPending
+	}
+	if notice.Withdraw {
+		return v.withdrawNotice(ctx, key, gateways), nil
 	}
 	session, reached := operatorSession(notices, sessions)
 	if !reached {
@@ -200,6 +203,15 @@ func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot,
 		v.retained.keep(key, withdraw)
 	}
 	return false, err
+}
+
+func (v *connectorVerbs) withdrawNotice(ctx context.Context, key noticeKey, gateways func() []Deps) bool {
+	withdraw := v.ledger.withdrawNoticeRecords(key, gateways)
+	if withdraw(ctx) {
+		return true
+	}
+	v.retained.keep(key, withdraw)
+	return false
 }
 
 func operatorSession(notices *noticeSlot, sessions []string) (string, bool) {

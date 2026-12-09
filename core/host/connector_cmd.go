@@ -147,6 +147,11 @@ func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang 
 
 func (v *connectorVerbs) connector() *contracts.Connector { return v.service.Connector() }
 
+func (v *connectorVerbs) bindPeers(families []*contracts.Connector) {
+	v.service = v.service.WithPeerFamilies(families)
+	v.remover = v.service
+}
+
 func (v *connectorVerbs) commands() []contracts.Cmd {
 	family := v.family
 	commands := []contracts.Cmd{

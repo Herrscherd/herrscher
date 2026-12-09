@@ -32,22 +32,22 @@ func stageNamed(stages []StageUsage, name string) StageUsage {
 func TestStageBehindCountsSessionsWhereTheBackendRanAfterTheStage(t *testing.T) {
 	at := testNow().Add(-time.Hour)
 	records := []Record{
-		stageRecord(at, "claude", "s1", "p1", prunerStage, contracts.CompactDone),
-		stageRecord(at, "claude", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
-		stageRecord(at, "claude", "s2", "p2", prunerStage, contracts.CompactFailed),
-		stageRecord(at, "claude", "s3", "", prunerStage, contracts.CompactShort),
-		stageRecord(at, "claude", "s3", "", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s4", "p4", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "codex", "s5", "p5", prunerStage, contracts.CompactDone),
-		stageRecord(at, "codex", "s5", "p5", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s6", "p6", prunerStage, contracts.CompactSkipped),
-		stageRecord(at, "claude", "s6", "p6", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s7", "p7", prunerStage, contracts.CompactDryRun),
-		stageRecord(at, "claude", "s7", "p7", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s8", "p8", prunerStage, contracts.CompactDone),
-		stageRecord(at, "claude", "s8", "p8", contracts.CompactStageBackend, contracts.CompactSkipped),
-		stageRecord(at, "claude", "s9", "p9", prunerStage, contracts.CompactFailed),
-		stageRecord(at, "claude", "s9", "p9", contracts.CompactStageBackend, contracts.CompactDryRun),
+		stageRecord(at, "vendor-a", "s1", "p1", prunerStage, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
+		stageRecord(at, "vendor-a", "s2", "p2", prunerStage, contracts.CompactFailed),
+		stageRecord(at, "vendor-a", "s3", "", prunerStage, contracts.CompactShort),
+		stageRecord(at, "vendor-a", "s3", "", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s4", "p4", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-b", "s5", "p5", prunerStage, contracts.CompactDone),
+		stageRecord(at, "vendor-b", "s5", "p5", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s6", "p6", prunerStage, contracts.CompactSkipped),
+		stageRecord(at, "vendor-a", "s6", "p6", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s7", "p7", prunerStage, contracts.CompactDryRun),
+		stageRecord(at, "vendor-a", "s7", "p7", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s8", "p8", prunerStage, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s8", "p8", contracts.CompactStageBackend, contracts.CompactSkipped),
+		stageRecord(at, "vendor-a", "s9", "p9", prunerStage, contracts.CompactFailed),
+		stageRecord(at, "vendor-a", "s9", "p9", contracts.CompactStageBackend, contracts.CompactDryRun),
 	}
 	tests := []struct {
 		name         string
@@ -57,7 +57,7 @@ func TestStageBehindCountsSessionsWhereTheBackendRanAfterTheStage(t *testing.T) 
 		wantBehind   int
 	}{
 		{name: "every vendor counted when the key is zero", wantRuns: 8, wantSessions: 6, wantBehind: 3},
-		{name: "only the vendor of the key counted", key: AccountKey{Vendor: "claude"}, wantRuns: 7, wantSessions: 5, wantBehind: 2},
+		{name: "only the vendor of the key counted", key: AccountKey{Vendor: "vendor-a"}, wantRuns: 7, wantSessions: 5, wantBehind: 2},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,10 +72,10 @@ func TestStageBehindCountsSessionsWhereTheBackendRanAfterTheStage(t *testing.T) 
 func TestStageBehindDoesNotDependOnTheOrderOfTheRecords(t *testing.T) {
 	at := testNow().Add(-time.Hour)
 	records := []Record{
-		stageRecord(at, "claude", "s1", "p1", prunerStage, contracts.CompactDone),
-		stageRecord(at, "claude", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
-		stageRecord(at, "claude", "s2", "p2", prunerStage, contracts.CompactFailed),
-		stageRecord(at, "claude", "s2", "p2", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s1", "p1", prunerStage, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
+		stageRecord(at, "vendor-a", "s2", "p2", prunerStage, contracts.CompactFailed),
+		stageRecord(at, "vendor-a", "s2", "p2", contracts.CompactStageBackend, contracts.CompactDone),
 	}
 	reversed := slices.Clone(records)
 	slices.Reverse(reversed)
@@ -108,9 +108,9 @@ func TestStageBehindShare(t *testing.T) {
 func TestCompactionsFollowTheAccountFilterLikeTurns(t *testing.T) {
 	at := testNow().Add(-time.Hour)
 	legacy := stageRecord(at, "", "s1", "", prunerStage, contracts.CompactDone)
-	pro := stageRecord(at, "claude", "s1", "", prunerStage, contracts.CompactDone)
+	pro := stageRecord(at, "vendor-a", "s1", "", prunerStage, contracts.CompactDone)
 	pro.Account = "pro"
-	perso := stageRecord(at, "claude", "s1", "", prunerStage, contracts.CompactDone)
+	perso := stageRecord(at, "vendor-a", "s1", "", prunerStage, contracts.CompactDone)
 	perso.Account = "perso"
 	records := []Record{legacy, pro, perso}
 	tests := []struct {
@@ -119,7 +119,7 @@ func TestCompactionsFollowTheAccountFilterLikeTurns(t *testing.T) {
 		want int
 	}{
 		{name: "no filter keeps the unaccounted record too", want: 3},
-		{name: "an account filter leaves the unaccounted record out", key: AccountKey{Vendor: "claude", Account: "pro"}, want: 1},
+		{name: "an account filter leaves the unaccounted record out", key: AccountKey{Vendor: "vendor-a", Account: "pro"}, want: 1},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

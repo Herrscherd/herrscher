@@ -108,7 +108,7 @@ func TestBuildRegistryOffersAPluginMemoryVerb(t *testing.T) {
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake-verbs", Category: contracts.CategoryOrchestrator},
 		MemoryVerbs: []contracts.MemoryVerb{{
-			Cmd: contracts.New("acme", "restore").Do(nil),
+			Cmd: contracts.New("memory", "restore").Do(nil),
 			Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
 				return contracts.Result{}, nil
 			},
@@ -129,11 +129,11 @@ func TestBuildRegistryOffersAPluginMemoryVerb(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, spec := range specs {
-		if strings.Join(spec.Path, " ") == "acme restore" {
+		if strings.Join(spec.Path, " ") == "memory restore" {
 			return
 		}
 	}
-	t.Fatal("acme restore, declared by a plugin, is not offered by the host registry")
+	t.Fatal("memory restore, declared by a plugin, is not offered by the host registry")
 }
 
 type neutralUnexpectedError struct {

@@ -111,7 +111,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := admitPluginVerbs(addContributedVerbs(sessions.messages, reg, extra), options, sessions); err != nil {
+	if err := admitPluginVerbs(addContributedVerbs(sessions.messages, reg, extra, nil), options, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
@@ -151,11 +151,11 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 	return addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState)
 }
 
-func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd) error {
+func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd, openFamilies map[string]bool) error {
 	families := reg.Families()
 	var refused []error
 	for _, cmd := range cmds {
-		if len(cmd.Path) > 0 && families[cmd.Path[0]] {
+		if len(cmd.Path) > 0 && families[cmd.Path[0]] && !openFamilies[cmd.Path[0]] {
 			refused = append(refused, &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]})
 			continue
 		}

@@ -176,7 +176,9 @@ The host builds its command registry once, at startup, in a fixed order:
 2. The plugin memory verbs, in the order the plugins registered them.
 3. The contributed commands, in gateway order: the order in which the gateways were registered, as `GatewayHub.Kinds()` lists them.
 
-The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. A plugin command whose first word is a core command family, such as `connection`, is set aside the same way, with a notice that names the family.
+The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. The overlap rule applies on every channel and in every family.
+
+A plugin command whose first word is a core command family is set aside with a notice that names the family, except on the memory channel, where two families are open: `memory` and `skill`. A memory verb may add to these families, with the access level it declares (an admin verb stays admin), but never overlaps a command the host registers in them. Contributed commands get no open family, so they cannot reach `memory` or `skill`.
 
 ## Connectors
 

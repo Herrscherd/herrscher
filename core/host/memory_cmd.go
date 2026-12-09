@@ -30,7 +30,11 @@ func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []con
 	for _, verb := range verbs {
 		cmds = append(cmds, memoryVerbCmd(messages, verb))
 	}
-	return addContributedVerbs(messages, reg, cmds)
+	return addContributedVerbs(messages, reg, cmds, memoryOpenFamilies())
+}
+
+func memoryOpenFamilies() map[string]bool {
+	return map[string]bool{"memory": true, "skill": true}
 }
 
 func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.Cmd {

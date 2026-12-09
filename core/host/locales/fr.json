@@ -655,6 +655,11 @@
     "other": "le verbe du plugin « {{.Path}} » chevauche le verbe déjà enregistré « {{.Existing}} » : il est refusé. Vérifiez ce plugin."
   },
   {
+    "id": "registry.clash",
+    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
+    "other": "la commande de l'hôte « {{.Path}} » chevauche la commande contribuée « {{.Existing}} » : l'hôte ne peut pas construire son registre de commandes"
+  },
+  {
     "id": "serve.registry",
     "description": "The command registry cannot be built, Detail carries the cause",
     "other": "construction du registre des commandes impossible : {{.Detail}}"

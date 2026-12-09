@@ -168,6 +168,16 @@ and therefore needs the write level on that folder.
    of `connectors.AccessRead`: the rename runs and the file is gone from its old
    name.
 
+## Registration order
+
+The host builds its command registry once, at startup, in a fixed order:
+
+1. The host verbs, all of them, so a plugin can never displace one.
+2. The plugin memory verbs, in the order the plugins registered them.
+3. The contributed commands, in gateway order: the order in which the gateways were registered, as `GatewayHub.Kinds()` lists them.
+
+The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. A plugin command whose first word is a core command family, such as `connection`, is set aside the same way, with a notice that names the family.
+
 ## Connectors
 
 A connector plugin brings an external capability an agent reads from or acts

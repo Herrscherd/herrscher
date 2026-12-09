@@ -62,8 +62,8 @@ func TestAPluginGatewayVerbIsMarkedContributedInTheRegistry(t *testing.T) {
 	path := []string{"alpha", "channel", "read"}
 	cmd := contracts.New(path...).Do(nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addPluginVerbs(newHostMessages(), reg, []contracts.Cmd{cmd}); err != nil {
-		t.Fatalf("addPluginVerbs: %v", err)
+	if err := addContributedVerbs(newHostMessages(), reg, []contracts.Cmd{cmd}); err != nil {
+		t.Fatalf("addContributedVerbs: %v", err)
 	}
 	if !reg.Contributed(path) {
 		t.Fatal("a gateway verb is not marked contributed in the registry")

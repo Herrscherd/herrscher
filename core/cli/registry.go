@@ -21,7 +21,6 @@ import (
 var (
 	errEmptyPath        = errors.New("cli: command with empty path")
 	errDuplicateCommand = errors.New("cli: duplicate command")
-	errContributedClash = errors.New("cli: contributed clash")
 	errUnknownCommand   = errors.New("unknown command")
 	errMissingRequired  = errors.New("missing required")
 	errUnknownFlag      = errors.New("unknown flag")
@@ -203,7 +202,7 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 	}
 	for _, registered := range r.cmds {
 		if r.contributed[key(registered.Path)] && overlapping(registered.Path, cmd.Path) {
-			return usageFailure(r.messages, errContributedClash, clitext.Params{clitext.ParamPath: strconv.Quote(key(cmd.Path)), clitext.ParamExisting: strconv.Quote(key(registered.Path))})
+			return &ContributedClashError{Path: cmd.Path, Existing: registered.Path}
 		}
 	}
 	r.cmds = append(r.cmds, cmd)

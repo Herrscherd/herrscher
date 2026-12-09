@@ -5,7 +5,6 @@ const (
 	TaskNeedsText               = "cli.task.needs_text"
 	ErrorLine                   = "cli.error.line"
 	CommandUnknown              = "cli.command.unknown"
-	CommandOverlapsContributed  = "cli.command.overlaps_contributed"
 	WhoamiUnknownArgument       = "cli.whoami.unknown_argument"
 	EnvContinuing               = "cli.env.continuing"
 	EnvOpenFailed               = "cli.env.open_failed"
@@ -36,7 +35,6 @@ func cliKeys() map[Key][]string {
 		TaskNeedsText:               {ParamVerb},
 		ErrorLine:                   {ParamMessage},
 		CommandUnknown:              {ParamName},
-		CommandOverlapsContributed:  {ParamPath, ParamExisting},
 		WhoamiUnknownArgument:       {ParamArg},
 		EnvContinuing:               {ParamErr},
 		EnvOpenFailed:               {ParamErr},

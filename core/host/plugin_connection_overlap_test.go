@@ -39,7 +39,7 @@ func TestAPluginMemoryVerbOverlappingAHostConnectionVerbIsLeftOutAndTheHostStart
 	cases := []struct {
 		lang i18n.Language
 		want string
-	}{{i18n.French, "chevauche"}, {i18n.English, "overlaps"}}
+	}{{i18n.French, "famille"}, {i18n.English, "core command family"}}
 	for _, tc := range cases {
 		var warnings bytes.Buffer
 		keyed := neutralMemoryVerbAt([]string{"connection", "add", "--key"}, neutralKeyedReadAccess())
@@ -92,5 +92,40 @@ func TestTwoPluginContributedVerbsOverlappingAreSetAsideWithANotice(t *testing.T
 	path, _, taken := reg.Resolve([]string{"acme", "keyed", "--key", "x"})
 	if !taken || !slices.Equal(path, []string{"acme", "keyed"}) || !reg.Contributed(path) {
 		t.Fatalf("the first plugin verb is not the one that runs: path %v, taken %v", path, taken)
+	}
+}
+
+func TestPluginMemoryVerbInAHostFamilyIsSetAsideWithANotice(t *testing.T) {
+	var warnings bytes.Buffer
+	reserved := neutralMemoryVerbAt([]string{"connection", "frob"}, neutralKeyedReadAccess())
+	reg, err := buildRegistryWithPluginMemoryVerbs(t, i18n.English, &warnings, reserved)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	if !strings.Contains(warnings.String(), "core command family") {
+		t.Fatalf("no notice for the plugin memory verb in the core family connection: %q", warnings.String())
+	}
+	if path, _, taken := reg.Resolve([]string{"connection", "frob"}); taken && slices.Equal(path, []string{"connection", "frob"}) {
+		t.Fatal("the plugin memory verb in the core family connection was admitted")
+	}
+}
+
+func TestHostVerbsRegisterBeforePluginVerbsOnEveryChannel(t *testing.T) {
+	var warnings bytes.Buffer
+	keyed := neutralMemoryVerbAt([]string{"connection", "add", "--key"}, neutralKeyedReadAccess())
+	memoryReg, err := buildRegistryWithPluginMemoryVerbs(t, i18n.English, &warnings, keyed)
+	if err != nil {
+		t.Fatalf("the host did not start on the memory channel: %v", err)
+	}
+	plugin := contracts.New("connection", "add", "--key").Access(contracts.ResourceFolder, contracts.LevelRead).Do(nil)
+	contributedReg, err := buildRegistryWithPluginCommands(t, &warnings, plugin)
+	if err != nil {
+		t.Fatalf("the host did not start on the contributed channel: %v", err)
+	}
+	for _, reg := range []*cli.Registry{memoryReg, contributedReg} {
+		path, _, taken := reg.Resolve([]string{"connection", "add", "--key", "x"})
+		if !taken || !slices.Equal(path, []string{"connection", "add"}) || reg.Contributed(path) {
+			t.Fatalf("a plugin verb displaced the host verb: path %v, taken %v", path, taken)
+		}
 	}
 }

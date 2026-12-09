@@ -155,11 +155,6 @@
     "other": "commande inconnue {{.Name}}"
   },
   {
-    "id": "cli.command.overlaps_contributed",
-    "description": "Erreur pour une commande dont le chemin chevauche une commande apportée par un plugin",
-    "other": "la commande {{.Path}} chevauche la commande apportée par un plugin {{.Existing}}"
-  },
-  {
     "id": "cli.param.missing",
     "description": "Erreur pour un paramètre obligatoire absent de la commande",
     "other": "{{.Command}} : --{{.Name}} est obligatoire"

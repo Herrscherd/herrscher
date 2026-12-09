@@ -111,7 +111,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := admitPluginVerbs(addPluginVerbs(sessions.messages, reg, extra), options, sessions); err != nil {
+	if err := admitPluginVerbs(addContributedVerbs(sessions.messages, reg, extra), options, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
@@ -151,23 +151,14 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 	return addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState)
 }
 
-func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts.Cmd) error {
+func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd) error {
 	families := reg.Families()
 	var refused []error
-	admitted := make([]contracts.Cmd, 0, len(extra))
-	for _, cmd := range extra {
+	for _, cmd := range cmds {
 		if len(cmd.Path) > 0 && families[cmd.Path[0]] {
 			refused = append(refused, &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]})
 			continue
 		}
-		admitted = append(admitted, cmd)
-	}
-	return errors.Join(append(refused, addContributedVerbs(messages, reg, admitted))...)
-}
-
-func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd) error {
-	var refused []error
-	for _, cmd := range cmds {
 		if existing, overlaps := reg.Overlap(cmd.Path); overlaps {
 			refused = append(refused, &pluginPathOverlapError{messages: messages, Path: strings.Join(cmd.Path, " "), Existing: strings.Join(existing, " ")})
 			continue

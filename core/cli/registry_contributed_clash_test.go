@@ -16,7 +16,8 @@ func TestAHostCommandOverlappingAContributedOneIsRefusedWhateverTheOrder(t *test
 		t.Fatalf("Add(plugin): %v", err)
 	}
 	reg.MarkContributed(plugin.Path)
-	if err := reg.Add(host); !errors.Is(err, errContributedClash) {
+	var clash *ContributedClashError
+	if err := reg.Add(host); !errors.As(err, &clash) {
 		t.Fatalf("a host command overlapping a contributed one was accepted: err = %v", err)
 	}
 }

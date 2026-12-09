@@ -321,10 +321,10 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"selftools.ran_steward":             {"Subject"},
 		"selftools.failed_asked":            {"Subject", "Detail"},
 		"selftools.failed_steward":          {"Subject", "Detail"},
-		"selftools.env_requested":           {"Key", "Reason"},
+		"daemon.env_requested":              {"Key", "Reason"},
 		"selftools.ran_direct":              {"Subject"},
 		"selftools.failed_direct":           {"Subject", "Detail"},
-		"selftools.restart_resumed":         nil,
+		"daemon.restart_resumed":            nil,
 		"serve.instance_id_mismatch_unused": {"Have", "Remedy", "Source", "Want"},
 		"serve.instance_id_remedy.flag":     {"Have"},
 		"serve.instance_id_remedy.env":      {"Have"},
@@ -356,9 +356,9 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"account.claude_token_refused":      {"Name"},
 		"connection.unknown_owner":          {"Name"},
 		"connection.connectors_unreadable":  {"Family"},
-		"selftools.connector_add_requested": {"Family", "Instance", "Kind", "Command"},
-		"selftools.link_unrecorded":         nil,
-		"selftools.ledger_unreadable":       {"Family"},
+		"connector.add_requested":           {"Family", "Instance", "Kind", "Command"},
+		"connector.link_unrecorded":         nil,
+		"operator.ledger_unreadable":        {"Family"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

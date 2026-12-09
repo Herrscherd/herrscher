@@ -1186,27 +1186,27 @@
     "other": "herrscher : la session a lancé {{.Subject}} en tant que steward, et l'appel a échoué : {{.Detail}}"
   },
   {
-    "id": "selftools.env_requested",
+    "id": "daemon.env_requested",
     "description": "Notice: a session asks the operator to set a secret",
     "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
   },
   {
-    "id": "selftools.link_unrecorded",
+    "id": "connector.link_unrecorded",
     "description": "Notice : le lien de connexion a été envoyé à l'opérateur, mais son entrée au registre n'a pas pu être écrite",
     "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après un redémarrage : vérifiez sa conversation à la main si la connexion échoue."
   },
   {
-    "id": "selftools.ledger_unreadable",
+    "id": "operator.ledger_unreadable",
     "description": "Notice : le registre des messages pour l'opérateur d'un connecteur est illisible",
     "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifiez ses conversations, puis supprimez seulement l'entrée sans jeton."
   },
   {
-    "id": "selftools.connector_add_requested",
+    "id": "connector.add_requested",
     "description": "Notice: a session asks the operator to connect a drive whose secret only the operator types",
     "other": "herrscher : la session vous demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que vous seul tapez, alors lancez ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```"
   },
   {
-    "id": "selftools.restart_resumed",
+    "id": "daemon.restart_resumed",
     "description": "Turn handed to a session after the daemon restart it asked for",
     "other": "herrscher : le démon est revenu après le redémarrage que vous avez demandé. Reprenez la tâche en cours."
   },

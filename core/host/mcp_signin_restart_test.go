@@ -400,7 +400,7 @@ func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testin
 	notices := operatorThrough(sessionOwning(operator))
 	warnings := 0
 	notices.bind(func(_ string, notice contracts.Notice) {
-		if notice.Code == contracts.CodeSelfToolsLedgerPostUndrawn {
+		if notice.Code == contracts.CodeOperatorPostUndrawn {
 			warnings++
 			if !slices.Contains(notice.Args, contracts.Text(noticeParamFamily, noticeRunFamily)) {
 				t.Fatalf("warning args = %v, want the family %s", notice.Args, noticeRunFamily)

@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	signInTestServer = "agenda"
+	signInTestServer = "family-b"
 	signInTestPerson = "alex"
 	signInTestURL    = "https://agenda.example/mcp"
 	signInTestWait   = 50 * time.Millisecond

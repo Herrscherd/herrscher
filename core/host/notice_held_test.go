@@ -21,7 +21,7 @@ func TestAStartupNoticeWithoutASessionIsKeptForTheFirstSessionOnce(t *testing.T)
 	})
 	notices.deliverHeld("first")
 	notices.deliverHeld("second")
-	if !slices.Equal(delivered, []string{"first " + contracts.CodeSelfToolsLedgerUnreadable.Key()}) {
+	if !slices.Equal(delivered, []string{"first " + contracts.CodeOperatorLedgerUnreadable.Key()}) {
 		t.Fatalf("delivered = %v, want the held notice once, to the first session that starts", delivered)
 	}
 }
@@ -81,7 +81,7 @@ func TestASessionRegisteredWhileTheNoticeIsHeldReceivesIt(t *testing.T) {
 }
 
 func ledgerUnreadable() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSelfToolsLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, "drive")}}
+	return contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, "drive")}}
 }
 
 func renderNoticeIn(t *testing.T, lang i18n.Language, notice contracts.Notice) string {

@@ -363,27 +363,27 @@
   {
     "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
     "other": "herrscher: the session asks you to set {{.Key}} in the daemon's settings file. Run `herrscher env set --key {{.Key}} --value …` in a terminal, then `herrscher service restart`. {{.Reason}}",
-    "id": "terminal.notice.selftools.env_requested"
+    "id": "terminal.notice.daemon.env_requested"
   },
   {
     "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
     "other": "herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails.",
-    "id": "terminal.notice.selftools.link_unrecorded"
+    "id": "terminal.notice.connector.link_unrecorded"
   },
   {
     "description": "The ledger of posts for the operator of a connector family is unreadable, so its sign in is refused, Family names the family",
     "other": "herrscher: the ledger of posts for the operator of the {{.Family}} connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token.",
-    "id": "terminal.notice.selftools.ledger_unreadable"
+    "id": "terminal.notice.operator.ledger_unreadable"
   },
   {
     "description": "The session asks the operator to connect an instance of a connector family, Command connects it from a terminal on the daemon's machine",
     "other": "herrscher: the session asks you to connect {{.Kind}} as the {{.Family}} {{.Instance}}. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\n{{.Command}}\n```",
-    "id": "terminal.notice.selftools.connector_add_requested"
+    "id": "terminal.notice.connector.add_requested"
   },
   {
     "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
     "other": "herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on.",
-    "id": "terminal.notice.selftools.restart_resumed"
+    "id": "terminal.notice.daemon.restart_resumed"
   },
   {
     "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports the new session's greeting with its isolated worktree",

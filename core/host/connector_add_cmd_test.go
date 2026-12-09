@@ -478,8 +478,8 @@ func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 	rig.allowOnly(t, "drive add box --kind linked")
 	received(t, held, "the first sign in")
 
-	second := rig.callAsync(t.Context(), t, "drive", "add", "work", "--kind", "linked")
-	rig.allowOnly(t, "drive add work --kind linked")
+	second := rig.callAsync(t.Context(), t, "drive", "add", "instance-1", "--kind", "linked")
+	rig.allowOnly(t, "drive add instance-1 --kind linked")
 	if call := <-second; call.err == nil || !strings.Contains(call.err.Error(), "another sign in") {
 		t.Fatalf("second sign in = %q, %v, want it refused while the first waits", call.out, call.err)
 	}
@@ -487,7 +487,7 @@ func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 	if call := <-first; call.err != nil {
 		t.Fatalf("the first sign in failed: %v", call.err)
 	}
-	rig.noDrive(t, "work")
+	rig.noDrive(t, "instance-1")
 }
 
 func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
@@ -706,10 +706,10 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 func TestTheStartupNoticesReadInEnglishAndFrench(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		unreadable := renderNoticeIn(t, lang, ledgerUnreadable())
-		if !strings.Contains(unreadable, "drive") || strings.Contains(unreadable, "operator-posts") || strings.Contains(unreadable, "selftools.") {
+		if !strings.Contains(unreadable, "drive") || strings.Contains(unreadable, "operator-posts") || strings.Contains(unreadable, "ledger_unreadable") {
 			t.Fatalf("%v ledger notice = %q, want the family and no path or key", lang, unreadable)
 		}
-		if linked := renderNoticeIn(t, lang, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded}); strings.Contains(linked, "selftools.") || linked == "" {
+		if linked := renderNoticeIn(t, lang, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded}); strings.Contains(linked, "link_unrecorded") || linked == "" {
 			t.Fatalf("%v link notice = %q, want its text", lang, linked)
 		}
 	}
@@ -829,7 +829,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
 		notices.send(name, ledgerUnreadable())
-		notices.send(name, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded})
+		notices.send(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
 	}
 	if got := len(rig.events.all()); got != 2*len(sessions) {
 		t.Fatalf("the event stream carried %d notices, want %d: the notices did not go through hub.announce", got, 2*len(sessions))

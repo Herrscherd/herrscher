@@ -302,7 +302,7 @@ func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller,
 }
 
 func (v *connectorVerbs) askOperatorToAdd(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
-	notice := contracts.Notice{Code: contracts.CodeSelfToolsConnectorAddRequested, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, request.name.String()), contracts.Text(noticeParamKind, request.kind.Name), contracts.Text(noticeParamCommand, request.operatorCommand(v.family))}}
+	notice := contracts.Notice{Code: contracts.CodeConnectorAddRequested, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, request.name.String()), contracts.Text(noticeParamKind, request.kind.Name), contracts.Text(noticeParamCommand, request.operatorCommand(v.family))}}
 	if !v.notices.send(caller.Session, notice) {
 		return contracts.Result{}, errEnvRequestUnheard
 	}

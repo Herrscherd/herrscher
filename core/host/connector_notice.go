@@ -51,6 +51,9 @@ func (r *retainedWithdrawals) keep(key noticeKey, withdraw func(context.Context)
 func (r *retainedWithdrawals) retryAll(ctx context.Context) []noticeKey {
 	var stuck []noticeKey
 	for key, entry := range r.entries(func(noticeKey) bool { return true }) {
+		if ctx.Err() != nil {
+			break
+		}
 		cleared, reached := r.attempt(ctx, key, entry)
 		if !cleared {
 			slog.Warn("a message of a reminder is still visible: its withdrawal is retried at the next period", "instance", key.instance, "notice", key.id)
@@ -94,6 +97,9 @@ func (r *retainedWithdrawals) attempt(ctx context.Context, key noticeKey, entry 
 		r.drop(key, entry)
 		return true, false
 	}
+	if ctx.Err() != nil {
+		return false, false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	current, ok := r.byKey[key]
@@ -135,7 +141,7 @@ func (v *connectorVerbs) retryWithdrawals(ctx context.Context, notices *noticeSl
 }
 
 func (v *connectorVerbs) warnStuck(notices *noticeSlot, sessions []string, key noticeKey) {
-	notices.hold(contracts.Notice{Code: contracts.CodeSelfToolsConnectorWithdrawStuck, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, key.instance)}})
+	notices.hold(contracts.Notice{Code: contracts.CodeConnectorWithdrawStuck, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, key.instance)}})
 	if session, reached := operatorSession(notices, sessions); reached {
 		notices.deliverHeldTo([]string{session})
 	}

@@ -363,27 +363,27 @@
   {
     "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
     "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}",
-    "id": "terminal.notice.selftools.env_requested"
+    "id": "terminal.notice.daemon.env_requested"
   },
   {
     "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
     "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relancez : vérifiez sa conversation à la main si la connexion échoue.",
-    "id": "terminal.notice.selftools.link_unrecorded"
+    "id": "terminal.notice.connector.link_unrecorded"
   },
   {
     "description": "The ledger of posts for the operator of a connector family is unreadable, so its sign in is refused, Family names the family",
     "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifiez ses conversations, puis supprimez seulement l'entrée sans jeton.",
-    "id": "terminal.notice.selftools.ledger_unreadable"
+    "id": "terminal.notice.operator.ledger_unreadable"
   },
   {
     "description": "The session asks the operator to connect an instance of a connector family, Command connects it from a terminal on the daemon's machine",
     "other": "herrscher : la session vous demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que vous seul tapez, alors lancez ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```",
-    "id": "terminal.notice.selftools.connector_add_requested"
+    "id": "terminal.notice.connector.add_requested"
   },
   {
     "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
     "other": "herrscher : le démon est revenu après la relancez que vous avez demandée. Reprenez la tâche en cours.",
-    "id": "terminal.notice.selftools.restart_resumed"
+    "id": "terminal.notice.daemon.restart_resumed"
   },
   {
     "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports the new session's greeting with its isolated worktree",

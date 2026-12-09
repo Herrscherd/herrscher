@@ -264,7 +264,7 @@ func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice 
 	}
 	withdraw, posted, err := channel.post(ctx, session, notice, ledger)
 	if errors.Is(err, errLinkUnrecorded) {
-		s.send(session, contracts.Notice{Code: contracts.CodeSelfToolsLinkUnrecorded})
+		s.send(session, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
 	}
 	return withdraw, posted, err
 }
@@ -319,7 +319,7 @@ func envRequestVerb(cliMessages *clitext.Messages, lang languageSource, notices 
 			if session == "" {
 				return contracts.Result{}, errEnvRequestOutside
 			}
-			if !notices.send(session, contracts.Notice{Code: contracts.CodeSelfToolsEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
+			if !notices.send(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
 				return contracts.Result{}, errEnvRequestUnheard
 			}
 			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil

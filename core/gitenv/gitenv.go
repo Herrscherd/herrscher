@@ -32,6 +32,8 @@ const gitlinkMode = "160000"
 
 const hooksKey = "core.hooksPath"
 
+const templateDirKey = "init.templateDir"
+
 const allowedProtocolsVariable = "GIT_ALLOW_PROTOCOL=file:git:ssh:http:https"
 
 const noLazyFetchVariable = "GIT_NO_LAZY_FETCH=1"
@@ -202,11 +204,7 @@ func (state *hardening) clone(args []string, verb int) error {
 	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
-	if err := refuseTransportConfig(args); err != nil {
-		return err
-	}
-	state.settings = append(state.settings, noSubmoduleRecursion()...)
-	return nil
+	return refuseTransportConfig(args)
 }
 
 func isTransportVerb(verb string) bool {
@@ -604,9 +602,9 @@ func steersTransport(key string) bool {
 	lower := strings.ToLower(key)
 	last := lastSegment(lower)
 	switch {
-	case endsWithCommandVariable(last), last == uploadPackSegment, last == receivePackSegment, last == gitProxySegment:
+	case endsWithCommandVariable(last):
 		return true
-	case strings.EqualFold(key, hooksKey), strings.HasPrefix(lower, "protocol."), strings.HasPrefix(lower, "include"):
+	case strings.EqualFold(key, hooksKey), strings.EqualFold(key, templateDirKey), strings.HasPrefix(lower, "protocol."), strings.HasPrefix(lower, "include"):
 		return true
 	}
 	return false

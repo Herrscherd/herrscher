@@ -11,9 +11,9 @@ import (
 )
 
 var (
-	errForgeRateLimited    = errors.New("GitHub rate limit reached")
-	errForgeUnreachable    = errors.New("GitHub is unreachable from this host")
-	errForgeRepoUnreadable = errors.New("GitHub cannot read this repository with this connection")
+	errForgeRateLimited    = errors.New("forge rate limit reached")
+	errForgeUnreachable    = errors.New("forge is unreachable from this host")
+	errForgeRepoUnreadable = errors.New("forge cannot read this repository with this connection")
 )
 
 func forgeRefusal(check *health.Check, trans translator, now time.Time) error {

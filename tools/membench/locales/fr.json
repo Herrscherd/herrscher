@@ -125,6 +125,11 @@
     "other": "{{.Name}} : {{.Detail}}"
   },
   {
+    "id": "membench.error.flag_missing",
+    "description": "Message of the memory bench: error.flag_missing",
+    "other": "{{.Name}} est requis"
+  },
+  {
     "id": "membench.error.herrscher",
     "description": "Message of the memory bench: error.herrscher",
     "other": "binaire herrscher {{.Path}} inutilisable"
@@ -162,12 +167,37 @@
   {
     "id": "membench.flag.credentials",
     "description": "Message of the memory bench: flag.credentials",
-    "other": "fichier d'identifiants Claude copié dans la configuration isolée de chaque exécution, pour un vrai backend"
+    "other": "fichier d'identifiants copié dans le répertoire de configuration isolé de chaque exécution, pour un vrai backend"
   },
   {
     "id": "membench.flag.api_key_env",
     "description": "Message of the memory bench: flag.api_key_env",
     "other": "nom de la variable d'environnement qui contient une clé d'API, passée à chaque exécution et jamais placée sur la ligne de commande"
+  },
+  {
+    "id": "membench.flag.vault_env",
+    "description": "Message of the memory bench: flag.vault_env",
+    "other": "nom de la variable d'environnement qui reçoit le chemin du coffre dans chaque exécution (obligatoire)"
+  },
+  {
+    "id": "membench.flag.consolidate_env",
+    "description": "Message of the memory bench: flag.consolidate_env",
+    "other": "nom de la variable d'environnement mise à 0 dans chaque exécution pour désactiver la consolidation par cadence (obligatoire)"
+  },
+  {
+    "id": "membench.flag.memory_agent_env",
+    "description": "Message of the memory bench: flag.memory_agent_env",
+    "other": "nom de la variable d'environnement qui reçoit le propriétaire de chaque étape comme portée mémoire privée (obligatoire)"
+  },
+  {
+    "id": "membench.flag.config_env",
+    "description": "Message of the memory bench: flag.config_env",
+    "other": "nom de la variable d'environnement qui reçoit le répertoire de configuration isolé de chaque exécution, requis avec --credentials"
+  },
+  {
+    "id": "membench.flag.env",
+    "description": "Message of the memory bench: flag.env",
+    "other": "affectation KEY=VALUE d'environnement transmise à chaque exécution, répétable"
   },
   {
     "id": "membench.flag.dataset",
@@ -197,7 +227,7 @@
   {
     "id": "membench.flag.model",
     "description": "Message of the memory bench: flag.model",
-    "other": "modèle Claude sur lequel tournent les tâches, le plus petit par défaut"
+    "other": "modèle sur lequel tournent les tâches, tel que le backend le nomme (obligatoire)"
   },
   {
     "id": "membench.flag.samples",

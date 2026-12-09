@@ -13,15 +13,17 @@ import (
 )
 
 type campaign struct {
-	cli      commander
-	root     string
-	state    string
-	model    string
-	maxUSD   float64
-	runID    string
-	turnWait time.Duration
-	poll     time.Duration
-	version  func(ctx context.Context, name string) (string, error)
+	cli        commander
+	root       string
+	state      string
+	backend    string
+	backendCLI string
+	model      string
+	maxUSD     float64
+	runID      string
+	turnWait   time.Duration
+	poll       time.Duration
+	version    func(ctx context.Context, name string) (string, error)
 }
 
 func (c campaign) measure(ctx context.Context) (report, error) {
@@ -29,11 +31,11 @@ func (c campaign) measure(ctx context.Context) (report, error) {
 	if err != nil {
 		return report{}, err
 	}
-	claude, err := c.version(ctx, "claude")
+	backendVersion, err := c.backendVersion(ctx)
 	if err != nil {
 		return report{}, err
 	}
-	rep := report{RunID: c.runID, Model: c.model, ClaudeCLI: claude, Herrscher: herrscher}
+	rep := report{RunID: c.runID, Model: c.model, BackendCLI: backendVersion, Herrscher: herrscher}
 	for _, variant := range modes() {
 		if modeErr := c.measureMode(ctx, variant, &rep); modeErr != nil {
 			return report{}, modeErr
@@ -85,7 +87,7 @@ func (c campaign) checkCeiling(ctx context.Context) error {
 }
 
 func (c campaign) prepareAgent(ctx context.Context, agent string, variant mode) error {
-	if _, err := c.cli.run(ctx, "agent", "create", "--name", agent, "--backend", "claude"); err != nil {
+	if _, err := c.cli.run(ctx, "agent", "create", "--name", agent, "--backend", c.backend); err != nil {
 		return err
 	}
 	home := filepath.Join(c.state, "agents", agent)
@@ -103,7 +105,7 @@ func (c campaign) runTask(ctx context.Context, variant mode, spec task, agent st
 		return taskResult{}, err
 	}
 	if _, err := c.cli.run(ctx, "session", "create", "--name", session, "--project", session,
-		"--backend", "claude", "--model", c.model, "--agent", agent); err != nil {
+		"--backend", c.backend, "--model", c.model, "--agent", agent); err != nil {
 		return taskResult{}, err
 	}
 	for index, prompt := range spec.turns {
@@ -202,6 +204,13 @@ func (c campaign) spend(ctx context.Context) (float64, error) {
 		}
 	}
 	return total, nil
+}
+
+func (c campaign) backendVersion(ctx context.Context) (string, error) {
+	if c.backendCLI == "" {
+		return "", nil
+	}
+	return c.version(ctx, c.backendCLI)
 }
 
 func (c campaign) herrscherVersion(ctx context.Context) (string, error) {

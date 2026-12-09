@@ -11,10 +11,9 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/plugins/terminal/tui"
 )
 
 var errNoDaemonToAttach = errors.New("no daemon to attach")
@@ -37,16 +36,10 @@ func unusableStateLock(t *testing.T) string {
 func recordingAttach(attempts *int) daemonAttach {
 	return daemonAttach{
 		interactive: true,
-		runner: attachRunner{
-			log: silentLogger(),
-			connect: func(context.Context, host.RuntimeLayout, string, string, i18n.Language) (*attachedDaemon, error) {
-				*attempts++
-				return nil, errNoDaemonToAttach
-			},
-			run: func(context.Context, context.CancelFunc, *clitext.Messages, tui.Backend, ...tui.Option) error {
-				return nil
-			},
-		},
+		frontend: stubFrontend{run: func(context.Context, attach.Request) error {
+			*attempts++
+			return errNoDaemonToAttach
+		}},
 	}
 }
 

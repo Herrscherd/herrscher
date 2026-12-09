@@ -36,13 +36,13 @@ type modeSummary struct {
 }
 
 type report struct {
-	RunID     string        `json:"runId"`
-	Model     string        `json:"model"`
-	ClaudeCLI string        `json:"claudeCli"`
-	Herrscher string        `json:"herrscher"`
-	Modes     []modeSummary `json:"modes"`
-	Tasks     []taskResult  `json:"tasks"`
-	SpendUSD  float64       `json:"spendUsd"`
+	RunID      string        `json:"runId"`
+	Model      string        `json:"model"`
+	BackendCLI string        `json:"backendCli"`
+	Herrscher  string        `json:"herrscher"`
+	Modes      []modeSummary `json:"modes"`
+	Tasks      []taskResult  `json:"tasks"`
+	SpendUSD   float64       `json:"spendUsd"`
 }
 
 func summarize(results []taskResult) []modeSummary {

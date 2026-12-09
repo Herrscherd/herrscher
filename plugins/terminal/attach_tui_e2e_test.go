@@ -1,6 +1,6 @@
 //go:build e2e && linux
 
-package main
+package terminal
 
 import (
 	"bytes"
@@ -30,10 +30,11 @@ import (
 )
 
 const (
-	tuiDaemonWait = 30 * time.Second
-	tuiScreenWait = 20 * time.Second
-	tuiStopWait   = 15 * time.Second
-	tuiInstance   = "e2e-tui"
+	tuiDaemonWait    = 30 * time.Second
+	tuiScreenWait    = 20 * time.Second
+	tuiStopWait      = 15 * time.Second
+	tuiInstance      = "e2e-tui"
+	tuiInterruptExit = 130
 )
 
 type tuiDaemon struct {
@@ -122,8 +123,8 @@ type tuiSetup struct {
 func newTUISetup(t *testing.T, vendorScript string) tuiSetup {
 	t.Helper()
 	setup := tuiSetup{binDir: t.TempDir(), root: isolatedRuntimeRoot(t), home: t.TempDir(), repo: t.TempDir()}
-	buildTUIBinary(t, filepath.Join(setup.binDir, "claude"), "./e2e/vendortest/cmd/claude")
-	buildTUIBinary(t, filepath.Join(setup.binDir, "herrscher"), "-tags", "e2e", ".")
+	buildTUIBinary(t, filepath.Join(setup.binDir, "claude"), "../../e2e/vendortest/cmd/claude")
+	buildTUIBinary(t, filepath.Join(setup.binDir, "herrscher"), "-tags", "e2e", "../..")
 	if err := os.Mkdir(filepath.Join(setup.root, strconv.Itoa(os.Getuid())), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -247,14 +248,14 @@ func stopDaemon(t *testing.T, daemon *exec.Cmd, stopped <-chan error, stderr *by
 
 func exitedAfterInterrupt(err error) bool {
 	var exitErr *exec.ExitError
-	return errors.As(err, &exitErr) && exitErr.ExitCode() == exitInterrupted
+	return errors.As(err, &exitErr) && exitErr.ExitCode() == tuiInterruptExit
 }
 
 func onlySessionName(t *testing.T, daemon tuiDaemon) string {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	backend, err := newAttachedDaemon(ctx, daemon.layout, testMessages(), host.NewMessages(), daemon.instance, daemon.statePath, i18n.English)
+	backend, err := newAttachedDaemon(ctx, testRequest(daemon.layout, daemon.instance), i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +270,7 @@ func attachTUIWindow(t *testing.T, daemon tuiDaemon) (*teatest.TestModel, contex
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	backend, err := newAttachedDaemon(ctx, daemon.layout, testMessages(), host.NewMessages(), daemon.instance, daemon.statePath, i18n.English)
+	backend, err := newAttachedDaemon(ctx, testRequest(daemon.layout, daemon.instance), i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}

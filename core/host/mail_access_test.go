@@ -11,7 +11,7 @@ import (
 )
 
 type mailRig struct {
-	driveRig
+	connRig
 
 	mail *connectorstest.Mail
 }
@@ -19,8 +19,8 @@ type mailRig struct {
 func newMailRig(t *testing.T, access connectors.Access) mailRig {
 	t.Helper()
 	mail := &connectorstest.Mail{}
-	rig := newConnectorRig(t, connectorstest.MailConnector(mail), connectors.Instance{Name: "mbox", Kind: connectorstest.KindPlain, Agents: map[string]connectors.Access{"karamon": access}})
-	return mailRig{driveRig: rig, mail: mail}
+	rig := newConnectorRig(t, connectorstest.MailConnector(mail), connectors.Instance{Name: "mbox", Kind: connectorstest.KindPlain, Agents: map[string]connectors.Access{"agent-a": access}})
+	return mailRig{connRig: rig, mail: mail}
 }
 
 func TestAnAgentWithAWriteGrantDraftsOnceTheOperatorAllows(t *testing.T) {

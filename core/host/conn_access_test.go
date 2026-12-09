@@ -11,7 +11,7 @@ import (
 )
 
 func TestAnAgentReadsADriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
-	rig := newDriveRig(t, connectors.Instance{Name: "alpha-a", Kind: connectorstest.KindLinked, Folders: []string{"A"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
+	rig := newConnRig(t, connectors.Instance{Name: "alpha-a", Kind: connectorstest.KindLinked, Folders: []string{"A"}, Agents: map[string]connectors.Access{"agent-a": connectors.AccessRead}})
 	rig.fake.Put(t, "alpha-a", "A/notes.md", "dans A")
 
 	out, err := rig.dispatch(t, "alpha", "read", "alpha-a", "A/notes.md")
@@ -24,7 +24,7 @@ func TestAnAgentReadsADriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
 }
 
 func TestAnAgentWithOnlyAReadGrantOnAnInstanceIsRefusedAWriteBeforeAnyQuestion(t *testing.T) {
-	rig := newDriveRig(t, connectors.Instance{Name: "alpha-b", Kind: connectorstest.KindLinked, Folders: []string{"B"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
+	rig := newConnRig(t, connectors.Instance{Name: "alpha-b", Kind: connectorstest.KindLinked, Folders: []string{"B"}, Agents: map[string]connectors.Access{"agent-a": connectors.AccessRead}})
 	rig.fake.Put(t, "alpha-b", "B/a.md", "x")
 	rig.writeSource(t, "y")
 
@@ -37,11 +37,11 @@ func TestAnAgentWithOnlyAReadGrantOnAnInstanceIsRefusedAWriteBeforeAnyQuestion(t
 func TestAnAgentWithAWriteGrantOnAnInstanceWaitsForTheOperatorBeforeWriting(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "report")
-	argv := []string{"alpha", "write", "gdrive", "Neublox/report.md", "--from", "out.md"}
+	argv := []string{"alpha", "write", "bravo", "projet-a/report.md", "--from", "out.md"}
 
 	done := rig.dispatchAsync(t, argv)
 	pending := onlyPending(t, rig.approvals)
-	if got := rig.fake.Get(t, "gdrive", "Neublox/report.md"); got != "" {
+	if got := rig.fake.Get(t, "bravo", "projet-a/report.md"); got != "" {
 		t.Fatalf("the write reached the remote while the operator was asked: %q", got)
 	}
 	if !settleApproval(rig.approvals, pending.ID, approvalAnswer{scope: scopeDeny}) {
@@ -50,7 +50,7 @@ func TestAnAgentWithAWriteGrantOnAnInstanceWaitsForTheOperatorBeforeWriting(t *t
 	if err := <-done; err == nil {
 		t.Fatal("a denied write ran")
 	}
-	if got := rig.fake.Get(t, "gdrive", "Neublox/report.md"); got != "" {
+	if got := rig.fake.Get(t, "bravo", "projet-a/report.md"); got != "" {
 		t.Fatalf("the denied write reached the remote: %q", got)
 	}
 }

@@ -308,9 +308,9 @@ func TestASignInLinkReturnedWithAnErrorRefusesWithItsOwnCause(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
 	verbs.notices = operatorThrough(sessionOwning(gateway))
-	instance := connectors.Instance{Name: "gdrive", Kind: "keyed"}
+	instance := connectors.Instance{Name: "bravo", Kind: "keyed"}
 	err := verbs.runLinked(t.Context(), "alpha", instance, func(signInCtx context.Context, link func(notice contracts.Notice)) error {
-		link(connectorSignInNotice("gdrive", instance, "https://example.test/sign-in"))
+		link(connectorSignInNotice("bravo", instance, "https://example.test/sign-in"))
 		<-signInCtx.Done()
 		return signInCtx.Err()
 	})

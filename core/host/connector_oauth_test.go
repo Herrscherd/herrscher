@@ -110,12 +110,12 @@ func (m *memoryOAuthTokens) Forget(_ context.Context, slot string) error {
 	return nil
 }
 
-func newOAuthAddRig(t *testing.T, provider *oauthProvider) (driveRig, *memoryOAuthTokens) {
+func newOAuthAddRig(t *testing.T, provider *oauthProvider) (connRig, *memoryOAuthTokens) {
 	t.Helper()
 	return newOAuthAddRigOwnedBy(t, provider, "")
 }
 
-func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (driveRig, *memoryOAuthTokens) {
+func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (connRig, *memoryOAuthTokens) {
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
 	fake.UseOAuth(provider.endpoint())
@@ -144,7 +144,7 @@ func browse(t *testing.T, client *http.Client, link string) {
 	}
 }
 
-func assertLinkStaysOffTheSession(t *testing.T, rig driveRig, provider *oauthProvider, call driveCall) {
+func assertLinkStaysOffTheSession(t *testing.T, rig connRig, provider *oauthProvider, call connCall) {
 	t.Helper()
 	if strings.Contains(call.out, provider.server.URL) || strings.Contains(call.out, "AT-host") {
 		t.Fatalf("the agent's result holds the link or a token: %q", call.out)
@@ -271,7 +271,7 @@ func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("a refused oauth add posted a link: %q", private)
 	}
-	rig.noDrive(t, "box")
+	rig.noInstance(t, "box")
 }
 
 func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
@@ -449,14 +449,14 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	}
 }
 
-func addOAuthInstance(t *testing.T, rig driveRig, name string) {
+func addOAuthInstance(t *testing.T, rig connRig, name string) {
 	t.Helper()
 	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: name, Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
 }
 
-func removeOAuthInstance(t *testing.T, rig driveRig) (string, error) {
+func removeOAuthInstance(t *testing.T, rig connRig) (string, error) {
 	t.Helper()
 	done := rig.callAsync(t.Context(), t, "alpha", "remove", "box")
 	rig.allowOnly(t, "alpha remove box")

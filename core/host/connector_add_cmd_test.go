@@ -32,27 +32,27 @@ import (
 
 const fakeSignInLink = connectorstest.Link + "box"
 
-func newDriveAddRig(t *testing.T) driveRig {
+func newAddRig(t *testing.T) connRig {
 	t.Helper()
-	return newDriveRig(t, connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked})
+	return newConnRig(t, connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked})
 }
 
-type driveCall struct {
+type connCall struct {
 	out string
 	err error
 }
 
-func (r driveRig) callAsync(ctx context.Context, t *testing.T, argv ...string) <-chan driveCall {
+func (r connRig) callAsync(ctx context.Context, t *testing.T, argv ...string) <-chan connCall {
 	t.Helper()
-	done := make(chan driveCall, 1)
+	done := make(chan connCall, 1)
 	go func() {
 		out, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
-		done <- driveCall{out: out, err: err}
+		done <- connCall{out: out, err: err}
 	}()
 	return done
 }
 
-func (r driveRig) allowOnly(t *testing.T, subject string) {
+func (r connRig) allowOnly(t *testing.T, subject string) {
 	t.Helper()
 	pending := onlyPending(t, r.approvals)
 	if pending.Tool != approval.VerbTool || pending.Subject != subject {
@@ -65,7 +65,7 @@ func (r driveRig) allowOnly(t *testing.T, subject string) {
 
 const serverSettleGuard = 5 * time.Second
 
-func (r driveRig) settleServer(t *testing.T) {
+func (r connRig) settleServer(t *testing.T) {
 	t.Helper()
 	r.stopServing()
 	select {
@@ -86,7 +86,7 @@ func waitFor(t *testing.T, what string, ready func() bool) {
 	}
 }
 
-func (r driveRig) noDrive(t *testing.T, name string) {
+func (r connRig) noInstance(t *testing.T, name string) {
 	t.Helper()
 	parsed, err := contracts.ParseConnectorName(name)
 	if err != nil {
@@ -106,7 +106,7 @@ func received(t *testing.T, held <-chan struct{}, what string) {
 	}
 }
 
-func (r driveRig) signInThroughTheOperator(t *testing.T) driveCall {
+func (r connRig) signInThroughTheOperator(t *testing.T) connCall {
 	t.Helper()
 	held, release := r.fake.Hold()
 	done := r.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked", "--agents", "read")
@@ -121,7 +121,7 @@ func (r driveRig) signInThroughTheOperator(t *testing.T) driveCall {
 }
 
 func TestADriveAddIsPutToTheOperatorEvenForASteward(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	for _, steward := range []bool{false, true} {
 		if steward {
 			if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
@@ -141,7 +141,7 @@ func TestADriveAddIsPutToTheOperatorEvenForASteward(t *testing.T) {
 }
 
 func TestARefusedDriveAddRunsNothing(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	rig.fake.Hold()
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
@@ -152,7 +152,7 @@ func TestARefusedDriveAddRunsNothing(t *testing.T) {
 	if runs := rig.fake.SignIns(); len(runs) != 0 {
 		t.Fatalf("the plugin signed in after a refusal: %d", len(runs))
 	}
-	rig.noDrive(t, "box")
+	rig.noInstance(t, "box")
 	for _, notice := range append(rig.events.all(), rig.gateway.received()...) {
 		if strings.Contains(notice, connectorstest.Link) {
 			t.Fatalf("a refused add sent a sign in link: %q", notice)
@@ -161,7 +161,7 @@ func TestARefusedDriveAddRunsNothing(t *testing.T) {
 }
 
 func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	call := rig.signInThroughTheOperator(t)
 
 	if strings.Contains(call.out, connectorstest.Link) || strings.Contains(call.out, "http") {
@@ -187,7 +187,7 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 }
 
 func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	follower, daemonSide := net.Pipe()
 	t.Cleanup(func() { logCleanup(follower.Close()) })
 	rig.eventSockets.add(daemonSide)
@@ -243,7 +243,7 @@ func followedLines(t *testing.T, received <-chan string) []string {
 }
 
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	plain := &plainGateway{}
 	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 	rig.fake.Hold()
@@ -264,7 +264,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 }
 
 func TestATelegramOnlySessionMayAskForASignIn(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&telegram.Gateway{})}}))
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
@@ -279,7 +279,7 @@ func TestATelegramOnlySessionMayAskForASignIn(t *testing.T) {
 }
 
 func TestALinkThatCannotBeWithdrawnIsReportedToTheOperatorWithoutTheLink(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	rig.gateway.mu.Lock()
 	rig.gateway.withdrawFails = 2
 	rig.gateway.mu.Unlock()
@@ -298,7 +298,7 @@ func TestALinkThatCannotBeWithdrawnIsReportedToTheOperatorWithoutTheLink(t *test
 }
 
 func TestALinkWithdrawnOnTheRetryNeedsNoNotice(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	rig.gateway.mu.Lock()
 	rig.gateway.withdrawFails = 1
 	rig.gateway.mu.Unlock()
@@ -381,7 +381,7 @@ func TestACorruptLedgerIsSetAsideAndTheNextLinkIsStillNoted(t *testing.T) {
 }
 
 func TestASignedInAddIsJournaledAndKeepsNoSecretOfTheHost(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	call := rig.signInThroughTheOperator(t)
 
 	if _, err := os.Stat(filepath.Join(rig.catalog.Dir(), "secrets.json")); !errors.Is(err, fs.ErrNotExist) {
@@ -400,7 +400,7 @@ func TestASignedInAddIsJournaledAndKeepsNoSecretOfTheHost(t *testing.T) {
 }
 
 func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
 	defer release()
 	ctx, hangUp := context.WithCancel(t.Context())
@@ -417,11 +417,11 @@ func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
 		return len(entries) == 1 && entries[0].Op == connectors.OpAdd && entries[0].Outcome == connectors.OutcomeFailed
 	})
 	rig.settleServer(t)
-	rig.noDrive(t, "box")
+	rig.noInstance(t, "box")
 }
 
 func TestASignInNeverOverwritesAnInstanceKeptWhileItWaited(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	rig.allowOnly(t, "alpha add box --kind linked")
@@ -445,7 +445,7 @@ func TestASignInNeverOverwritesAnInstanceKeptWhileItWaited(t *testing.T) {
 }
 
 func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
-	rig := newDriveRig(t, connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
+	rig := newConnRig(t, connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	rig.fake.Put(t, "existing", "a.md", "x")
 	held, release := rig.fake.Hold()
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
@@ -472,7 +472,7 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 }
 
 func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
 	first := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	rig.allowOnly(t, "alpha add box --kind linked")
@@ -487,11 +487,11 @@ func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 	if call := <-first; call.err != nil {
 		t.Fatalf("the first sign in failed: %v", call.err)
 	}
-	rig.noDrive(t, "instance-1")
+	rig.noInstance(t, "instance-1")
 }
 
 func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	rig.allowOnly(t, "alpha add box --kind linked")
@@ -515,7 +515,7 @@ func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 }
 
 func TestASecretLookingAddParameterIsRefusedBeforeAnyQuestion(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	for _, argv := range [][]string{
 		{"alpha", "add", "bucket", "--kind", "keyed", "--region", "eu", "--secret", "hunter2"},
 		{"alpha", "add", "pd", "--kind", "typed", "--username", "alice", "--password=hunter2"},
@@ -535,7 +535,7 @@ func TestASecretLookingAddParameterIsRefusedBeforeAnyQuestion(t *testing.T) {
 }
 
 func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	cases := []struct {
 		argv    []string
 		command string
@@ -545,12 +545,12 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 			command: "herrscher alpha add backups --kind keyed --folders my-bucket/herrscher --region eu-west-3",
 		},
 		{
-			argv:    []string{"alpha", "add", "rapports", "--kind", "keyed", "--folders", "Données/Mon Drive/Rapports 2025,l'équipe $HOME", "--agents", "read"},
-			command: "herrscher alpha add rapports --kind keyed --folders 'Données/Mon Drive/Rapports 2025,l'\\''équipe $HOME' --agents read",
+			argv:    []string{"alpha", "add", "rapports", "--kind", "keyed", "--folders", "Données/Projets/Rapports 2025,l'équipe $HOME", "--agents", "read"},
+			command: "herrscher alpha add rapports --kind keyed --folders 'Données/Projets/Rapports 2025,l'\\''équipe $HOME' --agents read",
 		},
 		{
-			argv:    []string{"alpha", "add", "pd", "--kind", "typed", "--username", "alice@proton.me"},
-			command: "herrscher alpha add pd --kind typed --username 'alice@proton.me'",
+			argv:    []string{"alpha", "add", "pd", "--kind", "typed", "--username", "alice@example.test"},
+			command: "herrscher alpha add pd --kind typed --username 'alice@example.test'",
 		},
 	}
 	for _, tc := range cases {
@@ -566,7 +566,7 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 		if !strings.Contains(strings.Join(rig.events.all(), "\n"), "```\n"+tc.command+"\n```") {
 			t.Fatalf("%v: notices = %q, want the command %s", tc.argv, rig.events.all(), tc.command)
 		}
-		rig.noDrive(t, tc.argv[2])
+		rig.noInstance(t, tc.argv[2])
 	}
 	if runs := rig.fake.SignIns(); len(runs) != 0 {
 		t.Fatalf("the plugin signed in: %d", len(runs))
@@ -583,7 +583,7 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 }
 
 func TestAHostileAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	for _, hostile := range []string{"x`; touch PWNED; #", "x'; touch PWNED; #", `x"y`, `x\y`, "x$(id)", "x y", "x;y", "x\ny", "x\ty", "x|y", "x&y", "x>y"} {
 		rig.refusedWithoutAQuestion(t, "alpha", "add", "backups", "--kind", "keyed", "--region", hostile)
 		rig.refusedWithoutAQuestion(t, "alpha", "add", "pd", "--kind", "typed", "--username", hostile)
@@ -599,7 +599,7 @@ func TestAHostileAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 }
 
 func TestALinkHandedAfterTheSignInEndedIsNeverPosted(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	rig.signInThroughTheOperator(t)
 	runs := rig.fake.SignIns()
 	if len(runs) != 1 {
@@ -616,7 +616,7 @@ func TestALinkHandedAfterTheSignInEndedIsNeverPosted(t *testing.T) {
 }
 
 func TestASessionsAddNeedsTheSettingsItsKindRequires(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	rig.refusedWithoutAQuestion(t, "alpha", "add", "pd", "--kind", "typed")
 	if notices := rig.events.all(); len(notices) != 0 {
 		t.Fatalf("an add missing a required setting was announced: %q", notices)
@@ -624,7 +624,7 @@ func TestASessionsAddNeedsTheSettingsItsKindRequires(t *testing.T) {
 }
 
 func TestASignInIsRefusedBeforeAskingWhileTheLedgerHoldsATokenlessEntry(t *testing.T) {
-	rig := newDriveAddRig(t)
+	rig := newAddRig(t)
 	ledger := newOperatorPostLedger(rig.catalog.Dir())
 	raw := []byte(`[{"gateway":"chat","conversation":"c1","message":"private-5"}]`)
 	if err := os.MkdirAll(filepath.Dir(ledger.path), 0o700); err != nil {
@@ -635,7 +635,7 @@ func TestASignInIsRefusedBeforeAskingWhileTheLedgerHoldsATokenlessEntry(t *testi
 	}
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
-	var call driveCall
+	var call connCall
 	select {
 	case call = <-done:
 	case <-time.After(5 * time.Second):
@@ -675,7 +675,7 @@ func TestASignInRefusesALedgerThatBrokeAfterTheRequest(t *testing.T) {
 	writeTokenlessLedger(t, ledger)
 	rig.allowOnly(t, oauthAddSubject)
 
-	var call driveCall
+	var call connCall
 	select {
 	case call = <-done:
 	case <-time.After(5 * time.Second):

@@ -23,12 +23,12 @@ func TestAFamilyAnswersInTheCallersLanguage(t *testing.T) {
 	if out := resultText(t, empty, err); !strings.HasPrefix(out, "Aucun alpha") {
 		t.Fatalf("alpha list for a French caller = %q, want French", out)
 	}
-	if addErr := connectorService(partDir, nil, fake.Connector()).Catalog().Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); addErr != nil {
+	if addErr := connectorService(partDir, nil, fake.Connector()).Catalog().Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, nil, ""); addErr != nil {
 		t.Fatal(addErr)
 	}
-	fake.Put(t, "gdrive", "a.md", "x")
+	fake.Put(t, "bravo", "a.md", "x")
 	read, _ := verbs.connector().Operation("read")
-	copied, err := verbs.runOperation(french, read, contracts.Input{Args: map[string]string{"to": filepath.Join(t.TempDir(), "a.md")}, Rest: []string{"gdrive", "a.md"}})
+	copied, err := verbs.runOperation(french, read, contracts.Input{Args: map[string]string{"to": filepath.Join(t.TempDir(), "a.md")}, Rest: []string{"bravo", "a.md"}})
 	if out := resultText(t, copied, err); !strings.Contains(out, "copiés dans") {
 		t.Fatalf("alpha read --to for a French caller = %q, want French", out)
 	}

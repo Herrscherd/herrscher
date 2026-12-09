@@ -71,7 +71,7 @@ func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorPostLedg
 		return notify(), nil
 	})
 	catalog := connectors.Open(filepath.Join(t.TempDir(), "drives"), noticeRunFamily)
-	if err := catalog.Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
+	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	verbs := &connectorVerbs{
@@ -107,7 +107,7 @@ func TestAWithdrawalRefusedOnceIsRetriedByThePeriodicLoopOfTheStart(t *testing.T
 		return []contracts.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}
 	})
 	eventuallyHolds(t, "the refused withdrawal is kept as pending", func() bool {
-		return verbs.retained.pending(noticeKey{instance: "gdrive", id: "notice-1"})
+		return verbs.retained.pending(noticeKey{instance: "bravo", id: "notice-1"})
 	})
 	gateway.allow()
 	select {

@@ -116,13 +116,13 @@ func deskSlotTaken(call contracts.OperationCall) bool {
 	return false
 }
 
-func newDeskRig(t *testing.T) (driveRig, *memoryRemote) {
+func newDeskRig(t *testing.T) (connRig, *memoryRemote) {
 	t.Helper()
 	remote := &memoryRemote{}
 	return newConnectorRig(t, deskOperations(remote), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite}), remote
 }
 
-func proposeRevue(t *testing.T, rig driveRig) string {
+func proposeRevue(t *testing.T, rig connRig) string {
 	t.Helper()
 	done := rig.dispatchAsync(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, revueWindow()))
 	select {
@@ -145,7 +145,7 @@ func revueWindow() []string {
 	return []string{"--calendar", "primary", "--title", "Revue", "--from", "2027-03-01T09:00:00+01:00", "--to", "2027-03-01T10:00:00+01:00", "--zone", "Europe/Paris"}
 }
 
-func operatorDispatch(t *testing.T, rig driveRig, argv ...string) (string, error) {
+func operatorDispatch(t *testing.T, rig connRig, argv ...string) (string, error) {
 	t.Helper()
 	res, err := rig.hub.Dispatch(withLocalPrincipal(t.Context()), argv)
 	if err != nil {
@@ -158,7 +158,7 @@ func operatorDispatch(t *testing.T, rig driveRig, argv ...string) (string, error
 	return text, nil
 }
 
-func deskTools(t *testing.T, rig driveRig) map[string]bool {
+func deskTools(t *testing.T, rig connRig) map[string]bool {
 	t.Helper()
 	specs, err := rig.hub.reg.Specs(i18n.English)
 	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {

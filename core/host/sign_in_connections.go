@@ -38,9 +38,10 @@ func TerminalSignIns() []SignInConnections {
 
 // TerminalSignIn returns the interactive sign in of the connector family, or ErrSignInConnectorMissing.
 func TerminalSignIn(family string) (SignInConnections, error) {
-	for _, sign := range TerminalSignIns() {
-		if sign.Family() == family {
-			return sign, nil
+	signIns := TerminalSignIns()
+	for index := range signIns {
+		if signIns[index].Family() == family {
+			return signIns[index], nil
 		}
 	}
 	return SignInConnections{}, ErrSignInConnectorMissing

@@ -180,8 +180,8 @@ func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.La
 			return err
 		}
 	}
-	for _, sign := range signIns {
-		if err := writeSignInPages(translator, sign, output); err != nil {
+	for index := range signIns {
+		if err := writeSignInPages(translator, signIns[index], output); err != nil {
 			return err
 		}
 	}

@@ -37,7 +37,7 @@ func TestEveryDeclaredOperationAdmitsAtTheLevelOfItsEffect(t *testing.T) {
 	}
 	connector := connectorstest.New(t, "record").Connector()
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
-	covered := map[contracts.Effect]bool{}
+	covered := make(map[contracts.Effect]bool)
 	for _, spec := range connector.Operations() {
 		want, known := levelOfEffect[spec.Effect]
 		if !known {

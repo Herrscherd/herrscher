@@ -869,3 +869,94 @@ func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T
 		t.Fatalf("operator refused a plugin verb declared admin: %+v", why)
 	}
 }
+
+func declaredAt(resource contracts.Resource, level contracts.Level) *contracts.Access {
+	return &contracts.Access{Resource: resource, Level: level}
+}
+
+func decideDeclared(role Role, path []string, access *contracts.Access) (bool, Refusal) {
+	return Decide(Request{Principal: Principal{ID: "chat:1"}, Path: path, Access: access}, role)
+}
+
+func TestASessionWriteRunsForAMemberAndAnAgent(t *testing.T) {
+	for _, role := range []Role{RoleMember, RoleAgent} {
+		if ok, why := decideDeclared(role, []string{"session", "send"}, declaredAt("session", contracts.LevelWrite)); !ok {
+			t.Fatalf("%s refused a session write it holds: %+v", role, why)
+		}
+	}
+}
+
+func TestASessionWriteIsRefusedAtAdministerToAMember(t *testing.T) {
+	ok, why := decideDeclared(RoleMember, []string{"session", "send"}, declaredAt("session", contracts.LevelAdmin))
+	want := Refusal{Kind: RefusalNoLevel, Verb: "session send", Principal: "chat:1", Held: RoleMember, Level: contracts.LevelAdmin}
+	if ok || why != want {
+		t.Fatalf("member ran a session verb declared administer: ok=%v %+v, want %+v", ok, why, want)
+	}
+}
+
+func TestASessionWriteIsRefusedWithoutItsGrantToAViewer(t *testing.T) {
+	ok, why := decideDeclared(RoleViewer, []string{"session", "info"}, declaredAt("session", contracts.LevelWrite))
+	want := Refusal{Kind: RefusalNoLevel, Verb: "session info", Principal: "chat:1", Held: RoleViewer, Level: contracts.LevelWrite}
+	if ok || why != want {
+		t.Fatalf("viewer read a session write: ok=%v %+v, want %+v", ok, why, want)
+	}
+	ok, why = decideDeclared(RoleViewer, []string{"session", "send"}, declaredAt("session", contracts.LevelWrite))
+	wantRole := Refusal{Kind: RefusalNeedsRole, Verb: "session send", Principal: "chat:1", Held: RoleViewer, Needed: RoleMember}
+	if ok || why != wantRole {
+		t.Fatalf("viewer sent into a session: ok=%v %+v, want %+v", ok, why, wantRole)
+	}
+}
+
+func TestAModelUseRunsForAMemberAndAnAgent(t *testing.T) {
+	for _, role := range []Role{RoleMember, RoleAgent} {
+		if ok, why := decideDeclared(role, []string{"models", "list"}, declaredAt("modèle", contracts.LevelSend)); !ok {
+			t.Fatalf("%s refused a model use it holds: %+v", role, why)
+		}
+	}
+}
+
+func TestAModelUseIsRefusedAtAdministerToAMember(t *testing.T) {
+	ok, why := decideDeclared(RoleMember, []string{"models", "list"}, declaredAt("modèle", contracts.LevelAdmin))
+	want := Refusal{Kind: RefusalNoLevel, Verb: "models list", Principal: "chat:1", Held: RoleMember, Level: contracts.LevelAdmin}
+	if ok || why != want {
+		t.Fatalf("member ran a model verb declared administer: ok=%v %+v, want %+v", ok, why, want)
+	}
+}
+
+func TestAModelUseIsRefusedWithoutItsGrantToAViewer(t *testing.T) {
+	ok, why := decideDeclared(RoleViewer, []string{"models", "list"}, declaredAt("modèle", contracts.LevelSend))
+	want := Refusal{Kind: RefusalNoLevel, Verb: "models list", Principal: "chat:1", Held: RoleViewer, Level: contracts.LevelSend}
+	if ok || why != want {
+		t.Fatalf("viewer used a model at send: ok=%v %+v, want %+v", ok, why, want)
+	}
+}
+
+func TestAnIdentitySendRunsForAnAgent(t *testing.T) {
+	if ok, why := decideDeclared(RoleAgent, []string{"session", "send"}, declaredAt("identité", contracts.LevelSend)); !ok {
+		t.Fatalf("agent refused an identity send it holds: %+v", why)
+	}
+}
+
+func TestAnIdentitySendIsRefusedAtAdministerToAnAgent(t *testing.T) {
+	ok, why := decideDeclared(RoleAgent, []string{"session", "send"}, declaredAt("identité", contracts.LevelAdmin))
+	want := Refusal{Kind: RefusalNoLevel, Verb: "session send", Principal: "chat:1", Held: RoleAgent, Level: contracts.LevelAdmin}
+	if ok || why != want {
+		t.Fatalf("agent ran an identity verb declared administer: ok=%v %+v, want %+v", ok, why, want)
+	}
+}
+
+func TestAnIdentitySendIsRefusedWithoutItsGrantToAViewer(t *testing.T) {
+	ok, why := decideDeclared(RoleViewer, []string{"session", "send"}, declaredAt("identité", contracts.LevelSend))
+	want := Refusal{Kind: RefusalNeedsRole, Verb: "session send", Principal: "chat:1", Held: RoleViewer, Needed: RoleMember}
+	if ok || why != want {
+		t.Fatalf("viewer sent as an identity: ok=%v %+v, want %+v", ok, why, want)
+	}
+}
+
+func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleSteward, RoleMember, RoleAgent, RoleViewer} {
+		if ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", contracts.Level("inconnu"))); ok || why.Kind != RefusalNoLevel {
+			t.Fatalf("%s ran a verb declared at an unknown level: ok=%v %+v", role, ok, why)
+		}
+	}
+}

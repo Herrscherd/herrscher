@@ -149,6 +149,7 @@ const (
 	HostFaultRefusalOtherPerson     = "cli.host.fault.refusal_other_person"
 	HostFaultRefusalNeedsRole       = "cli.host.fault.refusal_needs_role"
 	HostFaultRefusalNoRole          = "cli.host.fault.refusal_no_role"
+	HostFaultRefusalNoLevel         = "cli.host.fault.refusal_no_level"
 	HostFaultRefusalNeverForSession = "cli.host.fault.refusal_never_for_session"
 	HostFaultRefusalSessionCreate   = "cli.host.fault.refusal_session_create"
 	HostFaultRefusalSessionAlone    = "cli.host.fault.refusal_session_alone"
@@ -222,6 +223,7 @@ func hostKeys() map[Key][]string {
 		HostFaultRefusalOtherPerson:     {ParamVerb, ParamSession, ParamOwner, ParamPrincipal, ParamPerson},
 		HostFaultRefusalNeedsRole:       {ParamVerb, ParamNeeded, ParamPrincipal, ParamHeld},
 		HostFaultRefusalNoRole:          {ParamVerb},
+		HostFaultRefusalNoLevel:         {ParamVerb, ParamLevel, ParamPrincipal, ParamHeld},
 		HostFaultRefusalNeverForSession: {ParamVerb},
 		HostFaultRefusalSessionCreate:   {ParamVerb},
 		HostFaultRefusalSessionAlone:    {ParamVerb},

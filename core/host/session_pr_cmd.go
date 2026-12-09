@@ -170,6 +170,7 @@ func (p sessionPRs) commentsVerb() contracts.Cmd {
 func (p sessionPRs) replyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReply).
 		Help(clitext.CmdHelpSessionPRReply).
+		Access(nsSession, contracts.LevelWrite).
 		Param(paramName, clitext.CmdParamSessionPRName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true).

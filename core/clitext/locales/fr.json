@@ -9558,6 +9558,11 @@
     "other": "herrscher : aucun rôle ne peut lancer `{{.Verb}}`."
   },
   {
+    "id": "cli.host.fault.refusal_no_level",
+    "description": "Erreur d'une commande de l'hôte : le rôle de l'appelant n'atteint pas le niveau que le verbe déclare sur sa ressource ; nomme le verbe, le niveau, l'identité et le rôle qu'elle détient",
+    "other": "herrscher : `{{.Verb}}` demande le niveau `{{.Level}}`, que le rôle `{{.Held}}` de {{.Principal}} n'atteint pas."
+  },
+  {
     "id": "cli.host.fault.refusal_never_for_session",
     "description": "Erreur d'une commande de l'hôte : une session demande un verbe qui ne se lance jamais pour une session, même avec l'accord de l'opérateur ; nomme le verbe",
     "other": "herrscher : `{{.Verb}}` ne se lance jamais pour une session, même avec l'accord de l'opérateur : elle accorde des droits ou répond à une approbation."

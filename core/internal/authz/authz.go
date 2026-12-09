@@ -172,6 +172,8 @@ const (
 	RefusalNeedsRole
 	// RefusalNoRole is a verb no role may run.
 	RefusalNoRole
+	// RefusalNoLevel is a verb whose declared level the caller's role does not reach.
+	RefusalNoLevel
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -185,6 +187,7 @@ type Refusal struct {
 	Person     string
 	Held       Role
 	Needed     Role
+	Level      contracts.Level
 }
 
 type definition struct {
@@ -262,6 +265,23 @@ func memberVerbs() []string {
 	return []string{"session changes"}
 }
 
+func levelsOf(role Role) []contracts.Level {
+	switch role {
+	case RoleOwner, RoleOperator, RoleSteward:
+		return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+	case RoleMember, RoleAgent:
+		return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}
+	case RoleViewer:
+		return []contracts.Level{contracts.LevelRead}
+	case RoleNone:
+	}
+	return nil
+}
+
+func levelRefused(req Request, role Role) bool {
+	return req.Access != nil && !req.Contributed && req.Connector == NotConnector && !slices.Contains(levelsOf(role), req.Access.Level)
+}
+
 func neverForSessions() []string {
 	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
 }
@@ -327,6 +347,9 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	}
 	if !permits(role, verb, req.Contributed, req.class()) {
 		return false, refusal(req, role, verb)
+	}
+	if levelRefused(req, role) {
+		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: role, Level: req.Access.Level}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}

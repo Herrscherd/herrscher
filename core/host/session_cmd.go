@@ -124,6 +124,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "send").
 		Help(clitext.CmdHelpSessionSend).
+		Access(nsSession, contracts.LevelWrite).
 		Param(paramName, clitext.CmdParamSessionSendName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).

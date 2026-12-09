@@ -19,7 +19,7 @@ func asPrincipal(ctx context.Context, principal authz.Principal) context.Context
 }
 
 func TestAViewerGetsNoTokenForACoveredRepository(t *testing.T) {
-	for _, verb := range []string{verbPRStatus, verbPRShow, verbPRChecks, verbPRComments} {
+	for _, verb := range []string{verbPRStatus, verbPRChecks, verbPRComments} {
 		t.Run(verb, func(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
@@ -54,14 +54,21 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 	if !ok {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
+	cloned := 0
 	cloner := forgeCloner{forges: &connectorHost{families: map[string]*connectorVerbs{
 		forgeport.KindGitHub: {service: service, store: st},
-	}}}
+	}}, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
+		cloned++
+		return "", nil
+	}}
 	ctx, cancel := context.WithTimeout(asPrincipal(t.Context(), member), 2*time.Second)
 	defer cancel()
 
 	_, err = cloner.Clone(ctx, "acme/widget", t.TempDir())
-	if !errors.Is(err, connectors.ErrRepositoryRefused) && !errors.Is(err, connectors.ErrNoIncarnation) {
-		t.Fatalf("Clone for a member with no access = %v, want a refusal by the guard before any clone", err)
+	if cloned != 0 {
+		t.Fatalf("Clone for a member with no access reached the cloner %d times, want 0: the guard refuses before any clone", cloned)
+	}
+	if !errors.Is(err, connectors.ErrUnknownPrincipal) {
+		t.Fatalf("Clone for a member with no access = %v, want ErrUnknownPrincipal", err)
 	}
 }

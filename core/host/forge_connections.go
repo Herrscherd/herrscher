@@ -57,6 +57,7 @@ func issueTriggerOpener(forges *connectorHost) issuetrigger.Opener {
 
 type forgeCloner struct {
 	forges *connectorHost
+	clone  func(context.Context, contracts.ForgeCredentials, string, string) (string, error)
 }
 
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
@@ -75,6 +76,13 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	creds, err := verbs.service.ForgeCredentials(ctx, connectorCallerOf(verbs.store, principalOf(ctx)), repo, contracts.EffectRead)
 	if err != nil {
 		return "", err
+	}
+	return c.cloneWith(ctx, creds, spec, workspace)
+}
+
+func (c forgeCloner) cloneWith(ctx context.Context, creds contracts.ForgeCredentials, spec, workspace string) (string, error) {
+	if c.clone != nil {
+		return c.clone(ctx, creds, spec, workspace)
 	}
 	return forge.New(creds).Clone(ctx, spec, workspace)
 }

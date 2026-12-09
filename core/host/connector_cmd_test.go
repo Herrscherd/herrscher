@@ -40,20 +40,20 @@ type connRig struct {
 	partDir      string
 }
 
-func newConnRig(t *testing.T, drive connectors.Instance) connRig {
+func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
-	rig := newConnectorRig(t, fake.Connector(), drive)
+	rig := newConnectorRig(t, fake.Connector(), entry)
 	rig.fake = fake
 	return rig
 }
 
-func newConnectorRig(t *testing.T, connector *contracts.Connector, drive connectors.Instance) connRig {
+func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnectorRigOwnedBy(t, connector, drive, "")
+	return newConnectorRigOwnedBy(t, connector, entry, "")
 }
 
-func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, drive connectors.Instance, person string) connRig {
+func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -70,7 +70,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, drive 
 		t.Fatalf("AddSession: %v", err)
 	}
 	catalog := connectors.Open(partDir, connector.Family())
-	if err := catalog.Add(t.Context(), drive, nil, ""); err != nil {
+	if err := catalog.Add(t.Context(), entry, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
@@ -454,9 +454,9 @@ func TestASessionNeverGrantsDriveAccessEvenAsSteward(t *testing.T) {
 		}
 		rig.refusedWithoutAQuestion(t, "alpha", "grant", "bravo", "--agent", "agent-a", "--access", "write")
 	}
-	drive, err := rig.catalog.Find("bravo")
-	if err != nil || drive.AccessOf("agent-a") != connectors.AccessNone {
-		t.Fatalf("access = %v, %v, want none", drive.AccessOf("agent-a"), err)
+	entry, err := rig.catalog.Find("bravo")
+	if err != nil || entry.AccessOf("agent-a") != connectors.AccessNone {
+		t.Fatalf("access = %v, %v, want none", entry.AccessOf("agent-a"), err)
 	}
 }
 

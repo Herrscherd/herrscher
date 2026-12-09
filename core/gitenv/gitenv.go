@@ -331,11 +331,11 @@ func refuseLocalUploadPack(entries []entry) error {
 	return nil
 }
 
-// SubmoduleRefusalError refuses the submodule verb, which would run the commands of each submodule.
+// SubmoduleRefusalError refuses the submodule command, which would run the commands of each submodule.
 type SubmoduleRefusalError struct{}
 
 func (SubmoduleRefusalError) Error() string {
-	return "refused: the submodule verb would run the commands of each submodule's configuration"
+	return "refused: the submodule command would run the commands of each submodule's configuration"
 }
 
 // RecursionRefusalError refuses a recursion option that would descend into submodules.
@@ -503,7 +503,7 @@ func steersGit(entry string) bool {
 		"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
 		"GIT_REPLACE_REF_BASE", "GIT_ATTR_SOURCE", "GIT_PREFIX", "GIT_EXEC_PATH",
 		"GIT_QUARANTINE_PATH", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
-		"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS":
+		"GIT_LITERAL_PATHSPECS":
 		return true
 	}
 	return false

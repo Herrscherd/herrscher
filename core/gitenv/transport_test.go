@@ -277,7 +277,7 @@ func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
 		t.Fatal("control: raw git submodule update did not run the update command of the repo")
 	}
 	removeMarker(t, marker)
-	requireRefusal(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "the submodule verb")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "the submodule command")
 	if fired(marker) {
 		t.Fatal("git submodule update ran the update command the repo sets")
 	}

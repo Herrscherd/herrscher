@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -132,12 +134,19 @@ func namesOrNone(translate func(clitext.Key, clitext.Params) string, names []str
 	return strings.Join(names, ", ")
 }
 
-func (h *Handler) mcpProfileLine(lang i18n.Language, selection agent.MCPSelection) string {
-	line := MCPProfileSummary(selection, func(key clitext.Key, params clitext.Params) string {
-		return h.textIn(lang, key, params)
-	})
-	if line == "" {
-		return ""
+func mcpProfileNotice(selection agent.MCPSelection) (contracts.Notice, bool) {
+	if !selection.Applied {
+		return contracts.Notice{}, false
 	}
-	return "\n" + line
+	role := contracts.Text(roleParam, selection.Role)
+	kept, dropped := strings.Join(selection.Kept, ", "), strings.Join(selection.Dropped, ", ")
+	switch {
+	case len(selection.Kept) == 0 && len(selection.Dropped) == 0:
+		return contracts.Notice{Code: contracts.CodeSessionMCPProfileNone, Args: []contracts.Arg{role}}, true
+	case len(selection.Kept) == 0:
+		return contracts.Notice{Code: contracts.CodeSessionMCPProfileKeptNone, Args: []contracts.Arg{role, contracts.Text(droppedParam, dropped)}}, true
+	case len(selection.Dropped) == 0:
+		return contracts.Notice{Code: contracts.CodeSessionMCPProfileDroppedNone, Args: []contracts.Arg{role, contracts.Text(keptParam, kept)}}, true
+	}
+	return contracts.Notice{Code: contracts.CodeSessionMCPProfile, Args: []contracts.Arg{role, contracts.Text(keptParam, kept), contracts.Text(droppedParam, dropped)}}, true
 }

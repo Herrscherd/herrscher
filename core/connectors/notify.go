@@ -12,12 +12,7 @@ import (
 // ErrNoticeWithoutID is the refusal of a notice the connector returned with no identifier: the host cannot acknowledge it, so it would not be returned again.
 var ErrNoticeWithoutID = errors.New("the connector returned a notice without identifier")
 
-// RunNotifies calls the connector's Notify on every instance of the catalogue,
-// once at start and then every NotifyEvery, until ctx ends. Each notice is
-// passed to deliver with the instance it came from; the notices deliver reports
-// posted are acknowledged to the connector, which returns the others again on
-// the next round. A failure goes to warn. It returns at once when the connector
-// notifies nothing.
+// RunNotifies delivers the notices of every instance each NotifyEvery until ctx ends, acknowledging those deliver reports posted.
 func (s Service) RunNotifies(ctx context.Context, deliver func(instance string, notice contracts.OperatorNotice) bool, warn func(instance string, err error)) {
 	period := s.connector.NotifyEvery()
 	if period <= 0 {

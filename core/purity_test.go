@@ -55,18 +55,11 @@ func TestCoreImportsNoPluginModule(t *testing.T) {
 		if d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return nil
 		}
-		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		imports, err := pluginImports(fset, path, prefix, allowed)
 		if err != nil {
 			return err
 		}
-		for _, spec := range file.Imports {
-			imp, err := strconv.Unquote(spec.Path.Value)
-			if err != nil {
-				return err
-			}
-			if !strings.HasPrefix(imp, prefix) || isAllowedModule(imp, allowed) {
-				continue
-			}
+		for _, imp := range imports {
 			t.Errorf("%s imports the plugin module %q: the core knows plugins only through herrscher-contracts", path, imp)
 		}
 		return nil
@@ -74,6 +67,24 @@ func TestCoreImportsNoPluginModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func pluginImports(fset *token.FileSet, path, prefix string, allowed []string) ([]string, error) {
+	file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+	if err != nil {
+		return nil, err
+	}
+	var found []string
+	for _, spec := range file.Imports {
+		imp, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, err
+		}
+		if strings.HasPrefix(imp, prefix) && !isAllowedModule(imp, allowed) {
+			found = append(found, imp)
+		}
+	}
+	return found, nil
 }
 
 func isAllowedModule(imp string, allowed []string) bool {

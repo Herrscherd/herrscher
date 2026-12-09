@@ -36,7 +36,7 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 	transcripts := connectorstest.New(t, "transcript").Connector()
 	agents := connectorstest.New(t, "agent").Connector()
 	participants := connectorstest.New(t, "participant").Connector()
-	good := connectorstest.New(t, "drive").Connector()
+	good := connectorstest.New(t, "alpha").Connector()
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -53,18 +53,18 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 			t.Errorf("family %q was registered, want it refused", refused)
 		}
 	}
-	if !families["drive"] || deps.connectors.families["drive"] == nil || len(deps.connectors.families) != 1 {
-		t.Fatalf("hosted families = %v, want drive alone", families)
+	if !families["alpha"] || deps.connectors.families["alpha"] == nil || len(deps.connectors.families) != 1 {
+		t.Fatalf("hosted families = %v, want alpha alone", families)
 	}
 }
 
 func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	taken := contracts.New("drive", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })
+	taken := contracts.New("alpha", "ls").Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil })
 	if err := addVerbs(reg, taken); err != nil {
 		t.Fatal(err)
 	}
-	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "drive").Connector()})
+	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
 	hosted.register(reg)
 	if len(hosted.families) != 0 {
 		t.Fatalf("families = %v, want the clashing connector dropped", hosted.families)
@@ -73,7 +73,7 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.ContainsFunc(specs, func(spec cli.Spec) bool { return slices.Equal(spec.Path, []string{"drive", "read"}) }) {
+	if slices.ContainsFunc(specs, func(spec cli.Spec) bool { return slices.Equal(spec.Path, []string{"alpha", "read"}) }) {
 		t.Fatal("a verb of the dropped connector was registered")
 	}
 }

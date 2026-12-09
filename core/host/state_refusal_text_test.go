@@ -25,7 +25,7 @@ func TestAStateRefusalReachesTheUserInEachLanguage(t *testing.T) {
 	if !strings.Contains(english, path) || !strings.Contains(english, "delete that file") {
 		t.Fatalf("English refusal = %q, want the state path and the cli.state.incompatible text", english)
 	}
-	if !strings.Contains(french, path) || !strings.Contains(french, "supprime ce fichier") {
+	if !strings.Contains(french, path) || !strings.Contains(french, "supprimez ce fichier") {
 		t.Fatalf("French refusal = %q, want the state path and the cli.state.incompatible text", french)
 	}
 }

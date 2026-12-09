@@ -60,6 +60,7 @@ type Backend interface {
 
 type model struct {
 	tr               translator
+	notices          NoticeRenderer
 	log              *slog.Logger
 	handlers         *dispatchTables
 	buildTables      func() (*dispatchTables, error)
@@ -277,6 +278,7 @@ func newModel(messages *clitext.Messages, backend Backend) *model {
 
 func newRunModel(ctx context.Context, messages *clitext.Messages, backend Backend) *model {
 	model := newModel(messages, backend)
+	model.notices = contracts.NewRenderer().Render
 	model.ctx = ctx
 	model.loadTheme(filepath.Dir(config.DefaultPath()), lipgloss.HasDarkBackground)
 	model.loadContextLimits(config.DefaultPath(), os.Getenv)

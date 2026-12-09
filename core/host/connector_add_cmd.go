@@ -18,26 +18,18 @@ import (
 )
 
 const (
-	paramConnectorKind        = "kind"
-	paramConnectorFolders     = "folders"
-	paramConnectorAgents      = "agents"
-	paramGlobalJSON           = "json"
-	connectorSignInWait       = 10 * time.Minute
-	operatorWithdrawWait      = 30 * time.Second
-	plainSettingPunctuation   = "._/:@+=-"
-	noticeConnectorSignIn     = "selftools.connector_sign_in"
-	noticeConnectorAddRequest = "selftools.connector_add_requested"
-	noticeConnectorLinkStays  = "selftools.connector_sign_in_link_stays"
-	noticeConnectorReconnect  = "selftools.connector_reconnect"
-	noticeLinkUnrecorded      = "selftools.link_unrecorded"
-	noticeLedgerUnreadable    = "selftools.ledger_unreadable"
-	noticeLedgerPostUndrawn   = "selftools.ledger_post_undrawn"
-	noticeParamFamily         = "Family"
-	noticeParamInstance       = "Instance"
-	noticeParamKind           = "Kind"
-	noticeParamLink           = "Link"
-	noticeParamNote           = "Note"
-	noticeParamCommand        = "Command"
+	paramConnectorKind      = "kind"
+	paramConnectorFolders   = "folders"
+	paramConnectorAgents    = "agents"
+	paramGlobalJSON         = "json"
+	connectorSignInWait     = 10 * time.Minute
+	operatorWithdrawWait    = 30 * time.Second
+	plainSettingPunctuation = "._/:@+=-"
+	noticeParamFamily       = "Family"
+	noticeParamInstance     = "Instance"
+	noticeParamKind         = "Kind"
+	noticeParamLink         = "Link"
+	noticeParamCommand      = "Command"
 )
 
 var (
@@ -310,8 +302,8 @@ func (v *connectorVerbs) addPlain(ctx context.Context, caller connectors.Caller,
 }
 
 func (v *connectorVerbs) askOperatorToAdd(ctx context.Context, caller connectors.Caller, request addRequest) (contracts.Result, error) {
-	params := map[string]any{noticeParamFamily: v.family, noticeParamInstance: request.name.String(), noticeParamKind: request.kind.Name, noticeParamCommand: request.operatorCommand(v.family)}
-	if !v.notices.send(caller.Session, noticeConnectorAddRequest, params) {
+	notice := contracts.Notice{Code: contracts.CodeConnectorAddRequested, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, request.name.String()), contracts.Text(noticeParamKind, request.kind.Name), contracts.Text(noticeParamCommand, request.operatorCommand(v.family))}}
+	if !v.notices.send(caller.Session, notice) {
 		return contracts.Result{}, errEnvRequestUnheard
 	}
 	if err := v.service.RecordAdd(ctx, caller, request.name.String(), connectors.OutcomeRequested, nil); err != nil {
@@ -378,22 +370,44 @@ func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, r
 }
 
 func (v *connectorVerbs) runSignIn(ctx context.Context, session string, instance connectors.Instance) error {
-	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
-		run := contracts.SignInRun{Link: link, Text: v.pluginText(v.notices.languageOf(session))}
+	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(notice contracts.Notice)) error {
+		run := contracts.SignInRun{
+			Link: func(linkURL, _ string) {
+				link(connectorSignInNotice(v.family, instance, linkURL))
+			},
+			Text: v.pluginText(v.notices.languageOf(session)),
+		}
 		return v.service.SignInRecorded(signInCtx, instance, run, func(write func() error) error { return write() })
 	})
 }
 
 func (v *connectorVerbs) runOAuthSignIn(ctx context.Context, session string, instance connectors.Instance) error {
-	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(link, note string)) error {
-		note := v.pluginText(v.notices.languageOf(session))(clitext.ConnectorOAuthNote, nil)
+	return v.runLinked(ctx, session, instance, func(signInCtx context.Context, link func(notice contracts.Notice)) error {
 		text := v.pluginText(v.notices.languageOf(session))
 		pages := connectors.OAuthPages{Success: text(clitext.ConnectorOAuthPageSuccess, nil), Failure: text(clitext.ConnectorOAuthPageFailure, nil)}
-		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(authURL, note) }, pages, nil)
+		return v.service.ConnectOAuth(signInCtx, instance, func(authURL string) { link(connectorSignInOAuthNotice(v.family, instance, authURL)) }, pages, nil)
 	})
 }
 
-func (v *connectorVerbs) runLinked(ctx context.Context, session string, instance connectors.Instance, sign func(signInCtx context.Context, link func(link, note string)) error) error {
+func connectorSignInNotice(family string, instance connectors.Instance, link string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeConnectorSignIn, Args: []contracts.Arg{
+		contracts.Text(noticeParamFamily, family),
+		contracts.Text(noticeParamInstance, instance.Name),
+		contracts.Text(noticeParamKind, instance.Kind),
+		contracts.Text(noticeParamLink, link),
+	}}
+}
+
+func connectorSignInOAuthNotice(family string, instance connectors.Instance, link string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeConnectorSignInOAuth, Args: []contracts.Arg{
+		contracts.Text(noticeParamFamily, family),
+		contracts.Text(noticeParamInstance, instance.Name),
+		contracts.Text(noticeParamKind, instance.Kind),
+		contracts.Text(noticeParamLink, link),
+	}}
+}
+
+func (v *connectorVerbs) runLinked(ctx context.Context, session string, instance connectors.Instance, sign func(signInCtx context.Context, link func(notice contracts.Notice)) error) error {
 	timed, cancel := context.WithTimeoutCause(ctx, connectorSignInWait, errConnectorSignInLate)
 	defer cancel()
 	signInCtx, abort := context.WithCancelCause(timed)
@@ -402,13 +416,12 @@ func (v *connectorVerbs) runLinked(ctx context.Context, session string, instance
 	defer func() {
 		links.close()
 		if !links.withdraw(ctx) {
-			v.notices.tellOperator(context.WithoutCancel(ctx), session, noticeConnectorLinkStays, map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance.Name})
+			v.notices.tellOperator(context.WithoutCancel(ctx), session, contracts.Notice{Code: contracts.CodeConnectorSignInLinkStays, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, instance.Name)}})
 		}
 	}()
-	onLink := func(link, note string) {
-		params := map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance.Name, noticeParamKind: instance.Kind, noticeParamLink: link, noticeParamNote: note}
+	onLink := func(notice contracts.Notice) {
 		links.post(func() (func(context.Context) bool, bool, error) {
-			return v.notices.postToOperator(signInCtx, session, noticeConnectorSignIn, params, v.ledger)
+			return v.notices.postToOperator(signInCtx, session, notice, v.ledger)
 		}, func(err error) { abort(signInRefusal(err)) })
 	}
 	err := sign(signInCtx, onLink)
@@ -422,6 +435,7 @@ type operatorLinks struct {
 	mu        sync.Mutex
 	closed    bool
 	withdraws []func(context.Context) bool
+	wait      time.Duration
 }
 
 func signInRefusal(err error) error {
@@ -456,11 +470,19 @@ func (l *operatorLinks) withdraw(ctx context.Context) bool {
 	withdraws := l.withdraws
 	l.withdraws = nil
 	l.mu.Unlock()
-	withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
+	wait := l.wait
+	if wait == 0 {
+		wait = operatorWithdrawWait
+	}
+	withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), wait)
 	defer cancel()
 	withdrawn := true
 	for _, withdraw := range withdraws {
-		withdrawn = withdraw(withdrawCtx) && withdrawn
+		var done bool
+		if !runWithin(withdrawCtx, func() { done = withdraw(withdrawCtx) }) {
+			return false
+		}
+		withdrawn = done && withdrawn
 	}
 	return withdrawn
 }

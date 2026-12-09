@@ -59,7 +59,7 @@ func notesConnector(store *memoryNotes) *contracts.Connector {
 	)
 }
 
-func newNotesRig(t *testing.T, access connectors.Access) (driveRig, *memoryNotes) {
+func newNotesRig(t *testing.T, access connectors.Access) (connRig, *memoryNotes) {
 	t.Helper()
 	store := &memoryNotes{texts: map[string]string{"ideas/today": "write the port"}}
 	return newConnectorRig(t, notesConnector(store), connectors.Instance{Name: "mine", Kind: "memory", Default: access}), store
@@ -126,7 +126,7 @@ func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	rig.refusedWithoutAQuestion(t, "notes", "purge", "mine", "ideas/today")
-	rig.refusedWithoutAQuestion(t, "notes", "grant", "mine", "--agent", "karamon", "--access", "write")
+	rig.refusedWithoutAQuestion(t, "notes", "grant", "mine", "--agent", "agent-a", "--access", "write")
 	store.mu.Lock()
 	saved := store.texts["ideas/today"]
 	store.mu.Unlock()

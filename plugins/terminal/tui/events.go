@@ -127,7 +127,7 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 		m.tsCache.valid = false
 		target.appendEntry(entry{role: roleNotice, text: m.tr.t("tui.render.turn_reset", nil)})
 	case eventwire.EventNotice:
-		target.appendEntry(entry{role: roleNotice, text: event.Text, markdown: true})
+		m.appendNotice(target, event)
 	case eventwire.EventBackendNotice:
 		m.appendBackendNotice(target, event)
 	case eventwire.EventCompactionStarted:
@@ -146,6 +146,19 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 		target.endStream()
 		target.appendEntry(entry{role: roleNotice, text: m.tr.t("tui.render.turn_abandoned", nil)})
 	}
+}
+
+func (m *model) appendNotice(target *tab, event contracts.Event) {
+	if event.Notice == nil {
+		target.appendEntry(entry{role: roleNotice, text: event.Text, markdown: true})
+		return
+	}
+	text, err := m.notices(m.tr.lang, *event.Notice)
+	if err != nil {
+		slog.Warn("notice not shown, it does not render", "code", event.Notice.Code, "err", err)
+		return
+	}
+	target.appendEntry(entry{role: roleNotice, text: text, markdown: true})
 }
 
 func (m *model) appendBackendNotice(target *tab, event contracts.Event) {

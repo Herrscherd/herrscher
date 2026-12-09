@@ -8,23 +8,23 @@ require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.1
-	github.com/Herrscherd/herrscher-calendar v0.5.1-0.20261209002200-f372f2bcefcf
+	github.com/Herrscherd/herrscher-calendar v0.5.0
 	github.com/Herrscherd/herrscher-claude-backend v0.25.1
 	github.com/Herrscherd/herrscher-codex-backend v0.12.2
-	github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209012406-dd9ad7a1056b
+	github.com/Herrscherd/herrscher-contracts v0.72.1-0.20261209015329-4e4eb3072aba
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
-	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002207-2d77a9e8cd74
+	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
 	github.com/Herrscherd/herrscher-grok-backend v0.2.1
-	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209010010-52f3982ade02
+	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209014856-947a03f5626e
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
-	github.com/Herrscherd/herrscher-mail v0.2.1-0.20261209002202-f88a929d738a
-	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209010015-2c758065cdd5
+	github.com/Herrscherd/herrscher-mail v0.2.0
+	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209014911-354890d79047
 	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209012530-eb813a542272
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
-	github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261209002205-f01678573b85
+	github.com/Herrscherd/herrscher-rclone-drive v0.1.0
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.5.0
+	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261209002628-9ea74453103a
 	github.com/Herrscherd/herrscher-transport v0.8.1
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1
@@ -57,7 +57,7 @@ require (
 
 require (
 	filippo.io/hpke v0.4.0 // indirect
-	github.com/Herrscherd/dctl v1.11.0 // indirect
+	github.com/Herrscherd/dctl v1.11.1-0.20261208222912-2f053e5b486a // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect

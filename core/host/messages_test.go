@@ -186,6 +186,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.issue_task":                  {"Number", "Title", "URL", "Body"},
 		"plugin.kind_reserved":              {"Name"},
 		"plugin.path_overlap":               {"Path", "Existing"},
+		"plugin.memory_family_closed":       {"Path"},
 		"registry.clash":                    {"Path", "Existing"},
 		"serve.registry":                    {"Detail"},
 		"serve.scheduler_clock":             {"Detail"},

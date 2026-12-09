@@ -251,6 +251,22 @@ func (e *pluginPathOverlapError) render(messages *hostMessages, lang i18n.Langua
 	return messages.text(lang, "plugin.path_overlap", map[string]any{pathParam: e.Path, "Existing": e.Existing})
 }
 
+type pluginMemoryFamilyError struct {
+	messages *hostMessages
+	Path     string
+}
+
+func (e *pluginMemoryFamilyError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *pluginMemoryFamilyError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "plugin.memory_family_closed", map[string]any{pathParam: e.Path})
+}
+
 type daemonNotRunningError struct {
 	Socket string
 }

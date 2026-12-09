@@ -414,7 +414,8 @@ func admitPluginVerbs(err error, options Options, sessions *sessionTable) error 
 func isPluginRefusal(err error) bool {
 	_, isOverlap := errors.AsType[*pluginPathOverlapError](err)
 	_, isReserved := errors.AsType[*pluginKindReservedError](err)
-	return isOverlap || isReserved
+	_, isMemoryFamily := errors.AsType[*pluginMemoryFamilyError](err)
+	return isOverlap || isReserved || isMemoryFamily
 }
 
 func splitPluginRefusals(err error) ([]error, error) {

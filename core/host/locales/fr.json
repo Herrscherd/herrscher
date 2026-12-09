@@ -655,6 +655,11 @@
     "other": "le verbe du plugin « {{.Path}} » chevauche le verbe déjà enregistré « {{.Existing}} » : il est refusé. Vérifiez ce plugin."
   },
   {
+    "id": "plugin.memory_family_closed",
+    "description": "Un verbe mémoire de plugin hors des familles memory et skill est écarté à l'enregistrement, Path porte le verbe du plugin",
+    "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles memory et skill"
+  },
+  {
     "id": "registry.clash",
     "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
     "other": "la commande de l'hôte « {{.Path}} » chevauche la commande contribuée « {{.Existing}} » : l'hôte ne peut pas construire son registre de commandes"

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,32 +13,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
-
-func buildRegistryWithPluginMemoryVerbs(t *testing.T, lang i18n.Language, warnings io.Writer, verbs ...contracts.MemoryVerb) (*cli.Registry, error) {
-	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{
-		Manifest:    contracts.Manifest{Kind: "keyed-verbs", Category: contracts.CategoryOrchestrator},
-		MemoryVerbs: verbs,
-	})
-	ctx := t.Context()
-	dir := t.TempDir()
-	store := state.NewState(filepath.Join(dir, "state.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "claude", Language: lang, Warnings: warnings}
-	reg, _, err := buildRegistry(ctx, Deps{}, options, store, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	return reg, err
-}
 
 func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *testing.T) {
 	cases := []struct {
 		lang i18n.Language
 		want string
-	}{{i18n.French, "famille"}, {i18n.English, "core command family"}}
+	}{{i18n.French, "n'admet que les familles memory et skill"}, {i18n.English, "only admits the memory and skill families"}}
 	for _, tc := range cases {
 		var warnings bytes.Buffer
 		keyed := neutralMemoryVerbAt([]string{"connection", "add", "--key"}, neutralKeyedReadAccess())
@@ -102,7 +82,7 @@ func TestPluginMemoryVerbInAHostFamilyIsSetAsideWithANotice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	if !strings.Contains(warnings.String(), "core command family") {
+	if !strings.Contains(warnings.String(), "only admits the memory and skill families") {
 		t.Fatalf("no notice for the plugin memory verb in the core family connection: %q", warnings.String())
 	}
 	if path, _, taken := reg.Resolve([]string{"connection", "frob"}); taken && slices.Equal(path, []string{"connection", "frob"}) {

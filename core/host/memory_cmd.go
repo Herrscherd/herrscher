@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -26,11 +27,18 @@ func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 }
 
 func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
+	open := memoryOpenFamilies()
 	cmds := make([]contracts.Cmd, 0, len(verbs))
+	var closed []error
 	for _, verb := range verbs {
-		cmds = append(cmds, memoryVerbCmd(messages, verb))
+		cmd := memoryVerbCmd(messages, verb)
+		if len(cmd.Path) == 0 || !open[cmd.Path[0]] {
+			closed = append(closed, &pluginMemoryFamilyError{messages: messages, Path: strings.Join(cmd.Path, " ")})
+			continue
+		}
+		cmds = append(cmds, cmd)
 	}
-	return addContributedVerbs(messages, reg, cmds, memoryOpenFamilies())
+	return errors.Join(errors.Join(closed...), addContributedVerbs(messages, reg, cmds, open))
 }
 
 func memoryOpenFamilies() map[string]bool {

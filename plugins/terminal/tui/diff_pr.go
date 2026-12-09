@@ -41,13 +41,21 @@ func requireForge(ctx context.Context, backend Backend, trans translator) error 
 	if err != nil {
 		return err
 	}
+	seen := false
 	for index := range snapshot.Checks {
 		check := &snapshot.Checks[index]
-		if check.Group == health.GroupForge {
-			return forgeRefusal(check, trans, time.Now())
+		if check.Group != health.GroupForge {
+			continue
+		}
+		seen = true
+		if err := forgeRefusal(check, trans, time.Now()); err != nil {
+			return err
 		}
 	}
-	return missingForgeRefusal(trans)
+	if !seen {
+		return missingForgeRefusal(trans)
+	}
+	return nil
 }
 
 func openPullRequest(parent context.Context, backend Backend, trans translator, sha, session, subject, body, base string, limit time.Duration) diffActionMsg {

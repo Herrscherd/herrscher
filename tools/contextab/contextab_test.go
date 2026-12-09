@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"math"
 	"os"
@@ -616,6 +617,29 @@ func TestRunReportsAMissingFlagInTheEnvironmentLanguage(t *testing.T) {
 			}
 			if !strings.Contains(stderr.String(), tc.want) {
 				t.Fatalf("stderr = %q, want it to contain %q", stderr.String(), tc.want)
+			}
+		})
+	}
+}
+
+func TestParseOptionsNamesTheMissingRequiredFlag(t *testing.T) {
+	required := []string{"herrscher", "state", "root", "instance", "backend", "model"}
+	tran := loadCatalogue().For(i18n.English)
+	for _, missing := range required {
+		t.Run(missing, func(t *testing.T) {
+			var args []string
+			for _, name := range required {
+				if name != missing {
+					args = append(args, "-"+name, "value")
+				}
+			}
+			_, err := parseOptions(args, io.Discard, tran)
+			known, ok := errors.AsType[messageError](err)
+			if !ok || known.key != msgErrRequired {
+				t.Fatalf("error %v, want key %s", err, msgErrRequired)
+			}
+			if got := known.params[paramName]; got != missing {
+				t.Errorf("missing name %v, want %q", got, missing)
 			}
 		})
 	}

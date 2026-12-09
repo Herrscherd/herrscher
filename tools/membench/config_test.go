@@ -35,10 +35,6 @@ func TestParseConfigRejectsBadFlags(t *testing.T) {
 		key  msgKey
 	}{
 		{"missing budget", flagsWith(binary), msgErrBudgetMissing},
-		{"missing model", []string{"-herrscher", binary, "-vault-env", testVaultEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
-		{"missing consolidate variable", []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-memory-agent-env", testMemoryAgentEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
-		{"missing memory agent variable", []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-consolidate-env", testConsolidateEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
-		{"missing vault variable", []string{"-herrscher", binary, "-model", testModel, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
 		{"credentials without config variable", append(append([]string{}, withBudget...), "-credentials", "/nonexistent/credentials.json"), msgErrFlagMissing},
 		{"environment entry without a name", append(append([]string{}, withBudget...), "-env", "=value"), msgErrFlagValue},
 		{"environment entry without a value separator", append(append([]string{}, withBudget...), "-env", "NAME"), msgErrFlagValue},
@@ -59,6 +55,32 @@ func TestParseConfigRejectsBadFlags(t *testing.T) {
 			known, ok := errors.AsType[messageError](err)
 			if !ok || known.key != tc.key {
 				t.Errorf("error %v, want key %s", err, tc.key)
+			}
+		})
+	}
+}
+
+func TestParseConfigNamesTheMissingVariable(t *testing.T) {
+	binary := fakeBinary(t)
+	budget := []string{"-budget-tokens", "10", "-reserve-tokens", "5"}
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{nameModel, []string{"-herrscher", binary, "-vault-env", testVaultEnv, "-consolidate-env", testConsolidateEnv, "-memory-agent-env", testMemoryAgentEnv}},
+		{nameVaultEnv, []string{"-herrscher", binary, "-model", testModel, "-consolidate-env", testConsolidateEnv, "-memory-agent-env", testMemoryAgentEnv}},
+		{nameConsolidateEnv, []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-memory-agent-env", testMemoryAgentEnv}},
+		{nameMemoryAgentEnv, []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-consolidate-env", testConsolidateEnv}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := parseConfig(append(tc.args, budget...), io.Discard, loadCatalogue(), i18n.English, noEnv)
+			known, ok := errors.AsType[messageError](err)
+			if !ok || known.key != msgErrFlagMissing {
+				t.Fatalf("error %v, want key %s", err, msgErrFlagMissing)
+			}
+			if got := known.params[paramName]; got != tc.name {
+				t.Errorf("missing name %v, want %q", got, tc.name)
 			}
 		})
 	}

@@ -7,17 +7,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
-
-type stubFrontend struct {
-	run func(ctx context.Context, req attach.Request) error
-}
-
-func (s stubFrontend) Attach(ctx context.Context, req attach.Request) error {
-	return s.run(ctx, req)
-}
 
 func tempStatePath(t *testing.T) string {
 	t.Helper()

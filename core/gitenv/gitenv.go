@@ -232,7 +232,7 @@ type SettingsError struct {
 }
 
 func (refusal SettingsError) Error() string {
-	return "read the repository command settings: " + refusal.Err.Error()
+	return "cannot read the command settings of the repository: " + refusal.Err.Error()
 }
 
 func (refusal SettingsError) Unwrap() error { return refusal.Err }

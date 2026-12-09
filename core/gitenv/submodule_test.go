@@ -169,7 +169,7 @@ func TestStatusRefusesWhenASubmoduleSettingsCannotBeRead(t *testing.T) {
 	isolateGitConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	writeFixture(t, filepath.Join(fixture.clones[0], "sub", ".git"), "gitdir: "+filepath.Join(t.TempDir(), "missing")+"\n")
-	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "read the repository command settings")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "cannot read the command settings of the repository")
 }
 
 func TestStatusRefusesWhenASubmoduleCannotBeInspected(t *testing.T) {
@@ -187,5 +187,5 @@ func TestStatusRefusesWhenASubmoduleCannotBeInspected(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(subDir, ".git")); err == nil {
 		t.Skip("file permissions are not enforced for this user")
 	}
-	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "read the repository command settings")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "cannot read the command settings of the repository")
 }

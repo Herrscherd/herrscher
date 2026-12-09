@@ -39,6 +39,21 @@ func TestGitRefusalIsRenderedInEveryDeclaredLanguage(t *testing.T) {
 	}
 }
 
+func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
+	messages := NewMessages()
+	for _, refusal := range []error{
+		gitenv.SubmoduleRefusalError{},
+		gitenv.RecursionRefusalError{Option: "--recurse-submodules"},
+		gitenv.UploadPackRefusalError{Key: "remote.origin.uploadpack"},
+		gitenv.SettingsError{Err: errors.New("boom")},
+	} {
+		_, english, found := messages.GitRefusal(i18n.English, refusal)
+		if !found || english != refusal.Error() {
+			t.Fatalf("%T english catalog = %q, Error() = %q", refusal, english, refusal.Error())
+		}
+	}
+}
+
 func TestGitRefusalIgnoresAnErrorThatIsNotARefusal(t *testing.T) {
 	if _, _, found := NewMessages().GitRefusal(i18n.French, errors.New("plain")); found {
 		t.Fatal("a plain error was taken for a git refusal")

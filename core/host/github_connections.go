@@ -104,5 +104,7 @@ func gitHubInstanceName(forgeHost contracts.ForgeHost) string {
 	if text == forgeport.GitHubHost {
 		return gitHubInstanceStem
 	}
-	return gitHubInstanceStem + "-" + strings.NewReplacer(".", "-", ":", "-").Replace(text)
+	return gitHubInstanceStem + "-" + gitHubHostCodes.Replace(text)
 }
+
+var gitHubHostCodes = strings.NewReplacer("-", "-h", ".", "-d", ":", "-c")

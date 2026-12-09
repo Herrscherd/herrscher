@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
@@ -841,5 +842,16 @@ func TestErrorTextKeepsTheTextOfEveryJoinedBranch(t *testing.T) {
 	want := inner.render(messages, i18n.French) + "\n" + "close"
 	if got := errorTextIn(messages, i18n.French, err); got != want {
 		t.Fatalf("errorTextIn of a join = %q, want %q", got, want)
+	}
+}
+
+func TestGitRefusalWrappedByCheckpointReadsInFrench(t *testing.T) {
+	err := fmt.Errorf("git commit: fatal: %w", gitenv.SubmoduleRefusalError{})
+	text := errorTextIn(newHostMessages(), i18n.French, err)
+	if !strings.Contains(text, "refusé : la commande submodule") {
+		t.Fatalf("the refusal is not in French: %q", text)
+	}
+	if strings.Contains(text, "refused: the submodule command") {
+		t.Fatalf("the English refusal is still shown: %q", text)
 	}
 }

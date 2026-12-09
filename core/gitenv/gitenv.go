@@ -152,7 +152,7 @@ func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry,
 }
 
 func listSubmoduleEntries(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
-	listing, err := gitSettingsOutput(ctx, dir, globals, "ls-files", "-z", "--stage", "--full-name")
+	listing, err := gitSettingsOutput(ctx, dir, globals, "ls-files", "-z", "--stage", "--full-name", "--", ":/")
 	if err != nil {
 		return nil, SettingsError{Err: err}
 	}

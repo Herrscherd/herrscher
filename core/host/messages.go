@@ -157,8 +157,13 @@ func localizedPart(messages *hostMessages, lang i18n.Language, err error) (strin
 	if failure, found := errors.AsType[worktree.FailureError](err); found {
 		return failure.Error(), failure.Text(lang), true
 	}
+	if english, local, found := gitRefusalMessages().GitRefusal(lang, err); found {
+		return english, local, true
+	}
 	return "", "", false
 }
+
+var gitRefusalMessages = sync.OnceValue(clitext.NewMessages)
 
 func isNilLocalizable(localizable localizableError) bool {
 	switch typed := localizable.(type) {

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"path/filepath"
@@ -188,12 +189,21 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 	}
 }
 
-func (o Options) hostedConnectors(families []string) []*contracts.Connector {
+func (o Options) hostedConnectors(families []string, cliMessages *clitext.Messages) []*contracts.Connector {
 	reserved := slices.Concat(families, clientFamilies())
+	refused := warnRefusedConnector(o.Warnings, cliMessages, o.languageSource())
 	if o.Connectors == nil {
-		return Connectors(o.StatePath, reserved)
+		return Connectors(o.StatePath, reserved, refused)
 	}
-	return acceptedConnectors(o.Connectors, o.StatePath, reserved)
+	return acceptedConnectors(o.Connectors, o.StatePath, reserved, refused)
+}
+
+func warnRefusedConnector(out io.Writer, cliMessages *clitext.Messages, lang languageSource) func(family string, err error) {
+	return func(family string, err error) {
+		if errors.Is(err, contracts.ErrMissingResource) {
+			warnCatalog(out, cliMessages, lang, clitext.HostWarnRefusedConnector, clitext.Params{clitext.ParamFamily: family})
+		}
+	}
 }
 
 func clientFamilies() []string {
@@ -248,7 +258,7 @@ func connectorProbe(service connectors.Service) health.Probe {
 // TerminalConnectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
 func TerminalConnectors() []*contracts.Connector {
-	return Connectors(DefaultStatePath(), clientFamilies())
+	return Connectors(DefaultStatePath(), clientFamilies(), func(string, error) {})
 }
 
 // ConnectorTerminalService is the service of connector on the catalogue

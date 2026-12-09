@@ -367,7 +367,7 @@ func addPluginAndConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra
 	if err := addPluginVerbs(sessions.messages, reg, extra); err != nil {
 		return nil, err
 	}
-	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families()))))
+	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families())), sessions.cliMessages))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
 	return hosted, addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog)

@@ -9742,6 +9742,11 @@
     "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
   },
+  {
+    "id": "cli.host.warn.refused_connector",
+    "description": "Warning at startup, a connector plugin was left out because one of its operations names no resource, so the operator cannot grant access to what it touches",
+    "other": "connector {{.Family}} was left out: one of its operations names no resource, so access to what it touches cannot be granted. The plugin must name a resource for each of its operations"
+  },
   {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},
   {"id": "cli.help.cmd.connector.keep", "description": "Help of the keep verb of a connector family", "other": "operator only: run a waiting proposal now, then remove it"},

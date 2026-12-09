@@ -9727,6 +9727,11 @@
     "description": "Avertissement au démarrage, un changement MCP de session a été interrompu avant la régénération de ses fichiers, qui peuvent donc ne pas correspondre aux serveurs enregistrés",
     "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactivez puis réactivez un serveur que cette session garde pour régénérer ses fichiers"
   },
+  {
+    "id": "cli.host.warn.refused_connector",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce qu'une de ses opérations ne nomme aucune ressource, si bien que l'opérateur ne peut pas accorder l'accès à ce qu'elle touche",
+    "other": "le connecteur {{.Family}} a été écarté : une de ses opérations ne nomme aucune ressource, si bien que l'accès à ce qu'elle touche ne peut pas être accordé. Déclarez une ressource pour chaque opération du plugin"
+  },
   {"id": "cli.help.cmd.connector.propose", "description": "Aide du verbe propose d'une famille de connecteurs", "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Aide du verbe proposals d'une famille de connecteurs", "other": "lister les propositions qui attendent l'opérateur"},
   {"id": "cli.help.cmd.connector.keep", "description": "Aide du verbe keep d'une famille de connecteurs", "other": "opérateur seul : lancer maintenant une proposition en attente, puis la retirer"},

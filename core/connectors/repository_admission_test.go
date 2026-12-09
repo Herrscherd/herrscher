@@ -129,10 +129,10 @@ func TestASessionWithoutAPersistedIdentityReachesNoRepository(t *testing.T) {
 
 func TestTheOperatorReachesARepositoryOnlyThroughAConnectionCoveringIt(t *testing.T) {
 	_, service := fakeService(t, repoConnection("forge", []string{"herrscherd/herrscher"}, nil))
-	if _, err := service.AdmitRepository(t.Context(), Caller{}, "herrscherd/herrscher", contracts.EffectWrite); err != nil {
+	if _, err := service.AdmitRepository(t.Context(), Operator(), "herrscherd/herrscher", contracts.EffectWrite); err != nil {
 		t.Fatalf("the operator on a covered repository: AdmitRepository = %v, want it admitted", err)
 	}
-	if _, err := service.AdmitRepository(t.Context(), Caller{}, "herrscherd/other", contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
+	if _, err := service.AdmitRepository(t.Context(), Operator(), "herrscherd/other", contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("the operator on an uncovered repository: AdmitRepository = %v, want ErrRepositoryRefused", err)
 	}
 }

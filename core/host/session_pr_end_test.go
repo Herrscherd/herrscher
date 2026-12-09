@@ -161,7 +161,7 @@ func endRefusal(t *testing.T, st *state.State, want error) {
 		closed = true
 		return nil
 	}
-	_, err := endPRs(t, st, nil).end(t.Context(), "alpha", closer)
+	_, err := endPRs(t, st, nil).end(withLocalPrincipal(t.Context()), "alpha", closer)
 	if !errors.Is(err, want) {
 		t.Fatalf("end error = %v, want %v", err, want)
 	}
@@ -220,7 +220,7 @@ func TestSessionEndClosesAndDeletesTheMergedBranches(t *testing.T) {
 		gitIn(ctx, t, dir, "checkout", "-q", "master")
 		return nil
 	}
-	res, err := endPRs(t, st, nil).end(t.Context(), "alpha", closer)
+	res, err := endPRs(t, st, nil).end(withLocalPrincipal(t.Context()), "alpha", closer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestSessionEndKeepsTheRemoteBranchOfAClosedPullRequest(t *testing.T) {
 		gitIn(ctx, t, dir, "checkout", "-q", "master")
 		return nil
 	}
-	res, err := endPRs(t, st, nil).end(t.Context(), "alpha", closer)
+	res, err := endPRs(t, st, nil).end(withLocalPrincipal(t.Context()), "alpha", closer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func isPullRequestHeadRead(args []string) bool {
 func TestSessionEndAcceptsASquashMergedPullRequest(t *testing.T) {
 	dir, st, head := mergedFeatureFixture(t)
 	pushPullRequestHead(t, dir, head)
-	res, err := endPRs(t, st, nil).end(t.Context(), "alpha", masterCloser(t, dir))
+	res, err := endPRs(t, st, nil).end(withLocalPrincipal(t.Context()), "alpha", masterCloser(t, dir))
 	if err != nil {
 		t.Fatalf("a squash-merged session was refused: %v", err)
 	}
@@ -383,7 +383,7 @@ func TestSessionEndKeepsTheLocalBranchWhenTheForgeRefDiffers(t *testing.T) {
 		}
 		return true, "0000000000000000000000000000000000000001\t" + pullRequestHeadRef(prTestNumber), nil
 	})
-	res, err := p.end(t.Context(), "alpha", masterCloser(t, dir))
+	res, err := p.end(withLocalPrincipal(t.Context()), "alpha", masterCloser(t, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +404,7 @@ func TestSessionEndKeepsTheLocalBranchWhenTheForgeRefCannotBeRead(t *testing.T) 
 		}
 		return true, "", errors.New("ls-remote refused")
 	})
-	res, err := p.end(t.Context(), "alpha", masterCloser(t, dir))
+	res, err := p.end(withLocalPrincipal(t.Context()), "alpha", masterCloser(t, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestSessionEndKeepsTheLocalBranchWhenItMovedBeforeDeletion(t *testing.T) {
 		}
 		return false, "", nil
 	})
-	res, err := p.end(t.Context(), "alpha", masterCloser(t, dir))
+	res, err := p.end(withLocalPrincipal(t.Context()), "alpha", masterCloser(t, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +451,7 @@ func TestSessionEndKeepsTheBranchWhenHeadMovedPastTheMergedHeadWithCommitsNotPus
 func TestSessionEndKeepsTheBranchCheckedOutInTheMainCheckout(t *testing.T) {
 	dir, st, head := mergedFeatureFixture(t)
 	pushPullRequestHead(t, dir, head)
-	res, err := endPRs(t, st, nil).end(t.Context(), "alpha", func(context.Context, string) error { return nil })
+	res, err := endPRs(t, st, nil).end(withLocalPrincipal(t.Context()), "alpha", func(context.Context, string) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,7 +474,7 @@ func TestSessionEndKeepsTheBranchCheckedOutInAWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	pushPullRequestHead(t, dir, head)
-	res, err := endPRs(t, st, nil).end(t.Context(), "alpha", func(context.Context, string) error { return nil })
+	res, err := endPRs(t, st, nil).end(withLocalPrincipal(t.Context()), "alpha", func(context.Context, string) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +505,7 @@ func TestSessionEndReportsARemoteBranchThatCouldNotBeDeleted(t *testing.T) {
 		gitIn(ctx, t, dir, "checkout", "-q", "master")
 		return nil
 	}
-	res, err := p.end(t.Context(), "alpha", closer)
+	res, err := p.end(withLocalPrincipal(t.Context()), "alpha", closer)
 	if err != nil {
 		t.Fatalf("a session closed before a failed remote deletion was refused: %v", err)
 	}
@@ -580,7 +580,7 @@ func TestSessionEndKeepsTheBranchWhenTheWorktreeListFails(t *testing.T) {
 		}
 		return false, "", nil
 	})
-	res, err := p.end(t.Context(), "alpha", masterCloser(t, dir))
+	res, err := p.end(withLocalPrincipal(t.Context()), "alpha", masterCloser(t, dir))
 	if err != nil {
 		t.Fatal(err)
 	}

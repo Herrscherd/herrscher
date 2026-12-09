@@ -94,16 +94,19 @@ func (e *JournalError) Error() string {
 
 func (e *JournalError) Unwrap() error { return e.Cause }
 
-// Caller is who runs an operation. A caller with no session is the operator,
-// who holds write access on every instance.
+// Caller is who runs an operation; the zero Caller is nobody and is refused.
 type Caller struct {
+	operator    bool
 	Session     string
 	Incarnation string
 	Agent       string
 	Worktree    string
 }
 
-func (c Caller) isOperator() bool { return c.Session == "" }
+// Operator is the caller the operator runs as, admitted on every covering instance.
+func Operator() Caller { return Caller{operator: true} }
+
+func (c Caller) isOperator() bool { return c.operator }
 
 // Service runs the operations of one connector on its catalogue, checking
 // access and journaling each one.

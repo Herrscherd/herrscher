@@ -89,7 +89,7 @@ func TestARepositoryOutsideTheFoldersGivesNoCredentials(t *testing.T) {
 func TestAnOperatorWithoutACoveringConnectionGetsNoCredentials(t *testing.T) {
 	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
 		keyedConnection("forge", []string{"herrscherd/herrscher"}, nil))
-	if _, err := service.ForgeCredentials(t.Context(), Caller{}, forgeRepo(t, "github.com/herrscherd/other"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
+	if _, err := service.ForgeCredentials(t.Context(), Operator(), forgeRepo(t, "github.com/herrscherd/other"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused for the operator with no covering connection", err)
 	}
 }

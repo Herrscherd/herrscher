@@ -108,6 +108,7 @@ func prWatchStagger() time.Duration {
 
 func (w *prWatcher) Run(ctx context.Context) {
 	defer w.watches.Wait()
+	ctx = withLocalPrincipal(ctx)
 	ticker := time.NewTicker(prWatchScan)
 	defer ticker.Stop()
 	for {

@@ -197,7 +197,7 @@ func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Regist
 
 func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, verbPR}, args...))
+	res, err := reg.Dispatch(withLocalPrincipal(t.Context()), append([]string{nsSession, verbPR}, args...))
 	if err != nil {
 		return "", err
 	}

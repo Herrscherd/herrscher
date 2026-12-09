@@ -24,6 +24,14 @@ func (h *connectorHost) forgeService() (connectors.Service, bool) {
 	return verbs.service, true
 }
 
+func (h *connectorHost) forgeVerbs() (*connectorVerbs, bool) {
+	verbs, ok := h.families[forgeport.KindGitHub]
+	if !ok || verbs == nil {
+		return nil, false
+	}
+	return verbs, true
+}
+
 func (h *connectorHost) forgeConnections(ctx context.Context) ([]connectors.ForgeConnection, error) {
 	service, ok := h.forgeService()
 	if !ok {
@@ -52,7 +60,7 @@ type forgeCloner struct {
 }
 
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
-	service, ok := c.forges.forgeService()
+	verbs, ok := c.forges.forgeVerbs()
 	if !ok {
 		return "", contracts.ErrForgeNotConnected
 	}
@@ -60,7 +68,7 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	creds, err := service.ForgeCredentials(ctx, connectors.Caller{}, repo, contracts.EffectRead)
+	creds, err := verbs.service.ForgeCredentials(ctx, connectorCallerOf(verbs.store, principalOf(ctx)), repo, contracts.EffectRead)
 	if err != nil {
 		return "", err
 	}

@@ -99,7 +99,7 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 			pull := prNumbered(t)
 			group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: client, last: pull, lastSeen: clock.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
 
-			w.catchUp(t.Context(), group, "beta")
+			w.catchUp(withLocalPrincipal(t.Context()), group, "beta")
 
 			if _, ok := sightings.fresh("beta", pull.Ref); ok != c.wantKept {
 				t.Fatalf("replayed read served = %t, want %t", ok, c.wantKept)

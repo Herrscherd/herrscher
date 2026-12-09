@@ -60,6 +60,9 @@ func runWith(layout host.RuntimeLayout) int {
 	if refuseBrokenCatalogs(messages, os.Stderr) {
 		return 1
 	}
+	if refuseRefusedPlugins(os.Stderr) {
+		return 1
+	}
 
 	if err := host.HardenProcess(); err != nil {
 		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
@@ -104,6 +107,15 @@ func runWith(layout host.RuntimeLayout) int {
 
 func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 	err := messages.Err()
+	if err == nil {
+		return false
+	}
+	errwriter.New(stderr).Println(err)
+	return true
+}
+
+func refuseRefusedPlugins(stderr io.Writer) bool {
+	err := contracts.Default.Refusals()
 	if err == nil {
 		return false
 	}

@@ -13,10 +13,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
@@ -470,64 +468,6 @@ func TestKnownCompactFailureNamesEachCause(t *testing.T) {
 	}
 	if _, known := knownCompactFailure(errors.New("unclassified")); known {
 		t.Fatal("an unclassified failure must not name a cause")
-	}
-}
-
-func TestApprovalFailureCarriesUnexpectedNotice(t *testing.T) {
-	cause := errors.New("store locked")
-	noticed, ok := errors.AsType[contracts.NoticeError](approvalFailure(cause))
-	if !ok {
-		t.Fatal("approvalFailure must be a NoticeError, or the CLI keeps its text in English")
-	}
-	if code := noticed.Notice().Code; code != contracts.CodeUnexpected {
-		t.Fatalf("code = %v, want %v", code, contracts.CodeUnexpected)
-	}
-	if !errors.Is(approvalFailure(cause), cause) {
-		t.Fatal("approvalFailure must keep the cause reachable with errors.Is")
-	}
-}
-
-func TestApprovalFailureKeepsAnExistingNotice(t *testing.T) {
-	typed := compactUnavailableError{cause: errCompactUnsupported, reason: "no compactor"}
-	if got := contracts.NoticeOf(approvalFailure(typed)); got.Code != contracts.CodeCompactUnavailable {
-		t.Fatalf("approvalFailure replaced the typed notice: code %v", got.Code)
-	}
-}
-
-type approvalRefusingCuration struct {
-	err error
-}
-
-func (c approvalRefusingCuration) Restore(context.Context, contracts.Memory, string, bool) (string, error) {
-	return "", nil
-}
-
-func (c approvalRefusingCuration) ApproveSkill(context.Context, contracts.Memory, string, bool) error {
-	return c.err
-}
-
-func (c approvalRefusingCuration) Approved(contracts.Node) bool { return false }
-
-func TestSkillApprovalFailureTravelsAsAnUnexpectedNotice(t *testing.T) {
-	useCuration(t, approvalRefusingCuration{err: errors.New("store locked")})
-	input := contracts.Input{Args: map[string]string{"key": "skill/x"}}
-	_, err := setSkillApproval(context.Background(), clitext.NewMessages(), i18n.English, nil, input)
-	noticed, ok := errors.AsType[contracts.NoticeError](err)
-	if !ok {
-		t.Fatal("skill approval failure must be a NoticeError")
-	}
-	if code := noticed.Notice().Code; code != contracts.CodeUnexpected {
-		t.Fatalf("code = %v, want %v", code, contracts.CodeUnexpected)
-	}
-}
-
-func TestSkillApprovalFailureRendersInFrenchThroughTheCLI(t *testing.T) {
-	useCuration(t, approvalRefusingCuration{err: errors.New("store locked")})
-	input := contracts.Input{Args: map[string]string{"key": "skill/x"}}
-	_, err := setSkillApproval(context.Background(), clitext.NewMessages(), i18n.English, nil, input)
-	got := cli.Localize(clitext.NewMessages(), err, i18n.French).Error()
-	if !strings.HasPrefix(got, "erreur inattendue : ") || !strings.Contains(got, "store locked") {
-		t.Fatalf("cli.Localize(%v, French) = %q, want the French unexpected notice carrying the cause", err, got)
 	}
 }
 

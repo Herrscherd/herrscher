@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -22,13 +21,30 @@ func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 		memoryLocateVerb(messages),
 		memoryForgetVerb(messages, cliMessages, lang),
 		memoryRecordVerb(messages, cliMessages, lang),
-		memoryRestoreVerb(messages, cliMessages, lang),
 		memoryUnlinkVerb(messages, cliMessages, lang),
 	)
 }
 
+func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []contracts.MemoryVerb) error {
+	cmds := make([]contracts.Cmd, 0, len(verbs))
+	for _, verb := range verbs {
+		cmds = append(cmds, memoryVerbCmd(messages, verb))
+	}
+	return addVerbs(reg, cmds...)
+}
+
+func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.Cmd {
+	cmd := verb.Cmd
+	cmd.Run = func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
+			return verb.Run(cmdCtx, mem, input)
+		})
+	}
+	return cmd
+}
+
 func addSkillVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
-	return addVerbs(reg, skillListVerb(messages, cliMessages, lang), skillApproveVerb(messages, cliMessages, lang))
+	return addVerbs(reg, skillListVerb(messages, cliMessages, lang))
 }
 
 func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
@@ -123,25 +139,6 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
-func memoryRestoreVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New("memory", "restore").
-		Help(clitext.CmdHelpMemoryRestore).
-		Param("key", clitext.CmdParamMemoryRestoreKey, true).
-		Param("force", clitext.CmdParamMemoryRestoreForce, false).
-		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-				curation, err := curationOrFail()
-				if err != nil {
-					return contracts.Result{}, err
-				}
-				if _, err := curation.Restore(cmdCtx, mem, input.Get("key"), input.Bool("force")); err != nil {
-					return contracts.Result{}, err
-				}
-				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostMemoryRestored, clitext.Params{clitext.ParamKey: input.Get("key")})), nil
-			})
-		})
-}
-
 func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New("memory", "unlink").
 		Help(clitext.CmdHelpMemoryUnlink).
@@ -174,7 +171,6 @@ const (
 )
 
 func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
-	curation, _ := contracts.Default.CurationOf()
 	hits, err := mem.Search(ctx, contracts.Query{
 		Kinds:           []contracts.NodeKind{contracts.KindSkill},
 		IncludeArchived: true,
@@ -188,7 +184,7 @@ func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 	}
 	var body strings.Builder
 	for _, n := range hits {
-		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(approvedBy(curation, n)), replyText(cliMessages, lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
+		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(n.Meta[contracts.MetaApproved] != ""), replyText(cliMessages, lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
@@ -200,10 +196,6 @@ func skillStateOf(n contracts.Node) string {
 	return contracts.StateActive
 }
 
-func approvedBy(curation contracts.Curation, n contracts.Node) bool {
-	return curation != nil && curation.Approved(n)
-}
-
 func skillSharingOf(approved bool) string {
 	if approved {
 		return "approved"
@@ -211,47 +203,11 @@ func skillSharingOf(approved bool) string {
 	return "private"
 }
 
-func curationOrFail() (contracts.Curation, error) {
-	curation, ok := contracts.Default.CurationOf()
-	if !ok {
-		return nil, errNoCurationPlugin
-	}
-	return curation, nil
-}
-
 func lastSeenOf(n contracts.Node) string {
 	if lastSeen := n.Meta[contracts.MetaLastSeen]; lastSeen != "" {
 		return lastSeen
 	}
 	return "never"
-}
-
-func skillApproveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New("skill", verbApprove).
-		Help(clitext.CmdHelpSkillApprove).
-		Param("key", clitext.CmdParamSkillApproveKey, true).
-		Param("revoke", clitext.CmdParamSkillApproveRevoke, false).
-		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-				return cli.Data(setSkillApproval(cmdCtx, cliMessages, lang(), mem, input))
-			})
-		})
-}
-
-func setSkillApproval(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
-	curation, err := curationOrFail()
-	if err != nil {
-		return "", err
-	}
-	key := input.Get("key")
-	approve := !input.Bool("revoke")
-	if err := curation.ApproveSkill(ctx, mem, key, approve); err != nil {
-		return "", approvalFailure(err)
-	}
-	if !approve {
-		return replyText(cliMessages, lang).Text(clitext.HostMemorySkillRevoked, clitext.Params{clitext.ParamKey: key}), nil
-	}
-	return replyText(cliMessages, lang).Text(clitext.HostMemorySkillApproved, clitext.Params{clitext.ParamKey: key}), nil
 }
 
 func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
@@ -350,27 +306,4 @@ func commandSpecsJSON(specs []cli.Spec) []commandSpecJSON {
 		out = append(out, commandSpecJSON{Path: spec.Path, Help: spec.Help, Params: params, Tool: spec.Tool})
 	}
 	return out
-}
-
-type unexpectedError struct {
-	cause error
-}
-
-func (e unexpectedError) Error() string {
-	return e.cause.Error()
-}
-
-func (e unexpectedError) Unwrap() error {
-	return e.cause
-}
-
-func (e unexpectedError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(detailParam, e.cause.Error())}}
-}
-
-func approvalFailure(err error) error {
-	if _, typed := errors.AsType[contracts.NoticeError](err); typed {
-		return err
-	}
-	return unexpectedError{cause: err}
 }

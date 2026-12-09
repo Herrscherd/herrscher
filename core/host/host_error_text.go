@@ -137,7 +137,6 @@ func hostErrorKeys() []hostErrorKey {
 		{errHostNameMissing, "cli.host.fault.host_name_missing"},
 		{errLocalHostReserved, "cli.host.fault.local_host_reserved"},
 		{errNoMemoryPlugin, "cli.host.fault.no_memory_plugin"},
-		{errNoCurationPlugin, "cli.host.fault.no_curation_plugin"},
 		{errPrincipalMissing, "cli.host.fault.principal_missing"},
 		{errPrincipalExample, "cli.host.fault.principal_example"},
 		{errLocalPrincipalRole, "cli.host.fault.local_principal_role"},

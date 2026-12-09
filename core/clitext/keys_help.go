@@ -26,7 +26,6 @@ const (
 	CmdHelpMemoryForget                   = "cli.help.cmd.memory.forget"
 	CmdHelpMemoryLocate                   = "cli.help.cmd.memory.locate"
 	CmdHelpMemoryRecord                   = "cli.help.cmd.memory.record"
-	CmdHelpMemoryRestore                  = "cli.help.cmd.memory.restore"
 	CmdHelpMemorySearch                   = "cli.help.cmd.memory.search"
 	CmdHelpMemoryUnlink                   = "cli.help.cmd.memory.unlink"
 	CmdHelpModelsList                     = "cli.help.cmd.models.list"
@@ -85,7 +84,6 @@ const (
 	CmdHelpSetSource                      = "cli.help.cmd.set.source"
 	CmdHelpSetLang                        = "cli.help.cmd.set.lang"
 	CmdHelpSessionLang                    = "cli.help.cmd.session.lang"
-	CmdHelpSkillApprove                   = "cli.help.cmd.skill.approve"
 	CmdHelpSkillList                      = "cli.help.cmd.skill.list"
 	CmdHelpIdentity                       = "cli.help.cmd.whoami"
 	CmdParamAgentCreateBackend            = "cli.help.param.agent.create.backend"
@@ -124,8 +122,6 @@ const (
 	CmdParamMemoryRecordKey               = "cli.help.param.memory.record.key"
 	CmdParamMemoryRecordKind              = "cli.help.param.memory.record.kind"
 	CmdParamMemoryRecordTitle             = "cli.help.param.memory.record.title"
-	CmdParamMemoryRestoreForce            = "cli.help.param.memory.restore.force"
-	CmdParamMemoryRestoreKey              = "cli.help.param.memory.restore.key"
 	CmdParamMemorySearchLimit             = "cli.help.param.memory.search.limit"
 	CmdParamMemorySearchRaw               = "cli.help.param.memory.search.raw"
 	CmdParamMemorySearchText              = "cli.help.param.memory.search.text"
@@ -254,8 +250,6 @@ const (
 	CmdParamSetLangLang                   = "cli.help.param.set.lang.lang"
 	CmdParamSessionLangLang               = "cli.help.param.session.lang.lang"
 	CmdParamSessionLangName               = "cli.help.param.session.lang.name"
-	CmdParamSkillApproveKey               = "cli.help.param.skill.approve.key"
-	CmdParamSkillApproveRevoke            = "cli.help.param.skill.approve.revoke"
 	CmdParamSkillListLimit                = "cli.help.param.skill.list.limit"
 )
 
@@ -285,7 +279,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpMemoryForget:                   nil,
 		CmdHelpMemoryLocate:                   nil,
 		CmdHelpMemoryRecord:                   nil,
-		CmdHelpMemoryRestore:                  nil,
 		CmdHelpMemorySearch:                   nil,
 		CmdHelpMemoryUnlink:                   nil,
 		CmdHelpModelsList:                     nil,
@@ -344,7 +337,6 @@ func helpKeys() map[Key][]string {
 		CmdHelpSetSource:                      nil,
 		CmdHelpSetLang:                        nil,
 		CmdHelpSessionLang:                    nil,
-		CmdHelpSkillApprove:                   nil,
 		CmdHelpSkillList:                      nil,
 		CmdHelpIdentity:                       nil,
 		CmdParamAgentCreateBackend:            nil,
@@ -383,8 +375,6 @@ func helpKeys() map[Key][]string {
 		CmdParamMemoryRecordKey:               nil,
 		CmdParamMemoryRecordKind:              nil,
 		CmdParamMemoryRecordTitle:             nil,
-		CmdParamMemoryRestoreForce:            nil,
-		CmdParamMemoryRestoreKey:              nil,
 		CmdParamMemorySearchLimit:             nil,
 		CmdParamMemorySearchRaw:               nil,
 		CmdParamMemorySearchText:              nil,
@@ -513,8 +503,6 @@ func helpKeys() map[Key][]string {
 		CmdParamSetLangLang:                   nil,
 		CmdParamSessionLangLang:               nil,
 		CmdParamSessionLangName:               nil,
-		CmdParamSkillApproveKey:               nil,
-		CmdParamSkillApproveRevoke:            nil,
 		CmdParamSkillListLimit:                nil,
 	}
 }

@@ -18,6 +18,8 @@ github.com/Herrscherd/herrscher-codex-backend v0.12.2 h1:Ox7QIPIufaLgxvLS/dlJQkm
 github.com/Herrscherd/herrscher-codex-backend v0.12.2/go.mod h1:0G5tGVxRnl13Nf+qGVYHIqJZ/pkixJCJ0v4yWQtxxio=
 github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209005946-148099f6eda9 h1:fOWrh5uUiueVgixpomCjG9RVScI93NJbqyAVGwOsEkI=
 github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209005946-148099f6eda9/go.mod h1:au3JKhMh6aR9J9BSL5HFs1yh3wGnqiJlieYC+waYOsg=
+github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209012406-dd9ad7a1056b h1:as5/2OfycHbYfH1YCqOgvGOzck+Ax322LsoJJ3xaWTU=
+github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209012406-dd9ad7a1056b/go.mod h1:au3JKhMh6aR9J9BSL5HFs1yh3wGnqiJlieYC+waYOsg=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1 h1:fqC1tx8exlLSTw8itgQ061KGQOkNRB2/ALOlC7VgvLo=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.1/go.mod h1:1m9C+FvTefElzgQHZ3ZZiTh/KkzUwoBV2Yc3SMWzEIQ=
 github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002207-2d77a9e8cd74 h1:7SOdougMVP15U8xVwMM1Mq718KXupQb0FF50TkZO0hE=
@@ -36,6 +38,8 @@ github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209010015-2c758065
 github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209010015-2c758065cdd5/go.mod h1:YozclN6YfwYAcv6JaSHRlxUNLvuGCc53sgezo4zFdvA=
 github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209010001-4fb4ce953327 h1:RxaLj3p8uwnfUFVZePGQQoFC4WeqYmgZ4ndSjYm4ynw=
 github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209010001-4fb4ce953327/go.mod h1:THec5ecBjMksW2/uHODQnEy9CjOY1u1beiERv+t0Myk=
+github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209012530-eb813a542272 h1:KO2PVhbsmUcTKr8vTpxhRpC/gKdzVZgZaoOkN3dzumM=
+github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209012530-eb813a542272/go.mod h1:ajagLx2JXmqBwjIDG0vaE0y0ivTolO/j7lk5OPbN6AU=
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1 h1:wFBXof+M2Uf1MpyDojxuUgiBgRm47axupQClBBs/sYY=
 github.com/Herrscherd/herrscher-pixellab-backend v0.1.1/go.mod h1:nDgNZs364zy9ynsZ26WmRztixBuqVp9n7Qgvbs+pfso=
 github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261209002205-f01678573b85 h1:ZT1/1NQipS+gVYNhqZZ5+nvxguUN49i8dkce9S1CRH8=

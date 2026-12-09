@@ -1844,11 +1844,6 @@
     "other": "upsert a memory node"
   },
   {
-    "id": "cli.help.cmd.memory.restore",
-    "description": "Help of the command memory restore",
-    "other": "reactivate an archived (or merged) memory node by key"
-  },
-  {
     "id": "cli.help.cmd.memory.unlink",
     "description": "Help of the command memory unlink",
     "other": "remove the edge from→to between two memory nodes"
@@ -1857,11 +1852,6 @@
     "id": "cli.help.cmd.skill.list",
     "description": "Help of the command skill list",
     "other": "list the skills agents wrote for themselves, with their state, approval and last use"
-  },
-  {
-    "id": "cli.help.cmd.skill.approve",
-    "description": "Help of the command skill approve",
-    "other": "let a learned skill be promoted from its agent's private scope to the shared project scope"
   },
   {
     "id": "cli.help.cmd.memory.search",
@@ -1914,16 +1904,6 @@
     "other": "node body (markdown)"
   },
   {
-    "id": "cli.help.param.memory.restore.key",
-    "description": "Help of the --key param of the command memory restore",
-    "other": "node key"
-  },
-  {
-    "id": "cli.help.param.memory.restore.force",
-    "description": "Help of the --force param of the command memory restore",
-    "other": "detach from its umbrella if the node was merged"
-  },
-  {
     "id": "cli.help.param.memory.unlink.from",
     "description": "Help of the --from param of the command memory unlink",
     "other": "source node key"
@@ -1937,16 +1917,6 @@
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
     "other": "max rows (default 50)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.key",
-    "description": "Help of the --key param of the command skill approve",
-    "other": "skill node key (see `skill list`)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.revoke",
-    "description": "Help of the --revoke param of the command skill approve",
-    "other": "clear the approval instead; a promotion already made is not undone"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -3169,11 +3139,6 @@
     "other": "undid the last rewind of {{.Name}}"
   },
   {
-    "id": "cli.host.memory.restored",
-    "description": "Reply of a host command, memory restored",
-    "other": "restored {{.Key}}"
-  },
-  {
     "id": "cli.host.memory.unlinked",
     "description": "Reply of a host command, memory unlinked",
     "other": "unlinked {{.From}} -> {{.To}}"
@@ -3322,16 +3287,6 @@
     "id": "cli.host.memory.skill_last_used",
     "description": "Reply of a host command, memory skill last used",
     "other": "last used {{.When}}"
-  },
-  {
-    "id": "cli.host.memory.skill_revoked",
-    "description": "Reply of a host command, memory skill revoked",
-    "other": "revoked {{.Key}} (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)"
-  },
-  {
-    "id": "cli.host.memory.skill_approved",
-    "description": "Reply of a host command, memory skill approved",
-    "other": "approved {{.Key}}"
   },
   {
     "id": "cli.host.memory.search_none",
@@ -3912,11 +3867,6 @@
     "id": "cli.host.fault.no_memory_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no memory plugin)",
     "other": "memory: no memory plugin registered"
-  },
-  {
-    "id": "cli.host.fault.no_curation_plugin",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no curation plugin)",
-    "other": "memory curation: no plugin offers curation"
   },
   {
     "id": "cli.host.fault.principal_missing",

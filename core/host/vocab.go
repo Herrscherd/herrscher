@@ -16,7 +16,6 @@ const (
 	nsSchedule      = "schedule"
 	nsPerson        = "person"
 	nsConnection    = "connection"
-	verbApprove     = "approve"
 	verbSeed        = "seed"
 	kindSession     = "session"
 	kindLead        = "lead"

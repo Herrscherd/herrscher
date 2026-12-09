@@ -117,6 +117,9 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
 		return err
 	}
+	if err := addPluginMemoryVerbs(reg, sessions.messages, contracts.Default.MemoryVerbs()); err != nil {
+		return err
+	}
 	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
 		return err
 	}

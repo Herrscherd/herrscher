@@ -1844,11 +1844,6 @@
     "other": "créer ou mettre à jour un nœud de mémoire"
   },
   {
-    "id": "cli.help.cmd.memory.restore",
-    "description": "Help of the command memory restore",
-    "other": "réactiver par sa clé un nœud de mémoire archivé (ou fusionné)"
-  },
-  {
     "id": "cli.help.cmd.memory.unlink",
     "description": "Help of the command memory unlink",
     "other": "supprimer le lien from→to entre deux nœuds de mémoire"
@@ -1857,11 +1852,6 @@
     "id": "cli.help.cmd.skill.list",
     "description": "Help of the command skill list",
     "other": "lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage"
-  },
-  {
-    "id": "cli.help.cmd.skill.approve",
-    "description": "Help of the command skill approve",
-    "other": "permettre de promouvoir une compétence apprise du périmètre privé de son agent vers le périmètre partagé du projet"
   },
   {
     "id": "cli.help.cmd.memory.search",
@@ -1914,16 +1904,6 @@
     "other": "contenu du nœud (markdown)"
   },
   {
-    "id": "cli.help.param.memory.restore.key",
-    "description": "Help of the --key param of the command memory restore",
-    "other": "clé du nœud"
-  },
-  {
-    "id": "cli.help.param.memory.restore.force",
-    "description": "Help of the --force param of the command memory restore",
-    "other": "se détacher de son parent si le nœud a été fusionné"
-  },
-  {
     "id": "cli.help.param.memory.unlink.from",
     "description": "Help of the --from param of the command memory unlink",
     "other": "clé du nœud source"
@@ -1937,16 +1917,6 @@
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
     "other": "nombre maximal de lignes (défaut 50)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.key",
-    "description": "Help of the --key param of the command skill approve",
-    "other": "clé du nœud de compétence (voir `skill list`)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.revoke",
-    "description": "Help of the --revoke param of the command skill approve",
-    "other": "effacer l'approbation à la place ; une promotion déjà faite n'est pas annulée"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -3169,11 +3139,6 @@
     "other": "dernier retour arrière de {{.Name}} annulé"
   },
   {
-    "id": "cli.host.memory.restored",
-    "description": "Reply of a host command, memory restored",
-    "other": "{{.Key}} restauré"
-  },
-  {
     "id": "cli.host.memory.unlinked",
     "description": "Reply of a host command, memory unlinked",
     "other": "lien retiré : {{.From}} -> {{.To}}"
@@ -3322,16 +3287,6 @@
     "id": "cli.host.memory.skill_last_used",
     "description": "Reply of a host command, memory skill last used",
     "other": "dernier usage {{.When}}"
-  },
-  {
-    "id": "cli.host.memory.skill_revoked",
-    "description": "Reply of a host command, memory skill revoked",
-    "other": "{{.Key}} révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)"
-  },
-  {
-    "id": "cli.host.memory.skill_approved",
-    "description": "Reply of a host command, memory skill approved",
-    "other": "{{.Key}} approuvé"
   },
   {
     "id": "cli.host.memory.search_none",
@@ -3912,11 +3867,6 @@
     "id": "cli.host.fault.no_memory_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no memory plugin)",
     "other": "mémoire : aucun plugin mémoire enregistré"
-  },
-  {
-    "id": "cli.host.fault.no_curation_plugin",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no curation plugin)",
-    "other": "curation de la mémoire : aucun plugin ne la propose"
   },
   {
     "id": "cli.host.fault.principal_missing",

@@ -32,7 +32,6 @@ const (
 	HostSessionStartedPost          = "cli.host.session.started_post"
 	HostCheckpointNone              = "cli.host.checkpoint.none"
 	HostCheckpointUndone            = "cli.host.checkpoint.undone"
-	HostMemoryRestored              = "cli.host.memory.restored"
 	HostMemoryUnlinked              = "cli.host.memory.unlinked"
 	HostScheduleNone                = "cli.host.schedule.none"
 	HostScheduleRemoved             = "cli.host.schedule.removed"
@@ -63,8 +62,6 @@ const (
 	HostMemoryRecorded              = "cli.host.memory.recorded"
 	HostMemorySkillsNone            = "cli.host.memory.skills_none"
 	HostMemorySkillLastUsed         = "cli.host.memory.skill_last_used"
-	HostMemorySkillRevoked          = "cli.host.memory.skill_revoked"
-	HostMemorySkillApproved         = "cli.host.memory.skill_approved"
 	HostMemorySearchNone            = "cli.host.memory.search_none"
 	HostApproveModeSet              = "cli.host.approve.mode_set"
 	HostApproveSmartNoBackend       = "cli.host.approve.smart_no_backend"
@@ -198,7 +195,6 @@ func hostKeys() map[Key][]string {
 		HostSessionStartedPost:          {ParamName},
 		HostCheckpointNone:              nil,
 		HostCheckpointUndone:            {ParamName},
-		HostMemoryRestored:              {ParamKey},
 		HostMemoryUnlinked:              {ParamFrom, ParamTo},
 		HostScheduleNone:                nil,
 		HostScheduleRemoved:             {ParamName},
@@ -244,8 +240,6 @@ func hostKeys() map[Key][]string {
 		HostMemoryRecorded:              {ParamKey},
 		HostMemorySkillsNone:            nil,
 		HostMemorySkillLastUsed:         {ParamWhen},
-		HostMemorySkillRevoked:          {ParamKey},
-		HostMemorySkillApproved:         {ParamKey},
 		HostMemorySearchNone:            nil,
 		HostApproveModeSet:              {ParamName, ParamMode},
 		HostApproveSmartNoBackend:       {ParamName, ParamMode},

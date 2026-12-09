@@ -32,7 +32,6 @@ var (
 	errHostNameMissing             = errors.New("a host needs a name")
 	errLocalHostReserved           = errors.New("`local` is this machine and always exists: it cannot be registered")
 	errNoMemoryPlugin              = errors.New("memory: no memory plugin registered")
-	errNoCurationPlugin            = errors.New("memory curation: no plugin offers curation")
 	errPrincipalMissing            = errors.New("name a principal (see `role list`)")
 	errPrincipalExample            = errors.New("name a principal: a refusal spells it, e.g. chat:1234")
 	errLocalPrincipalRole          = errors.New("`" + authz.LocalPrincipal + "` is the daemon's own socket, and opening it already needs the daemon's uid: it is always `owner`")

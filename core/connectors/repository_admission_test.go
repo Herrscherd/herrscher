@@ -61,10 +61,30 @@ func TestMalformedRepositoryNamesAreRefusedBeforeAnyConnectionIsRead(t *testing.
 		"herrscherd//herrscher", `herrscherd\herrscher`, "herrscherd/herrscher%2f..", "herrscherd/*",
 		"herrscherd/herrscher ", " herrscherd/herrscher", "herrscherd/herrscher\x00", "herrscherd/her..scher",
 		"herrscherd/herrscher?x=1", "herrscherd/herrscher#main", "-herrscherd/herrscher",
-		"herrscherd/Kerrscher", "Kerrscherd/herrscher",
+		"herrscherd/\u212Aerrscher", "\u212Aerrscherd/herrscher",
 	} {
 		if _, err := service.AdmitRepository(t.Context(), caller, bad, contracts.EffectRead); !errors.Is(err, ErrRepositoryMalformed) {
 			t.Fatalf("AdmitRepository(%q) = %v, want ErrRepositoryMalformed", bad, err)
+		}
+	}
+}
+
+func TestANonASCIIRepositoryNameIsRefusedEvenWhenItsLowercaseIsCovered(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	_, service := fakeService(t, repoConnection("forge", []string{"herrscherd/keeper"}, map[string]Access{"karamon": AccessRead}))
+	for _, spelled := range []string{"herrscherd/\u212Aeeper", "Herrscherd/\u212AEEPER"} {
+		if _, err := service.AdmitRepository(t.Context(), caller, spelled, contracts.EffectRead); !errors.Is(err, ErrRepositoryMalformed) {
+			t.Fatalf("AdmitRepository(%q) = %v, want ErrRepositoryMalformed", spelled, err)
+		}
+	}
+}
+
+func TestAnAgentIsRefusedAnAdminOperationOnARepositoryWhateverItsLevel(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	for _, grant := range []Access{AccessNone, AccessRead, AccessWrite, AccessSend} {
+		_, service := fakeService(t, repoConnection("forge", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": grant}))
+		if _, err := service.AdmitRepository(t.Context(), caller, "herrscherd/herrscher", contracts.EffectAdmin); !errors.Is(err, ErrOperatorOnly) {
+			t.Fatalf("admin effect under a %s grant: AdmitRepository = %v, want ErrOperatorOnly", grant, err)
 		}
 	}
 }

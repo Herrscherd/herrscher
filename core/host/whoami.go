@@ -49,9 +49,9 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 	const labelColumn = 7
 	labelWidth := labelColumn
 	width := utf8.RuneCountInString(unset)
-	for _, r := range rows {
-		labelWidth = max(labelWidth, utf8.RuneCountInString(r.label))
-		width = max(width, utf8.RuneCountInString(r.value))
+	for _, row := range rows {
+		labelWidth = max(labelWidth, utf8.RuneCountInString(row.label))
+		width = max(width, utf8.RuneCountInString(row.value))
 	}
 	var builder strings.Builder
 	for _, row := range rows {

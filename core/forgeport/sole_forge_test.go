@@ -2,6 +2,7 @@ package forgeport
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -12,8 +13,8 @@ func registerForges(t *testing.T, plugins ...contracts.Plugin) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	for _, plugin := range plugins {
-		contracts.Register(plugin)
+	for i := range plugins {
+		contracts.Register(plugins[i])
 	}
 }
 
@@ -74,7 +75,7 @@ func TestSeveralForgesOpenTheForgeOfTheRequestedKind(t *testing.T) {
 	)
 
 	_, err := Open(t.Context(), "two", contracts.ForgeHost{}, nil)
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Open(two) = %v, want the factory of two", err)
 	}
 	if opened != "two" {

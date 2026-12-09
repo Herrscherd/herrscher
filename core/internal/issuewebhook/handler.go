@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,7 +29,7 @@ var ErrUnavailable = errors.New("issue webhook unavailable")
 // ErrReservedRoute reports a webhook route the host already serves itself.
 var ErrReservedRoute = errors.New("issue webhook route is reserved by the host")
 
-var hostRoutes = []string{"/health"}
+const hostRoute = "/health"
 
 var (
 	errDuplicateDelivery = errors.New("delivery already handled")
@@ -64,7 +63,7 @@ func NewHandler(webhook *contracts.IssueWebhook, config Config, dispatch Dispatc
 	if err := webhook.Validate(); err != nil {
 		return nil, err
 	}
-	if slices.Contains(hostRoutes, webhook.Route) {
+	if webhook.Route == hostRoute {
 		return nil, fmt.Errorf("%w: route %q", ErrReservedRoute, webhook.Route)
 	}
 	mux := http.NewServeMux()

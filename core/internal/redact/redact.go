@@ -13,7 +13,7 @@ const maxOutputRunes = 4096
 
 const mask = "REDACTED"
 
-const tokenBody = `[A-Za-z0-9_-]{16,}`
+const shapeBody = `[A-Za-z0-9_-]{16,}`
 
 type rule struct {
 	re   *regexp.Regexp
@@ -28,11 +28,9 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)(x-api-key:\s*)[^\s"']+`), `${1}` + mask},
 }
 
-var builtinShapes = []string{"xoxb-", "xoxp-", "sk-", "AKIA", "glpat-"}
-
 // ShapePattern returns the regexp source of the token forms masked everywhere: the built-in third-party shapes plus those every registered plugin declares.
 func ShapePattern() string {
-	prefixes := slices.Clone(builtinShapes)
+	prefixes := []string{"xoxb-", "xoxp-", "sk-", "AKIA", "glpat-"}
 	for _, shape := range contracts.Default.SecretShapes() {
 		if shape.Prefix != "" && !slices.Contains(prefixes, shape.Prefix) {
 			prefixes = append(prefixes, shape.Prefix)
@@ -42,7 +40,7 @@ func ShapePattern() string {
 	for _, prefix := range prefixes {
 		quoted = append(quoted, regexp.QuoteMeta(prefix))
 	}
-	return "(?:" + strings.Join(quoted, "|") + ")" + tokenBody
+	return "(?:" + strings.Join(quoted, "|") + ")" + shapeBody
 }
 
 func activeRules() []rule {

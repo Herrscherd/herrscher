@@ -19,9 +19,10 @@ func registerTestForge(t *testing.T, fake *connectorstest.Fake) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	var kept contracts.Registry
-	for _, plugin := range saved.Plugins() {
-		if plugin.Manifest.Kind != testForgeKind {
-			kept.Register(plugin)
+	plugins := saved.Plugins()
+	for i := range plugins {
+		if plugins[i].Manifest.Kind != testForgeKind {
+			kept.Register(plugins[i])
 		}
 	}
 	contracts.Default = kept

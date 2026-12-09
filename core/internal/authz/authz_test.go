@@ -878,8 +878,6 @@ func decideDeclared(role Role, path []string, access *contracts.Access) (bool, R
 	return Decide(Request{Principal: Principal{ID: "chat:1"}, Path: path, Access: access}, role)
 }
 
-var allLevels = []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
-
 func TestAnAdministerDeclarationRunsForOwnerOperatorAndSteward(t *testing.T) {
 	for _, role := range []Role{RoleOwner, RoleOperator, RoleSteward} {
 		if ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", contracts.LevelAdmin)); !ok {
@@ -889,23 +887,27 @@ func TestAnAdministerDeclarationRunsForOwnerOperatorAndSteward(t *testing.T) {
 }
 
 func TestEachRoleReachesExactlyItsLevels(t *testing.T) {
-	reach := map[Role][]contracts.Level{
-		RoleOwner:    allLevels,
-		RoleOperator: allLevels,
-		RoleSteward:  allLevels,
-		RoleMember:   {contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend},
-		RoleAgent:    {contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend},
-		RoleViewer:   {contracts.LevelRead},
+	allLevels := []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+	reach := []struct {
+		role    Role
+		reached []contracts.Level
+	}{
+		{RoleOwner, allLevels},
+		{RoleOperator, allLevels},
+		{RoleSteward, allLevels},
+		{RoleMember, []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}},
+		{RoleAgent, []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}},
+		{RoleViewer, []contracts.Level{contracts.LevelRead}},
 	}
-	for role, reached := range reach {
+	for _, entry := range reach {
 		for _, level := range allLevels {
-			ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", level))
-			want := slices.Contains(reached, level)
+			ok, why := decideDeclared(entry.role, []string{"session", "info"}, declaredAt("session", level))
+			want := slices.Contains(entry.reached, level)
 			if ok != want {
-				t.Fatalf("%s at %s: ok=%v, want %v (%+v)", role, level, ok, want, why)
+				t.Fatalf("%s at %s: ok=%v, want %v (%+v)", entry.role, level, ok, want, why)
 			}
 			if !want && why.Kind != RefusalNoLevel {
-				t.Fatalf("%s at %s refused for %v, want RefusalNoLevel", role, level, why.Kind)
+				t.Fatalf("%s at %s refused for %v, want RefusalNoLevel", entry.role, level, why.Kind)
 			}
 		}
 	}

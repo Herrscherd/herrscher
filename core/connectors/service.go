@@ -480,7 +480,7 @@ func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contrac
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {
-	call := operationCall(admitted, request)
+	call := operationCall(admitted, request, caller.Session)
 	if admitted.spec.Stream {
 		call.MaxBytes = min(InlineBytes, admitted.spec.MaxBytes)
 	}
@@ -533,9 +533,10 @@ func encoded(value any) json.RawMessage {
 	return raw
 }
 
-func operationCall(admitted admission, request Request) contracts.OperationCall {
+func operationCall(admitted admission, request Request, session string) contracts.OperationCall {
 	return contracts.OperationCall{
 		Target:            admitted.target,
+		Caller:            session,
 		Paths:             admitted.paths,
 		Values:            declaredValues(admitted.spec, request),
 		MaxBytes:          admitted.spec.MaxBytes,
@@ -610,7 +611,7 @@ func (s Service) runToSink(ctx context.Context, caller Caller, admitted admissio
 	if err != nil {
 		return Result{}, s.finish(ctx, caller, entry, err)
 	}
-	size, err := s.streamInto(ctx, admitted, request, staging)
+	size, err := s.streamInto(ctx, admitted, request, caller.Session, staging)
 	err = errors.Join(err, staging.Close())
 	entry.Bytes = size
 	if finishErr := s.finish(ctx, caller, entry, err); finishErr != nil {
@@ -630,13 +631,13 @@ func (s Service) runToSink(ctx context.Context, caller Caller, admitted admissio
 	return result, nil
 }
 
-func (s Service) streamInto(ctx context.Context, admitted admission, request Request, staging io.Writer) (int64, error) {
+func (s Service) streamInto(ctx context.Context, admitted admission, request Request, session string, staging io.Writer) (int64, error) {
 	instance, err := s.build(ctx, admitted.instance)
 	if err != nil {
 		return 0, err
 	}
 	defer closeInstance(instance)
-	output, err := instance.Run(ctx, admitted.spec.Name, operationCall(admitted, request))
+	output, err := instance.Run(ctx, admitted.spec.Name, operationCall(admitted, request, session))
 	if err != nil {
 		return 0, err
 	}

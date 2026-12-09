@@ -207,16 +207,18 @@ an ssh host when two environment variables are set:
 `scripts/check.sh` installs golangci-lint, then starts every step at once and waits for all of them: the e2e
 scenarios, the race tests, the four golangci-lint passes, the source rules (`go mod tidy -diff`, `go mod verify`,
 `tools/commentcheck`, `tools/i18ncheck`, the dash check), the regeneration from scratch, the worktree skip check, the
-cross builds and govulncheck. At most five steps run at once (`HERRSCHER_CHECK_JOBS` sets another number): with every
-step started together, the compilers of the lint passes and the cross builds were killed at the cap. Each step writes
-its own log. At the end the script prints the log of every failed step
-and one duration line per step. A full run takes about four minutes on a 32-core machine.
+cross builds and govulncheck. At most five steps run at once in CI and one outside it (`HERRSCHER_CHECK_JOBS` sets
+another number): with every step started together, the compilers of the lint passes and the cross builds were killed
+at the cap. Outside CI a race step also runs at most three test binaries at once (`HERRSCHER_CHECK_TEST_PARALLELISM`
+sets another number), where `go test` would start one per core. Each step writes its own log. At the end the script
+prints the log of every failed step and one duration line per step. A full run takes about four minutes on a 32-core
+machine with the CI limits, and about eight with the local ones.
 
 Outside CI the script first moves into a single memory scope, then takes a lock, so two runs never overlap and the
-whole run shares one cap instead of a cap per process. The cap is 16G unless `HERRSCHER_CHECK_MEMORY` sets another
-value. The lock is `$XDG_RUNTIME_DIR/herrscher-check.lock` unless
-`HERRSCHER_CHECK_LOCK` names another file, for example a lock that other heavy Go commands of the machine already
-share. Pass that file through the variable rather than wrapping the script in `flock` on the same file: the script
+whole run shares one cap instead of a cap per process. The cap is 6G unless `HERRSCHER_CHECK_MEMORY` sets another
+value, so a run stays within the share of memory a developer machine gives one heavy tool. The lock is
+`$XDG_RUNTIME_DIR/herrscher-check.lock` unless `HERRSCHER_CHECK_LOCK` names another file, for example a lock that
+other heavy Go commands of the machine already share. Pass that file through the variable rather than wrapping the script in `flock` on the same file: the script
 would wait for a lock its own caller holds. The default lock only keeps two runs of the script apart: a heavy Go
 command started outside the script still runs beside it unless it takes the same file. When the lock is taken, the
 script says so and waits up to an hour (`HERRSCHER_CHECK_LOCK_WAIT` sets another number of seconds), then gives up with

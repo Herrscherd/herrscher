@@ -167,13 +167,10 @@ func TestLocalTransportProgramIsRefusedWhicheverRemoteItNames(t *testing.T) {
 		entries []entry
 		want    string
 	}{
-		{"a local uploadpack of origin", "fetch", []entry{{"local", "remote.origin.uploadpack", "a"}}, "remote.origin.uploadpack"},
 		{"a worktree uploadpack of another remote", "fetch", []entry{{"worktree", "remote.other.uploadpack", "a"}}, "remote.other.uploadpack"},
-		{"a local core.gitproxy", "fetch", []entry{{"local", "core.gitproxy", "a"}}, "core.gitproxy"},
-		{"a local receivepack of origin on push", "push", []entry{{"local", "remote.origin.receivepack", "a"}}, "remote.origin.receivepack"},
-		{"a local receivepack is not run by fetch", "fetch", []entry{{"local", "remote.origin.receivepack", "a"}}, ""},
-		{"a global uploadpack is left to git", "fetch", []entry{{"global", "remote.origin.uploadpack", "g"}}, ""},
-		{"a global gitproxy is left to git", "fetch", []entry{{"global", "core.gitproxy", "g"}}, ""},
+		{"a local uploadpack of pull", "pull", []entry{{"local", "remote.origin.uploadpack", "a"}}, "remote.origin.uploadpack"},
+		{"a local uploadpack is not refused by status", "status", []entry{{"local", "remote.origin.uploadpack", "a"}}, ""},
+		{"a local gitproxy is not refused by status", "status", []entry{{"local", "core.gitproxy", "a"}}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

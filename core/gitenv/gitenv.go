@@ -193,6 +193,10 @@ func isTransportVerb(verb string) bool {
 	return false
 }
 
+func mayLazyFetch(verb string) bool {
+	return verb != "status"
+}
+
 func isLocalVerb(verb string) bool {
 	switch verb {
 	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "branch", "version":
@@ -447,6 +451,9 @@ func (refusal UploadPackRefusalError) Error() string {
 }
 
 func refuseLocalTransportProgram(verb string, entries []entry) error {
+	if !mayLazyFetch(verb) {
+		return nil
+	}
 	for _, current := range entries {
 		if isLocal(current.scope) && isUnoverridableTransportProgram(verb, current.key) {
 			return UploadPackRefusalError{Key: current.key}

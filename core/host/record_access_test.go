@@ -3,6 +3,7 @@
 package host
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -43,12 +44,33 @@ func TestAnAgentWithAWriteGrantDraftsOnceTheOperatorAllows(t *testing.T) {
 	}
 }
 
-func TestAnAgentWithOnlyAWriteGrantCannotSend(t *testing.T) {
-	rig := newRecordRig(t, connectors.AccessWrite)
+func TestAnAgentBelowTheSendGrantIsRefusedASendAtDispatch(t *testing.T) {
+	for _, access := range []connectors.Access{connectors.AccessRead, connectors.AccessWrite} {
+		t.Run(access.String(), func(t *testing.T) {
+			rig := newRecordRig(t, access)
 
-	rig.refusedWithoutAQuestion(t, "record", "send", "mbox")
-	if rig.record.Sends() != 0 {
-		t.Fatalf("sends = %d, want the send never to reach the plugin", rig.record.Sends())
+			err := rig.refusalWithoutAQuestion(t, "record", "send", "mbox")
+			want := fmt.Sprintf("record \"mbox\": agent-a holds %s access and this needs send. Only the operator grants it, with `herrscher record grant mbox --agent <name> --access send`.", access)
+			if err == nil || err.Error() != want {
+				t.Fatalf("refusal = %v, want %q", err, want)
+			}
+			if rig.record.Sends() != 0 {
+				t.Fatalf("sends = %d, want the send never to reach the plugin", rig.record.Sends())
+			}
+		})
+	}
+}
+
+func TestAnAgentBelowTheWriteGrantIsRefusedADraftBeforeAnyQuestion(t *testing.T) {
+	rig := newRecordRig(t, connectors.AccessRead)
+
+	err := rig.refusalWithoutAQuestion(t, "record", "draft", "mbox", "Drafts")
+	want := "record \"mbox\": agent-a holds read access and this needs write. Only the operator grants it, with `herrscher record grant mbox --agent <name> --access write`."
+	if err == nil || err.Error() != want {
+		t.Fatalf("refusal = %v, want %q", err, want)
+	}
+	if rig.record.Drafts() != 0 {
+		t.Fatalf("drafts = %d, want the draft never to reach the plugin", rig.record.Drafts())
 	}
 }
 

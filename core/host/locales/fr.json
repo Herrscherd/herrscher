@@ -650,6 +650,11 @@
     "other": "le genre de plugin {{.Name}} reprend une famille de commandes du cœur, il est refusé"
   },
   {
+    "id": "plugin.kind_claimed_by_connector",
+    "description": "Une commande de passerelle dont le premier mot est une famille de connecteur est écartée une fois par genre, Name porte le genre",
+    "other": "le genre de plugin {{.Name}} est la famille d'un connecteur : ses commandes sont écartées et le connecteur reste hébergé"
+  },
+  {
     "id": "plugin.path_overlap",
     "description": "A plugin verb whose path extends, or is extended by, a registered verb is refused at registration, Path carries the plugin verb and Existing the registered one",
     "other": "le verbe du plugin « {{.Path}} » chevauche le verbe déjà enregistré « {{.Existing}} » : il est refusé. Vérifiez ce plugin."

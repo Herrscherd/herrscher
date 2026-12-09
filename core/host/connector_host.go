@@ -202,11 +202,26 @@ func (o Options) hostedConnectors(families []string, cliMessages *clitext.Messag
 
 func warnRefusedConnector(out io.Writer, cliMessages *clitext.Messages, lang languageSource) func(family string, err error) {
 	return func(family string, err error) {
-		if errors.Is(err, contracts.ErrMissingResource) {
-			warnCatalog(out, cliMessages, lang, clitext.HostWarnRefusedConnector, clitext.Params{clitext.ParamFamily: family})
-			return
-		}
-		warnCatalog(out, cliMessages, lang, clitext.HostWarnConnectorRefused, clitext.Params{clitext.ParamFamily: family, clitext.ParamReason: err.Error()})
+		warnCatalog(out, cliMessages, lang, refusedConnectorKey(err), clitext.Params{clitext.ParamFamily: family})
+	}
+}
+
+func refusedConnectorKey(err error) clitext.Key {
+	switch {
+	case errors.Is(err, contracts.ErrMissingResource):
+		return clitext.HostWarnRefusedConnector
+	case errors.Is(err, contracts.ErrInvalidConnectorWord):
+		return clitext.HostWarnConnectorWord
+	case errors.Is(err, contracts.ErrReservedFamily):
+		return clitext.HostWarnConnectorReserved
+	case errors.Is(err, contracts.ErrFamilyTaken):
+		return clitext.HostWarnConnectorTaken
+	case errors.Is(err, connectors.ErrFamilyFile):
+		return clitext.HostWarnConnectorFile
+	case errors.Is(err, connectors.ErrFamilyDir):
+		return clitext.HostWarnConnectorDir
+	default:
+		return clitext.HostWarnConnectorDeclared
 	}
 }
 

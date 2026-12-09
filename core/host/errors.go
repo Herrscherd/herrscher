@@ -234,6 +234,22 @@ func (e *pluginKindReservedError) render(messages *hostMessages, lang i18n.Langu
 	return messages.text(lang, "plugin.kind_reserved", map[string]any{nameParam: e.Kind})
 }
 
+type pluginKindClaimedError struct {
+	messages *hostMessages
+	Kind     string
+}
+
+func (e *pluginKindClaimedError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *pluginKindClaimedError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "plugin.kind_claimed_by_connector", map[string]any{nameParam: e.Kind})
+}
+
 type pluginPathOverlapError struct {
 	messages *hostMessages
 	Path     string

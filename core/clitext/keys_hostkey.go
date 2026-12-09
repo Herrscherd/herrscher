@@ -19,7 +19,12 @@ const (
 	HostWarnUnpinned          = "cli.host.warn.unpinned"
 	HostWarnMCPPending        = "cli.host.warn.mcp_pending"
 	HostWarnRefusedConnector  = "cli.host.warn.refused_connector"
-	HostWarnConnectorRefused  = "cli.host.warn.connector_refused"
+	HostWarnConnectorWord     = "cli.host.warn.connector_word"
+	HostWarnConnectorReserved = "cli.host.warn.connector_reserved"
+	HostWarnConnectorTaken    = "cli.host.warn.connector_taken"
+	HostWarnConnectorFile     = "cli.host.warn.connector_file"
+	HostWarnConnectorDir      = "cli.host.warn.connector_dir"
+	HostWarnConnectorDeclared = "cli.host.warn.connector_declared"
 	HostFaultKeyMismatch      = "cli.host.fault.key_mismatch"
 	HostFaultKeyChanged       = "cli.host.fault.key_changed"
 	HostFaultKeyUnreadable    = "cli.host.fault.key_unreadable"
@@ -92,7 +97,12 @@ func hostKeyKeys() map[Key][]string {
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnUnpinned:          {ParamHost},
-		HostWarnConnectorRefused:  {ParamFamily, ParamReason},
+		HostWarnConnectorWord:     {ParamFamily},
+		HostWarnConnectorReserved: {ParamFamily},
+		HostWarnConnectorTaken:    {ParamFamily},
+		HostWarnConnectorFile:     {ParamFamily},
+		HostWarnConnectorDir:      {ParamFamily},
+		HostWarnConnectorDeclared: {ParamFamily},
 		HostWarnMCPPending:        {ParamSession},
 		HostWarnRefusedConnector:  {ParamFamily},
 		HostFaultKeyMismatch:      nil,

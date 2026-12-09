@@ -650,6 +650,11 @@
     "other": "plugin kind {{.Name}} reuses a core command family, so it is refused"
   },
   {
+    "id": "plugin.kind_claimed_by_connector",
+    "description": "A gateway command whose first word is a connector family is set aside once per Kind, Name carries the Kind",
+    "other": "plugin kind {{.Name}} is the family of a connector, so its commands are set aside and the connector stays hosted"
+  },
+  {
     "id": "plugin.path_overlap",
     "description": "A plugin verb whose path extends, or is extended by, a registered verb is refused at registration, Path carries the plugin verb and Existing the registered one",
     "other": "plugin verb {{.Path}} overlaps the registered verb {{.Existing}}, so it is refused"

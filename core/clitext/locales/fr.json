@@ -9738,9 +9738,34 @@
     "other": "le connecteur {{.Family}} a été écarté : une de ses opérations ne nomme aucune ressource, si bien que l'accès à ce qu'elle touche ne peut pas être accordé. Déclarez une ressource pour chaque opération du plugin"
   },
   {
-    "id": "cli.host.warn.connector_refused",
-    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté pour une autre raison qu'une ressource absente, Reason porte le texte du refus",
-    "other": "le connecteur {{.Family}} a été écarté : {{.Reason}}"
+    "id": "cli.host.warn.connector_word",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son nom n'est pas un mot de connecteur valide",
+    "other": "le connecteur {{.Family}} a été écarté : son nom compte de 1 à 32 lettres minuscules, chiffres, - ou _, et commence par une lettre ou un chiffre"
+  },
+  {
+    "id": "cli.host.warn.connector_reserved",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son nom est celui d'une famille de commandes de l'hôte",
+    "other": "le connecteur {{.Family}} a été écarté : son nom est celui d'une famille de commandes de l'hôte"
+  },
+  {
+    "id": "cli.host.warn.connector_taken",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce qu'un autre connecteur déclare déjà sa famille",
+    "other": "le connecteur {{.Family}} a été écarté : un autre connecteur déclare déjà cette famille"
+  },
+  {
+    "id": "cli.host.warn.connector_file",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son catalogue ou son fichier de verrou prendrait le nom d'un fichier que l'hôte garde à côté",
+    "other": "le connecteur {{.Family}} a été écarté : son catalogue ou son fichier de verrou prendrait le nom d'un fichier que l'hôte garde à côté"
+  },
+  {
+    "id": "cli.host.warn.connector_dir",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son répertoire prendrait le nom d'un fichier ou d'un dossier que l'hôte garde à côté de son état",
+    "other": "le connecteur {{.Family}} a été écarté : son répertoire prendrait le nom d'un fichier ou d'un dossier que l'hôte garde à côté de son état"
+  },
+  {
+    "id": "cli.host.warn.connector_declared",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que sa déclaration est incomplète ou incohérente ; le journal porte le détail",
+    "other": "le connecteur {{.Family}} a été écarté : sa déclaration est incomplète ou incohérente ; le journal contient le détail"
   },
   {"id": "cli.help.cmd.connector.propose", "description": "Aide du verbe propose d'une famille de connecteurs", "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Aide du verbe proposals d'une famille de connecteurs", "other": "lister les propositions qui attendent l'opérateur"},

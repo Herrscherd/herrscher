@@ -111,7 +111,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := admitPluginVerbs(addContributedVerbs(sessions.messages, reg, extra, nil), options, sessions); err != nil {
+	contributed, claimedErr := setAsideConnectorKinds(sessions.messages, extra, hosted.familyNames())
+	if err := admitPluginVerbs(claimedErr, options, sessions); err != nil {
+		return nil, hostDeps{}, err
+	}
+	if err := admitPluginVerbs(addContributedVerbs(sessions.messages, reg, contributed, nil), options, sessions); err != nil {
 		return nil, hostDeps{}, err
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
@@ -169,6 +173,24 @@ func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contr
 		reg.MarkContributed(cmd.Path)
 	}
 	return errors.Join(refused...)
+}
+
+func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, families []string) ([]contracts.Cmd, error) {
+	var kept []contracts.Cmd
+	var refused []error
+	noticed := make(map[string]bool)
+	for _, cmd := range cmds {
+		if len(cmd.Path) == 0 || !slices.Contains(families, cmd.Path[0]) {
+			kept = append(kept, cmd)
+			continue
+		}
+		kind := cmd.Path[0]
+		if !noticed[kind] {
+			noticed[kind] = true
+			refused = append(refused, &pluginKindClaimedError{messages: messages, Kind: kind})
+		}
+	}
+	return kept, errors.Join(refused...)
 }
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {
@@ -403,8 +425,9 @@ func admitPluginVerbs(err error, options Options, sessions *sessionTable) error 
 func isPluginRefusal(err error) bool {
 	_, isOverlap := errors.AsType[*pluginPathOverlapError](err)
 	_, isReserved := errors.AsType[*pluginKindReservedError](err)
+	_, isClaimed := errors.AsType[*pluginKindClaimedError](err)
 	_, isMemoryFamily := errors.AsType[*pluginMemoryFamilyError](err)
-	return isOverlap || isReserved || isMemoryFamily
+	return isOverlap || isReserved || isClaimed || isMemoryFamily
 }
 
 func splitPluginRefusals(err error) ([]error, error) {

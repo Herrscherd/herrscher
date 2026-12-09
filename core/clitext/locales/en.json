@@ -9753,9 +9753,34 @@
     "other": "connector {{.Family}} was left out: one of its operations names no resource, so access to what it touches cannot be granted. The plugin must name a resource for each of its operations"
   },
   {
-    "id": "cli.host.warn.connector_refused",
-    "description": "Warning at startup, a connector plugin was left out for a reason other than a missing resource, Reason carries the refusal text",
-    "other": "connector {{.Family}} was left out: {{.Reason}}"
+    "id": "cli.host.warn.connector_word",
+    "description": "Warning at startup, a connector plugin was left out because its name is not a valid connector word",
+    "other": "connector {{.Family}} was left out: its name is 1 to 32 lowercase letters, digits, - or _, starting with a letter or a digit"
+  },
+  {
+    "id": "cli.host.warn.connector_reserved",
+    "description": "Warning at startup, a connector plugin was left out because its name is a verb family of the host",
+    "other": "connector {{.Family}} was left out: its name is the name of a verb family of the host"
+  },
+  {
+    "id": "cli.host.warn.connector_taken",
+    "description": "Warning at startup, a connector plugin was left out because another connector already declares its family",
+    "other": "connector {{.Family}} was left out: another connector already declares this family"
+  },
+  {
+    "id": "cli.host.warn.connector_file",
+    "description": "Warning at startup, a connector plugin was left out because its catalogue or lock file would take the name of a file the host keeps beside it",
+    "other": "connector {{.Family}} was left out: its catalogue or lock file would take the name of a file the host keeps beside it"
+  },
+  {
+    "id": "cli.host.warn.connector_dir",
+    "description": "Warning at startup, a connector plugin was left out because its directory would take the name of a file or directory the host keeps beside its state",
+    "other": "connector {{.Family}} was left out: its directory would take the name of a file or directory the host keeps beside its state"
+  },
+  {
+    "id": "cli.host.warn.connector_declared",
+    "description": "Warning at startup, a connector plugin was left out because its declaration is incomplete or inconsistent; the log holds the detail",
+    "other": "connector {{.Family}} was left out: its declaration is incomplete or inconsistent; the log holds the detail"
   },
   {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},

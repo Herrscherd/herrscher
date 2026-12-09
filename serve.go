@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -25,7 +26,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/platformtext"
-	"github.com/Herrscherd/herrscher/plugins/terminal/tui"
 )
 
 var errNoGateway = errors.New("no gateway built")
@@ -89,7 +89,7 @@ func homeRef(cfg config.Config) *host.HomeRef {
 	return &host.HomeRef{ID: cfg.Home.ID, Type: cfg.Home.Type}
 }
 
-func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, open *openWindow, cfg config.Config, langs language.Languages) error {
+func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, open *attach.Window, cfg config.Config, langs language.Languages) error {
 	usage, err := serveFlagUsageIn(messages, langs.Operator)
 	if err != nil {
 		return err
@@ -112,8 +112,8 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	attach := daemonAttach{runner: newAttachRunner(messages, hostMessages, slog.Default()), interactive: term.IsTerminal(int(os.Stdout.Fd()))}
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open, attach)
+	attachment := daemonAttach{frontend: currentFrontend(), interactive: term.IsTerminal(int(os.Stdout.Fd()))}
+	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open, attachment)
 	if attached || err != nil {
 		return err
 	}
@@ -157,35 +157,40 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	return runHubForeground(ctx, messages, hostMessages, *parsed.state, started.gws, started.closers, started.foreground, opts)
 }
 
-func openOnForeground(open *openWindow, foreground contracts.Foreground) {
+func openOnForeground(open *attach.Window, foreground contracts.Foreground) {
 	if open == nil || foreground == nil {
 		return
 	}
 	if o, ok := foreground.(foregroundOpener); ok {
-		o.OpenOn(open.session, open.text)
+		o.OpenOn(open.Session, open.Text)
 	}
 }
 
+func currentFrontend() attach.Frontend {
+	frontend, err := attach.Current()
+	if err != nil {
+		return nil
+	}
+	return frontend
+}
+
 type daemonAttach struct {
-	runner      attachRunner
+	frontend    attach.Frontend
 	interactive bool
 }
 
-func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *openWindow, attach daemonAttach) (func(), bool, error) {
+func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *attach.Window, attachment daemonAttach) (func(), bool, error) {
 	unlock, err := host.LockState(hostMessages, statePath)
 	if err == nil {
 		return unlock, false, nil
 	}
-	if attach.interactive && host.IsStateLockHeld(err) {
-		var opts []tui.Option
-		if open != nil {
-			opts = append(opts, tui.OpenOn(open.session, open.text))
-		}
+	if attachment.interactive && attachment.frontend != nil && host.IsStateLockHeld(err) {
 		served, stateErr := host.ServedInstanceID(statePath, instanceID)
 		if stateErr != nil {
 			return nil, false, hostMessages.Localize(messages, lang, stateErr)
 		}
-		aerr := attach.runner.runAttached(ctx, layout, served, statePath, opts...)
+		req := attach.Request{Layout: layout, Instance: served, Messages: messages, HostMessages: hostMessages, Log: slog.Default(), Window: open}
+		aerr := runAttached(ctx, attachment.frontend, req, statePath)
 		if aerr == nil {
 			return nil, true, nil
 		}
@@ -395,7 +400,7 @@ type verbDispatcher interface {
 
 func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
 	name := sessionNameFor(task.Text)
-	if task.printsTo(term.IsTerminal(int(os.Stdout.Fd())) && hasTerminalGateway()) {
+	if task.printsTo(term.IsTerminal(int(os.Stdout.Fd())) && hasAttachedFrontend()) {
 		cfg, langs, err := loadOperator(messages, hostMessages)
 		if err != nil {
 			return err
@@ -442,7 +447,12 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 			return hostMessages.Localize(messages, lang, err)
 		}
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
-		return newAttachRunner(messages, hostMessages, slog.Default()).runAttached(ctx, layout, instance, statePath, tui.OpenOn(name, text))
+		frontend, frontendErr := attach.Current()
+		if frontendErr != nil {
+			return frontendErr
+		}
+		req := attach.Request{Layout: layout, Instance: instance, Messages: messages, HostMessages: hostMessages, Log: slog.Default(), Window: &attach.Window{Session: name, Text: text}}
+		return runAttached(ctx, frontend, req, statePath)
 	}
 	cfg, langs, err := loadOperator(messages, hostMessages)
 	if err != nil {
@@ -458,12 +468,7 @@ func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return err
 	}
 	fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
-	return serveWith(ctx, layout, messages, hostMessages, nil, &openWindow{session: name, text: text}, cfg, langs)
-}
-
-type openWindow struct {
-	session string
-	text    string
+	return serveWith(ctx, layout, messages, hostMessages, nil, &attach.Window{Session: name, Text: text}, cfg, langs)
 }
 
 type foregroundOpener interface {

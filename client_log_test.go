@@ -13,10 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/plugins/terminal/tui"
+	"github.com/Herrscherd/herrscher/core/attach"
 )
 
 func TestClientSessionKeepsStderrQuiet(t *testing.T) {
@@ -156,22 +153,18 @@ func TestClientLogAppendsBelowTheCap(t *testing.T) {
 }
 
 func TestRunAttachedRoutesTheTUIThroughTheClientLog(t *testing.T) {
-	hostMessages := host.NewMessages()
 	stateDir := t.TempDir()
 	statePath := filepath.Join(stateDir, "state.json")
 	clientLog := filepath.Join(stateDir, "client.log")
-	runner := attachRunner{
-		log: silentLogger(),
-		connect: func(ctx context.Context, _ host.RuntimeLayout, _, _ string, _ i18n.Language) (*attachedDaemon, error) {
-			return newAttachedDaemonState(testMessages(), hostMessages, i18n.English, ctx.Done(), make(chan tui.RoutedEvent)), nil
-		},
-		run: func(_ context.Context, _ context.CancelFunc, _ *clitext.Messages, _ tui.Backend, _ ...tui.Option) error {
+	frontend := stubFrontend{run: func(_ context.Context, req attach.Request) error {
+		return req.Captured(func() error {
 			fmt.Fprintln(os.Stderr, "tui stderr line")
 			return nil
-		},
-	}
+		})
+	}}
+	req := attach.Request{Log: silentLogger()}
 	onTerminal, err := captureTerminal(t, func() error {
-		return runner.runAttached(context.Background(), testRuntime(t), "instance", statePath)
+		return runAttached(context.Background(), frontend, req, statePath)
 	})
 	if err != nil {
 		t.Fatalf("runAttached: %v", err)

@@ -236,7 +236,7 @@ func TestSystemErrorsReadInFrench(t *testing.T) {
 }
 
 func budgetArgs(extra ...string) []string {
-	return append([]string{"-model", testModel, "-vault-env", testVaultEnv, "-config-env", testConfigEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, extra...)
+	return append([]string{"-model", testModel, "-vault-env", testVaultEnv, "-config-env", testConfigEnv, "-consolidate-env", testConsolidateEnv, "-memory-agent-env", testMemoryAgentEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, extra...)
 }
 
 func timedOutRun(t *testing.T) error {

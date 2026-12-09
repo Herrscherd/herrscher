@@ -15,10 +15,12 @@ import (
 )
 
 const (
-	testModel     = "test-model"
-	testVaultEnv  = "MEMBENCH_VAULT"
-	testConfigEnv = "MEMBENCH_CONFIG_DIR"
-	testKeyEnv    = "MEMBENCH_API_KEY"
+	testModel          = "test-model"
+	testVaultEnv       = "MEMBENCH_VAULT"
+	testConfigEnv      = "MEMBENCH_CONFIG_DIR"
+	testConsolidateEnv = "MEMBENCH_CONSOLIDATE_EVERY"
+	testMemoryAgentEnv = "MEMBENCH_MEMORY_AGENT"
+	testKeyEnv         = "MEMBENCH_API_KEY"
 )
 
 func TestEveryArmPlantsTheAgedNodeBeforeTheBinaryRuns(t *testing.T) {
@@ -74,12 +76,12 @@ func TestAssignmentsCarryTheKeyOnlyWhenGiven(t *testing.T) {
 	option := setting{name: "raw-archive", env: "MEMORY_RAW_ARCHIVE"}
 	box := sandbox{root: "run"}
 	vault := filepath.Join("run", "vault")
-	without := (&runner{vaultEnv: testVaultEnv}).assignments(box, option, true)
-	if !slices.Equal(without, []string{"MEMORY_RAW_ARCHIVE=true", "TERMINAL_CONSOLIDATE_EVERY=0", testVaultEnv + "=" + vault}) {
+	without := (&runner{vaultEnv: testVaultEnv, consolidateEnv: testConsolidateEnv}).assignments(box, option, true)
+	if !slices.Equal(without, []string{"MEMORY_RAW_ARCHIVE=true", testVaultEnv + "=" + vault, testConsolidateEnv + "=0"}) {
 		t.Errorf("without a key: %v", without)
 	}
-	with := (&runner{vaultEnv: testVaultEnv, apiKeyEnv: testKeyEnv, apiKey: "placeholder-key"}).assignments(box, option, false)
-	if !slices.Equal(with, []string{"MEMORY_RAW_ARCHIVE=false", "TERMINAL_CONSOLIDATE_EVERY=0", testVaultEnv + "=" + vault, testKeyEnv + "=placeholder-key"}) {
+	with := (&runner{vaultEnv: testVaultEnv, consolidateEnv: testConsolidateEnv, apiKeyEnv: testKeyEnv, apiKey: "placeholder-key"}).assignments(box, option, false)
+	if !slices.Equal(with, []string{"MEMORY_RAW_ARCHIVE=false", testVaultEnv + "=" + vault, testConsolidateEnv + "=0", testKeyEnv + "=placeholder-key"}) {
 		t.Errorf("with a key: %v", with)
 	}
 }
@@ -87,7 +89,7 @@ func TestAssignmentsCarryTheKeyOnlyWhenGiven(t *testing.T) {
 func TestAssignmentsNameTheConfigDirectoryAndAppendTheExtraEnvironment(t *testing.T) {
 	option := setting{name: "raw-archive", env: "MEMORY_RAW_ARCHIVE"}
 	box := sandbox{root: "run", config: filepath.Join("run", configDir)}
-	r := runner{vaultEnv: testVaultEnv, configEnv: testConfigEnv, extraEnv: []string{"FEATURE_FLAG=on"}}
+	r := runner{vaultEnv: testVaultEnv, consolidateEnv: testConsolidateEnv, configEnv: testConfigEnv, extraEnv: []string{"FEATURE_FLAG=on"}}
 	got := r.assignments(box, option, true)
 	if !slices.Contains(got, testConfigEnv+"="+box.config) {
 		t.Errorf("assignments %v lack the config directory", got)
@@ -101,12 +103,12 @@ func TestEveryArmSetsItsSettingAndConsolidateEveryZero(t *testing.T) {
 	box := sandbox{root: "run"}
 	for _, option := range knownSettings() {
 		for _, enabled := range []bool{false, true} {
-			got := (&runner{}).assignments(box, option, enabled)
+			got := (&runner{consolidateEnv: testConsolidateEnv}).assignments(box, option, enabled)
 			if !slices.Contains(got, option.assignment(enabled)) {
 				t.Errorf("arm %s enabled=%t: %v lacks its setting", option.name, enabled, got)
 			}
-			if !slices.Contains(got, "TERMINAL_CONSOLIDATE_EVERY=0") {
-				t.Errorf("arm %s enabled=%t: %v does not set TERMINAL_CONSOLIDATE_EVERY=0, so the end-of-run consolidation never runs", option.name, enabled, got)
+			if !slices.Contains(got, testConsolidateEnv+"=0") {
+				t.Errorf("arm %s enabled=%t: %v does not set its consolidation variable to 0, so the end-of-run consolidation never runs", option.name, enabled, got)
 			}
 		}
 	}

@@ -1,4 +1,4 @@
-package main
+package terminal
 
 import (
 	"testing"
@@ -29,7 +29,7 @@ func TestAttachedPumpForwardsAResetIntact(t *testing.T) {
 		if routed.Event.T != eventwire.EventReset || routed.Event.Tokens != 7 {
 			t.Fatalf("the reset must reach the frontend intact: %+v", routed.Event)
 		}
-		if routed.Conv.Gateway != kindTerminal || routed.Conv.ID != "chan-1" {
+		if routed.Conv.Gateway != Kind || routed.Conv.ID != "chan-1" {
 			t.Fatalf("the reset must be routed to its channel: %+v", routed.Conv)
 		}
 	case <-time.After(5 * time.Second):

@@ -180,6 +180,16 @@
     "other": "nom de la variable d'environnement qui reçoit le chemin du coffre dans chaque exécution (obligatoire)"
   },
   {
+    "id": "membench.flag.consolidate_env",
+    "description": "Message of the memory bench: flag.consolidate_env",
+    "other": "nom de la variable d'environnement mise à 0 dans chaque exécution pour désactiver la consolidation par cadence (obligatoire)"
+  },
+  {
+    "id": "membench.flag.memory_agent_env",
+    "description": "Message of the memory bench: flag.memory_agent_env",
+    "other": "nom de la variable d'environnement qui reçoit le propriétaire de chaque étape comme portée mémoire privée (obligatoire)"
+  },
+  {
     "id": "membench.flag.config_env",
     "description": "Message of the memory bench: flag.config_env",
     "other": "nom de la variable d'environnement qui reçoit le répertoire de configuration isolé de chaque exécution, requis avec --credentials"

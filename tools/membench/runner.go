@@ -15,13 +15,12 @@ import (
 )
 
 const (
-	callTimeout            = 5 * time.Minute
-	redactedSecret         = "[redacted]"
-	maxPromptBytes         = 128<<10 - 1
-	consolidateEveryRunEnv = "TERMINAL_CONSOLIDATE_EVERY=0"
-	maxDetailBytes         = 512
-	maxOutputBytes         = 1 << 20
-	pipeWaitDelay          = 5 * time.Second
+	callTimeout    = 5 * time.Minute
+	redactedSecret = "[redacted]"
+	maxPromptBytes = 128<<10 - 1
+	maxDetailBytes = 512
+	maxOutputBytes = 1 << 20
+	pipeWaitDelay  = 5 * time.Second
 )
 
 var (
@@ -50,16 +49,18 @@ type execution struct {
 }
 
 type runner struct {
-	binary      string
-	model       string
-	credentials string
-	apiKey      string
-	apiKeyEnv   string
-	vaultEnv    string
-	configEnv   string
-	extraEnv    []string
-	parent      string
-	meter       *meter
+	binary         string
+	model          string
+	credentials    string
+	apiKey         string
+	apiKeyEnv      string
+	vaultEnv       string
+	configEnv      string
+	consolidateEnv string
+	memoryAgentEnv string
+	extraEnv       []string
+	parent         string
+	meter          *meter
 }
 
 func (r *runner) runAll(ctx context.Context, tasks []task, settings []setting) (execution, error) {
@@ -181,7 +182,10 @@ func (r *runner) settle(total *tally, cumulative tally) {
 }
 
 func (r *runner) assignments(box sandbox, option setting, enabled bool) []string {
-	list := []string{option.assignment(enabled), consolidateEveryRunEnv, r.vaultEnv + "=" + box.vault()}
+	list := []string{option.assignment(enabled), r.vaultEnv + "=" + box.vault()}
+	if r.consolidateEnv != "" {
+		list = append(list, r.consolidateEnv+"=0")
+	}
 	if r.configEnv != "" {
 		list = append(list, r.configEnv+"="+box.config)
 	}
@@ -213,7 +217,7 @@ func (r *runner) invoke(ctx context.Context, box sandbox, request step, assignme
 	killGroupOnCancel(cmd)
 	cmd.WaitDelay = pipeWaitDelay
 	cmd.Dir = box.repo
-	cmd.Env = box.environ(r.model, request.agent, assignments)
+	cmd.Env = box.environ(r.model, request.agent, r.memoryAgentEnv, assignments)
 	stdout := boundedbuf.New(maxOutputBytes)
 	var stderr bytes.Buffer
 	cmd.Stdout = stdout

@@ -29,6 +29,8 @@ const (
 	msgFlagKeyEnv         msgKey = "membench.flag.api_key_env"
 	msgFlagVaultEnv       msgKey = "membench.flag.vault_env"
 	msgFlagConfigEnv      msgKey = "membench.flag.config_env"
+	msgFlagConsolidateEnv msgKey = "membench.flag.consolidate_env"
+	msgFlagMemoryAgentEnv msgKey = "membench.flag.memory_agent_env"
 	msgFlagEnv            msgKey = "membench.flag.env"
 	msgFlagDataset        msgKey = "membench.flag.dataset"
 	msgFlagSamples        msgKey = "membench.flag.samples"

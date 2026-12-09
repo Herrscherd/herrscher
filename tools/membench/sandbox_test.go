@@ -27,7 +27,7 @@ func sandboxAt(t *testing.T, parent string) sandbox {
 func TestEnvironDropsInheritedSecrets(t *testing.T) {
 	t.Setenv(testKeyEnv, "leaked")
 	box := sandboxAt(t, t.TempDir())
-	env := box.environ(testModel, "alpha", []string{"MEMORY_RAW_ARCHIVE=true"})
+	env := box.environ(testModel, "alpha", testMemoryAgentEnv, []string{"MEMORY_RAW_ARCHIVE=true"})
 	for _, entry := range env {
 		if strings.HasPrefix(entry, testKeyEnv+"=") {
 			t.Fatalf("an inherited key reached the run: %s", entry)
@@ -55,7 +55,7 @@ func TestEveryArmRunsInARepositoryThatNamesAProject(t *testing.T) {
 func TestEnvironNamesTheMemoryAgentAfterTheStep(t *testing.T) {
 	box := sandboxAt(t, t.TempDir())
 	for _, agent := range []string{agentAlpha, agentBeta} {
-		if env := box.environ(testModel, agent, nil); !slices.Contains(env, memoryAgentEnv+"="+agent) {
+		if env := box.environ(testModel, agent, testMemoryAgentEnv, nil); !slices.Contains(env, testMemoryAgentEnv+"="+agent) {
 			t.Errorf("environment of %s lacks its memory agent, so two agents would share one private scope", agent)
 		}
 	}

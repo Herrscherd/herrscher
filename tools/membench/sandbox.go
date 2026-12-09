@@ -17,7 +17,6 @@ const (
 	agedNodeFile    = "aged.md"
 	agedNodeText    = "---\ntype: fact\ntitle: old fact\nlastSeen: 2001-01-01T00:00:00Z\n---\nThe old fact.\n"
 	repoDir         = "membench-repo"
-	memoryAgentEnv  = "TERMINAL_MEMORY_AGENT"
 	e2eRuntimeRoot  = "HERRSCHER_E2E_RUNTIME_ROOT"
 )
 
@@ -97,7 +96,7 @@ func (s sandbox) installCredentials(source string) error {
 	return nil
 }
 
-func (s sandbox) environ(model, owner string, assignments []string) []string {
+func (s sandbox) environ(model, owner, memoryAgentEnv string, assignments []string) []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + s.home,
@@ -108,9 +107,11 @@ func (s sandbox) environ(model, owner string, assignments []string) []string {
 		"HERRSCHER_STATE_DIR=" + s.state,
 		"HERRSCHER_INSTANCE_ID=" + filepath.Base(s.root),
 		"HERRSCHER_OWNER_ID=" + owner,
-		memoryAgentEnv + "=" + owner,
 		"HERRSCHER_DEFAULT_MODEL=" + model,
 		"HERRSCHER_MODELS_DISCOVER=none",
+	}
+	if memoryAgentEnv != "" {
+		env = append(env, memoryAgentEnv+"="+owner)
 	}
 	if root := os.Getenv(e2eRuntimeRoot); root != "" {
 		env = append(env, e2eRuntimeRoot+"="+root)

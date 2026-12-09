@@ -23,7 +23,7 @@ func fakeBinary(t *testing.T) string {
 func noEnv(string) string { return "" }
 
 func flagsWith(binary string, extra ...string) []string {
-	return append([]string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv}, extra...)
+	return append([]string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-consolidate-env", testConsolidateEnv, "-memory-agent-env", testMemoryAgentEnv}, extra...)
 }
 
 func TestParseConfigRejectsBadFlags(t *testing.T) {
@@ -36,6 +36,8 @@ func TestParseConfigRejectsBadFlags(t *testing.T) {
 	}{
 		{"missing budget", flagsWith(binary), msgErrBudgetMissing},
 		{"missing model", []string{"-herrscher", binary, "-vault-env", testVaultEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
+		{"missing consolidate variable", []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-memory-agent-env", testMemoryAgentEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
+		{"missing memory agent variable", []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-consolidate-env", testConsolidateEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
 		{"missing vault variable", []string{"-herrscher", binary, "-model", testModel, "-budget-tokens", "10", "-reserve-tokens", "5"}, msgErrFlagMissing},
 		{"credentials without config variable", append(append([]string{}, withBudget...), "-credentials", "/nonexistent/credentials.json"), msgErrFlagMissing},
 		{"environment entry without a name", append(append([]string{}, withBudget...), "-env", "=value"), msgErrFlagValue},
@@ -86,7 +88,7 @@ func TestParseConfigCarriesTheNamedVariablesAndTheExtraEnvironment(t *testing.T)
 		t.Fatal(err)
 	}
 	if cfg.vaultEnv != testVaultEnv || cfg.configEnv != testConfigEnv {
-		t.Errorf("variables %q and %q, want %q and %q", cfg.vaultEnv, cfg.configEnv, testVaultEnv, testConfigEnv)
+		t.Errorf("variables %q and %q, want %q and %q", cfg.consolidateEnv, cfg.memoryAgentEnv, testConsolidateEnv, testMemoryAgentEnv)
 	}
 	if want := []string{"FEATURE_FLAG=on", "OTHER=1"}; !slices.Equal(cfg.extraEnv, want) {
 		t.Errorf("extra environment %v, want %v", cfg.extraEnv, want)

@@ -15,13 +15,13 @@ import (
 )
 
 func TestAFamilyAnswersInTheCallersLanguage(t *testing.T) {
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	partDir := t.TempDir()
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
 	french := clitext.WithCallerLanguage(withLocalPrincipal(t.Context()), "fr")
 	empty, err := verbs.list(french, contracts.Input{})
-	if out := resultText(t, empty, err); !strings.HasPrefix(out, "Aucun drive") {
-		t.Fatalf("drive list for a French caller = %q, want French", out)
+	if out := resultText(t, empty, err); !strings.HasPrefix(out, "Aucun alpha") {
+		t.Fatalf("alpha list for a French caller = %q, want French", out)
 	}
 	if addErr := connectorService(partDir, nil, fake.Connector()).Catalog().Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); addErr != nil {
 		t.Fatal(addErr)
@@ -30,6 +30,6 @@ func TestAFamilyAnswersInTheCallersLanguage(t *testing.T) {
 	read, _ := verbs.connector().Operation("read")
 	copied, err := verbs.runOperation(french, read, contracts.Input{Args: map[string]string{"to": filepath.Join(t.TempDir(), "a.md")}, Rest: []string{"gdrive", "a.md"}})
 	if out := resultText(t, copied, err); !strings.Contains(out, "copiés dans") {
-		t.Fatalf("drive read --to for a French caller = %q, want French", out)
+		t.Fatalf("alpha read --to for a French caller = %q, want French", out)
 	}
 }

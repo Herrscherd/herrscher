@@ -20,7 +20,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	if _, err := state.LoadState(statePath); err != nil {
 		t.Fatal(err)
 	}
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	notices := &noticeSlot{}
 	notices.bindOperator(operatorChannel{
 		reaches: func(string) bool { return true },

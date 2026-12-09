@@ -42,7 +42,7 @@ type driveRig struct {
 
 func newDriveRig(t *testing.T, drive connectors.Instance) driveRig {
 	t.Helper()
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	rig := newConnectorRig(t, fake.Connector(), drive)
 	rig.fake = fake
 	return rig
@@ -234,15 +234,15 @@ func (r driveRig) journal(t *testing.T) []connectors.Entry {
 
 func TestASessionReadsADriveItsAgentMayRead(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Folders: []string{"Neublox"}, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
-	rig.fake.Put(t, "gdrive", "Neublox/notes.md", "hello from the drive")
+	rig.fake.Put(t, "gdrive", "Neublox/notes.md", "hello from the alpha")
 
-	out, err := rig.dispatch(t, "drive", "read", "gdrive", "Neublox/notes.md")
-	if err != nil || !strings.Contains(out, "hello from the drive") {
-		t.Fatalf("drive read = %q, %v", out, err)
+	out, err := rig.dispatch(t, "alpha", "read", "gdrive", "Neublox/notes.md")
+	if err != nil || !strings.Contains(out, "hello from the alpha") {
+		t.Fatalf("alpha read = %q, %v", out, err)
 	}
-	listed, err := rig.dispatch(t, "drive", "list")
+	listed, err := rig.dispatch(t, "alpha", "list")
 	if err != nil || !strings.Contains(listed, "gdrive") || !strings.Contains(listed, "read") {
-		t.Fatalf("drive list = %q, %v", listed, err)
+		t.Fatalf("alpha list = %q, %v", listed, err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
 		t.Fatalf("a read asked the operator: %+v", pending)
@@ -262,7 +262,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := rig.refusalWithoutAQuestion(t, "drive", "write", "gdrive", "a.md", "--from", "out.md"); !strings.Contains(err.Error(), "write") {
+	if err := rig.refusalWithoutAQuestion(t, "alpha", "write", "gdrive", "a.md", "--from", "out.md"); !strings.Contains(err.Error(), "write") {
 		t.Fatalf("a write without write access: err = %v, want a refusal", err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
@@ -287,18 +287,18 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := withDevicePrincipal(t.Context(), authz.Principal{ID: device})
-	path := []string{"drive", "read"}
+	path := []string{"alpha", "read"}
 	verbs, isConnector := rig.hub.connectors.of(path)
 	if !isConnector {
-		t.Fatal("drive read is not a connector verb")
+		t.Fatal("alpha read is not a connector verb")
 	}
 	spec, ok := verbs.operationOf(path)
 	if !ok {
-		t.Fatal("drive read declares no operation")
+		t.Fatal("alpha read declares no operation")
 	}
 	_, err := verbs.runOperation(ctx, spec, contracts.Input{})
 	if err == nil || !strings.Contains(err.Error(), "name an instance") {
-		t.Fatalf("drive read without an instance name = %v, want the instance reason", err)
+		t.Fatalf("alpha read without an instance name = %v, want the instance reason", err)
 	}
 }
 
@@ -329,7 +329,7 @@ func newWriterRig(t *testing.T) driveRig {
 
 func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
 	rig := newWriterRig(t)
-	argv := []string{"drive", "write", "gdrive", "Neublox/report.md", "--from", "out.md"}
+	argv := []string{"alpha", "write", "gdrive", "Neublox/report.md", "--from", "out.md"}
 	rig.writeSource(t, "first")
 
 	if err := rig.answerWrite(t, argv, approvalAnswer{scope: scopeAlways}); err != nil {
@@ -356,11 +356,11 @@ func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
 func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "report")
-	if err := rig.answerWrite(t, []string{"drive", "write", "gdrive", "Neublox/report.md", "--from", "out.md"}, approvalAnswer{scope: scopeAlways}); err != nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "gdrive", "Neublox/report.md", "--from", "out.md"}, approvalAnswer{scope: scopeAlways}); err != nil {
 		t.Fatalf("the approved write failed: %v", err)
 	}
 
-	if err := rig.answerWrite(t, []string{"drive", "write", "gdrive", "Neublox/other.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "gdrive", "Neublox/other.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
 		t.Fatal("a refused write ran")
 	}
 	if got := rig.fake.Get(t, "gdrive", "Neublox/other.md"); got != "" {
@@ -379,10 +379,10 @@ func TestAWriteNamedTwiceIsRefusedBeforeAnyQuestion(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "x")
 	for _, argv := range [][]string{
-		{"drive", "write", "gdrive", "Neublox/ok.md", "--path", "Karamon/secret.md", "--from", "out.md"},
-		{"drive", "write", "gdrive", "Neublox/ok.md", "--drive", "prod", "--path", "bucket/x", "--from", "out.md"},
-		{"drive", "write", "--drive", "gdrive", "gdrive", "Neublox/ok.md", "--from", "out.md"},
-		{"drive", "write", "gdrive", "Neublox/ok.md", "extra", "--from", "out.md"},
+		{"alpha", "write", "gdrive", "Neublox/ok.md", "--path", "Karamon/secret.md", "--from", "out.md"},
+		{"alpha", "write", "gdrive", "Neublox/ok.md", "--alpha", "prod", "--path", "bucket/x", "--from", "out.md"},
+		{"alpha", "write", "--alpha", "gdrive", "gdrive", "Neublox/ok.md", "--from", "out.md"},
+		{"alpha", "write", "gdrive", "Neublox/ok.md", "extra", "--from", "out.md"},
 	} {
 		rig.refusedWithoutAQuestion(t, argv...)
 	}
@@ -396,9 +396,9 @@ func TestAWriteNamedTwiceIsRefusedBeforeAnyQuestion(t *testing.T) {
 func TestAWriteIsAskedUnderOneSubjectWhateverItsForm(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "x")
-	done := rig.dispatchAsync(t, []string{"drive", "write", "--drive=gdrive", "--from=out.md", "--path=Neublox/ok.md"})
+	done := rig.dispatchAsync(t, []string{"alpha", "write", "--alpha=gdrive", "--from=out.md", "--path=Neublox/ok.md"})
 	pending := onlyPending(t, rig.approvals)
-	if want := "drive write gdrive Neublox/ok.md --from out.md"; pending.Subject != want {
+	if want := "alpha write gdrive Neublox/ok.md --from out.md"; pending.Subject != want {
 		t.Fatalf("subject = %q, want %q", pending.Subject, want)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Allow)
@@ -410,16 +410,16 @@ func TestAWriteIsAskedUnderOneSubjectWhateverItsForm(t *testing.T) {
 func TestAFolderRuleCoversTheFolderAndNothingElse(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessWrite}})
 	rig.writeSource(t, "x")
-	if err := rig.store.AddApprovalRule("allow Herrscher(drive write gdrive Neublox/*)"); err != nil {
+	if err := rig.store.AddApprovalRule("allow Herrscher(alpha write gdrive Neublox/*)"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rig.dispatch(t, "drive", "write", "--path", "Neublox/a.md", "--drive", "gdrive", "--from", "out.md"); err != nil {
+	if _, err := rig.dispatch(t, "alpha", "write", "--path", "Neublox/a.md", "--alpha", "gdrive", "--from", "out.md"); err != nil {
 		t.Fatalf("the folder rule did not cover its folder: %v", err)
 	}
 	if got := rig.fake.Get(t, "gdrive", "Neublox/a.md"); got != "x" {
 		t.Fatalf("remote = %q", got)
 	}
-	if err := rig.answerWrite(t, []string{"drive", "write", "gdrive", "Karamon/secret.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "gdrive", "Karamon/secret.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
 		t.Fatal("a write outside the ruled folder ran")
 	}
 }
@@ -427,16 +427,16 @@ func TestAFolderRuleCoversTheFolderAndNothingElse(t *testing.T) {
 func TestAPathOutsideTheFoldersIsRefusedBeforeAnyQuestion(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "x")
-	rig.refusedWithoutAQuestion(t, "drive", "write", "gdrive", "Private/a.md", "--from", "out.md")
-	rig.refusedWithoutAQuestion(t, "drive", "write", "gdrive", "Neublox/../Private/a.md", "--from", "out.md")
-	rig.refusedWithoutAQuestion(t, "drive", "write", "gdrive", "Neublox/a.md", "--from", ".git/config")
+	rig.refusedWithoutAQuestion(t, "alpha", "write", "gdrive", "Private/a.md", "--from", "out.md")
+	rig.refusedWithoutAQuestion(t, "alpha", "write", "gdrive", "Neublox/../Private/a.md", "--from", "out.md")
+	rig.refusedWithoutAQuestion(t, "alpha", "write", "gdrive", "Neublox/a.md", "--from", ".git/config")
 }
 
 func TestAReadNeverReplacesTheApprovalHook(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"karamon": connectors.AccessRead}})
 	rig.fake.Put(t, "gdrive", "hook.json", `{"hooks":{}}`)
 	for _, dest := range []string{".claude/settings.local.json", ".git", ".codex/config.toml", ".grok/hooks/x.json", ".cursor/mcp.json", ".mcp.json", ".herrscher/x", "AGENTS.md"} {
-		rig.refusedWithoutAQuestion(t, "drive", "read", "gdrive", "hook.json", "--to", dest)
+		rig.refusedWithoutAQuestion(t, "alpha", "read", "gdrive", "hook.json", "--to", dest)
 	}
 	entries, err := os.ReadDir(rig.worktree)
 	if err != nil || len(entries) != 0 {
@@ -452,7 +452,7 @@ func TestASessionNeverGrantsDriveAccessEvenAsSteward(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		rig.refusedWithoutAQuestion(t, "drive", "grant", "gdrive", "--agent", "karamon", "--access", "write")
+		rig.refusedWithoutAQuestion(t, "alpha", "grant", "gdrive", "--agent", "karamon", "--access", "write")
 	}
 	drive, err := rig.catalog.Find("gdrive")
 	if err != nil || drive.AccessOf("karamon") != connectors.AccessNone {
@@ -466,14 +466,14 @@ func TestAStewardIsAskedForEveryWriteAndRemoval(t *testing.T) {
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := rig.answerWrite(t, []string{"drive", "write", "gdrive", "Neublox/a.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "gdrive", "Neublox/a.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
 		t.Fatal("a refused write of a steward ran")
 	}
-	if err := rig.answerWrite(t, []string{"drive", "remove", "gdrive"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "remove", "gdrive"}, approvalAnswer{scope: scopeDeny}); err == nil {
 		t.Fatal("a refused removal of a steward ran")
 	}
 	if _, err := rig.catalog.Find("gdrive"); err != nil {
-		t.Fatalf("the drive is gone: %v", err)
+		t.Fatalf("the alpha is gone: %v", err)
 	}
 }
 
@@ -485,7 +485,7 @@ func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, argv := range [][]string{{"drive", "log"}, {"drive", "log", "--session", "s2"}} {
+	for _, argv := range [][]string{{"alpha", "log"}, {"alpha", "log", "--session", "s2"}} {
 		out, err := rig.dispatch(t, argv...)
 		if err != nil {
 			t.Fatal(err)
@@ -498,7 +498,7 @@ func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
 
 func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 	for _, token := range []string{"out.md\nallow", "\u202edm.tuo", "a\u200bb"} {
-		subject := verbSubject([]string{"drive", "write", "gdrive", "a.md", "--from", token})
+		subject := verbSubject([]string{"alpha", "write", "gdrive", "a.md", "--from", token})
 		if strings.ContainsAny(subject, "\n\u202e\u200b") {
 			t.Fatalf("subject %q holds the raw character", subject)
 		}
@@ -507,7 +507,7 @@ func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 
 func TestASessionNeverReadsTheUsageNorPrunesTheJournal(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
-	for _, argv := range [][]string{{"drive", "usage"}, {"drive", "prune", "--gone"}, {"drive", "prune", "--session", "s1"}} {
+	for _, argv := range [][]string{{"alpha", "usage"}, {"alpha", "prune", "--gone"}, {"alpha", "prune", "--session", "s1"}} {
 		rig.refusedWithoutAQuestion(t, argv...)
 	}
 }
@@ -528,7 +528,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 			t.Fatal(addErr)
 		}
 	}
-	catalog := connectors.Open(partDir, "drive")
+	catalog := connectors.Open(partDir, "alpha")
 	worker, _ := st.FindSession("worker")
 	for session, incarnation := range map[string]string{"worker": worker.Incarnation, "ghost": "inc_ghost"} {
 		entry := connectors.Entry{Time: time.Now(), Incarnation: incarnation, Session: session, Instance: "gdrive", Path: "from-" + session, Op: connectors.Op("read"), Outcome: connectors.OutcomeDone}
@@ -536,7 +536,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "drive").Connector()), catalog
+	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {
@@ -596,7 +596,7 @@ func TestASessionReusingANameSeesNothingOfThePreviousHolder(t *testing.T) {
 	if err := rig.catalog.Journal().Append(t.Context(), earlier); err != nil {
 		t.Fatal(err)
 	}
-	for _, argv := range [][]string{{"drive", "log"}, {"drive", "log", "--session", "s1"}, {"drive", "log", "--drive", "payroll"}} {
+	for _, argv := range [][]string{{"alpha", "log"}, {"alpha", "log", "--session", "s1"}, {"alpha", "log", "--alpha", "payroll"}} {
 		out, err := rig.dispatch(t, argv...)
 		if err != nil {
 			t.Fatal(err)
@@ -619,7 +619,7 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 		t.Fatal(err)
 	}
 	rig.fake.Put(t, "gdrive", "a.md", "x")
-	for _, argv := range [][]string{{"drive", "list"}, {"drive", "list", "--json"}, {"drive", "ls", "gdrive"}, {"drive", "ls", "gdrive", "--json"}, {"drive", "read", "gdrive", "a.md"}, {"drive", "log"}} {
+	for _, argv := range [][]string{{"alpha", "list"}, {"alpha", "list", "--json"}, {"alpha", "ls", "gdrive"}, {"alpha", "ls", "gdrive", "--json"}, {"alpha", "read", "gdrive", "a.md"}, {"alpha", "log"}} {
 		out, err := rig.dispatch(t, argv...)
 		if err != nil {
 			t.Fatalf("%v: %v", argv, err)
@@ -634,9 +634,9 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 }
 
 func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	partDir := t.TempDir()
-	catalog := connectors.Open(partDir, "drive")
+	catalog := connectors.Open(partDir, "alpha")
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -660,11 +660,11 @@ func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 
 func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
 	partDir := t.TempDir()
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	fake.BreakTool()
 	service := connectorService(partDir, nil, fake.Connector())
 	report, facts := connectorProbe(service).Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Connector == nil || facts.Connector.Count != 0 || facts.Connector.Version != "" || facts.Connector.Name != "drives" {
+	if report.State != contracts.HealthOK || facts.Connector == nil || facts.Connector.Count != 0 || facts.Connector.Version != "" || facts.Connector.Name != "alphas" {
 		t.Fatalf("no instance and no command: %+v, %+v, want ok", report, facts.Connector)
 	}
 	if err := service.Catalog().Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
@@ -674,7 +674,7 @@ func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T
 	if report.State != contracts.HealthDegraded || facts.Connector.Count != 1 || facts.Connector.Remedy != "fake.remedy" {
 		t.Fatalf("an instance and no command: %+v, %+v, want degraded with the remedy", report, facts.Connector)
 	}
-	report, facts = connectorProbe(connectorService(partDir, nil, connectorstest.New(t, "drive").Connector())).Run(t.Context(), false)
+	report, facts = connectorProbe(connectorService(partDir, nil, connectorstest.New(t, "alpha").Connector())).Run(t.Context(), false)
 	if report.State != contracts.HealthOK || facts.Connector.Version != connectorstest.Version {
 		t.Fatalf("an instance and its command: %+v, %+v, want ok with the version", report, facts.Connector)
 	}
@@ -685,18 +685,18 @@ func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 	for _, name := range []string{"a.md", "b.md", "c.md", "d.md"} {
 		rig.fake.Put(t, "gdrive", name, "x")
 	}
-	whole, err := rig.dispatch(t, "drive", "ls", "gdrive")
+	whole, err := rig.dispatch(t, "alpha", "ls", "gdrive")
 	if err != nil || strings.Contains(whole, connectorstest.Truncated) {
 		t.Fatalf("a whole listing = %q, %v, want no notice", whole, err)
 	}
 	rig.fake.CapListings(3)
-	cut, err := rig.dispatch(t, "drive", "ls", "gdrive")
+	cut, err := rig.dispatch(t, "alpha", "ls", "gdrive")
 	if err != nil || !strings.HasSuffix(cut, "c.md\n"+connectorstest.Truncated) || strings.Contains(cut, "d.md") {
 		t.Fatalf("a listing cut short = %q, %v, want three entries and the notice", cut, err)
 	}
-	raw, err := rig.dispatch(t, "drive", "ls", "gdrive", "--json")
+	raw, err := rig.dispatch(t, "alpha", "ls", "gdrive", "--json")
 	if err != nil || strings.Contains(raw, "truncated") || !strings.HasPrefix(raw, "[") {
-		t.Fatalf("drive ls --json = %q, %v, want the entries alone", raw, err)
+		t.Fatalf("alpha ls --json = %q, %v, want the entries alone", raw, err)
 	}
 }
 

@@ -109,8 +109,8 @@ func received(t *testing.T, held <-chan struct{}, what string) {
 func (r driveRig) signInThroughTheOperator(t *testing.T) driveCall {
 	t.Helper()
 	held, release := r.fake.Hold()
-	done := r.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked", "--agents", "read")
-	r.allowOnly(t, "drive add box --kind linked --agents read")
+	done := r.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked", "--agents", "read")
+	r.allowOnly(t, "alpha add box --kind linked --agents read")
 	received(t, held, "the sign in")
 	release()
 	call := <-done
@@ -128,10 +128,10 @@ func TestADriveAddIsPutToTheOperatorEvenForASteward(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
+		done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "drive add box --kind linked" {
-			t.Fatalf("steward %v: pending = %+v, want Herrscher(drive add box --kind dropbox)", steward, pending)
+		if pending.Tool != approval.VerbTool || pending.Subject != "alpha add box --kind linked" {
+			t.Fatalf("steward %v: pending = %+v, want Herrscher(alpha add box --kind dropbox)", steward, pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
 		if call := <-done; call.err == nil {
@@ -143,7 +143,7 @@ func TestADriveAddIsPutToTheOperatorEvenForASteward(t *testing.T) {
 func TestARefusedDriveAddRunsNothing(t *testing.T) {
 	rig := newDriveAddRig(t)
 	rig.fake.Hold()
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
 	answerApproval(rig.approvals, pending.ID, approval.Deny)
 	if call := <-done; call.err == nil {
@@ -168,7 +168,7 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 		t.Fatalf("the agent's result holds the link: %q", call.out)
 	}
 	if !strings.Contains(call.out, "box") {
-		t.Fatalf("result = %q, want the connected drive named", call.out)
+		t.Fatalf("result = %q, want the connected alpha named", call.out)
 	}
 	private, withdrawn := rig.gateway.operatorPosts()
 	if len(private) != 1 || !strings.Contains(private[0], fakeSignInLink) || !strings.HasPrefix(private[0], "chat: ") {
@@ -208,7 +208,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session watch: %v", err)
 	}
-	if strings.Contains(watched, connectorstest.Link) || !strings.Contains(watched, "drive add box") {
+	if strings.Contains(watched, connectorstest.Link) || !strings.Contains(watched, "alpha add box") {
 		t.Fatalf("session watch as the session = %q, want the add announced and never the link", watched)
 	}
 	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(rig.partDir, "s1"), 0)
@@ -248,9 +248,9 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 	rig.fake.Hold()
 
-	out, err := rig.dispatch(t, "drive", "add", "box", "--kind", "linked")
+	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "linked")
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
-		t.Fatalf("drive add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
+		t.Fatalf("alpha add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
@@ -267,14 +267,14 @@ func TestATelegramOnlySessionMayAskForASignIn(t *testing.T) {
 	rig := newDriveAddRig(t)
 	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&telegram.Gateway{})}}))
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
-	if pending.Subject != "drive add box --kind linked" {
+	if pending.Subject != "alpha add box --kind linked" {
 		t.Fatalf("pending = %+v, want the sign in put to the operator", pending)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Deny)
 	if call := <-done; call.err == nil || strings.Contains(call.err.Error(), "nowhere safe") {
-		t.Fatalf("drive add = %q, %v, want the operator's refusal, not the gateway's", call.out, call.err)
+		t.Fatalf("alpha add = %q, %v, want the operator's refusal, not the gateway's", call.out, call.err)
 	}
 }
 
@@ -404,8 +404,8 @@ func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
 	held, release := rig.fake.Hold()
 	defer release()
 	ctx, hangUp := context.WithCancel(t.Context())
-	done := rig.callAsync(ctx, t, "drive", "add", "box", "--kind", "linked")
-	rig.allowOnly(t, "drive add box --kind linked")
+	done := rig.callAsync(ctx, t, "alpha", "add", "box", "--kind", "linked")
+	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the sign in")
 
 	hangUp()
@@ -423,8 +423,8 @@ func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
 func TestASignInNeverOverwritesAnInstanceKeptWhileItWaited(t *testing.T) {
 	rig := newDriveAddRig(t)
 	held, release := rig.fake.Hold()
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
-	rig.allowOnly(t, "drive add box --kind linked")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
+	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the sign in")
 	kept := filepath.Join(rig.catalog.Dir(), "box.kept")
 	if err := os.WriteFile(kept, []byte("theirs"), 0o600); err != nil {
@@ -448,18 +448,18 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 	rig := newDriveRig(t, connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	rig.fake.Put(t, "existing", "a.md", "x")
 	held, release := rig.fake.Hold()
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
-	rig.allowOnly(t, "drive add box --kind linked")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
+	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the sign in")
 
-	listed := rig.callAsync(t.Context(), t, "drive", "ls", "existing")
+	listed := rig.callAsync(t.Context(), t, "alpha", "ls", "existing")
 	select {
 	case call := <-listed:
 		if call.err != nil || !strings.Contains(call.out, "a.md") {
-			t.Fatalf("drive ls = %q, %v", call.out, call.err)
+			t.Fatalf("alpha ls = %q, %v", call.out, call.err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("drive ls waited on the sign in")
+		t.Fatal("alpha ls waited on the sign in")
 	}
 	if !rig.hub.dispatchMu.TryLock() {
 		t.Fatal("the waiting sign in holds the hub's dispatch lock")
@@ -474,12 +474,12 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 	rig := newDriveAddRig(t)
 	held, release := rig.fake.Hold()
-	first := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
-	rig.allowOnly(t, "drive add box --kind linked")
+	first := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
+	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the first sign in")
 
-	second := rig.callAsync(t.Context(), t, "drive", "add", "instance-1", "--kind", "linked")
-	rig.allowOnly(t, "drive add instance-1 --kind linked")
+	second := rig.callAsync(t.Context(), t, "alpha", "add", "instance-1", "--kind", "linked")
+	rig.allowOnly(t, "alpha add instance-1 --kind linked")
 	if call := <-second; call.err == nil || !strings.Contains(call.err.Error(), "another sign in") {
 		t.Fatalf("second sign in = %q, %v, want it refused while the first waits", call.out, call.err)
 	}
@@ -493,12 +493,12 @@ func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 	rig := newDriveAddRig(t)
 	held, release := rig.fake.Hold()
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
-	rig.allowOnly(t, "drive add box --kind linked")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
+	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the sign in")
 	ledger := newOperatorPostLedger(rig.catalog.Dir())
-	if ledger.path != filepath.Join(rig.partDir, "drives", "operator-posts.json") {
-		t.Fatalf("ledger path = %s, want the one the drives always used", ledger.path)
+	if ledger.path != filepath.Join(rig.partDir, "alphas", "operator-posts.json") {
+		t.Fatalf("ledger path = %s, want the one the alphas always used", ledger.path)
 	}
 	waitFor(t, "the link in the ledger", func() bool {
 		records, err := ledger.load()
@@ -517,10 +517,10 @@ func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 func TestASecretLookingAddParameterIsRefusedBeforeAnyQuestion(t *testing.T) {
 	rig := newDriveAddRig(t)
 	for _, argv := range [][]string{
-		{"drive", "add", "bucket", "--kind", "keyed", "--region", "eu", "--secret", "hunter2"},
-		{"drive", "add", "pd", "--kind", "typed", "--username", "alice", "--password=hunter2"},
-		{"drive", "add", "pd", "--kind", "typed", "--username", "alice", "--code", "hunter2"},
-		{"drive", "add", "box", "--kind", "linked", "--token", "hunter2"},
+		{"alpha", "add", "bucket", "--kind", "keyed", "--region", "eu", "--secret", "hunter2"},
+		{"alpha", "add", "pd", "--kind", "typed", "--username", "alice", "--password=hunter2"},
+		{"alpha", "add", "pd", "--kind", "typed", "--username", "alice", "--code", "hunter2"},
+		{"alpha", "add", "box", "--kind", "linked", "--token", "hunter2"},
 	} {
 		rig.refusedWithoutAQuestion(t, argv...)
 	}
@@ -541,16 +541,16 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 		command string
 	}{
 		{
-			argv:    []string{"drive", "add", "backups", "--kind", "keyed", "--region", "eu-west-3", "--folders", "my-bucket/herrscher"},
-			command: "herrscher drive add backups --kind keyed --folders my-bucket/herrscher --region eu-west-3",
+			argv:    []string{"alpha", "add", "backups", "--kind", "keyed", "--region", "eu-west-3", "--folders", "my-bucket/herrscher"},
+			command: "herrscher alpha add backups --kind keyed --folders my-bucket/herrscher --region eu-west-3",
 		},
 		{
-			argv:    []string{"drive", "add", "rapports", "--kind", "keyed", "--folders", "Données/Mon Drive/Rapports 2025,l'équipe $HOME", "--agents", "read"},
-			command: "herrscher drive add rapports --kind keyed --folders 'Données/Mon Drive/Rapports 2025,l'\\''équipe $HOME' --agents read",
+			argv:    []string{"alpha", "add", "rapports", "--kind", "keyed", "--folders", "Données/Mon Drive/Rapports 2025,l'équipe $HOME", "--agents", "read"},
+			command: "herrscher alpha add rapports --kind keyed --folders 'Données/Mon Drive/Rapports 2025,l'\\''équipe $HOME' --agents read",
 		},
 		{
-			argv:    []string{"drive", "add", "pd", "--kind", "typed", "--username", "alice@proton.me"},
-			command: "herrscher drive add pd --kind typed --username 'alice@proton.me'",
+			argv:    []string{"alpha", "add", "pd", "--kind", "typed", "--username", "alice@proton.me"},
+			command: "herrscher alpha add pd --kind typed --username 'alice@proton.me'",
 		},
 	}
 	for _, tc := range cases {
@@ -585,11 +585,11 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 func TestAHostileAddValueIsRefusedBeforeAnyQuestion(t *testing.T) {
 	rig := newDriveAddRig(t)
 	for _, hostile := range []string{"x`; touch PWNED; #", "x'; touch PWNED; #", `x"y`, `x\y`, "x$(id)", "x y", "x;y", "x\ny", "x\ty", "x|y", "x&y", "x>y"} {
-		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "keyed", "--region", hostile)
-		rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "typed", "--username", hostile)
+		rig.refusedWithoutAQuestion(t, "alpha", "add", "backups", "--kind", "keyed", "--region", hostile)
+		rig.refusedWithoutAQuestion(t, "alpha", "add", "pd", "--kind", "typed", "--username", hostile)
 	}
 	for _, hostile := range []string{"x`; touch PWNED; #", "x\ny", "x\ty", "x\u202ey", "x\u200by", "a/../b"} {
-		rig.refusedWithoutAQuestion(t, "drive", "add", "backups", "--kind", "keyed", "--folders", "bucket/"+hostile)
+		rig.refusedWithoutAQuestion(t, "alpha", "add", "backups", "--kind", "keyed", "--folders", "bucket/"+hostile)
 	}
 	for _, notice := range rig.events.all() {
 		if strings.Contains(notice, "PWNED") {
@@ -617,7 +617,7 @@ func TestALinkHandedAfterTheSignInEndedIsNeverPosted(t *testing.T) {
 
 func TestASessionsAddNeedsTheSettingsItsKindRequires(t *testing.T) {
 	rig := newDriveAddRig(t)
-	rig.refusedWithoutAQuestion(t, "drive", "add", "pd", "--kind", "typed")
+	rig.refusedWithoutAQuestion(t, "alpha", "add", "pd", "--kind", "typed")
 	if notices := rig.events.all(); len(notices) != 0 {
 		t.Fatalf("an add missing a required setting was announced: %q", notices)
 	}
@@ -634,7 +634,7 @@ func TestASignInIsRefusedBeforeAskingWhileTheLedgerHoldsATokenlessEntry(t *testi
 		t.Fatal(err)
 	}
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	var call driveCall
 	select {
 	case call = <-done:
@@ -670,7 +670,7 @@ func TestASignInRefusesALedgerThatBrokeAfterTheRequest(t *testing.T) {
 	rig, _ := newOAuthAddRig(t, provider)
 	ledger := newOperatorPostLedger(rig.catalog.Dir())
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	onlyPending(t, rig.approvals)
 	writeTokenlessLedger(t, ledger)
 	rig.allowOnly(t, oauthAddSubject)
@@ -698,15 +698,15 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 	rig.hub.connectors.withdrawLeft(t.Context(), func() []Deps { return nil }, func(family string) {
 		reported = append(reported, family)
 	}, nil)
-	if !slices.Equal(reported, []string{"drive"}) {
-		t.Fatalf("the startup reported %v, want the drive family once", reported)
+	if !slices.Equal(reported, []string{"alpha"}) {
+		t.Fatalf("the startup reported %v, want the alpha family once", reported)
 	}
 }
 
 func TestTheStartupNoticesReadInEnglishAndFrench(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		unreadable := renderNoticeIn(t, lang, ledgerUnreadable())
-		if !strings.Contains(unreadable, "drive") || strings.Contains(unreadable, "operator-posts") || strings.Contains(unreadable, "ledger_unreadable") {
+		if !strings.Contains(unreadable, "alpha") || strings.Contains(unreadable, "operator-posts") || strings.Contains(unreadable, "ledger_unreadable") {
 			t.Fatalf("%v ledger notice = %q, want the family and no path or key", lang, unreadable)
 		}
 		if linked := renderNoticeIn(t, lang, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded}); strings.Contains(linked, "link_unrecorded") || linked == "" {
@@ -718,7 +718,7 @@ func TestTheStartupNoticesReadInEnglishAndFrench(t *testing.T) {
 func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	verbs := rig.hub.connectors.families["drive"]
+	verbs := rig.hub.connectors.families["alpha"]
 	var failWrites atomic.Bool
 	verbs.ledger.write = func(path string, raw []byte, mode os.FileMode) error {
 		if failWrites.Load() {
@@ -728,7 +728,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 	}
 	rig.gateway.beforeSend = func() { failWrites.Store(true) }
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	waitFor(t, "the link to reach the operator", func() bool {
 		private, _ := rig.gateway.operatorPosts()
@@ -751,7 +751,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	rig.hub.connectors.families["drive"].notices.send("s1", ledgerUnreadable())
+	rig.hub.connectors.families["alpha"].notices.send("s1", ledgerUnreadable())
 	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
 		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
 	}
@@ -825,7 +825,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		watchers = append(watchers, watcher)
 		rig.sessions.register(name, startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
 	}
-	notices := rig.hub.connectors.families["drive"].notices
+	notices := rig.hub.connectors.families["alpha"].notices
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
 		notices.send(name, ledgerUnreadable())

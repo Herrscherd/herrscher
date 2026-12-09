@@ -13,6 +13,7 @@ type Record struct {
 	drafts int
 	sends  int
 	peeks  int
+	wipes  int
 }
 
 // Drafts reports how many drafts reached the plugin.
@@ -34,6 +35,13 @@ func (m *Record) Peeks() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.peeks
+}
+
+// Wipes reports how many wipes reached the plugin.
+func (m *Record) Wipes() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.wipes
 }
 
 type fakeStore struct {
@@ -69,6 +77,13 @@ func RecordConnector(record *Record) *contracts.Connector {
 				defer box.record.mu.Unlock()
 				box.record.peeks++
 				return contracts.OperationOutput{Data: "peeked"}, nil
+			}),
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.Resource("container"), Name: "wipe", Help: "fake.op.wipe", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target}},
+			func(_ context.Context, box *fakeStore, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+				box.record.mu.Lock()
+				defer box.record.mu.Unlock()
+				box.record.wipes++
+				return contracts.OperationOutput{}, nil
 			}),
 	)
 }

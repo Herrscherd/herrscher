@@ -138,8 +138,8 @@ func pageAt[T any](pages [][]T, cursor contracts.PageCursor) contracts.Page[T] {
 	return contracts.Page[T]{Items: pages[index], Next: next}
 }
 
-func prForgeOpener(client contracts.Forge) forgeOpener {
-	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) {
+func prForgeOpener(client contracts.Forge) sessionOpener {
+	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 		return client, nil
 	}
 }
@@ -186,10 +186,10 @@ func prState(t *testing.T, dir, language string) *state.State {
 	return st
 }
 
-func prRegistry(t *testing.T, st *state.State, opener forgeOpener) *cli.Registry {
+func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, opener, nil, nil, nil, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -197,7 +197,7 @@ func prRegistry(t *testing.T, st *state.State, opener forgeOpener) *cli.Registry
 
 func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, verbPR}, args...))
+	res, err := reg.Dispatch(withLocalPrincipal(t.Context()), append([]string{nsSession, verbPR}, args...))
 	if err != nil {
 		return "", err
 	}
@@ -311,7 +311,7 @@ func TestPROpenRefusesAnOriginOffGitHub(t *testing.T) {
 func TestPROpenFailsWhenNoForgePluginIsBuilt(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	missing := func(context.Context, contracts.ForgeHost) (contracts.Forge, error) {
+	missing := func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 		return nil, forgeport.ErrNoPlugin
 	}
 	reg := prRegistry(t, st, missing)

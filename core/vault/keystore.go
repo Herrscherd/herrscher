@@ -47,7 +47,11 @@ func (osKeyring) Delete(service, account string) error {
 	return keyring.Delete(service, account)
 }
 
-var osGate = &ringGate{backend: osKeyring{}, wait: keyringWait}
+var osGate = newRingGate(osKeyring{}, keyringWait)
+
+func newRingGate(backend secretRing, wait time.Duration) *ringGate {
+	return &ringGate{backend: backend, wait: wait, slot: make(chan struct{}, 1)}
+}
 
 func osRing() *ringGate {
 	return osGate
@@ -63,7 +67,11 @@ type ringGate struct {
 }
 
 func (gate *ringGate) acquire(ctx context.Context) error {
-	gate.slotOnce.Do(func() { gate.slot = make(chan struct{}, 1) })
+	gate.slotOnce.Do(func() {
+		if gate.slot == nil {
+			gate.slot = make(chan struct{}, 1)
+		}
+	})
 	select {
 	case gate.slot <- struct{}{}:
 		return nil

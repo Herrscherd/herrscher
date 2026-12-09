@@ -100,7 +100,7 @@ func replyTestState(t *testing.T) *state.State {
 func replyRegistry(t *testing.T, st *state.State, fake *fakePRForge, loop *reviewLoop) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, prForgeOpener(fake), nil, nil, loop, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), prForgeOpener(fake), nil, loop, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -660,7 +660,7 @@ func TestReplyAndObserverShareOneReviewLoop(t *testing.T) {
 	lang := fixedLanguage(i18n.English)
 	table := newSessionTable(newHostMessages(), clitext.NewMessages(), lang, st)
 	loop := table.reviewLoopFor()
-	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(&fakePRForge{}), nil, nil, table.reviewLoopFor(), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
+	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(&fakePRForge{}), nil, table.reviewLoopFor(), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
 	if watcher.reviews != loop {
 		t.Fatal("the watcher and the reply command do not share one review loop")
 	}

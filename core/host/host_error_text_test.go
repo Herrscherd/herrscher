@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
 func TestEveryHostSentinelIsInTheErrorTable(t *testing.T) {
@@ -227,5 +228,27 @@ func TestUndeclaredVerbIsWrittenInTheCommandLanguage(t *testing.T) {
 	}
 	if english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
 		t.Fatalf("english = %q, want %q", english.Error(), err.Error())
+	}
+}
+
+func TestAPrincipalWithoutASessionIsTold(t *testing.T) {
+	err := connectors.ErrUnknownPrincipal
+	if english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() || strings.Contains(english.Error(), "session") {
+		t.Fatalf("english = %q, want the principal wording without the word session", english.Error())
+	}
+	want := "votre identité n'est pas reconnue, aucune connexion de ce connecteur ne vous atteint"
+	if french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err); french.Error() != want {
+		t.Fatalf("french = %q, want %q", french.Error(), want)
+	}
+}
+
+func TestASessionWithoutAPersistedIdentityIsTold(t *testing.T) {
+	err := connectors.ErrNoIncarnation
+	if english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
+		t.Fatalf("english = %q, want %q", english.Error(), err.Error())
+	}
+	want := "votre session n'a pas d'identité enregistrée dans l'état du démon, elle n'atteint donc aucun connecteur"
+	if french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err); french.Error() != want {
+		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}
 }

@@ -23,7 +23,7 @@ const maxSessionName = 64
 var errWatchMoved = errors.New("issue watch moved by another read")
 
 // Opener returns the forge client that reads the issues of host.
-type Opener func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error)
+type Opener func(ctx context.Context, target Target) (contracts.Forge, error)
 
 // Creator opens a session from a spec, as the host does for schedules.
 type Creator interface {
@@ -58,7 +58,7 @@ func NewPoller(store Store, open Opener, creator Creator, seed func(session, tas
 
 // Poll reads every filter of target that still has session budget and opens the sessions their issues call for.
 func (p *Poller) Poll(ctx context.Context, target Target) error {
-	forgeClient, err := p.open(ctx, target.Repo.Host())
+	forgeClient, err := p.open(ctx, target)
 	if err != nil {
 		return fmt.Errorf("issue trigger %s: open forge: %w", target.Repo.String(), err)
 	}

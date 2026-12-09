@@ -52,6 +52,19 @@ func TestAnAgentWithOnlyAWriteGrantCannotSend(t *testing.T) {
 	}
 }
 
+func TestAnAgentWithTheHighestGrantIsRefusedAnAdminVerbAtDispatch(t *testing.T) {
+	rig := newRecordRig(t, connectors.AccessSend)
+
+	err := rig.refusalWithoutAQuestion(t, "record", "wipe", "mbox")
+	const want = "only the operator runs this operation, never a session, not even with the operator's approval"
+	if err == nil || err.Error() != want {
+		t.Fatalf("refusal = %v, want %q", err, want)
+	}
+	if rig.record.Wipes() != 0 {
+		t.Fatalf("wipes = %d, want the admin verb never to reach the plugin", rig.record.Wipes())
+	}
+}
+
 func TestAnAgentWithASendGrantSendsAtOnce(t *testing.T) {
 	rig := newRecordRig(t, connectors.AccessSend)
 

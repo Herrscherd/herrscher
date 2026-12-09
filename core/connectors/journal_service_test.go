@@ -288,7 +288,7 @@ func TestAFloodingTreeIsRefusedWhileOtherTreesAndTheOperatorWork(t *testing.T) {
 	if _, err := service.readText(t.Context(), Caller{Session: "victim", Incarnation: "victim", Worktree: t.TempDir()}, "a.md"); err != nil {
 		t.Fatalf("another tree was refused: %v", err)
 	}
-	if _, err := service.readText(t.Context(), Caller{}, "a.md"); err != nil {
+	if _, err := service.readText(t.Context(), Operator(), "a.md"); err != nil {
 		t.Fatalf("the operator was refused: %v", err)
 	}
 }
@@ -342,7 +342,7 @@ func TestAFullJournalOfLiveTreesRefusesSessionsAndDeletesNothing(t *testing.T) {
 	if err != nil || after.Total < before.Total {
 		t.Fatalf("usage went from %d to %d, %v: something was deleted", before.Total, after.Total, err)
 	}
-	if _, err := service.readText(t.Context(), Caller{}, "a.md"); err != nil {
+	if _, err := service.readText(t.Context(), Operator(), "a.md"); err != nil {
 		t.Fatalf("the operator was refused: %v", err)
 	}
 }

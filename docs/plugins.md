@@ -103,6 +103,9 @@ A grant is set per instance, never per folder: every folder of an instance gets
 the same level for an agent, so a folder that needs another level is another
 instance. The drive tests in `drive_access_test.go` use one instance per grant.
 
+A read-only device (a `viewer`) that holds no grant on an instance gets no read
+from it: the read is refused, as a member under no grant is refused.
+
 For a verb of a connector, `connectors.Service.Admit` checks the level the verb
 declares against the grant the agent holds on the instance: a read needs a read
 grant, a write needs a write grant, a send needs a send grant, and admin is the
@@ -189,6 +192,27 @@ which its kinds and its hooks receive. That directory also holds the family's
 catalogue, its secrets, its journal and its ledger: a connector is compiled
 into herrscher and runs with your rights, so it is trusted by construction,
 like every plugin, and nothing but its own code keeps it to its own files.
+
+A forge plugin, such as the GitHub one, may declare a connector family as well as its
+forge port: `Plugin.Connector` is set beside `Plugin.Forge`, whatever its category.
+`contracts.Default.Connectors()` lists every plugin that declares one, so the host
+finds the family of a forge the same way it finds any other connector. The family
+name is the forge kind, `github` for GitHub, and its connections are the
+instances that name the repositories a session may reach through that forge.
+`herrscher connect github` creates the connection `github` (see
+[GitHub connection](github.md)). A forge port receives its credentials for one
+call, from the connection that covers the repository of that call: no plugin
+keeps a token between calls, and no environment variable or CLI login supplies
+one.
+
+The kind that signs in interactively declares where its forge host comes from.
+`HostSetting` names the setting that holds the host of an instance, `DefaultHost`
+is the host an instance reaches when it sets none, and `Pages` holds the install
+and revoke web pages that `herrscher connect` shows as given. `ForgeHostOf`
+resolves the host: the host setting when it is set and not blank, else
+`DefaultHost`, and a kind with neither is refused with `ErrInvalidForgeHost`. A
+default host needs a host setting, and `Pages` is allowed only on an interactive
+kind, with https URLs that name a host.
 
 A connector is refused at startup, logged and left out, while the daemon
 starts without it, when its declaration fails its check (an operation named

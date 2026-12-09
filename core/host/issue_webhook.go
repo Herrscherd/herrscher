@@ -129,8 +129,8 @@ type issueIntake struct {
 	opening    webhookOpenings
 }
 
-func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger) error {
-	issues := newIssueTriggers(messages, options, targets, store, runningHub, sessions, clock)
+func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger, forges *connectorHost) error {
+	issues := newIssueTriggers(messages, options, targets, store, runningHub, sessions, clock, forges)
 	if err := releaseOrphanClaims(store, log); err != nil {
 		return err
 	}

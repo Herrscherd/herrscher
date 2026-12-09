@@ -2,23 +2,27 @@ package main
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/host"
 )
+
+type unconnectedCredentials struct{}
+
+func (unconnectedCredentials) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
+	return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+}
+
+func (unconnectedCredentials) Invalidate(context.Context, contracts.ForgeHost) {}
 
 func TestCompiledGitHubForgeOffersItsPullRequestEventFeed(t *testing.T) {
 	forgeHost, err := contracts.ParseForgeHost(forgeport.GitHubHost)
 	if err != nil {
 		t.Fatal(err)
 	}
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "forge.json"))
-	forge, err := host.GitHubOpener(creds)(context.Background(), forgeHost)
+	forge, err := forgeport.Open(context.Background(), forgeport.KindGitHub, forgeHost, unconnectedCredentials{})
 	if err != nil {
 		t.Fatalf("the GitHub forge compiled into the binary did not open: %v", err)
 	}

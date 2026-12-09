@@ -60,7 +60,7 @@ func pullRequestNumbered(t *testing.T, number int) contracts.Issue {
 
 func runIssue(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), append([]string{nsSession, verbIssue}, args...))
+	res, err := reg.Dispatch(withLocalPrincipal(t.Context()), append([]string{nsSession, verbIssue}, args...))
 	if err != nil {
 		return "", err
 	}

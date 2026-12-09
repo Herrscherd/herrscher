@@ -76,7 +76,7 @@ func (p sessionPRs) issueVerbs() []contracts.Cmd {
 			Do(p.openIssue),
 		contracts.New(nsSession, verbIssue, verbIssueComment).
 			Help(clitext.CmdHelpSessionIssueComment).
-			Access(nsSession, contracts.LevelWrite).
+			Access(nsSession, contracts.LevelSend).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
 			ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true).

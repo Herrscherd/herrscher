@@ -180,6 +180,7 @@ const (
 	ParamKey        = "Key"
 	ParamName       = "Name"
 	ParamKind       = "Kind"
+	ParamPrefix     = "Prefix"
 	ParamOffset     = "Offset"
 	ParamPath       = "Path"
 	ParamLang       = "Lang"

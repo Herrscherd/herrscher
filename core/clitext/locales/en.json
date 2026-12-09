@@ -185,6 +185,31 @@
     "other": "herrscher: could not mark the process as non-dumpable, so other processes of this user may read its environment and memory: {{.Err}} (continuing)"
   },
   {
+    "id": "cli.plugin.env_prefix_refused",
+    "description": "Startup refusal of a plugin whose declared environment prefix would clear variables it must not, with the reason sentence in Reason",
+    "other": "herrscher: plugin {{.Kind}} refused, its environment prefix {{.Prefix}} {{.Reason}}; fix its manifest"
+  },
+  {
+    "id": "cli.plugin.env_prefix.empty",
+    "description": "Reason a plugin's environment prefix is refused: the empty prefix",
+    "other": "is empty, which would clear every variable"
+  },
+  {
+    "id": "cli.plugin.env_prefix.too_short",
+    "description": "Reason a plugin's environment prefix is refused: shorter than three characters",
+    "other": "is shorter than three characters"
+  },
+  {
+    "id": "cli.plugin.env_prefix.shape",
+    "description": "Reason a plugin's environment prefix is refused: not upper case letters, digits and underscores ending with an underscore",
+    "other": "must contain only upper case letters, digits and underscores, start with a letter and end with an underscore"
+  },
+  {
+    "id": "cli.plugin.env_prefix.reserved",
+    "description": "Reason a plugin's environment prefix is refused: it reaches into a family of variables the host and the system read",
+    "other": "reaches into a family of variables that the host and the system read"
+  },
+  {
     "id": "cli.env.open_failed",
     "description": "Error when an explicitly named env file cannot be opened",
     "other": "open env file: {{.Err}}"

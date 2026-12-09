@@ -23,6 +23,11 @@ const (
 	FlagUnknown                 = "cli.flag.unknown"
 	FlagNeedsValue              = "cli.flag.needs_value"
 	FirstRunHint                = "cli.first_run.hint"
+	PluginEnvPrefixRefused      = "cli.plugin.env_prefix_refused"
+	PluginEnvPrefixEmpty        = "cli.plugin.env_prefix.empty"
+	PluginEnvPrefixTooShort     = "cli.plugin.env_prefix.too_short"
+	PluginEnvPrefixShape        = "cli.plugin.env_prefix.shape"
+	PluginEnvPrefixReserved     = "cli.plugin.env_prefix.reserved"
 )
 
 func cliKeys() map[Key][]string {
@@ -48,5 +53,10 @@ func cliKeys() map[Key][]string {
 		TerminalNotAvailable:        {ParamCommand, ParamAllowed},
 		TerminalSessionUnbound:      nil,
 		FirstRunHint:                {ParamCommand},
+		PluginEnvPrefixRefused:      {ParamKind, ParamPrefix, ParamReason},
+		PluginEnvPrefixEmpty:        nil,
+		PluginEnvPrefixTooShort:     nil,
+		PluginEnvPrefixShape:        nil,
+		PluginEnvPrefixReserved:     nil,
 	}
 }

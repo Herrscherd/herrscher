@@ -60,7 +60,7 @@ func runWith(layout host.RuntimeLayout) int {
 	if refuseBrokenCatalogs(messages, os.Stderr) {
 		return 1
 	}
-	if refuseRefusedPlugins(os.Stderr) {
+	if refuseRefusedPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
 		return 1
 	}
 
@@ -114,13 +114,38 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 	return true
 }
 
-func refuseRefusedPlugins(stderr io.Writer) bool {
-	err := contracts.Default.Refusals()
-	if err == nil {
-		return false
+func refuseRefusedPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
+	refusals := contracts.Default.Refusals()
+	for _, refusal := range refusals {
+		errwriter.New(stderr).Println(refusedPluginLine(messages, lang, refusal))
 	}
-	errwriter.New(stderr).Println(err)
-	return true
+	return len(refusals) > 0
+}
+
+func refusedPluginLine(messages *clitext.Messages, lang i18n.Language, refusal contracts.PluginRefusal) string {
+	reason := render(messages, lang, envPrefixReasonKey(refusal.Rule), nil)
+	return render(messages, lang, clitext.PluginEnvPrefixRefused, refusedPluginParams(refusal, reason))
+}
+
+func refusedPluginParams(refusal contracts.PluginRefusal, reason string) clitext.Params {
+	return clitext.Params{
+		clitext.ParamKind:   refusal.Kind,
+		clitext.ParamPrefix: refusal.Prefix,
+		clitext.ParamReason: reason,
+	}
+}
+
+func envPrefixReasonKey(rule contracts.EnvPrefixRule) clitext.Key {
+	return envPrefixReasonKeys()[rule]
+}
+
+func envPrefixReasonKeys() map[contracts.EnvPrefixRule]clitext.Key {
+	return map[contracts.EnvPrefixRule]clitext.Key{
+		contracts.EnvPrefixEmpty:    clitext.PluginEnvPrefixEmpty,
+		contracts.EnvPrefixTooShort: clitext.PluginEnvPrefixTooShort,
+		contracts.EnvPrefixShape:    clitext.PluginEnvPrefixShape,
+		contracts.EnvPrefixReserved: clitext.PluginEnvPrefixReserved,
+	}
 }
 
 func loadHostEnv(messages *clitext.Messages) error {

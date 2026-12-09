@@ -185,6 +185,31 @@
     "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
   },
   {
+    "id": "cli.plugin.env_prefix_refused",
+    "description": "Refus au démarrage d'un plugin dont le préfixe d'environnement déclaré effacerait des variables interdites, avec la raison dans Reason",
+    "other": "herrscher : le plugin {{.Kind}} est refusé, son préfixe d'environnement {{.Prefix}} {{.Reason}} ; corrigez son manifeste"
+  },
+  {
+    "id": "cli.plugin.env_prefix.empty",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : préfixe vide",
+    "other": "est vide, il effacerait toutes les variables"
+  },
+  {
+    "id": "cli.plugin.env_prefix.too_short",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : moins de trois caractères",
+    "other": "fait moins de trois caractères"
+  },
+  {
+    "id": "cli.plugin.env_prefix.shape",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : forme non conforme",
+    "other": "ne doit contenir que des lettres majuscules, des chiffres et des tirets bas, commencer par une lettre et finir par un tiret bas"
+  },
+  {
+    "id": "cli.plugin.env_prefix.reserved",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : famille de variables réservée",
+    "other": "touche à une famille de variables que l'hôte et le système lisent"
+  },
+  {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
     "other": "ouverture du fichier d'environnement : {{.Err}}"

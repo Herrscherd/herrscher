@@ -1333,6 +1333,45 @@ func TestModelErrorsRenderInFrench(t *testing.T) {
 	}
 }
 
+func TestDelegateRefusesWhenTheLeadBranchCannotBeRead(t *testing.T) {
+	cr := &fakeCreator{}
+	var seeded []string
+	c := newTestCoordinator(cr, []string{"scripter"}, true,
+		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}, &seeded)
+	fakeWTCOf(t, c.wt).branchErr = errors.New("HEAD detached")
+
+	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
+	}); err == nil {
+		t.Fatal("expected refusal when the lead branch cannot be read")
+	}
+	if cr.spec.Name != "" {
+		t.Fatalf("worker created on a guessed base: %+v", cr.spec)
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want no task delivered", seeded)
+	}
+}
+
+func TestReportRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
+	var seeded []string
+	c := newTestCoordinator(&fakeCreator{}, nil, true,
+		[]state.Session{
+			{Name: "lead", Worktree: "/wt/lead"},
+			{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
+		}, &seeded)
+	fakeWTCOf(t, c.wt).branchErr = errors.New("HEAD detached")
+
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{
+		FromSession: "worker", Summary: "module commité",
+	}); err == nil {
+		t.Fatal("expected refusal when the worker branch cannot be read")
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want no delivery to the parent", seeded)
+	}
+}
+
 func TestMergeRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)

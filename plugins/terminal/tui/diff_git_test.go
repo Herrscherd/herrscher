@@ -176,6 +176,23 @@ func TestBranchScopeShowsCommitsAheadOfBase(t *testing.T) {
 	}
 }
 
+func TestBranchScopeIgnoresAnOriginHeadNamedLikeAFlag(t *testing.T) {
+	dir := initRepo(t)
+	gitIn(t, dir, "checkout", "-q", "-b", "feature")
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+	gitIn(t, dir, "commit", "-q", "-am", "feat: change a")
+	gitIn(t, dir, "update-ref", "refs/remotes/origin/--output=x", "master")
+	gitIn(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/--output=x")
+
+	report, err := newGitRepo(dir, nil).loadDiff(t.Context(), diffScopeBranch, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Base != "master" || report.Ahead != 1 {
+		t.Fatalf("base = %q ahead = %d, want master and 1", report.Base, report.Ahead)
+	}
+}
+
 func TestCommitStagesEverythingWithTheGivenMessage(t *testing.T) {
 	dir := initRepo(t)
 	writeRepoFile(t, dir, "b.txt", "new\n")

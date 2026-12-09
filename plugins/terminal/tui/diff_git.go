@@ -286,7 +286,7 @@ func (r gitRepo) writeSnapshotTree(ctx context.Context, scratch string) (string,
 
 func (r gitRepo) baseBranch(ctx context.Context) string {
 	if out, err := r.git(ctx, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil {
-		if name := strings.TrimPrefix(strings.TrimSpace(out), "origin/"); name != "" {
+		if name := strings.TrimPrefix(strings.TrimSpace(out), "origin/"); name != "" && !strings.HasPrefix(name, "-") {
 			return name
 		}
 	}
@@ -325,7 +325,7 @@ func (r gitRepo) branchOrigin(ctx context.Context, report *diffReport) (string, 
 	if report.Base == "" {
 		return "", errNoBase
 	}
-	mergeBase, err := r.git(ctx, "merge-base", "HEAD", report.Base)
+	mergeBase, err := r.git(ctx, "merge-base", "HEAD", gitenv.EndOfOptions, report.Base)
 	if err != nil {
 		return "", err
 	}

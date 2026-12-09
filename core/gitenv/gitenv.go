@@ -237,7 +237,7 @@ func mayLazyFetch(verb string) bool {
 
 func isLocalVerb(verb string) bool {
 	switch verb {
-	case "rev-parse", "symbolic-ref", configOptionName, "for-each-ref", "show-ref", "branch", "version":
+	case "rev-parse", "symbolic-ref", configVerb, "for-each-ref", "show-ref", "branch", "version":
 		return true
 	}
 	return false
@@ -275,7 +275,7 @@ func configEnvironment(overrides []setting) []string {
 
 func runsConfiguredCommands(words []string) bool {
 	switch words[0] {
-	case "rev-parse", "symbolic-ref", configOptionName, "for-each-ref", "show-ref", "remote", lsRemoteVerb,
+	case "rev-parse", "symbolic-ref", configVerb, "for-each-ref", "show-ref", "remote", lsRemoteVerb,
 		"fetch", "push", "branch", "init", "clone", "version":
 		return false
 	case "worktree":
@@ -310,7 +310,7 @@ func listEntriesAtDepth(ctx context.Context, dir string, globals []string, depth
 }
 
 func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
-	out, err := gitSettingsOutput(ctx, dir, globals, configOptionName, "--show-scope", "-z", "--get-regexp", ".")
+	out, err := gitSettingsOutput(ctx, dir, globals, configVerb, "--show-scope", "-z", "--get-regexp", ".")
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -552,6 +552,8 @@ const recursiveName = "recursive"
 
 const configOptionName = "config"
 
+const configVerb = "config"
+
 func isRecurseSubmodulesOption(name string) bool {
 	return name != "" && (isOptionNameOf(name, recurseSubmodulesName) || isOptionNameOf(name, recursiveName))
 }
@@ -717,7 +719,7 @@ func configPair(args []string, position int) (string, int, bool) {
 		}
 		return valueAfter(args, position), 1, true
 	case strings.HasPrefix(arg, "-") && strings.ContainsRune(arg, 'c'):
-		rest := arg[strings.IndexByte(arg, 'c')+1:]
+		rest := strings.TrimPrefix(arg[strings.IndexByte(arg, 'c')+1:], "=")
 		if rest == "" {
 			return valueAfter(args, position), 1, true
 		}
@@ -879,16 +881,13 @@ func isValuelessGlobal(arg string) bool {
 	switch arg {
 	case "-p", "-P", "--paginate", "--no-pager", "--bare", "--no-replace-objects", "--literal-pathspecs",
 		"--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-lazy-fetch",
-		"--no-advice", "--version", "--help", "--exec-path", "--html-path", "--man-path", "--info-path":
+		"--no-advice", "--version", "-v", "--help", "-h", "--exec-path", "--html-path", "--man-path", "--info-path":
 		return true
 	}
 	return isAttachedGlobal(arg)
 }
 
 func isAttachedGlobal(arg string) bool {
-	if strings.HasPrefix(arg, "-c") || strings.HasPrefix(arg, "-C") {
-		return len(arg) > len("-c")
-	}
 	name, value, hasValue := strings.Cut(arg, "=")
 	name, isLong := strings.CutPrefix(name, "--")
 	return hasValue && isLong && isAttachableGlobal(name, value)
@@ -896,7 +895,7 @@ func isAttachedGlobal(arg string) bool {
 
 func isAttachableGlobal(name, value string) bool {
 	switch name {
-	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "exec-path", "html-path", "man-path", "info-path", configOptionName:
+	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "exec-path", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
 		return value != ""
 	}
 	return false

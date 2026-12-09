@@ -68,6 +68,24 @@ func TestCommandRefusesAGlobalOptionItDoesNotKnow(t *testing.T) {
 	}
 }
 
+func TestCommandRefusesAnAttachedShortConfigOption(t *testing.T) {
+	isolateGitConfig(t)
+	_, clone := originAndClone(t)
+	for _, option := range []string{"-c=remote.origin.uploadpack=x", "-cremote.origin.uploadpack=x"} {
+		var unknown gitenv.UnknownGlobalOptionError
+		err := gitenv.Command(t.Context(), "-C", clone, option, "fetch", "origin").Run()
+		if !errors.As(err, &unknown) || unknown.Option != option {
+			t.Fatalf("Run with %s = %v, want an UnknownGlobalOptionError", option, err)
+		}
+	}
+}
+
+func TestCloneRefusesAnAttachedShortConfigOptionAfterTheVerb(t *testing.T) {
+	isolateGitConfig(t)
+	origin, _ := originAndClone(t)
+	requireRefusal(t, gitenv.Command(t.Context(), "clone", "-c=core.hooksPath=/hooks", origin, filepath.Join(t.TempDir(), "dest")), "core.hooksPath")
+}
+
 func TestPushRefusesTheReceivePackKeyOnTheCommandLineOnly(t *testing.T) {
 	isolateGitConfig(t)
 	_, clone := originAndClone(t)

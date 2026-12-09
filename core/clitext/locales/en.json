@@ -3914,6 +3914,11 @@
     "other": "memory: no memory plugin registered"
   },
   {
+    "id": "cli.host.fault.no_curation_plugin",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (no curation plugin)",
+    "other": "memory curation: no plugin offers curation"
+  },
+  {
     "id": "cli.host.fault.principal_missing",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (principal missing)",
     "other": "name a principal (see `role list`)"
@@ -5203,14 +5208,9 @@
     "other": "average {{.Duration}}"
   },
   {
-    "id": "cli.compaction.jev_share",
-    "description": "Compaction report: the share of Jev compactions that succeeded (done or short)",
-    "other": "Jev succeeded {{.Percent}} ({{.Succeeded}} of {{.Count}})"
-  },
-  {
-    "id": "cli.compaction.jev_behind",
-    "description": "Compaction report: the share of sessions where the backend stage had to run after Jev",
-    "other": "backend behind Jev in {{.Percent}} of sessions ({{.Behind}} of {{.Sessions}})"
+    "id": "cli.compaction.behind",
+    "description": "Compaction report: the share of the sessions where the stage ran and the backend stage had to run after it",
+    "other": "backend ran after it in {{.Percent}} of sessions ({{.Behind}} of {{.Sessions}})"
   },
   {
     "id": "cli.compaction.money",

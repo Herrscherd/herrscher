@@ -14,87 +14,92 @@ import (
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
+const prunerStage = "prune"
+
 func stageRecord(at time.Time, vendor, session, passage, stage string, outcome contracts.CompactOutcome) Record {
 	return Record{Time: at, Session: session, Vendor: vendor, Compaction: &Compaction{Stage: stage, Passage: passage, Outcome: outcome}}
 }
 
-func TestJevUsageCountsRunsSuccessesAndSessionsBehind(t *testing.T) {
+func stageNamed(stages []StageUsage, name string) StageUsage {
+	for _, stage := range stages {
+		if stage.Stage == name {
+			return stage
+		}
+	}
+	return StageUsage{}
+}
+
+func TestStageBehindCountsSessionsWhereTheBackendRanAfterTheStage(t *testing.T) {
 	at := testNow().Add(-time.Hour)
 	records := []Record{
-		stageRecord(at, "claude", "s1", "p1", jevStage, contracts.CompactDone),
+		stageRecord(at, "claude", "s1", "p1", prunerStage, contracts.CompactDone),
 		stageRecord(at, "claude", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
-		stageRecord(at, "claude", "s2", "p2", jevStage, contracts.CompactFailed),
-		stageRecord(at, "claude", "s3", "", jevStage, contracts.CompactShort),
+		stageRecord(at, "claude", "s2", "p2", prunerStage, contracts.CompactFailed),
+		stageRecord(at, "claude", "s3", "", prunerStage, contracts.CompactShort),
 		stageRecord(at, "claude", "s3", "", contracts.CompactStageBackend, contracts.CompactDone),
 		stageRecord(at, "claude", "s4", "p4", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "codex", "s5", "p5", jevStage, contracts.CompactDone),
+		stageRecord(at, "codex", "s5", "p5", prunerStage, contracts.CompactDone),
 		stageRecord(at, "codex", "s5", "p5", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s6", "p6", jevStage, contracts.CompactSkipped),
+		stageRecord(at, "claude", "s6", "p6", prunerStage, contracts.CompactSkipped),
 		stageRecord(at, "claude", "s6", "p6", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s7", "p7", jevStage, contracts.CompactDryRun),
+		stageRecord(at, "claude", "s7", "p7", prunerStage, contracts.CompactDryRun),
 		stageRecord(at, "claude", "s7", "p7", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "claude", "s8", "p8", jevStage, contracts.CompactDone),
+		stageRecord(at, "claude", "s8", "p8", prunerStage, contracts.CompactDone),
 		stageRecord(at, "claude", "s8", "p8", contracts.CompactStageBackend, contracts.CompactSkipped),
-		stageRecord(at, "claude", "s9", "p9", jevStage, contracts.CompactFailed),
+		stageRecord(at, "claude", "s9", "p9", prunerStage, contracts.CompactFailed),
 		stageRecord(at, "claude", "s9", "p9", contracts.CompactStageBackend, contracts.CompactDryRun),
 	}
 	tests := []struct {
-		name string
-		key  AccountKey
-		want JevUsage
+		name         string
+		key          AccountKey
+		wantRuns     int
+		wantSessions int
+		wantBehind   int
 	}{
-		{
-			name: "every vendor counted when the key is zero",
-			want: JevUsage{Runs: 6, Succeeded: 4, Sessions: 6, Behind: 3},
-		},
-		{
-			name: "only the vendor of the key counted",
-			key:  AccountKey{Vendor: "claude"},
-			want: JevUsage{Runs: 5, Succeeded: 3, Sessions: 5, Behind: 2},
-		},
+		{name: "every vendor counted when the key is zero", wantRuns: 8, wantSessions: 6, wantBehind: 3},
+		{name: "only the vendor of the key counted", key: AccountKey{Vendor: "claude"}, wantRuns: 7, wantSessions: 5, wantBehind: 2},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := jevUsages(records, time.Time{}, tc.key); got != tc.want {
-				t.Fatalf("jevUsages = %+v, want %+v", got, tc.want)
+			stage := stageNamed(stageUsages(records, time.Time{}, tc.key), prunerStage)
+			if stage.Runs != tc.wantRuns || stage.Sessions != tc.wantSessions || stage.Behind != tc.wantBehind {
+				t.Fatalf("runs, sessions, behind = %d, %d, %d, want %d, %d, %d", stage.Runs, stage.Sessions, stage.Behind, tc.wantRuns, tc.wantSessions, tc.wantBehind)
 			}
 		})
 	}
 }
 
-func TestJevUsageDoesNotDependOnTheOrderOfTheRecords(t *testing.T) {
+func TestStageBehindDoesNotDependOnTheOrderOfTheRecords(t *testing.T) {
 	at := testNow().Add(-time.Hour)
 	records := []Record{
-		stageRecord(at, "claude", "s1", "p1", jevStage, contracts.CompactDone),
+		stageRecord(at, "claude", "s1", "p1", prunerStage, contracts.CompactDone),
 		stageRecord(at, "claude", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
-		stageRecord(at, "claude", "s2", "p2", jevStage, contracts.CompactFailed),
+		stageRecord(at, "claude", "s2", "p2", prunerStage, contracts.CompactFailed),
 		stageRecord(at, "claude", "s2", "p2", contracts.CompactStageBackend, contracts.CompactDone),
 	}
 	reversed := slices.Clone(records)
 	slices.Reverse(reversed)
-	want := JevUsage{Runs: 2, Succeeded: 1, Sessions: 2, Behind: 2}
-	if got := jevUsages(records, time.Time{}, AccountKey{}); got != want {
-		t.Fatalf("in order: jevUsages = %+v, want %+v", got, want)
-	}
-	if got := jevUsages(reversed, time.Time{}, AccountKey{}); got != want {
-		t.Fatalf("reversed: jevUsages = %+v, want %+v", got, want)
+	for _, order := range [][]Record{records, reversed} {
+		stage := stageNamed(stageUsages(order, time.Time{}, AccountKey{}), prunerStage)
+		if stage.Sessions != 2 || stage.Behind != 2 {
+			t.Fatalf("sessions, behind = %d, %d, want 2, 2", stage.Sessions, stage.Behind)
+		}
 	}
 }
 
-func TestJevUsageShares(t *testing.T) {
+func TestStageBehindShare(t *testing.T) {
 	tests := []struct {
-		name      string
-		usage     JevUsage
-		succeeded float64
-		behind    float64
+		name  string
+		stage StageUsage
+		want  float64
 	}{
-		{name: "nothing ran", usage: JevUsage{}, succeeded: 0, behind: 0},
-		{name: "three of four succeeded, one session of two behind", usage: JevUsage{Runs: 4, Succeeded: 3, Sessions: 2, Behind: 1}, succeeded: 75, behind: 50},
+		{name: "nothing attempted", stage: StageUsage{}, want: 0},
+		{name: "one session of two behind", stage: StageUsage{Sessions: 2, Behind: 1}, want: 50},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.usage.SucceededShare() != tc.succeeded || tc.usage.BehindShare() != tc.behind {
-				t.Fatalf("shares = %v, %v, want %v, %v", tc.usage.SucceededShare(), tc.usage.BehindShare(), tc.succeeded, tc.behind)
+			if got := tc.stage.BehindShare(); got != tc.want {
+				t.Fatalf("BehindShare() = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -102,10 +107,10 @@ func TestJevUsageShares(t *testing.T) {
 
 func TestCompactionsFollowTheAccountFilterLikeTurns(t *testing.T) {
 	at := testNow().Add(-time.Hour)
-	legacy := stageRecord(at, "", "s1", "", jevStage, contracts.CompactDone)
-	pro := stageRecord(at, "claude", "s1", "", jevStage, contracts.CompactDone)
+	legacy := stageRecord(at, "", "s1", "", prunerStage, contracts.CompactDone)
+	pro := stageRecord(at, "claude", "s1", "", prunerStage, contracts.CompactDone)
 	pro.Account = "pro"
-	perso := stageRecord(at, "claude", "s1", "", jevStage, contracts.CompactDone)
+	perso := stageRecord(at, "claude", "s1", "", prunerStage, contracts.CompactDone)
 	perso.Account = "perso"
 	records := []Record{legacy, pro, perso}
 	tests := []struct {
@@ -119,8 +124,8 @@ func TestCompactionsFollowTheAccountFilterLikeTurns(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			spend := Summarize(records, Range7d, testNow(), tc.key)
-			if got := spend.Jev.Runs; got != tc.want {
-				t.Fatalf("Jev.Runs = %d, want %d", got, tc.want)
+			if got := stageNamed(spend.Stages, prunerStage).Runs; got != tc.want {
+				t.Fatalf("runs = %d, want %d", got, tc.want)
 			}
 		})
 	}
@@ -143,18 +148,18 @@ func TestPriceCompactionsPricesTheRemovedTokensAtTheCacheReadRate(t *testing.T) 
 		{
 			name:      "a known model saves its removed tokens at the cache read rate",
 			book:      book,
-			record:    Record{Model: "claude-opus-4-1", Compaction: &Compaction{Stage: jevStage, TokensRemoved: removed}},
+			record:    Record{Model: "claude-opus-4-1", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
 			wantSaved: 0.0015,
 		},
 		{
 			name:         "an unknown model is unpriced, never zero dollars",
 			book:         book,
-			record:       Record{Model: "inconnu", Compaction: &Compaction{Stage: jevStage, TokensRemoved: removed}},
+			record:       Record{Model: "inconnu", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
 			wantUnpriced: true,
 		},
 		{
 			name:         "no price list at all leaves every compaction unpriced",
-			record:       Record{Model: "claude-opus-4-1", Compaction: &Compaction{Stage: jevStage, TokensRemoved: removed}},
+			record:       Record{Model: "claude-opus-4-1", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
 			wantUnpriced: true,
 		},
 		{
@@ -175,9 +180,9 @@ func TestPriceCompactionsPricesTheRemovedTokensAtTheCacheReadRate(t *testing.T) 
 	}
 }
 
-func assertCompactionLines(t *testing.T, stage StageUsage, jev JevUsage, lang i18n.Language, want, notWant []string) {
+func assertCompactionLines(t *testing.T, stage StageUsage, lang i18n.Language, want, notWant []string) {
 	t.Helper()
-	snapshot := Snapshot{Spend: Spend{Stages: []StageUsage{stage}, Jev: jev}}
+	snapshot := Snapshot{Spend: Spend{Stages: []StageUsage{stage}}}
 	lines, err := CompactionLines(snapshot, clitext.NewMessages(), lang, termpaint.Palette{})
 	if err != nil {
 		t.Fatalf("CompactionLines: %v", err)
@@ -195,47 +200,39 @@ func assertCompactionLines(t *testing.T, stage StageUsage, jev JevUsage, lang i1
 	}
 }
 
-func TestCompactionLinesShowsTheJevShareAndTheSaving(t *testing.T) {
-	stage := StageUsage{Stage: jevStage, Runs: 2, Outcomes: outcomeCounts(contracts.CompactDone, contracts.CompactFailed), Saved: 1.5}
-	jev := JevUsage{Runs: 4, Succeeded: 3, Sessions: 2, Behind: 1}
+func TestCompactionLinesShowsTheBehindShareAndTheSaving(t *testing.T) {
+	priced := StageUsage{Stage: prunerStage, Runs: 2, Outcomes: outcomeCounts(contracts.CompactDone, contracts.CompactFailed), Saved: 1.5, Sessions: 2, Behind: 1}
 	tests := []struct {
 		name    string
 		stage   StageUsage
-		jev     JevUsage
-		lang    i18n.Language
 		want    []string
 		notWant []string
 	}{
 		{
-			name:  "english shares and a priced saving",
-			stage: stage,
-			jev:   jev,
-			lang:  i18n.English,
-			want:  []string{"Jev succeeded 75 % (3 of 4)", "backend behind Jev in 50 % of sessions (1 of 2)", "estimated saving $1.50"},
+			name:  "english behind share and a priced saving",
+			stage: priced,
+			want:  []string{"backend ran after it in 50 % of sessions (1 of 2)", "estimated saving $1.50"},
 		},
 		{
 			name:    "unknown price says so and shows no amount",
-			stage:   StageUsage{Stage: jevStage, Runs: 2, Outcomes: outcomeCounts(contracts.CompactDone), UnpricedRuns: 2},
-			lang:    i18n.English,
+			stage:   StageUsage{Stage: prunerStage, Runs: 2, Outcomes: outcomeCounts(contracts.CompactDone), UnpricedRuns: 2},
 			want:    []string{"saving: unknown price"},
 			notWant: []string{"$"},
 		},
 		{
 			name:  "partly unknown price shows the amount and the count",
-			stage: StageUsage{Stage: jevStage, Runs: 2, Outcomes: outcomeCounts(contracts.CompactDone), Saved: 1.5, UnpricedRuns: 1},
-			lang:  i18n.English,
+			stage: StageUsage{Stage: prunerStage, Runs: 2, Outcomes: outcomeCounts(contracts.CompactDone), Saved: 1.5, UnpricedRuns: 1},
 			want:  []string{"estimated saving $1.50", "unknown price for 1 of 2"},
 		},
 		{
-			name:    "no jev run means no jev share line",
-			stage:   stage,
-			lang:    i18n.English,
-			notWant: []string{"Jev succeeded"},
+			name:    "no attempt means no behind line",
+			stage:   StageUsage{Stage: prunerStage, Runs: 1, Outcomes: outcomeCounts(contracts.CompactDryRun)},
+			notWant: []string{"backend ran after it"},
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			assertCompactionLines(t, tc.stage, tc.jev, tc.lang, tc.want, tc.notWant)
+			assertCompactionLines(t, tc.stage, i18n.English, tc.want, tc.notWant)
 		})
 	}
 }

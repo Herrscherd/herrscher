@@ -419,6 +419,7 @@ type Spec struct {
 	Help   string            `json:"help,omitempty"`
 	Params []contracts.Param `json:"params,omitempty"`
 	Tool   bool              `json:"tool,omitempty"`
+	Access *contracts.Access `json:"access,omitempty"`
 }
 
 // Specs returns every registered command's shape, sorted by path, with its help texts rendered in lang.
@@ -438,10 +439,26 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)]})
+		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access)})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)
+}
+
+func accessPointer(access contracts.Access) *contracts.Access {
+	if !access.Valid() {
+		return nil
+	}
+	return &access
+}
+
+func (r *Registry) AccessOf(path []string) *contracts.Access {
+	for index := range r.cmds {
+		if key(r.cmds[index].Path) == key(path) {
+			return accessPointer(r.cmds[index].Access)
+		}
+	}
+	return nil
 }
 
 func (r *Registry) helpText(translator *clitext.Translator, helpKey string) (string, error) {

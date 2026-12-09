@@ -23,7 +23,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	telegram "github.com/Herrscherd/herrscher-telegram-gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -266,9 +265,9 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	}
 }
 
-func TestATelegramOnlySessionMayAskForASignIn(t *testing.T) {
+func TestAnOperatorChannelSessionMayAskForASignIn(t *testing.T) {
 	rig := newDriveAddRig(t)
-	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&telegram.Gateway{})}}, nil, nil, io.Discard))
+	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&operatorGateway{})}}, nil, nil, io.Discard))
 
 	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)

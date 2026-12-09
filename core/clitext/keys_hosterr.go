@@ -82,6 +82,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.host_name_missing":             nil,
 		"cli.host.fault.local_host_reserved":           nil,
 		"cli.host.fault.no_memory_plugin":              nil,
+		"cli.host.fault.no_curation_plugin":            nil,
 		"cli.host.fault.principal_missing":             nil,
 		"cli.host.fault.principal_example":             nil,
 		"cli.host.fault.local_principal_role":          nil,

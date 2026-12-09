@@ -61,6 +61,7 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 				Calls:    6, Kept: 3, Truncated: 2, Pruned: 1,
 				CharsBefore: 1500, CharsAfter: 750,
 				TokensRemoved: 300, Requests: 3, RequestTokens: 1000, Duration: 3 * time.Second,
+				Sessions: 1,
 			}},
 		},
 		{
@@ -71,7 +72,7 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 				compactRecord(at, "claude", "", Compaction{Stage: "jev", Outcome: contracts.CompactSkipped}),
 			},
 			want: []StageUsage{
-				{Stage: "jev", Runs: 2, Outcomes: outcomeCounts(contracts.CompactShort, contracts.CompactSkipped)},
+				{Stage: "jev", Runs: 2, Outcomes: outcomeCounts(contracts.CompactShort, contracts.CompactSkipped), Sessions: 1},
 				{Stage: "backend", Runs: 1, Outcomes: outcomeCounts(contracts.CompactDone)},
 			},
 		},

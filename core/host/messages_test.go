@@ -494,19 +494,24 @@ func TestApprovalFailureKeepsAnExistingNotice(t *testing.T) {
 	}
 }
 
-type recallFailingMemory struct {
-	contracts.Memory
-
+type approvalRefusingCuration struct {
 	err error
 }
 
-func (m recallFailingMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{}, m.err
+func (c approvalRefusingCuration) Restore(context.Context, contracts.Memory, string, bool) (string, error) {
+	return "", nil
 }
 
+func (c approvalRefusingCuration) ApproveSkill(context.Context, contracts.Memory, string, bool) error {
+	return c.err
+}
+
+func (c approvalRefusingCuration) Approved(contracts.Node) bool { return false }
+
 func TestSkillApprovalFailureTravelsAsAnUnexpectedNotice(t *testing.T) {
+	useCuration(t, approvalRefusingCuration{err: errors.New("store locked")})
 	input := contracts.Input{Args: map[string]string{"key": "skill/x"}}
-	_, err := setSkillApproval(context.Background(), clitext.NewMessages(), i18n.English, recallFailingMemory{err: errors.New("store locked")}, input)
+	_, err := setSkillApproval(context.Background(), clitext.NewMessages(), i18n.English, nil, input)
 	noticed, ok := errors.AsType[contracts.NoticeError](err)
 	if !ok {
 		t.Fatal("skill approval failure must be a NoticeError")
@@ -517,8 +522,9 @@ func TestSkillApprovalFailureTravelsAsAnUnexpectedNotice(t *testing.T) {
 }
 
 func TestSkillApprovalFailureRendersInFrenchThroughTheCLI(t *testing.T) {
+	useCuration(t, approvalRefusingCuration{err: errors.New("store locked")})
 	input := contracts.Input{Args: map[string]string{"key": "skill/x"}}
-	_, err := setSkillApproval(context.Background(), clitext.NewMessages(), i18n.English, recallFailingMemory{err: errors.New("store locked")}, input)
+	_, err := setSkillApproval(context.Background(), clitext.NewMessages(), i18n.English, nil, input)
 	got := cli.Localize(clitext.NewMessages(), err, i18n.French).Error()
 	if !strings.HasPrefix(got, "erreur inattendue : ") || !strings.Contains(got, "store locked") {
 		t.Fatalf("cli.Localize(%v, French) = %q, want the French unexpected notice carrying the cause", err, got)

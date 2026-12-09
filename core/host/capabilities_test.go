@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -64,10 +65,10 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 		{Path: []string{"approve", "ask"}},
 		{Path: []string{"approve", "rule"}},
 		{Path: []string{"role", "grant"}},
-		{Path: []string{"chat", "channel", "read"}},
-		{Path: []string{"drive", "read"}},
-		{Path: []string{"drive", "write"}},
-		{Path: []string{"drive", "grant"}},
+		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
+		{Path: []string{"drive", "read"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelRead)},
+		{Path: []string{"drive", "write"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelWrite)},
+		{Path: []string{"drive", "grant"}, Access: testAccess(contracts.ResourceFolder, contracts.LevelAdmin)},
 	}, func(family string) bool { return family == "chat" }, func(path []string) authz.ConnectorClass {
 		switch strings.Join(path, " ") {
 		case "drive read":
@@ -93,8 +94,8 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 
 func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 	specs := []cli.Spec{
-		{Path: []string{"chat", "channel", "read"}},
-		{Path: []string{"chat", "channel", "post"}},
+		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
+		{Path: []string{"chat", "channel", "post"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelSend)},
 	}
 	contributed := func(family string) bool { return family == "chat" }
 	readOnly := func(path []string) bool { return strings.Join(path, " ") == "chat channel read" }
@@ -110,7 +111,7 @@ func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 
 func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
 	specs := []cli.Spec{
-		{Path: []string{"chat", "channel", "read"}},
+		{Path: []string{"chat", "channel", "read"}, Access: testAccess(contracts.ResourceConnection, contracts.LevelRead)},
 		{Path: []string{"chat", "channel", "pin"}},
 	}
 	contributed := func(family string) bool { return family == "chat" }
@@ -118,4 +119,8 @@ func TestTheCapabilityBlockLeavesOutAPluginVerbWithNoDeclaration(t *testing.T) {
 	if !strings.Contains(pair, "chat: channel read") || strings.Contains(pair, "pin") {
 		t.Fatalf("block = %q, want the declared read promised and the undeclared pin left out", pair)
 	}
+}
+
+func testAccess(resource contracts.Resource, level contracts.Level) *contracts.Access {
+	return &contracts.Access{Resource: resource, Level: level}
 }

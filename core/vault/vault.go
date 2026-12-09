@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
@@ -569,7 +570,7 @@ func plainEnvSuffixes() []string {
 }
 
 func clearEnvPrefixes() []string {
-	return []string{"HERRSCHER_", "MEMORY_", "AGENT_", "JEV_", "OBSIDIAN_", "OTEL_"}
+	return append([]string{"HERRSCHER_", "MEMORY_", "AGENT_", "OTEL_"}, contracts.Default.EnvPrefixes()...)
 }
 
 func clearEnvSuffixes() []string {

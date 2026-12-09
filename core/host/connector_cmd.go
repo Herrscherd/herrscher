@@ -198,6 +198,8 @@ func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contract
 	if spec.Effect == contracts.EffectRead {
 		builder = builder.Reads()
 	}
+	access := spec.Access()
+	builder = builder.Access(access.Resource, access.Level)
 	return builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.runOperation(ctx, spec, input)
 	})

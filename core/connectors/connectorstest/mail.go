@@ -49,21 +49,21 @@ func MailConnector(mail *Mail) *contracts.Connector {
 	}
 	kinds := []contracts.ConnectorKind{{Name: KindPlain, Help: "fake.kind.plain"}}
 	return contracts.NewConnector("mail", kinds, build,
-		contracts.NewOperation(contracts.OperationSpec{Name: "draft", Help: "fake.op.draft", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, folder}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.Resource("boîte"), Name: "draft", Help: "fake.op.draft", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, folder}},
 			func(_ context.Context, box *mailbox, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				box.mail.mu.Lock()
 				defer box.mail.mu.Unlock()
 				box.mail.drafts++
 				return contracts.OperationOutput{}, nil
 			}),
-		contracts.NewOperation(contracts.OperationSpec{Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend, Params: []contracts.OperationParam{target}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.Resource("boîte"), Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend, Params: []contracts.OperationParam{target}},
 			func(_ context.Context, box *mailbox, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				box.mail.mu.Lock()
 				defer box.mail.mu.Unlock()
 				box.mail.sends++
 				return contracts.OperationOutput{}, nil
 			}),
-		contracts.NewOperation(contracts.OperationSpec{Name: "peek", Help: "fake.op.peek", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.Resource("boîte"), Name: "peek", Help: "fake.op.peek", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target}},
 			func(_ context.Context, box *mailbox, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				box.mail.mu.Lock()
 				defer box.mail.mu.Unlock()

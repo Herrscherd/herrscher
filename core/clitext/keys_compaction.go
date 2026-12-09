@@ -40,8 +40,7 @@ const (
 	HealthNoteTooManyEdits = "cli.health.facts.compact_note.too_many_edits"
 	HealthNoteUnknown      = "cli.health.facts.compact_note.unknown_failure"
 	HealthNoteFellBack     = "cli.health.facts.compact_note.fell_back"
-	CompactionJevShare     = "cli.compaction.jev_share"
-	CompactionJevBehind    = "cli.compaction.jev_behind"
+	CompactionBehind       = "cli.compaction.behind"
 	CompactionMoney        = "cli.compaction.money"
 	CompactionMoneyUnknown = "cli.compaction.money_unknown"
 	CompactionMoneyPartial = "cli.compaction.money_partial"
@@ -57,7 +56,6 @@ const (
 	ParamPruned    = "Pruned"
 	ParamPercent   = "Percent"
 	ParamTokens    = "Tokens"
-	ParamSucceeded = "Succeeded"
 	ParamBehind    = "Behind"
 	ParamMoney     = "Money"
 	ParamRuns      = "Runs"
@@ -113,8 +111,7 @@ func compactionKeys() map[Key][]string {
 		HealthNoteTooManyEdits: nil,
 		HealthNoteUnknown:      nil,
 		HealthNoteFellBack:     nil,
-		CompactionJevShare:     {ParamSucceeded, ParamCount, ParamPercent},
-		CompactionJevBehind:    {ParamBehind, ParamSessions, ParamPercent},
+		CompactionBehind:       {ParamBehind, ParamSessions, ParamPercent},
 		CompactionMoney:        {ParamMoney},
 		CompactionMoneyUnknown: nil,
 		CompactionMoneyPartial: {ParamCount, ParamRuns},

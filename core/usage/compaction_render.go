@@ -10,10 +10,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
-// CompactionLines writes the compactions of the snapshot: how often Jev succeeded and how
-// often the backend had to run behind it, then one block per stage with its runs and
-// their outcomes, the calls it examined and removed, what its model requests cost, and
-// the dollars its removed tokens saved.
+// CompactionLines writes the compactions of the snapshot: one block per stage with its runs
+// and their outcomes, how often the backend ran behind it, the calls it examined and
+// removed, what its model requests cost, and the dollars its removed tokens saved.
 func CompactionLines(snapshot Snapshot, messages *clitext.Messages, lang i18n.Language, pal termpaint.Palette) ([]string, error) {
 	text := &renderer{messages: messages, lang: lang, pal: pal}
 	lines := append(truncatedNotice(snapshot, text), compactionBody(snapshot, text)...)
@@ -26,10 +25,6 @@ func compactionBody(snapshot Snapshot, text *renderer) []string {
 		return []string{emptyLine(snapshot, clitext.CompactionEmpty, text)}
 	}
 	var lines []string
-	if summary := jevLines(snapshot.Spend.Jev, text); len(summary) > 0 {
-		lines = append(lines, summary...)
-		lines = append(lines, "")
-	}
 	for index := range stages {
 		if index > 0 {
 			lines = append(lines, "")
@@ -39,28 +34,9 @@ func compactionBody(snapshot Snapshot, text *renderer) []string {
 	return lines
 }
 
-func jevLines(jev JevUsage, text *renderer) []string {
-	var lines []string
-	if jev.Runs > 0 {
-		lines = append(lines, "  "+text.text(clitext.CompactionJevShare, clitext.Params{
-			clitext.ParamSucceeded: jev.Succeeded,
-			clitext.ParamCount:     jev.Runs,
-			clitext.ParamPercent:   formatPercent(text.lang, jev.SucceededShare()),
-		}))
-	}
-	if jev.Sessions > 0 {
-		lines = append(lines, "  "+text.text(clitext.CompactionJevBehind, clitext.Params{
-			clitext.ParamBehind:   jev.Behind,
-			clitext.ParamSessions: jev.Sessions,
-			clitext.ParamPercent:  formatPercent(text.lang, jev.BehindShare()),
-		}))
-	}
-	return lines
-}
-
 func compactionBlock(stage StageUsage, text *renderer) []string {
 	lang := text.lang
-	return []string{
+	lines := []string{
 		termpaint.Paint(text.pal.Accent, stage.Stage),
 		"  " + text.text(clitext.CompactionRuns, clitext.Params{clitext.ParamCount: stage.Runs}) + summarySep + outcomeLine(stage, text),
 		"  " + text.text(clitext.CompactionCalls, clitext.Params{
@@ -77,6 +53,14 @@ func compactionBlock(stage StageUsage, text *renderer) []string {
 		}) + summarySep + text.text(clitext.CompactionAverage, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, stage.AverageDuration())}),
 		"  " + savingLine(stage, text),
 	}
+	if stage.Sessions > 0 {
+		lines = append(lines, "  "+text.text(clitext.CompactionBehind, clitext.Params{
+			clitext.ParamBehind:   stage.Behind,
+			clitext.ParamSessions: stage.Sessions,
+			clitext.ParamPercent:  formatPercent(lang, stage.BehindShare()),
+		}))
+	}
+	return lines
 }
 
 func savingLine(stage StageUsage, text *renderer) string {

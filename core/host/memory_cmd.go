@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	orchestrator "github.com/Herrscherd/herrscher-orchestrator"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -65,8 +64,8 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 		b, err := json.Marshal(line)
 		return string(b), err
 	}
-	if line.Obsidian != "" {
-		return line.Obsidian, nil
+	if line.Link != "" {
+		return line.Link, nil
 	}
 	return line.File, nil
 }
@@ -131,7 +130,11 @@ func memoryRestoreVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		Param("force", clitext.CmdParamMemoryRestoreForce, false).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-				if _, err := orchestrator.Restore(cmdCtx, mem, input.Get("key"), orchestrator.Force(input.Bool("force"))); err != nil {
+				curation, err := curationOrFail()
+				if err != nil {
+					return contracts.Result{}, err
+				}
+				if _, err := curation.Restore(cmdCtx, mem, input.Get("key"), input.Bool("force")); err != nil {
 					return contracts.Result{}, err
 				}
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostMemoryRestored, clitext.Params{clitext.ParamKey: input.Get("key")})), nil
@@ -171,6 +174,7 @@ const (
 )
 
 func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
+	curation, _ := contracts.Default.CurationOf()
 	hits, err := mem.Search(ctx, contracts.Query{
 		Kinds:           []contracts.NodeKind{contracts.KindSkill},
 		IncludeArchived: true,
@@ -184,7 +188,7 @@ func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 	}
 	var body strings.Builder
 	for _, n := range hits {
-		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(n), replyText(cliMessages, lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
+		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(approvedBy(curation, n)), replyText(cliMessages, lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
@@ -196,11 +200,23 @@ func skillStateOf(n contracts.Node) string {
 	return contracts.StateActive
 }
 
-func skillSharingOf(n contracts.Node) string {
-	if n.Meta[orchestrator.MetaApproved] != "" {
+func approvedBy(curation contracts.Curation, n contracts.Node) bool {
+	return curation != nil && curation.Approved(n)
+}
+
+func skillSharingOf(approved bool) string {
+	if approved {
 		return "approved"
 	}
 	return "private"
+}
+
+func curationOrFail() (contracts.Curation, error) {
+	curation, ok := contracts.Default.CurationOf()
+	if !ok {
+		return nil, errNoCurationPlugin
+	}
+	return curation, nil
 }
 
 func lastSeenOf(n contracts.Node) string {
@@ -223,9 +239,13 @@ func skillApproveVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 }
 
 func setSkillApproval(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
+	curation, err := curationOrFail()
+	if err != nil {
+		return "", err
+	}
 	key := input.Get("key")
 	approve := !input.Bool("revoke")
-	if err := orchestrator.ApproveSkill(ctx, mem, key, approve); err != nil {
+	if err := curation.ApproveSkill(ctx, mem, key, approve); err != nil {
 		return "", approvalFailure(err)
 	}
 	if !approve {

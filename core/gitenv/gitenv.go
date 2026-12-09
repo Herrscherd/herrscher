@@ -58,6 +58,7 @@ func commandVariables() []string {
 	return []string{
 		"program", "command", "cmd", "driver", "clean", "smudge", "process",
 		"external", "editor", "pager", "fsmonitor", "askpass", "gitproxy", "helper", "vcs",
+		"packobjectshook", "hookspath",
 	}
 }
 
@@ -146,6 +147,9 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := refuseCommandLineConfig(commandNameAt(args, verb), commandLineScope(args, verb)); err != nil {
+		return nil, nil, err
+	}
 	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
 	if verb < len(args) {
 		if err := state.apply(ctx, dir, args, verb); err != nil {
@@ -205,9 +209,6 @@ func (state *hardening) transport(ctx context.Context, dir string, args []string
 	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
-	if err := refuseTransportConfig(args[verb], args[:verb]); err != nil {
-		return err
-	}
 	entries, err := list(ctx, dir, args[:verb])
 	if err != nil {
 		return err
@@ -225,10 +226,21 @@ func (state *hardening) clone(args []string, verb int) error {
 	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
-	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
-		return err
+	return refuseProgramOptions(args[verb], args[verb+1:])
+}
+
+func commandNameAt(args []string, verb int) string {
+	if verb < len(args) {
+		return args[verb]
 	}
-	return refuseTransportConfig(args[verb], args)
+	return ""
+}
+
+func commandLineScope(args []string, verb int) []string {
+	if verb < len(args) && args[verb] == cloneVerb {
+		return args
+	}
+	return args[:verb]
 }
 
 func isTransportVerb(verb string) bool {
@@ -456,7 +468,7 @@ func neutralise(settings []setting, entries []entry, current entry, replaced map
 	if isSubmoduleUpdate(lower) {
 		return submoduleUpdateSettings(settings, entries, current, replaced)
 	}
-	if !endsWithCommandVariable(lastSegment(lower)) || replaced[current.key] {
+	if !designatesProgram(current.key, current.value) || replaced[current.key] {
 		return settings
 	}
 	return commandSettings(settings, entries, current.key, replaced)
@@ -563,7 +575,10 @@ const recurseSubmodulesName = "recurse-submodules"
 
 const recursiveName = "recursive"
 
-const configOptionName = "config"
+const (
+	configOptionName    = "config"
+	configEnvOptionName = "config-env"
+)
 
 const configVerb = "config"
 
@@ -584,14 +599,14 @@ func (refusal ConfigRefusalError) Error() string {
 	return fmt.Sprintf("refused: clone would set %s, which would run a program or a hook", refusal.Key)
 }
 
-// TransportConfigRefusalError refuses a command-line -c option that would set a key running a program during transport.
-type TransportConfigRefusalError struct {
+// CommandConfigRefusalError refuses a command-line -c option that would set a key running a program or a hook.
+type CommandConfigRefusalError struct {
 	Verb string
 	Key  string
 }
 
-func (refusal TransportConfigRefusalError) Error() string {
-	return fmt.Sprintf("refused: the %s command would set %s on its command line, which would run a program during transport", refusal.Verb, refusal.Key)
+func (refusal CommandConfigRefusalError) Error() string {
+	return fmt.Sprintf("refused: the %s command would set %s on its command line, which would run a program or a hook", refusal.Verb, refusal.Key)
 }
 
 // ProgramOptionRefusalError refuses an option that would name a program or a template run by the command.
@@ -629,14 +644,15 @@ func RefuseCloneOrigin(origin string) error {
 	return nil
 }
 
-func refuseTransportConfig(verb string, args []string) error {
+func refuseCommandLineConfig(verb string, args []string) error {
 	for position := 0; position < len(args); position++ {
 		pair, skip, isConfig := configPair(args, position)
 		if !isConfig {
 			continue
 		}
 		position += skip
-		if key, _, _ := strings.Cut(pair, "="); steersVerb(verb, key) {
+		key, value, _ := strings.Cut(pair, "=")
+		if designatesProgram(key, value) || steersVerb(verb, key) {
 			return configRefusal(verb, key)
 		}
 	}
@@ -647,7 +663,19 @@ func configRefusal(verb, key string) error {
 	if verb == cloneVerb {
 		return ConfigRefusalError{Key: key}
 	}
-	return TransportConfigRefusalError{Verb: verb, Key: key}
+	return CommandConfigRefusalError{Verb: verb, Key: key}
+}
+
+func designatesProgram(key, value string) bool {
+	lower := strings.ToLower(key)
+	last := lastSegment(lower)
+	switch {
+	case endsWithCommandVariable(last), last == "textconv", strings.HasPrefix(lower, "pager."):
+		return true
+	case strings.HasPrefix(lower, "alias."):
+		return strings.HasPrefix(value, "!")
+	}
+	return false
 }
 
 func steersVerb(verb, key string) bool {
@@ -729,14 +757,7 @@ func configPair(args []string, position int) (string, int, bool) {
 	case arg == "-c":
 		return valueAfter(args, position), 1, true
 	case strings.HasPrefix(arg, "--"):
-		name, value, hasValue := strings.Cut(arg[len("--"):], "=")
-		if !isOptionNameOf(name, configOptionName) || name == "" {
-			return "", 0, false
-		}
-		if hasValue {
-			return value, 0, true
-		}
-		return valueAfter(args, position), 1, true
+		return longConfigPair(args, position)
 	case strings.HasPrefix(arg, "-") && strings.ContainsRune(arg, 'c'):
 		rest := strings.TrimPrefix(arg[strings.IndexByte(arg, 'c')+1:], "=")
 		if rest == "" {
@@ -745,6 +766,29 @@ func configPair(args []string, position int) (string, int, bool) {
 		return rest, 0, true
 	}
 	return "", 0, false
+}
+
+func longConfigPair(args []string, position int) (string, int, bool) {
+	name, value, hasValue := strings.Cut(args[position][len("--"):], "=")
+	skip := 0
+	if !hasValue {
+		value = valueAfter(args, position)
+		skip = 1
+	}
+	switch {
+	case name == "":
+		return "", 0, false
+	case name == configEnvOptionName:
+		return environmentPair(value), skip, true
+	case isOptionNameOf(name, configOptionName):
+		return value, skip, true
+	}
+	return "", 0, false
+}
+
+func environmentPair(spec string) string {
+	key, variable, _ := strings.Cut(spec, "=")
+	return key + "=" + os.Getenv(variable)
 }
 
 func valueAfter(args []string, position int) string {

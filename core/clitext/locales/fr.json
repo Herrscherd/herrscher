@@ -4239,9 +4239,9 @@
     "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"
   },
   {
-    "id": "cli.worktree.git_transport_config_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_transport_config_refused)",
-    "other": "refusé : la commande {{.Verb}} définirait {{.Key}} sur sa ligne de commande, ce qui lancerait un programme pendant le transport"
+    "id": "cli.worktree.git_command_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_command_config_refused)",
+    "other": "refusé : la commande {{.Verb}} définirait {{.Key}} sur sa ligne de commande, ce qui lancerait un programme ou un hook"
   },
   {
     "id": "cli.worktree.git_program_option_refused",

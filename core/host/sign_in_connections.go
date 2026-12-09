@@ -12,10 +12,12 @@ import (
 )
 
 var (
+	// ErrSignInConnectorMissing is returned when no connector of this build declares an interactive sign in with a host setting.
 	ErrSignInConnectorMissing = errors.New("no connector of this build declares an interactive sign in with a host setting")
 	errSignInKindMissing      = errors.New("the connector declares no interactive sign in with a host setting")
 )
 
+// SignInConnections is the interactive sign in of one connector family, as run from a terminal.
 type SignInConnections struct {
 	messages  *Messages
 	statePath string
@@ -23,6 +25,7 @@ type SignInConnections struct {
 	kind      contracts.ConnectorKind
 }
 
+// TerminalSignIns lists the interactive sign ins of every connector this terminal can run.
 func TerminalSignIns() []SignInConnections {
 	var signIns []SignInConnections
 	for _, connector := range TerminalConnectors() {
@@ -33,6 +36,7 @@ func TerminalSignIns() []SignInConnections {
 	return signIns
 }
 
+// TerminalSignIn returns the interactive sign in of the connector family, or ErrSignInConnectorMissing.
 func TerminalSignIn(family string) (SignInConnections, error) {
 	for _, sign := range TerminalSignIns() {
 		if sign.Family() == family {
@@ -42,6 +46,7 @@ func TerminalSignIn(family string) (SignInConnections, error) {
 	return SignInConnections{}, ErrSignInConnectorMissing
 }
 
+// NewSignInConnections binds the interactive sign in of a connector to the state file at statePath.
 func NewSignInConnections(statePath string, connector *contracts.Connector) (SignInConnections, error) {
 	kinds := connector.Kinds()
 	index := slices.IndexFunc(kinds, func(kind contracts.ConnectorKind) bool {
@@ -53,22 +58,27 @@ func NewSignInConnections(statePath string, connector *contracts.Connector) (Sig
 	return SignInConnections{messages: NewMessages(), statePath: statePath, connector: connector, kind: kinds[index]}, nil
 }
 
+// Family returns the connector family of the sign in.
 func (s SignInConnections) Family() string {
 	return s.connector.Family()
 }
 
+// DefaultHost returns the host the sign in uses when none is given.
 func (s SignInConnections) DefaultHost() (contracts.ForgeHost, error) {
 	return s.kind.ForgeHostOf(nil)
 }
 
+// Pages returns the install and revoke pages the sign in declares.
 func (s SignInConnections) Pages() contracts.ConnectorPages {
 	return s.kind.Pages
 }
 
+// Connections lists the forge connections of the connector family.
 func (s SignInConnections) Connections(ctx context.Context) ([]connectors.ForgeConnection, error) {
 	return s.service().ForgeConnections(ctx)
 }
 
+// Connect signs the connector family in to forgeHost, for the folders it covers.
 func (s SignInConnections) Connect(ctx context.Context, forgeHost contracts.ForgeHost, folders []string, run contracts.SignInRun) error {
 	name, err := contracts.ParseConnectorName(s.instanceName(forgeHost))
 	if err != nil {
@@ -85,6 +95,7 @@ func (s SignInConnections) Connect(ctx context.Context, forgeHost contracts.Forg
 	})
 }
 
+// Disconnect removes the connection bound to forgeHost and reports whether one was found.
 func (s SignInConnections) Disconnect(ctx context.Context, forgeHost contracts.ForgeHost) (bool, connectors.RevocationOutcome, error) {
 	connections, err := s.Connections(ctx)
 	if err != nil {
@@ -104,12 +115,10 @@ func (s SignInConnections) service() connectors.Service {
 }
 
 func (s SignInConnections) instanceName(forgeHost contracts.ForgeHost) string {
-	text := strings.ToLower(forgeHost.String())
+	text := forgeHost.String()
 	family := s.connector.Family()
-	if text == strings.ToLower(s.kind.DefaultHost) {
+	if strings.EqualFold(text, s.kind.DefaultHost) {
 		return family
 	}
-	return family + "-" + signInHostCodes.Replace(text)
+	return family + "-" + strings.NewReplacer("-", "-h", ".", "-d", ":", "-c").Replace(strings.ToLower(text))
 }
-
-var signInHostCodes = strings.NewReplacer("-", "-h", ".", "-d", ":", "-c")

@@ -50,9 +50,9 @@ func dispatchConnect(ctx context.Context, messages *clitext.Messages, lang i18n.
 		return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: args[0], clitext.ParamErr: termpaint.Escape(err.Error()).String()})
 	}
 	if len(args) > 1 && args[1] == connectSubLogout {
-		opts, err := parseConnectArgs(messages, lang, sign, args[2:])
-		if err != nil {
-			return err
+		opts, parseErr := parseConnectArgs(messages, lang, sign, args[2:])
+		if parseErr != nil {
+			return parseErr
 		}
 		if len(opts.folders) > 0 {
 			return connectUsage(messages, lang)
@@ -67,9 +67,9 @@ func dispatchConnect(ctx context.Context, messages *clitext.Messages, lang i18n.
 }
 
 func pickSignIn(signIns []host.SignInConnections, family string) (host.SignInConnections, error) {
-	for _, sign := range signIns {
-		if sign.Family() == family {
-			return sign, nil
+	for index := range signIns {
+		if signIns[index].Family() == family {
+			return signIns[index], nil
 		}
 	}
 	return host.SignInConnections{}, host.ErrSignInConnectorMissing
@@ -161,16 +161,16 @@ func connectFailure(messages *clitext.Messages, lang i18n.Language, forgeHost co
 func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, output io.Writer) error {
 	translator := messages.For(lang)
 	var connections []connectors.ForgeConnection
-	for _, sign := range signIns {
-		found, err := sign.Connections(ctx)
+	for index := range signIns {
+		found, err := signIns[index].Connections(ctx)
 		if err != nil {
-			return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: defaultHostText(sign), clitext.ParamErr: termpaint.Escape(err.Error()).String()})
+			return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: defaultHostText(signIns[index]), clitext.ParamErr: termpaint.Escape(err.Error()).String()})
 		}
 		connections = append(connections, found...)
 	}
 	if len(connections) == 0 {
-		for _, sign := range signIns {
-			if err := writeText(output, translator, clitext.ConnectNone, clitext.Params{clitext.ParamName: sign.Family()}); err != nil {
+		for index := range signIns {
+			if err := writeText(output, translator, clitext.ConnectNone, clitext.Params{clitext.ParamName: signIns[index].Family()}); err != nil {
 				return err
 			}
 		}
@@ -202,7 +202,10 @@ func writeSignInPages(translator *clitext.Translator, sign host.SignInConnection
 }
 
 func defaultHostText(sign host.SignInConnections) string {
-	forgeHost, _ := sign.DefaultHost()
+	forgeHost, err := sign.DefaultHost()
+	if err != nil {
+		return ""
+	}
 	return forgeHost.String()
 }
 

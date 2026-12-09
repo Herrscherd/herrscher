@@ -16,6 +16,7 @@ type ForgeConnection struct {
 	Credentials contracts.ForgeCredentials
 }
 
+// ErrNoDefaultHost is returned when no kind of the connector names a default host.
 var ErrNoDefaultHost = errors.New("no interactive sign in of this connector names a default host")
 
 type boundForgeCredentials struct {
@@ -86,10 +87,12 @@ func (s Service) connectionHost(instance Instance) (contracts.ForgeHost, error) 
 	return kind.ForgeHostOf(instance.Settings)
 }
 
+// DefaultHost returns the default host of the first kind of the connector that declares a host setting.
 func (s Service) DefaultHost() (contracts.ForgeHost, error) {
-	for _, kind := range s.connector.Kinds() {
-		if kind.HostSetting != "" {
-			return kind.ForgeHostOf(nil)
+	kinds := s.connector.Kinds()
+	for index := range kinds {
+		if kinds[index].HostSetting != "" {
+			return kinds[index].ForgeHostOf(nil)
 		}
 	}
 	return contracts.ForgeHost{}, ErrNoDefaultHost

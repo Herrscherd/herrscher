@@ -13,6 +13,7 @@ import (
 
 type listingForge struct {
 	contracts.Forge
+
 	repos []contracts.ForgeRepo
 }
 
@@ -41,7 +42,10 @@ func connectedHubWithForge(t *testing.T, listed []contracts.ForgeRepo, folders .
 	if err := h.st.SetWorkspace(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	service := coveringGate(t, folders...).(connectors.Service)
+	service, ok := coveringGate(t, folders...).(connectors.Service)
+	if !ok {
+		t.Fatal("the covering gate is not a connectors.Service")
+	}
 	h.forges = &connectorHost{families: map[string]*connectorVerbs{
 		forgeport.KindGitHub: {service: service},
 	}}

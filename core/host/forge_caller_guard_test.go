@@ -30,7 +30,9 @@ func TestAViewerGetsNoTokenForACoveredRepository(t *testing.T) {
 			reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
 			ctx := asPrincipal(t.Context(), authz.DevicePrincipal("viewer"))
 
-			_, _ = reg.Dispatch(ctx, []string{nsSession, verbPR, verb, "--name", "alpha"})
+			if _, err := reg.Dispatch(ctx, []string{nsSession, verbPR, verb, "--name", "alpha"}); err != nil {
+				t.Logf("%s for the viewer: %v", verb, err)
+			}
 			if opened != 0 {
 				t.Fatalf("%s opened the forge %d times for a viewer, want 0: a viewer got a token the operator bypass handed it", verb, opened)
 			}
@@ -45,10 +47,13 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	member := authz.DevicePrincipal("member")
-	if _, err := st.SetRole(member.ID, "member", ""); err != nil {
+	if _, err = st.SetRole(member.ID, "member", ""); err != nil {
 		t.Fatal(err)
 	}
-	service := coveringGate(t, prFixtureRepository).(connectors.Service)
+	service, ok := coveringGate(t, prFixtureRepository).(connectors.Service)
+	if !ok {
+		t.Fatal("the covering gate is not a connectors.Service")
+	}
 	cloner := forgeCloner{forges: &connectorHost{families: map[string]*connectorVerbs{
 		forgeport.KindGitHub: {service: service, store: st},
 	}}}

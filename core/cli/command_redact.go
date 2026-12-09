@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 const (
@@ -73,7 +75,6 @@ var (
 	quotedOptionName    = regexp.MustCompile(`^(?:"--[A-Za-z0-9][A-Za-z0-9_.-]*"|'--[A-Za-z0-9][A-Za-z0-9_.-]*'|"-[A-Za-z]+"|'-[A-Za-z]+')$`)
 	quotedVariableName  = regexp.MustCompile(`^(?:"[A-Za-z_][A-Za-z0-9_]*"|'[A-Za-z_][A-Za-z0-9_]*')$`)
 	secretOptionStart   = regexp.MustCompile(`^\s*(--[A-Za-z0-9][A-Za-z0-9_.-]*)=`)
-	knownToken          = regexp.MustCompile(`(^|[^A-Za-z0-9_])((?:ghp_|gho_|github_pat_|glpat-|xoxb-|xoxp-|sk-|AKIA)[A-Za-z0-9_-]{16,})`)
 )
 
 type quoteMarks struct {
@@ -471,7 +472,11 @@ func isNameSeparator(char rune) bool {
 }
 
 func redactKnownTokens(text string) string {
-	return maskValues(text, knownToken, tokenGroup, always)
+	pattern := redact.ShapePattern()
+	if pattern == "" {
+		return text
+	}
+	return maskValues(text, regexp.MustCompile(`(^|[^A-Za-z0-9_])(`+pattern+`)`), tokenGroup, always)
 }
 
 func redactURLUser(raw string) string {

@@ -28,7 +28,7 @@ const (
 	eventHeader    = "X-Test-Event"
 	deliveryHeader = "X-Test-Delivery"
 	signatureHdr   = "X-Test-Signature"
-	announcedIssue = `{"repo":"https://github.com/Herrscherd/herrscher","number":7,"stamp":"2026-11-01T09:00:00Z"}`
+	announcedIssue = `{"repo":"https://forge.example.test/Herrscherd/herrscher","number":7,"stamp":"2026-11-01T09:00:00Z"}`
 )
 
 func testNow() time.Time { return time.Date(2026, 11, 1, 9, 10, 0, 0, time.UTC) }
@@ -163,7 +163,7 @@ func TestSignedAnnouncementIsDispatched(t *testing.T) {
 		t.Fatalf("events = %d, want 1", len(rec.events))
 	}
 	event := rec.events[0]
-	if event.Repo.String() != "github.com/Herrscherd/herrscher" || event.Issue.Ref.Number() != 7 {
+	if event.Repo.String() != "forge.example.test/Herrscherd/herrscher" || event.Issue.Ref.Number() != 7 {
 		t.Fatalf("event repo %q number %d", event.Repo.String(), event.Issue.Ref.Number())
 	}
 	if len(event.Issue.Labels) != 1 || event.Issue.Labels[0] != "ready" {
@@ -223,7 +223,7 @@ func TestDeliveryWithoutIDIsRefused(t *testing.T) {
 }
 
 func TestUnannouncedDeliveriesAreAcknowledgedWithoutDispatch(t *testing.T) {
-	ignored := `{"repo":"https://github.com/Herrscherd/herrscher","number":7,"stamp":"2026-11-01T09:00:00Z","ignored":true}`
+	ignored := `{"repo":"https://forge.example.test/Herrscherd/herrscher","number":7,"stamp":"2026-11-01T09:00:00Z","ignored":true}`
 	tests := map[string]struct{ event, body string }{
 		"other event":   {"ping", announcedIssue},
 		"no event":      {"", announcedIssue},
@@ -407,7 +407,7 @@ func TestUndeclaredWebhookIsRefused(t *testing.T) {
 
 func TestOnlyTheDeclaredRouteIsServed(t *testing.T) {
 	res := httptest.NewRecorder()
-	newTestHandler(t, &recorder{}).ServeHTTP(res, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhooks/github", nil))
+	newTestHandler(t, &recorder{}).ServeHTTP(res, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhooks/testforge", nil))
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("status = %d on an undeclared route, want 404", res.Code)
 	}

@@ -12,18 +12,25 @@ import (
 
 var errTestForgeUnused = errors.New("test forge is not dialled")
 
-const testForgeKind = "github"
+const testForgeKind = "testforge"
 
 func registerTestForge(t *testing.T, fake *connectorstest.Fake) {
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
+	var kept contracts.Registry
+	for _, plugin := range saved.Plugins() {
+		if plugin.Manifest.Kind != testForgeKind {
+			kept.Register(plugin)
+		}
+	}
+	contracts.Default = kept
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
 		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 			return nil, errTestForgeUnused
 		},
-		ForgeDeclaration: &contracts.ForgeDeclaration{IdentityKey: "github.user"},
+		ForgeDeclaration: &contracts.ForgeDeclaration{IdentityKey: "testforge.user"},
 		Connector:        fake.Connector(),
 	})
 }
@@ -41,9 +48,9 @@ func testIssueWebhook() *contracts.IssueWebhook {
 	}
 }
 
-func registerGitHubHostForge(t *testing.T) {
+func registerTestForgeHost(t *testing.T) {
 	t.Helper()
 	fake := connectorstest.New(t, testForgeKind)
-	fake.UseKeyedHost("github.com")
+	fake.UseKeyedHost("forge.example.test")
 	registerTestForge(t, fake)
 }

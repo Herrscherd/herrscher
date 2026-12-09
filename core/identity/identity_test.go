@@ -31,9 +31,9 @@ func TestFromDirReadsTheRepositoryConfig(t *testing.T) {
 	repo := gitRepo(t)
 	git(t, repo, "config", "user.name", "Jane Doe")
 	git(t, repo, "config", "user.email", "jane@example.com")
-	git(t, repo, "config", "github.user", "janedoe")
+	git(t, repo, "config", "testforge.user", "janedoe")
 
-	got := FromDir(t.Context(), repo, "github.user")
+	got := FromDir(t.Context(), repo, "testforge.user")
 	want := Identity{Name: "Jane Doe", Email: "jane@example.com", Handle: "janedoe"}
 	if got != want {
 		t.Fatalf("FromDir = %+v, want %+v", got, want)
@@ -43,7 +43,7 @@ func TestFromDirReadsTheRepositoryConfig(t *testing.T) {
 func TestFromDirReadsNoHandleWithoutADeclaredKey(t *testing.T) {
 	isolate(t)
 	repo := gitRepo(t)
-	git(t, repo, "config", "github.user", "janedoe")
+	git(t, repo, "config", "testforge.user", "janedoe")
 
 	if got := FromDir(t.Context(), repo, ""); got.Handle != "" {
 		t.Fatalf("Handle = %q, want empty when the forge declares no key", got.Handle)

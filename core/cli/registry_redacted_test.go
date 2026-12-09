@@ -64,6 +64,7 @@ func TestRedactedLeavesAPositionalTokenOfAnUnmarkedCommandAsItIs(t *testing.T) {
 }
 
 func TestRedactedMasksAKnownTokenInAPositionalOfAnUnmarkedCommand(t *testing.T) {
+	registerSecretShapes(t, "ghp_")
 	reg := NewRegistry(nil)
 	input := contracts.Input{Rest: []string{"ghp_abcdefghijklmnopqrstuvwx"}}
 	got := reg.Redacted([]string{"notes", "write"}, input)

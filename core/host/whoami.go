@@ -46,11 +46,12 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 		{forgeport.Family(), who.Handle, forgeport.IdentityKey()},
 	}
 	const unset = "-"
+	const labelColumn = 7
+	labelWidth := labelColumn
 	width := utf8.RuneCountInString(unset)
 	for _, r := range rows {
-		if n := utf8.RuneCountInString(r.value); n > width {
-			width = n
-		}
+		labelWidth = max(labelWidth, utf8.RuneCountInString(r.label))
+		width = max(width, utf8.RuneCountInString(r.value))
 	}
 	var builder strings.Builder
 	for _, row := range rows {
@@ -59,7 +60,7 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 			value, note = unset, textOrError(messages.Text(lang, clitext.WhoamiUnset, nil))
 		}
 		detail := textOrError(messages.Text(lang, clitext.WhoamiRow, clitext.Params{clitext.ParamKey: row.key, clitext.ParamNote: note}))
-		fmt.Fprintf(&builder, "%-7s %-*s %s\n", row.label, width, value, detail)
+		fmt.Fprintf(&builder, "%-*s %-*s %s\n", labelWidth, row.label, width, value, detail)
 	}
 	return strings.TrimRight(builder.String(), "\n")
 }

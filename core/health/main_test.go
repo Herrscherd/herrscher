@@ -13,7 +13,7 @@ var errTestForgeUnused = errors.New("test forge is not dialled")
 
 func TestMain(m *testing.M) {
 	contracts.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "github", Category: contracts.CategoryForge},
+		Manifest: contracts.Manifest{Kind: "testforge", Category: contracts.CategoryForge},
 		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 			return nil, errTestForgeUnused
 		},

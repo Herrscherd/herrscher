@@ -1,7 +1,4 @@
-// Package forge lists the repositories of the forge host a herrscher host is
-// connected to and clones them, through the contracts forge port. Its token
-// reaches git only through the environment, and only for that forge host over
-// https; every other clone runs without it.
+// Package forge lists and clones the repositories of a forge host through the contracts forge port.
 package forge
 
 import (
@@ -48,8 +45,7 @@ type Repo struct {
 	Desc     string
 }
 
-// Spec is the clone spec that reaches the repository on the forge host of the
-// Client that listed it: its owner/name.
+// Spec returns the owner/name that clones the repository on the forge host that listed it.
 func (r Repo) Spec() string {
 	return r.FullName
 }
@@ -83,9 +79,7 @@ type Client struct {
 	r     runner
 }
 
-// New returns a Client for the forge host, reached through the forge plugin
-// with creds as the port that supplies its token. A nil creds holds no token:
-// the client lists no repository and clones anonymously.
+// New returns a Client for host, reached through the forge plugin with creds, anonymous when creds is nil.
 func New(creds contracts.ForgeCredentials, host contracts.ForgeHost) *Client {
 	if creds == nil {
 		creds = unconnected{}
@@ -108,9 +102,7 @@ func newClient(creds contracts.ForgeCredentials, host contracts.ForgeHost, open 
 	return &Client{creds: creds, host: host, open: open, r: r}
 }
 
-// List returns the repositories of the forge host, when the host holds a
-// credential for it. A host without a credential lists no repository and no
-// error.
+// List returns the repositories of the forge host, or none without a credential for it.
 func (c *Client) List(ctx context.Context) ([]Repo, error) {
 	forge, err := c.open(ctx, c.host)
 	if err != nil {
@@ -123,9 +115,7 @@ func (c *Client) List(ctx context.Context) ([]Repo, error) {
 	return forgeRepos(items), nil
 }
 
-// CollectPages fetches every page of a listing, following each cursor from the
-// first page, and returns the items in order. It stops with an error wrapping
-// ErrTooManyPages when a MaxPages-th page still names a next one.
+// CollectPages fetches every page of a listing in order, failing with ErrTooManyPages past MaxPages.
 func CollectPages[T any](ctx context.Context, fetch func(context.Context, contracts.PageRequest) (contracts.Page[T], error)) ([]T, error) {
 	var items []T
 	var cursor contracts.PageCursor
@@ -145,8 +135,7 @@ func CollectPages[T any](ctx context.Context, fetch func(context.Context, contra
 	}
 }
 
-// CollectUpTo fetches pages until limit items pass keep or the listing ends, and
-// reports whether items were left out. It reads at most MaxPages pages.
+// CollectUpTo fetches up to limit kept items within MaxPages and reports whether some were left out.
 func CollectUpTo[T any](ctx context.Context, limit int, keep func(T) bool, fetch func(context.Context, contracts.PageRequest) (contracts.Page[T], error)) ([]T, bool, error) {
 	var items []T
 	var cursor contracts.PageCursor
@@ -194,11 +183,7 @@ func forgeRepos(items []contracts.ForgeRepo) []Repo {
 	return out
 }
 
-// Clone clones spec into workspace and returns the project dir. spec is
-// owner/name on the forge host, or a clone URL over https or ssh. An existing
-// target is returned as-is, before any credential is read. The token goes to git
-// only for the forge host over https and only when the host holds a valid one;
-// any other clone runs anonymously.
+// Clone clones spec into workspace and returns the project dir, reusing an existing one without reading a credential.
 func (c *Client) Clone(ctx context.Context, spec, workspace string) (string, error) {
 	target, err := parseCloneTarget(spec, c.host)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 )
 
 func TestRedactCommandMasksEachKnownForm(t *testing.T) {
+	registerSecretShapes(t, "ghp_", "github_pat_")
 	tests := []struct {
 		name string
 		line string
@@ -195,11 +196,6 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "mysql short password", line: "mysql -u root -p hunter2 db", want: "mysql -u root -p … db"},
 		{name: "github token anywhere", line: "echo ghp_abcdefghijklmnopqrstuvwxyz0123456789", want: "echo …"},
 		{name: "github fine grained token", line: "echo github_pat_abcdefghijklmnopqrst", want: "echo …"},
-		{name: "gitlab token", line: "echo glpat-abcdefghijklmnopqrst", want: "echo …"},
-		{name: "slack bot token", line: "echo xoxb-1234567890-abcdefghij", want: "echo …"},
-		{name: "slack user token", line: "echo xoxp-1234567890-abcdefghij", want: "echo …"},
-		{name: "openai style key", line: "echo sk-abcdefghijklmnopqrstuvwx", want: "echo …"},
-		{name: "aws access key", line: "echo AKIAIOSFODNN7EXAMPLE", want: "echo …"},
 		{name: "double quoted value with an escaped quote", line: `tool --token "a\"b c"`, want: "tool --token …"},
 		{name: "double quoted value unclosed runs to the end", line: `tool --token "a b c`, want: "tool --token …"},
 		{name: "single quoted value unclosed runs to the end", line: "tool --token 'a b c", want: "tool --token …"},
@@ -367,6 +363,7 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 }
 
 func TestRedactCommandKeepsItsOutputOnTrapInputs(t *testing.T) {
+	registerSecretShapes(t, "ghp_")
 	tests := []struct {
 		name, line, want string
 	}{

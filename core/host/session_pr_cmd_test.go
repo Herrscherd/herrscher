@@ -22,7 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const prGitHubURL = "https://github.com/acme/widget.git"
+const prGitHubURL = "https://forge.example.test/acme/widget.git"
 
 const prTestNumber = 42
 
@@ -188,7 +188,7 @@ func prState(t *testing.T, dir, language string) *state.State {
 
 func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Registry {
 	t.Helper()
-	registerGitHubHostForge(t)
+	registerTestForgeHost(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, nil, nil); err != nil {
@@ -221,7 +221,7 @@ func prNumbered(t *testing.T) contracts.PullRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.PullRequest{Ref: ref, Title: "Titre", URL: "https://github.com/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
+	return contracts.PullRequest{Ref: ref, Title: "Titre", URL: "https://forge.example.test/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
 }
 
 func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
@@ -293,7 +293,7 @@ func TestPROpenRefusesAnUnpushedBranch(t *testing.T) {
 
 func TestPROpenRefusesAnOriginOffGitHub(t *testing.T) {
 	dir := prFixtureRepo(t)
-	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://gitlab.com/acme/widget.git")
+	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://other.example.test/acme/widget.git")
 	st := prState(t, dir, "")
 	fake := &fakePRForge{pullRequest: prNumbered(t)}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -302,7 +302,7 @@ func TestPROpenRefusesAnOriginOffGitHub(t *testing.T) {
 	if !errors.Is(err, contracts.ErrForgeWrongHost) {
 		t.Fatalf("open on a gitlab origin = %v, want ErrForgeWrongHost", err)
 	}
-	if !strings.Contains(err.Error(), "github.com") {
+	if !strings.Contains(err.Error(), "forge.example.test") {
 		t.Fatalf("error %q does not name github.com", err)
 	}
 	if len(fake.opened) != 0 {

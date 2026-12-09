@@ -2,16 +2,16 @@ package forgeport
 
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
-// Declaration returns the first forge plugin declaration, or nil when there is none.
+// Declaration returns the declaration of the only forge plugin, or nil when there is none or several.
 func Declaration() *contracts.ForgeDeclaration {
-	plugins := contracts.Default.Forges()
-	if len(plugins) == 0 {
+	plugin, ok := soleForge()
+	if !ok {
 		return nil
 	}
-	return plugins[0].ForgeDeclaration
+	return plugin.ForgeDeclaration
 }
 
-// IdentityKey returns the identity key of the first forge plugin declaration, or the empty string.
+// IdentityKey returns the identity key of the only forge plugin declaration, or the empty string.
 func IdentityKey() string {
 	declaration := Declaration()
 	if declaration == nil {
@@ -20,12 +20,16 @@ func IdentityKey() string {
 	return declaration.IdentityKey
 }
 
-// DefaultHost returns the default host of the first connector of the forge family, or the empty string.
+// DefaultHost returns the default host of the connector of the only forge family, or the empty string.
 func DefaultHost() string {
+	family := Family()
+	if family == "" {
+		return ""
+	}
 	plugins := contracts.Default.Connectors()
 	for index := range plugins {
 		connector := plugins[index].Connector
-		if connector.Family() != Family() {
+		if connector.Family() != family {
 			continue
 		}
 		kinds := connector.Kinds()

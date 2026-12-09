@@ -363,8 +363,8 @@ func TestReposOnAnUnsetWorkspaceIsEmpty(t *testing.T) {
 
 func TestRemoteReposNamesEachEntryByItsFullName(t *testing.T) {
 	got := remoteRepos([]forge.Repo{
-		{FullName: "octo/one", CloneURL: "https://github.com/octo/one.git", Desc: "gh"},
-		{FullName: "octo/two", CloneURL: "git@github.com:octo/two.git", Desc: "ssh"},
+		{FullName: "octo/one", CloneURL: "https://forge.example.test/octo/one.git", Desc: "gh"},
+		{FullName: "octo/two", CloneURL: "git@forge.example.test:octo/two.git", Desc: "ssh"},
 	})
 	want := []contracts.RepoRef{
 		{Name: "octo/one", Description: "gh"},
@@ -377,8 +377,8 @@ func TestRemoteReposNamesEachEntryByItsFullName(t *testing.T) {
 
 func TestRemoteReposSkipsAnEntryWithoutAName(t *testing.T) {
 	got := remoteRepos([]forge.Repo{
-		{FullName: "", CloneURL: "https://github.com/octo/anon.git", Desc: "anon"},
-		{FullName: "octo/one", CloneURL: "https://github.com/octo/one.git", Desc: "gh"},
+		{FullName: "", CloneURL: "https://forge.example.test/octo/anon.git", Desc: "anon"},
+		{FullName: "octo/one", CloneURL: "https://forge.example.test/octo/one.git", Desc: "gh"},
 	})
 	if len(got) != 1 || got[0].Name != "octo/one" || got[0].Description != "gh" {
 		t.Fatalf("remoteRepos = %+v, want only octo/one", got)
@@ -519,7 +519,7 @@ func gitHubConnectorHost(t *testing.T, name, secret string) *connectorHost {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
 	fake := connectorstest.New(t, testForgeKind)
-	fake.UseKeyedHost("github.com")
+	fake.UseKeyedHost("forge.example.test")
 	return &connectorHost{families: map[string]*connectorVerbs{
 		testForgeKind: {service: connectors.NewService(catalog, fake.Connector())},
 	}}

@@ -85,7 +85,7 @@ func reviewTestLoop(t *testing.T, st reviewStore, seed func(string, string) bool
 
 func reviewTestState(t *testing.T) *state.State {
 	t.Helper()
-	registerGitHubHostForge(t)
+	registerTestForgeHost(t)
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	openPRSession(t, st, "main", "", prTestNumber)
@@ -94,7 +94,7 @@ func reviewTestState(t *testing.T) *state.State {
 
 func replyTestState(t *testing.T) *state.State {
 	t.Helper()
-	registerGitHubHostForge(t)
+	registerTestForgeHost(t)
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	openPRSession(t, st, "alpha", prFixtureRepo(t), prTestNumber)
@@ -103,7 +103,7 @@ func replyTestState(t *testing.T) *state.State {
 
 func replyRegistry(t *testing.T, st *state.State, fake *fakePRForge, loop *reviewLoop) *cli.Registry {
 	t.Helper()
-	registerGitHubHostForge(t)
+	registerTestForgeHost(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), prForgeOpener(fake), nil, loop, nil); err != nil {

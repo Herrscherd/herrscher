@@ -6,6 +6,7 @@ import (
 )
 
 func TestOutputMasksSecrets(t *testing.T) {
+	registerSecretShapes(t, "ghp_", "github_pat_")
 	cases := []struct {
 		name       string
 		in         string
@@ -15,7 +16,6 @@ func TestOutputMasksSecrets(t *testing.T) {
 		{"url userinfo", "fatal: unable to access https://alice:s3cr3t@github.com/x.git", "s3cr3t", "github.com"},
 		{"gh classic token", "error: bad credentials ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "bad credentials"},
 		{"gh fine-grained pat", "token github_pat_11ABCDEFG0abcdefghijklmnop rejected", "github_pat_11ABCDEFG0abcdefghijklmnop", "rejected"},
-		{"gitlab pat", "401 with glpat-ABCDEFGHIJ1234567890", "glpat-ABCDEFGHIJ1234567890", "401"},
 		{"bearer header", "Authorization: Bearer eyJhbGciOi.foo.bar", "eyJhbGciOi.foo.bar", "Bearer"},
 		{"password field", "url?token=abc123&password=hunter2 nope", "hunter2", "nope"},
 		{"api_key query", "GET https://h.test/v1?api_key=XYZ123&a=1 failed", "XYZ123", "failed"},
@@ -38,6 +38,22 @@ func TestOutputMasksSecrets(t *testing.T) {
 				t.Fatalf("diagnostic context %q lost from %q", c.wantKeep, got)
 			}
 		})
+	}
+}
+
+func TestOutputMasksTheSecretShapesAPluginDeclares(t *testing.T) {
+	registerSecretShapes(t, "zq_")
+	got := Output([]byte("upstream rejected zq_ABCDEFGHIJKLMNOP1234 today"))
+	if strings.Contains(got, "zq_ABCDEFGHIJKLMNOP1234") || !strings.Contains(got, mask) {
+		t.Fatalf("declared shape not masked: %q", got)
+	}
+}
+
+func TestOutputMasksNothingByShapeWhenNoPluginDeclaresOne(t *testing.T) {
+	registerSecretShapes(t)
+	got := Output([]byte("upstream rejected ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today"))
+	if got != "upstream rejected ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today" {
+		t.Fatalf("undeclared shape altered: %q", got)
 	}
 }
 

@@ -6616,8 +6616,8 @@
   },
   {
     "id": "cli.session.pr.wrong_host",
-    "description": "Error: origin is not on github.com",
-    "other": "origin n'est pas sur github.com : les pull requests ne s'ouvrent que là-bas"
+    "description": "Error: origin is not on {{.Host}}",
+    "other": "origin n'est pas sur {{.Host}} : les pull requests ne s'ouvrent que là-bas"
   },
   {
     "id": "cli.session.pr.not_connected",

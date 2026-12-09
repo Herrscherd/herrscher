@@ -57,7 +57,7 @@ func TestForgeFailureNamesTheCause(t *testing.T) {
 }
 
 func TestForgeFailureRemedyNamesTheConnectCommand(t *testing.T) {
-	want := []contracts.Arg{contracts.Text("Command", "herrscher connect github")}
+	want := []contracts.Arg{contracts.Text("Command", "herrscher connect testforge")}
 	for _, err := range []error{contracts.ErrForgeNotConnected, contracts.ErrForgeUnauthorized} {
 		report, _ := health.ForgeFailure(err)
 		if report.Remedy.Code != contracts.CodeHealthRemedyRun || !slices.Equal(report.Remedy.Args, want) {

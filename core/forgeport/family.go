@@ -1,12 +1,10 @@
 package forgeport
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
-
-// Family returns the kind of the first forge plugin registered, or the empty string when there is none.
+// Family returns the kind of the only forge plugin registered, or the empty string when there is none or several.
 func Family() string {
-	plugins := contracts.Default.Forges()
-	if len(plugins) == 0 {
+	plugin, ok := soleForge()
+	if !ok {
 		return ""
 	}
-	return plugins[0].Manifest.Kind
+	return plugin.Manifest.Kind
 }

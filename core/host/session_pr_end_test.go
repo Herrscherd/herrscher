@@ -31,7 +31,7 @@ func (r *noticeRecorder) publish(session string, event contracts.Event) {
 
 func endState(t *testing.T, path, dir string) *state.State {
 	t.Helper()
-	registerGitHubHostForge(t)
+	registerTestForgeHost(t)
 	t.Helper()
 	st, err := state.LoadState(path)
 	if err != nil {

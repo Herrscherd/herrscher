@@ -29,7 +29,7 @@ func watchedPullRequest(t *testing.T, number int) contracts.PullRequest {
 
 func prRegistryWithSightings(t *testing.T, st *state.State, opener sessionOpener, sightings *prSightings) *cli.Registry {
 	t.Helper()
-	registerGitHubHostForge(t)
+	registerTestForgeHost(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, nil, sightings); err != nil {

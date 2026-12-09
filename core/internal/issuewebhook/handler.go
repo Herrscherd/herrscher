@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +26,11 @@ const (
 
 // ErrUnavailable is returned by a Dispatcher that no longer accepts events.
 var ErrUnavailable = errors.New("issue webhook unavailable")
+
+// ErrReservedRoute reports a webhook route the host already serves itself.
+var ErrReservedRoute = errors.New("issue webhook route is reserved by the host")
+
+var hostRoutes = []string{"/health"}
 
 var (
 	errDuplicateDelivery = errors.New("delivery already handled")
@@ -52,12 +59,13 @@ type handler struct {
 	delivered *deliveryLog
 }
 
-// NewHandler returns the handler of the route that webhook declares, which
-// verifies each delivery against the secret of config and parses it with the
-// webhook's own parser. It is refused when webhook does not validate.
+// NewHandler returns the handler of the route webhook declares, refused when webhook is invalid or takes a host route.
 func NewHandler(webhook *contracts.IssueWebhook, config Config, dispatch Dispatcher, log *slog.Logger, now func() time.Time) (http.Handler, error) {
 	if err := webhook.Validate(); err != nil {
 		return nil, err
+	}
+	if slices.Contains(hostRoutes, webhook.Route) {
+		return nil, fmt.Errorf("%w: route %q", ErrReservedRoute, webhook.Route)
 	}
 	mux := http.NewServeMux()
 	mux.Handle("POST "+webhook.Route, &handler{

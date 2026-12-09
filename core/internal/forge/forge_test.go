@@ -82,7 +82,7 @@ func (r *fakeRunner) run(_ context.Context, dir string, env []string, name strin
 
 func mustHost(t *testing.T) contracts.ForgeHost {
 	t.Helper()
-	host, err := contracts.ParseForgeHost("github.com")
+	host, err := contracts.ParseForgeHost("forge.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,9 +113,9 @@ func openWith(forge contracts.Forge) openForge {
 
 func TestListReadsEveryPageInOrder(t *testing.T) {
 	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
-		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/one")}, Next: "p2"},
-		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/two")}, Next: "p3"},
-		"p3": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/b/three")}},
+		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/one")}, Next: "p2"},
+		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/two")}, Next: "p3"},
+		"p3": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/b/three")}},
 	}}
 	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
 
@@ -133,7 +133,7 @@ func TestListReadsEveryPageInOrder(t *testing.T) {
 	if !slices.Equal(forge.cursors, []contracts.PageCursor{"", "p2", "p3"}) {
 		t.Fatalf("cursors = %v", forge.cursors)
 	}
-	if repos[0].Desc != "d" || repos[0].CloneURL != "https://github.com/a/one.git" {
+	if repos[0].Desc != "d" || repos[0].CloneURL != "https://forge.example.test/a/one.git" {
 		t.Fatalf("mapped repo = %+v", repos[0])
 	}
 }
@@ -191,7 +191,7 @@ func TestGitEnvironmentCarriesTheTokenOnlyInConfigValues(t *testing.T) {
 	want := []string{
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_CONFIG_COUNT=1",
-		"GIT_CONFIG_KEY_0=http.https://github.com/.extraheader",
+		"GIT_CONFIG_KEY_0=http.https://forge.example.test/.extraheader",
 		"GIT_CONFIG_VALUE_0=Authorization: Basic " + basicTestHeader(),
 	}
 	if !slices.Equal(env, want) {
@@ -244,8 +244,8 @@ func TestListWithoutCredentialListsNothing(t *testing.T) {
 
 func TestListPassesTheContractsListingCheck(t *testing.T) {
 	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
-		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/one")}, Next: "p2"},
-		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/two")}},
+		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/one")}, Next: "p2"},
+		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/two")}},
 	}}
 	forgetest.CheckListsRepositories(t, forge, mustHost(t))
 }
@@ -262,36 +262,36 @@ func TestCloneOwnerNameTokenOnlyInEnvironment(t *testing.T) {
 	if filepath.Base(dir) != "repo" {
 		t.Fatalf("dir = %q", dir)
 	}
-	if !slices.Equal(call.args, []string{"clone", "--", "https://github.com/owner/repo.git", dir}) {
+	if !slices.Equal(call.args, []string{"clone", "--", "https://forge.example.test/owner/repo.git", dir}) {
 		t.Fatalf("argv = %v", call.args)
 	}
 	assertNoSecret(t, call.args, call.dir)
 	if !slices.Contains(call.env, "GIT_CONFIG_VALUE_0=Authorization: Basic "+basicTestHeader()) {
 		t.Fatalf("env misses the basic auth header: %v", call.env)
 	}
-	if !slices.Contains(call.env, "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader") || !slices.Contains(call.env, "GIT_TERMINAL_PROMPT=0") {
+	if !slices.Contains(call.env, "GIT_CONFIG_KEY_0=http.https://forge.example.test/.extraheader") || !slices.Contains(call.env, "GIT_TERMINAL_PROMPT=0") {
 		t.Fatalf("env = %v", call.env)
 	}
 }
 
 func TestCloneRefusesBeforeAnyGitCommand(t *testing.T) {
 	cases := map[string]string{
-		"ssh://github.com/owner/repo":    "ssh URL without the git user",
-		"https://github.com/owner/repo?": "query",
-		"https://github.com/owner/..":    "dot-dot name",
-		"owner/-repo":                    "leading dash",
-		"owner/repo.git/..":              "dot-dot segment after the suffix",
-		"github.com/owner/repo":          "host-prefixed bare path",
-		"owner/repo\n":                   "control character",
-		"":                               "empty",
-		"git@-oProxyCommand=x:p/q":       "dash-led intranet host, scp form",
-		"https://-x/p":                   "dash-led intranet host, https form",
-		"ssh://-oProxy@gitlab/g/p":       "dash-led user of an intranet host",
-		"https://gitlab/g/..":            "dot-dot name on an intranet host",
-		"https://gitlab/g/-p":            "leading dash name on an intranet host",
-		"https://gitlab/g/p.git?x=1":     "query on an intranet host",
-		"https://github.com/owner":       "github.com without a repository name",
-		"git@gitlab.example.com:onlyone": "dotted host without a repository name",
+		"ssh://github.com/owner/repo":            "ssh URL without the git user",
+		"https://forge.example.test/owner/repo?": "query",
+		"https://forge.example.test/owner/..":    "dot-dot name",
+		"owner/-repo":                            "leading dash",
+		"owner/repo.git/..":                      "dot-dot segment after the suffix",
+		"github.com/owner/repo":                  "host-prefixed bare path",
+		"owner/repo\n":                           "control character",
+		"":                                       "empty",
+		"git@-oProxyCommand=x:p/q":               "dash-led intranet host, scp form",
+		"https://-x/p":                           "dash-led intranet host, https form",
+		"ssh://-oProxy@gitlab/g/p":               "dash-led user of an intranet host",
+		"https://gitlab/g/..":                    "dot-dot name on an intranet host",
+		"https://gitlab/g/-p":                    "leading dash name on an intranet host",
+		"https://gitlab/g/p.git?x=1":             "query on an intranet host",
+		"https://forge.example.test/owner":       "github.com without a repository name",
+		"git@gitlab.example.com:onlyone":         "dotted host without a repository name",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -353,8 +353,8 @@ func TestDisplaySpecKeepsHostAndPathButNeverTheSecret(t *testing.T) {
 
 func TestCloneAcceptsSSHFormsWithoutToken(t *testing.T) {
 	cases := map[string]string{
-		"git@github.com:owner/repo.git":       "scp form",
-		"ssh://git@github.com/owner/repo.git": "ssh URL",
+		"git@forge.example.test:owner/repo.git": "scp form",
+		"ssh://git@github.com/owner/repo.git":   "ssh URL",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -409,12 +409,12 @@ func TestCloneHttpsForgeWithoutConnectionIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
 	client := testClient(t, fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
 
-	dir, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", t.TempDir())
+	dir, err := client.Clone(context.Background(), "https://forge.example.test/owner/repo.git", t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	call := runner.calls[0]
-	if !slices.Equal(call.args, []string{"clone", "--", "https://github.com/owner/repo.git", dir}) {
+	if !slices.Equal(call.args, []string{"clone", "--", "https://forge.example.test/owner/repo.git", dir}) {
 		t.Fatalf("argv = %v", call.args)
 	}
 	assertAnonymous(t, call.env)
@@ -437,7 +437,7 @@ func TestCloneZeroTokenIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
 	client := testClient(t, fakeCreds{zero: true}, nil, runner)
 
-	if _, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", t.TempDir()); err != nil {
+	if _, err := client.Clone(context.Background(), "https://forge.example.test/owner/repo.git", t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	assertAnonymous(t, runner.calls[0].env)
@@ -445,9 +445,9 @@ func TestCloneZeroTokenIsAnonymous(t *testing.T) {
 
 func TestCloneTokenNeverGoesToAnotherHost(t *testing.T) {
 	cases := map[string]string{
-		"https://ghe.example.com/owner/repo": "GitHub Enterprise host",
-		"https://gitlab.com/owner/repo.git":  "other forge host",
-		"https://github.com.evil.test/o/r":   "lookalike host",
+		"https://ghe.example.com/owner/repo":        "GitHub Enterprise host",
+		"https://other.example.test/owner/repo.git": "other forge host",
+		"https://github.com.evil.test/o/r":          "lookalike host",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -469,7 +469,7 @@ func TestCloneForgeCredentialFailureStopsBeforeGit(t *testing.T) {
 	runner := &fakeRunner{}
 	client := testClient(t, fakeCreds{err: boom}, nil, runner)
 
-	_, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", t.TempDir())
+	_, err := client.Clone(context.Background(), "https://forge.example.test/owner/repo.git", t.TempDir())
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the credential error", err)
 	}
@@ -493,11 +493,11 @@ func TestCloneHttpsURLClonesTheNamedRepository(t *testing.T) {
 	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 	workspace := t.TempDir()
 
-	dir, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", workspace)
+	dir, err := client.Clone(context.Background(), "https://forge.example.test/owner/repo.git", workspace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dir != filepath.Join(workspace, "repo") || !slices.Contains(runner.calls[0].args, "https://github.com/owner/repo.git") {
+	if dir != filepath.Join(workspace, "repo") || !slices.Contains(runner.calls[0].args, "https://forge.example.test/owner/repo.git") {
 		t.Fatalf("dir = %q, argv = %v", dir, runner.calls[0].args)
 	}
 }
@@ -558,7 +558,7 @@ func TestCloneIgnoresAnInheritedConfigCountAndCarriesTheToken(t *testing.T) {
 	env := runner.calls[0].env
 	for _, want := range []string{
 		"GIT_CONFIG_COUNT=1",
-		"GIT_CONFIG_KEY_0=http.https://github.com/.extraheader",
+		"GIT_CONFIG_KEY_0=http.https://forge.example.test/.extraheader",
 		"GIT_CONFIG_VALUE_0=Authorization: Basic " + basicTestHeader(),
 	} {
 		if !slices.Contains(env, want) {
@@ -624,7 +624,7 @@ func TestCloneSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
 
 func TestListedRepoSpecClonesFromTheForgeWithToken(t *testing.T) {
 	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
-		"": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/one")}},
+		"": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/one")}},
 	}}
 	runner := &fakeRunner{}
 	client := testClient(t, fakeCreds{secret: testToken}, openWith(forge), runner)
@@ -642,7 +642,7 @@ func TestListedRepoSpecClonesFromTheForgeWithToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := runner.calls[0]
-	if dir != filepath.Join(workspace, "one") || !slices.Equal(call.args, []string{"clone", "--", "https://github.com/a/one.git", dir}) {
+	if dir != filepath.Join(workspace, "one") || !slices.Equal(call.args, []string{"clone", "--", "https://forge.example.test/a/one.git", dir}) {
 		t.Fatalf("dir = %q, argv = %v", dir, call.args)
 	}
 	if !slices.Contains(call.env, "GIT_CONFIG_VALUE_0=Authorization: Basic "+basicTestHeader()) {

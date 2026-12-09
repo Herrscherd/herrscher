@@ -40,7 +40,7 @@ func healthWith(t *testing.T, report contracts.ProbeReport) string {
 
 func healthWithFacts(t *testing.T, report contracts.ProbeReport, facts health.Facts) string {
 	t.Helper()
-	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: "github", Report: report, Facts: facts}}})
+	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: "testforge", Report: report, Facts: facts}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func pressPROnGitHub(t *testing.T, connection contracts.ForgeConnection) (*recor
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "PR #42 opened against master")
 	backend.health = gitHubHealth(t, connection)
@@ -80,7 +80,7 @@ func TestPRCommitsPushesAndDispatchesSessionPROpen(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "PR #42 opened against master")
 	m.tm = backend
@@ -107,7 +107,7 @@ func TestPRNoticeNamesTheCommitSHAAndTheHostResult(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	m.tm = newPROpenBackend(t, "PR #42 opened against master")
 	press(m, "ctrl+x", "d")
@@ -124,7 +124,7 @@ func TestPRRefusesAChannelWithoutASession(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "unused")
 	m.tm = backend
@@ -145,7 +145,7 @@ func TestPRRefusesToPushWhenGitHubIsNotConnected(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "unused")
 	report, facts := health.ForgeFailure(contracts.ErrForgeNotConnected)
@@ -183,7 +183,7 @@ func TestPRStopsWaitingWhenTheTUIQuits(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	ctx, quit := context.WithCancel(context.Background())
 	defer quit()
@@ -208,7 +208,7 @@ func TestPRShowsTheConnectHintTheHostReturnsWhenNotConnected(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "")
 	backend.err = clitext.NewMessages().Failure(i18n.English, contracts.ErrForgeNotConnected, clitext.SessionPRNotConnected, nil)
@@ -226,7 +226,7 @@ func TestPRGivesUpWhenTheHostStaysSilent(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "unused")
 	backend.hold = make(chan struct{})

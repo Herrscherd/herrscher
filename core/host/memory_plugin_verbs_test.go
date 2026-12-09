@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -15,24 +16,62 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func TestAPluginAdminMemoryVerbIsRefusedToAnAgentSession(t *testing.T) {
-	verb := contracts.MemoryVerb{
-		Cmd: contracts.New("memory", "probe").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil),
+func neutralMemoryVerb(access *contracts.Access) contracts.MemoryVerb {
+	cmd := contracts.New("memory", "probe")
+	if access != nil {
+		cmd = cmd.Access(access.Resource, access.Level)
+	}
+	return contracts.MemoryVerb{
+		Cmd: cmd.Do(nil),
 		Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		},
 	}
+}
+
+func adminAccess() *contracts.Access {
+	return &contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelAdmin}
+}
+
+func pluginMemoryHub(t *testing.T, st *state.State, verbs ...contracts.MemoryVerb) *hub {
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{verb}); err != nil {
+	if err := addPluginMemoryVerbs(reg, newHostMessages(), verbs); err != nil {
 		t.Fatalf("addPluginMemoryVerbs: %v", err)
 	}
-	path, _, ok := reg.Resolve([]string{"memory", "probe"})
-	if !ok {
-		t.Fatal("the plugin memory verb does not resolve")
+	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+}
+
+func TestAPluginAdminMemoryVerbIsRefusedToAStewardSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
+	h := pluginMemoryHub(t, st, neutralMemoryVerb(adminAccess()))
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
+		t.Fatal("a plugin admin memory verb ran for a steward session")
 	}
-	req := authz.Request{Principal: authz.SessionPrincipal("s1"), Path: path, Contributed: true, Access: reg.AccessOf(path)}
-	if runs, why := authz.Decide(req, authz.RoleAgent); runs {
-		t.Fatalf("a plugin admin verb ran for an agent session: %+v", why)
+}
+
+func TestAPluginAdminMemoryVerbIsRefusedToAnAgentSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "agent"})
+	h := pluginMemoryHub(t, st, neutralMemoryVerb(adminAccess()))
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
+		t.Fatal("a plugin admin memory verb ran for an agent session")
+	}
+}
+
+func TestAPluginAdminMemoryVerbIsAdmittedToAnOperator(t *testing.T) {
+	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
+	h := pluginMemoryHub(t, st, neutralMemoryVerb(adminAccess()))
+	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	if _, err := h.authorize(ctx, []string{"memory", "probe"}); err != nil {
+		t.Fatalf("an operator was refused a plugin admin memory verb: %v", err)
+	}
+}
+
+func TestAPluginMemoryVerbWithoutDeclaredAccessIsRefusedToAStewardSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
+	h := pluginMemoryHub(t, st, neutralMemoryVerb(nil))
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"memory", "probe"}); err == nil {
+		t.Fatal("a plugin memory verb with no declared access ran for a steward session")
 	}
 }
 
@@ -91,4 +130,35 @@ func TestBuildRegistryOffersAPluginMemoryVerb(t *testing.T) {
 		}
 	}
 	t.Fatal("memory restore, declared by a plugin, is not offered by the host registry")
+}
+
+type neutralUnexpected struct {
+	cause error
+}
+
+func (e neutralUnexpected) Error() string { return e.cause.Error() }
+
+func (e neutralUnexpected) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.cause.Error())}}
+}
+
+func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	verb := contracts.MemoryVerb{
+		Cmd: contracts.New("memory", "probe").Do(nil),
+		Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, neutralUnexpected{cause: errors.New("store locked")}
+		},
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{verb}); err != nil {
+		t.Fatalf("addPluginMemoryVerbs: %v", err)
+	}
+	_, err := reg.Dispatch(context.Background(), []string{"memory", "probe"})
+	if err == nil {
+		t.Fatal("the failing plugin verb returned no error")
+	}
+	if got := cli.Localize(clitext.NewMessages(), err, i18n.French).Error(); !strings.Contains(got, "erreur inattendue") {
+		t.Fatalf("the failure reached the operator as %q, want the French unexpected notice", got)
+	}
 }

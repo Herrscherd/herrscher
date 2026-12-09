@@ -30,7 +30,13 @@ func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []con
 	for _, verb := range verbs {
 		cmds = append(cmds, memoryVerbCmd(messages, verb))
 	}
-	return addVerbs(reg, cmds...)
+	if err := addVerbs(reg, cmds...); err != nil {
+		return err
+	}
+	for _, cmd := range cmds {
+		reg.MarkContributed(cmd.Path)
+	}
+	return nil
 }
 
 func memoryVerbCmd(messages *hostMessages, verb contracts.MemoryVerb) contracts.Cmd {

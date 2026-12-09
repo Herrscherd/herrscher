@@ -189,7 +189,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 			return admission{}, err
 		}
 	}
-	contributed := h.isContributedCommand(args)
+	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,

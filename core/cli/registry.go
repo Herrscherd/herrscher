@@ -36,6 +36,20 @@ type Registry struct {
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
 	tools       map[string]bool
+	contributed map[string]bool
+}
+
+// MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
+func (r *Registry) MarkContributed(path []string) {
+	if r.contributed == nil {
+		r.contributed = make(map[string]bool)
+	}
+	r.contributed[key(path)] = true
+}
+
+// Contributed reports whether the command at path was marked as contributed by a plugin.
+func (r *Registry) Contributed(path []string) bool {
+	return r.contributed[key(path)]
 }
 
 // RedactedValue stands in for a value that a rendering must not show.

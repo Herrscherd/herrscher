@@ -40,7 +40,7 @@ func (Local) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd 
 		cmd = gitenv.CommandIn(ctx, dir, argv[1:]...)
 	} else {
 		cmd = exec.CommandContext(ctx, argv[0], argv[1:]...)
-		cmd.Env = os.Environ()
+		cmd.Env = gitenv.Environ()
 	}
 	cmd.Dir = dir
 	return cmd

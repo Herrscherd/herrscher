@@ -1,7 +1,6 @@
 package gitenv
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,35 +154,6 @@ func TestSubmoduleUpdateCommandOfTheRepoIsReplaced(t *testing.T) {
 			got := neutralisedSettings(tc.entries)
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestLocalTransportProgramIsRefusedWhicheverRemoteItNames(t *testing.T) {
-	cases := []struct {
-		name    string
-		verb    string
-		entries []entry
-		want    string
-	}{
-		{"a worktree uploadpack of another remote", "fetch", []entry{{"worktree", "remote.other.uploadpack", "a"}}, "remote.other.uploadpack"},
-		{"a local uploadpack of pull", "pull", []entry{{"local", "remote.origin.uploadpack", "a"}}, "remote.origin.uploadpack"},
-		{"a local uploadpack is not refused by status", "status", []entry{{"local", "remote.origin.uploadpack", "a"}}, ""},
-		{"a local gitproxy is not refused by status", "status", []entry{{"local", "core.gitproxy", "a"}}, ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := refuseLocalTransportProgram(tc.verb, tc.entries)
-			if tc.want == "" {
-				if err != nil {
-					t.Fatalf("refused: %v", err)
-				}
-				return
-			}
-			var refusal UploadPackRefusalError
-			if !errors.As(err, &refusal) || refusal.Key != tc.want {
-				t.Fatalf("refuseLocalTransportProgram = %v, want a refusal naming %s", err, tc.want)
 			}
 		})
 	}

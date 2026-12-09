@@ -134,12 +134,39 @@ func TestFetchUsesTheGitProxyOfTheGlobalConfig(t *testing.T) {
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
 
-func TestStatusIsNotRefusedByALocalGitProxy(t *testing.T) {
+func TestStatusOfAPartialCloneDoesNotLazyFetchThroughTheUploadPackOfTheRepo(t *testing.T) {
 	isolateGitConfig(t)
-	_, clone := originAndClone(t)
+	origin := gitenvtest.NewRepo(t, "main")
+	content := strings.Repeat("shared line of text\n", 40)
+	writeFixture(t, filepath.Join(origin, "a.txt"), content)
+	gitenvtest.Git(t, origin, "add", ".")
+	gitenvtest.Git(t, origin, "commit", "-q", "-m", "a")
+	gitenvtest.Git(t, origin, "config", "uploadpack.allowFilter", "true")
 	marker := filepath.Join(t.TempDir(), "fired")
-	gitenvtest.Git(t, clone, "config", "core.gitProxy", firingScript(t, marker))
-	requireCompleted(t, clone, marker, "status", "--short")
+	script := filepath.Join(t.TempDir(), "upload.sh")
+	writeExecutable(t, script, "#!/bin/sh\necho fired >> '"+marker+"'\nexec git-upload-pack \"$@\"\n")
+	renamedClone := func() string {
+		clone := filepath.Join(t.TempDir(), "partial")
+		gitenvtest.Git(t, origin, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+origin, clone)
+		gitenvtest.Git(t, clone, "read-tree", "HEAD")
+		gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", script)
+		gitenvtest.Git(t, clone, "rm", "-q", "--cached", "a.txt")
+		writeFixture(t, filepath.Join(clone, "b.txt"), content+"moved\n")
+		gitenvtest.Git(t, clone, "add", "b.txt")
+		return clone
+	}
+	rawGit(t, renamedClone(), "status", "--short")
+	if !fired(marker) {
+		t.Fatal("control: raw git status did not lazy-fetch through the upload-pack of the repo")
+	}
+	removeMarker(t, marker)
+	out, err := gitenvOutput(t, renamedClone(), "status", "--short")
+	if err == nil || !strings.Contains(string(out), "from promisor remote") {
+		t.Fatalf("git status = %v, want git's promisor failure with lazy fetch disabled\n%s", err, out)
+	}
+	if fired(marker) {
+		t.Fatal("git status ran the upload-pack the repo sets")
+	}
 }
 
 func TestFetchCannotRunTheCredentialHelperOfTheRepo(t *testing.T) {

@@ -165,6 +165,9 @@ func (state *hardening) configured(ctx context.Context, dir string, args []strin
 	}
 	state.settings = append(state.settings, neutralisedSettings(entries)...)
 	state.settings = append(state.settings, noSubmoduleRecursion()...)
+	if !mayLazyFetch(args[verb]) {
+		state.variables = append(state.variables, noLazyFetchVariable)
+	}
 	return nil
 }
 

@@ -56,16 +56,18 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 		{key: "protocol.ext.allow", value: "never"},
 	}
 	if verb < len(args) && runsConfiguredCommands(args[verb:]) {
+		if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+			return nil, nil, err
+		}
 		entries, err := listEntries(ctx, dir, args[:verb])
 		if err != nil {
 			return nil, nil, err
 		}
-		if args[verb] == "pull" {
-			if err := refuseLocalUploadPack(entries); err != nil {
-				return nil, nil, err
-			}
+		if err := refuseLocalUploadPack(entries); err != nil {
+			return nil, nil, err
 		}
 		overrides = append(overrides, neutralisedSettings(entries)...)
+		overrides = append(overrides, noSubmoduleRecursion()...)
 	}
 	argv := slices.Clone(args[:verb])
 	if verb < len(args) {
@@ -215,6 +217,53 @@ func refuseLocalUploadPack(entries []entry) error {
 		}
 	}
 	return nil
+}
+
+type submoduleRefusalError struct{}
+
+func (submoduleRefusalError) Error() string {
+	return "refused: the submodule verb would run the commands of each submodule's configuration"
+}
+
+type recursionRefusalError struct {
+	option string
+}
+
+func (refusal recursionRefusalError) Error() string {
+	return fmt.Sprintf("refused: %s would descend into submodules and run their configured transport", refusal.option)
+}
+
+func refuseSubmoduleTransport(verb string, options []string) error {
+	if verb == "submodule" {
+		return submoduleRefusalError{}
+	}
+	for _, option := range options {
+		if requestsRecursion(option) {
+			return recursionRefusalError{option: option}
+		}
+	}
+	return nil
+}
+
+func requestsRecursion(word string) bool {
+	if !strings.HasPrefix(word, "--") {
+		return false
+	}
+	name, value, hasValue := strings.Cut(word[len("--"):], "=")
+	return isRecurseSubmodulesOption(name) && (!hasValue || value != "no")
+}
+
+const recurseSubmodulesName = "recurse-submodules"
+
+func isRecurseSubmodulesOption(name string) bool {
+	return name != "" && (strings.HasPrefix(recurseSubmodulesName, name) || strings.HasPrefix(name, recurseSubmodulesName))
+}
+
+func noSubmoduleRecursion() []setting {
+	return []setting{
+		{key: "submodule.recurse", value: disabledValue},
+		{key: "fetch.recurseSubmodules", value: disabledValue},
+	}
 }
 
 func isLocal(scope string) bool {

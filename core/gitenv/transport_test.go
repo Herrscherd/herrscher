@@ -41,6 +41,15 @@ func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
 			key:  "remote.other.uploadpack",
 		},
 		{
+			name: "pull --all, which fetch forwards to every remote",
+			setup: func(t *testing.T, _, clone, script string) {
+				t.Helper()
+				gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", script)
+			},
+			pull: []string{"pull", "--all"},
+			key:  "remote.origin.uploadpack",
+		},
+		{
 			name: "a positional remote after -j",
 			setup: func(t *testing.T, origin, clone, script string) {
 				t.Helper()
@@ -84,12 +93,31 @@ func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
 	}
 }
 
-func TestLocalUploadPackOnlyRefusesPull(t *testing.T) {
+func TestPartialCloneLazyFetchOfTheRepoRunsNoUploadPack(t *testing.T) {
 	isolateGitConfig(t)
-	_, clone := originAndClone(t)
-	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", "false")
-	for _, args := range [][]string{{"status", "--porcelain"}, {"diff"}, {"log", "-1"}} {
-		requireOutcome(t, gitenv.Command(t.Context(), append([]string{"-C", clone}, args...)...), "")
+	origin := gitenvtest.NewRepo(t, "main")
+	advanceOrigin(t, origin, "one")
+	advanceOrigin(t, origin, "two")
+	gitenvtest.Git(t, origin, "config", "uploadpack.allowFilter", "true")
+	marker := filepath.Join(t.TempDir(), "fired")
+	script := filepath.Join(t.TempDir(), "upload.sh")
+	writeExecutable(t, script, "#!/bin/sh\necho fired >> '"+marker+"'\nexec git-upload-pack \"$@\"\n")
+	partialClone := func() string {
+		dir := filepath.Join(t.TempDir(), "clone")
+		gitenvtest.Git(t, origin, "clone", "-q", "--filter=blob:none", "--no-checkout", "file://"+origin, dir)
+		gitenvtest.Git(t, dir, "config", "remote.origin.uploadpack", script)
+		return dir
+	}
+	rawGit(t, partialClone(), "show", "HEAD:f.txt")
+	if !fired(marker) {
+		t.Fatal("control: raw git show did not lazy-fetch through the upload-pack of the repo")
+	}
+	removeMarker(t, marker)
+	clone := partialClone()
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", clone, "show", "HEAD:f.txt"), "remote.origin.uploadpack")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", clone, "diff", "HEAD~1", "HEAD"), "remote.origin.uploadpack")
+	if fired(marker) {
+		t.Fatal("git lazy-fetched through the upload-pack the repo sets")
 	}
 }
 
@@ -233,7 +261,7 @@ func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
 	sub := gitenvtest.NewRepo(t, "main")
 	advanceOrigin(t, sub, "sub")
 	super := gitenvtest.NewRepo(t, "main")
-	gitenvtest.Git(t, super, "submodule", "add", sub, "sub")
+	mustGit(t, super, "submodule", "add", sub, "sub")
 	gitenvtest.Git(t, super, "commit", "-q", "-m", "submodule")
 	marker := filepath.Join(t.TempDir(), "fired")
 	script := filepath.Join(t.TempDir(), "update.sh")
@@ -249,7 +277,7 @@ func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
 		t.Fatal("control: raw git submodule update did not run the update command of the repo")
 	}
 	removeMarker(t, marker)
-	requireOutcome(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "the submodule verb")
 	if fired(marker) {
 		t.Fatal("git submodule update ran the update command the repo sets")
 	}

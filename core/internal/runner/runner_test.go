@@ -22,13 +22,19 @@ func TestLocalRunsInPlace(t *testing.T) {
 		t.Fatalf("argv = %q", got)
 	}
 	overrides := gitConfigOverrides(cmd.Env)
-	for key, want := range map[string]string{"core.fsmonitor": "false", "protocol.ext.allow": "never"} {
-		if got, ok := overrides[key]; !ok || got != want {
-			t.Fatalf("override %s = %q (set %v), want %q: %v", key, got, ok, want, cmd.Env)
+	want := map[string]string{
+		"core.fsmonitor":          "false",
+		"protocol.ext.allow":      "never",
+		"submodule.recurse":       "false",
+		"fetch.recurseSubmodules": "false",
+	}
+	for key, value := range want {
+		if got, ok := overrides[key]; !ok || got != value {
+			t.Fatalf("override %s = %q (set %v), want %q: %v", key, got, ok, value, cmd.Env)
 		}
 	}
-	if len(overrides) != 2 {
-		t.Fatalf("overrides = %v, want exactly the base pair", overrides)
+	if len(overrides) != len(want) {
+		t.Fatalf("overrides = %v, want exactly %v", overrides, want)
 	}
 	if got := (Local{}).Describe(); got != "local" {
 		t.Fatalf("Describe = %q", got)

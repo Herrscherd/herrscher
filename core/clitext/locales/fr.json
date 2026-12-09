@@ -4269,6 +4269,11 @@
     "other": "refusé : l'origine du clonage {{.Origin}} commence par un tiret et serait lue comme une option"
   },
   {
+    "id": "cli.worktree.git_global_option_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_global_option_refused)",
+    "other": "refusé : l'option git {{.Option}} n'est pas connue de herrscher, elle pourrait masquer la commande lancée"
+  },
+  {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
     "other": "impossible de vérifier l'état propre de {{.Path}} : {{.Err}}"

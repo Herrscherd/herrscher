@@ -4269,6 +4269,11 @@
     "other": "refused: the clone origin {{.Origin}} starts with a dash and would be read as an option"
   },
   {
+    "id": "cli.worktree.git_global_option_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_global_option_refused)",
+    "other": "refused: the git option {{.Option}} is not one herrscher knows, so it could hide the command it runs"
+  },
+  {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
     "other": "cannot verify clean state of {{.Path}}: {{.Err}}"

@@ -134,7 +134,10 @@ type hardening struct {
 }
 
 func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
-	verb := verbAt(args)
+	verb, err := verbAt(args)
+	if err != nil {
+		return nil, nil, err
+	}
 	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
 	if verb < len(args) {
 		if err := state.apply(ctx, dir, args, verb); err != nil {
@@ -234,7 +237,7 @@ func mayLazyFetch(verb string) bool {
 
 func isLocalVerb(verb string) bool {
 	switch verb {
-	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "branch", "version":
+	case "rev-parse", "symbolic-ref", configOptionName, "for-each-ref", "show-ref", "branch", "version":
 		return true
 	}
 	return false
@@ -272,7 +275,7 @@ func configEnvironment(overrides []setting) []string {
 
 func runsConfiguredCommands(words []string) bool {
 	switch words[0] {
-	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "remote", lsRemoteVerb,
+	case "rev-parse", "symbolic-ref", configOptionName, "for-each-ref", "show-ref", "remote", lsRemoteVerb,
 		"fetch", "push", "branch", "init", "clone", "version":
 		return false
 	case "worktree":
@@ -307,7 +310,7 @@ func listEntriesAtDepth(ctx context.Context, dir string, globals []string, depth
 }
 
 func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
-	out, err := gitSettingsOutput(ctx, dir, globals, "config", "--show-scope", "-z", "--get-regexp", ".")
+	out, err := gitSettingsOutput(ctx, dir, globals, configOptionName, "--show-scope", "-z", "--get-regexp", ".")
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -594,6 +597,15 @@ func (refusal OriginRefusalError) Error() string {
 	return fmt.Sprintf("refused: the clone origin %s starts with a dash and would be read as an option", refusal.Origin)
 }
 
+// UnknownGlobalOptionError refuses a git global option herrscher does not know, since git could read it as the command.
+type UnknownGlobalOptionError struct {
+	Option string
+}
+
+func (refusal UnknownGlobalOptionError) Error() string {
+	return fmt.Sprintf("refused: the git option %s is not one herrscher knows, so it could hide the command it runs", refusal.Option)
+}
+
 // RefuseCloneOrigin refuses an origin that would be read as an option of the clone command.
 func RefuseCloneOrigin(origin string) error {
 	if strings.HasPrefix(origin, "-") {
@@ -839,26 +851,55 @@ func isDiffVerb(verb string) bool {
 	return false
 }
 
-func verbAt(args []string) int {
+func verbAt(args []string) (int, error) {
 	for position := 0; position < len(args); position++ {
 		arg := args[position]
 		switch {
 		case takesValue(arg):
 			position++
+		case isValuelessGlobal(arg):
 		case strings.HasPrefix(arg, "-"):
+			return position, UnknownGlobalOptionError{Option: arg}
 		default:
-			return position
+			return position, nil
 		}
 	}
-	return len(args)
+	return len(args), nil
 }
 
 func takesValue(arg string) bool {
 	switch arg {
-	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source":
+	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source", "--shallow-file":
 		return true
 	}
 	return isSeparatedLongConfig(arg)
+}
+
+func isValuelessGlobal(arg string) bool {
+	switch arg {
+	case "-p", "-P", "--paginate", "--no-pager", "--bare", "--no-replace-objects", "--literal-pathspecs",
+		"--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-lazy-fetch",
+		"--no-advice", "--version", "--help", "--exec-path", "--html-path", "--man-path", "--info-path":
+		return true
+	}
+	return isAttachedGlobal(arg)
+}
+
+func isAttachedGlobal(arg string) bool {
+	if strings.HasPrefix(arg, "-c") || strings.HasPrefix(arg, "-C") {
+		return len(arg) > len("-c")
+	}
+	name, value, hasValue := strings.Cut(arg, "=")
+	name, isLong := strings.CutPrefix(name, "--")
+	return hasValue && isLong && isAttachableGlobal(name, value)
+}
+
+func isAttachableGlobal(name, value string) bool {
+	switch name {
+	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "exec-path", "html-path", "man-path", "info-path", configOptionName:
+		return value != ""
+	}
+	return false
 }
 
 func isSeparatedLongConfig(arg string) bool {

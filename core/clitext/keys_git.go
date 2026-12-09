@@ -13,6 +13,7 @@ const (
 	GitTransportConfigRefused = "cli.worktree.git_transport_config_refused"
 	GitProgramOptionRefused   = "cli.worktree.git_program_option_refused"
 	GitOriginRefused          = "cli.worktree.git_origin_refused"
+	GitGlobalOptionRefused    = "cli.worktree.git_global_option_refused"
 )
 
 func gitKeys() map[Key][]string {
@@ -25,5 +26,6 @@ func gitKeys() map[Key][]string {
 		GitTransportConfigRefused: {ParamVerb, ParamKey},
 		GitProgramOptionRefused:   {ParamOption},
 		GitOriginRefused:          {ParamOrigin},
+		GitGlobalOptionRefused:    {ParamOption},
 	}
 }

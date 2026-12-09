@@ -419,8 +419,9 @@ func isGitenvError(err error) bool {
 	var transportConfig gitenv.TransportConfigRefusalError
 	var programOption gitenv.ProgramOptionRefusalError
 	var origin gitenv.OriginRefusalError
+	var globalOption gitenv.UnknownGlobalOptionError
 	return errors.As(err, &settings) || errors.As(err, &upload) || errors.As(err, &submodule) || errors.As(err, &recursion) || errors.As(err, &config) ||
-		errors.As(err, &transportConfig) || errors.As(err, &programOption) || errors.As(err, &origin)
+		errors.As(err, &transportConfig) || errors.As(err, &programOption) || errors.As(err, &origin) || errors.As(err, &globalOption)
 }
 
 func withoutAllowList(env []string) []string {

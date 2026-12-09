@@ -47,6 +47,7 @@ func TestTransportVerbsSeeThroughGlobalOptionsThatTakeASeparateValue(t *testing.
 		{"--work-tree", "config"},
 		{"--namespace", "config"},
 		{"--config-env", "a=ENV"},
+		{"--shallow-file", "config"},
 	}
 	for _, global := range globals {
 		t.Run(global[0], func(t *testing.T) {
@@ -54,6 +55,16 @@ func TestTransportVerbsSeeThroughGlobalOptionsThatTakeASeparateValue(t *testing.
 			argv = append(argv, "-c", "remote.origin.uploadpack=x", "fetch", "origin")
 			requireRefusal(t, gitenv.Command(t.Context(), argv...), "remote.origin.uploadpack")
 		})
+	}
+}
+
+func TestCommandRefusesAGlobalOptionItDoesNotKnow(t *testing.T) {
+	isolateGitConfig(t)
+	_, clone := originAndClone(t)
+	var unknown gitenv.UnknownGlobalOptionError
+	err := gitenv.Command(t.Context(), "-C", clone, "--future-opt", "config", "-c", "remote.origin.uploadpack=x", "fetch", "origin").Run()
+	if !errors.As(err, &unknown) || unknown.Option != "--future-opt" {
+		t.Fatalf("Run = %v, want an UnknownGlobalOptionError for --future-opt", err)
 	}
 }
 

@@ -174,7 +174,7 @@ The host builds its command registry once, at startup, in a fixed order:
 
 1. The host verbs, all of them, so a plugin can never displace one.
 2. The plugin memory verbs, in the order the plugins registered them.
-3. The contributed commands, in gateway order: the order in which the gateways were registered, as `GatewayHub.Kinds()` lists them.
+3. The contributed commands, in gateway order: the order in which the gateway plugins are declared, as `GatewayHub.Kinds()` lists them. It never depends on which gateway came up first or on a `Retry`. A contributed command's path starts with its gateway's kind, so two different gateways never overlap. Two gateway plugins declaring the same kind are not both used: the first declared owns the kind, and the later one is refused at startup with a notice, before anything is built. If the first cannot come up, the kind stays down; the later declaration is not tried in its place.
 
 The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. The overlap rule applies on every channel and in every family.
 

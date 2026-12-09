@@ -35,7 +35,7 @@ func buildRegistryWithPluginMemoryVerbs(t *testing.T, lang i18n.Language, warnin
 	return reg, err
 }
 
-func TestAPluginMemoryVerbOverlappingAHostConnectionVerbIsLeftOutAndTheHostStarts(t *testing.T) {
+func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *testing.T) {
 	cases := []struct {
 		lang i18n.Language
 		want string

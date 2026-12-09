@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,10 +15,11 @@ import (
 // GatewayHub holds every registered gateway plugin instantiated into a
 // GatewaySet, keyed by Manifest.Kind. It is the core's multi-gateway port: the
 // daemon resolves a session's bound gateways through it instead of hand-wiring a
-// single gateway. Kinds() preserves registration order.
+// single gateway. Kinds() lists them in declaration order.
 type GatewayHub struct {
 	sets         map[string]contracts.GatewaySet
-	order        []string
+	declared     []string
+	refused      []string
 	failures     []string
 	unconfigured []string
 	pending      []contracts.Plugin
@@ -39,9 +41,16 @@ func BuildHub(ctx context.Context, plugins []contracts.Plugin, getenv func(strin
 	var candidates []contracts.Plugin
 	for idx := range plugins {
 		plugin := plugins[idx]
-		if plugin.Gateway != nil {
-			candidates = append(candidates, plugin)
+		if plugin.Gateway == nil {
+			continue
 		}
+		kind := plugin.Manifest.Kind
+		if slices.Contains(hub.declared, kind) {
+			hub.refused = append(hub.refused, kind)
+			continue
+		}
+		hub.declared = append(hub.declared, kind)
+		candidates = append(candidates, plugin)
 	}
 	hub.attempt(ctx, candidates)
 	if len(hub.sets) == 0 {
@@ -69,9 +78,6 @@ func (h *GatewayHub) attempt(ctx context.Context, candidates []contracts.Plugin)
 			h.failures = append(h.failures, line)
 			h.pending = append(h.pending, plugin)
 			continue
-		}
-		if _, dup := h.sets[plugin.Manifest.Kind]; !dup {
-			h.order = append(h.order, plugin.Manifest.Kind)
 		}
 		h.sets[plugin.Manifest.Kind] = set
 	}
@@ -141,7 +147,7 @@ func (h *GatewayHub) AwaitPending(ctx context.Context, window time.Duration, not
 			wait = h.retryMax
 		}
 		if note != nil {
-			note(h.Failures(), wait)
+			note(append([]string(nil), h.failures...), wait)
 		}
 		select {
 		case <-ctx.Done():
@@ -153,14 +159,25 @@ func (h *GatewayHub) AwaitPending(ctx context.Context, window time.Duration, not
 	return joined
 }
 
-// Kinds returns the built gateway kinds in registration order.
-func (h *GatewayHub) Kinds() []string { return append([]string(nil), h.order...) }
+// Kinds returns the built gateway kinds in declaration order, whichever came up first.
+func (h *GatewayHub) Kinds() []string {
+	var kinds []string
+	for _, kind := range h.declared {
+		if _, built := h.sets[kind]; built {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds
+}
 
 // Failures returns one "kind: reason" line per gateway that did not build and
 // could not be waited into existence either, for the caller to log. It is empty
 // when every registered gateway came up. Gateways nobody configured are not in
 // here (see Unconfigured).
 func (h *GatewayHub) Failures() []string { return append([]string(nil), h.failures...) }
+
+// Refused lists the kinds a later plugin declared after an earlier one already did.
+func (h *GatewayHub) Refused() []string { return append([]string(nil), h.refused...) }
 
 // Unconfigured returns one "kind: reason" line per gateway that was skipped
 // because the config it declares is absent. They are reported apart from
@@ -179,8 +196,9 @@ func (h *GatewayHub) Get(kind string) (contracts.GatewaySet, bool) {
 // the hub has one. It preserves the pre-hub "first registered gateway" behavior
 // for callers not yet gateway-aware.
 func (h *GatewayHub) First() (contracts.GatewaySet, bool) {
-	if len(h.order) == 0 {
+	kinds := h.Kinds()
+	if len(kinds) == 0 {
 		return contracts.GatewaySet{}, false
 	}
-	return h.sets[h.order[0]], true
+	return h.sets[kinds[0]], true
 }

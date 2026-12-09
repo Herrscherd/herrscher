@@ -400,6 +400,11 @@
     "other": "herrscher : passerelle indisponible : {{.Failure}}"
   },
   {
+    "id": "cli.serve.gateway_refused",
+    "description": "Ligne d'erreur pour une passerelle refusée au démarrage parce qu'un plugin précédent déclare déjà son type",
+    "other": "herrscher : passerelle refusée, le type {{.Kind}} est déjà déclaré par un plugin précédent"
+  },
+  {
     "id": "cli.serve.hub_stopped",
     "description": "Erreur quand le hub interne s'arrête pendant que la fenêtre du terminal est ouverte",
     "other": "le hub s'est arrêté, la fenêtre s'est donc fermée : {{.Err}}"

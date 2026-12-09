@@ -26,6 +26,8 @@ func (f fakeGatewayStatus) Unconfigured() []string { return f.unconfigured }
 
 func (f fakeGatewayStatus) Failures() []string { return f.failures }
 
+func (f fakeGatewayStatus) Refused() []string { return nil }
+
 func (f fakeGatewayStatus) AwaitPending(_ context.Context, _ time.Duration, note func([]string, time.Duration)) int {
 	note(f.pending, f.wait)
 	return len(f.pending)

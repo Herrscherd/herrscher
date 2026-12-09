@@ -942,3 +942,17 @@ func TestAConnectorVerbIsNotJudgedByTheLevelTable(t *testing.T) {
 		t.Fatalf("agent refused a connector verb declared write: %+v", why)
 	}
 }
+
+func TestTheLevelCheckOfSessionCreateReachesMemberAndAgentAtWriteAndRefusesAdminister(t *testing.T) {
+	request := func(level contracts.Level) Request {
+		return Request{Path: []string{"session", "create"}, Access: declaredAt("session", level)}
+	}
+	for _, role := range []Role{RoleMember, RoleAgent} {
+		if levelRefused(request(contracts.LevelWrite), role) {
+			t.Fatalf("%s refused at the declared level écrire of session create", role)
+		}
+		if !levelRefused(request(contracts.LevelAdmin), role) {
+			t.Fatalf("%s reaches administer on session create", role)
+		}
+	}
+}

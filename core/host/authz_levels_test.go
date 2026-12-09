@@ -22,8 +22,8 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 	}
 	for _, tc := range types {
 		declared := reg.AccessOf(tc.path)
-		if declared == nil || declared.Level != tc.level {
-			t.Fatalf("%s: declared %+v, want level %s", tc.name, declared, tc.level)
+		if declared == nil || declared.Resource != "session" || declared.Level != tc.level {
+			t.Fatalf("%s: declared %+v, want session at level %s", tc.name, declared, tc.level)
 		}
 		for _, role := range tc.roles {
 			principal := authz.Principal{ID: "chat:1"}

@@ -76,7 +76,7 @@ func TestAnAdministerOperationIsAdmittedToTheOperatorAndRefusedUnderEveryGrant(t
 		{AccessWrite, "write"},
 		{AccessSend, "send"},
 	}
-	request := Request{Operation: "purge", Target: testInstance, Paths: map[string]string{"path": "Neublox/a.md"}}
+	request := Request{Operation: "purge", Target: testInstance, Paths: map[string]string{"path": "Dossier/a.md"}}
 	for _, grant := range grants {
 		t.Run(grant.name, func(t *testing.T) {
 			caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon", Worktree: t.TempDir()}

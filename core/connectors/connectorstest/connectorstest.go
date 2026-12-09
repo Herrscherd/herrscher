@@ -61,6 +61,8 @@ type Fake struct {
 	runs          []contracts.SignInRun
 	lent          []string
 	oauth         contracts.OAuthEndpoint
+	pages         contracts.ConnectorPages
+	defaultHost   string
 	hold          chan struct{}
 	held          chan struct{}
 	unsent        bool
@@ -111,6 +113,14 @@ func (f *Fake) UseOAuth(endpoint contracts.OAuthEndpoint) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.oauth = endpoint
+}
+
+// UseSignInPages sets the pages and the default host of the renewing kind, before Connector declares it.
+func (f *Fake) UseSignInPages(pages contracts.ConnectorPages, defaultHost string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pages = pages
+	f.defaultHost = defaultHost
 }
 
 // CapListings makes every listing keep its first limit entries and say it left the others out.
@@ -184,6 +194,7 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 		}
 		renewing.Settings = append(slices.Clone(kind.Settings), contracts.ConnectorSetting{Key: RenewingHost, Help: "fake.setting.host"})
 		renewing.HostSetting = RenewingHost
+		renewing.Pages, renewing.DefaultHost = f.signInPages()
 		kinds = append(kinds, renewing)
 	}
 	return kinds
@@ -192,6 +203,12 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 type instance struct {
 	fake *Fake
 	dir  string
+}
+
+func (f *Fake) signInPages() (contracts.ConnectorPages, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.pages, f.defaultHost
 }
 
 func (f *Fake) oauthEndpoint() contracts.OAuthEndpoint {

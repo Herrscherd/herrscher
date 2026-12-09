@@ -21,8 +21,8 @@ const (
 	HostFaultConnectionType         = "cli.host.fault.connection_type"
 	HostFaultConnectionClaudeOnly   = "cli.host.fault.connection_token_vendor"
 	HostFaultConnectionBlankInput   = "cli.host.fault.connection_token_empty"
-	HostFaultGitHubConnectorMissing = "cli.host.fault.github_connector_missing"
-	HostFaultGitHubKindMissing      = "cli.host.fault.github_kind_missing"
+	HostFaultSignInConnectorMissing = "cli.host.fault.sign_in_connector_missing"
+	HostFaultSignInKindMissing      = "cli.host.fault.sign_in_kind_missing"
 	HostFaultClaudeQuotaExhausted   = "cli.host.fault.claude_token_exhausted"
 	HostFaultClaudeAccessRefused    = "cli.host.fault.claude_token_refused"
 	ParamType                       = "Type"
@@ -51,8 +51,8 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionType:         nil,
 		HostFaultConnectionClaudeOnly:   nil,
 		HostFaultConnectionBlankInput:   nil,
-		HostFaultGitHubConnectorMissing: nil,
-		HostFaultGitHubKindMissing:      nil,
+		HostFaultSignInConnectorMissing: nil,
+		HostFaultSignInKindMissing:      nil,
 		HostFaultClaudeQuotaExhausted:   nil,
 		HostFaultClaudeAccessRefused:    nil,
 	}

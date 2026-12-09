@@ -18,6 +18,7 @@ const gitHubEventBuffer = 2
 
 type gitHubLink interface {
 	status(ctx context.Context) (gitHubStatus, error)
+	installURL() string
 	connect(ctx context.Context, text func(key string, params map[string]any) string, show func(link, note string)) error
 }
 
@@ -29,8 +30,12 @@ type gitHubStatus struct {
 }
 
 type liveGitHub struct {
-	connections host.GitHubConnections
+	connections host.SignInConnections
 	host        contracts.ForgeHost
+}
+
+func (link liveGitHub) installURL() string {
+	return link.connections.Pages().Install
 }
 
 func (link liveGitHub) status(ctx context.Context) (gitHubStatus, error) {
@@ -226,6 +231,13 @@ func (model *setupModel) gitHubConnectDone(done gitHubConnectDoneMsg) tea.Cmd {
 	return model.githubStatus()
 }
 
+func (model *setupModel) installURL() string {
+	if link := model.deps.github; link != nil {
+		return link.installURL()
+	}
+	return ""
+}
+
 func (model *setupModel) githubRows() []setupRow {
 	rows := []setupRow{line(toneGroup, model.text(clitext.SetupGitHubTitle, nil)), model.githubStateRow()}
 	if model.github.awaiting {
@@ -234,7 +246,7 @@ func (model *setupModel) githubRows() []setupRow {
 	if model.github.failure != nil {
 		rows = append(rows, line(toneBad, "  ✗ "+model.text(clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: model.github.failure.Error()})))
 	}
-	return append(rows, action(model.text(clitext.SetupGitHubConnect, nil), model.text(clitext.SetupGitHubInstall, clitext.Params{clitext.ParamURL: host.GitHubAppInstallURL}), func(target *setupModel) tea.Cmd { return target.connectGitHub() }))
+	return append(rows, action(model.text(clitext.SetupGitHubConnect, nil), model.text(clitext.SetupGitHubInstall, clitext.Params{clitext.ParamURL: model.installURL()}), func(target *setupModel) tea.Cmd { return target.connectGitHub() }))
 }
 
 func (model *setupModel) githubStateRow() setupRow {
@@ -287,7 +299,7 @@ func (model *setupModel) connectionRows() []setupRow {
 }
 
 func liveGitHubLink() gitHubLink {
-	connections, err := host.TerminalGitHub()
+	connections, err := host.TerminalSignIn(forgeport.KindGitHub)
 	if err != nil {
 		return nil
 	}

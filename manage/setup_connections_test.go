@@ -14,9 +14,14 @@ import (
 )
 
 const (
-	fakeGitHubLink = "https://github.com/login/device"
-	fakeGitHubNote = "To connect github.com, open https://github.com/login/device and enter the code ABCD-1234."
+	fakeGitHubLink    = "https://github.com/login/device"
+	fakeGitHubInstall = "https://github.com/apps/herrscher-for-github/installations/new"
+	fakeGitHubNote    = "To connect github.com, open https://github.com/login/device and enter the code ABCD-1234."
 )
+
+func (f *fakeGitHub) installURL() string {
+	return fakeGitHubInstall
+}
 
 type fakeGitHub struct {
 	connected  bool

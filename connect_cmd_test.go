@@ -18,10 +18,14 @@ import (
 )
 
 const (
-	connectTestClientID = "Iv1-connect-test"
-	connectTestAccess   = "ghu_connect_test_access"
-	connectTestRefresh  = "ghr_connect_test_refresh"
-	connectTestFolders  = "herrscherd/herrscher"
+	connectTestClientID    = "Iv1-connect-test"
+	connectTestAccess      = "ghu_connect_test_access"
+	connectTestRefresh     = "ghr_connect_test_refresh"
+	connectTestFolders     = "herrscherd/herrscher"
+	connectTestInstallPage = "https://github.com/apps/herrscher-for-github/installations/new"
+	connectTestRevokePage  = "https://github.com/settings/connections/applications/"
+	connectTestHost        = "github.com"
+	connectTestFamily      = forgeport.KindGitHub
 )
 
 func isolateConnectState(t *testing.T) {
@@ -31,7 +35,7 @@ func isolateConnectState(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 }
 
-func connectFixture(t *testing.T, expiry time.Time) host.GitHubConnections {
+func connectFixture(t *testing.T, expiry time.Time) host.SignInConnections {
 	t.Helper()
 	isolateConnectState(t)
 	fake := connectorstest.New(t, forgeport.KindGitHub)
@@ -41,7 +45,8 @@ func connectFixture(t *testing.T, expiry time.Time) host.GitHubConnections {
 		ClientID: connectTestClientID,
 	})
 	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
-	github, err := host.NewGitHubConnections(filepath.Join(t.TempDir(), "state.json"), fake.Connector())
+	fake.UseSignInPages(contracts.ConnectorPages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
+	github, err := host.NewSignInConnections(filepath.Join(t.TempDir(), "state.json"), fake.Connector())
 	if err != nil {
 		t.Fatalf("NewGitHubConnections: %v", err)
 	}
@@ -52,16 +57,16 @@ func usableUntil() time.Time {
 	return time.Now().Add(time.Hour)
 }
 
-func runConnectCommand(t *testing.T, github host.GitHubConnections, args ...string) (string, error) {
+func runConnectCommand(t *testing.T, github host.SignInConnections, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := dispatchConnect(t.Context(), testMessages(), testLang(), github, args, &out)
+	err := dispatchConnect(t.Context(), testMessages(), testLang(), []host.SignInConnections{github}, args, &out)
 	return out.String(), err
 }
 
-func connectGitHubForTest(t *testing.T, github host.GitHubConnections) {
+func connectGitHubForTest(t *testing.T, github host.SignInConnections) {
 	t.Helper()
-	if _, err := runConnectCommand(t, github, connectProviderGitHub, connectArgFolders, connectTestFolders); err != nil {
+	if _, err := runConnectCommand(t, github, connectTestFamily, connectArgFolders, connectTestFolders); err != nil {
 		t.Fatalf("connect github: %v", err)
 	}
 }
@@ -72,19 +77,19 @@ func translatedText(key clitext.Key, params clitext.Params) string {
 
 func TestConnectGitHubStoresOneConnectionNamedGitHub(t *testing.T) {
 	github := connectFixture(t, usableUntil())
-	out, err := runConnectCommand(t, github, connectProviderGitHub, connectArgFolders, connectTestFolders)
+	out, err := runConnectCommand(t, github, connectTestFamily, connectArgFolders, connectTestFolders)
 	if err != nil {
 		t.Fatalf("connect github: %v", err)
 	}
-	if want := translatedText(clitext.ConnectDone, clitext.Params{clitext.ParamHost: connectDefaultHost}); !strings.Contains(out, want) {
+	if want := translatedText(clitext.ConnectDone, clitext.Params{clitext.ParamHost: connectTestHost}); !strings.Contains(out, want) {
 		t.Fatalf("connect output = %q, want %q", out, want)
 	}
 	connections, err := github.Connections(t.Context())
 	if err != nil {
 		t.Fatalf("Connections: %v", err)
 	}
-	if len(connections) != 1 || connections[0].Name != "github" || connections[0].Host.String() != connectDefaultHost {
-		t.Fatalf("connections = %+v, want one connection named github on %s", connections, connectDefaultHost)
+	if len(connections) != 1 || connections[0].Name != "github" || connections[0].Host.String() != connectTestHost {
+		t.Fatalf("connections = %+v, want one connection named github on %s", connections, connectTestHost)
 	}
 }
 
@@ -122,11 +127,11 @@ func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 	github := connectFixture(t, usableUntil())
 	connectGitHubForTest(t, github)
-	out, err := runConnectCommand(t, github, connectSubLogout)
+	out, err := runConnectCommand(t, github, connectTestFamily, connectSubLogout)
 	if err != nil {
 		t.Fatalf("logout: %v", err)
 	}
-	if want := translatedText(clitext.ConnectLogoutDone, clitext.Params{clitext.ParamHost: connectDefaultHost}); !strings.Contains(out, want) {
+	if want := translatedText(clitext.ConnectLogoutDone, clitext.Params{clitext.ParamHost: connectTestHost}); !strings.Contains(out, want) {
 		t.Fatalf("logout = %q, want %q", out, want)
 	}
 	connections, err := github.Connections(t.Context())
@@ -136,11 +141,11 @@ func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 	if len(connections) != 0 {
 		t.Fatalf("connections after logout = %+v, want none", connections)
 	}
-	again, err := runConnectCommand(t, github, connectSubLogout)
+	again, err := runConnectCommand(t, github, connectTestFamily, connectSubLogout)
 	if err != nil {
 		t.Fatalf("second logout: %v", err)
 	}
-	if want := translatedText(clitext.ConnectLogoutNothing, clitext.Params{clitext.ParamHost: connectDefaultHost}); !strings.Contains(again, want) {
+	if want := translatedText(clitext.ConnectLogoutNothing, clitext.Params{clitext.ParamHost: connectTestHost}); !strings.Contains(again, want) {
 		t.Fatalf("second logout = %q, want %q", again, want)
 	}
 }
@@ -148,11 +153,11 @@ func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 func TestLogoutSaysTheTokenIsNotRevokedAndNamesTheAppPage(t *testing.T) {
 	github := connectFixture(t, usableUntil())
 	connectGitHubForTest(t, github)
-	out, err := runConnectCommand(t, github, connectSubLogout)
+	out, err := runConnectCommand(t, github, connectTestFamily, connectSubLogout)
 	if err != nil {
 		t.Fatalf("logout: %v", err)
 	}
-	want := translatedText(clitext.ConnectLogoutRevoke, clitext.Params{clitext.ParamURL: gitHubAppRevokeURLBase + connectTestClientID})
+	want := translatedText(clitext.ConnectLogoutRevoke, clitext.Params{clitext.ParamURL: connectTestRevokePage + connectTestClientID})
 	if !strings.Contains(out, want) {
 		t.Fatalf("logout = %q, want %q", out, want)
 	}
@@ -165,14 +170,14 @@ func TestParseConnectArgsReadsTheHostAndTheFolders(t *testing.T) {
 		host    string
 		folders []string
 	}{
-		{"defaults", nil, connectDefaultHost, nil},
+		{"defaults", nil, connectTestHost, nil},
 		{"host with equals", []string{"--host=ghe.example.com"}, "ghe.example.com", nil},
 		{"host with next argument", []string{connectArgHost, "ghe.example.com"}, "ghe.example.com", nil},
-		{"folders", []string{connectArgFolders, "a/b,c/d"}, connectDefaultHost, []string{"a/b", "c/d"}},
+		{"folders", []string{connectArgFolders, "a/b,c/d"}, connectTestHost, []string{"a/b", "c/d"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			opts, err := parseConnectArgs(testMessages(), testLang(), tc.args)
+			opts, err := parseConnectArgs(testMessages(), testLang(), connectFixture(t, usableUntil()), tc.args)
 			if err != nil {
 				t.Fatalf("parseConnectArgs(%q): %v", tc.args, err)
 			}
@@ -196,7 +201,7 @@ func TestParseConnectArgsRefusesBadInput(t *testing.T) {
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := parseConnectArgs(testMessages(), testLang(), args); err == nil {
+			if _, err := parseConnectArgs(testMessages(), testLang(), connectFixture(t, usableUntil()), args); err == nil {
 				t.Fatalf("parseConnectArgs(%q) accepted bad input", args)
 			}
 		})
@@ -204,13 +209,13 @@ func TestParseConnectArgsRefusesBadInput(t *testing.T) {
 }
 
 func TestConnectFailureNamesTheHostAndTheCause(t *testing.T) {
-	forgeHost, err := contracts.ParseForgeHost(connectDefaultHost)
+	forgeHost, err := contracts.ParseForgeHost(connectTestHost)
 	if err != nil {
 		t.Fatalf("ParseForgeHost: %v", err)
 	}
 	cause := errors.New("the vault is locked")
 	err = connectFailure(testMessages(), testLang(), forgeHost, cause)
-	if err == nil || !strings.Contains(err.Error(), connectDefaultHost) || !strings.Contains(err.Error(), cause.Error()) {
+	if err == nil || !strings.Contains(err.Error(), connectTestHost) || !strings.Contains(err.Error(), cause.Error()) {
 		t.Fatalf("connectFailure = %v, want the host and the cause", err)
 	}
 }

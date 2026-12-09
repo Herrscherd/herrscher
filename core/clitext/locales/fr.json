@@ -9973,13 +9973,13 @@
     "other": "absent"
   },
   {
-    "id": "cli.host.fault.github_connector_missing",
-    "description": "Erreur de connect github : le connecteur github n'est pas compilé dans ce herrscher",
-    "other": "le connecteur github n'est pas compilé"
+    "id": "cli.host.fault.sign_in_connector_missing",
+    "description": "Erreur de connect : le connecteur de connexion n'est pas compilé dans ce herrscher",
+    "other": "le connecteur de connexion n'est pas compilé"
   },
   {
-    "id": "cli.host.fault.github_kind_missing",
-    "description": "Erreur de connect github : le connecteur github ne déclare aucune connexion interactive avec un réglage d'hôte",
-    "other": "le connecteur github ne déclare aucune connexion interactive avec un réglage d'hôte"
+    "id": "cli.host.fault.sign_in_kind_missing",
+    "description": "Erreur de connect : le connecteur ne déclare aucune connexion interactive avec un réglage d'hôte",
+    "other": "le connecteur ne déclare aucune connexion interactive avec un réglage d'hôte"
   }
 ]

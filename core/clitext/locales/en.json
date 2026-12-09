@@ -9832,14 +9832,14 @@
     "other": "herrscher: --token applies only to a claude connection: drop --token"
   },
   {
-    "id": "cli.host.fault.github_connector_missing",
-    "description": "Error of connect github: the github connector is not built in this herrscher",
-    "other": "the github connector is not built in"
+    "id": "cli.host.fault.sign_in_connector_missing",
+    "description": "Error of connect: the sign in connector is not built in this herrscher",
+    "other": "no connector of this build declares an interactive sign in with a host setting"
   },
   {
-    "id": "cli.host.fault.github_kind_missing",
-    "description": "Error of connect github: the github connector declares no interactive sign in with a host setting",
-    "other": "the github connector declares no interactive sign in with a host setting"
+    "id": "cli.host.fault.sign_in_kind_missing",
+    "description": "Error of connect: the connector declares no interactive sign in with a host setting",
+    "other": "the connector declares no interactive sign in with a host setting"
   },
   {
     "id": "cli.host.fault.connection_token_empty",

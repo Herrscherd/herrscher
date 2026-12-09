@@ -4,11 +4,19 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
 func TestHostsDifferingOnlyInADotOrADashGetDistinctInstanceNames(t *testing.T) {
-	first := gitHubInstanceName(forgeHostNamed(t, "gitlab.example.org"))
-	second := gitHubInstanceName(forgeHostNamed(t, "gitlab-example.org"))
+	fake := connectorstest.New(t, "forge")
+	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://forge.example.org/login", TokenURL: "https://forge.example.org/token", ClientID: "app"})
+	fake.UseSignInPages(contracts.ConnectorPages{}, "forge.example.org")
+	sign, err := NewSignInConnections("", fake.Connector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := sign.instanceName(forgeHostNamed(t, "gitlab.example.org"))
+	second := sign.instanceName(forgeHostNamed(t, "gitlab-example.org"))
 	if first == second {
 		t.Fatalf("both hosts are named %q", first)
 	}

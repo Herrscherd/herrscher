@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export GOWORK=off
 
 if [ -z "${CI:-}" ] && [ -z "${HERRSCHER_CHECK_SCOPED:-}" ]; then
-	exec systemd-run --user --scope -q -p MemoryMax="${HERRSCHER_CHECK_MEMORY:-16G}" -p MemorySwapMax=0 \
+	exec systemd-run --user --scope -q -p MemoryMax="${HERRSCHER_CHECK_MEMORY:-6G}" -p MemorySwapMax=0 \
 		env HERRSCHER_CHECK_SCOPED=1 bash "$(pwd)/scripts/check.sh" "$@"
 fi
 
@@ -83,7 +83,20 @@ timed() {
 	echo "$name took $((SECONDS - started)) s"
 }
 
-max_jobs=${HERRSCHER_CHECK_JOBS:-5}
+default_jobs=1
+if [ -n "${CI:-}" ]; then
+	default_jobs=5
+fi
+max_jobs=${HERRSCHER_CHECK_JOBS:-$default_jobs}
+local_test_parallelism=${HERRSCHER_CHECK_TEST_PARALLELISM:-3}
+
+capped_parallelism() {
+	if [ -n "${CI:-}" ] || [ "$1" -le "$local_test_parallelism" ]; then
+		echo "$1"
+	else
+		echo "$local_test_parallelism"
+	fi
+}
 
 declared_names=()
 declared_specs=()
@@ -212,7 +225,8 @@ names_in_part() {
 }
 
 race_tests_in_shards() {
-	local pkg=$1 workers=$2 part=${3:-} parts=${4:-} dir binary names batch_size
+	local pkg=$1 workers part=${3:-} parts=${4:-} dir binary names batch_size
+	workers=$(capped_parallelism "$2")
 	dir=$(go list -f '{{.Dir}}' "$pkg")
 	binary="$job_logs/$(package_label "$pkg").test"
 	capped go test -race -c -o "$binary" "$pkg"
@@ -316,7 +330,7 @@ selected_packages() {
 }
 
 race_tests_unsharded() {
-	local entry sharded=() sharded_paths unsharded_list grep_status=0 unsharded=()
+	local entry sharded=() sharded_paths unsharded_list grep_status=0 unsharded=() parallelism=()
 	for entry in "${test_shards[@]}" "${hash_shards[@]}"; do
 		sharded+=("${entry%%:*}")
 	done
@@ -330,7 +344,10 @@ race_tests_unsharded() {
 		return
 	fi
 	mapfile -t unsharded <<<"$unsharded_list"
-	capped go test -race -shuffle=on -timeout 30m "${unsharded[@]}"
+	if [ -z "${CI:-}" ]; then
+		parallelism=(-p "$local_test_parallelism")
+	fi
+	capped go test -race "${parallelism[@]}" -shuffle=on -timeout 30m "${unsharded[@]}"
 }
 
 e2e_scenarios() {

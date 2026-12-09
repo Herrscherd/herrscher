@@ -16,6 +16,20 @@ import (
 
 const rawArchiveDir = "raw"
 
+const (
+	e2eModel          = "claude-haiku-5-5"
+	e2eVaultEnv       = "OBSIDIAN_VAULT"
+	e2eConsolidateEnv = "TERMINAL_CONSOLIDATE_EVERY"
+	e2eMemoryAgentEnv = "TERMINAL_MEMORY_AGENT"
+	e2eConfigEnv      = "CLAUDE_CONFIG_DIR"
+)
+
+var e2eExtraEnv = []string{
+	"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
+	"ENABLE_CLAUDEAI_MCP_SERVERS=false",
+	"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+}
+
 type binaries struct {
 	herrscher string
 }
@@ -72,7 +86,7 @@ func printIntoVault(tb testing.TB, bins binaries, option setting, enabled bool, 
 	if plantErr := box.plantAgedNode(); plantErr != nil {
 		tb.Fatal(plantErr)
 	}
-	r := runner{binary: bins.herrscher, model: testModel, vaultEnv: testVaultEnv, consolidateEnv: testConsolidateEnv, memoryAgentEnv: testMemoryAgentEnv}
+	r := runner{binary: bins.herrscher, model: e2eModel, vaultEnv: e2eVaultEnv, consolidateEnv: e2eConsolidateEnv, memoryAgentEnv: e2eMemoryAgentEnv, configEnv: e2eConfigEnv, extraEnv: e2eExtraEnv}
 	if _, invokeErr := r.invoke(tb.Context(), box, step{prompt: prompt, agent: agentAlpha}, r.assignments(box, option, enabled)); invokeErr != nil {
 		tb.Fatalf("herrscher --print: %v", invokeErr)
 	}
@@ -177,10 +191,12 @@ func TestBenchMeasuresEachArmFromTheLedger(t *testing.T) {
 	tasks := pairTasks()[:1]
 	r := runner{
 		binary:         bins.herrscher,
-		model:          testModel,
-		vaultEnv:       testVaultEnv,
-		consolidateEnv: testConsolidateEnv,
-		memoryAgentEnv: testMemoryAgentEnv,
+		model:          e2eModel,
+		vaultEnv:       e2eVaultEnv,
+		consolidateEnv: e2eConsolidateEnv,
+		memoryAgentEnv: e2eMemoryAgentEnv,
+		configEnv:      e2eConfigEnv,
+		extraEnv:       e2eExtraEnv,
 		parent:         t.TempDir(),
 		meter:          &meter{limit: budget{tokens: 10000000}},
 	}
@@ -240,10 +256,12 @@ func TestBenchStopsWithoutAUsageLedger(t *testing.T) {
 	}
 	r := runner{
 		binary:         binary,
-		model:          testModel,
-		vaultEnv:       testVaultEnv,
-		consolidateEnv: testConsolidateEnv,
-		memoryAgentEnv: testMemoryAgentEnv,
+		model:          e2eModel,
+		vaultEnv:       e2eVaultEnv,
+		consolidateEnv: e2eConsolidateEnv,
+		memoryAgentEnv: e2eMemoryAgentEnv,
+		configEnv:      e2eConfigEnv,
+		extraEnv:       e2eExtraEnv,
 		parent:         t.TempDir(),
 		meter:          &meter{limit: budget{tokens: 1000000}},
 	}

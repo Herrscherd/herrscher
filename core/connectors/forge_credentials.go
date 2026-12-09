@@ -5,11 +5,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
-
-const settingHost = "host"
 
 // ForgeConnection is one admitted forge connection: its instance name, host and credentials.
 type ForgeConnection struct {
@@ -19,6 +16,8 @@ type ForgeConnection struct {
 	Credentials contracts.ForgeCredentials
 }
 
+var ErrNoDefaultHost = errors.New("no interactive sign in of this connector names a default host")
+
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost
 	key     string
@@ -27,7 +26,7 @@ type boundForgeCredentials struct {
 
 // ForgeCredentials returns the credentials of the connection that covers repo for caller and effect.
 func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
-	instance, err := s.admitRepositoryWhere(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect, onHost(repo.Host()))
+	instance, err := s.admitRepositoryWhere(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect, s.onHost(repo.Host()))
 	if err != nil {
 		return nil, err
 	}
@@ -38,9 +37,9 @@ func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contr
 	return bound, nil
 }
 
-func onHost(host contracts.ForgeHost) func(Instance) bool {
+func (s Service) onHost(host contracts.ForgeHost) func(Instance) bool {
 	return func(instance Instance) bool {
-		connected, err := connectionHost(instance)
+		connected, err := s.connectionHost(instance)
 		return err == nil && connected == host
 	}
 }
@@ -63,7 +62,7 @@ func (s Service) ForgeConnections(_ context.Context) ([]ForgeConnection, error) 
 }
 
 func (s Service) bind(instance Instance) (boundForgeCredentials, error) {
-	host, err := connectionHost(instance)
+	host, err := s.connectionHost(instance)
 	if err != nil {
 		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
 	}
@@ -82,12 +81,18 @@ func (s Service) bind(instance Instance) (boundForgeCredentials, error) {
 	return boundForgeCredentials{host: host, key: key, secrets: secrets}, nil
 }
 
-func connectionHost(instance Instance) (contracts.ForgeHost, error) {
-	text, ok := instance.Settings[settingHost]
-	if !ok || text == "" {
-		text = forgeport.GitHubHost
+func (s Service) connectionHost(instance Instance) (contracts.ForgeHost, error) {
+	kind := s.kindOf(instance.Kind)
+	return kind.ForgeHostOf(instance.Settings)
+}
+
+func (s Service) DefaultHost() (contracts.ForgeHost, error) {
+	for _, kind := range s.connector.Kinds() {
+		if kind.HostSetting != "" {
+			return kind.ForgeHostOf(nil)
+		}
 	}
-	return contracts.ParseForgeHost(text)
+	return contracts.ForgeHost{}, ErrNoDefaultHost
 }
 
 func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHost) (contracts.ForgeToken, error) {

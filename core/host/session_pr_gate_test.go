@@ -36,6 +36,7 @@ func (g *recordingGate) ForgeCredentials(ctx context.Context, caller connectors.
 func coveringGate(t *testing.T, folders ...string) repositoryGate {
 	t.Helper()
 	fake := connectorstest.New(t, forgeport.KindGitHub)
+	fake.UseKeyedHost("github.com")
 	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
 	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: folders}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-test-token"}, "secret"); err != nil {

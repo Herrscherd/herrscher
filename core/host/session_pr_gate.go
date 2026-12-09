@@ -27,15 +27,15 @@ func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller,
 func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
 	plugins := contracts.Default.Connectors()
 	for index := range plugins {
-		if plugins[index].Connector.Family() == forgeport.KindGitHub {
+		if plugins[index].Connector.Family() == forgeport.Family() {
 			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector)
 		}
 	}
 	return closedRepositoryGate{}
 }
 
-func openGitHubSession(ctx context.Context, forgeHost contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error) {
-	return forgeport.Open(ctx, forgeport.KindGitHub, forgeHost, credentials)
+func openForgeSession(ctx context.Context, forgeHost contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error) {
+	return forgeport.Open(ctx, forgeport.Family(), forgeHost, credentials)
 }
 
 func (p sessionPRs) grant(ctx context.Context, language i18n.Language, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {

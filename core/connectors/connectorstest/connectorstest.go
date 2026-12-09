@@ -63,6 +63,7 @@ type Fake struct {
 	oauth         contracts.OAuthEndpoint
 	pages         contracts.ConnectorPages
 	defaultHost   string
+	keyedHost     string
 	hold          chan struct{}
 	held          chan struct{}
 	unsent        bool
@@ -123,6 +124,13 @@ func (f *Fake) UseSignInPages(pages contracts.ConnectorPages, defaultHost string
 	f.defaultHost = defaultHost
 }
 
+// UseKeyedHost gives the keyed kind a host setting whose default is host, so a keyed instance serves that forge host.
+func (f *Fake) UseKeyedHost(host string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.keyedHost = host
+}
+
 // CapListings makes every listing keep its first limit entries and say it left the others out.
 func (f *Fake) CapListings(limit int) {
 	f.mu.Lock()
@@ -169,11 +177,13 @@ func (f *Fake) Connector() *contracts.Connector {
 }
 
 func (f *Fake) kinds() []contracts.ConnectorKind {
+	keyed := contracts.ConnectorKind{Name: KindKeyed, Help: "fake.kind.keyed", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{
+		{Key: "region", Help: "fake.setting.region"},
+		{Key: "secret", Help: "fake.setting.secret", Required: true, Secret: true},
+	}}
+	keyed.HostSetting, keyed.DefaultHost = f.keyedHostSetting()
 	kinds := []contracts.ConnectorKind{
-		{Name: KindKeyed, Help: "fake.kind.keyed", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{
-			{Key: "region", Help: "fake.setting.region"},
-			{Key: "secret", Help: "fake.setting.secret", Required: true, Secret: true},
-		}},
+		keyed,
 		{Name: KindLinked, Help: "fake.kind.linked", SignIn: contracts.SignInInteractive, Interactive: f.grantSecrets, Linked: true},
 		{Name: KindTyped, Help: "fake.kind.typed", SignIn: contracts.SignInInteractive, Interactive: f.grantSecrets, Settings: []contracts.ConnectorSetting{
 			{Key: "username", Help: "fake.setting.username", Required: true},
@@ -203,6 +213,15 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 type instance struct {
 	fake *Fake
 	dir  string
+}
+
+func (f *Fake) keyedHostSetting() (string, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.keyedHost == "" {
+		return "", ""
+	}
+	return RenewingHost, f.keyedHost
 }
 
 func (f *Fake) signInPages() (contracts.ConnectorPages, string) {

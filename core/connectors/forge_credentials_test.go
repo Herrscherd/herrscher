@@ -9,6 +9,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
+const settingHost = "host"
+
 func keyedConnection(name string, repos []string, agents map[string]Access) Instance {
 	return Instance{Name: name, Kind: connectorstest.KindKeyed, Folders: repos, Agents: agents}
 }
@@ -16,6 +18,7 @@ func keyedConnection(name string, repos []string, agents map[string]Access) Inst
 func serviceWithSecrets(t *testing.T, secrets map[string]string, instances ...Instance) Service {
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
+	fake.UseKeyedHost("github.com")
 	catalog := Open(t.TempDir(), testFamily)
 	for _, instance := range instances {
 		var stored map[string]string
@@ -96,9 +99,19 @@ func TestAnOperatorWithoutACoveringConnectionGetsNoCredentials(t *testing.T) {
 
 func TestAnInstanceWithoutItsSecretGivesNoCredentials(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, nil,
-		Instance{Name: "plain", Kind: connectorstest.KindPlain, Folders: []string{"herrscherd/herrscher"}, Agents: map[string]Access{"karamon": AccessRead}})
-	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead); !errors.Is(err, contracts.ErrForgeNotConnected) {
+	fake := connectorstest.New(t, testFamily)
+	fake.UseKeyedHost("github.com")
+	catalog := Open(t.TempDir(), testFamily)
+	instance := Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: []string{"herrscherd/herrscher"}, Agents: map[string]Access{"karamon": AccessRead}}
+	if err := catalog.Add(t.Context(), instance, nil, "secret"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	service := NewService(catalog, fake.Connector())
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead)
+	if err == nil {
+		_, err = creds.Token(t.Context(), githubHost(t))
+	}
+	if !errors.Is(err, contracts.ErrForgeNotConnected) {
 		t.Fatalf("err = %v, want ErrForgeNotConnected for an instance holding no secret", err)
 	}
 }

@@ -69,7 +69,7 @@ func connectionOf(connections []connectors.ForgeConnection, forgeHost contracts.
 }
 
 func (link liveGitHub) forgeLogin(ctx context.Context, creds contracts.ForgeCredentials) (string, error) {
-	forge, err := forgeport.Open(ctx, forgeport.KindGitHub, link.host, creds)
+	forge, err := forgeport.Open(ctx, forgeport.Family(), link.host, creds)
 	if err != nil {
 		return "", err
 	}
@@ -299,11 +299,11 @@ func (model *setupModel) connectionRows() []setupRow {
 }
 
 func liveGitHubLink() gitHubLink {
-	connections, err := host.TerminalSignIn(forgeport.KindGitHub)
+	connections, err := host.TerminalSignIn(forgeport.Family())
 	if err != nil {
 		return nil
 	}
-	parsed, err := contracts.ParseForgeHost(forgeport.GitHubHost)
+	parsed, err := connections.DefaultHost()
 	if err != nil {
 		return nil
 	}

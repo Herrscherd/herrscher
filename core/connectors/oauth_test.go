@@ -220,6 +220,7 @@ func oauthServiceWith(t *testing.T, provider *fakeOAuthProvider, endpoint contra
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
 	fake.UseOAuth(endpoint)
+	fake.UseSignInPages(contracts.ConnectorPages{}, "github.com")
 	store := newMemoryTokens()
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	service := NewService(catalog, fake.Connector()).WithTokenStore(store).WithOAuthClient(provider.server.Client())

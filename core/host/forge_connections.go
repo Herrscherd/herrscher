@@ -17,7 +17,7 @@ func (h *connectorHost) forgeService() (connectors.Service, bool) {
 	if h == nil {
 		return connectors.Service{}, false
 	}
-	verbs, ok := h.families[forgeport.KindGitHub]
+	verbs, ok := h.families[forgeport.Family()]
 	if !ok || verbs == nil {
 		return connectors.Service{}, false
 	}
@@ -25,7 +25,7 @@ func (h *connectorHost) forgeService() (connectors.Service, bool) {
 }
 
 func (h *connectorHost) forgeVerbs() (*connectorVerbs, bool) {
-	verbs, ok := h.families[forgeport.KindGitHub]
+	verbs, ok := h.families[forgeport.Family()]
 	if !ok || verbs == nil {
 		return nil, false
 	}
@@ -51,7 +51,7 @@ func issueTriggerOpener(forges *connectorHost) issuetrigger.Opener {
 		if err != nil {
 			return nil, err
 		}
-		return forgeport.Open(ctx, forgeport.KindGitHub, target.Repo.Host(), creds)
+		return forgeport.Open(ctx, forgeport.Family(), target.Repo.Host(), creds)
 	}
 }
 
@@ -64,7 +64,11 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if !ok {
 		return "", contracts.ErrForgeNotConnected
 	}
-	repo, err := contracts.ParseRepoRef(forgeport.GitHubHost + "/" + spec)
+	forgeHost, err := verbs.service.DefaultHost()
+	if err != nil {
+		return "", err
+	}
+	repo, err := contracts.ParseRepoRef(forgeHost.String() + "/" + spec)
 	if err != nil {
 		return "", err
 	}

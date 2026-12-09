@@ -31,7 +31,7 @@ func CheckoutOrigin(ctx context.Context, dir string) string {
 }
 
 func forgeProbes(inputs healthInputs) []health.Probe {
-	if len(inputs.forges) == 0 || !forgeBuilt(forgeport.KindGitHub) {
+	if len(inputs.forges) == 0 || !forgeBuilt(forgeport.Family()) {
 		return nil
 	}
 	probes := make([]health.Probe, 0, len(inputs.forges))
@@ -43,14 +43,14 @@ func forgeProbes(inputs healthInputs) []health.Probe {
 
 func forgeProbe(inputs healthInputs, connection connectors.ForgeConnection) health.Probe {
 	open := func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error) {
-		return forgeport.Open(ctx, forgeport.KindGitHub, host, connection.Credentials)
+		return forgeport.Open(ctx, forgeport.Family(), host, connection.Credentials)
 	}
 	cache := newForgeCache(time.Now)
 	probeRepo := sessionRepoAccess
 	if inputs.watching {
 		probeRepo = cache.repoAccess(probeRepo)
 	}
-	run := githubRun(open, connection.Host, inputs.repo, probeRepo)
+	run := forgeRun(open, connection.Host, inputs.repo, probeRepo)
 	if inputs.watching {
 		run = cache.memo(run, inputs.repo)
 	}
@@ -72,7 +72,7 @@ func forgeBuilt(kind string) bool {
 	return false
 }
 
-func githubRun(open forgeOpener, host contracts.ForgeHost, origin string, probeRepo repoProbe) runFunc {
+func forgeRun(open forgeOpener, host contracts.ForgeHost, origin string, probeRepo repoProbe) runFunc {
 	return func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
 		forge, err := open(ctx, host)
 		if err != nil {

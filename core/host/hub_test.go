@@ -520,6 +520,7 @@ func gitHubConnectorHost(t *testing.T, name, secret string) *connectorHost {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
 	fake := connectorstest.New(t, forgeport.KindGitHub)
+	fake.UseKeyedHost("github.com")
 	return &connectorHost{families: map[string]*connectorVerbs{
 		forgeport.KindGitHub: {service: connectors.NewService(catalog, fake.Connector())},
 	}}

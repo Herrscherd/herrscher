@@ -53,7 +53,7 @@ func openingWith(forge contracts.Forge, err error) forgeOpener {
 
 func probeOnce(t *testing.T, open forgeOpener, origin string) (contracts.ProbeReport, health.Facts) {
 	t.Helper()
-	return githubRun(open, testGitHubHost(), origin, sessionRepoAccess)(context.Background(), false)
+	return forgeRun(open, testGitHubHost(), origin, sessionRepoAccess)(context.Background(), false)
 }
 
 func testGitHubHost() contracts.ForgeHost {
@@ -248,7 +248,7 @@ func TestFailedForgeProbeIsReprobedOnTheNextTick(t *testing.T) {
 				return forge, nil
 			}
 			origin := "https://github.com/octo/herrscher"
-			run := newForgeCache(clock.Now).memo(githubRun(open, testGitHubHost(), origin, sessionRepoAccess), origin)
+			run := newForgeCache(clock.Now).memo(forgeRun(open, testGitHubHost(), origin, sessionRepoAccess), origin)
 			if report, _ := run(context.Background(), false); report.State == contracts.HealthOK {
 				t.Fatalf("first tick = %+v, want a failure", report)
 			}
@@ -269,7 +269,7 @@ func TestFailedRepoReadIsRetriedOncePerMinute(t *testing.T) {
 	forge.accessErr = contracts.ErrForgeNotFound
 	origin := "https://github.com/octo/herrscher"
 	cache := newForgeCache(clock.Now)
-	run := cache.memo(githubRun(openingWith(forge, nil), testGitHubHost(), origin, cache.repoAccess(sessionRepoAccess)), origin)
+	run := cache.memo(forgeRun(openingWith(forge, nil), testGitHubHost(), origin, cache.repoAccess(sessionRepoAccess)), origin)
 	for elapsed := time.Duration(0); elapsed <= 3*time.Minute; elapsed += 15 * time.Second {
 		clock.now = start.Add(elapsed)
 		run(context.Background(), false)
@@ -318,7 +318,7 @@ func TestWatchedForgeFactsAreRefreshedEveryFiveMinutes(t *testing.T) {
 	clock := &manualClock{now: time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)}
 	forge := connectedAs(4000)
 	cache := newForgeCache(clock.Now)
-	run := cache.memo(githubRun(openingWith(forge, nil), testGitHubHost(), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")
+	run := cache.memo(forgeRun(openingWith(forge, nil), testGitHubHost(), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")
 	for _, step := range []struct {
 		advance time.Duration
 		want    int
@@ -341,8 +341,8 @@ func TestWatchedForgeFactsAreNotCachedForAnotherCheckout(t *testing.T) {
 	forge := connectedAs(4000)
 	cache := newForgeCache(clock.Now)
 	open := openingWith(forge, nil)
-	cache.memo(githubRun(open, testGitHubHost(), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")(context.Background(), false)
-	cache.memo(githubRun(open, testGitHubHost(), "https://github.com/octo/other", sessionRepoAccess), "https://github.com/octo/other")(context.Background(), false)
+	cache.memo(forgeRun(open, testGitHubHost(), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")(context.Background(), false)
+	cache.memo(forgeRun(open, testGitHubHost(), "https://github.com/octo/other", sessionRepoAccess), "https://github.com/octo/other")(context.Background(), false)
 	if forge.connects != 2 {
 		t.Errorf("forge asked %d times, want 2 for two checkouts", forge.connects)
 	}

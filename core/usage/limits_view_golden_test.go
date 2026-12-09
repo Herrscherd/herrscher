@@ -64,7 +64,7 @@ const protoGolden = `herrscher usage · limites · 4 fournisseurs · 5 comptes �
 
 ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
 prochaine reprise : Claude pro 5 h dans 1 h 54 · choix auto du prochain tour : claude/natif
-barre = quota restant · ▏ = où tu devrais être au rythme régulier · ● >50 % · ◐ 10 à 50 % · ○ moins de 10 % · ◌ pas de lecture`
+barre = quota restant · ▏ = où vous devriez être au rythme régulier · ● >50 % · ◐ 10 à 50 % · ○ moins de 10 % · ◌ pas de lecture`
 
 func TestGoldenLimitLinesReproducesTheProto(t *testing.T) {
 	lines, err := LimitLines(protoSnapshot(), clitext.NewMessages(), i18n.French, termpaint.Palette{})

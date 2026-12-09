@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -26,7 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const oauthAddSubject = "drive add box --kind oauth --agents read"
+const oauthAddSubject = "alpha add box --kind oauth --agents read"
 
 type oauthProvider struct {
 	server        *httptest.Server
@@ -111,14 +110,14 @@ func (m *memoryOAuthTokens) Forget(_ context.Context, slot string) error {
 	return nil
 }
 
-func newOAuthAddRig(t *testing.T, provider *oauthProvider) (driveRig, *memoryOAuthTokens) {
+func newOAuthAddRig(t *testing.T, provider *oauthProvider) (connRig, *memoryOAuthTokens) {
 	t.Helper()
 	return newOAuthAddRigOwnedBy(t, provider, "")
 }
 
-func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (driveRig, *memoryOAuthTokens) {
+func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (connRig, *memoryOAuthTokens) {
 	t.Helper()
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	fake.UseOAuth(provider.endpoint())
 	rig := newConnectorRigOwnedBy(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person)
 	rig.fake = fake
@@ -145,7 +144,7 @@ func browse(t *testing.T, client *http.Client, link string) {
 	}
 }
 
-func assertLinkStaysOffTheSession(t *testing.T, rig driveRig, provider *oauthProvider, call driveCall) {
+func assertLinkStaysOffTheSession(t *testing.T, rig connRig, provider *oauthProvider, call connCall) {
 	t.Helper()
 	if strings.Contains(call.out, provider.server.URL) || strings.Contains(call.out, "AT-host") {
 		t.Fatalf("the agent's result holds the link or a token: %q", call.out)
@@ -167,7 +166,7 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	rig, tokens := newOAuthAddRig(t, provider)
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	waitFor(t, "the link to be noted with its message", func() bool {
 		raw, err := os.ReadFile(ledger)
@@ -208,7 +207,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 	rig, _ := newOAuthAddRigOwnedBy(t, provider, "sam")
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read", "--default")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read", "--default")
 	rig.allowOnly(t, oauthAddSubject+" --default")
 	waitFor(t, "the link to be noted with its message", func() bool {
 		raw, err := os.ReadFile(ledger)
@@ -223,27 +222,27 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = rig.partDir
-	catalog.families = []string{"drive"}
+	catalog.families = []string{"alpha"}
 	owner, isDefault := "", false
 	for _, row := range connectionRowsOf(t, catalog, rig.store) {
-		if row.ID == "drive:box" {
+		if row.ID == "alpha:box" {
 			owner, isDefault = row.Owner, row.Default
 		}
 	}
 	if owner != "sam" || !isDefault {
-		t.Fatalf("drive:box has owner %q and default %v in connection list, want owner sam and the default", owner, isDefault)
+		t.Fatalf("alpha:box has owner %q and default %v in connection list, want owner sam and the default", owner, isDefault)
 	}
 	listing, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, rig.store, catalog, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(listing, "drive:box") || strings.Contains(listing, "AT-host") || strings.Contains(listing, "RT-host") {
-		t.Fatalf("connection list = %s, want drive:box and no token", listing)
+	if !strings.Contains(listing, "alpha:box") || strings.Contains(listing, "AT-host") || strings.Contains(listing, "RT-host") {
+		t.Fatalf("connection list = %s, want alpha:box and no token", listing)
 	}
 }
 
 func connectorTokenSlot(instance string) string {
-	return "oauth.drive." + instance
+	return "oauth.alpha." + instance
 }
 
 func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
@@ -253,7 +252,7 @@ func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 		if _, err := rig.store.SetRole("session:s1", role, ""); err != nil {
 			t.Fatal(err)
 		}
-		done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+		done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 		pending := onlyPending(t, rig.approvals)
 		if pending.Subject != oauthAddSubject {
 			t.Fatalf("%s: pending = %+v, want the add put to the operator", role, pending)
@@ -272,7 +271,7 @@ func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("a refused oauth add posted a link: %q", private)
 	}
-	rig.noDrive(t, "box")
+	rig.noInstance(t, "box")
 }
 
 func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
@@ -284,7 +283,7 @@ func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
 			t.Fatal(err)
 		}
 		ctx := contracts.WithPrincipal(t.Context(), claim.principal)
-		if _, err := rig.hub.authorize(ctx, []string{"drive", "add", "box", "--kind", "oauth", "--agents", "read"}); err == nil {
+		if _, err := rig.hub.authorize(ctx, []string{"alpha", "add", "box", "--kind", "oauth", "--agents", "read"}); err == nil {
 			t.Fatalf("%s as %s: an oauth add was admitted", claim.principal, claim.role)
 		}
 		if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
@@ -303,11 +302,11 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
 	plain := &plainGateway{}
-	rig.sessions.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}, nil, nil, io.Discard))
+	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 
-	out, err := rig.dispatch(t, "drive", "add", "box", "--kind", "oauth")
+	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "oauth")
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
-		t.Fatalf("drive add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
+		t.Fatalf("alpha add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
 	}
 	if pending := pendingApprovals(rig.approvals); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
@@ -330,17 +329,17 @@ func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T)
 	tokens.slots[connectorTokenSlot("fine")] = oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)}
 	provider.refuseRefresh.Store(true)
 
-	out, err := rig.dispatch(t, "drive", "ls", "revoked")
+	out, err := rig.dispatch(t, "alpha", "ls", "revoked")
 	if err == nil {
 		t.Fatalf("ls of the refused instance = %q, want an error asking for a new sign in", out)
 	}
-	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "drive remove revoked") {
+	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove revoked") {
 		t.Fatalf("the operator was not told to sign the revoked instance in again: %q", rig.gateway.received())
 	}
 	if _, held := tokens.slots[connectorTokenSlot("revoked")]; held {
 		t.Fatal("the tokens of the refused instance are still held")
 	}
-	if _, err := rig.dispatch(t, "drive", "ls", "fine"); err != nil {
+	if _, err := rig.dispatch(t, "alpha", "ls", "fine"); err != nil {
 		t.Fatalf("ls of the other instance: %v", err)
 	}
 	if held := tokens.slots[connectorTokenSlot("fine")]; held.AccessToken != "AT-live" {
@@ -360,17 +359,17 @@ func TestTheListMarksAnInstanceToReconnectOnlyAfterARealRefusal(t *testing.T) {
 	tokens.slots[connectorTokenSlot("fine")] = oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)}
 	provider.refuseRefresh.Store(true)
 
-	before, err := rig.dispatch(t, "drive", "list")
+	before, err := rig.dispatch(t, "alpha", "list")
 	if err != nil {
 		t.Fatalf("list before the refusal: %v", err)
 	}
 	if strings.Contains(before, "reconnect") {
 		t.Fatalf("list marks an instance before any refusal: %q", before)
 	}
-	if _, err = rig.dispatch(t, "drive", "ls", "revoked"); err == nil {
+	if _, err = rig.dispatch(t, "alpha", "ls", "revoked"); err == nil {
 		t.Fatal("ls of the refused instance succeeded")
 	}
-	after, err := rig.dispatch(t, "drive", "list")
+	after, err := rig.dispatch(t, "alpha", "list")
 	if err != nil {
 		t.Fatalf("list after the refusal: %v", err)
 	}
@@ -399,16 +398,16 @@ func TestATransientRefreshFailureKeepsTheTokensAndTellsNobody(t *testing.T) {
 	tokens.slots[connectorTokenSlot("flaky")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"}
 	provider.refreshStatus.Store(http.StatusServiceUnavailable)
 
-	if _, err := rig.dispatch(t, "drive", "ls", "flaky"); err == nil {
+	if _, err := rig.dispatch(t, "alpha", "ls", "flaky"); err == nil {
 		t.Fatal("ls during a provider outage succeeded")
 	}
 	if held := tokens.slots[connectorTokenSlot("flaky")]; held.RefreshToken != "RT-kept" {
 		t.Fatalf("the tokens after a transient failure = %v, want them kept", held)
 	}
-	if received := strings.Join(rig.gateway.received(), "\n"); strings.Contains(received, "drive remove flaky") {
+	if received := strings.Join(rig.gateway.received(), "\n"); strings.Contains(received, "alpha remove flaky") {
 		t.Fatalf("the operator was told to sign in again after a transient failure: %q", received)
 	}
-	listed, err := rig.dispatch(t, "drive", "list")
+	listed, err := rig.dispatch(t, "alpha", "list")
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -427,21 +426,21 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	tokens.slots[connectorTokenSlot("walled")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"}
 	provider.refreshStatus.Store(http.StatusForbidden)
 
-	if _, err := rig.dispatch(t, "drive", "ls", "walled"); err == nil {
+	if _, err := rig.dispatch(t, "alpha", "ls", "walled"); err == nil {
 		t.Fatal("ls under an unnamed refusal succeeded")
 	}
 	held := tokens.slots[connectorTokenSlot("walled")]
 	if held.RefreshToken != "RT-kept" || !held.NeedsSignIn {
 		t.Fatalf("the tokens after an unnamed refusal = %v, want them kept and marked to sign in again", held)
 	}
-	if _, err := rig.dispatch(t, "drive", "ls", "walled"); err == nil {
+	if _, err := rig.dispatch(t, "alpha", "ls", "walled"); err == nil {
 		t.Fatal("second ls of the marked instance succeeded")
 	}
-	warnings := strings.Count(strings.Join(rig.gateway.received(), "\n"), "drive remove walled")
+	warnings := strings.Count(strings.Join(rig.gateway.received(), "\n"), "alpha remove walled")
 	if warnings != 1 {
 		t.Fatalf("the operator was warned %d times, want once", warnings)
 	}
-	listed, err := rig.dispatch(t, "drive", "list")
+	listed, err := rig.dispatch(t, "alpha", "list")
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -450,17 +449,17 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	}
 }
 
-func addOAuthInstance(t *testing.T, rig driveRig, name string) {
+func addOAuthInstance(t *testing.T, rig connRig, name string) {
 	t.Helper()
 	if err := rig.catalog.Add(t.Context(), connectors.Instance{Name: name, Kind: "oauth", Default: connectors.AccessRead}, nil, ""); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
 }
 
-func removeOAuthInstance(t *testing.T, rig driveRig) (string, error) {
+func removeOAuthInstance(t *testing.T, rig connRig) (string, error) {
 	t.Helper()
-	done := rig.callAsync(t.Context(), t, "drive", "remove", "box")
-	rig.allowOnly(t, "drive remove box")
+	done := rig.callAsync(t.Context(), t, "alpha", "remove", "box")
+	rig.allowOnly(t, "alpha remove box")
 	call := <-done
 	return call.out, call.err
 }
@@ -506,10 +505,10 @@ func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(
 
 	out, err := removeOAuthInstance(t, rig)
 	if err != nil {
-		t.Fatalf("drive remove box = %v, want the instance removed", err)
+		t.Fatalf("alpha remove box = %v, want the instance removed", err)
 	}
 	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
-		t.Fatalf("drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
+		t.Fatalf("alpha remove box answered %q, want the warning that the provider did not confirm the revocation", out)
 	}
 	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
 		t.Fatal("the tokens of the removed instance are still held")
@@ -524,10 +523,10 @@ func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
 
 	out, err := removeOAuthInstance(t, rig)
 	if err != nil {
-		t.Fatalf("drive remove box = %v, want the instance removed", err)
+		t.Fatalf("alpha remove box = %v, want the instance removed", err)
 	}
 	if plain, unconfirmed := removalReplies(t, "box"); !containsAny(out, plain) || containsAny(out, unconfirmed) {
-		t.Fatalf("drive remove box answered %q, want the plain disconnection without a warning", out)
+		t.Fatalf("alpha remove box answered %q, want the plain disconnection without a warning", out)
 	}
 	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
 		t.Fatal("the tokens of the removed instance are still held")
@@ -550,7 +549,7 @@ func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 		}
 	}
 
-	done := rig.callAsync(t.Context(), t, "drive", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	before := <-noted
 	if !strings.Contains(before, `"conversation"`) || !strings.Contains(before, `"message":""`) {
@@ -577,18 +576,18 @@ func TestRemovingAnOAuthInstanceKeepsTheWarningWhenItFailsAndWhenItIsRunAgain(t 
 
 	out, err := removeOAuthInstance(t, rig)
 	if err == nil {
-		t.Fatalf("the first drive remove box answered %q, want the failure that asks to run remove again", out)
+		t.Fatalf("the first alpha remove box answered %q, want the failure that asks to run remove again", out)
 	}
 	if !containsAny(err.Error(), revocationFailureReplies("box")) {
-		t.Fatalf("the first drive remove box failed with %q, want the instruction to revoke the tokens at the provider and run remove again", err)
+		t.Fatalf("the first alpha remove box failed with %q, want the instruction to revoke the tokens at the provider and run remove again", err)
 	}
 
 	rig.fake.SetForgetBroken(false)
 	out, err = removeOAuthInstance(t, rig)
 	if err != nil {
-		t.Fatalf("the second drive remove box = %v, want the instance removed", err)
+		t.Fatalf("the second alpha remove box = %v, want the instance removed", err)
 	}
 	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
-		t.Fatalf("the second drive remove box answered %q, want the warning that the provider did not confirm the revocation", out)
+		t.Fatalf("the second alpha remove box answered %q, want the warning that the provider did not confirm the revocation", out)
 	}
 }

@@ -39,7 +39,7 @@ type eventLog struct {
 func (l *eventLog) publish(session string, event contracts.Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.notice = append(l.notice, session+": "+event.Text)
+	l.notice = append(l.notice, session+": "+eventText(event))
 }
 
 func (l *eventLog) all() []string {

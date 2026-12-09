@@ -1,0 +1,453 @@
+[
+  {
+    "description": "Une session nommée dans une commande n'existe pas",
+    "other": "session « {{.Name}} » introuvable",
+    "id": "terminal.notice.session.not_found"
+  },
+  {
+    "description": "Une session ne peut pas être créée parce que son nom est pris",
+    "other": "une session nommée « {{.Name}} » existe déjà",
+    "id": "terminal.notice.session.exists"
+  },
+  {
+    "description": "Un agent nommé dans une commande n'est pas configuré",
+    "other": "agent inconnu : {{.Name}}",
+    "id": "terminal.notice.agent.unknown"
+  },
+  {
+    "description": "Une session vient d'être créée et est active",
+    "other": "session « {{.Name}} » créée",
+    "id": "terminal.notice.session.created"
+  },
+  {
+    "description": "Une session vient d'être fermée",
+    "other": "session « {{.Name}} » fermée",
+    "id": "terminal.notice.session.closed"
+  },
+  {
+    "description": "Un échec sans code propre, avec son texte technique",
+    "other": "erreur inattendue : {{.Detail}}",
+    "id": "terminal.notice.internal.unexpected"
+  },
+  {
+    "description": "Un réglage reçoit une valeur qu'il n'accepte pas",
+    "other": "valeur invalide {{.Value}} pour le réglage {{.Setting}}",
+    "id": "terminal.notice.setting.invalid"
+  },
+  {
+    "description": "Des réglages requis ne sont pas définis",
+    "other": "ces réglages doivent être définis : {{.Settings}}",
+    "id": "terminal.notice.setting.missing"
+  },
+  {
+    "description": "Un nœud est replié dans un regroupement et ne peut pas être restauré avant d'être détaché",
+    "other": "ce nœud est replié dans un regroupement ; pour le détacher, restaurez-le en forçant l'opération",
+    "id": "terminal.notice.node.merged"
+  },
+  {
+    "description": "Une compaction du contexte ne peut pas être lancée, avec sa raison technique",
+    "other": "compaction du contexte indisponible : {{.Reason}}",
+    "id": "terminal.notice.compact.unavailable"
+  },
+  {
+    "description": "Le contexte d'une session a été compacté",
+    "other": "contexte compacté",
+    "id": "terminal.notice.compaction.done"
+  },
+  {
+    "description": "Une connexion en clair vers une adresse hors boucle locale a été refusée",
+    "other": "connexion en clair vers {{.Address}} refusée : le TLS est requis hors boucle locale",
+    "id": "terminal.notice.address.plaintext_refused"
+  },
+  {
+    "description": "Le délai de compaction n'est pas une durée positive",
+    "other": "compaction du contexte indisponible : le délai de compaction doit être une durée positive",
+    "id": "terminal.notice.compact.timeout_invalid"
+  },
+  {
+    "description": "Le fournisseur ne peut pas recevoir d'instruction pour une compaction",
+    "other": "compaction du contexte indisponible : ce fournisseur ne peut pas recevoir d'instruction de compaction",
+    "id": "terminal.notice.compact.instruction_refused"
+  },
+  {
+    "description": "Aucun tour n'a encore été joué, donc il n'y a rien à compacter",
+    "other": "compaction du contexte indisponible : aucun tour n'a encore été joué, il n'y a rien à compacter",
+    "id": "terminal.notice.compact.no_thread"
+  },
+  {
+    "description": "Aucune session ne peut être créée parce que la limite de sessions est atteinte",
+    "one": "limite de sessions atteinte : {{.Count}} session autorisée ; fermez-en une avant d'en créer une autre",
+    "other": "limite de sessions atteinte : {{.Count}} sessions autorisées ; fermez-en une avant d'en créer une autre",
+    "id": "terminal.notice.session.limit"
+  },
+  {
+    "description": "Une session est créée avant que le salon d'accueil soit défini",
+    "other": "aucun accueil défini ; lancez d'abord set home",
+    "id": "terminal.notice.home.missing"
+  },
+  {
+    "description": "Un hôte distant est demandé alors qu'aucun n'est enregistré",
+    "other": "aucun hôte n'est enregistré",
+    "id": "terminal.notice.host.none_registered"
+  },
+  {
+    "description": "L'hôte ne peut pas contrôler son propre service",
+    "other": "le contrôle du service n'est pas disponible",
+    "id": "terminal.notice.service.control_unavailable"
+  },
+  {
+    "description": "Une session sous la politique de route passerelle seule ne nomme aucun modèle",
+    "other": "un modèle est requis sous la politique de route « passerelle seule » : sans modèle, la session se lancerait sur la connexion fournisseur propre à cette machine",
+    "id": "terminal.notice.model.required"
+  },
+  {
+    "description": "Une session nomme une commande explicite sous la politique de route passerelle seule",
+    "other": "une commande explicite est refusée sous la politique de route « passerelle seule » : elle contourne le catalogue de modèles ; choisissez plutôt un modèle",
+    "id": "terminal.notice.cmd.explicit_refused"
+  },
+  {
+    "description": "Un argument de commande a une valeur mal formée ou hors limites",
+    "other": "valeur invalide {{.Value}} pour {{.Field}}",
+    "id": "terminal.notice.value.invalid"
+  },
+  {
+    "description": "Un agent est demandé pour une session qui s'exécute dans le dépôt principal",
+    "other": "la session ne peut pas être créée avec l'agent « {{.Agent}} » en partage : un agent a besoin d'un espace à lui, et shared:true la lance dans le dépôt principal",
+    "id": "terminal.notice.agent.shared_refused"
+  },
+  {
+    "description": "Un mode d'approbation est hors des modes connus de l'hôte",
+    "other": "mode d'approbation inconnu {{.Mode}} : ask, accept-edits, plan, auto, bypass ou strict",
+    "id": "terminal.notice.approval.mode_unknown"
+  },
+  {
+    "description": "Un agent ne peut pas être créé parce que son nom est pris",
+    "other": "l'agent « {{.Name}} » existe déjà",
+    "id": "terminal.notice.agent.exists"
+  },
+  {
+    "description": "Un nom d'agent n'est pas un identifiant utilisable",
+    "other": "nom d'agent invalide : {{.Name}}",
+    "id": "terminal.notice.agent.invalid_name"
+  },
+  {
+    "description": "Un agent nommé dans une commande n'existe pas",
+    "other": "agent « {{.Name}} » introuvable",
+    "id": "terminal.notice.agent.not_found"
+  },
+  {
+    "description": "Le type de salon d'accueil ne peut pas héberger de sessions",
+    "other": "le type de salon d'accueil {{.Type}} n'est pas pris en charge",
+    "id": "terminal.notice.home.type_unsupported"
+  },
+  {
+    "description": "Une entité nommée d'un genre que les codes partagés ne nomment pas n'existe pas",
+    "other": "{{.Kind}} « {{.Name}} » introuvable",
+    "id": "terminal.notice.entity.not_found"
+  },
+  {
+    "description": "Un nom n'est pas une entité connue d'un genre que les codes partagés ne nomment pas",
+    "other": "valeur inconnue pour {{.Kind}} : « {{.Name}} »",
+    "id": "terminal.notice.entity.unknown"
+  },
+  {
+    "description": "Une planification nommée dans une commande n'existe pas",
+    "other": "planification « {{.Name}} » introuvable",
+    "id": "terminal.notice.schedule.not_found"
+  },
+  {
+    "description": "Un salon d'un type inadapté est donné comme emplacement d'une session",
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passez channel_id)",
+    "id": "terminal.notice.channel.kind_under"
+  },
+  {
+    "description": "Un salon d'un type inadapté est défini comme accueil",
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : l'accueil doit être une catégorie ou un forum",
+    "id": "terminal.notice.channel.kind_home"
+  },
+  {
+    "description": "Un argument de commande a une valeur mal formée ou hors limites, avec la raison",
+    "other": "valeur invalide {{.Value}} pour {{.Field}} : {{.Hint}}",
+    "id": "terminal.notice.value.invalid_hint"
+  },
+  {
+    "description": "Une session ne peut pas être fermée, car son arbre de travail contient des changements non validés",
+    "other": "la session « {{.Name}} » a des changements non validés : validez-les, ou fermez-la avec force:true pour les abandonner",
+    "id": "terminal.notice.session.close_dirty"
+  },
+  {
+    "description": "Le compte est connecté",
+    "other": "connecté",
+    "id": "terminal.notice.health.connected"
+  },
+  {
+    "description": "Le service a répondu sous une identité",
+    "other": "connecté en tant que {{.Name}}",
+    "id": "terminal.notice.health.signed_in_as"
+  },
+  {
+    "description": "Le compte n'est pas connecté",
+    "other": "non connecté",
+    "id": "terminal.notice.health.not_logged_in"
+  },
+  {
+    "description": "Le fournisseur a répondu par une limite de débit",
+    "other": "limite de débit atteinte",
+    "id": "terminal.notice.health.rate_limited"
+  },
+  {
+    "description": "Le service a refusé ses identifiants",
+    "other": "identifiants refusés",
+    "id": "terminal.notice.health.credentials_refused"
+  },
+  {
+    "description": "Le service est injoignable",
+    "other": "injoignable : {{.Reason}}",
+    "id": "terminal.notice.health.unreachable"
+  },
+  {
+    "description": "Une variable d'environnement dont le service a besoin manque",
+    "other": "{{.Name}} absente de l'environnement",
+    "id": "terminal.notice.health.env_missing"
+  },
+  {
+    "description": "Remède : lancer une commande",
+    "other": "lancez {{.Command}}",
+    "id": "terminal.notice.health.remedy_run"
+  },
+  {
+    "description": "Remède : ajouter une variable d'environnement et redémarrer le service",
+    "other": "ajoutez {{.Name}} à l'environnement du service, puis lancez herrscher service restart",
+    "id": "terminal.notice.health.remedy_env_restart"
+  },
+  {
+    "description": "La permission sur un dépôt n'a pas pu être lue, avec la raison technique",
+    "other": "impossible de lire la permission sur {{.Repo}} : {{.Reason}}",
+    "id": "terminal.notice.health.repo_access_unreadable"
+  },
+  {
+    "description": "Account fallback notice",
+    "other": "la nouvelle session démarre sur {{.To}} : {{.From}} n'a plus de quota",
+    "id": "terminal.notice.account.fallback"
+  },
+  {
+    "description": "Account fallback notice",
+    "other": "aucun compte {{.Vendor}} n'a de quota disponible, la session garde {{.Account}}",
+    "id": "terminal.notice.account.no_quota"
+  },
+  {
+    "description": "Scrollback notice: a turn ended without a reply",
+    "other": "Le dernier message est resté sans réponse, renvoyez-le si besoin.",
+    "id": "terminal.notice.turn.interrupted"
+  },
+  {
+    "description": "Notice: the earlier conversation could not be resumed, a new session runs the turn",
+    "other": "l'historique précédent n'a pas pu être repris, cette réponse vient d'une session neuve sans son contexte",
+    "id": "terminal.notice.session.resume_lost"
+  },
+  {
+    "description": "Project command: no project carries the name",
+    "other": "aucun projet nommé {{.Name}}",
+    "id": "terminal.notice.project.not_found"
+  },
+  {
+    "description": "Project command: a project already carries the name",
+    "other": "un projet nommé {{.Name}} existe déjà",
+    "id": "terminal.notice.project.exists"
+  },
+  {
+    "description": "Session project change: the repository is not part of the target project, with the command that adds it",
+    "other": "le dépôt {{.Repo}} n'appartient pas au projet {{.Project}}, ajoutez-le avec project repo-add {{.Project}} {{.Repo}}",
+    "id": "terminal.notice.repo.not_in_project"
+  },
+  {
+    "description": "Session create: the project has several repositories and none was chosen",
+    "other": "le projet {{.Project}} a plusieurs dépôts ({{.Repos}}), choisissez-en un avec --repo",
+    "id": "terminal.notice.repo.ambiguous"
+  },
+  {
+    "description": "Project command: no repository carries the name in the workspace",
+    "other": "aucun dépôt nommé {{.Name}} dans l'espace de travail",
+    "id": "terminal.notice.repo.not_found"
+  },
+  {
+    "description": "A turn suspended until an OAuth MCP server is signed in again, Name names the server and Command the command that signs it in",
+    "other": "tour suspendu : le serveur MCP « {{.Name}} » doit être reconnecté ; lancez « {{.Command}} » et le tour reprend tout seul",
+    "id": "terminal.notice.turn.mcp_signin_required"
+  },
+  {
+    "description": "A turn cancelled because OAuth MCP servers were not signed in again in time, Names lists them",
+    "other": "tour annulé : le serveur MCP « {{.Names}} » n'a pas été reconnecté à temps",
+    "id": "terminal.notice.turn.mcp_signin_expired"
+  },
+  {
+    "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
+    "other": "tour interrompu, plafond de tokens atteint ({{.Spent}} tokens sur ce tour, marge {{.Margin}})",
+    "id": "terminal.notice.turn.token_ceiling"
+  },
+  {
+    "description": "Une session a demandé de connecter une instance, et l'opérateur doit se connecter au lien ; Note est le texte du connecteur",
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et vous l'avez permis. Puis connectez-vous sur {{.Link}}. La session ne voit ni ce lien ni le jeton.",
+    "id": "terminal.notice.connector.sign_in"
+  },
+  {
+    "description": "Une session a demandé de connecter une instance par une page OAuth que l'opérateur doit ouvrir au lien",
+    "other": "herrscher : la session demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}, et vous l'avez permis. Puis connectez-vous sur {{.Link}} : ouvrez-le dans un navigateur sur la machine du démon, ou transférez le port de boucle de la redirection vers la machine où vous l'ouvrez. La session ne voit ni ce lien ni le jeton.",
+    "id": "terminal.notice.connector.sign_in_oauth"
+  },
+  {
+    "description": "La connexion d'une instance est finie, mais le message qui en donnait le lien n'a pas pu être retiré",
+    "other": "herrscher : la connexion du {{.Family}} {{.Instance}} est finie, mais le message qui vous en donnait le lien n'a pas pu être retiré, même au second essai. Supprimez-le à la main.",
+    "id": "terminal.notice.connector.sign_in_link_stays"
+  },
+  {
+    "description": "Le fournisseur a refusé de renouveler l'accès d'une instance, qui doit être reconnectée",
+    "other": "herrscher : le fournisseur a refusé de renouveler l'accès du {{.Family}} {{.Instance}}, il faut donc le reconnecter. Lancez herrscher {{.Family}} remove {{.Instance}}, puis herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}} dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
+    "id": "terminal.notice.connector.reconnect"
+  },
+  {
+    "description": "The pull request of a session was merged, Name and Number give the session and the pull request",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name {{.Name}}",
+    "id": "terminal.notice.session.pr_merged"
+  },
+  {
+    "description": "The pull request of a session was closed without merging, Name and Number give the session and the pull request",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name {{.Name}}",
+    "id": "terminal.notice.session.pr_closed"
+  },
+  {
+    "description": "A session did not start because its remote host could not be prepared, Name is the session and Detail the cause",
+    "other": "la session {{.Name}} n'a pas démarré : son hôte distant n'a pas pu être préparé. {{.Detail}}",
+    "id": "terminal.notice.session.prepare_failed"
+  },
+  {
+    "description": "A session did not start because its bridge could not be launched, Name is the session and Detail the cause",
+    "other": "la session {{.Name}} n'a pas démarré : son pont n'a pas pu être lancé. {{.Detail}}",
+    "id": "terminal.notice.session.launch_failed"
+  },
+  {
+    "description": "The operator refused a self tool call the session asked for, Subject is the call and Detail the reason",
+    "other": "herrscher : la session a demandé {{.Subject}}, refusé : {{.Detail}}",
+    "id": "terminal.notice.selftools.refused"
+  },
+  {
+    "description": "The session ran a self tool call the operator allowed",
+    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur",
+    "id": "terminal.notice.selftools.ran_asked"
+  },
+  {
+    "description": "The session ran a self tool call as its steward",
+    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward",
+    "id": "terminal.notice.selftools.ran_steward"
+  },
+  {
+    "description": "The session ran a self tool call directly",
+    "other": "herrscher : la session a lancé {{.Subject}}",
+    "id": "terminal.notice.selftools.ran_direct"
+  },
+  {
+    "description": "A self tool call the operator allowed failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur, et l'appel a échoué : {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_asked"
+  },
+  {
+    "description": "A self tool call run as the steward failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward, et l'appel a échoué : {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_steward"
+  },
+  {
+    "description": "A self tool call run directly failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué : {{.Detail}}",
+    "id": "terminal.notice.selftools.failed_direct"
+  },
+  {
+    "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
+    "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}",
+    "id": "terminal.notice.daemon.env_requested"
+  },
+  {
+    "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
+    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relancez : vérifiez sa conversation à la main si la connexion échoue.",
+    "id": "terminal.notice.connector.link_unrecorded"
+  },
+  {
+    "description": "The ledger of posts for the operator of a connector family is unreadable, so its sign in is refused, Family names the family",
+    "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifiez ses conversations, puis supprimez seulement l'entrée sans jeton.",
+    "id": "terminal.notice.operator.ledger_unreadable"
+  },
+  {
+    "description": "The session asks the operator to connect an instance of a connector family, Command connects it from a terminal on the daemon's machine",
+    "other": "herrscher : la session vous demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que vous seul tapez, alors lancez ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```",
+    "id": "terminal.notice.connector.add_requested"
+  },
+  {
+    "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
+    "other": "herrscher : le démon est revenu après la relancez que vous avez demandée. Reprenez la tâche en cours.",
+    "id": "terminal.notice.daemon.restart_resumed"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports the new session's greeting with its isolated worktree",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}",
+    "id": "terminal.notice.session.banner.worktree"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session with its isolated worktree and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}\n• Modèle : {{.Model}}",
+    "id": "terminal.notice.session.banner.worktree_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}",
+    "id": "terminal.notice.session.banner.shared"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}",
+    "id": "terminal.notice.session.banner.shared_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}",
+    "id": "terminal.notice.session.banner.not_git"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}",
+    "id": "terminal.notice.session.banner.not_git_model"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and which it leaves out",
+    "other": "Profil du rôle {{.Role}} : chargés {{.Kept}}, écartés {{.Dropped}}.",
+    "id": "terminal.notice.session.mcp_profile"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads no MCP server and which it leaves out",
+    "other": "Profil du rôle {{.Role}} : chargés aucun, écartés {{.Dropped}}.",
+    "id": "terminal.notice.session.mcp_profile.kept_none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and that it leaves none out",
+    "other": "Profil du rôle {{.Role}} : chargés {{.Kept}}, écartés aucun.",
+    "id": "terminal.notice.session.mcp_profile.dropped_none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads and leaves out no MCP server",
+    "other": "Profil du rôle {{.Role}} : chargés aucun, écartés aucun.",
+    "id": "terminal.notice.session.mcp_profile.none"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base was not applied to a session that has its own worktree",
+    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session",
+    "id": "terminal.notice.session.base_ignored"
+  },
+  {
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base is ignored because the session is shared",
+    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle",
+    "id": "terminal.notice.session.base_ignored_shared"
+  },
+  {
+    "description": "Notice d'une session dont le dossier a disparu : elle est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
+    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Fermez-la avec force:true pour la supprimer, ou rétablissez le dossier puis reprenez-la.",
+    "id": "terminal.notice.session.workdir_gone"
+  }
+]

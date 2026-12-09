@@ -34,6 +34,9 @@ func (f *fakeAccountFallback) TokenConnection(context.Context, string, string) b
 }
 
 func (f *fakeAccountFallback) Notify(_ context.Context, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
+	if notice.Code != contracts.CodeAccountFallback && notice.Code != contracts.CodeAccountNoQuota {
+		return
+	}
 	f.gateways = append(f.gateways, gateways)
 	f.notices = append(f.notices, notice)
 }
@@ -46,6 +49,7 @@ func newFallbackHandler(t *testing.T, reads ...usage.AccountLimits) (*Handler, *
 	h.validateAccount = func(_, _ string) error { return nil }
 	fallback := &fakeAccountFallback{reads: reads}
 	h.SetAccountFallback(fallback)
+	h.SetNoticeRouter(fallback)
 	return h, fallback, st
 }
 

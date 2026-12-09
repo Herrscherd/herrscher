@@ -184,21 +184,20 @@ func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, c
 	if stage == supervisor.StageWorkdir {
 		h.holdWorkdirGone(sess.Name)
 	}
-	lang := sessionLanguage(sess, h.textLanguage()())
-	text := localizeHostError(h.messages, h.cliMessages, lang, wrapHost(h.messages, cause, sessionFailureKey(stage), map[string]any{nameParam: sess.Name, detailParam: cause.Error()})).Error()
-	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Text: text})
+	notice := contracts.Notice{Code: sessionFailureCode(stage), Args: []contracts.Arg{contracts.Text(nameParam, sess.Name), contracts.Text(detailParam, cause.Error())}}
+	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
-func sessionFailureKey(stage supervisor.Stage) string {
+func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 	switch stage {
-	case supervisor.StageLaunch:
-		return "session.launch_failed"
 	case supervisor.StagePrepare:
-		return "session.prepare_failed"
+		return contracts.CodeSessionPrepareFailed
 	case supervisor.StageWorkdir:
-		return "session.workdir_gone"
+		return contracts.CodeSessionWorkdirGone
+	case supervisor.StageLaunch:
+		return contracts.CodeSessionLaunchFailed
 	}
-	return "session.launch_failed"
+	return contracts.CodeSessionLaunchFailed
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
@@ -214,17 +213,45 @@ func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, er
 }
 
 func (h *hub) announceSelfRun(admitted admission, runErr error) {
-	key := "selftools.ran_" + admitted.how
-	detail := ""
-	if runErr != nil {
-		key, detail = "selftools.failed_"+admitted.how, runErr.Error()
-		if restartsTheDaemon(admitted.verb) && h.st != nil {
-			if err := h.st.ForgetRestartResume(admitted.session); err != nil {
-				slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.session, "err", err)
-			}
+	subject := clippedSubject(admitted.subject)
+	if runErr == nil {
+		h.announce(admitted.session, selfRanNotice(admitted.how, subject))
+		return
+	}
+	if restartsTheDaemon(admitted.verb) && h.st != nil {
+		if err := h.st.ForgetRestartResume(admitted.session); err != nil {
+			slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.session, "err", err)
 		}
 	}
-	h.announceSelfCall(admitted.session, key, clippedSubject(admitted.subject), detail)
+	h.announce(admitted.session, selfFailedNotice(admitted.how, subject, runErr.Error()))
+}
+
+func selfRanNotice(how, subject string) contracts.Notice {
+	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject)}}
+}
+
+func selfFailedNotice(how, subject, detail string) contracts.Notice {
+	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject), contracts.Text(detailParam, detail)}}
+}
+
+func selfRanCode(how string) contracts.Code {
+	switch how {
+	case admittedAsked:
+		return contracts.CodeSelfToolsRanAsked
+	case admittedSteward:
+		return contracts.CodeSelfToolsRanSteward
+	}
+	return contracts.CodeSelfToolsRanDirect
+}
+
+func selfFailedCode(how string) contracts.Code {
+	switch how {
+	case admittedAsked:
+		return contracts.CodeSelfToolsFailedAsked
+	case admittedSteward:
+		return contracts.CodeSelfToolsFailedSteward
+	}
+	return contracts.CodeSelfToolsFailedDirect
 }
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {

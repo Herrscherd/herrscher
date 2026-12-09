@@ -94,8 +94,22 @@ func pendingSignIns(ctx context.Context, store *state.State, keeper *mcpregistry
 }
 
 type signInNotice interface {
-	post(ctx context.Context, session, text string, abandon abandonedWait) func(context.Context) bool
-	tell(ctx context.Context, session, text string, abandon abandonedWait) func()
+	post(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool
+	tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context)
+}
+
+func runWithin(ctx context.Context, run func()) bool {
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		run()
+	}()
+	select {
+	case <-finished:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 type operatorSignInNotice struct {
@@ -103,17 +117,26 @@ type operatorSignInNotice struct {
 	ledger *operatorPostLedger
 }
 
-func (n operatorSignInNotice) post(ctx context.Context, session, text string, abandon abandonedWait) func(context.Context) bool {
-	withdraw, _, err := n.table.postToOperator(ctx, session, text, abandon, n.ledger)
-	if err != nil {
-		slog.Warn("the sign in notice for the operator was not posted", "err", err)
-		return func(context.Context) bool { return true }
+func (n operatorSignInNotice) post(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool {
+	posted := make(chan func(context.Context) bool, 1)
+	go func() {
+		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
+		defer cancel()
+		withdraw, _, err := n.table.postToOperator(postCtx, session, notice, abandon, n.ledger)
+		if err != nil {
+			slog.Warn("the sign in notice for the operator was not posted", "err", err)
+			withdraw = func(context.Context) bool { return true }
+		}
+		posted <- withdraw
+	}()
+	return func(withdrawCtx context.Context) bool {
+		var withdrawn bool
+		return runWithin(withdrawCtx, func() { withdrawn = (<-posted)(withdrawCtx) }) && withdrawn
 	}
-	return withdraw
 }
 
-func (n operatorSignInNotice) tell(ctx context.Context, session, text string, abandon abandonedWait) func() {
-	return n.table.tellGatewaysRecorded(ctx, session, text, abandon, n.ledger)
+func (n operatorSignInNotice) tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) {
+	return n.table.tellGatewaysRecorded(ctx, session, notice, abandon, n.ledger)
 }
 
 func (d *sessionDriver) suspend() <-chan struct{} {
@@ -151,8 +174,10 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 	owner := sessionPerson(d.signInStore, d.name)
 	var withdrawals []func(context.Context) bool
 	defer func() {
+		withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
+		defer cancel()
 		for _, withdraw := range withdrawals {
-			withdraw(context.WithoutCancel(ctx))
+			withdraw(withdrawCtx)
 		}
 	}()
 	wait := d.abandonedSignIn()
@@ -185,27 +210,22 @@ func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
 	}
 	notice := signInExpiredNotice(remaining)
 	d.fanOutNotice(ctx, notice)
-	d.notice.tell(ctx, d.name, d.renderNotice(notice), abandonedWait{})
+	d.notice.tell(ctx, d.name, notice, abandonedWait{})
 	return signInExpired
 }
 
 func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool {
 	d.fanOutNotice(ctx, notice)
-	text := d.renderNotice(notice)
-	withdraw := d.notice.post(ctx, d.name, text, abandon)
-	forget := d.notice.tell(ctx, d.name, text, abandon)
+	withdraw := d.notice.post(ctx, d.name, notice, abandon)
+	forget := d.notice.tell(ctx, d.name, notice, abandon)
 	return func(withdrawCtx context.Context) bool {
-		forget()
+		forget(withdrawCtx)
 		return withdraw(withdrawCtx)
 	}
 }
 
 func (d *sessionDriver) abandonedSignIn() abandonedWait {
-	return abandonedWait{ID: newRecordToken(), Text: d.renderNotice(abandonedSignInNotice())}
-}
-
-func abandonedSignInNotice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeTurnInterrupted}
+	return abandonedWait{ID: newRecordToken(), Lang: d.textLanguage()(), Code: contracts.CodeTurnInterrupted}
 }
 
 func signInRequiredNotice(name string) contracts.Notice {

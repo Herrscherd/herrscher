@@ -11,10 +11,8 @@ import (
 )
 
 const (
-	noticeConnectorNotice        = "selftools.connector_notice"
-	noticeConnectorWithdrawStuck = "selftools.connector_withdraw_stuck"
-	noticeTextParam              = "Text"
-	withdrawWarnAfter            = 3
+	noticeTextParam   = "Text"
+	withdrawWarnAfter = 3
 )
 
 var errNoticeWithdrawPending = errors.New("the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds")
@@ -50,19 +48,12 @@ func (r *retainedWithdrawals) keep(key noticeKey, withdraw func(context.Context)
 	r.byKey[key] = &pendingWithdrawal{withdraw: withdraw, refusals: 1}
 }
 
-func (r *retainedWithdrawals) retry(ctx context.Context, key noticeKey) (bool, bool) {
-	r.mu.Lock()
-	entry, ok := r.byKey[key]
-	r.mu.Unlock()
-	if !ok {
-		return true, false
-	}
-	return r.attempt(ctx, key, entry)
-}
-
 func (r *retainedWithdrawals) retryAll(ctx context.Context) []noticeKey {
 	var stuck []noticeKey
 	for key, entry := range r.entries(func(noticeKey) bool { return true }) {
+		if ctx.Err() != nil {
+			break
+		}
 		cleared, reached := r.attempt(ctx, key, entry)
 		if !cleared {
 			slog.Warn("a message of a reminder is still visible: its withdrawal is retried at the next period", "instance", key.instance, "notice", key.id)
@@ -106,6 +97,9 @@ func (r *retainedWithdrawals) attempt(ctx context.Context, key noticeKey, entry 
 		r.drop(key, entry)
 		return true, false
 	}
+	if ctx.Err() != nil {
+		return false, false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	current, ok := r.byKey[key]
@@ -135,15 +129,19 @@ func (v *connectorVerbs) retryWithdrawalsEvery(ctx context.Context, period time.
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			for _, key := range v.retained.retryAll(ctx) {
-				v.warnStuck(notices, sessions(), key)
-			}
+			v.retryWithdrawals(ctx, notices, sessions)
 		}
 	}
 }
 
+func (v *connectorVerbs) retryWithdrawals(ctx context.Context, notices *noticeSlot, sessions func() []string) {
+	for _, key := range v.retained.retryAll(ctx) {
+		v.warnStuck(notices, sessions(), key)
+	}
+}
+
 func (v *connectorVerbs) warnStuck(notices *noticeSlot, sessions []string, key noticeKey) {
-	notices.hold(noticeConnectorWithdrawStuck, map[string]any{noticeParamFamily: v.family, noticeParamInstance: key.instance})
+	notices.hold(contracts.Notice{Code: contracts.CodeConnectorWithdrawStuck, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, key.instance)}})
 	if session, reached := operatorSession(notices, sessions); reached {
 		notices.deliverHeldTo([]string{session})
 	}
@@ -180,11 +178,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 
 func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot, instance string, sessions []string, notice contracts.OperatorNotice) (bool, error) {
 	key := noticeKey{instance: instance, id: notice.ID}
-	cleared, stuck := v.retained.retry(ctx, key)
-	if stuck {
-		v.warnStuck(notices, sessions, key)
-	}
-	if !cleared {
+	if v.retained.pending(key) {
 		return false, errNoticeWithdrawPending
 	}
 	session, reached := operatorSession(notices, sessions)
@@ -192,7 +186,7 @@ func (v *connectorVerbs) deliverNotice(ctx context.Context, notices *noticeSlot,
 		return false, nil
 	}
 	text := v.pluginText(notices.languageOf(session))(notice.Key, notice.Params)
-	withdraw, posted, err := notices.postToOperator(ctx, session, noticeConnectorNotice, map[string]any{noticeTextParam: text}, v.ledger.visibleOnly(key))
+	withdraw, posted, err := notices.postToOperator(ctx, session, contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, text)}}, v.ledger.visibleOnly(key))
 	if posted {
 		return true, err
 	}

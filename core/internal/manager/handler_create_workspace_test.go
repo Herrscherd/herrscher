@@ -233,6 +233,8 @@ func TestSessionCreateWithoutChannelIDStillNeedsAHome(t *testing.T) {
 
 func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T) {
 	h, home, _, _, _, st := newTestHandler(t, "")
+	router := &recordingNoticeRouter{}
+	h.SetNoticeRouter(router)
 	own := &fakeChannelAdmin{}
 	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"telegram": own, "chat": home})
 
@@ -240,8 +242,8 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if len(home.sent) != 0 || len(own.sent) != 1 || own.sent[0].channelID != "42" {
-		t.Fatalf("banner went to home %+v and to the gateway %+v", home.sent, own.sent)
+	if len(router.channels) == 0 || router.channels[0] != "42" || len(router.gateways[0]) != 1 || router.gateways[0][0] != "telegram" {
+		t.Fatalf("banner routed to channels %q gateways %q, want channel 42 on telegram", router.channels, router.gateways)
 	}
 	if out == "" {
 		t.Fatal("create returned no banner")

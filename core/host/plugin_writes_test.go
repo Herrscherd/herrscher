@@ -29,9 +29,9 @@ type chatVerbs struct {
 	reads atomic.Int32
 }
 
-func newPluginWritesRig(t *testing.T, policy pluginWrites) (driveRig, *chatVerbs) {
+func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
-	rig := newDriveRig(t, connectors.Instance{Name: "gdrive", Kind: connectorstest.KindLinked})
+	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
 	verbs := &chatVerbs{}
 	post := contracts.New("chat", "channel", "post").Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
@@ -124,7 +124,7 @@ func TestAnUndeclaredPluginVerbIsRefusedToEveryRoleButTheOwner(t *testing.T) {
 
 const undeclaredPinReason = "this verb declares no resource or level, so only the owner runs it: a plugin verb"
 
-func authorizeUndeclaredPin(t *testing.T, rig driveRig, principal, role string) error {
+func authorizeUndeclaredPin(t *testing.T, rig connRig, principal, role string) error {
 	t.Helper()
 	if _, err := rig.store.SetRole(principal, role, ""); err != nil {
 		t.Fatal(err)

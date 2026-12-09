@@ -94,9 +94,9 @@ func (a *attachedDaemon) pump(stream <-chan host.DaemonEvent) {
 
 func (a *attachedDaemon) refuse(event host.DaemonEvent) {
 	conv := contracts.Conversation{Gateway: kindTerminal, ID: a.channelFor(event.Session)}
-	text := a.hostMessages.Localize(a.messages, a.lang, event.Err).Error()
+	notice := contracts.NoticeOf(event.Err)
 	select {
-	case a.events <- tui.RoutedEvent{Conv: conv, Event: contracts.Event{T: eventwire.EventNotice, Text: text}}:
+	case a.events <- tui.RoutedEvent{Conv: conv, Event: contracts.Event{T: eventwire.EventNotice, Notice: &notice}}:
 	case <-a.done:
 	}
 }
@@ -176,7 +176,7 @@ func (r attachRunner) runAttached(ctx context.Context, layout host.RuntimeLayout
 		return err
 	}
 	return withClientLog(r.log, clientLogPath(statePath), func() error {
-		return r.run(ctx, cancel, daemon.messages, daemon, append([]tui.Option{tui.Logger(r.log), tui.Language(daemon.lang)}, opts...)...)
+		return r.run(ctx, cancel, daemon.messages, daemon, append([]tui.Option{tui.Logger(r.log), tui.Language(daemon.lang), tui.Notices(terminal.RenderNotice)}, opts...)...)
 	})
 }
 

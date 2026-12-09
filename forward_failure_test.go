@@ -62,7 +62,7 @@ func TestAForwardedVerbShowsTheStateRefusalInTheClientLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := runForwarded(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), "frobnicate", nil)
-	if err == nil || !strings.Contains(err.Error(), "supprime ce fichier") {
+	if err == nil || !strings.Contains(err.Error(), "supprimez ce fichier") {
 		t.Fatalf("runForwarded = %v, want the french refusal naming the file to delete", err)
 	}
 }

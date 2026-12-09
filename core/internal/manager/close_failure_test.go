@@ -66,7 +66,7 @@ func TestARefusedCloseNamesTheDirtySessionInEachLanguage(t *testing.T) {
 			"branch session/inst/dirty is kept.",
 		}},
 		{"french", i18n.French, []string{
-			"la session « dirty » a des changements non validés : valide-les, ou ferme-la avec force:true pour les abandonner",
+			"la session « dirty » a des changements non validés : validez-les, ou fermez-la avec force:true pour les abandonner",
 			"la branche session/inst/dirty est conservée.",
 		}},
 	}

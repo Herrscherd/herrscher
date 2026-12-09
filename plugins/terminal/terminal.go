@@ -243,9 +243,9 @@ func (t *Terminal) RunForeground(ctx context.Context, cancel context.CancelFunc)
 		cancel()
 	}
 	if t.openSession == "" {
-		return tui.Run(ctx, quit, t.messages, t, tui.Language(clientLanguage()))
+		return tui.Run(ctx, quit, t.messages, t, tui.Language(clientLanguage()), tui.Notices(RenderNotice))
 	}
-	return tui.Run(ctx, quit, t.messages, t, tui.Language(clientLanguage()), tui.OpenOn(t.openSession, t.openText))
+	return tui.Run(ctx, quit, t.messages, t, tui.Language(clientLanguage()), tui.Notices(RenderNotice), tui.OpenOn(t.openSession, t.openText))
 }
 
 // New builds an unbound terminal gateway.
@@ -340,11 +340,10 @@ func (t *Terminal) Reply(_ context.Context, conv contracts.Conversation, _ contr
 
 // Notify renders the notice in lang and shows it as a notice line of the conversation's tab.
 func (t *Terminal) Notify(_ context.Context, conv contracts.Conversation, lang i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
-	text, err := contracts.NewRenderer().Render(lang, notice)
-	if err != nil {
+	if _, err := RenderNotice(lang, notice); err != nil {
 		return "", err
 	}
-	t.EmitTo(conv, contracts.Event{T: eventwire.EventNotice, Text: text})
+	t.EmitTo(conv, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 	return "", nil
 }
 

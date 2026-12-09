@@ -107,7 +107,11 @@ entry, from memory and from the ledger. So a notice that disappears after a
 refused withdrawal still gets its message withdrawn, at the next period in
 which the withdrawal is accepted. The retry runs in its own goroutine, started
 with the notify loop, and does not hold the table lock while it calls the
-gateway: a slow withdrawal does not delay another notice of the same family.
+gateway. Delivery does not wait for a withdrawal: a slow withdrawal does not
+delay the post of another notice of the same family. The pending withdrawals of
+one family are retried in sequence at each period, each bounded by the gateway
+timeout (15 s with dctl), so a stuck withdrawal delays the next pending one of
+that family until it returns.
 
 A reminder that landed never enters the withdrawal ledger that the host uses
 for the messages of a turn or a sign in: it stays in the operator's chat on

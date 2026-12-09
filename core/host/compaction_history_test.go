@@ -202,7 +202,7 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 		{i18n.English, `compactStack "jev": `},
 		{i18n.English, "fix it or remove it from compactStack, then herrscher service restart"},
 		{i18n.French, `compactStack "jev" : `},
-		{i18n.French, "corrige-la ou retire-la de compactStack, puis herrscher service restart"},
+		{i18n.French, "corrigez-la ou retirez-la de compactStack, puis herrscher service restart"},
 	}
 	registerSettingsCompactor(t, keyedFactory(new([]string)))
 	t.Setenv(typesafeEnv, "")

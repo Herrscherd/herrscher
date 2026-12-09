@@ -12,7 +12,7 @@
   {
     "id": "membench.flag.model",
     "description": "Message of the memory bench: flag.model",
-    "other": "Claude model the tasks run on, the smallest one by default"
+    "other": "model the tasks run on, as the backend names it (required)"
   },
   {
     "id": "membench.flag.budget_tokens",
@@ -42,12 +42,37 @@
   {
     "id": "membench.flag.credentials",
     "description": "Message of the memory bench: flag.credentials",
-    "other": "Claude credentials file copied into the isolated config of each run, for a real backend"
+    "other": "credentials file copied into the isolated config directory of each run, for a real backend"
   },
   {
     "id": "membench.flag.api_key_env",
     "description": "Message of the memory bench: flag.api_key_env",
     "other": "name of the environment variable that holds an API key, passed to each run and never put on the command line"
+  },
+  {
+    "id": "membench.flag.vault_env",
+    "description": "Message of the memory bench: flag.vault_env",
+    "other": "name of the environment variable that receives the vault path in each run (required)"
+  },
+  {
+    "id": "membench.flag.consolidate_env",
+    "description": "Message of the memory bench: flag.consolidate_env",
+    "other": "name of the environment variable that is set to 0 in each run to turn off the cadence consolidation (required)"
+  },
+  {
+    "id": "membench.flag.memory_agent_env",
+    "description": "Message of the memory bench: flag.memory_agent_env",
+    "other": "name of the environment variable that receives the owner of each step as its private memory scope (required)"
+  },
+  {
+    "id": "membench.flag.config_env",
+    "description": "Message of the memory bench: flag.config_env",
+    "other": "name of the environment variable that receives the isolated config directory of each run, required with --credentials"
+  },
+  {
+    "id": "membench.flag.env",
+    "description": "Message of the memory bench: flag.env",
+    "other": "KEY=VALUE environment assignment passed to each run, repeatable"
   },
   {
     "id": "membench.flag.dataset",
@@ -93,6 +118,11 @@
     "id": "membench.error.flag_value",
     "description": "Message of the memory bench: error.flag_value",
     "other": "{{.Name}}: {{.Detail}}"
+  },
+  {
+    "id": "membench.error.flag_missing",
+    "description": "Message of the memory bench: error.flag_missing",
+    "other": "{{.Name}} is required"
   },
   {
     "id": "membench.error.dataset_read",

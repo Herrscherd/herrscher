@@ -135,12 +135,18 @@ func benchParent() (string, error) {
 func measure(ctx context.Context, cfg config, tasks []task, skipped int, parent string) (report, error) {
 	ceiling := &meter{limit: cfg.budget, reserve: cfg.reserve}
 	bench := runner{
-		binary:      cfg.binary,
-		model:       cfg.model,
-		credentials: cfg.credentials,
-		apiKey:      cfg.apiKey,
-		parent:      parent,
-		meter:       ceiling,
+		binary:         cfg.binary,
+		model:          cfg.model,
+		credentials:    cfg.credentials,
+		apiKey:         cfg.apiKey,
+		apiKeyEnv:      cfg.apiKeyEnv,
+		vaultEnv:       cfg.vaultEnv,
+		configEnv:      cfg.configEnv,
+		consolidateEnv: cfg.consolidateEnv,
+		memoryAgentEnv: cfg.memoryAgentEnv,
+		extraEnv:       cfg.extraEnv,
+		parent:         parent,
+		meter:          ceiling,
 	}
 	executed, err := bench.runAll(ctx, tasks, cfg.settings)
 	rep := summarize(cfg, executed, ceiling.spent, plannedArms(cfg, tasks))

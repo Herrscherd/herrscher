@@ -25,13 +25,15 @@ type prOpenBackend struct {
 
 func newPROpenBackend(t *testing.T, reply string) *prOpenBackend {
 	t.Helper()
-	return &prOpenBackend{reply: reply, health: gitHubHealth(t, contracts.ForgeConnection{Login: "octocat"})}
+	return &prOpenBackend{reply: reply, health: forgeHealth(t, contracts.ForgeConnection{Login: "octocat"})}
 }
 
-func gitHubHealth(t *testing.T, connection contracts.ForgeConnection) string {
+func forgeHealth(t *testing.T, connection contracts.ForgeConnection) string {
 	t.Helper()
 	return healthWith(t, health.ForgeReport(connection))
 }
+
+const testForgeName = "forge"
 
 func healthWith(t *testing.T, report contracts.ProbeReport) string {
 	t.Helper()
@@ -40,7 +42,7 @@ func healthWith(t *testing.T, report contracts.ProbeReport) string {
 
 func healthWithFacts(t *testing.T, report contracts.ProbeReport, facts health.Facts) string {
 	t.Helper()
-	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: "testforge", Report: report, Facts: facts}}})
+	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: testForgeName, Report: report, Facts: facts}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +63,7 @@ func (p *prOpenBackend) Dispatch(args []string) (string, error) {
 	return p.reply, p.err
 }
 
-func pressPROnGitHub(t *testing.T, connection contracts.ForgeConnection) (*recordingRunner, *prOpenBackend) {
+func pressPROnForge(t *testing.T, connection contracts.ForgeConnection) (*recordingRunner, *prOpenBackend) {
 	t.Helper()
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
@@ -69,7 +71,7 @@ func pressPROnGitHub(t *testing.T, connection contracts.ForgeConnection) (*recor
 	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "PR #42 opened against master")
-	backend.health = gitHubHealth(t, connection)
+	backend.health = forgeHealth(t, connection)
 	m.tm = backend
 	press(m, "ctrl+x", "d")
 	press(m, "p")
@@ -141,7 +143,7 @@ func TestPRRefusesAChannelWithoutASession(t *testing.T) {
 	}
 }
 
-func TestPRRefusesToPushWhenGitHubIsNotConnected(t *testing.T) {
+func TestPRRefusesToPushWhenTheForgeIsNotConnected(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
@@ -163,16 +165,16 @@ func TestPRRefusesToPushWhenGitHubIsNotConnected(t *testing.T) {
 	}
 }
 
-func TestPRProceedsWhenGitHubIsConnectedWithoutAccountName(t *testing.T) {
-	runner, backend := pressPROnGitHub(t, contracts.ForgeConnection{})
+func TestPRProceedsWhenTheForgeIsConnectedWithoutAccountName(t *testing.T) {
+	runner, backend := pressPROnForge(t, contracts.ForgeConnection{})
 
 	if runner.pushes() != 1 || len(backend.dispatched) != 1 {
 		t.Fatalf("pushes = %d, dispatched = %v, want the branch pushed and one session pr open", runner.pushes(), backend.dispatched)
 	}
 }
 
-func TestPRProceedsWhenGitHubAccountIsSignedIn(t *testing.T) {
-	runner, backend := pressPROnGitHub(t, contracts.ForgeConnection{Login: "octocat"})
+func TestPRProceedsWhenTheForgeAccountIsSignedIn(t *testing.T) {
+	runner, backend := pressPROnForge(t, contracts.ForgeConnection{Login: "octocat"})
 
 	if runner.pushes() != 1 || len(backend.dispatched) != 1 {
 		t.Fatalf("pushes = %d, dispatched = %v, want the branch pushed and one session pr open", runner.pushes(), backend.dispatched)
@@ -238,7 +240,7 @@ func TestPRGivesUpWhenTheHostStaysSilent(t *testing.T) {
 	press(m, "p")
 
 	sha := strings.TrimSpace(gitIn(t, dir, "rev-parse", "--short", "HEAD"))
-	if !strings.Contains(screen(m), "commit "+sha+", GitHub did not answer in time") {
+	if !strings.Contains(screen(m), "commit "+sha+", the forge did not answer in time") {
 		t.Fatalf("timeout notice missing commit %s:\n%s", sha, screen(m))
 	}
 }

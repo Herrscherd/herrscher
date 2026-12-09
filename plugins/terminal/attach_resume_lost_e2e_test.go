@@ -1,6 +1,6 @@
 //go:build e2e && linux
 
-package main
+package terminal
 
 import (
 	"testing"

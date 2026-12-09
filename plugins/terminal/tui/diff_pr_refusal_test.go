@@ -16,7 +16,7 @@ func pressPRWithHealth(t *testing.T, snapshot string) (*model, *recordingRunner,
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "unused")
 	backend.health = snapshot
@@ -41,10 +41,38 @@ func TestPRRefusesWhenTheForgeRateLimitIsSpent(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
-	requireRefusal(t, m, runner, backend, "GitHub rate limit reached: try again later")
+	requireRefusal(t, m, runner, backend, "the forge rate limit is reached: try again later")
 	if strings.Contains(screen(m), "herrscher connect github") {
 		t.Fatalf("rate limit refusal tells to connect again:\n%s", screen(m))
 	}
+}
+
+func TestPRRefusesWhicheverForgeTheHealthReportNames(t *testing.T) {
+	report, _ := health.ForgeFailure(&contracts.ForgeRateLimitedError{})
+	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: "another-forge", Report: report}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m, runner, backend := pressPRWithHealth(t, string(data))
+
+	requireRefusal(t, m, runner, backend, "the forge rate limit is reached: try again later")
+}
+
+func TestPRRefusesWhenALimitedForgeFollowsAHealthyOne(t *testing.T) {
+	healthy := health.ForgeReport(contracts.ForgeConnection{Login: "octocat"})
+	limited, _ := health.ForgeFailure(&contracts.ForgeRateLimitedError{})
+	data, err := health.Encode(health.Snapshot{Checks: []health.Check{
+		{Group: health.GroupForge, Name: testForgeName, Report: healthy},
+		{Group: health.GroupForge, Name: "another-forge", Report: limited},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m, runner, backend := pressPRWithHealth(t, string(data))
+
+	requireRefusal(t, m, runner, backend, "the forge rate limit is reached: try again later")
 }
 
 func TestPRRefusalGivesTheResetWhenTheReportCarriesIt(t *testing.T) {
@@ -54,7 +82,7 @@ func TestPRRefusalGivesTheResetWhenTheReportCarriesIt(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWithFacts(t, report, facts))
 
-	requireRefusal(t, m, runner, backend, "GitHub rate limit reached, it resets at ")
+	requireRefusal(t, m, runner, backend, "the forge rate limit is reached, it resets at ")
 	requireScreenShows(t, m, "10:00 UTC")
 }
 
@@ -64,7 +92,7 @@ func TestPRRefusalGivesTheResetWhenTheLimitIsSpent(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWithFacts(t, report, facts))
 
-	requireRefusal(t, m, runner, backend, "GitHub rate limit reached, it resets at ")
+	requireRefusal(t, m, runner, backend, "the forge rate limit is reached, it resets at ")
 	requireScreenShows(t, m, "10:00 UTC")
 }
 
@@ -101,7 +129,7 @@ func TestPRRefusalSaysTheForgeIsUnreachable(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
-	requireRefusal(t, m, runner, backend, "GitHub is unreachable from this host")
+	requireRefusal(t, m, runner, backend, "the forge is unreachable from this host")
 	if strings.Contains(screen(m), "herrscher connect github") {
 		t.Fatalf("unreachable refusal tells to connect again:\n%s", screen(m))
 	}
@@ -120,7 +148,7 @@ func TestPRRefusalSaysTheRepositoryIsUnreadable(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
-	requireRefusal(t, m, runner, backend, "GitHub cannot read this repository with this connection")
+	requireRefusal(t, m, runner, backend, "the forge cannot read this repository with this connection")
 }
 
 func TestPRRefusalSaysTheForgeIsNotInstalled(t *testing.T) {
@@ -131,5 +159,5 @@ func TestPRRefusalSaysTheForgeIsNotInstalled(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, string(data))
 
-	requireRefusal(t, m, runner, backend, "the GitHub forge is not installed on this host")
+	requireRefusal(t, m, runner, backend, "no forge is installed on this host")
 }

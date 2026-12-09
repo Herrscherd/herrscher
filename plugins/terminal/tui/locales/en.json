@@ -2451,31 +2451,31 @@
   },
   {
     "id": "tui.diffgit.forge_rate_limited",
-    "other": "GitHub rate limit reached: try again later"
+    "other": "the forge rate limit is reached: try again later"
   },
   {
     "id": "tui.diffgit.forge_rate_limited_reset",
-    "other": "GitHub rate limit reached, it resets at {{.Reset}}"
+    "other": "the forge rate limit is reached, it resets at {{.Reset}}"
   },
   {
     "id": "tui.diffgit.forge_unreachable",
-    "other": "GitHub is unreachable from this host"
+    "other": "the forge is unreachable from this host"
   },
   {
     "id": "tui.diffgit.forge_repo_unreadable",
-    "other": "GitHub cannot read this repository with this connection"
+    "other": "the forge cannot read this repository with this connection"
   },
   {
     "id": "tui.diffgit.forge_missing",
-    "other": "the GitHub forge is not installed on this host"
+    "other": "no forge is installed on this host"
   },
   {
     "id": "tui.diffgit.timed_out",
-    "other": "GitHub did not answer in time"
+    "other": "the forge did not answer in time"
   },
   {
     "id": "tui.diffgit.wrong_host",
-    "other": "the origin is not a github.com repository"
+    "other": "the origin is not a repository of this forge"
   },
   {
     "id": "tui.diffgit.invalid_remote",
@@ -2643,7 +2643,7 @@
   },
   {
     "id": "tui.diffpanel.pr_timed_out",
-    "other": "commit {{.Sha}}, GitHub did not answer in time: run session pr status to see whether the pull request exists"
+    "other": "commit {{.Sha}}, the forge did not answer in time: run session pr status to see whether the pull request exists"
   },
   {
     "id": "tui.diffpanel.pr_opened",

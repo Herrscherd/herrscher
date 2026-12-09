@@ -198,7 +198,7 @@ func TestCommitStagesEverythingWithTheGivenMessage(t *testing.T) {
 func TestPublishBranchPushesTheFeatureBranch(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 
 	if err := newGitRepo(dir, runner.run).publishBranch(t.Context(), "master"); err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func TestPublishBranchPushesTheFeatureBranch(t *testing.T) {
 
 func TestPublishBranchRefusesTheBaseBranch(t *testing.T) {
 	dir := initRepo(t)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 
 	err := newGitRepo(dir, runner.run).publishBranch(t.Context(), "master")
 	if !errors.Is(err, errOnBase) {

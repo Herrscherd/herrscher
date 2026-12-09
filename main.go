@@ -30,6 +30,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
@@ -175,7 +176,7 @@ func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages 
 	if firstRun && onTerminal && term.IsTerminal(int(os.Stdin.Fd())) {
 		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
 	}
-	if onTerminal && hasTerminalGateway() {
+	if onTerminal && hasAttachedFrontend() {
 		return runServe(ctx, layout, messages, hostMessages, nil, serveDaemon)
 	}
 	if firstRun {
@@ -353,15 +354,9 @@ func channelFlag(messages *clitext.Messages, flags *flag.FlagSet) *string {
 	return channel
 }
 
-func hasTerminalGateway() bool {
-	gateways := contracts.Default.Gateways()
-	for i := range gateways {
-		p := &gateways[i]
-		if p.Manifest.Kind == kindTerminal {
-			return true
-		}
-	}
-	return false
+func hasAttachedFrontend() bool {
+	_, err := attach.Current()
+	return err == nil
 }
 
 func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) error {

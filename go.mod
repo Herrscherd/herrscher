@@ -8,10 +8,10 @@ require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.1
-	github.com/Herrscherd/herrscher-calendar v0.4.0
+	github.com/Herrscherd/herrscher-calendar v0.5.0
 	github.com/Herrscherd/herrscher-claude-backend v0.25.1
 	github.com/Herrscherd/herrscher-codex-backend v0.12.2
-	github.com/Herrscherd/herrscher-contracts v0.70.1-0.20261208211126-b4f060971a86
+	github.com/Herrscherd/herrscher-contracts v0.71.1-0.20261209004139-00e6124c2931
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.0
 	github.com/Herrscherd/herrscher-github-forge v0.7.1-0.20261208193141-c8ce3ec5a4cd

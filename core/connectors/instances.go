@@ -169,6 +169,7 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err := s.catalog.Remove(finish, name); err != nil {
 		return outcome, errors.Join(ErrRemoveAgain, err)
 	}
+	s.posted.forget(name)
 	return outcome, nil
 }
 

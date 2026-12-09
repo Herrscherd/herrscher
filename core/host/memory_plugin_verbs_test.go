@@ -132,13 +132,13 @@ func TestBuildRegistryOffersAPluginMemoryVerb(t *testing.T) {
 	t.Fatal("memory restore, declared by a plugin, is not offered by the host registry")
 }
 
-type neutralUnexpected struct {
+type neutralUnexpectedError struct {
 	cause error
 }
 
-func (e neutralUnexpected) Error() string { return e.cause.Error() }
+func (e neutralUnexpectedError) Error() string { return e.cause.Error() }
 
-func (e neutralUnexpected) Notice() contracts.Notice {
+func (e neutralUnexpectedError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.cause.Error())}}
 }
 
@@ -147,7 +147,7 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 	verb := contracts.MemoryVerb{
 		Cmd: contracts.New("memory", "probe").Do(nil),
 		Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
-			return contracts.Result{}, neutralUnexpected{cause: errors.New("store locked")}
+			return contracts.Result{}, neutralUnexpectedError{cause: errors.New("store locked")}
 		},
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())

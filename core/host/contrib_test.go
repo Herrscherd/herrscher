@@ -14,6 +14,7 @@ import (
 
 type declaredVerbsGateway struct {
 	contracts.Gateway
+
 	kind string
 	cmds []contracts.Cmd
 }

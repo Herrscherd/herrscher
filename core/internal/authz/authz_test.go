@@ -637,6 +637,13 @@ func TestAConnectorVerbNeverRunsAsAContributedOne(t *testing.T) {
 	}
 }
 
+func TestAContributedAdminVerbIsRefusedToAnAgentWithoutAnAgentDenyEntry(t *testing.T) {
+	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"skill", "approve"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceFolder, Level: contracts.LevelAdmin}}
+	if runs, _ := Decide(req, RoleAgent); runs {
+		t.Fatal("a contributed admin verb ran for the agent role")
+	}
+}
+
 func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	for _, path := range [][]string{{"person", "add"}, {"person", "link"}, {"person", "list"}} {

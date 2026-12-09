@@ -10,9 +10,31 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
+
+func TestAPluginAdminMemoryVerbIsRefusedToAnAgentSession(t *testing.T) {
+	verb := contracts.MemoryVerb{
+		Cmd: contracts.New("memory", "probe").Access(contracts.ResourceFolder, contracts.LevelAdmin).Do(nil),
+		Run: func(context.Context, contracts.Memory, contracts.Input) (contracts.Result, error) {
+			return contracts.Result{}, nil
+		},
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addPluginMemoryVerbs(reg, newHostMessages(), []contracts.MemoryVerb{verb}); err != nil {
+		t.Fatalf("addPluginMemoryVerbs: %v", err)
+	}
+	path, _, ok := reg.Resolve([]string{"memory", "probe"})
+	if !ok {
+		t.Fatal("the plugin memory verb does not resolve")
+	}
+	req := authz.Request{Principal: authz.SessionPrincipal("s1"), Path: path, Contributed: true, Access: reg.AccessOf(path)}
+	if runs, why := authz.Decide(req, authz.RoleAgent); runs {
+		t.Fatalf("a plugin admin verb ran for an agent session: %+v", why)
+	}
+}
 
 func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
 	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})

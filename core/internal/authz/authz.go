@@ -235,7 +235,7 @@ func agentDenies() []string {
 		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
 		"service *", "set *", "plugin add", "plugin rm",
-		"skill approve", "memory forget",
+		"memory forget",
 		sessionCreate,
 		"session close", "session archive", "session resume", "session interrupt",
 		"session switch", "session set-budget",

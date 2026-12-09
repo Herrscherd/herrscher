@@ -19,6 +19,7 @@ const (
 	HostWarnUnpinned          = "cli.host.warn.unpinned"
 	HostWarnMCPPending        = "cli.host.warn.mcp_pending"
 	HostWarnRefusedConnector  = "cli.host.warn.refused_connector"
+	HostWarnConnectorRefused  = "cli.host.warn.connector_refused"
 	HostFaultKeyMismatch      = "cli.host.fault.key_mismatch"
 	HostFaultKeyChanged       = "cli.host.fault.key_changed"
 	HostFaultKeyUnreadable    = "cli.host.fault.key_unreadable"
@@ -91,6 +92,7 @@ func hostKeyKeys() map[Key][]string {
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnUnpinned:          {ParamHost},
+		HostWarnConnectorRefused:  {ParamFamily, ParamReason},
 		HostWarnMCPPending:        {ParamSession},
 		HostWarnRefusedConnector:  {ParamFamily},
 		HostFaultKeyMismatch:      nil,

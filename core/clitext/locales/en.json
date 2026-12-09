@@ -9752,6 +9752,11 @@
     "description": "Warning at startup, a connector plugin was left out because one of its operations names no resource, so the operator cannot grant access to what it touches",
     "other": "connector {{.Family}} was left out: one of its operations names no resource, so access to what it touches cannot be granted. The plugin must name a resource for each of its operations"
   },
+  {
+    "id": "cli.host.warn.connector_refused",
+    "description": "Warning at startup, a connector plugin was left out for a reason other than a missing resource, Reason carries the refusal text",
+    "other": "connector {{.Family}} was left out: {{.Reason}}"
+  },
   {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},
   {"id": "cli.help.cmd.connector.keep", "description": "Help of the keep verb of a connector family", "other": "operator only: run a waiting proposal now, then remove it"},

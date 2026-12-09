@@ -104,7 +104,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
-	hosted, hostErr := addHostConnectorVerbs(sessions, reg, extra, memoryVerbs, options, hostState, partDir, notices)
+	hosted, hostErr := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
 	if hostErr != nil {
 		return nil, hostDeps{}, hostErr
 	}
@@ -378,8 +378,8 @@ func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, option
 	return addVerbs(reg, routesVerb(cliMessages, options.live.Get, options.announced))
 }
 
-func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra []contracts.Cmd, memory []contracts.MemoryVerb, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
-	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg, extra, memory), sessions.cliMessages))
+func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
+	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.cliMessages))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
 	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog); err != nil {
@@ -388,19 +388,8 @@ func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra []co
 	return hosted, nil
 }
 
-func pluginFamilies(reg *cli.Registry, extra []contracts.Cmd, memory []contracts.MemoryVerb) []string {
-	families := reg.Families()
-	for _, cmd := range extra {
-		if len(cmd.Path) > 0 {
-			families[cmd.Path[0]] = true
-		}
-	}
-	for _, verb := range memory {
-		if len(verb.Cmd.Path) > 0 {
-			families[verb.Cmd.Path[0]] = true
-		}
-	}
-	return slices.Sorted(maps.Keys(families))
+func pluginFamilies(reg *cli.Registry) []string {
+	return slices.Sorted(maps.Keys(reg.Families()))
 }
 
 func admitPluginVerbs(err error, options Options, sessions *sessionTable) error {

@@ -204,7 +204,9 @@ func warnRefusedConnector(out io.Writer, cliMessages *clitext.Messages, lang lan
 	return func(family string, err error) {
 		if errors.Is(err, contracts.ErrMissingResource) {
 			warnCatalog(out, cliMessages, lang, clitext.HostWarnRefusedConnector, clitext.Params{clitext.ParamFamily: family})
+			return
 		}
+		warnCatalog(out, cliMessages, lang, clitext.HostWarnConnectorRefused, clitext.Params{clitext.ParamFamily: family, clitext.ParamReason: err.Error()})
 	}
 }
 

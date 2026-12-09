@@ -24,6 +24,12 @@ func buildRegistryWithPluginMemoryVerbs(t *testing.T, lang i18n.Language, warnin
 
 func buildRegistryWithMemoryVerbsAndCommands(t *testing.T, lang i18n.Language, warnings io.Writer, verbs []contracts.MemoryVerb, extra []contracts.Cmd) (*cli.Registry, error) {
 	t.Helper()
+	reg, _, err := buildRegistryWithConnectors(t, lang, warnings, nil, verbs, extra)
+	return reg, err
+}
+
+func buildRegistryWithConnectors(t *testing.T, lang i18n.Language, warnings io.Writer, connectors []*contracts.Connector, verbs []contracts.MemoryVerb, extra []contracts.Cmd) (*cli.Registry, hostDeps, error) {
+	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -35,9 +41,8 @@ func buildRegistryWithMemoryVerbsAndCommands(t *testing.T, lang i18n.Language, w
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "claude", Language: lang, Warnings: warnings}
-	reg, _, err := buildRegistry(ctx, Deps{}, options, store, sup, "", extra, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	return reg, err
+	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "claude", Language: lang, Warnings: warnings, Connectors: connectors}
+	return buildRegistry(ctx, Deps{}, options, store, sup, "", extra, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 }
 
 func TestAPluginMemoryVerbOutsideTheOpenFamiliesIsSetAsideWithItsOwnNotice(t *testing.T) {

@@ -452,6 +452,7 @@ func accessPointer(access contracts.Access) *contracts.Access {
 	return &access
 }
 
+// AccessOf returns the declared access of the command at path, or nil when it declares none.
 func (r *Registry) AccessOf(path []string) *contracts.Access {
 	for index := range r.cmds {
 		if key(r.cmds[index].Path) == key(path) {

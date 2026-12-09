@@ -21,9 +21,9 @@ func stageRecord(at time.Time, vendor, session, passage, stage string, outcome c
 }
 
 func stageNamed(stages []StageUsage, name string) StageUsage {
-	for _, stage := range stages {
-		if stage.Stage == name {
-			return stage
+	for index := range stages {
+		if stages[index].Stage == name {
+			return stages[index]
 		}
 	}
 	return StageUsage{}

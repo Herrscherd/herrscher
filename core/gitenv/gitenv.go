@@ -60,8 +60,10 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := refuseLocalUploadPack(entries); err != nil {
-			return nil, nil, err
+		if args[verb] == "pull" {
+			if err := refuseLocalUploadPack(entries); err != nil {
+				return nil, nil, err
+			}
 		}
 		overrides = append(overrides, neutralisedSettings(entries)...)
 	}

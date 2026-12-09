@@ -84,6 +84,15 @@ func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
 	}
 }
 
+func TestLocalUploadPackOnlyRefusesPull(t *testing.T) {
+	isolateGitConfig(t)
+	_, clone := originAndClone(t)
+	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", "false")
+	for _, args := range [][]string{{"status", "--porcelain"}, {"diff"}, {"log", "-1"}} {
+		requireOutcome(t, gitenv.Command(t.Context(), append([]string{"-C", clone}, args...)...), "")
+	}
+}
+
 func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
 	isolateGitConfig(t)
 	origin, clone := originAndClone(t)

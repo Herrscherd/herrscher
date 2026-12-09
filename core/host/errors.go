@@ -234,6 +234,23 @@ func (e *pluginKindReservedError) render(messages *hostMessages, lang i18n.Langu
 	return messages.text(lang, "plugin.kind_reserved", map[string]any{nameParam: e.Kind})
 }
 
+type pluginPathOverlapError struct {
+	messages *hostMessages
+	Path     string
+	Existing string
+}
+
+func (e *pluginPathOverlapError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *pluginPathOverlapError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "plugin.path_overlap", map[string]any{pathParam: e.Path, "Existing": e.Existing})
+}
+
 type daemonNotRunningError struct {
 	Socket string
 }

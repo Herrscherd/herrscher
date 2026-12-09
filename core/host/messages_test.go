@@ -185,6 +185,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.webhook":                     {"Detail"},
 		"serve.issue_task":                  {"Number", "Title", "URL", "Body"},
 		"plugin.kind_reserved":              {"Name"},
+		"plugin.path_overlap":               {"Path", "Existing"},
 		"serve.registry":                    {"Detail"},
 		"serve.scheduler_clock":             {"Detail"},
 		"serve.scheduler_tick":              {"Detail"},
@@ -597,6 +598,7 @@ func typedNilLocalizables() []error {
 	return []error{
 		(*hostWrapError)(nil),
 		(*pluginKindReservedError)(nil),
+		(*pluginPathOverlapError)(nil),
 		(*RemoteResolveError)(nil),
 		(*gatewayEnvUnsupportedError)(nil),
 		(*unsafeTarMemberError)(nil),

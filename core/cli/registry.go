@@ -52,6 +52,20 @@ func (r *Registry) Contributed(path []string) bool {
 	return r.contributed[key(path)]
 }
 
+// Overlap returns the registered path that path extends, or that extends path, when one exists.
+func (r *Registry) Overlap(path []string) ([]string, bool) {
+	for _, cmd := range r.cmds {
+		if strictPrefix(cmd.Path, path) || strictPrefix(path, cmd.Path) {
+			return cmd.Path, true
+		}
+	}
+	return nil, false
+}
+
+func strictPrefix(prefix, path []string) bool {
+	return len(prefix) < len(path) && slices.Equal(prefix, path[:len(prefix)])
+}
+
 // RedactedValue stands in for a value that a rendering must not show.
 const RedactedValue = "…"
 

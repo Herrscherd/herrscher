@@ -172,6 +172,8 @@ func isNilLocalizable(localizable localizableError) bool {
 		return typed == nil
 	case *pluginKindReservedError:
 		return typed == nil
+	case *pluginPathOverlapError:
+		return typed == nil
 	case *RemoteResolveError:
 		return typed == nil
 	case *gatewayEnvUnsupportedError:

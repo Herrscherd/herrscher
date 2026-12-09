@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -102,6 +103,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
+	if err := addPluginMemoryVerbs(reg, sessions.messages, contracts.Default.MemoryVerbs()); err != nil {
+		return nil, hostDeps{}, err
+	}
 	hosted, hostErr := addPluginAndConnectorVerbs(sessions, reg, extra, options, hostState, partDir, notices)
 	if hostErr != nil {
 		return nil, hostDeps{}, hostErr
@@ -116,9 +120,6 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 		return err
 	}
 	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
-		return err
-	}
-	if err := addPluginMemoryVerbs(reg, sessions.messages, contracts.Default.MemoryVerbs()); err != nil {
 		return err
 	}
 	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
@@ -153,7 +154,20 @@ func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts
 			return &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]}
 		}
 	}
-	return addVerbs(reg, extra...)
+	return addContributedVerbs(messages, reg, extra)
+}
+
+func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd) error {
+	for _, cmd := range cmds {
+		if existing, overlaps := reg.Overlap(cmd.Path); overlaps {
+			return &pluginPathOverlapError{messages: messages, Path: strings.Join(cmd.Path, " "), Existing: strings.Join(existing, " ")}
+		}
+		if err := reg.Add(cmd); err != nil {
+			return err
+		}
+		reg.MarkContributed(cmd.Path)
+	}
+	return nil
 }
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {

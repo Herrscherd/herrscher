@@ -17,7 +17,11 @@ import (
 )
 
 func neutralMemoryVerb(access *contracts.Access) contracts.MemoryVerb {
-	cmd := contracts.New("memory", "probe")
+	return neutralMemoryVerbAt([]string{"memory", "probe"}, access)
+}
+
+func neutralMemoryVerbAt(path []string, access *contracts.Access) contracts.MemoryVerb {
+	cmd := contracts.New(path...)
 	if access != nil {
 		cmd = cmd.Access(access.Resource, access.Level)
 	}

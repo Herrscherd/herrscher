@@ -21,6 +21,7 @@ import (
 var (
 	errEmptyPath        = errors.New("cli: command with empty path")
 	errDuplicateCommand = errors.New("cli: duplicate command")
+	errContributedClash = errors.New("cli: command overlaps a contributed command")
 	errUnknownCommand   = errors.New("unknown command")
 	errMissingRequired  = errors.New("missing required")
 	errUnknownFlag      = errors.New("unknown flag")
@@ -55,11 +56,15 @@ func (r *Registry) Contributed(path []string) bool {
 // Overlap returns the registered path that path extends, or that extends path, when one exists.
 func (r *Registry) Overlap(path []string) ([]string, bool) {
 	for _, cmd := range r.cmds {
-		if strictPrefix(cmd.Path, path) || strictPrefix(path, cmd.Path) {
+		if overlapping(cmd.Path, path) {
 			return cmd.Path, true
 		}
 	}
 	return nil, false
+}
+
+func overlapping(a, b []string) bool {
+	return slices.Equal(a, b) || strictPrefix(a, b) || strictPrefix(b, a)
 }
 
 func strictPrefix(prefix, path []string) bool {
@@ -186,7 +191,7 @@ func (r *Registry) SetHelpParams(key clitext.Key, params clitext.Params) {
 
 func key(path []string) string { return strings.Join(path, " ") }
 
-// Add registers a command. It rejects an empty path or a duplicate path.
+// Add registers a command. It rejects an empty path, a duplicate path, or a path that overlaps a contributed one, whatever the order of registration.
 func (r *Registry) Add(cmd contracts.Cmd) error {
 	if len(cmd.Path) == 0 {
 		return errEmptyPath
@@ -194,6 +199,11 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 	for _, e := range r.cmds {
 		if key(e.Path) == key(cmd.Path) {
 			return fmt.Errorf("%w %q", errDuplicateCommand, key(cmd.Path))
+		}
+	}
+	for _, registered := range r.cmds {
+		if r.contributed[key(registered.Path)] && overlapping(registered.Path, cmd.Path) {
+			return fmt.Errorf("%w %q overlaps %q", errContributedClash, key(cmd.Path), key(registered.Path))
 		}
 	}
 	r.cmds = append(r.cmds, cmd)

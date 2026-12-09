@@ -103,12 +103,16 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addPluginMemoryVerbs(reg, sessions.messages, contracts.Default.MemoryVerbs()); err != nil {
-		return nil, hostDeps{}, err
-	}
-	hosted, hostErr := addPluginAndConnectorVerbs(sessions, reg, extra, options, hostState, partDir, notices)
+	memoryVerbs := contracts.Default.MemoryVerbs()
+	hosted, hostErr := addHostConnectorVerbs(sessions, reg, extra, memoryVerbs, options, hostState, partDir, notices)
 	if hostErr != nil {
 		return nil, hostDeps{}, hostErr
+	}
+	if err := admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions); err != nil {
+		return nil, hostDeps{}, err
+	}
+	if err := admitPluginVerbs(addPluginVerbs(sessions.messages, reg, extra), options, sessions); err != nil {
+		return nil, hostDeps{}, err
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
@@ -158,16 +162,18 @@ func addPluginVerbs(messages *hostMessages, reg *cli.Registry, extra []contracts
 }
 
 func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd) error {
+	var refused []error
 	for _, cmd := range cmds {
 		if existing, overlaps := reg.Overlap(cmd.Path); overlaps {
-			return &pluginPathOverlapError{messages: messages, Path: strings.Join(cmd.Path, " "), Existing: strings.Join(existing, " ")}
+			refused = append(refused, &pluginPathOverlapError{messages: messages, Path: strings.Join(cmd.Path, " "), Existing: strings.Join(existing, " ")})
+			continue
 		}
 		if err := reg.Add(cmd); err != nil {
 			return err
 		}
 		reg.MarkContributed(cmd.Path)
 	}
-	return nil
+	return errors.Join(refused...)
 }
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {
@@ -377,12 +383,55 @@ func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, option
 	return addVerbs(reg, routesVerb(cliMessages, options.live.Get, options.announced))
 }
 
-func addPluginAndConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra []contracts.Cmd, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
-	if err := addPluginVerbs(sessions.messages, reg, extra); err != nil {
-		return nil, err
-	}
-	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(slices.Sorted(maps.Keys(reg.Families())), sessions.cliMessages))
+func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, extra []contracts.Cmd, memory []contracts.MemoryVerb, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
+	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg, extra, memory), sessions.cliMessages))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
-	return hosted, addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog)
+	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog); err != nil {
+		return nil, err
+	}
+	return hosted, nil
+}
+
+func pluginFamilies(reg *cli.Registry, extra []contracts.Cmd, memory []contracts.MemoryVerb) []string {
+	families := reg.Families()
+	for _, cmd := range extra {
+		if len(cmd.Path) > 0 {
+			families[cmd.Path[0]] = true
+		}
+	}
+	for _, verb := range memory {
+		if len(verb.Cmd.Path) > 0 {
+			families[verb.Cmd.Path[0]] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(families))
+}
+
+func admitPluginVerbs(err error, options Options, sessions *sessionTable) error {
+	refusals, hard := splitPluginRefusals(err)
+	for _, refusal := range refusals {
+		warnHostError(options.Warnings, sessions.messages, sessions.cliMessages, options.languageSource(), refusal)
+	}
+	return hard
+}
+
+func splitPluginRefusals(err error) ([]error, error) {
+	if err == nil {
+		return nil, nil
+	}
+	joined, isJoin := err.(interface{ Unwrap() []error })
+	if !isJoin {
+		if _, isOverlap := errors.AsType[*pluginPathOverlapError](err); isOverlap {
+			return []error{err}, nil
+		}
+		return nil, err
+	}
+	var refusals, hard []error
+	for _, branch := range joined.Unwrap() {
+		branchRefusals, branchHard := splitPluginRefusals(branch)
+		refusals = append(refusals, branchRefusals...)
+		hard = append(hard, branchHard)
+	}
+	return refusals, errors.Join(hard...)
 }

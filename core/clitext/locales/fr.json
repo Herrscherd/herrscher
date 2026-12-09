@@ -4261,7 +4261,7 @@
   {
     "id": "cli.worktree.git_verb_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
-    "other": "refusé : {{.Verb}} n'est pas une commande intégrée de git, git pourrait la lancer comme alias ou programme"
+    "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"
   },
   {
     "id": "cli.worktree.git_environment_refused",

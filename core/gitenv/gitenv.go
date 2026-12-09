@@ -102,7 +102,7 @@ func extendEnvironment(cmd *exec.Cmd, env []string) error {
 		switch {
 		case isConfigVariable(name):
 			extra[name] = value
-		case strings.HasPrefix(name, "GIT_CONFIG"):
+		case strings.HasPrefix(name, "GIT_CONFIG"), slices.Contains(programEnvironmentVariables(), name):
 			return EnvironmentConfigRefusalError{Key: name}
 		default:
 			cmd.Env = append(cmd.Env, entry)
@@ -127,6 +127,13 @@ func extendEnvironment(cmd *exec.Cmd, env []string) error {
 	}
 	cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT="+strconv.Itoa(base+added))
 	return nil
+}
+
+func programEnvironmentVariables() []string {
+	return []string{
+		"GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_EXTERNAL_DIFF", "GIT_ASKPASS",
+		"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_PROXY_COMMAND", "GIT_TEMPLATE_DIR", "GIT_EXEC_PATH",
+	}
 }
 
 func isConfigVariable(name string) bool {
@@ -187,6 +194,9 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 }
 
 func (state *hardening) apply(ctx context.Context, dir string, args []string, verb int) error {
+	if err := refuseProgramSubcommand(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
 	switch {
 	case args[verb] == cloneVerb:
 		return state.clone(args, verb)
@@ -197,7 +207,12 @@ func (state *hardening) apply(ctx context.Context, dir string, args []string, ve
 	case runsConfiguredCommands(args[verb:]):
 		return state.configured(ctx, dir, args, verb)
 	case isLocalVerb(args[verb]):
+		if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
+			return err
+		}
 		state.variables = append(state.variables, noLazyFetchVariable)
+	default:
+		return refuseProgramOptions(args[verb], args[verb+1:])
 	}
 	return nil
 }
@@ -652,7 +667,7 @@ type UnknownVerbError struct {
 }
 
 func (refusal UnknownVerbError) Error() string {
-	return fmt.Sprintf("refused: %s is not a built-in git command, so git could run it as an alias or a program", refusal.Verb)
+	return fmt.Sprintf("refused: %s is not a command herrscher allows, so git could run it as an alias, a helper or a program", refusal.Verb)
 }
 
 // EnvironmentConfigRefusalError refuses a configuration entry in the environment of a command that would run a program or a hook.
@@ -706,9 +721,16 @@ func refuseProgramOptions(verb string, options []string) error {
 		if verb == cloneVerb && isShortUploadPack(option) {
 			return ProgramOptionRefusalError{Option: "-u"}
 		}
-		if verb == grepVerb && isShortOpenFiles(option) {
-			return ProgramOptionRefusalError{Option: "-O"}
+		if letter, found := programShortLetter(verb, option); found {
+			return ProgramOptionRefusalError{Option: "-" + string(letter)}
 		}
+	}
+	return nil
+}
+
+func refuseProgramSubcommand(verb string, options []string) error {
+	if verb == bisectVerb && subcommand(options) == runSubcommand {
+		return ProgramOptionRefusalError{Option: bisectVerb + " " + runSubcommand}
 	}
 	return nil
 }
@@ -724,6 +746,22 @@ const execOption = "exec"
 const openFilesOption = "open-files-in-pager"
 
 const grepVerb = "grep"
+
+const rebaseVerb = "rebase"
+
+const difftoolVerb = "difftool"
+
+const maintenanceVerb = "maintenance"
+
+const bisectVerb = "bisect"
+
+const runSubcommand = "run"
+
+const extcmdOption = "extcmd"
+
+const editOption = "edit"
+
+const configFileOption = "config-file"
 
 func programOptionNames(verb string) []string {
 	switch verb {
@@ -741,12 +779,40 @@ func programOptionNames(verb string) []string {
 		return []string{execOption}
 	case grepVerb:
 		return []string{openFilesOption}
+	case rebaseVerb:
+		return []string{execOption}
+	case difftoolVerb:
+		return []string{extcmdOption}
+	case configVerb:
+		return []string{editOption}
+	case maintenanceVerb:
+		return []string{configFileOption}
 	}
 	return nil
 }
 
-func isShortOpenFiles(option string) bool {
-	return strings.HasPrefix(option, "-") && !strings.HasPrefix(option, "--") && strings.ContainsRune(option, 'O')
+func programShortLetter(verb, option string) (rune, bool) {
+	if !strings.HasPrefix(option, "-") || strings.HasPrefix(option, "--") {
+		return 0, false
+	}
+	for _, letter := range programShortLetters(verb) {
+		if strings.ContainsRune(option, letter) {
+			return letter, true
+		}
+	}
+	return 0, false
+}
+
+func programShortLetters(verb string) string {
+	switch verb {
+	case grepVerb:
+		return "O"
+	case rebaseVerb, difftoolVerb:
+		return "x"
+	case configVerb:
+		return "e"
+	}
+	return ""
 }
 
 func longOptionName(option string) (string, bool) {

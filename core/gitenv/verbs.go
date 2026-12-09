@@ -50,12 +50,10 @@ fetch
 fetch-pack
 fmt-merge-msg
 for-each-ref
-for-each-repo
 format-patch
 format-rev
 fsck
 fsck-objects
-fsmonitor--daemon
 gc
 get-tar-commit-id
 grep
@@ -107,8 +105,6 @@ receive-pack
 reflog
 refs
 remote
-remote-ext
-remote-fd
 repack
 replace
 replay
@@ -142,7 +138,6 @@ update-ref
 update-server-info
 upload-archive
 upload-archive--writer
-upload-pack
 url-parse
 var
 verify-commit

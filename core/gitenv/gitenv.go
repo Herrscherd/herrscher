@@ -26,6 +26,10 @@ const pushVerb = "push"
 
 const pullVerb = "pull"
 
+const fetchVerb = "fetch"
+
+const lsRemoteVerb = "ls-remote"
+
 const cloneVerb = "clone"
 
 const gitlinkMode = "160000"
@@ -130,7 +134,10 @@ type hardening struct {
 }
 
 func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
-	verb := verbAt(args)
+	verb, err := verbAt(args)
+	if err != nil {
+		return nil, nil, err
+	}
 	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
 	if verb < len(args) {
 		if err := state.apply(ctx, dir, args, verb); err != nil {
@@ -187,6 +194,12 @@ func (state *hardening) transport(ctx context.Context, dir string, args []string
 	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
+	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	if err := refuseTransportConfig(args[verb], args[:verb]); err != nil {
+		return err
+	}
 	entries, err := list(ctx, dir, args[:verb])
 	if err != nil {
 		return err
@@ -204,12 +217,15 @@ func (state *hardening) clone(args []string, verb int) error {
 	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
-	return refuseTransportConfig(args)
+	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	return refuseTransportConfig(args[verb], args)
 }
 
 func isTransportVerb(verb string) bool {
 	switch verb {
-	case "fetch", pushVerb, "ls-remote", "remote":
+	case "fetch", pushVerb, lsRemoteVerb, "remote":
 		return true
 	}
 	return false
@@ -221,7 +237,7 @@ func mayLazyFetch(verb string) bool {
 
 func isLocalVerb(verb string) bool {
 	switch verb {
-	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "branch", "version":
+	case "rev-parse", "symbolic-ref", configVerb, "for-each-ref", "show-ref", "branch", "version":
 		return true
 	}
 	return false
@@ -259,7 +275,7 @@ func configEnvironment(overrides []setting) []string {
 
 func runsConfiguredCommands(words []string) bool {
 	switch words[0] {
-	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "remote", "ls-remote",
+	case "rev-parse", "symbolic-ref", configVerb, "for-each-ref", "show-ref", "remote", lsRemoteVerb,
 		"fetch", "push", "branch", "init", "clone", "version":
 		return false
 	case "worktree":
@@ -294,7 +310,7 @@ func listEntriesAtDepth(ctx context.Context, dir string, globals []string, depth
 }
 
 func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
-	out, err := gitSettingsOutput(ctx, dir, globals, "config", "--show-scope", "-z", "--get-regexp", ".")
+	out, err := gitSettingsOutput(ctx, dir, globals, configVerb, "--show-scope", "-z", "--get-regexp", ".")
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -536,6 +552,8 @@ const recursiveName = "recursive"
 
 const configOptionName = "config"
 
+const configVerb = "config"
+
 func isRecurseSubmodulesOption(name string) bool {
 	return name != "" && (isOptionNameOf(name, recurseSubmodulesName) || isOptionNameOf(name, recursiveName))
 }
@@ -553,18 +571,137 @@ func (refusal ConfigRefusalError) Error() string {
 	return fmt.Sprintf("refused: clone would set %s, which would run a program or a hook", refusal.Key)
 }
 
-func refuseTransportConfig(args []string) error {
+// TransportConfigRefusalError refuses a command-line -c option that would set a key running a program during transport.
+type TransportConfigRefusalError struct {
+	Verb string
+	Key  string
+}
+
+func (refusal TransportConfigRefusalError) Error() string {
+	return fmt.Sprintf("refused: the %s command would set %s on its command line, which would run a program during transport", refusal.Verb, refusal.Key)
+}
+
+// ProgramOptionRefusalError refuses an option that would name a program or a template run by the command.
+type ProgramOptionRefusalError struct {
+	Option string
+}
+
+func (refusal ProgramOptionRefusalError) Error() string {
+	return fmt.Sprintf("refused: %s would run a program or a hook during the command", refusal.Option)
+}
+
+// OriginRefusalError refuses a clone origin that the clone command would read as an option.
+type OriginRefusalError struct {
+	Origin string
+}
+
+func (refusal OriginRefusalError) Error() string {
+	return fmt.Sprintf("refused: the clone origin %s starts with a dash and would be read as an option", refusal.Origin)
+}
+
+// UnknownGlobalOptionError refuses a git global option herrscher does not know, since git could read it as the command.
+type UnknownGlobalOptionError struct {
+	Option string
+}
+
+func (refusal UnknownGlobalOptionError) Error() string {
+	return fmt.Sprintf("refused: the git option %s is not one herrscher knows, so it could hide the command it runs", refusal.Option)
+}
+
+// RefuseCloneOrigin refuses an origin that would be read as an option of the clone command.
+func RefuseCloneOrigin(origin string) error {
+	if strings.HasPrefix(origin, "-") {
+		return OriginRefusalError{Origin: origin}
+	}
+	return nil
+}
+
+func refuseTransportConfig(verb string, args []string) error {
 	for position := 0; position < len(args); position++ {
 		pair, skip, isConfig := configPair(args, position)
 		if !isConfig {
 			continue
 		}
 		position += skip
-		if key, _, _ := strings.Cut(pair, "="); steersTransport(key) {
-			return ConfigRefusalError{Key: key}
+		if key, _, _ := strings.Cut(pair, "="); steersVerb(verb, key) {
+			return configRefusal(verb, key)
 		}
 	}
 	return nil
+}
+
+func configRefusal(verb, key string) error {
+	if verb == cloneVerb {
+		return ConfigRefusalError{Key: key}
+	}
+	return TransportConfigRefusalError{Verb: verb, Key: key}
+}
+
+func steersVerb(verb, key string) bool {
+	if verb == cloneVerb {
+		return steersTransport(key)
+	}
+	return steersTransport(key) || isUnoverridableTransportProgram(verb, key)
+}
+
+func refuseProgramOptions(verb string, options []string) error {
+	names := programOptionNames(verb)
+	for _, option := range options {
+		if name, isLong := longOptionName(option); isLong {
+			if slices.ContainsFunc(names, func(program string) bool { return isOptionNameOf(name, program) }) {
+				return ProgramOptionRefusalError{Option: "--" + name}
+			}
+			continue
+		}
+		if verb == cloneVerb && isShortUploadPack(option) {
+			return ProgramOptionRefusalError{Option: "-u"}
+		}
+	}
+	return nil
+}
+
+const uploadPackOption = "upload-pack"
+
+const receivePackOption = "receive-pack"
+
+const templateOption = "template"
+
+const execOption = "exec"
+
+func programOptionNames(verb string) []string {
+	switch verb {
+	case cloneVerb:
+		return []string{templateOption, uploadPackOption}
+	case pushVerb:
+		return []string{uploadPackOption, receivePackOption, execOption}
+	case fetchVerb, pullVerb, lsRemoteVerb:
+		return []string{uploadPackOption, receivePackOption}
+	}
+	return nil
+}
+
+func longOptionName(option string) (string, bool) {
+	rest, isLong := strings.CutPrefix(option, "--")
+	if !isLong {
+		return "", false
+	}
+	name, _, _ := strings.Cut(rest, "=")
+	return name, name != ""
+}
+
+func isShortUploadPack(option string) bool {
+	if !strings.HasPrefix(option, "-") || strings.HasPrefix(option, "--") {
+		return false
+	}
+	for _, letter := range option[1:] {
+		switch letter {
+		case 'u':
+			return true
+		case 'b', 'c', 'j', 'o':
+			return false
+		}
+	}
+	return false
 }
 
 func configPair(args []string, position int) (string, int, bool) {
@@ -582,7 +719,7 @@ func configPair(args []string, position int) (string, int, bool) {
 		}
 		return valueAfter(args, position), 1, true
 	case strings.HasPrefix(arg, "-") && strings.ContainsRune(arg, 'c'):
-		rest := arg[strings.IndexByte(arg, 'c')+1:]
+		rest := strings.TrimPrefix(arg[strings.IndexByte(arg, 'c')+1:], "=")
 		if rest == "" {
 			return valueAfter(args, position), 1, true
 		}
@@ -716,26 +853,57 @@ func isDiffVerb(verb string) bool {
 	return false
 }
 
-func verbAt(args []string) int {
+func verbAt(args []string) (int, error) {
 	for position := 0; position < len(args); position++ {
 		arg := args[position]
 		switch {
 		case takesValue(arg):
 			position++
+		case isValuelessGlobal(arg):
 		case strings.HasPrefix(arg, "-"):
+			return position, UnknownGlobalOptionError{Option: arg}
 		default:
-			return position
+			return position, nil
 		}
 	}
-	return len(args)
+	return len(args), nil
 }
 
 func takesValue(arg string) bool {
 	switch arg {
-	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env":
+	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source", "--shallow-file":
 		return true
 	}
+	return isSeparatedLongConfig(arg)
+}
+
+func isValuelessGlobal(arg string) bool {
+	switch arg {
+	case "-p", "-P", "--paginate", "--no-pager", "--bare", "--no-replace-objects", "--literal-pathspecs",
+		"--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-lazy-fetch",
+		"--no-advice", "--version", "-v", "--help", "-h", "--exec-path", "--html-path", "--man-path", "--info-path":
+		return true
+	}
+	return isAttachedGlobal(arg)
+}
+
+func isAttachedGlobal(arg string) bool {
+	name, value, hasValue := strings.Cut(arg, "=")
+	name, isLong := strings.CutPrefix(name, "--")
+	return hasValue && isLong && isAttachableGlobal(name, value)
+}
+
+func isAttachableGlobal(name, value string) bool {
+	switch name {
+	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "exec-path", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
+		return value != ""
+	}
 	return false
+}
+
+func isSeparatedLongConfig(arg string) bool {
+	name, isLong := strings.CutPrefix(arg, "--")
+	return isLong && name != "" && !strings.Contains(name, "=") && strings.HasPrefix(configOptionName, name)
 }
 
 func steersGit(entry string) bool {

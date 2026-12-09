@@ -301,7 +301,10 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if err != nil {
 		return wrapHost(p.messages, err, "hosts.clone", map[string]any{"Project": project, "Host": name})
 	}
-	if _, cloneErr := capture(ctx, run, "git", "clone", origin, repo); cloneErr != nil {
+	if refuseErr := gitenv.RefuseCloneOrigin(origin); refuseErr != nil {
+		return wrapHost(p.messages, refuseErr, "hosts.clone", map[string]any{"Project": project, offerHostParam: name})
+	}
+	if _, cloneErr := capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
 		return cloneErr
 	}
 	return nil

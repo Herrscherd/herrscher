@@ -16,6 +16,11 @@ func TestGitRefusalIsRenderedInEveryDeclaredLanguage(t *testing.T) {
 		gitenv.SubmoduleRefusalError{},
 		gitenv.RecursionRefusalError{Option: "--recurse-submodules"},
 		gitenv.UploadPackRefusalError{Key: "remote.origin.uploadpack"},
+		gitenv.ConfigRefusalError{Key: "core.hooksPath"},
+		gitenv.TransportConfigRefusalError{Verb: "fetch", Key: "remote.origin.uploadpack"},
+		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
+		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
+		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	}
 	for _, refusal := range refusals {
@@ -45,6 +50,11 @@ func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
 		gitenv.SubmoduleRefusalError{},
 		gitenv.RecursionRefusalError{Option: "--recurse-submodules"},
 		gitenv.UploadPackRefusalError{Key: "remote.origin.uploadpack"},
+		gitenv.ConfigRefusalError{Key: "core.hooksPath"},
+		gitenv.TransportConfigRefusalError{Verb: "fetch", Key: "remote.origin.uploadpack"},
+		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
+		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
+		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	} {
 		_, english, found := messages.GitRefusal(i18n.English, refusal)

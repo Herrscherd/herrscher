@@ -299,7 +299,7 @@ func Discard(ctx context.Context, dir string) error {
 
 func gitCommand(ctx context.Context, dir string, env []string, args ...string) *exec.Cmd {
 	cmd := gitenv.Command(ctx, append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(cmd.Env, env...)
+	gitenv.Extend(cmd, env)
 	return cmd
 }
 

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
@@ -83,7 +84,7 @@ type gitRunner func(ctx context.Context, dir string, env []string, args ...strin
 
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
-	cmd.Env = append(cmd.Env, env...)
+	gitenv.Extend(cmd, env)
 	out, err := cmd.Output()
 	if err != nil && ctx.Err() != nil {
 		return "", ctx.Err()

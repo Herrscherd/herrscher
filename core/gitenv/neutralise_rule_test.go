@@ -160,19 +160,24 @@ func TestSubmoduleUpdateCommandOfTheRepoIsReplaced(t *testing.T) {
 	}
 }
 
-func TestLocalUploadPackIsRefusedWhicheverRemoteItNames(t *testing.T) {
+func TestLocalTransportProgramIsRefusedWhicheverRemoteItNames(t *testing.T) {
 	cases := []struct {
 		name    string
+		verb    string
 		entries []entry
 		want    string
 	}{
-		{"a local uploadpack of origin", []entry{{"local", "remote.origin.uploadpack", "a"}}, "remote.origin.uploadpack"},
-		{"a worktree uploadpack of another remote", []entry{{"worktree", "remote.other.uploadpack", "a"}}, "remote.other.uploadpack"},
-		{"a global uploadpack is left to git", []entry{{"global", "remote.origin.uploadpack", "g"}}, ""},
+		{"a local uploadpack of origin", "fetch", []entry{{"local", "remote.origin.uploadpack", "a"}}, "remote.origin.uploadpack"},
+		{"a worktree uploadpack of another remote", "fetch", []entry{{"worktree", "remote.other.uploadpack", "a"}}, "remote.other.uploadpack"},
+		{"a local core.gitproxy", "fetch", []entry{{"local", "core.gitproxy", "a"}}, "core.gitproxy"},
+		{"a local receivepack of origin on push", "push", []entry{{"local", "remote.origin.receivepack", "a"}}, "remote.origin.receivepack"},
+		{"a local receivepack is not run by fetch", "fetch", []entry{{"local", "remote.origin.receivepack", "a"}}, ""},
+		{"a global uploadpack is left to git", "fetch", []entry{{"global", "remote.origin.uploadpack", "g"}}, ""},
+		{"a global gitproxy is left to git", "fetch", []entry{{"global", "core.gitproxy", "g"}}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := refuseLocalUploadPack(tc.entries)
+			err := refuseLocalTransportProgram(tc.verb, tc.entries)
 			if tc.want == "" {
 				if err != nil {
 					t.Fatalf("refused: %v", err)
@@ -181,7 +186,7 @@ func TestLocalUploadPackIsRefusedWhicheverRemoteItNames(t *testing.T) {
 			}
 			var refusal UploadPackRefusalError
 			if !errors.As(err, &refusal) || refusal.Key != tc.want {
-				t.Fatalf("refuseLocalUploadPack = %v, want a refusal naming %s", err, tc.want)
+				t.Fatalf("refuseLocalTransportProgram = %v, want a refusal naming %s", err, tc.want)
 			}
 		})
 	}

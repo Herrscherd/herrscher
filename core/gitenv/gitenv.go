@@ -18,7 +18,19 @@ const disabledValue = "false"
 
 const uploadPackSegment = "uploadpack"
 
+const receivePackSegment = "receivepack"
+
+const gitProxySegment = "gitproxy"
+
+const pushVerb = "push"
+
 const gitlinkMode = "160000"
+
+const hooksKey = "core.hooksPath"
+
+const allowedProtocolsVariable = "GIT_ALLOW_PROTOCOL=file:git:ssh:http:https"
+
+const noLazyFetchVariable = "GIT_NO_LAZY_FETCH=1"
 
 const maxSubmoduleDepth = 16
 
@@ -47,9 +59,9 @@ func Command(ctx context.Context, args ...string) *exec.Cmd {
 
 // CommandIn is Command run in dir, whose repository configuration is the one read and switched off; building it reads that configuration, and a failed read leaves the command unstarted.
 func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	argv, overrides, err := harden(ctx, dir, args)
+	argv, env, err := harden(ctx, dir, args)
 	cmd := exec.CommandContext(ctx, "git", argv...)
-	cmd.Env = append(Environ(), overrides...)
+	cmd.Env = append(Environ(), env...)
 	cmd.Dir = dir
 	if err != nil {
 		cmd.Err = err
@@ -57,22 +69,65 @@ func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// Extend adds env to the environment of cmd, renumbering its GIT_CONFIG_* pairs after the ones cmd already carries so that the hardening of cmd is kept.
+func Extend(cmd *exec.Cmd, env []string) {
+	extra := make(map[string]string)
+	for _, entry := range env {
+		name, value, _ := strings.Cut(entry, "=")
+		if isConfigVariable(name) {
+			extra[name] = value
+			continue
+		}
+		cmd.Env = append(cmd.Env, entry)
+	}
+	added := parseCount(extra["GIT_CONFIG_COUNT"])
+	if added == 0 {
+		return
+	}
+	base := configCount(cmd.Env)
+	for position := range added {
+		cmd.Env = append(cmd.Env,
+			fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", base+position, extra[fmt.Sprintf("GIT_CONFIG_KEY_%d", position)]),
+			fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", base+position, extra[fmt.Sprintf("GIT_CONFIG_VALUE_%d", position)]),
+		)
+	}
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT="+strconv.Itoa(base+added))
+}
+
+func isConfigVariable(name string) bool {
+	return name == "GIT_CONFIG_COUNT" || strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_")
+}
+
+func configCount(env []string) int {
+	count := 0
+	for _, entry := range env {
+		if value, found := strings.CutPrefix(entry, "GIT_CONFIG_COUNT="); found {
+			count = parseCount(value)
+		}
+	}
+	return count
+}
+
+func parseCount(value string) int {
+	count, err := strconv.Atoi(value)
+	if err != nil {
+		return 0
+	}
+	return count
+}
+
+type hardening struct {
+	settings  []setting
+	variables []string
+}
+
 func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
 	verb := verbAt(args)
-	overrides := baseOverrides()
-	if verb < len(args) && runsConfiguredCommands(args[verb:]) {
-		if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
+	if verb < len(args) {
+		if err := state.apply(ctx, dir, args, verb); err != nil {
 			return nil, nil, err
 		}
-		entries, err := listEntries(ctx, dir, args[:verb])
-		if err != nil {
-			return nil, nil, err
-		}
-		if err := refuseLocalUploadPack(entries); err != nil {
-			return nil, nil, err
-		}
-		overrides = append(overrides, neutralisedSettings(entries)...)
-		overrides = append(overrides, noSubmoduleRecursion()...)
 	}
 	argv := slices.Clone(args[:verb])
 	if verb < len(args) {
@@ -82,7 +137,80 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 		}
 		argv = append(argv, args[verb+1:]...)
 	}
-	return argv, configEnvironment(overrides), nil
+	return argv, append(configEnvironment(state.settings), state.variables...), nil
+}
+
+func (state *hardening) apply(ctx context.Context, dir string, args []string, verb int) error {
+	switch {
+	case isTransportVerb(args[verb]):
+		return state.transport(ctx, dir, args, verb)
+	case runsConfiguredCommands(args[verb:]):
+		return state.configured(ctx, dir, args, verb)
+	case isLocalVerb(args[verb]):
+		state.variables = append(state.variables, noLazyFetchVariable)
+	}
+	return nil
+}
+
+func (state *hardening) configured(ctx context.Context, dir string, args []string, verb int) error {
+	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	entries, err := listEntries(ctx, dir, args[:verb])
+	if err != nil {
+		return err
+	}
+	if err := refuseLocalTransportProgram(args[verb], entries); err != nil {
+		return err
+	}
+	state.settings = append(state.settings, neutralisedSettings(entries)...)
+	state.settings = append(state.settings, noSubmoduleRecursion()...)
+	return nil
+}
+
+func (state *hardening) transport(ctx context.Context, dir string, args []string, verb int) error {
+	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	entries, err := listOwnEntries(ctx, dir, args[:verb])
+	if err != nil {
+		return err
+	}
+	if err := refuseLocalTransportProgram(args[verb], entries); err != nil {
+		return err
+	}
+	state.settings = append(state.settings, neutralisedSettings(entries)...)
+	state.settings = append(state.settings, noSubmoduleRecursion()...)
+	state.settings = append(state.settings, hooksSettings(entries)...)
+	return nil
+}
+
+func isTransportVerb(verb string) bool {
+	switch verb {
+	case "fetch", pushVerb, "ls-remote", "remote":
+		return true
+	}
+	return false
+}
+
+func isLocalVerb(verb string) bool {
+	switch verb {
+	case "rev-parse", "symbolic-ref", "config", "for-each-ref", "show-ref", "branch", "version":
+		return true
+	}
+	return false
+}
+
+func hooksSettings(entries []entry) []setting {
+	return replacementSettings(hooksKey, entries)
+}
+
+func replacementSettings(key string, entries []entry) []setting {
+	settings := []setting{{key: key}}
+	for _, value := range replacementValues(key, inheritedValues(entries, key)) {
+		settings = append(settings, setting{key: key, value: value})
+	}
+	return settings
 }
 
 func baseOverrides() []setting {
@@ -294,11 +422,7 @@ func submoduleUpdateSettings(settings []setting, entries []entry, current entry,
 
 func commandSettings(settings []setting, entries []entry, key string, replaced map[string]bool) []setting {
 	replaced[key] = true
-	settings = append(settings, setting{key: key})
-	for _, value := range replacementValues(key, inheritedValues(entries, key)) {
-		settings = append(settings, setting{key: key, value: value})
-	}
-	return settings
+	return append(settings, replacementSettings(key, entries)...)
 }
 
 func isSubmoduleUpdate(lower string) bool {
@@ -322,13 +446,23 @@ func (refusal UploadPackRefusalError) Error() string {
 	return fmt.Sprintf("refused: the repository sets %s, which would run a program during transport", refusal.Key)
 }
 
-func refuseLocalUploadPack(entries []entry) error {
+func refuseLocalTransportProgram(verb string, entries []entry) error {
 	for _, current := range entries {
-		if isLocal(current.scope) && lastSegment(strings.ToLower(current.key)) == uploadPackSegment {
+		if isLocal(current.scope) && isUnoverridableTransportProgram(verb, current.key) {
 			return UploadPackRefusalError{Key: current.key}
 		}
 	}
 	return nil
+}
+
+func isUnoverridableTransportProgram(verb, key string) bool {
+	switch lastSegment(strings.ToLower(key)) {
+	case uploadPackSegment, gitProxySegment:
+		return true
+	case receivePackSegment:
+		return verb == pushVerb
+	}
+	return false
 }
 
 // SubmoduleRefusalError refuses the submodule command, which would run the commands of each submodule.
@@ -377,6 +511,7 @@ func noSubmoduleRecursion() []setting {
 	return []setting{
 		{key: "submodule.recurse", value: disabledValue},
 		{key: "fetch.recurseSubmodules", value: disabledValue},
+		{key: "push.recurseSubmodules", value: disabledValue},
 	}
 }
 
@@ -387,7 +522,7 @@ func isLocal(scope string) bool {
 func inheritedValues(entries []entry, key string) []string {
 	var values []string
 	for _, current := range entries {
-		if !isLocal(current.scope) && current.key == key {
+		if !isLocal(current.scope) && strings.EqualFold(current.key, key) {
 			values = append(values, current.value)
 		}
 	}
@@ -405,8 +540,16 @@ func replacementValues(key string, inherited []string) []string {
 }
 
 func defaultValue(key string) string {
-	if strings.EqualFold(key, "core.sshcommand") {
+	lower := strings.ToLower(key)
+	switch {
+	case lower == "core.sshcommand":
 		return sshDefault()
+	case lastSegment(lower) == uploadPackSegment:
+		return "git-upload-pack"
+	case lastSegment(lower) == receivePackSegment:
+		return "git-receive-pack"
+	case strings.EqualFold(key, hooksKey):
+		return os.DevNull
 	}
 	return ""
 }

@@ -38,6 +38,25 @@ func TestTransportVerbsRefuseATransportKeyOnTheCommandLine(t *testing.T) {
 	}
 }
 
+func TestTransportVerbsSeeThroughGlobalOptionsThatTakeASeparateValue(t *testing.T) {
+	isolateGitConfig(t)
+	_, clone := originAndClone(t)
+	globals := [][]string{
+		{"--attr-source", "config"},
+		{"--git-dir", "config"},
+		{"--work-tree", "config"},
+		{"--namespace", "config"},
+		{"--config-env", "a=ENV"},
+	}
+	for _, global := range globals {
+		t.Run(global[0], func(t *testing.T) {
+			argv := append([]string{"-C", clone}, global...)
+			argv = append(argv, "-c", "remote.origin.uploadpack=x", "fetch", "origin")
+			requireRefusal(t, gitenv.Command(t.Context(), argv...), "remote.origin.uploadpack")
+		})
+	}
+}
+
 func TestPushRefusesTheReceivePackKeyOnTheCommandLineOnly(t *testing.T) {
 	isolateGitConfig(t)
 	_, clone := originAndClone(t)

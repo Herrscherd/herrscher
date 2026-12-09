@@ -855,7 +855,7 @@ func verbAt(args []string) int {
 
 func takesValue(arg string) bool {
 	switch arg {
-	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env":
+	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source":
 		return true
 	}
 	return isSeparatedLongConfig(arg)

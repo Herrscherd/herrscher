@@ -9779,8 +9779,8 @@
   },
   {
     "id": "cli.host.warn.connector_declared",
-    "description": "Warning at startup, a connector plugin was left out because its declaration is incomplete or inconsistent; the log holds the detail",
-    "other": "connector {{.Family}} was left out: its declaration is incomplete or inconsistent; the log holds the detail"
+    "description": "Warning at startup, a connector plugin was left out for a cause without a dedicated notice; the log holds the cause",
+    "other": "connector {{.Family}} was left out at startup: its declaration was refused. Check it; the log holds the cause"
   },
   {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},

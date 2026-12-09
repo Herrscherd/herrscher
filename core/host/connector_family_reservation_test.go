@@ -79,26 +79,53 @@ func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	}
 }
 
-func TestAConnectorRefusedInFrenchNamesNoEnglishReason(t *testing.T) {
-	causes := []error{
-		contracts.ErrInvalidConnectorWord,
-		contracts.ErrReservedFamily,
-		contracts.ErrFamilyTaken,
-		connectors.ErrFamilyFile,
-		connectors.ErrFamilyDir,
-		errors.New("the declaration has no operation"),
+func TestEachKnownConnectorRefusalIsNoticedWithItsOwnTextInBothLanguages(t *testing.T) {
+	oracle := []struct {
+		cause error
+		key   clitext.Key
+	}{
+		{contracts.ErrMissingResource, clitext.HostWarnRefusedConnector},
+		{contracts.ErrInvalidConnectorWord, clitext.HostWarnConnectorWord},
+		{contracts.ErrReservedFamily, clitext.HostWarnConnectorReserved},
+		{contracts.ErrFamilyTaken, clitext.HostWarnConnectorTaken},
+		{connectors.ErrFamilyFile, clitext.HostWarnConnectorFile},
+		{connectors.ErrFamilyDir, clitext.HostWarnConnectorDir},
 	}
-	for _, cause := range causes {
-		var out bytes.Buffer
-		warn := warnRefusedConnector(&out, clitext.NewMessages(), func() i18n.Language { return i18n.French })
-		warn("alpha", cause)
-		if !strings.Contains(out.String(), "le connecteur alpha a été écarté : ") {
-			t.Fatalf("no French notice for %q: %q", cause, out.String())
-		}
-		if strings.Contains(out.String(), cause.Error()) {
-			t.Fatalf("the French notice carries the English reason %q: %q", cause, out.String())
-		}
+	if len(oracle) != len(connectorRefusals()) {
+		t.Fatalf("the refusal table has %d causes, the test knows %d: a new cause needs its own key and a line here", len(connectorRefusals()), len(oracle))
 	}
+	for _, want := range oracle {
+		if got := refusedConnectorKey(want.cause); got != want.key {
+			t.Fatalf("the cause %q is noticed with key %q, want %q", want.cause, got, want.key)
+		}
+		assertNoticeIsKeyText(t, want.cause, want.key, i18n.English)
+		assertNoticeIsKeyText(t, want.cause, want.key, i18n.French)
+	}
+}
+
+func assertNoticeIsKeyText(t *testing.T, cause error, key clitext.Key, lang i18n.Language) {
+	t.Helper()
+	var out bytes.Buffer
+	warn := warnRefusedConnector(&out, clitext.NewMessages(), func() i18n.Language { return lang })
+	warn("alpha", cause)
+	expected, err := clitext.NewMessages().Text(lang, key, clitext.Params{clitext.ParamFamily: "alpha"})
+	if err != nil {
+		t.Fatalf("the key %q has no text in %v: %v", key, lang, err)
+	}
+	if out.String() != expected+"\n" {
+		t.Fatalf("the notice for %q in %v is %q, want the text of %q: %q", cause, lang, out.String(), key, expected)
+	}
+	if lang == i18n.French && strings.Contains(out.String(), cause.Error()) {
+		t.Fatalf("the French notice for %q carries the English reason: %q", cause, out.String())
+	}
+}
+
+func TestAnUnlistedConnectorRefusalGetsTheGenericNotice(t *testing.T) {
+	cause := errors.New("the declaration has no operation")
+	if got := refusedConnectorKey(cause); got != clitext.HostWarnConnectorDeclared {
+		t.Fatalf("an unlisted cause is noticed with key %q, want the generic %q", got, clitext.HostWarnConnectorDeclared)
+	}
+	assertNoticeIsKeyText(t, cause, clitext.HostWarnConnectorDeclared, i18n.French)
 }
 
 func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages(t *testing.T) {

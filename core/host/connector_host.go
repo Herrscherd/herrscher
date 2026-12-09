@@ -206,23 +206,29 @@ func warnRefusedConnector(out io.Writer, cliMessages *clitext.Messages, lang lan
 	}
 }
 
-func refusedConnectorKey(err error) clitext.Key {
-	switch {
-	case errors.Is(err, contracts.ErrMissingResource):
-		return clitext.HostWarnRefusedConnector
-	case errors.Is(err, contracts.ErrInvalidConnectorWord):
-		return clitext.HostWarnConnectorWord
-	case errors.Is(err, contracts.ErrReservedFamily):
-		return clitext.HostWarnConnectorReserved
-	case errors.Is(err, contracts.ErrFamilyTaken):
-		return clitext.HostWarnConnectorTaken
-	case errors.Is(err, connectors.ErrFamilyFile):
-		return clitext.HostWarnConnectorFile
-	case errors.Is(err, connectors.ErrFamilyDir):
-		return clitext.HostWarnConnectorDir
-	default:
-		return clitext.HostWarnConnectorDeclared
+type connectorRefusal struct {
+	cause error
+	key   clitext.Key
+}
+
+func connectorRefusals() []connectorRefusal {
+	return []connectorRefusal{
+		{contracts.ErrMissingResource, clitext.HostWarnRefusedConnector},
+		{contracts.ErrInvalidConnectorWord, clitext.HostWarnConnectorWord},
+		{contracts.ErrReservedFamily, clitext.HostWarnConnectorReserved},
+		{contracts.ErrFamilyTaken, clitext.HostWarnConnectorTaken},
+		{connectors.ErrFamilyFile, clitext.HostWarnConnectorFile},
+		{connectors.ErrFamilyDir, clitext.HostWarnConnectorDir},
 	}
+}
+
+func refusedConnectorKey(err error) clitext.Key {
+	for _, refusal := range connectorRefusals() {
+		if errors.Is(err, refusal.cause) {
+			return refusal.key
+		}
+	}
+	return clitext.HostWarnConnectorDeclared
 }
 
 func clientFamilies() []string {

@@ -9764,8 +9764,8 @@
   },
   {
     "id": "cli.host.warn.connector_declared",
-    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que sa déclaration est incomplète ou incohérente ; le journal porte le détail",
-    "other": "le connecteur {{.Family}} a été écarté : sa déclaration est incomplète ou incohérente ; le journal contient le détail"
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté pour une cause sans avis dédié ; le journal porte la cause",
+    "other": "le connecteur {{.Family}} a été écarté au démarrage : sa déclaration a été refusée. Vérifiez-la ; le journal contient la cause"
   },
   {"id": "cli.help.cmd.connector.propose", "description": "Aide du verbe propose d'une famille de connecteurs", "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Aide du verbe proposals d'une famille de connecteurs", "other": "lister les propositions qui attendent l'opérateur"},

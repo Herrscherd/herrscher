@@ -147,7 +147,9 @@ with your own git or ssh setup. A host name without a dot, such as an intranet
 `gitlab`, is accepted in the `git@`, `ssh://` and `https://` forms and cloned
 the same way. A pull request for a host other than github.com is refused. The
 token goes to git through its environment, never on the command line or in the
-clone's configuration.
+clone's configuration. A clone asked for without an identified agent is refused by
+default, before any clone starts: the caller's access to the repository is checked
+first.
 
 ## Pull requests of a session
 

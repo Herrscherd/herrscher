@@ -165,6 +165,10 @@ connection to admit the repository at the level it needs before it reaches the
 forge. The repository is canonicalised first: letters are lowercased, it must be
 exactly `owner/name`, and `..` in either part is refused.
 
+The repositories a host lists keep only those a connection covers. A forge
+repository that no connection's folders name is not listed, and a connection
+without folders lists none.
+
 A repository that no connection covers at the level asked is refused for
 everyone, the operator included, with the same message whether the repository is
 unknown or forbidden. Each refusal is journalled without any token. The token of

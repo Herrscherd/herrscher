@@ -46,7 +46,7 @@ func (m *routeMem) Locate(_ context.Context, key string) (contracts.Location, er
 	if _, ok := m.nodes[key]; !ok {
 		return contracts.Location{}, fmt.Errorf("routeMem: no node at key %q", key)
 	}
-	return contracts.Location{File: (&url.URL{Scheme: "file", Path: filepath.ToSlash(m.fileOf(key))}).String()}, nil
+	return contracts.Location{File: fileURI(m.fileOf(key))}, nil
 }
 
 func (m *routeMem) fileOf(key string) string {
@@ -112,6 +112,35 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	}
 	if !strings.Contains(string(body), marker) {
 		t.Fatalf("the file named by memory locate does not hold the cut body:\n%s", body)
+	}
+}
+
+func fileURI(path string) string {
+	slashed := filepath.ToSlash(path)
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return (&url.URL{Scheme: "file", Path: slashed}).String()
+}
+
+func TestFileURIRoundTripsThroughLocalPath(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "posix absolute path", path: "/home/u/notes/a.md"},
+		{name: "windows drive path", path: "C:/Users/u/notes/a.md"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			parsed, err := url.Parse(fileURI(tc.path))
+			if err != nil {
+				t.Fatalf("url.Parse(%q): %v", fileURI(tc.path), err)
+			}
+			if got, want := localPathOf(parsed), filepath.FromSlash(tc.path); got != want {
+				t.Fatalf("localPathOf(%q) = %q, want %q", fileURI(tc.path), got, want)
+			}
+		})
 	}
 }
 

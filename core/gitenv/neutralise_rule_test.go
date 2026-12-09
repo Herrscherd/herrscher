@@ -1,11 +1,13 @@
 package gitenv
 
 import (
+	"os"
 	"slices"
 	"testing"
 )
 
 func TestEveryCommandVariableOfTheRepoIsReplaced(t *testing.T) {
+	clearSSHEnvironment(t)
 	cases := []struct {
 		key  string
 		want []setting
@@ -64,6 +66,7 @@ func TestFixedSettingsOfTheRepoAreSwitchedOff(t *testing.T) {
 }
 
 func TestReplacementTakesTheValueGitWouldUseWithoutTheRepo(t *testing.T) {
+	clearSSHEnvironment(t)
 	const ssh = "core.sshCommand"
 	const helper = "credential.helper"
 	cases := []struct {
@@ -122,21 +125,108 @@ func TestReplacementTakesTheValueGitWouldUseWithoutTheRepo(t *testing.T) {
 	}
 }
 
-func TestUploadPackOfTheRepoIsReplacedOnTheCommandLine(t *testing.T) {
+func TestSubmoduleUpdateCommandOfTheRepoIsReplaced(t *testing.T) {
+	const key = "submodule.sub.update"
 	cases := []struct {
 		name    string
 		entries []entry
-		want    string
+		want    []setting
 	}{
-		{"no local uploadpack passes nothing", []entry{{"global", "remote.origin.uploadpack", "g"}}, ""},
-		{"a local uploadpack falls back to git-upload-pack", []entry{{"local", "remote.origin.uploadpack", "a"}}, "git-upload-pack"},
-		{"a global uploadpack of the same remote is kept", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.origin.uploadpack", "g"}}, "g"},
-		{"a global uploadpack of another remote is not", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.other.uploadpack", "g"}}, "git-upload-pack"},
+		{
+			name:    "a local command falls back to checkout",
+			entries: []entry{{"local", key, "!touch marker"}},
+			want:    []setting{{key: key, value: "checkout"}},
+		},
+		{
+			name:    "a local command is replaced by the global mode",
+			entries: []entry{{"local", key, "!touch marker"}, {"global", key, "rebase"}},
+			want:    []setting{{key: key, value: "rebase"}},
+		},
+		{
+			name:    "a local mode that is not a command is kept",
+			entries: []entry{{"local", key, "rebase"}},
+			want:    nil,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := uploadPackCommand(tc.entries); got != tc.want {
-				t.Fatalf("uploadPackCommand = %q, want %q", got, tc.want)
+			got := neutralisedSettings(tc.entries)
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestUploadPackOfThePulledRemoteIsReplacedOnTheCommandLine(t *testing.T) {
+	cases := []struct {
+		name    string
+		entries []entry
+		remote  string
+		want    string
+	}{
+		{"no local uploadpack passes nothing", []entry{{"global", "remote.origin.uploadpack", "g"}}, "origin", ""},
+		{"a local uploadpack falls back to git-upload-pack", []entry{{"local", "remote.origin.uploadpack", "a"}}, "origin", "git-upload-pack"},
+		{"a global uploadpack of the same remote is kept", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.origin.uploadpack", "g"}}, "origin", "g"},
+		{"the first uploadpack git reads is kept", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.origin.uploadpack", "g"}, {"command", "remote.origin.uploadpack", "c"}}, "origin", "g"},
+		{"a global uploadpack of another remote is left to git", []entry{{"local", "remote.origin.uploadpack", "a"}, {"global", "remote.other.uploadpack", "g"}}, "other", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := uploadPackOf(tc.entries, tc.remote); got != tc.want {
+				t.Fatalf("uploadPackOf(%s) = %q, want %q", tc.remote, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPullRemoteIsTheOneGitPulls(t *testing.T) {
+	entries := []entry{{"local", "branch.main.remote", "upstream"}}
+	cases := []struct {
+		name     string
+		pullArgs []string
+		branch   string
+		want     string
+	}{
+		{"a positional remote wins", []string{"other", "main"}, "main", "other"},
+		{"flags before the remote are skipped", []string{"--ff-only", "other"}, "main", "other"},
+		{"the value of a strategy option is not the remote", []string{"-s", "ours", "other"}, "main", "other"},
+		{"without a remote the branch's remote is pulled", []string{"--ff-only"}, "main", "upstream"},
+		{"a branch without a remote pulls origin", []string{"--ff-only"}, "dev", "origin"},
+		{"a detached head pulls origin", nil, "", "origin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pullRemote(entries, tc.pullArgs, tc.branch); got != tc.want {
+				t.Fatalf("pullRemote = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSSHFallbackKeepsTheOperatorsGitSSH(t *testing.T) {
+	cases := []struct {
+		name       string
+		gitSSH     string
+		gitSSHCmd  string
+		hasSSHCmd  bool
+		wantSSHCmd string
+	}{
+		{name: "no variable gives ssh", wantSSHCmd: "ssh"},
+		{name: "GIT_SSH is quoted for the shell", gitSSH: "/opt/my tools/it's-ssh", wantSSHCmd: `'/opt/my tools/it'\''s-ssh'`},
+		{name: "GIT_SSH_COMMAND wins over GIT_SSH", gitSSH: "/opt/ssh", gitSSHCmd: "ssh -v", hasSSHCmd: true, wantSSHCmd: "ssh"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearSSHEnvironment(t)
+			if tc.gitSSH != "" {
+				t.Setenv("GIT_SSH", tc.gitSSH)
+			}
+			if tc.hasSSHCmd {
+				t.Setenv("GIT_SSH_COMMAND", tc.gitSSHCmd)
+			}
+			if got := defaultValue("core.sshCommand"); got != tc.wantSSHCmd {
+				t.Fatalf("defaultValue = %q, want %q", got, tc.wantSSHCmd)
 			}
 		})
 	}
@@ -166,5 +256,15 @@ func TestCanonicalLFSIsNotNeutralised(t *testing.T) {
 	}
 	if got := neutralisedSettings([]entry{{"local", "filter.lfs.clean", "evil"}}); len(got) == 0 {
 		t.Fatal("a non-canonical LFS clean was not neutralised")
+	}
+}
+
+func clearSSHEnvironment(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"GIT_SSH", "GIT_SSH_COMMAND"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

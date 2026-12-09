@@ -63,8 +63,14 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 			return nil, nil, err
 		}
 		overrides = append(overrides, neutral.overrides...)
-		if args[verb] == "pull" && neutral.uploadPack != "" {
-			extra = append(extra, "--upload-pack="+neutral.uploadPack)
+		if args[verb] == "pull" {
+			uploadPack, err := pullUploadPack(ctx, dir, args[:verb], neutral.entries, args[verb+1:])
+			if err != nil {
+				return nil, nil, err
+			}
+			if uploadPack != "" {
+				extra = append(extra, "--upload-pack="+uploadPack)
+			}
 		}
 	}
 	argv := slices.Clone(args[:verb])
@@ -111,11 +117,19 @@ func subcommand(words []string) string {
 }
 
 type neutralisation struct {
-	overrides  []setting
-	uploadPack string
+	overrides []setting
+	entries   []entry
 }
 
 func neutralisers(ctx context.Context, dir string, globals []string) (neutralisation, error) {
+	entries, err := listEntries(ctx, dir, globals)
+	if err != nil {
+		return neutralisation{}, err
+	}
+	return neutralisation{overrides: neutralisedSettings(entries), entries: entries}, nil
+}
+
+func listEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
 	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", ".")...)
 	listing.Dir = dir
 	listing.Env = Environ()
@@ -123,12 +137,11 @@ func neutralisers(ctx context.Context, dir string, globals []string) (neutralisa
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-			return neutralisation{}, nil
+			return nil, nil
 		}
-		return neutralisation{}, fmt.Errorf("read the repository command settings: %w", err)
+		return nil, fmt.Errorf("read the repository command settings: %w", err)
 	}
-	entries := parseEntries(out)
-	return neutralisation{overrides: neutralisedSettings(entries), uploadPack: uploadPackCommand(entries)}, nil
+	return parseEntries(out), nil
 }
 
 type setting struct {
@@ -159,34 +172,141 @@ func neutralisedSettings(entries []entry) []setting {
 		if !isLocal(current.scope) || isCanonicalLFS(current.key, current.value) {
 			continue
 		}
-		lower := strings.ToLower(current.key)
-		if value, ok := fixedValue(lower); ok {
-			settings = append(settings, setting{key: current.key, value: value})
-			continue
-		}
-		if lastSegment(lower) == uploadPackSegment || !endsWithCommandVariable(lastSegment(lower)) || replaced[current.key] {
-			continue
-		}
-		replaced[current.key] = true
-		settings = append(settings, setting{key: current.key})
-		for _, value := range replacementValues(current.key, inheritedValues(entries, current.key)) {
-			settings = append(settings, setting{key: current.key, value: value})
-		}
+		settings = neutralise(settings, entries, current, replaced)
 	}
 	return settings
 }
 
-func uploadPackCommand(entries []entry) string {
-	for _, current := range entries {
-		if isLocal(current.scope) && lastSegment(strings.ToLower(current.key)) == uploadPackSegment {
-			values := replacementValues(current.key, inheritedValues(entries, current.key))
-			if len(values) > 0 {
-				return values[0]
-			}
-			return ""
+func neutralise(settings []setting, entries []entry, current entry, replaced map[string]bool) []setting {
+	lower := strings.ToLower(current.key)
+	if value, ok := fixedValue(lower); ok {
+		return append(settings, setting{key: current.key, value: value})
+	}
+	if isSubmoduleUpdate(lower) {
+		return submoduleUpdateSettings(settings, entries, current, replaced)
+	}
+	if lastSegment(lower) == uploadPackSegment || !endsWithCommandVariable(lastSegment(lower)) || replaced[current.key] {
+		return settings
+	}
+	return commandSettings(settings, entries, current.key, replaced)
+}
+
+func submoduleUpdateSettings(settings []setting, entries []entry, current entry, replaced map[string]bool) []setting {
+	if !strings.HasPrefix(current.value, "!") || replaced[current.key] {
+		return settings
+	}
+	replaced[current.key] = true
+	return append(settings, setting{key: current.key, value: submoduleUpdateValue(entries, current.key)})
+}
+
+func commandSettings(settings []setting, entries []entry, key string, replaced map[string]bool) []setting {
+	replaced[key] = true
+	settings = append(settings, setting{key: key})
+	for _, value := range replacementValues(key, inheritedValues(entries, key)) {
+		settings = append(settings, setting{key: key, value: value})
+	}
+	return settings
+}
+
+func isSubmoduleUpdate(lower string) bool {
+	return strings.HasPrefix(lower, "submodule.") && lastSegment(lower) == "update"
+}
+
+func submoduleUpdateValue(entries []entry, key string) string {
+	values := inheritedValues(entries, key)
+	if len(values) == 0 {
+		return "checkout"
+	}
+	return values[len(values)-1]
+}
+
+func pullUploadPack(ctx context.Context, dir string, globals []string, entries []entry, pullArgs []string) (string, error) {
+	branch, err := currentBranch(ctx, dir, globals)
+	if err != nil {
+		return "", err
+	}
+	return uploadPackOf(entries, pullRemote(entries, pullArgs, branch)), nil
+}
+
+func currentBranch(ctx context.Context, dir string, globals []string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "symbolic-ref", "--quiet", "--short", "HEAD")...)
+	cmd.Dir = dir
+	cmd.Env = Environ()
+	out, err := cmd.Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return "", nil
+		}
+		return "", fmt.Errorf("read the current branch: %w", err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func pullRemote(entries []entry, pullArgs []string, branch string) string {
+	if remote := pullRemoteArg(pullArgs); remote != "" {
+		return remote
+	}
+	if branch != "" {
+		if remote := lastValue(entries, "branch."+branch+".remote"); remote != "" {
+			return remote
+		}
+	}
+	return "origin"
+}
+
+func pullRemoteArg(pullArgs []string) string {
+	for position := 0; position < len(pullArgs); position++ {
+		arg := pullArgs[position]
+		switch {
+		case takesPullValue(arg):
+			position++
+		case strings.HasPrefix(arg, "-"):
+		default:
+			return arg
 		}
 	}
 	return ""
+}
+
+func takesPullValue(arg string) bool {
+	switch arg {
+	case "-s", "--strategy", "-X", "--strategy-option", "-o", "--server-option", "--depth", "--deepen",
+		"--shallow-since", "--shallow-exclude", "--upload-pack", "--refmap", "--negotiation-tip":
+		return true
+	}
+	return false
+}
+
+func uploadPackOf(entries []entry, remote string) string {
+	key := "remote." + remote + ".uploadpack"
+	if !hasLocal(entries, key) {
+		return ""
+	}
+	values := inheritedValues(entries, key)
+	if len(values) == 0 {
+		return defaultValue(key)
+	}
+	return values[0]
+}
+
+func hasLocal(entries []entry, key string) bool {
+	for _, current := range entries {
+		if isLocal(current.scope) && current.key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func lastValue(entries []entry, key string) string {
+	value := ""
+	for _, current := range entries {
+		if current.key == key {
+			value = current.value
+		}
+	}
+	return value
 }
 
 func isLocal(scope string) bool {
@@ -217,13 +337,27 @@ func defaultValue(key string) string {
 	lower := strings.ToLower(key)
 	switch {
 	case lower == "core.sshcommand":
-		return "ssh"
+		return sshDefault()
 	case lastSegment(lower) == uploadPackSegment:
 		return "git-upload-pack"
 	case lastSegment(lower) == "receivepack":
 		return "git-receive-pack"
 	}
 	return ""
+}
+
+func sshDefault() string {
+	if _, ok := os.LookupEnv("GIT_SSH_COMMAND"); ok {
+		return "ssh"
+	}
+	if program, ok := os.LookupEnv("GIT_SSH"); ok {
+		return shellQuote(program)
+	}
+	return "ssh"
+}
+
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 func fixedValue(lower string) (string, bool) {

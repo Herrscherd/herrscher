@@ -28,6 +28,28 @@ func TestPullCannotRunTheUploadPackOfTheRepo(t *testing.T) {
 	runHardened(t, clone, marker, []string{"pull", "--ff-only"})
 }
 
+func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
+	isolateGitConfig(t)
+	origin, clone := originAndClone(t)
+	gitenvtest.Git(t, clone, "remote", "add", "other", origin)
+	globalMarker := filepath.Join(t.TempDir(), "global")
+	globalScript := filepath.Join(t.TempDir(), "global-upload.sh")
+	writeExecutable(t, globalScript, "#!/bin/sh\necho global >> '"+globalMarker+"'\nexec git-upload-pack \"$@\"\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"other\"]\n\tuploadpack = "+globalScript+"\n"))
+	localScript := filepath.Join(t.TempDir(), "local-upload.sh")
+	localMarker := filepath.Join(t.TempDir(), "local")
+	writeExecutable(t, localScript, "#!/bin/sh\necho local >> '"+localMarker+"'\nexit 1\n")
+	gitenvtest.Git(t, clone, "config", "remote.origin.uploadpack", localScript)
+	advanceOrigin(t, origin, "two")
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only", "other", "main"), "")
+	if fired(localMarker) {
+		t.Fatal("git pull ran the upload-pack of origin, which the pulled remote does not use")
+	}
+	if !fired(globalMarker) {
+		t.Fatal("the upload-pack of the global configuration for the pulled remote did not run: it must be kept")
+	}
+}
+
 func TestPullCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
 	isolateGitConfig(t)
 	origin, clone := originAndClone(t)
@@ -43,7 +65,7 @@ func TestPullCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
 	}
 	removeMarker(t, marker)
 	advanceOrigin(t, origin, "tre")
-	pullFastForward(t, clone)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "remote helper '' aborted session")
 	if fired(marker) {
 		t.Fatal("git pull ran the vcs helper the repo sets")
 	}
@@ -62,7 +84,7 @@ func TestPullCannotOpenTheExtTransportOfTheRepo(t *testing.T) {
 		t.Fatal("control: raw git pull did not open the ext transport of the repo")
 	}
 	removeMarker(t, marker)
-	pullFastForward(t, clone)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "transport 'ext' not allowed")
 	if fired(marker) {
 		t.Fatal("git pull opened the ext transport the repo sets")
 	}
@@ -82,14 +104,16 @@ func TestPullCannotOpenTheExtTransportThroughInsteadOf(t *testing.T) {
 		t.Fatal("control: raw git pull did not open the ext transport through insteadOf")
 	}
 	removeMarker(t, marker)
-	pullFastForward(t, clone)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "transport 'ext' not allowed")
 	if fired(marker) {
 		t.Fatal("git pull opened the ext transport the repo reaches through insteadOf")
 	}
 }
 
-func TestPullUsesTheSshCommandOfTheGlobalConfigNotTheRepoOne(t *testing.T) {
+func TestPullUsesTheSSHCommandOfTheGlobalConfigNotTheRepoOne(t *testing.T) {
 	isolateGitConfig(t)
+	unsetEnv(t, "GIT_SSH_COMMAND")
+	unsetEnv(t, "GIT_SSH")
 	_, clone := originAndClone(t)
 	globalMarker := filepath.Join(t.TempDir(), "global")
 	localMarker := filepath.Join(t.TempDir(), "local")
@@ -105,12 +129,71 @@ func TestPullUsesTheSshCommandOfTheGlobalConfigNotTheRepoOne(t *testing.T) {
 		t.Fatal("control: raw git pull did not run the ssh command of the repo")
 	}
 	removeMarker(t, localMarker)
-	pullFastForward(t, clone)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "Could not read from remote repository")
 	if fired(localMarker) {
 		t.Fatal("git pull ran the ssh command the repo sets")
 	}
 	if !fired(globalMarker) {
 		t.Fatal("the ssh command of the global configuration did not run: the repo value must be replaced by it, not dropped")
+	}
+}
+
+func TestPullKeepsTheGitSSHOfTheOperator(t *testing.T) {
+	isolateGitConfig(t)
+	unsetEnv(t, "GIT_SSH_COMMAND")
+	_, clone := originAndClone(t)
+	operatorMarker := filepath.Join(t.TempDir(), "operator")
+	repoMarker := filepath.Join(t.TempDir(), "repo")
+	operatorDir := filepath.Join(t.TempDir(), "with space")
+	if err := os.Mkdir(operatorDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	operatorSSH := filepath.Join(operatorDir, "operator ssh.sh")
+	repoSSH := filepath.Join(t.TempDir(), "repo-ssh.sh")
+	writeExecutable(t, operatorSSH, "#!/bin/sh\necho operator >> '"+operatorMarker+"'\nexit 1\n")
+	writeExecutable(t, repoSSH, "#!/bin/sh\necho repo >> '"+repoMarker+"'\nexit 1\n")
+	t.Setenv("GIT_SSH", operatorSSH)
+	gitenvtest.Git(t, clone, "config", "core.sshCommand", repoSSH)
+	gitenvtest.Git(t, clone, "config", "remote.origin.url", "fake-host:repo.git")
+	rawGit(t, clone, "pull", "--ff-only")
+	if !fired(repoMarker) {
+		t.Fatal("control: raw git pull did not run the ssh command of the repo")
+	}
+	removeMarker(t, repoMarker)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "Could not read from remote repository")
+	if fired(repoMarker) {
+		t.Fatal("git pull ran the ssh command the repo sets")
+	}
+	if !fired(operatorMarker) {
+		t.Fatal("the GIT_SSH of the operator did not run: it must replace the default ssh, not be overwritten by it")
+	}
+}
+
+func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
+	isolateGitConfig(t)
+	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n"))
+	sub := gitenvtest.NewRepo(t, "main")
+	advanceOrigin(t, sub, "sub")
+	super := gitenvtest.NewRepo(t, "main")
+	gitenvtest.Git(t, super, "submodule", "add", sub, "sub")
+	gitenvtest.Git(t, super, "commit", "-q", "-m", "submodule")
+	marker := filepath.Join(t.TempDir(), "fired")
+	script := filepath.Join(t.TempDir(), "update.sh")
+	writeExecutable(t, script, "#!/bin/sh\necho fired >> '"+marker+"'\n")
+	cloneWithUpdateCommand := func() string {
+		dir := filepath.Join(t.TempDir(), "clone")
+		gitenvtest.Git(t, super, "clone", "-q", super, dir)
+		gitenvtest.Git(t, dir, "config", "submodule.sub.update", "!"+script)
+		return dir
+	}
+	rawGit(t, cloneWithUpdateCommand(), "submodule", "update", "--init")
+	if !fired(marker) {
+		t.Fatal("control: raw git submodule update did not run the update command of the repo")
+	}
+	removeMarker(t, marker)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "")
+	if fired(marker) {
+		t.Fatal("git submodule update ran the update command the repo sets")
 	}
 }
 
@@ -126,19 +209,17 @@ func TestCredentialHelperOfTheGlobalConfigIsKeptAndTheRepoOneIgnored(t *testing.
 	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[credential]\n\thelper = "+globalScript+"\n"))
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	gitenvtest.Git(t, repo, "config", "credential.helper", localScript)
-	fill := func(cmd *exec.Cmd) {
+	fill := func(cmd *exec.Cmd) *exec.Cmd {
 		cmd.Stdin = strings.NewReader("protocol=https\nhost=example.invalid\n\n")
-		if err := cmd.Run(); err != nil {
-			t.Logf("credential fill: %v", err)
-		}
+		return cmd
 	}
-	fill(exec.CommandContext(t.Context(), "git", "-C", repo, "credential", "fill"))
+	requireOutcome(t, fill(exec.CommandContext(t.Context(), "git", "-C", repo, "credential", "fill")), "terminal prompts disabled")
 	if !fired(localMarker) {
 		t.Fatal("control: raw git credential fill did not run the helper of the repo")
 	}
 	removeMarker(t, localMarker)
 	removeMarker(t, globalMarker)
-	fill(gitenv.Command(t.Context(), "-C", repo, "credential", "fill"))
+	requireOutcome(t, fill(gitenv.Command(t.Context(), "-C", repo, "credential", "fill")), "terminal prompts disabled")
 	if fired(localMarker) {
 		t.Fatal("git credential fill ran the helper the repo sets")
 	}
@@ -188,9 +269,27 @@ func writeGlobalConfig(t *testing.T, content string) string {
 	return path
 }
 
-func pullFastForward(t *testing.T, clone string) {
+func unsetEnv(t *testing.T, name string) {
 	t.Helper()
-	if err := gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only").Run(); err != nil {
-		t.Logf("pull: %v", err)
+	t.Setenv(name, "")
+	if err := os.Unsetenv(name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func requireOutcome(t *testing.T, cmd *exec.Cmd, want string) {
+	t.Helper()
+	out, err := cmd.CombinedOutput()
+	if want == "" {
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", cmd.Args, err, out)
+		}
+		return
+	}
+	if err == nil {
+		t.Fatalf("%v succeeded, want a failure with %q\n%s", cmd.Args, want, out)
+	}
+	if !strings.Contains(string(out), want) {
+		t.Fatalf("%v failed with %v, want %q in the output\n%s", cmd.Args, err, want, out)
 	}
 }

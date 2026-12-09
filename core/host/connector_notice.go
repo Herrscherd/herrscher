@@ -55,7 +55,7 @@ func (r *retainedWithdrawals) retryAll(ctx context.Context) []noticeKey {
 			break
 		}
 		cleared, reached := r.attempt(ctx, key, entry)
-		if !cleared {
+		if !cleared && ctx.Err() == nil {
 			slog.Warn("a message of a reminder is still visible: its withdrawal is retried at the next period", "instance", key.instance, "notice", key.id)
 		}
 		if reached {
@@ -69,7 +69,7 @@ func (r *retainedWithdrawals) dropInstance(ctx context.Context, instance string)
 	var stuck []noticeKey
 	for key, entry := range r.entries(func(key noticeKey) bool { return key.instance == instance }) {
 		cleared, reached := r.attempt(ctx, key, entry)
-		if !cleared {
+		if !cleared && ctx.Err() == nil {
 			slog.Warn("a message of a reminder of a removed instance is still visible: it stays in the ledger for the next start", "instance", instance, "notice", key.id)
 		}
 		if reached {

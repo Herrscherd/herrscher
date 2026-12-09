@@ -22,7 +22,7 @@ func linkSpecForRequestTest(family string) contracts.OperationSpec {
 }
 
 func TestAValueParamIsAFlagAndOnlyTheTargetTakesAWord(t *testing.T) {
-	const family = "drive"
+	const family = "alpha"
 	verbs := &connectorVerbs{}
 	spec := linkSpecForRequestTest(family)
 
@@ -43,7 +43,7 @@ func TestAValueParamIsAFlagAndOnlyTheTargetTakesAWord(t *testing.T) {
 
 func TestThePositionalLinkFormIsRefusedAsMixedForms(t *testing.T) {
 	verbs := &connectorVerbs{}
-	spec := linkSpecForRequestTest("drive")
+	spec := linkSpecForRequestTest("alpha")
 
 	_, err := verbs.request(spec, contracts.Input{Rest: []string{"acct", "m1", "s1"}})
 	if !errors.Is(err, errConnectorMixedForms) {

@@ -423,7 +423,7 @@ func indexEnv(index string) []string {
 
 func git(ctx context.Context, dir string, env []string, stdin io.Reader, args ...string) ([]byte, error) {
 	cmd := gitenv.CommandIn(ctx, dir, args...)
-	cmd.Env = append(cmd.Env, env...)
+	gitenv.Extend(cmd, env)
 	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

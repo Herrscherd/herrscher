@@ -3,6 +3,8 @@ package gitenvtest
 
 import (
 	"context"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,10 +23,14 @@ func NewRepo(tb testing.TB, branch string) string {
 	return dir
 }
 
-// Git runs git in dir under gitenv.Command and returns its trimmed stdout.
+// Git runs git in dir with the inherited steering variables removed and no global or system configuration, and returns its trimmed stdout.
 func Git(tb testing.TB, dir string, args ...string) string {
 	tb.Helper()
-	out, err := gitenv.Command(context.Background(), append([]string{"-C", dir}, args...)...).Output()
+	cmd := exec.CommandContext(context.Background(), "git")
+	cmd.Args = append(cmd.Args, args...)
+	cmd.Dir = dir
+	cmd.Env = append(gitenv.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	out, err := cmd.Output()
 	if err != nil {
 		tb.Fatalf("git %s in %s: %v", strings.Join(args, " "), dir, err)
 	}

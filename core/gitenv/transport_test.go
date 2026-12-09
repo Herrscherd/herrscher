@@ -151,7 +151,7 @@ func TestPullCannotRunTheVcsHelperOfTheRepo(t *testing.T) {
 	}
 	removeMarker(t, marker)
 	advanceOrigin(t, origin, "tre")
-	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "remote helper '' aborted session")
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only"), "transport '' not allowed")
 	if fired(marker) {
 		t.Fatal("git pull ran the vcs helper the repo sets")
 	}

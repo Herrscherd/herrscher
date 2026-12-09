@@ -76,11 +76,15 @@ type execRunner struct{}
 func (execRunner) look(name string) error { _, err := exec.LookPath(name); return err }
 
 func (execRunner) run(ctx context.Context, dir string, env []string, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	if dir != "" {
+	var cmd *exec.Cmd
+	if name == "git" {
+		cmd = gitenv.CommandIn(ctx, dir, args...)
+	} else {
+		cmd = exec.CommandContext(ctx, name, args...)
 		cmd.Dir = dir
+		cmd.Env = gitenv.Environ()
 	}
-	cmd.Env = append(gitenv.Environ(), env...)
+	gitenv.Extend(cmd, env)
 	return cmd.CombinedOutput()
 }
 

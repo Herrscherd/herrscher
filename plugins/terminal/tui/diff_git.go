@@ -84,7 +84,7 @@ func execRunner(ctx context.Context, dir string, env []string, tool cliTool, arg
 	if err != nil {
 		return "", err
 	}
-	cmd.Env = append(cmd.Env, env...)
+	gitenv.Extend(cmd, env)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err = cmd.Run(); err != nil {

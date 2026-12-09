@@ -4246,12 +4246,27 @@
   {
     "id": "cli.worktree.git_config_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_config_refused)",
-    "other": "refused: the clone would set {{.Key}}, which would run a program or a hook"
+    "other": "refused: clone would set {{.Key}}, which would run a program or a hook"
   },
   {
     "id": "cli.worktree.git_settings_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
     "other": "cannot read the command settings of the repository: {{.Err}}"
+  },
+  {
+    "id": "cli.worktree.git_transport_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_transport_config_refused)",
+    "other": "refused: the {{.Verb}} command would set {{.Key}} on its command line, which would run a program during transport"
+  },
+  {
+    "id": "cli.worktree.git_program_option_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_program_option_refused)",
+    "other": "refused: {{.Option}} would run a program or a hook during the command"
+  },
+  {
+    "id": "cli.worktree.git_origin_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_origin_refused)",
+    "other": "refused: the clone origin {{.Origin}} starts with a dash and would be read as an option"
   },
   {
     "id": "cli.worktree.clean_unverified",

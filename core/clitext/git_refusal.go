@@ -27,6 +27,18 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	if errors.As(err, &recursion) {
 		return m.localizeRefusal(lang, recursion, GitRecursionRefused, Params{ParamOption: recursion.Option})
 	}
+	var transportConfig gitenv.TransportConfigRefusalError
+	if errors.As(err, &transportConfig) {
+		return m.localizeRefusal(lang, transportConfig, GitTransportConfigRefused, Params{ParamVerb: transportConfig.Verb, ParamKey: transportConfig.Key})
+	}
+	var programOption gitenv.ProgramOptionRefusalError
+	if errors.As(err, &programOption) {
+		return m.localizeRefusal(lang, programOption, GitProgramOptionRefused, Params{ParamOption: programOption.Option})
+	}
+	var origin gitenv.OriginRefusalError
+	if errors.As(err, &origin) {
+		return m.localizeRefusal(lang, origin, GitOriginRefused, Params{ParamOrigin: origin.Origin})
+	}
 	var settings gitenv.SettingsError
 	if errors.As(err, &settings) {
 		return m.localizeRefusal(lang, settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()})

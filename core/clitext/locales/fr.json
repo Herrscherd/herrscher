@@ -4254,6 +4254,21 @@
     "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"
   },
   {
+    "id": "cli.worktree.git_transport_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_transport_config_refused)",
+    "other": "refusé : la commande {{.Verb}} définirait {{.Key}} sur sa ligne de commande, ce qui lancerait un programme pendant le transport"
+  },
+  {
+    "id": "cli.worktree.git_program_option_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_program_option_refused)",
+    "other": "refusé : {{.Option}} lancerait un programme ou un hook pendant la commande"
+  },
+  {
+    "id": "cli.worktree.git_origin_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_origin_refused)",
+    "other": "refusé : l'origine du clonage {{.Origin}} commence par un tiret et serait lue comme une option"
+  },
+  {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
     "other": "impossible de vérifier l'état propre de {{.Path}} : {{.Err}}"

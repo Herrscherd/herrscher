@@ -18,7 +18,7 @@ func TestRunExitCodeReflectsTheStatus(t *testing.T) {
 		want        exitCode
 	}{
 		{name: "interrupted", interrupted: true, args: budgetArgs("-herrscher", binary), want: 4},
-		{name: "budget stop", args: []string{"-herrscher", binary, "-budget-tokens", "1", "-reserve-tokens", "1"}, want: 3},
+		{name: "budget stop", args: []string{"-herrscher", binary, "-model", testModel, "-vault-env", testVaultEnv, "-budget-tokens", "1", "-reserve-tokens", "1"}, want: 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

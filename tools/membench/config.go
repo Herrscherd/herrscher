@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,7 +15,6 @@ import (
 )
 
 const (
-	defaultModel         = "claude-haiku-5-5"
 	defaultBinary        = "herrscher"
 	defaultSamples       = 10
 	defaultMaxTurns      = 6
@@ -37,6 +37,9 @@ const (
 	nameReserveUSD    = "reserve-usd"
 	nameCredentials   = "credentials"
 	nameKeyEnv        = "api-key-env"
+	nameVaultEnv      = "vault-env"
+	nameConfigEnv     = "config-env"
+	nameEnv           = "env"
 	nameDataset       = "dataset"
 	nameSamples       = "samples"
 	nameSeed          = "seed"
@@ -68,7 +71,11 @@ type config struct {
 	budget      budget
 	reserve     spend
 	credentials string
+	apiKeyEnv   string
 	apiKey      string
+	vaultEnv    string
+	configEnv   string
+	extraEnv    []string
 	dataset     string
 	samples     int
 	seed        uint64
@@ -76,6 +83,17 @@ type config struct {
 	maxTurns    int
 	format      string
 	lang        i18n.Language
+}
+
+type envList []string
+
+func (l *envList) String() string {
+	return strings.Join(*l, " ")
+}
+
+func (l *envList) Set(value string) error {
+	*l = append(*l, value)
+	return nil
 }
 
 type flagSpec struct {
@@ -93,6 +111,9 @@ func flagCatalogue() []flagSpec {
 		{nameReserveUSD, msgFlagReserveUSD},
 		{nameCredentials, msgFlagAuthFile},
 		{nameKeyEnv, msgFlagKeyEnv},
+		{nameVaultEnv, msgFlagVaultEnv},
+		{nameConfigEnv, msgFlagConfigEnv},
+		{nameEnv, msgFlagEnv},
 		{nameDataset, msgFlagDataset},
 		{nameSamples, msgFlagSamples},
 		{nameSeed, msgFlagSeed},
@@ -121,18 +142,22 @@ func parseConfig(args []string, stderr io.Writer, msgs catalogue, defaultLang i1
 }
 
 type rawFlags struct {
-	binary, model, credentials, apiKeyEnv, dataset, settings, format, lang string
-	budgetTokens                                                           int64
-	budgetUSD                                                              float64
-	reserveTokens                                                          int64
-	reserveUSD                                                             float64
-	samples, maxTurns                                                      int
-	seed                                                                   uint64
+	binary, model, credentials, apiKeyEnv, vaultEnv, configEnv, dataset, settings, format, lang string
+	env                                                                                         envList
+	budgetTokens                                                                                int64
+	budgetUSD                                                                                   float64
+	reserveTokens                                                                               int64
+	reserveUSD                                                                                  float64
+	samples, maxTurns                                                                           int
+	seed                                                                                        uint64
 }
 
 func (r *rawFlags) bind(flags *flag.FlagSet) {
 	flags.StringVar(&r.binary, nameHerrscher, defaultBinary, "")
-	flags.StringVar(&r.model, nameModel, defaultModel, "")
+	flags.StringVar(&r.model, nameModel, "", "")
+	flags.StringVar(&r.vaultEnv, nameVaultEnv, "", "")
+	flags.StringVar(&r.configEnv, nameConfigEnv, "", "")
+	flags.Var(&r.env, nameEnv, "")
 	flags.Int64Var(&r.budgetTokens, nameBudgetTokens, 0, "")
 	flags.Float64Var(&r.budgetUSD, nameBudgetUSD, 0, "")
 	flags.Int64Var(&r.reserveTokens, nameReserveTokens, defaultReserveTokens, "")
@@ -162,6 +187,10 @@ func (r *rawFlags) resolve(defaultLang i18n.Language, getenv func(string) string
 		budget:      budget{tokens: r.budgetTokens, usd: r.budgetUSD},
 		reserve:     spend{tokens: r.reserveTokens, usd: r.reserveUSD},
 		credentials: r.credentials,
+		apiKeyEnv:   r.apiKeyEnv,
+		vaultEnv:    r.vaultEnv,
+		configEnv:   r.configEnv,
+		extraEnv:    slices.Clone(r.env),
 		dataset:     r.dataset,
 		samples:     r.samples,
 		seed:        r.seed,
@@ -221,16 +250,45 @@ func (r *rawFlags) validate(cfg *config) error {
 	if cfg.format != formatMarkdown && cfg.format != formatJSON {
 		return flagError(nameFormat, cfg.format)
 	}
-	if cfg.credentials != "" {
-		if _, err := os.Stat(cfg.credentials); err != nil {
-			return credentialsError(cfg.credentials, err)
-		}
+	if err := cfg.validateNamedEnv(); err != nil {
+		return err
+	}
+	if err := cfg.validateCredentials(); err != nil {
+		return err
 	}
 	settings, err := selectSettings(r.settings)
 	if err != nil {
 		return err
 	}
 	cfg.settings = settings
+	return nil
+}
+
+func (c *config) validateNamedEnv() error {
+	if c.model == "" {
+		return missingFlagError(nameModel)
+	}
+	if c.vaultEnv == "" {
+		return missingFlagError(nameVaultEnv)
+	}
+	if c.credentials != "" && c.configEnv == "" {
+		return missingFlagError(nameConfigEnv)
+	}
+	for _, entry := range c.extraEnv {
+		if !isAssignment(entry) {
+			return flagError(nameEnv, entry)
+		}
+	}
+	return nil
+}
+
+func (c *config) validateCredentials() error {
+	if c.credentials == "" {
+		return nil
+	}
+	if _, err := os.Stat(c.credentials); err != nil {
+		return credentialsError(c.credentials, err)
+	}
 	return nil
 }
 
@@ -270,6 +328,15 @@ func credentialsError(path string, cause error) error {
 
 func flagError(name, detail string) error {
 	return messageError{key: msgErrFlagValue, params: params{paramName: name, paramDetail: detail}}
+}
+
+func missingFlagError(name string) error {
+	return messageError{key: msgErrFlagMissing, params: params{paramName: name}}
+}
+
+func isAssignment(entry string) bool {
+	name, _, found := strings.Cut(entry, "=")
+	return found && name != ""
 }
 
 func writeUsage(out io.Writer, msgs catalogue, lang i18n.Language) error {

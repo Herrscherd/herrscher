@@ -24,19 +24,18 @@ const (
 	exitUsage exitCode = 2
 )
 
-const (
-	defaultModel  = "claude-haiku-5-5"
-	defaultMaxUSD = 5.0
-)
+const defaultMaxUSD = 5.0
 
 type options struct {
-	herrscher string
-	state     string
-	root      string
-	instance  string
-	model     string
-	maxUSD    float64
-	jsonOut   string
+	herrscher  string
+	state      string
+	root       string
+	instance   string
+	backend    string
+	backendCLI string
+	model      string
+	maxUSD     float64
+	jsonOut    string
 }
 
 func main() {
@@ -57,15 +56,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return fail(stderr, msgs, lang, err, exitUsage)
 	}
 	camp := campaign{
-		cli:      herrscherCLI{bin: opts.herrscher, root: opts.root, state: opts.state, instance: opts.instance},
-		root:     opts.root,
-		state:    opts.state,
-		model:    opts.model,
-		maxUSD:   opts.maxUSD,
-		runID:    newRunID(time.Now()),
-		turnWait: turnTimeout,
-		poll:     pollInterval,
-		version:  execVersion,
+		cli:        herrscherCLI{bin: opts.herrscher, root: opts.root, state: opts.state, instance: opts.instance},
+		root:       opts.root,
+		state:      opts.state,
+		backend:    opts.backend,
+		backendCLI: opts.backendCLI,
+		model:      opts.model,
+		maxUSD:     opts.maxUSD,
+		runID:      newRunID(time.Now()),
+		turnWait:   turnTimeout,
+		poll:       pollInterval,
+		version:    execVersion,
 	}
 	rep, err := camp.measure(ctx)
 	if err != nil {
@@ -107,7 +108,9 @@ func parseOptions(args []string, output io.Writer, tran *translator) (options, e
 	flags.StringVar(&opts.state, "state", "", tran.Text(msgFlagState, nil))
 	flags.StringVar(&opts.root, "root", "", tran.Text(msgFlagRoot, nil))
 	flags.StringVar(&opts.instance, "instance", "", tran.Text(msgFlagInstance, nil))
-	flags.StringVar(&opts.model, "model", defaultModel, tran.Text(msgFlagModel, nil))
+	flags.StringVar(&opts.backend, "backend", "", tran.Text(msgFlagBackend, nil))
+	flags.StringVar(&opts.backendCLI, "backend-cli", "", tran.Text(msgFlagBackendCLI, nil))
+	flags.StringVar(&opts.model, "model", "", tran.Text(msgFlagModel, nil))
 	flags.Float64Var(&opts.maxUSD, "max-usd", defaultMaxUSD, tran.Text(msgFlagMaxUSD, nil))
 	flags.StringVar(&opts.jsonOut, "json", "", tran.Text(msgFlagJSON, nil))
 	if err := flags.Parse(args); err != nil {
@@ -118,6 +121,8 @@ func parseOptions(args []string, output io.Writer, tran *translator) (options, e
 		{"state", opts.state},
 		{"root", opts.root},
 		{"instance", opts.instance},
+		{"backend", opts.backend},
+		{"model", opts.model},
 	}
 	for _, field := range required {
 		if field.value == "" {

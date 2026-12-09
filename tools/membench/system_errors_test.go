@@ -236,7 +236,7 @@ func TestSystemErrorsReadInFrench(t *testing.T) {
 }
 
 func budgetArgs(extra ...string) []string {
-	return append([]string{"-budget-tokens", "10", "-reserve-tokens", "5"}, extra...)
+	return append([]string{"-model", testModel, "-vault-env", testVaultEnv, "-config-env", testConfigEnv, "-budget-tokens", "10", "-reserve-tokens", "5"}, extra...)
 }
 
 func timedOutRun(t *testing.T) error {
@@ -252,7 +252,7 @@ func timedOutRun(t *testing.T) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	r := runner{binary: binary, model: defaultModel}
+	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 	_, invokeErr := r.invoke(ctx, box, step{agent: agentAlpha, prompt: "x"}, nil)
 	return runFailure("arm", invokeErr)
 }
@@ -270,7 +270,7 @@ func TestDetailNeverLeaksSecretAcrossTheCutoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner{binary: binary, model: defaultModel, apiKey: secret}
+	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv, apiKeyEnv: testKeyEnv, apiKey: secret}
 	_, invokeErr := r.invoke(context.Background(), box, step{agent: agentAlpha, prompt: "x"}, nil)
 	got := failureText(loadCatalogue(), i18n.French, runFailure("arm", invokeErr))
 	if fragment := secret[:len(secret)/2]; strings.Contains(got, fragment) {
@@ -342,7 +342,7 @@ func TestRunFailureKeepsRedactedStderr(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner{binary: binary, model: defaultModel, apiKey: "placeholder-key"}
+	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv, apiKeyEnv: testKeyEnv, apiKey: "placeholder-key"}
 	_, invokeErr := r.invoke(context.Background(), box, step{agent: agentAlpha, prompt: "x"}, nil)
 	got := failureText(loadCatalogue(), i18n.French, runFailure("arm", invokeErr))
 	want := "échec de l'exécution arm : code de sortie 3, sortie d'erreur : boom: quota detail [redacted]"

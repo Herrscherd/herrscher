@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -33,7 +32,7 @@ func dispatchWithin(ctx context.Context, backend Backend, args []string) (string
 	}
 }
 
-func requireGitHub(ctx context.Context, backend Backend, trans translator) error {
+func requireForge(ctx context.Context, backend Backend, trans translator) error {
 	out, err := dispatchWithin(ctx, backend, []string{verbHealth})
 	if err != nil {
 		return err
@@ -42,9 +41,8 @@ func requireGitHub(ctx context.Context, backend Backend, trans translator) error
 	if err != nil {
 		return err
 	}
-	checks := snapshot.Find(forgeport.KindGitHub)
-	for index := range checks {
-		check := &checks[index]
+	for index := range snapshot.Checks {
+		check := &snapshot.Checks[index]
 		if check.Group == health.GroupForge {
 			return forgeRefusal(check, trans, time.Now())
 		}

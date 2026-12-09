@@ -22,15 +22,16 @@ type fakeTurn struct {
 }
 
 type fakeCLI struct {
-	root       string
-	state      string
-	turnCost   float64
-	billLag    time.Duration
-	sends      int
-	early      int
-	versionErr error
-	histories  map[string][]fakeTurn
-	onSend     func(dir, text string) error
+	root         string
+	state        string
+	turnCost     float64
+	billLag      time.Duration
+	sends        int
+	early        int
+	versionErr   error
+	histories    map[string][]fakeTurn
+	onSend       func(dir, text string) error
+	agentBackend string
 }
 
 func newFakeCLI() *fakeCLI {
@@ -40,6 +41,7 @@ func newFakeCLI() *fakeCLI {
 func (f *fakeCLI) run(_ context.Context, args ...string) ([]byte, error) {
 	switch {
 	case hasArgs(args, "agent", "create"):
+		f.agentBackend = flagValue(args, "--backend")
 		return nil, os.MkdirAll(filepath.Join(f.state, "agents", flagValue(args, "--name")), 0o700)
 	case hasArgs(args, "session", "create"):
 		f.histories[flagValue(args, "--name")] = nil
@@ -162,15 +164,17 @@ func testCampaign(t *testing.T, fake *fakeCLI, turnWait time.Duration) campaign 
 	fake.state = t.TempDir()
 	fake.root = t.TempDir()
 	return campaign{
-		cli:      fake,
-		root:     fake.root,
-		state:    fake.state,
-		model:    "claude-haiku-5-5",
-		maxUSD:   5,
-		runID:    "r1",
-		turnWait: turnWait,
-		poll:     time.Millisecond,
-		version:  fakeVersion,
+		cli:        fake,
+		root:       fake.root,
+		state:      fake.state,
+		backend:    "test-backend",
+		backendCLI: "test-backend-cli",
+		model:      "test-model",
+		maxUSD:     5,
+		runID:      "r1",
+		turnWait:   turnWait,
+		poll:       time.Millisecond,
+		version:    fakeVersion,
 	}
 }
 
@@ -179,6 +183,17 @@ func demoTask() task {
 		name:  "demo",
 		turns: []string{"one", "two"},
 		want:  []expectation{{file: "out.txt", content: "one\ntwo\n"}},
+	}
+}
+
+func TestPrepareAgentCreatesTheAgentOnTheConfiguredBackend(t *testing.T) {
+	fake := newFakeCLI()
+	c := testCampaign(t, fake, time.Millisecond)
+	if err := c.prepareAgent(context.Background(), "agent-x", modes()[0]); err != nil {
+		t.Fatal(err)
+	}
+	if fake.agentBackend != "test-backend" {
+		t.Fatalf("agent created on backend %q, want %q", fake.agentBackend, "test-backend")
 	}
 }
 
@@ -296,8 +311,8 @@ func TestMeasureRefusesToRunWithoutItsVersions(t *testing.T) {
 		fail func(*fakeCLI, *campaign)
 	}{
 		{"herrscher", func(f *fakeCLI, _ *campaign) { f.versionErr = errors.New("no herrscher binary") }},
-		{"claude", func(_ *fakeCLI, c *campaign) {
-			c.version = func(context.Context, string) (string, error) { return "", errors.New("claude not on PATH") }
+		{"backend CLI", func(_ *fakeCLI, c *campaign) {
+			c.version = func(context.Context, string) (string, error) { return "", errors.New("backend CLI not on PATH") }
 		}},
 	}
 	for _, tc := range cases {
@@ -441,13 +456,13 @@ func TestRenderTableLocalizesItsHeadersAndMismatches(t *testing.T) {
 
 func TestFailureTextNamesEachStepInTheLanguageOfTheRun(t *testing.T) {
 	cause := errors.New("exit status 1")
-	err := messageError{key: msgErrVersion, params: params{paramName: "claude"}, cause: messageError{key: msgErrCommand, params: params{paramCommand: "version"}, cause: cause}}
+	err := messageError{key: msgErrVersion, params: params{paramName: "backend-cli"}, cause: messageError{key: msgErrCommand, params: params{paramCommand: "version"}, cause: cause}}
 	cases := []struct {
 		lang i18n.Language
 		want string
 	}{
-		{i18n.English, "cannot read the version of claude: herrscher call failed: version: contextab failed: exit status 1"},
-		{i18n.French, "impossible de lire la version de claude: échec de l'appel à herrscher : version: contextab a échoué: exit status 1"},
+		{i18n.English, "cannot read the version of backend-cli: herrscher call failed: version: contextab failed: exit status 1"},
+		{i18n.French, "impossible de lire la version de backend-cli: échec de l'appel à herrscher : version: contextab a échoué: exit status 1"},
 	}
 	for _, tc := range cases {
 		if got := failureText(loadCatalogue(), tc.lang, err); got != tc.want {

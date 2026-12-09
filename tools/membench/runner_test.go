@@ -14,6 +14,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
+const (
+	testModel     = "test-model"
+	testVaultEnv  = "MEMBENCH_VAULT"
+	testConfigEnv = "MEMBENCH_CONFIG_DIR"
+	testKeyEnv    = "MEMBENCH_API_KEY"
+)
+
 func TestEveryArmPlantsTheAgedNodeBeforeTheBinaryRuns(t *testing.T) {
 	skipOffUnix(t)
 	for _, enabled := range []bool{false, true} {
@@ -34,7 +41,7 @@ func playArmCapturingVault(t *testing.T, enabled bool) (string, error) {
 	dir := t.TempDir()
 	capture := filepath.Join(dir, "seen.md")
 	binary := filepath.Join(dir, "herrscher")
-	script := "#!/bin/sh\ncat \"$OBSIDIAN_VAULT/" + agedNodeFile + "\" > '" + capture + "' || exit 3\n"
+	script := "#!/bin/sh\ncat \"$" + testVaultEnv + "/" + agedNodeFile + "\" > '" + capture + "' || exit 3\n"
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +49,7 @@ func playArmCapturingVault(t *testing.T, enabled bool) (string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bench := &runner{binary: binary, meter: &meter{}}
+	bench := &runner{binary: binary, vaultEnv: testVaultEnv, meter: &meter{}}
 	planned := arm{current: pairTasks()[0], option: setting{name: "report", env: "MEMORY_REPORT_ENABLED"}, enabled: enabled}
 	_, playErr := bench.play(context.Background(), box, planned)
 	seen, readErr := os.ReadFile(capture)
@@ -67,13 +74,26 @@ func TestAssignmentsCarryTheKeyOnlyWhenGiven(t *testing.T) {
 	option := setting{name: "raw-archive", env: "MEMORY_RAW_ARCHIVE"}
 	box := sandbox{root: "run"}
 	vault := filepath.Join("run", "vault")
-	without := (&runner{}).assignments(box, option, true)
-	if !slices.Equal(without, []string{"MEMORY_RAW_ARCHIVE=true", "TERMINAL_CONSOLIDATE_EVERY=0", "OBSIDIAN_VAULT=" + vault}) {
+	without := (&runner{vaultEnv: testVaultEnv}).assignments(box, option, true)
+	if !slices.Equal(without, []string{"MEMORY_RAW_ARCHIVE=true", "TERMINAL_CONSOLIDATE_EVERY=0", testVaultEnv + "=" + vault}) {
 		t.Errorf("without a key: %v", without)
 	}
-	with := (&runner{apiKey: "placeholder-key"}).assignments(box, option, false)
-	if !slices.Equal(with, []string{"MEMORY_RAW_ARCHIVE=false", "TERMINAL_CONSOLIDATE_EVERY=0", "OBSIDIAN_VAULT=" + vault, "ANTHROPIC_API_KEY=placeholder-key"}) {
+	with := (&runner{vaultEnv: testVaultEnv, apiKeyEnv: testKeyEnv, apiKey: "placeholder-key"}).assignments(box, option, false)
+	if !slices.Equal(with, []string{"MEMORY_RAW_ARCHIVE=false", "TERMINAL_CONSOLIDATE_EVERY=0", testVaultEnv + "=" + vault, testKeyEnv + "=placeholder-key"}) {
 		t.Errorf("with a key: %v", with)
+	}
+}
+
+func TestAssignmentsNameTheConfigDirectoryAndAppendTheExtraEnvironment(t *testing.T) {
+	option := setting{name: "raw-archive", env: "MEMORY_RAW_ARCHIVE"}
+	box := sandbox{root: "run", config: filepath.Join("run", configDir)}
+	r := runner{vaultEnv: testVaultEnv, configEnv: testConfigEnv, extraEnv: []string{"FEATURE_FLAG=on"}}
+	got := r.assignments(box, option, true)
+	if !slices.Contains(got, testConfigEnv+"="+box.config) {
+		t.Errorf("assignments %v lack the config directory", got)
+	}
+	if got[len(got)-1] != "FEATURE_FLAG=on" {
+		t.Errorf("assignments %v do not end with the extra environment", got)
 	}
 }
 
@@ -113,7 +133,7 @@ func TestFailedCallIsChargedFromTheLedger(t *testing.T) {
 	if err = ledger.Append(t.Context(), []usage.Record{{Time: time.Now(), In: 100, Out: 20, Cost: 0.01}}); err != nil {
 		t.Fatal(err)
 	}
-	bench := &runner{binary: binary, meter: &meter{}}
+	bench := &runner{binary: binary, vaultEnv: testVaultEnv, meter: &meter{}}
 	planned := arm{current: pairTasks()[0], option: setting{name: "report", env: "MEMORY_REPORT_ENABLED"}, enabled: true}
 	if _, err = bench.play(context.Background(), box, planned); err == nil {
 		t.Fatal("a failing binary returned no error")
@@ -142,7 +162,7 @@ func TestUnreadableLedgerDayStillChargesTheReadableSpend(t *testing.T) {
 	if err = os.MkdirAll(filepath.Join(dir, unreadable), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	bench := &runner{binary: binary, meter: &meter{}}
+	bench := &runner{binary: binary, vaultEnv: testVaultEnv, meter: &meter{}}
 	planned := arm{current: pairTasks()[0], option: setting{name: "report", env: "MEMORY_REPORT_ENABLED"}, enabled: true}
 	_, err = bench.play(context.Background(), box, planned)
 	if known, ok := errors.AsType[messageError](err); !ok || known.key != msgErrSpendPartial {
@@ -154,7 +174,7 @@ func TestUnreadableLedgerDayStillChargesTheReadableSpend(t *testing.T) {
 }
 
 func TestOversizedPromptIsRefusedBeforeTheBinaryRuns(t *testing.T) {
-	bench := &runner{binary: filepath.Join(t.TempDir(), "missing"), meter: &meter{}}
+	bench := &runner{binary: filepath.Join(t.TempDir(), "missing"), vaultEnv: testVaultEnv, meter: &meter{}}
 	box, err := newSandbox(t.Context(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -139,6 +139,10 @@ func measure(ctx context.Context, cfg config, tasks []task, skipped int, parent 
 		model:       cfg.model,
 		credentials: cfg.credentials,
 		apiKey:      cfg.apiKey,
+		apiKeyEnv:   cfg.apiKeyEnv,
+		vaultEnv:    cfg.vaultEnv,
+		configEnv:   cfg.configEnv,
+		extraEnv:    cfg.extraEnv,
 		parent:      parent,
 		meter:       ceiling,
 	}

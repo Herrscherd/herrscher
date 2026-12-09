@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -34,6 +33,8 @@ func gitHubHealth(t *testing.T, connection contracts.ForgeConnection) string {
 	return healthWith(t, health.ForgeReport(connection))
 }
 
+const testForgeName = "forge"
+
 func healthWith(t *testing.T, report contracts.ProbeReport) string {
 	t.Helper()
 	return healthWithFacts(t, report, health.Facts{})
@@ -41,7 +42,7 @@ func healthWith(t *testing.T, report contracts.ProbeReport) string {
 
 func healthWithFacts(t *testing.T, report contracts.ProbeReport, facts health.Facts) string {
 	t.Helper()
-	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: forgeport.KindGitHub, Report: report, Facts: facts}}})
+	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: testForgeName, Report: report, Facts: facts}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestPRGivesUpWhenTheHostStaysSilent(t *testing.T) {
 	press(m, "p")
 
 	sha := strings.TrimSpace(gitIn(t, dir, "rev-parse", "--short", "HEAD"))
-	if !strings.Contains(screen(m), "commit "+sha+", GitHub did not answer in time") {
+	if !strings.Contains(screen(m), "commit "+sha+", the forge did not answer in time") {
 		t.Fatalf("timeout notice missing commit %s:\n%s", sha, screen(m))
 	}
 }

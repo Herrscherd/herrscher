@@ -11,10 +11,9 @@ import (
 const (
 	dirMode         = 0o700
 	credentialsMode = 0o600
-	credentialsFile = ".credentials.json"
 	fileMode        = 0o600
 	vaultDir        = "vault"
-	vaultEnv        = "OBSIDIAN_VAULT"
+	configDir       = "agent-config"
 	agedNodeFile    = "aged.md"
 	agedNodeText    = "---\ntype: fact\ntitle: old fact\nlastSeen: 2001-01-01T00:00:00Z\n---\nThe old fact.\n"
 	repoDir         = "membench-repo"
@@ -39,7 +38,7 @@ func newSandbox(ctx context.Context, parent string) (sandbox, error) {
 		root:   root,
 		state:  filepath.Join(root, "state"),
 		home:   filepath.Join(root, "home"),
-		config: filepath.Join(root, "claude"),
+		config: filepath.Join(root, configDir),
 	}
 	created.repo = filepath.Join(created.home, repoDir)
 	for _, dir := range []string{created.state, created.repo, created.config} {
@@ -92,7 +91,7 @@ func (s sandbox) installCredentials(source string) error {
 	if err != nil {
 		return pathError(msgErrAuthFileRead, source, err)
 	}
-	if err := os.WriteFile(filepath.Join(s.config, credentialsFile), data, credentialsMode); err != nil {
+	if err := os.WriteFile(filepath.Join(s.config, filepath.Base(source)), data, credentialsMode); err != nil {
 		return sandboxError(err)
 	}
 	return nil
@@ -106,16 +105,12 @@ func (s sandbox) environ(model, owner string, assignments []string) []string {
 		"XDG_DATA_HOME=" + filepath.Join(s.home, ".local", "share"),
 		"XDG_STATE_HOME=" + filepath.Join(s.home, ".local", "state"),
 		"XDG_CACHE_HOME=" + filepath.Join(s.home, ".cache"),
-		"CLAUDE_CONFIG_DIR=" + s.config,
 		"HERRSCHER_STATE_DIR=" + s.state,
 		"HERRSCHER_INSTANCE_ID=" + filepath.Base(s.root),
 		"HERRSCHER_OWNER_ID=" + owner,
 		memoryAgentEnv + "=" + owner,
 		"HERRSCHER_DEFAULT_MODEL=" + model,
 		"HERRSCHER_MODELS_DISCOVER=none",
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
-		"ENABLE_CLAUDEAI_MCP_SERVERS=false",
-		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 	}
 	if root := os.Getenv(e2eRuntimeRoot); root != "" {
 		env = append(env, e2eRuntimeRoot+"="+root)

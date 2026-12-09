@@ -25,19 +25,18 @@ func sandboxAt(t *testing.T, parent string) sandbox {
 }
 
 func TestEnvironDropsInheritedSecrets(t *testing.T) {
-	t.Setenv("ANTHROPIC_API_KEY", "leaked")
+	t.Setenv(testKeyEnv, "leaked")
 	box := sandboxAt(t, t.TempDir())
-	env := box.environ("claude-haiku-5-5", "alpha", []string{"MEMORY_RAW_ARCHIVE=true"})
+	env := box.environ(testModel, "alpha", []string{"MEMORY_RAW_ARCHIVE=true"})
 	for _, entry := range env {
-		if strings.HasPrefix(entry, "ANTHROPIC_API_KEY=") {
+		if strings.HasPrefix(entry, testKeyEnv+"=") {
 			t.Fatalf("an inherited key reached the run: %s", entry)
 		}
 	}
 	for _, want := range []string{
 		"HOME=" + box.home,
-		"CLAUDE_CONFIG_DIR=" + box.config,
 		"HERRSCHER_STATE_DIR=" + box.state,
-		"HERRSCHER_DEFAULT_MODEL=claude-haiku-5-5",
+		"HERRSCHER_DEFAULT_MODEL=" + testModel,
 		"MEMORY_RAW_ARCHIVE=true",
 	} {
 		if !slices.Contains(env, want) {
@@ -56,22 +55,8 @@ func TestEveryArmRunsInARepositoryThatNamesAProject(t *testing.T) {
 func TestEnvironNamesTheMemoryAgentAfterTheStep(t *testing.T) {
 	box := sandboxAt(t, t.TempDir())
 	for _, agent := range []string{agentAlpha, agentBeta} {
-		if env := box.environ("claude-haiku-5-5", agent, nil); !slices.Contains(env, memoryAgentEnv+"="+agent) {
+		if env := box.environ(testModel, agent, nil); !slices.Contains(env, memoryAgentEnv+"="+agent) {
 			t.Errorf("environment of %s lacks its memory agent, so two agents would share one private scope", agent)
-		}
-	}
-}
-
-func TestEnvironKeepsTheVendorsOwnMemoryAndAccountOut(t *testing.T) {
-	box := sandboxAt(t, t.TempDir())
-	env := box.environ("claude-haiku-5-5", "alpha", nil)
-	for _, want := range []string{
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
-		"ENABLE_CLAUDEAI_MCP_SERVERS=false",
-		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-	} {
-		if !slices.Contains(env, want) {
-			t.Errorf("environment lacks %q, so the vendor could answer from its own memory or account", want)
 		}
 	}
 }
@@ -113,7 +98,7 @@ func TestInstallCredentialsIsPrivate(t *testing.T) {
 	if err := box.installCredentials(source); err != nil {
 		t.Fatal(err)
 	}
-	installed := filepath.Join(box.config, credentialsFile)
+	installed := filepath.Join(box.config, filepath.Base(source))
 	info, err := os.Stat(installed)
 	if err != nil {
 		t.Fatal(err)

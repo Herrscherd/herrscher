@@ -16,7 +16,6 @@ import (
 
 const (
 	callTimeout            = 5 * time.Minute
-	anthropicEnvName       = "ANTHROPIC_API_KEY"
 	redactedSecret         = "[redacted]"
 	maxPromptBytes         = 128<<10 - 1
 	consolidateEveryRunEnv = "TERMINAL_CONSOLIDATE_EVERY=0"
@@ -55,6 +54,10 @@ type runner struct {
 	model       string
 	credentials string
 	apiKey      string
+	apiKeyEnv   string
+	vaultEnv    string
+	configEnv   string
+	extraEnv    []string
 	parent      string
 	meter       *meter
 }
@@ -178,11 +181,14 @@ func (r *runner) settle(total *tally, cumulative tally) {
 }
 
 func (r *runner) assignments(box sandbox, option setting, enabled bool) []string {
-	list := []string{option.assignment(enabled), consolidateEveryRunEnv, vaultEnv + "=" + box.vault()}
-	if r.apiKey != "" {
-		list = append(list, anthropicEnvName+"="+r.apiKey)
+	list := []string{option.assignment(enabled), consolidateEveryRunEnv, r.vaultEnv + "=" + box.vault()}
+	if r.configEnv != "" {
+		list = append(list, r.configEnv+"="+box.config)
 	}
-	return list
+	if r.apiKey != "" {
+		list = append(list, r.apiKeyEnv+"="+r.apiKey)
+	}
+	return append(list, r.extraEnv...)
 }
 
 func (r *runner) call(ctx context.Context, box sandbox, current task, request step, assignments []string) (string, tally, error) {

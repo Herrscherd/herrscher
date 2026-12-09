@@ -72,7 +72,7 @@ func printIntoVault(tb testing.TB, bins binaries, option setting, enabled bool, 
 	if plantErr := box.plantAgedNode(); plantErr != nil {
 		tb.Fatal(plantErr)
 	}
-	r := runner{binary: bins.herrscher, model: defaultModel}
+	r := runner{binary: bins.herrscher, model: testModel, vaultEnv: testVaultEnv}
 	if _, invokeErr := r.invoke(tb.Context(), box, step{prompt: prompt, agent: agentAlpha}, r.assignments(box, option, enabled)); invokeErr != nil {
 		tb.Fatalf("herrscher --print: %v", invokeErr)
 	}
@@ -176,10 +176,11 @@ func TestBenchMeasuresEachArmFromTheLedger(t *testing.T) {
 	}
 	tasks := pairTasks()[:1]
 	r := runner{
-		binary: bins.herrscher,
-		model:  defaultModel,
-		parent: t.TempDir(),
-		meter:  &meter{limit: budget{tokens: 10000000}},
+		binary:   bins.herrscher,
+		model:    testModel,
+		vaultEnv: testVaultEnv,
+		parent:   t.TempDir(),
+		meter:    &meter{limit: budget{tokens: 10000000}},
 	}
 	arms := planArms(tasks, settings)
 	if len(arms) != armsPerSetting {
@@ -236,10 +237,11 @@ func TestBenchStopsWithoutAUsageLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := runner{
-		binary: binary,
-		model:  defaultModel,
-		parent: t.TempDir(),
-		meter:  &meter{limit: budget{tokens: 1000000}},
+		binary:   binary,
+		model:    testModel,
+		vaultEnv: testVaultEnv,
+		parent:   t.TempDir(),
+		meter:    &meter{limit: budget{tokens: 1000000}},
 	}
 	result, err := r.runAll(t.Context(), pairTasks()[:1], settings)
 	var got messageError

@@ -291,3 +291,33 @@ func TestTheIssueTriggerIdentityActsWithTheRightOfTheTargetAgentOnly(t *testing.
 		t.Fatalf("write by the target agent with a read right: err = %v, want ErrRepositoryRefused", err)
 	}
 }
+
+func TestTwoHostsCoveringOneFolderGiveEachHostItsOwnToken(t *testing.T) {
+	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
+	agents := map[string]Access{"karamon": AccessWrite}
+	gitlab := keyedConnection("gitlab", []string{"herrscherd/herrscher"}, agents)
+	gitlab.Settings = map[string]string{settingHost: "gitlab.example.org"}
+	github := keyedConnection("github", []string{"herrscherd/herrscher"}, agents)
+	service := serviceWithSecrets(t, map[string]string{"gitlab": "gl-token", "github": "gh-token"}, gitlab, github)
+
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "gitlab.example.org/herrscherd/herrscher"), contracts.EffectWrite)
+	if err != nil {
+		t.Fatalf("ForgeCredentials for the second host: %v", err)
+	}
+	token, err := creds.Token(t.Context(), forgeHost(t, "gitlab.example.org"))
+	if err != nil {
+		t.Fatalf("Token: %v", err)
+	}
+	if token.Secret() != "gl-token" {
+		t.Fatalf("token = %q, want the gitlab connection's secret", token.Secret())
+	}
+}
+
+func forgeHost(t *testing.T, text string) contracts.ForgeHost {
+	t.Helper()
+	host, err := contracts.ParseForgeHost(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return host
+}

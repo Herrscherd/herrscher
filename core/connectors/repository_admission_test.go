@@ -61,6 +61,7 @@ func TestMalformedRepositoryNamesAreRefusedBeforeAnyConnectionIsRead(t *testing.
 		"herrscherd//herrscher", `herrscherd\herrscher`, "herrscherd/herrscher%2f..", "herrscherd/*",
 		"herrscherd/herrscher ", " herrscherd/herrscher", "herrscherd/herrscher\x00", "herrscherd/her..scher",
 		"herrscherd/herrscher?x=1", "herrscherd/herrscher#main", "-herrscherd/herrscher",
+		"herrscherd/Kerrscher", "Kerrscherd/herrscher",
 	} {
 		if _, err := service.AdmitRepository(t.Context(), caller, bad, contracts.EffectRead); !errors.Is(err, ErrRepositoryMalformed) {
 			t.Fatalf("AdmitRepository(%q) = %v, want ErrRepositoryMalformed", bad, err)

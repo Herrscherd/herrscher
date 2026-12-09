@@ -26,7 +26,7 @@ type boundForgeCredentials struct {
 
 // ForgeCredentials returns the credentials of the connection that covers repo for caller and effect.
 func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
-	instance, err := s.AdmitRepository(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect)
+	instance, err := s.admitRepositoryWhere(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect, onHost(repo.Host()))
 	if err != nil {
 		return nil, err
 	}
@@ -34,11 +34,14 @@ func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contr
 	if err != nil {
 		return nil, err
 	}
-	if bound.host != repo.Host() {
-		s.record(ctx, caller, withPaths(Entry{Op: opRepository, Outcome: OutcomeRefused, Reason: "host"}, []string{repo.Host().String() + "/" + repo.Namespace() + "/" + repo.Name()}))
-		return nil, ErrRepositoryRefused
-	}
 	return bound, nil
+}
+
+func onHost(host contracts.ForgeHost) func(Instance) bool {
+	return func(instance Instance) bool {
+		connected, err := connectionHost(instance)
+		return err == nil && connected == host
+	}
 }
 
 // ForgeConnections lists every forge connection whose instance binds to a host, skipping the others.

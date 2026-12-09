@@ -415,7 +415,8 @@ func isGitenvError(err error) bool {
 	var upload gitenv.UploadPackRefusalError
 	var submodule gitenv.SubmoduleRefusalError
 	var recursion gitenv.RecursionRefusalError
-	return errors.As(err, &settings) || errors.As(err, &upload) || errors.As(err, &submodule) || errors.As(err, &recursion)
+	var config gitenv.ConfigRefusalError
+	return errors.As(err, &settings) || errors.As(err, &upload) || errors.As(err, &submodule) || errors.As(err, &recursion) || errors.As(err, &config)
 }
 
 func withoutAllowList(env []string) []string {
@@ -473,8 +474,13 @@ func prependPath(t *testing.T, dir string) {
 
 func hooksWithPrePush(t *testing.T, marker string) string {
 	t.Helper()
+	return hooksWithHook(t, "pre-push", marker)
+}
+
+func hooksWithHook(t *testing.T, name, marker string) string {
+	t.Helper()
 	dir := t.TempDir()
-	writeExecutable(t, filepath.Join(dir, "pre-push"), "#!/bin/sh\necho fired >> '"+marker+"'\nexit 0\n")
+	writeExecutable(t, filepath.Join(dir, name), "#!/bin/sh\necho fired >> '"+marker+"'\nexit 0\n")
 	return dir
 }
 

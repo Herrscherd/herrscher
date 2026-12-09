@@ -4244,6 +4244,11 @@
     "other": "refusé : le dépôt définit {{.Key}}, ce qui lancerait un programme pendant le transport"
   },
   {
+    "id": "cli.worktree.git_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_config_refused)",
+    "other": "refusé : le clonage voudrait définir {{.Key}}, ce qui lancerait un programme ou un hook"
+  },
+  {
     "id": "cli.worktree.git_settings_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
     "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"

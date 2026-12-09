@@ -15,6 +15,10 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	if errors.As(err, &uploadPack) {
 		return m.localizeRefusal(lang, uploadPack, GitUploadPackRefused, Params{ParamKey: uploadPack.Key})
 	}
+	var config gitenv.ConfigRefusalError
+	if errors.As(err, &config) {
+		return m.localizeRefusal(lang, config, GitConfigRefused, Params{ParamKey: config.Key})
+	}
 	var submodule gitenv.SubmoduleRefusalError
 	if errors.As(err, &submodule) {
 		return m.localizeRefusal(lang, submodule, GitSubmoduleRefused, Params{})

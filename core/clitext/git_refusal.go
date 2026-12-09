@@ -19,10 +19,6 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	if errors.As(err, &config) {
 		return m.localizeRefusal(lang, config, GitConfigRefused, Params{ParamKey: config.Key})
 	}
-	var submodule gitenv.SubmoduleRefusalError
-	if errors.As(err, &submodule) {
-		return m.localizeRefusal(lang, submodule, GitSubmoduleRefused, Params{})
-	}
 	var recursion gitenv.RecursionRefusalError
 	if errors.As(err, &recursion) {
 		return m.localizeRefusal(lang, recursion, GitRecursionRefused, Params{ParamOption: recursion.Option})

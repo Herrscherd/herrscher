@@ -560,13 +560,6 @@ func refuseLocalTransportProgram(verb string, entries []entry) error {
 	return nil
 }
 
-// SubmoduleRefusalError refuses the submodule command, which would run the commands of each submodule.
-type SubmoduleRefusalError struct{}
-
-func (SubmoduleRefusalError) Error() string {
-	return "refused: the submodule command would run the commands of each submodule's configuration"
-}
-
 // RecursionRefusalError refuses a recursion option that would descend into submodules.
 type RecursionRefusalError struct {
 	Option string

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -59,6 +60,8 @@ type fakeWTC struct {
 	mergeConf    []string
 	mergeErr     error
 	mergedBranch string
+	merged       bool
+	branchErr    error
 }
 
 func (f *fakeWTC) IsCleanAt(_ context.Context, path string) (bool, error) {
@@ -69,7 +72,10 @@ func (f *fakeWTC) IsCleanAt(_ context.Context, path string) (bool, error) {
 }
 func (f *fakeWTC) Branch(name string) string { return "session/" + name }
 func (f *fakeWTC) BranchAt(_ context.Context, path string) (string, error) {
-	return "", errors.New("no git in the fake: " + path)
+	if f.branchErr != nil {
+		return "", f.branchErr
+	}
+	return "session/" + filepath.Base(path), nil
 }
 
 func (f *fakeWTC) BranchExistsAt(_ context.Context, _, branch string) (bool, error) {
@@ -78,6 +84,7 @@ func (f *fakeWTC) BranchExistsAt(_ context.Context, _, branch string) (bool, err
 
 func (f *fakeWTC) MergeInto(_ context.Context, _, branch string) (worktree.MergeOutcome, []string, error) {
 	f.mergedBranch = branch
+	f.merged = true
 	return f.merge, f.mergeConf, f.mergeErr
 }
 
@@ -1323,5 +1330,22 @@ func TestModelErrorsRenderInFrench(t *testing.T) {
 	}
 	if got := errorTextIn(messages, i18n.English, unknown); got != unknown.Error() {
 		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
+	}
+}
+
+func TestMergeRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
+	var seeded []string
+	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)
+	fake := fakeWTCOf(t, c.wt)
+	fake.branchErr = errors.New("HEAD detached")
+
+	if _, err := c.Merge(context.Background(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+		t.Fatal("expected refusal when the worker branch cannot be read")
+	}
+	if fake.merged {
+		t.Fatal("MergeInto must not run without the worker branch")
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want no message to the lead", seeded)
 	}
 }

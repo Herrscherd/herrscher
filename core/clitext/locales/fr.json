@@ -4219,11 +4219,6 @@
     "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?) : {{.Err}}"
   },
   {
-    "id": "cli.worktree.git_submodule_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_submodule_refused)",
-    "other": "refusé : la commande submodule lancerait les commandes de la configuration de chaque sous-module"
-  },
-  {
     "id": "cli.worktree.git_recursion_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_recursion_refused)",
     "other": "refusé : {{.Option}} descendrait dans les sous-modules et lancerait leur transport configuré"

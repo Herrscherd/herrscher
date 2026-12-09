@@ -97,14 +97,12 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 	case reusable:
 		return Checkout{Path: wtPath}, nil
 	}
-	args := []string{"-C", repo, subWorktree, "add", gitenv.EndOfOptions, wtPath, branch}
+	args := subWorktreeArgs(repo, attachWorktreeArgs(wtPath, branch))
 	applied := ""
 	if exists, err := w.BranchExistsAt(ctx, repo, branch); err != nil || !exists {
-		args = []string{"-C", repo, subWorktree, "add", "-b", branch, gitenv.EndOfOptions, wtPath}
+		args = subWorktreeArgs(repo, createWorktreeArgs(wtPath, branch, base))
 		applied = base
-		if base != "" {
-			args = append(args, base)
-		} else {
+		if base == "" {
 			applied = w.headBase(ctx, repo)
 		}
 	}
@@ -249,7 +247,7 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 	if err := gitref.CheckBranch(branch); err != nil {
 		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeFlagBranch, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
 	}
-	out, mergeErr := gitenv.Command(ctx, "-C", leadPath, "merge", "--no-edit", gitenv.EndOfOptions, branch).CombinedOutput()
+	out, mergeErr := gitenv.Command(ctx, mergeArgs(leadPath, branch)...).CombinedOutput()
 	if mergeErr == nil {
 		post, err := w.headAt(ctx, leadPath)
 		if err != nil {
@@ -301,11 +299,7 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 			return NewFailure(w.messages, clitext.WorktreeUncommitted, clitext.Params{clitext.ParamName: strconv.Quote(name)}, nil)
 		}
 	}
-	args := []string{"-C", repo, subWorktree, "remove"}
-	if force {
-		args = append(args, "--force")
-	}
-	args = append(args, gitenv.EndOfOptions, wtPath)
+	args := subWorktreeArgs(repo, removeWorktreeArgs(wtPath, force))
 	out, err := gitenv.Command(ctx, args...).CombinedOutput()
 	if err != nil {
 		removeErr := NewFailure(w.messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
@@ -440,4 +434,32 @@ func samePath(other, right string) bool {
 		return strings.EqualFold(other, right)
 	}
 	return other == right
+}
+
+func subWorktreeArgs(repo string, args []string) []string {
+	return append([]string{"-C", repo, subWorktree}, args...)
+}
+
+func attachWorktreeArgs(wtPath, branch string) []string {
+	return []string{"add", gitenv.EndOfOptions, wtPath, branch}
+}
+
+func createWorktreeArgs(wtPath, branch, base string) []string {
+	args := []string{"add", "-b", branch, gitenv.EndOfOptions, wtPath}
+	if base != "" {
+		args = append(args, base)
+	}
+	return args
+}
+
+func removeWorktreeArgs(wtPath string, force bool) []string {
+	args := []string{"remove"}
+	if force {
+		args = append(args, "--force")
+	}
+	return append(args, gitenv.EndOfOptions, wtPath)
+}
+
+func mergeArgs(leadPath, branch string) []string {
+	return []string{"-C", leadPath, "merge", "--no-edit", gitenv.EndOfOptions, branch}
 }

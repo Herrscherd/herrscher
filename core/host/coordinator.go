@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -164,9 +163,9 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	base := from.Name + "-" + toAgent
 	bName := base
 	for attempt := 2; ; attempt++ {
-		exists, err := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(bName))
-		if err != nil {
-			return "", wrapHost(c.messages, err, "coordination.wrap", nil)
+		exists, existsErr := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(bName))
+		if existsErr != nil {
+			return "", wrapHost(c.messages, existsErr, "coordination.wrap", nil)
 		}
 		if !exists {
 			break
@@ -177,12 +176,16 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		bName = fmt.Sprintf("%s-%d", base, attempt)
 	}
 
+	fromBranch, err := c.sessionBranch(ctx, from)
+	if err != nil {
+		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
+	}
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
 		Cmd:     plan.cmd,
 		Agent:   toAgent,
-		Base:    c.sessionBranch(ctx, from),
+		Base:    fromBranch,
 		Parent:  plan.parent,
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, "coordination.create", map[string]any{nameParam: bName})
@@ -195,15 +198,11 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	return bName, nil
 }
 
-func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) string {
+func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (string, error) {
 	if sess.Worktree == "" {
-		return c.wt.Branch(sess.Name)
+		return c.wt.Branch(sess.Name), nil
 	}
-	branch, err := worktree.SessionBranch(ctx, c.wt, sess.Worktree)
-	if err != nil {
-		slog.Warn("worktree branch unreadable", "session", sess.Name, "path", sess.Worktree, "err", err)
-	}
-	return branch
+	return worktree.SessionBranch(ctx, c.wt, sess.Worktree)
 }
 
 func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
@@ -332,7 +331,10 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		total = childCount(sessions, from.Parent)
 	}
 
-	branch := c.sessionBranch(ctx, from)
+	branch, err := c.sessionBranch(ctx, from)
+	if err != nil {
+		return "", wrapHost(c.messages, err, "report.wrap", nil)
+	}
 	msg := fmt.Sprintf("%s a terminé sur %s (%d/%d): %s", req.FromSession, branch, done, total, req.Summary)
 	if done >= total {
 		if isSealed {
@@ -375,7 +377,11 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 		return "", wrapHost(c.messages, &uncommittedError{Role: roleLead, Name: req.FromSession}, "merge.refused", nil)
 	}
 
-	outcome, conflicts, err := c.wt.MergeInto(ctx, lead.Worktree, c.sessionBranch(ctx, worker))
+	workerBranch, err := c.sessionBranch(ctx, worker)
+	if err != nil {
+		return "", wrapHost(c.messages, err, "merge.wrap", nil)
+	}
+	outcome, conflicts, err := c.wt.MergeInto(ctx, lead.Worktree, workerBranch)
 	if err != nil {
 		return "", wrapHost(c.messages, err, "merge.wrap", nil)
 	}

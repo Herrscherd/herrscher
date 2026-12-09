@@ -307,8 +307,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
 	runningHub.pluginWrites = settings.pluginWrites.policy
+	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, options.gatewayResolver(gws), unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
@@ -317,7 +318,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		var running sync.WaitGroup
 		running.Go(func() { deps.connectors.runSyncs(ctx, log) })
 		running.Go(func() {
-			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) })
+			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) }, resolveGateways)
 		})
 		running.Wait()
 	}()

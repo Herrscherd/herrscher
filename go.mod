@@ -8,21 +8,21 @@ require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.1
-	github.com/Herrscherd/herrscher-calendar v0.5.0
+	github.com/Herrscherd/herrscher-calendar v0.6.0
 	github.com/Herrscherd/herrscher-claude-backend v0.25.1
 	github.com/Herrscherd/herrscher-codex-backend v0.12.2
-	github.com/Herrscherd/herrscher-contracts v0.72.1-0.20261209022640-77dadb225617
+	github.com/Herrscherd/herrscher-contracts v0.73.2-0.20261209030653-e52f8d9f0c62
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
-	github.com/Herrscherd/herrscher-github-forge v0.7.1-0.20261209023615-a2bbe4d8bee6
+	github.com/Herrscherd/herrscher-github-forge v0.7.1-0.20261209030729-ba16ffe6b2a7
 	github.com/Herrscherd/herrscher-grok-backend v0.2.1
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
-	github.com/Herrscherd/herrscher-mail v0.2.0
+	github.com/Herrscherd/herrscher-mail v0.3.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.7.0
 	github.com/Herrscherd/herrscher-orchestrator v0.7.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
-	github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261209021743-3761bb91d049
+	github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261209030746-3272f9329c41
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
 	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261209002628-9ea74453103a
 	github.com/Herrscherd/herrscher-transport v0.8.1

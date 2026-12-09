@@ -9593,6 +9593,11 @@
     "other": "herrscher: `{{.Verb}}` is not something any role may run."
   },
   {
+    "id": "cli.host.fault.refusal_no_level",
+    "description": "Error of a host command: the role of the caller does not reach the level the verb declares on its resource; names the verb, the level, the identity and the role it holds",
+    "other": "herrscher: `{{.Verb}}` needs the `{{.Level}}` level, which the `{{.Held}}` role of {{.Principal}} does not reach."
+  },
+  {
     "id": "cli.host.fault.refusal_never_for_session",
     "description": "Error of a host command: a session asks for a verb that is never run for a session, even with the operator's approval; names the verb",
     "other": "herrscher: `{{.Verb}}` is never run for a session, even with the operator's approval: it grants rights or answers an approval."

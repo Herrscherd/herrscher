@@ -12,6 +12,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 	return []contracts.Cmd{
 		contracts.New("session", "create").
 			Help(clitext.CmdHelpSessionCreate).
+			Access("session", contracts.LevelWrite).
 			Param("name", clitext.CmdParamSessionCreateName, true).
 			Param("channel_id", clitext.CmdParamSessionCreateChannelID, false).
 			Param("under", clitext.CmdParamSessionCreateUnder, false).

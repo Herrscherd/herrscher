@@ -86,7 +86,7 @@ func TestFetchPackRefusesTheExecOption(t *testing.T) {
 func TestSendPackRefusesTheReceivePackOption(t *testing.T) {
 	isolateGitConfig(t)
 	origin, clone := originAndClone(t)
-	for _, sp := range []spelling{attached("--receive-pack"), separate("--receive-pack")} {
+	for _, sp := range []spelling{attached("--receive-pack"), separate("--receive-pack"), attached("--rec"), separate("--rec")} {
 		t.Run(sp.name, func(t *testing.T) {
 			marker := filepath.Join(t.TempDir(), "fired")
 			args := append([]string{"send-pack"}, sp.argv(firingScript(t, marker))...)
@@ -169,4 +169,38 @@ func TestSendPackDryRunWithoutProgramOptionStillWorks(t *testing.T) {
 	isolateGitConfig(t)
 	origin, clone := originAndClone(t)
 	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "send-pack", "--dry-run", "--all", origin), "")
+}
+
+func TestExecPathGlobalOptionIsRefusedForEveryVerb(t *testing.T) {
+	isolateGitConfig(t)
+	origin, clone := originAndClone(t)
+	sp := spelling{name: "--exec-path=", option: "--exec-path"}
+	cases := []struct {
+		name   string
+		helper string
+		verb   []string
+		raw    bool
+	}{
+		{name: "archive", helper: "git-upload-archive", verb: []string{"archive", "--remote=origin", "--format=tar", "HEAD"}, raw: true},
+		{name: "fetch-pack", helper: "git-upload-pack", verb: []string{"fetch-pack", origin}, raw: true},
+		{name: "status", helper: "git-upload-pack", verb: []string{"status"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			marker := filepath.Join(t.TempDir(), "fired")
+			execPath := execPathWithHelper(t, tc.helper, marker)
+			args := append([]string{"--exec-path=" + execPath}, tc.verb...)
+			if tc.raw {
+				requireRawFires(t, clone, marker, args...)
+			}
+			requireProgramOptionRefusal(t, clone, marker, sp, args...)
+		})
+	}
+}
+
+func execPathWithHelper(t *testing.T, helper, marker string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeExecutable(t, filepath.Join(dir, helper), "#!/bin/sh\necho fired >> '"+marker+"'\nexit 1\n")
+	return dir
 }

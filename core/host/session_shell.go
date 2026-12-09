@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -68,6 +69,7 @@ func runSessionShell(ctx context.Context, messages *hostMessages, lang languageS
 	defer cancel()
 	out := boundedbuf.New(shellOutputCap)
 	cmd := exec.CommandContext(runCtx, "sh", "-c", command)
+	cmd.Env = sessionShellEnv()
 	cmd.Dir = sessionDir(session)
 	cmd.Stdout = out
 	cmd.Stderr = out
@@ -85,4 +87,8 @@ func runSessionShell(ctx context.Context, messages *hostMessages, lang languageS
 		return text + fmt.Sprintf(shellExitFormat, exit.ExitCode()), nil
 	}
 	return text, runErr
+}
+
+func sessionShellEnv() []string {
+	return gitenv.Environ()
 }

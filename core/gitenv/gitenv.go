@@ -537,8 +537,11 @@ func (refusal RecursionRefusalError) Error() string {
 }
 
 func refuseSubmoduleTransport(verb string, options []string) error {
-	if verb == "submodule" {
+	switch verb {
+	case "submodule":
 		return SubmoduleRefusalError{}
+	case sendPackVerb:
+		return nil
 	}
 	for _, option := range options {
 		if requestsRecursion(option) {
@@ -873,6 +876,8 @@ func verbAt(args []string) (int, error) {
 	for position := 0; position < len(args); position++ {
 		arg := args[position]
 		switch {
+		case strings.HasPrefix(arg, "--exec-path="):
+			return position, ProgramOptionRefusalError{Option: "--exec-path"}
 		case takesValue(arg):
 			position++
 		case isValuelessGlobal(arg):
@@ -911,7 +916,7 @@ func isAttachedGlobal(arg string) bool {
 
 func isAttachableGlobal(name, value string) bool {
 	switch name {
-	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "exec-path", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
+	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
 		return value != ""
 	}
 	return false

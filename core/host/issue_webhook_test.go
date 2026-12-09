@@ -121,7 +121,10 @@ func TestWebhookServerReadsBodiesWithinTenSeconds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := newWebhookServer(context.Background(), cfg, newRoutes(nil, &fakeOffer{}).bind(context.Background()), discardLogger())
+	srv, err := newWebhookServer(context.Background(), cfg, testIssueWebhook(), newRoutes(nil, &fakeOffer{}).bind(context.Background()), discardLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if srv.ReadTimeout <= 0 || srv.ReadTimeout > 10*time.Second {
 		t.Fatalf("ReadTimeout = %v, want within 10s", srv.ReadTimeout)
 	}

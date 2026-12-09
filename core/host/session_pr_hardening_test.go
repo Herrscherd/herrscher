@@ -71,6 +71,8 @@ func (g credentialsGate) ForgeCredentials(context.Context, connectors.Caller, co
 
 func prRegistryWithCredentials(t *testing.T, st *state.State, opener sessionOpener, credentials contracts.ForgeCredentials) *cli.Registry {
 	t.Helper()
+	registerGitHubHostForge(t)
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, credentialsGate{credentials: credentials}, opener, nil, nil, nil); err != nil {
 		t.Fatal(err)

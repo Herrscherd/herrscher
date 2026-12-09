@@ -70,17 +70,9 @@ type runCall struct {
 }
 
 type fakeRunner struct {
-	calls  []runCall
-	out    []byte
-	err    error
-	gitHub bool
-}
-
-func (r *fakeRunner) look(name string) error {
-	if name == "glab" && r.gitHub {
-		return nil
-	}
-	return errors.New("not installed")
+	calls []runCall
+	out   []byte
+	err   error
 }
 
 func (r *fakeRunner) run(_ context.Context, dir string, env []string, name string, args ...string) ([]byte, error) {
@@ -95,6 +87,11 @@ func mustHost(t *testing.T) contracts.ForgeHost {
 		t.Fatal(err)
 	}
 	return host
+}
+
+func testClient(t *testing.T, creds contracts.ForgeCredentials, open openForge, r runner) *Client {
+	t.Helper()
+	return newClient(creds, mustHost(t), open, r)
 }
 
 func listedRepo(t *testing.T, repoText string) contracts.ForgeRepo {
@@ -114,13 +111,13 @@ func openWith(forge contracts.Forge) openForge {
 	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) { return forge, nil }
 }
 
-func TestListGitHubReadsEveryPageInOrder(t *testing.T) {
+func TestListReadsEveryPageInOrder(t *testing.T) {
 	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
 		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/one")}, Next: "p2"},
 		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/two")}, Next: "p3"},
 		"p3": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/b/three")}},
 	}}
-	client := newClient(fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
 
 	repos, err := client.List(context.Background())
 	if err != nil {
@@ -136,16 +133,16 @@ func TestListGitHubReadsEveryPageInOrder(t *testing.T) {
 	if !slices.Equal(forge.cursors, []contracts.PageCursor{"", "p2", "p3"}) {
 		t.Fatalf("cursors = %v", forge.cursors)
 	}
-	if repos[0].Forge != "github" || repos[0].Desc != "d" || repos[0].CloneURL != "https://github.com/a/one.git" {
+	if repos[0].Desc != "d" || repos[0].CloneURL != "https://github.com/a/one.git" {
 		t.Fatalf("mapped repo = %+v", repos[0])
 	}
 }
 
-func TestListGitHubStopsAtThePageBound(t *testing.T) {
+func TestListStopsAtThePageBound(t *testing.T) {
 	forge := &fakeForge{pageFn: func(cursor contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error) {
 		return contracts.Page[contracts.ForgeRepo]{Next: cursor + "x"}, nil
 	}}
-	client := newClient(fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
 
 	_, err := client.List(context.Background())
 	if !errors.Is(err, ErrTooManyPages) {
@@ -222,12 +219,12 @@ func TestGitEnvironmentReturnsAnUnexpectedCredentialError(t *testing.T) {
 	}
 }
 
-func TestListGitHubReturnsAPageError(t *testing.T) {
+func TestListReturnsAPageError(t *testing.T) {
 	boom := errors.New("forge down")
 	forge := &fakeForge{pageFn: func(contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error) {
 		return contracts.Page[contracts.ForgeRepo]{}, boom
 	}}
-	client := newClient(fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
 
 	_, err := client.List(context.Background())
 	if !errors.Is(err, boom) {
@@ -235,9 +232,9 @@ func TestListGitHubReturnsAPageError(t *testing.T) {
 	}
 }
 
-func TestListGitHubWithoutCredentialListsNothing(t *testing.T) {
+func TestListWithoutCredentialListsNothing(t *testing.T) {
 	forge := &fakeForge{err: contracts.ErrForgeNotConnected}
-	client := newClient(fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
 
 	repos, err := client.List(context.Background())
 	if err != nil || len(repos) != 0 {
@@ -245,7 +242,7 @@ func TestListGitHubWithoutCredentialListsNothing(t *testing.T) {
 	}
 }
 
-func TestListGitHubPassesTheContractsListingCheck(t *testing.T) {
+func TestListPassesTheContractsListingCheck(t *testing.T) {
 	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
 		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/one")}, Next: "p2"},
 		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/two")}},
@@ -255,7 +252,7 @@ func TestListGitHubPassesTheContractsListingCheck(t *testing.T) {
 
 func TestCloneOwnerNameTokenOnlyInEnvironment(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 	dir, err := client.Clone(context.Background(), "owner/repo", t.TempDir())
 	if err != nil {
@@ -299,7 +296,7 @@ func TestCloneRefusesBeforeAnyGitCommand(t *testing.T) {
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
 			runner := &fakeRunner{}
-			client := newClient(fakeCreds{secret: testToken}, nil, runner)
+			client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 			if _, err := client.Clone(context.Background(), spec, t.TempDir()); !errors.Is(err, ErrRepoSpec) {
 				t.Fatalf("Clone(%q) err = %v, want ErrRepoSpec", spec, err)
 			}
@@ -312,7 +309,7 @@ func TestCloneRefusesBeforeAnyGitCommand(t *testing.T) {
 
 func TestCloneRefusedIntranetSpecNeverShowsItsUserinfo(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 	_, err := client.Clone(context.Background(), "ssh://git:hunter2@gitlab/g/-p", t.TempDir())
 	if !errors.Is(err, ErrRepoSpec) {
@@ -362,7 +359,7 @@ func TestCloneAcceptsSSHFormsWithoutToken(t *testing.T) {
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
 			runner := &fakeRunner{}
-			client := newClient(fakeCreds{secret: testToken}, nil, runner)
+			client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 			workspace := t.TempDir()
 			dir, err := client.Clone(context.Background(), spec, workspace)
 			if err != nil {
@@ -387,7 +384,7 @@ func TestCloneIntranetHostWithoutDotClonesAnonymously(t *testing.T) {
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
 			runner := &fakeRunner{}
-			client := newClient(fakeCreds{secret: testToken}, nil, runner)
+			client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 			workspace := t.TempDir()
 			dir, err := client.Clone(context.Background(), spec, workspace)
 			if err != nil {
@@ -408,9 +405,9 @@ func TestCloneIntranetHostWithoutDotClonesAnonymously(t *testing.T) {
 	}
 }
 
-func TestCloneHttpsGitHubWithoutConnectionIsAnonymous(t *testing.T) {
+func TestCloneHttpsForgeWithoutConnectionIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
+	client := testClient(t, fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
 
 	dir, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", t.TempDir())
 	if err != nil {
@@ -425,7 +422,7 @@ func TestCloneHttpsGitHubWithoutConnectionIsAnonymous(t *testing.T) {
 
 func TestCloneOwnerNameWithoutConnectionIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
+	client := testClient(t, fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
 
 	if _, err := client.Clone(context.Background(), "owner/repo", t.TempDir()); err != nil {
 		t.Fatal(err)
@@ -438,7 +435,7 @@ func TestCloneOwnerNameWithoutConnectionIsAnonymous(t *testing.T) {
 
 func TestCloneZeroTokenIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{zero: true}, nil, runner)
+	client := testClient(t, fakeCreds{zero: true}, nil, runner)
 
 	if _, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", t.TempDir()); err != nil {
 		t.Fatal(err)
@@ -449,13 +446,13 @@ func TestCloneZeroTokenIsAnonymous(t *testing.T) {
 func TestCloneTokenNeverGoesToAnotherHost(t *testing.T) {
 	cases := map[string]string{
 		"https://ghe.example.com/owner/repo": "GitHub Enterprise host",
-		"https://gitlab.com/owner/repo.git":  "GitLab host",
+		"https://gitlab.com/owner/repo.git":  "other forge host",
 		"https://github.com.evil.test/o/r":   "lookalike host",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
 			runner := &fakeRunner{}
-			client := newClient(fakeCreds{secret: testToken}, nil, runner)
+			client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 			if _, err := client.Clone(context.Background(), spec, t.TempDir()); err != nil {
 				t.Fatal(err)
@@ -470,7 +467,7 @@ func TestCloneTokenNeverGoesToAnotherHost(t *testing.T) {
 func TestCloneForgeCredentialFailureStopsBeforeGit(t *testing.T) {
 	boom := errors.New("credential store unreadable")
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{err: boom}, nil, runner)
+	client := testClient(t, fakeCreds{err: boom}, nil, runner)
 
 	_, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", t.TempDir())
 	if !errors.Is(err, boom) {
@@ -481,40 +478,9 @@ func TestCloneForgeCredentialFailureStopsBeforeGit(t *testing.T) {
 	}
 }
 
-func TestCloneOwnerNameIsAnonymousGitEvenWithGlabInstalled(t *testing.T) {
-	runner := &fakeRunner{gitHub: true}
-	client := newClient(fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
-	workspace := t.TempDir()
-
-	dir, err := client.Clone(context.Background(), "owner/repo", workspace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(runner.calls) != 1 {
-		t.Fatalf("calls = %d, want one git clone", len(runner.calls))
-	}
-	call := runner.calls[0]
-	if call.name != "git" || !slices.Equal(call.args, []string{"clone", "--", "https://github.com/owner/repo.git", dir}) {
-		t.Fatalf("command = %s %v, want git clone of github.com", call.name, call.args)
-	}
-	assertAnonymous(t, call.env)
-}
-
-func TestCloneOwnerNameWithTokenDoesNotUseGlab(t *testing.T) {
-	runner := &fakeRunner{gitHub: true}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
-
-	if _, err := client.Clone(context.Background(), "owner/repo", t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	if runner.calls[0].name != "git" {
-		t.Fatalf("command = %q, want git", runner.calls[0].name)
-	}
-}
-
 func TestCloneZeroTokenNeverSendsAuthHeader(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{zero: true, secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{zero: true, secret: testToken}, nil, runner)
 
 	if _, err := client.Clone(context.Background(), "owner/repo", t.TempDir()); err != nil {
 		t.Fatal(err)
@@ -524,7 +490,7 @@ func TestCloneZeroTokenNeverSendsAuthHeader(t *testing.T) {
 
 func TestCloneHttpsURLClonesTheNamedRepository(t *testing.T) {
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 	workspace := t.TempDir()
 
 	dir, err := client.Clone(context.Background(), "https://github.com/owner/repo.git", workspace)
@@ -539,7 +505,7 @@ func TestCloneHttpsURLClonesTheNamedRepository(t *testing.T) {
 func TestCloneErrorNeverCarriesTheToken(t *testing.T) {
 	leaking := []byte("fatal: unable to access: Authorization: Basic " + testToken + " refused")
 	runner := &fakeRunner{out: leaking, err: errors.New("exit status 128")}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 	_, err := client.Clone(context.Background(), "owner/repo", t.TempDir())
 	if err == nil {
@@ -553,7 +519,7 @@ func TestCloneErrorNeverCarriesTheToken(t *testing.T) {
 func TestCloneErrorNeverCarriesTheBasicAuthHeader(t *testing.T) {
 	leaking := []byte("fatal: header " + basicTestHeader() + " refused")
 	runner := &fakeRunner{out: leaking, err: errors.New("exit status 128")}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 	_, err := client.Clone(context.Background(), "owner/repo", t.TempDir())
 	if err == nil {
@@ -570,7 +536,7 @@ func TestCloneExistingTargetIsReturnedWithoutReadingTheCredential(t *testing.T) 
 		t.Fatal(err)
 	}
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{err: errors.New("credential store unreadable")}, nil, runner)
+	client := testClient(t, fakeCreds{err: errors.New("credential store unreadable")}, nil, runner)
 
 	dir, err := client.Clone(context.Background(), "owner/repo", workspace)
 	if err != nil || dir != filepath.Join(workspace, "repo") {
@@ -584,7 +550,7 @@ func TestCloneExistingTargetIsReturnedWithoutReadingTheCredential(t *testing.T) 
 func TestCloneIgnoresAnInheritedConfigCountAndCarriesTheToken(t *testing.T) {
 	t.Setenv("GIT_CONFIG_COUNT", "9223372036854775807")
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
+	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 	if _, err := client.Clone(context.Background(), "owner/repo", t.TempDir()); err != nil {
 		t.Fatal(err)
@@ -613,7 +579,7 @@ func TestCloneErrorNeverCarriesUserinfoFromAnInvalidSpec(t *testing.T) {
 	for _, spec := range cases {
 		t.Run(spec, func(t *testing.T) {
 			runner := &fakeRunner{}
-			client := newClient(fakeCreds{secret: testToken}, nil, runner)
+			client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
 			_, err := client.Clone(context.Background(), spec, t.TempDir())
 			if !errors.Is(err, ErrRepoSpec) {
@@ -629,89 +595,7 @@ func TestCloneErrorNeverCarriesUserinfoFromAnInvalidSpec(t *testing.T) {
 	}
 }
 
-func TestListIncludesGitLabOnlyWhenGlabIsInstalled(t *testing.T) {
-	forge := &fakeForge{}
-	runner := &fakeRunner{gitHub: true, out: []byte(`[{"path_with_namespace":"g/p","http_url_to_repo":"https://gitlab.com/g/p.git","ssh_url_to_repo":"git@gitlab.com:g/p.git","description":"x"}]`)}
-	client := newClient(fakeCreds{}, openWith(forge), runner)
-
-	repos, err := client.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(repos) != 1 || repos[0].Forge != "gitlab" || repos[0].FullName != "g/p" || repos[0].CloneURL != "git@gitlab.com:g/p.git" {
-		t.Fatalf("repos = %+v", repos)
-	}
-}
-
-func TestGitLabListingEntryClonesFromItsOwnHost(t *testing.T) {
-	runner := &fakeRunner{gitHub: true, out: []byte(`[{"path_with_namespace":"group/sub/project","ssh_url_to_repo":"git@gitlab.com:group/sub/project.git","http_url_to_repo":"https://gitlab.com/group/sub/project.git","description":"x"}]`)}
-	client := newClient(fakeCreds{secret: testToken}, openWith(&fakeForge{}), runner)
-	repos, err := client.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	runner.calls = nil
-	workspace := t.TempDir()
-
-	dir, err := client.Clone(context.Background(), repos[0].Spec(), workspace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	call := runner.calls[0]
-	if dir != filepath.Join(workspace, "project") || !slices.Equal(call.args, []string{"clone", "--", "git@gitlab.com:group/sub/project.git", dir}) {
-		t.Fatalf("dir = %q, argv = %v", dir, call.args)
-	}
-	assertAnonymous(t, call.env)
-	if strings.Contains(strings.Join(call.args, " "), "github.com") {
-		t.Fatalf("GitLab entry cloned from github.com: %v", call.args)
-	}
-}
-
-func TestGitLabListingFallsBackToHTTPSOnlyWithoutSSHURL(t *testing.T) {
-	runner := &fakeRunner{gitHub: true, out: []byte(`[{"path_with_namespace":"g/p","ssh_url_to_repo":"","http_url_to_repo":"https://gitlab.example.com/g/p.git","description":"x"}]`)}
-	client := newClient(fakeCreds{secret: testToken}, openWith(&fakeForge{}), runner)
-	repos, err := client.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if repos[0].Spec() != "https://gitlab.example.com/g/p.git" {
-		t.Fatalf("Spec() = %q, want the https URL", repos[0].Spec())
-	}
-	runner.calls = nil
-	workspace := t.TempDir()
-
-	dir, err := client.Clone(context.Background(), repos[0].Spec(), workspace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	call := runner.calls[0]
-	if dir != filepath.Join(workspace, "p") || !slices.Equal(call.args, []string{"clone", "--", "https://gitlab.example.com/g/p.git", dir}) {
-		t.Fatalf("dir = %q, argv = %v", dir, call.args)
-	}
-	assertAnonymous(t, call.env)
-}
-
-func TestGitLabListingWithoutAUsableURLHasNoSpec(t *testing.T) {
-	cases := map[string]string{
-		"no URL":          `{"path_with_namespace":"g/p","ssh_url_to_repo":"","http_url_to_repo":""}`,
-		"plain http only": `{"path_with_namespace":"g/p","ssh_url_to_repo":"","http_url_to_repo":"http://gitlab.example.com/g/p.git"}`,
-	}
-	for why, item := range cases {
-		t.Run(why, func(t *testing.T) {
-			runner := &fakeRunner{gitHub: true, out: []byte("[" + item + "]")}
-			client := newClient(fakeCreds{}, openWith(&fakeForge{}), runner)
-			repos, err := client.List(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if spec := repos[0].Spec(); spec != "" {
-				t.Fatalf("Spec() = %q, want empty", spec)
-			}
-		})
-	}
-}
-
-func TestCloneGitLabSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
+func TestCloneSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
 	cases := map[string]string{
 		"git@gitlab.com:group/project.git":                    "hosted scp form",
 		"git@gitlab.example.com:group/project.git":            "self-hosted scp form",
@@ -721,7 +605,7 @@ func TestCloneGitLabSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
 			runner := &fakeRunner{}
-			client := newClient(fakeCreds{secret: testToken}, nil, runner)
+			client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 			workspace := t.TempDir()
 
 			dir, err := client.Clone(context.Background(), spec, workspace)
@@ -738,12 +622,12 @@ func TestCloneGitLabSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
 	}
 }
 
-func TestGitHubListingEntryStillClonesFromGitHubWithToken(t *testing.T) {
+func TestListedRepoSpecClonesFromTheForgeWithToken(t *testing.T) {
 	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
 		"": {Items: []contracts.ForgeRepo{listedRepo(t, "github.com/a/one")}},
 	}}
 	runner := &fakeRunner{}
-	client := newClient(fakeCreds{secret: testToken}, openWith(forge), runner)
+	client := testClient(t, fakeCreds{secret: testToken}, openWith(forge), runner)
 	repos, err := client.List(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -762,12 +646,12 @@ func TestGitHubListingEntryStillClonesFromGitHubWithToken(t *testing.T) {
 		t.Fatalf("dir = %q, argv = %v", dir, call.args)
 	}
 	if !slices.Contains(call.env, "GIT_CONFIG_VALUE_0=Authorization: Basic "+basicTestHeader()) {
-		t.Fatalf("GitHub clone misses the token header: %v", call.env)
+		t.Fatalf("clone misses the token header: %v", call.env)
 	}
 }
 
 func TestNewWithoutCredentialsHoldsNoToken(t *testing.T) {
-	client := New(nil)
+	client := New(nil, mustHost(t))
 
 	_, err := client.creds.Token(context.Background(), mustHost(t))
 	if !errors.Is(err, contracts.ErrForgeNotConnected) {
@@ -777,7 +661,7 @@ func TestNewWithoutCredentialsHoldsNoToken(t *testing.T) {
 
 func TestListFailsWhenTheForgeCannotBeOpened(t *testing.T) {
 	boom := fmt.Errorf("plugin: %w", contracts.ErrInvalidForgeHost)
-	client := newClient(fakeCreds{}, func(context.Context, contracts.ForgeHost) (contracts.Forge, error) { return nil, boom }, &fakeRunner{})
+	client := testClient(t, fakeCreds{}, func(context.Context, contracts.ForgeHost) (contracts.Forge, error) { return nil, boom }, &fakeRunner{})
 
 	if _, err := client.List(context.Background()); !errors.Is(err, contracts.ErrInvalidForgeHost) {
 		t.Fatalf("err = %v", err)

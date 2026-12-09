@@ -188,6 +188,8 @@ func prState(t *testing.T, dir, language string) *state.State {
 
 func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Registry {
 	t.Helper()
+	registerGitHubHostForge(t)
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, nil, nil); err != nil {
 		t.Fatal(err)

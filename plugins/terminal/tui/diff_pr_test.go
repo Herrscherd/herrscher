@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -41,7 +40,7 @@ func healthWith(t *testing.T, report contracts.ProbeReport) string {
 
 func healthWithFacts(t *testing.T, report contracts.ProbeReport, facts health.Facts) string {
 	t.Helper()
-	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: forgeport.KindGitHub, Report: report, Facts: facts}}})
+	data, err := health.Encode(health.Snapshot{Checks: []health.Check{{Group: health.GroupForge, Name: "github", Report: report, Facts: facts}}})
 	if err != nil {
 		t.Fatal(err)
 	}

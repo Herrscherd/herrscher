@@ -556,7 +556,7 @@ func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 		return out, nil
 	}
 	for _, connection := range connections {
-		repos, err := forge.New(connection.Credentials).List(ctx)
+		repos, err := forge.New(connection.Credentials, connection.Host).List(ctx)
 		if err != nil {
 			slog.Warn("repos unavailable", "err", err)
 			continue

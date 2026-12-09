@@ -8,22 +8,21 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *connectorHost {
 	t.Helper()
 	registerOnlyForgePlugin(t, githubPlugin(nil))
-	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
+	catalog := connectors.Open(t.TempDir(), testForgeKind)
 	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: []string{"herrscherd/herrscher"}, Agents: agents}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-forge"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	fake := connectorstest.New(t, forgeport.KindGitHub)
+	fake := connectorstest.New(t, testForgeKind)
 	fake.UseKeyedHost("github.com")
 	return &connectorHost{families: map[string]*connectorVerbs{
-		forgeport.KindGitHub: {service: connectors.NewService(catalog, fake.Connector())},
+		testForgeKind: {service: connectors.NewService(catalog, fake.Connector())},
 	}}
 }
 

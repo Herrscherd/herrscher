@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
@@ -57,7 +56,7 @@ func probeOnce(t *testing.T, open forgeOpener, origin string) (contracts.ProbeRe
 }
 
 func testGitHubHost() contracts.ForgeHost {
-	host, err := contracts.ParseForgeHost(forgeport.GitHubHost)
+	host, err := contracts.ParseForgeHost("github.com")
 	if err != nil {
 		panic(err)
 	}
@@ -297,7 +296,7 @@ func TestGitHubForgeCredentialsReachTheProbe(t *testing.T) {
 	var opened contracts.ForgeCredentials
 	creds := stubConnectionCredentials{}
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: forgeport.KindGitHub, Category: contracts.CategoryForge},
+		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
 		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error) {
 			opened = creds
 			return connectedAs(4000), nil

@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -56,7 +55,7 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 	}
 	cloned := 0
 	cloner := forgeCloner{forges: &connectorHost{families: map[string]*connectorVerbs{
-		forgeport.KindGitHub: {service: service, store: st},
+		testForgeKind: {service: service, store: st},
 	}}, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
 		cloned++
 		return "", nil

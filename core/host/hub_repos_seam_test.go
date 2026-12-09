@@ -8,7 +8,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 )
 
 type listingForge struct {
@@ -47,7 +46,7 @@ func connectedHubWithForge(t *testing.T, listed []contracts.ForgeRepo, folders .
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
 	h.forges = &connectorHost{families: map[string]*connectorVerbs{
-		forgeport.KindGitHub: {service: service},
+		testForgeKind: {service: service},
 	}}
 	return h
 }

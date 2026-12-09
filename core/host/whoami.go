@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -24,7 +25,7 @@ import (
 func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
-	who := identity.FromDir(ctx, cwd)
+	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	if asJSON {
 		b, err := json.Marshal(who)
 		return string(b), err
@@ -42,7 +43,7 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 	rows := []struct{ label, value, key string }{
 		{paramName, who.Name, "user.name"},
 		{"email", who.Email, "user.email"},
-		{"github", who.GitHub, "github.user"},
+		{forgeport.Family(), who.Handle, forgeport.IdentityKey()},
 	}
 	const unset = "-"
 	width := utf8.RuneCountInString(unset)
@@ -66,7 +67,7 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool, store *state.State) (string, error) {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
-	who := identity.FromDir(ctx, cwd)
+	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	principal := principalOf(ctx)
 	role := authz.RoleOf(principal, roleNamesOf(store))
 	person, name := whoamiPersonOf(store, principal)

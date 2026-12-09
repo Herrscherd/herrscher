@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -35,9 +34,9 @@ func (g *recordingGate) ForgeCredentials(ctx context.Context, caller connectors.
 
 func coveringGate(t *testing.T, folders ...string) repositoryGate {
 	t.Helper()
-	fake := connectorstest.New(t, forgeport.KindGitHub)
+	fake := connectorstest.New(t, testForgeKind)
 	fake.UseKeyedHost("github.com")
-	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
+	catalog := connectors.Open(t.TempDir(), testForgeKind)
 	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: folders}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-test-token"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
@@ -212,6 +211,8 @@ func (f *fakePRForge) CommentOnIssue(context.Context, contracts.IssueRef, string
 }
 
 func newPRRegistryWithGate(t *testing.T, st *state.State, gate repositoryGate, opener sessionOpener) *cli.Registry {
+	t.Helper()
+	registerGitHubHostForge(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, opener, nil, nil, nil); err != nil {

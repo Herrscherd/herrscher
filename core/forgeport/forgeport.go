@@ -11,12 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// KindGitHub is the kind of the GitHub forge plugin.
-const KindGitHub = "github"
-
-// GitHubHost is the host of github.com, the only forge host whose token is sent.
-const GitHubHost = "github.com"
-
 // ErrNoPlugin matches the error Open returns when no forge plugin of the
 // requested kind is registered in the build.
 var ErrNoPlugin = errors.New("no forge plugin of this kind is built in")

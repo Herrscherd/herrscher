@@ -1,4 +1,4 @@
-// Package issuewebhook receives the GitHub webhook deliveries that announce issues and hands the verified issues to a dispatcher.
+// Package issuewebhook serves the route a forge declares for its issue deliveries, verifies each one against the webhook secret and hands the announced issues to a dispatcher.
 package issuewebhook
 
 import (

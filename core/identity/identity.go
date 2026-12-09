@@ -9,6 +9,7 @@ package identity
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -18,14 +19,14 @@ import (
 
 const gitTimeout = 2 * time.Second
 
-const identityKeys = `^(user\.name|user\.email|github\.user)$`
+const baseIdentityKeys = `user\.name|user\.email`
 
 // Identity is what git knows about the human at the keyboard. Every field is
 // optional; the zero value means git had nothing to say.
 type Identity struct {
 	Name   string `json:"name"`
 	Email  string `json:"email"`
-	GitHub string `json:"github"`
+	Handle string `json:"handle"`
 }
 
 // FromDir reads the identity git would use for a commit made in dir.
@@ -42,27 +43,36 @@ type Identity struct {
 // name them there would make the feature absent exactly where the operator has
 // no repository-local config to lean on.
 //
-// The GitHub id is read from github.user, the key gh and hub write. It is
-// deliberately NOT derived from the origin remote: a remote's owner is
-// frequently an organisation rather than the human, so deriving it would
-// manufacture a wrong identity wearing the shape of a right one.
-func FromDir(ctx context.Context, dir string) Identity {
+// handleKey is the git config key that names the human's account on the forge,
+// as the forge declares it, and the empty string when none is declared. The
+// handle is read from that key and from no other. It is deliberately NOT
+// derived from the origin remote: a remote's owner is frequently an organisation
+// rather than the human, so deriving it would manufacture a wrong identity
+// wearing the shape of a right one.
+func FromDir(ctx context.Context, dir, handleKey string) Identity {
 	if dir == "" {
 		return Identity{}
 	}
-	values := gitConfig(ctx, dir)
+	values := gitConfig(ctx, dir, handleKey)
 	return Identity{
 		Name:   values["user.name"],
 		Email:  values["user.email"],
-		GitHub: values["github.user"],
+		Handle: values[handleKey],
 	}
 }
 
-func gitConfig(ctx context.Context, dir string) map[string]string {
+func identityKeys(handleKey string) string {
+	if handleKey == "" {
+		return "^(" + baseIdentityKeys + ")$"
+	}
+	return "^(" + baseIdentityKeys + "|" + regexp.QuoteMeta(handleKey) + ")$"
+}
+
+func gitConfig(ctx context.Context, dir, handleKey string) map[string]string {
 	values := make(map[string]string)
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	out, err := gitenv.Command(ctx, "-C", dir, "config", "--get-regexp", "-z", identityKeys).Output()
+	out, err := gitenv.Command(ctx, "-C", dir, "config", "--get-regexp", "-z", identityKeys(handleKey)).Output()
 	if err != nil {
 		return values
 	}
@@ -89,10 +99,10 @@ func flatten(raw string) string {
 }
 
 // Empty reports whether git answered nothing at all.
-func (i Identity) Empty() bool { return i.Name == "" && i.Email == "" && i.GitHub == "" }
+func (i Identity) Empty() bool { return i.Name == "" && i.Email == "" && i.Handle == "" }
 
 // String renders the identity on one line, omitting the parts git did not
-// answer: "Nom <mail> (@github)". An empty Identity renders as "", so a caller
+// answer: "Nom <mail> (handle)". An empty Identity renders as "", so a caller
 // can test the rendering rather than the struct when that is what it appends.
 func (i Identity) String() string {
 	var parts []string
@@ -102,8 +112,8 @@ func (i Identity) String() string {
 	if i.Email != "" {
 		parts = append(parts, "<"+i.Email+">")
 	}
-	if i.GitHub != "" {
-		parts = append(parts, "(@"+i.GitHub+")")
+	if i.Handle != "" {
+		parts = append(parts, "(@"+i.Handle+")")
 	}
 	return strings.Join(parts, " ")
 }

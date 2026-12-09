@@ -14,7 +14,7 @@ func TestIdentityBlockIsEmptyWhenGitSaidNothing(t *testing.T) {
 }
 
 func TestIdentityBlockCarriesTheIdentity(t *testing.T) {
-	id := identity.Identity{Name: "Jane Doe", Email: "jane@example.com", GitHub: "janedoe"}
+	id := identity.Identity{Name: "Jane Doe", Email: "jane@example.com", Handle: "janedoe"}
 	got := identityBlock(id)
 	if !strings.HasPrefix(got, "<user>\n") || !strings.HasSuffix(got, "\n</user>") {
 		t.Fatalf("identityBlock is malformed: %q", got)

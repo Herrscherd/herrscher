@@ -20,6 +20,8 @@ import (
 
 func showState(t *testing.T, dir string) (*state.State, string) {
 	t.Helper()
+	registerGitHubHostForge(t)
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st, err := state.LoadState(path)
 	if err != nil {
@@ -32,6 +34,8 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 }
 
 func showRegistry(t *testing.T, st *state.State, opener sessionOpener, notices *sessionNotices) *cli.Registry {
+	t.Helper()
+	registerGitHubHostForge(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, notices, nil, nil); err != nil {

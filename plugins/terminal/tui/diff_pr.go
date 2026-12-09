@@ -42,7 +42,7 @@ func requireGitHub(ctx context.Context, backend Backend, trans translator) error
 	if err != nil {
 		return err
 	}
-	checks := snapshot.Find(forgeport.KindGitHub)
+	checks := snapshot.Find(forgeport.Family())
 	for index := range checks {
 		check := &checks[index]
 		if check.Group == health.GroupForge {

@@ -68,6 +68,7 @@ func runIssue(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 }
 
 func TestIssueListReadsEveryPageOfTheSessionsRepository(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &fakeIssueForge{pages: [][]contracts.Issue{{issueNumbered(t, 3, "one")}, {issueNumbered(t, 4, "two")}}}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -90,6 +91,7 @@ func TestIssueListReadsEveryPageOfTheSessionsRepository(t *testing.T) {
 }
 
 func TestIssueListLeavesPullRequestsOut(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &fakeIssueForge{pages: [][]contracts.Issue{
 		{issueNumbered(t, 1, "a"), pullRequestNumbered(t, 2), issueNumbered(t, 3, "b")},
@@ -115,6 +117,7 @@ func TestIssueListLeavesPullRequestsOut(t *testing.T) {
 }
 
 func TestIssueLimitCountsOnlyIssuesAcrossPages(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &fakeIssueForge{pages: [][]contracts.Issue{
 		{pullRequestNumbered(t, 1), pullRequestNumbered(t, 2), issueNumbered(t, 3, "a")},
@@ -135,6 +138,7 @@ func TestIssueLimitCountsOnlyIssuesAcrossPages(t *testing.T) {
 }
 
 func TestIssueShowNamesAPullRequestNumberAsNotFound(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &fakeIssueForge{issue: issueNumbered(t, 7, "seven"), pullRequests: []int{8}}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -150,6 +154,7 @@ func TestIssueShowNamesAPullRequestNumberAsNotFound(t *testing.T) {
 }
 
 func TestIssueListSaysSoWhenTheLimitCutsAListOfPullRequests(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	pages := make([][]contracts.Issue, 0, forge.MaxPages+1)
 	for number := 1; number <= forge.MaxPages+1; number++ {
@@ -167,6 +172,7 @@ func TestIssueListSaysSoWhenTheLimitCutsAListOfPullRequests(t *testing.T) {
 }
 
 func TestIssueListStopsAtItsLimitAndSaysSo(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &fakeIssueForge{pages: [][]contracts.Issue{{issueNumbered(t, 1, "a"), issueNumbered(t, 2, "b")}, {issueNumbered(t, 3, "c")}}}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -183,6 +189,7 @@ func TestIssueListStopsAtItsLimitAndSaysSo(t *testing.T) {
 }
 
 func TestIssueShowGivesTheBodyAndRefusesANumberThatIsNotOne(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &fakeIssueForge{issue: issueNumbered(t, 7, "seven")}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -227,6 +234,7 @@ func (f *writingIssueForge) CommentOnIssue(_ context.Context, ref contracts.Issu
 }
 
 func TestIssueOpenAndCommentGoThroughTheForgeOfTheSessionsRepository(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	fake := &writingIssueForge{}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -251,6 +259,7 @@ func TestIssueOpenAndCommentGoThroughTheForgeOfTheSessionsRepository(t *testing.
 }
 
 func TestIssueOpenSaysSoWhenTheForgeCannotWrite(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	reg := prRegistry(t, st, prForgeOpener(&fakeIssueForge{}))
 	if _, err := runIssue(t, reg, "open", "--name", "alpha", "--title", "Crash"); !errors.Is(err, errIssueNoWriter) {
@@ -273,6 +282,7 @@ func (f *replyingPRForge) ReplyToThread(_ context.Context, thread contracts.Thre
 }
 
 func TestPRReplyAnswersTheNamedThreadOfTheSessionsPullRequest(t *testing.T) {
+	registerGitHubHostForge(t)
 	st := prState(t, prFixtureRepo(t), "")
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)

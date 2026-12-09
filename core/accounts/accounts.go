@@ -335,7 +335,6 @@ func statusCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
 }
 
 func commandOf(ctx context.Context, argv []string) *exec.Cmd {
-	//nolint:gosec // argv comes from a backend declaration, validated at startup
 	return exec.CommandContext(ctx, argv[0], argv[1:]...)
 }
 

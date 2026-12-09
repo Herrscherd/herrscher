@@ -182,6 +182,11 @@ func localizedReason(trans translator, err error) string {
 			return strings.Replace(message, known.sentinel.Error(), trans.t(known.key, nil), 1)
 		}
 	}
+	if trans.lang != i18n.English {
+		if english, local, found := trans.messages.GitRefusal(trans.lang, err); found {
+			return strings.Replace(message, english, local, 1)
+		}
+	}
 	return message
 }
 

@@ -320,7 +320,7 @@ linters:
         text: "^(hostCatalog|pluginCatalogMemo) is a global"
       - path: ^core/host/messages\.go$
         linters: [gochecknoglobals]
-        text: "^(embeddedHostCatalog|gitRefusalMessages) is a global"
+        text: "^embeddedHostCatalog is a global"
       - path: ^core/bridge/log.go$
         linters: [gochecknoglobals]
         text: "^logger is a global"

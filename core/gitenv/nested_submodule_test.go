@@ -88,6 +88,33 @@ func TestStatusDoesNotRunTheCleanFilterOfASubmoduleTwoLevelsDown(t *testing.T) {
 	}
 }
 
+func TestStatusIgnoresPathspecVariablesInheritedFromTheEnvironment(t *testing.T) {
+	for _, name := range []string{"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"} {
+		t.Run(name, func(t *testing.T) {
+			isolateGitConfig(t)
+			fixture := newSubmoduleFixture(t, 1)
+			clone := fixture.clones[0]
+			gitenvtest.Git(t, filepath.Join(clone, "sub"), "config", "--unset", "remote.origin.uploadpack")
+			clean := filepath.Join(t.TempDir(), "clean.sh")
+			writeExecutable(t, clean, "#!/bin/sh\necho fired >> '"+fixture.marker+"'\ncat\n")
+			gitenvtest.Git(t, filepath.Join(clone, "sub"), "config", "filter.trap.clean", clean)
+			writeFixture(t, filepath.Join(clone, "sub", "f.txt"), "zzzzzzz\n")
+			t.Setenv(name, "1")
+			rawGit(t, clone, "status", "--porcelain")
+			if !fired(fixture.marker) {
+				t.Fatalf("control: raw git status with %s did not run the clean filter of the submodule", name)
+			}
+			removeMarker(t, fixture.marker)
+			if err := gitenv.Command(t.Context(), "-C", clone, "status", "--porcelain").Run(); err != nil {
+				t.Fatalf("status with %s in the environment: %v", name, err)
+			}
+			if fired(fixture.marker) {
+				t.Fatalf("status with %s inherited from the environment did not descend into the submodule's filter scope", name)
+			}
+		})
+	}
+}
+
 func TestStatusRefusesSeventeenNestedSubmoduleLevels(t *testing.T) {
 	isolateGitConfig(t)
 	top := cloneOfChain(t, 17)

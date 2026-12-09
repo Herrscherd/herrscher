@@ -472,11 +472,7 @@ func isNameSeparator(char rune) bool {
 }
 
 func redactKnownTokens(text string) string {
-	pattern := redact.ShapePattern()
-	if pattern == "" {
-		return text
-	}
-	return maskValues(text, regexp.MustCompile(`(^|[^A-Za-z0-9_])(`+pattern+`)`), tokenGroup, always)
+	return maskValues(text, regexp.MustCompile(`(^|[^A-Za-z0-9_])(`+redact.ShapePattern()+`)`), tokenGroup, always)
 }
 
 func redactURLUser(raw string) string {

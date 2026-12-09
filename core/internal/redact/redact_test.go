@@ -49,11 +49,29 @@ func TestOutputMasksTheSecretShapesAPluginDeclares(t *testing.T) {
 	}
 }
 
-func TestOutputMasksNothingByShapeWhenNoPluginDeclaresOne(t *testing.T) {
+func TestOutputKeepsPluginShapeNoPluginDeclares(t *testing.T) {
 	registerSecretShapes(t)
 	got := Output([]byte("upstream rejected ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today"))
 	if got != "upstream rejected ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today" {
-		t.Fatalf("undeclared shape altered: %q", got)
+		t.Fatalf("undeclared plugin shape altered: %q", got)
+	}
+}
+
+func TestOutputMasksEveryBuiltinShapeWithoutAnyPlugin(t *testing.T) {
+	registerSecretShapes(t)
+	for _, token := range []string{
+		"xoxb-1234567890abcdefghij",
+		"xoxp-1234567890abcdefghij",
+		"sk-live-ABCDEFGHIJKLMNOPQRST",
+		"AKIAIOSFODNN7EXAMPLE",
+		"glpat-abcdefghijklmnopqrst",
+	} {
+		t.Run(token, func(t *testing.T) {
+			got := Output([]byte("rejected " + token + " today"))
+			if strings.Contains(got, token) {
+				t.Fatalf("built-in shape not masked: %q", got)
+			}
+		})
 	}
 }
 

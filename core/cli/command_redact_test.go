@@ -362,6 +362,23 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	}
 }
 
+func TestRedactCommandMasksEveryBuiltinShapeWithoutAnyPlugin(t *testing.T) {
+	registerSecretShapes(t)
+	for _, token := range []string{
+		"xoxb-1234567890abcdefghij",
+		"xoxp-1234567890abcdefghij",
+		"sk-live-ABCDEFGHIJKLMNOPQRST",
+		"AKIAIOSFODNN7EXAMPLE",
+		"glpat-abcdefghijklmnopqrst",
+	} {
+		t.Run(token, func(t *testing.T) {
+			if got, want := RedactCommand("echo "+token), "echo …"; got != want {
+				t.Fatalf("RedactCommand(echo %s) = %q, want %q", token, got, want)
+			}
+		})
+	}
+}
+
 func TestRedactCommandKeepsItsOutputOnTrapInputs(t *testing.T) {
 	registerSecretShapes(t, "ghp_")
 	tests := []struct {

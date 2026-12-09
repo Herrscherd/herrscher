@@ -28,27 +28,25 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)(x-api-key:\s*)[^\s"']+`), `${1}` + mask},
 }
 
-// ShapePattern returns the regexp source of the token forms every registered plugin declares, or the empty string when none is.
+var builtinShapes = []string{"xoxb-", "xoxp-", "sk-", "AKIA", "glpat-"}
+
+// ShapePattern returns the regexp source of the token forms masked everywhere: the built-in third-party shapes plus those every registered plugin declares.
 func ShapePattern() string {
-	shapes := contracts.Default.SecretShapes()
-	prefixes := make([]string, 0, len(shapes))
-	for _, shape := range shapes {
-		if shape.Prefix != "" {
-			prefixes = append(prefixes, regexp.QuoteMeta(shape.Prefix))
+	prefixes := slices.Clone(builtinShapes)
+	for _, shape := range contracts.Default.SecretShapes() {
+		if shape.Prefix != "" && !slices.Contains(prefixes, shape.Prefix) {
+			prefixes = append(prefixes, shape.Prefix)
 		}
 	}
-	if len(prefixes) == 0 {
-		return ""
+	quoted := make([]string, 0, len(prefixes))
+	for _, prefix := range prefixes {
+		quoted = append(quoted, regexp.QuoteMeta(prefix))
 	}
-	return "(?:" + strings.Join(prefixes, "|") + ")" + tokenBody
+	return "(?:" + strings.Join(quoted, "|") + ")" + tokenBody
 }
 
 func activeRules() []rule {
-	pattern := ShapePattern()
-	if pattern == "" {
-		return rules
-	}
-	return append(slices.Clone(rules), rule{regexp.MustCompile(pattern), mask})
+	return append(slices.Clone(rules), rule{regexp.MustCompile(ShapePattern()), mask})
 }
 
 // Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.

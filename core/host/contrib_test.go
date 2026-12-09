@@ -2,13 +2,63 @@ package host
 
 import (
 	"context"
+	"io"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+type declaredVerbsGateway struct {
+	contracts.Gateway
+	kind string
+	cmds []contracts.Cmd
+}
+
+func (f declaredVerbsGateway) Manifest() contracts.Manifest {
+	return contracts.Manifest{Kind: f.kind, Category: contracts.CategoryGateway}
+}
+
+func (f declaredVerbsGateway) Commands() []contracts.Cmd {
+	return f.cmds
+}
+
+func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
+	handler := func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ran"), nil
+	}
+	gateway := declaredVerbsGateway{kind: "alpha", cmds: []contracts.Cmd{
+		contracts.New("channel", "read").Help("fake").Do(handler),
+		contracts.New("channel", "post").Help("fake").Access(contracts.ResourceFolder, contracts.LevelRead).Do(handler),
+	}}
+	cmds, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
+	if err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, c := range cmds {
+		if addErr := reg.Add(c); addErr != nil {
+			t.Fatalf("add: %v", addErr)
+		}
+	}
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward", "session:agent": "agent"})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession), contributedKinds: contributedKinds(cmds)})
+	for _, session := range []string{"revue", "agent"} {
+		ctx := withSessionPrincipal(context.Background(), session)
+		if _, err := h.authorize(ctx, []string{"alpha", "channel", "post"}); err != nil {
+			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)
+		}
+	}
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"alpha", "channel", "read"}); err == nil {
+		t.Fatal("a steward ran a gateway verb that declares no access")
+	}
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "agent"), []string{"alpha", "channel", "read"}); err == nil {
+		t.Fatal("an agent ran a gateway verb that declares no access")
+	}
+}
 
 type fakeContributor struct {
 	kind  string

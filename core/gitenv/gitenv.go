@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +17,12 @@ import (
 const disabledValue = "false"
 
 const uploadPackSegment = "uploadpack"
+
+const gitlinkMode = "160000"
+
+const maxSubmoduleDepth = 16
+
+var errSubmodulesTooDeep = errors.New("submodules nested too deeply")
 
 func commandVariables() []string {
 	return []string{
@@ -51,10 +59,7 @@ func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
 
 func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
 	verb := verbAt(args)
-	overrides := []setting{
-		{key: "core.fsmonitor", value: disabledValue},
-		{key: "protocol.ext.allow", value: "never"},
-	}
+	overrides := baseOverrides()
 	if verb < len(args) && runsConfiguredCommands(args[verb:]) {
 		if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 			return nil, nil, err
@@ -78,6 +83,13 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 		argv = append(argv, args[verb+1:]...)
 	}
 	return argv, configEnvironment(overrides), nil
+}
+
+func baseOverrides() []setting {
+	return []setting{
+		{key: "core.fsmonitor", value: disabledValue},
+		{key: "protocol.ext.allow", value: "never"},
+	}
 }
 
 func configEnvironment(overrides []setting) []string {
@@ -112,19 +124,118 @@ func subcommand(words []string) string {
 }
 
 func listEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
-	listing := exec.CommandContext(ctx, "git", append(slices.Clone(globals), "config", "--show-scope", "-z", "--get-regexp", ".")...)
-	listing.Dir = dir
-	listing.Env = Environ()
-	out, err := listing.Output()
+	return listEntriesAtDepth(ctx, dir, globals, 0)
+}
+
+func listEntriesAtDepth(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
+	own, err := listOwnEntries(ctx, dir, globals)
+	if err != nil {
+		return nil, err
+	}
+	nested, err := listSubmoduleEntries(ctx, dir, globals, depth)
+	if err != nil {
+		return nil, err
+	}
+	return append(own, nested...), nil
+}
+
+func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
+	out, err := gitSettingsOutput(ctx, dir, globals, "config", "--show-scope", "-z", "--get-regexp", ".")
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("read the repository command settings: %w", err)
+		return nil, SettingsError{Err: err}
 	}
 	return parseEntries(out), nil
 }
+
+func listSubmoduleEntries(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
+	listing, err := gitSettingsOutput(ctx, dir, globals, "ls-files", "-z", "--stage", "--full-name")
+	if err != nil {
+		return nil, SettingsError{Err: err}
+	}
+	paths := gitlinkPaths(listing)
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	if depth >= maxSubmoduleDepth {
+		return nil, SettingsError{Err: errSubmodulesTooDeep}
+	}
+	top, err := gitSettingsOutput(ctx, dir, globals, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, SettingsError{Err: err}
+	}
+	root := strings.TrimSpace(string(top))
+	var entries []entry
+	for _, path := range paths {
+		submodule := filepath.Join(root, filepath.FromSlash(path))
+		initialized, err := hasGitFile(submodule)
+		if err != nil {
+			return nil, SettingsError{Err: err}
+		}
+		if !initialized {
+			continue
+		}
+		nested, err := listEntriesAtDepth(ctx, submodule, nil, depth+1)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, localEntries(nested)...)
+	}
+	return entries, nil
+}
+
+func gitSettingsOutput(ctx context.Context, dir string, globals []string, args ...string) ([]byte, error) {
+	command := exec.CommandContext(ctx, "git", append(slices.Clone(globals), args...)...)
+	command.Dir = dir
+	command.Env = append(Environ(), configEnvironment(baseOverrides())...)
+	return command.Output()
+}
+
+func gitlinkPaths(listing []byte) []string {
+	var paths []string
+	for _, record := range strings.Split(string(listing), "\x00") {
+		meta, path, found := strings.Cut(record, "\t")
+		if found && strings.HasPrefix(meta, gitlinkMode+" ") {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
+func hasGitFile(dir string) (bool, error) {
+	_, err := os.Stat(filepath.Join(dir, ".git"))
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
+}
+
+func localEntries(entries []entry) []entry {
+	var local []entry
+	for _, current := range entries {
+		if isLocal(current.scope) {
+			local = append(local, current)
+		}
+	}
+	return local
+}
+
+// SettingsError reports that the command settings of a repository could not be read.
+type SettingsError struct {
+	Err error
+}
+
+func (refusal SettingsError) Error() string {
+	return "read the repository command settings: " + refusal.Err.Error()
+}
+
+func (refusal SettingsError) Unwrap() error { return refusal.Err }
 
 type setting struct {
 	key   string
@@ -202,44 +313,47 @@ func submoduleUpdateValue(entries []entry, key string) string {
 	return values[len(values)-1]
 }
 
-type uploadPackRefusalError struct {
-	key string
+// UploadPackRefusalError refuses a command that would run the transport program named by Key.
+type UploadPackRefusalError struct {
+	Key string
 }
 
-func (refusal uploadPackRefusalError) Error() string {
-	return fmt.Sprintf("refused: the repository sets %s, which would run a program during transport", refusal.key)
+func (refusal UploadPackRefusalError) Error() string {
+	return fmt.Sprintf("refused: the repository sets %s, which would run a program during transport", refusal.Key)
 }
 
 func refuseLocalUploadPack(entries []entry) error {
 	for _, current := range entries {
 		if isLocal(current.scope) && lastSegment(strings.ToLower(current.key)) == uploadPackSegment {
-			return uploadPackRefusalError{key: current.key}
+			return UploadPackRefusalError{Key: current.key}
 		}
 	}
 	return nil
 }
 
-type submoduleRefusalError struct{}
+// SubmoduleRefusalError refuses the submodule verb, which would run the commands of each submodule.
+type SubmoduleRefusalError struct{}
 
-func (submoduleRefusalError) Error() string {
+func (SubmoduleRefusalError) Error() string {
 	return "refused: the submodule verb would run the commands of each submodule's configuration"
 }
 
-type recursionRefusalError struct {
-	option string
+// RecursionRefusalError refuses a recursion option that would descend into submodules.
+type RecursionRefusalError struct {
+	Option string
 }
 
-func (refusal recursionRefusalError) Error() string {
-	return fmt.Sprintf("refused: %s would descend into submodules and run their configured transport", refusal.option)
+func (refusal RecursionRefusalError) Error() string {
+	return fmt.Sprintf("refused: %s would descend into submodules and run their configured transport", refusal.Option)
 }
 
 func refuseSubmoduleTransport(verb string, options []string) error {
 	if verb == "submodule" {
-		return submoduleRefusalError{}
+		return SubmoduleRefusalError{}
 	}
 	for _, option := range options {
 		if requestsRecursion(option) {
-			return recursionRefusalError{option: option}
+			return RecursionRefusalError{Option: option}
 		}
 	}
 	return nil

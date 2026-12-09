@@ -2,6 +2,7 @@ package gitenv_test
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -84,7 +85,7 @@ func TestPullWithoutRecursionIntoSubmodulesRunsNoTransport(t *testing.T) {
 		t.Fatal("control: raw plain git pull did not descend into the submodule, the on-demand default must reach it")
 	}
 	removeMarker(t, fixture.marker)
-	requireOutcome(t, gitenv.Command(t.Context(), "-C", fixture.clones[1], "pull", "--ff-only"), "")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[1], "pull", "--ff-only"), "remote.origin.uploadpack")
 	if fired(fixture.marker) {
 		t.Fatal("git pull descended into the submodule and ran its upload-pack")
 	}
@@ -102,7 +103,7 @@ func TestPullWithTheFetchRecursionOfTheRepoRunsNoTransport(t *testing.T) {
 		t.Fatal("control: raw git pull with fetch.recurseSubmodules=true did not descend into the submodule")
 	}
 	removeMarker(t, fixture.marker)
-	requireOutcome(t, gitenv.Command(t.Context(), "-C", fixture.clones[1], "pull", "--ff-only"), "")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[1], "pull", "--ff-only"), "remote.origin.uploadpack")
 	if fired(fixture.marker) {
 		t.Fatal("git pull descended into the submodule the repo sets to recurse by fetch.recurseSubmodules")
 	}
@@ -112,7 +113,7 @@ func TestPullWithRecursionOffRunsNoTransport(t *testing.T) {
 	isolateGitConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	fixture.bumpSubmodule(t)
-	requireOutcome(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "pull", "--ff-only", "--recurse-submodules=no"), "")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "pull", "--ff-only", "--recurse-submodules=no"), "remote.origin.uploadpack")
 	if fired(fixture.marker) {
 		t.Fatal("git pull --recurse-submodules=no ran the upload-pack of the submodule")
 	}
@@ -141,4 +142,50 @@ func TestCheckoutOfTheRepoDoesNotRecurseIntoSubmodules(t *testing.T) {
 	if fired(fixture.marker) {
 		t.Fatal("git checkout recursed into the submodule of the repo and ran its filter")
 	}
+}
+
+func TestStatusOfTheRepoDoesNotRunTheCleanFilterOfASubmoduleConfig(t *testing.T) {
+	isolateGitConfig(t)
+	fixture := newSubmoduleFixture(t, 1)
+	clone := fixture.clones[0]
+	sub := filepath.Join(clone, "sub")
+	gitenvtest.Git(t, sub, "config", "--unset", "remote.origin.uploadpack")
+	clean := filepath.Join(t.TempDir(), "clean.sh")
+	writeExecutable(t, clean, "#!/bin/sh\necho fired >> '"+fixture.marker+"'\ncat\n")
+	gitenvtest.Git(t, sub, "config", "filter.trap.clean", clean)
+	writeFixture(t, filepath.Join(sub, "f.txt"), "zzzzzzz\n")
+	rawGit(t, clone, "status", "--porcelain")
+	if !fired(fixture.marker) {
+		t.Fatal("control: raw git status did not run the clean filter of the submodule config")
+	}
+	removeMarker(t, fixture.marker)
+	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "status", "--porcelain"), "")
+	if fired(fixture.marker) {
+		t.Fatal("git status of the repo ran the clean filter set in the config of a submodule")
+	}
+}
+
+func TestStatusRefusesWhenASubmoduleSettingsCannotBeRead(t *testing.T) {
+	isolateGitConfig(t)
+	fixture := newSubmoduleFixture(t, 1)
+	writeFixture(t, filepath.Join(fixture.clones[0], "sub", ".git"), "gitdir: "+filepath.Join(t.TempDir(), "missing")+"\n")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "read the repository command settings")
+}
+
+func TestStatusRefusesWhenASubmoduleCannotBeInspected(t *testing.T) {
+	isolateGitConfig(t)
+	fixture := newSubmoduleFixture(t, 1)
+	subDir := filepath.Join(fixture.clones[0], "sub")
+	if err := os.Chmod(subDir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(subDir, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := os.Stat(filepath.Join(subDir, ".git")); err == nil {
+		t.Skip("file permissions are not enforced for this user")
+	}
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "read the repository command settings")
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 // FailureError is an error a person reads. Its message is a key of the catalog and
@@ -37,7 +38,7 @@ func (f FailureError) Unwrap() error { return f.Cause }
 func (f FailureError) Text(lang i18n.Language) string {
 	params := make(clitext.Params, len(f.Params))
 	for name, value := range f.Params {
-		params[name] = renderParam(lang, value)
+		params[name] = f.renderParam(lang, value)
 	}
 	text, err := f.messages.Text(lang, f.Key, params)
 	if err != nil {
@@ -46,7 +47,7 @@ func (f FailureError) Text(lang i18n.Language) string {
 	return text
 }
 
-func renderParam(lang i18n.Language, value any) any {
+func (f FailureError) renderParam(lang i18n.Language, value any) any {
 	err, isError := value.(error)
 	if !isError {
 		return value
@@ -55,5 +56,36 @@ func renderParam(lang i18n.Language, value any) any {
 	if errors.As(err, &failure) {
 		return strings.Replace(err.Error(), failure.Error(), failure.Text(lang), 1)
 	}
+	if text, isGitRefusal := f.gitRefusalText(lang, err); isGitRefusal {
+		return text
+	}
 	return err.Error()
+}
+
+func (f FailureError) gitRefusalText(lang i18n.Language, err error) (string, bool) {
+	var uploadPack gitenv.UploadPackRefusalError
+	if errors.As(err, &uploadPack) {
+		return f.messageText(lang, clitext.WorktreeGitUploadPackRefused, clitext.Params{clitext.ParamKey: uploadPack.Key})
+	}
+	var submodule gitenv.SubmoduleRefusalError
+	if errors.As(err, &submodule) {
+		return f.messageText(lang, clitext.WorktreeGitSubmoduleRefused, clitext.Params{})
+	}
+	var recursion gitenv.RecursionRefusalError
+	if errors.As(err, &recursion) {
+		return f.messageText(lang, clitext.WorktreeGitRecursionRefused, clitext.Params{clitext.ParamOption: recursion.Option})
+	}
+	var settings gitenv.SettingsError
+	if errors.As(err, &settings) {
+		return f.messageText(lang, clitext.WorktreeGitSettingsUnreadable, clitext.Params{clitext.ParamErr: settings.Err.Error()})
+	}
+	return "", false
+}
+
+func (f FailureError) messageText(lang i18n.Language, key clitext.Key, params clitext.Params) (string, bool) {
+	text, err := f.messages.Text(lang, key, params)
+	if err != nil {
+		return "", false
+	}
+	return text, true
 }

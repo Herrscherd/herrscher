@@ -179,8 +179,8 @@ func TestLocalUploadPackIsRefusedWhicheverRemoteItNames(t *testing.T) {
 				}
 				return
 			}
-			var refusal uploadPackRefusalError
-			if !errors.As(err, &refusal) || refusal.key != tc.want {
+			var refusal UploadPackRefusalError
+			if !errors.As(err, &refusal) || refusal.Key != tc.want {
 				t.Fatalf("refuseLocalUploadPack = %v, want a refusal naming %s", err, tc.want)
 			}
 		})

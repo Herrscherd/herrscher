@@ -7,6 +7,7 @@ const (
 	ParamRemove   = "Remove"
 	ParamRecovery = "Recovery"
 	ParamRoot     = "Root"
+	ParamOption   = "Option"
 )
 
 // Keys of the worktree package, rendered through worktree.FailureError.
@@ -44,6 +45,11 @@ const (
 	WorktreeResolveRegistered        = "cli.worktree.resolve_registered"
 
 	WorktreeInstanceInvalid = "cli.worktree.instance_invalid"
+
+	WorktreeGitSubmoduleRefused   = "cli.worktree.git_submodule_refused"
+	WorktreeGitRecursionRefused   = "cli.worktree.git_recursion_refused"
+	WorktreeGitUploadPackRefused  = "cli.worktree.git_uploadpack_refused"
+	WorktreeGitSettingsUnreadable = "cli.worktree.git_settings_unreadable"
 )
 
 func worktreeKeys() map[Key][]string {
@@ -81,5 +87,10 @@ func worktreeKeys() map[Key][]string {
 		WorktreeResolveRegistered:        {ParamErr},
 
 		WorktreeInstanceInvalid: {ParamValue},
+
+		WorktreeGitSubmoduleRefused:   {},
+		WorktreeGitRecursionRefused:   {ParamOption},
+		WorktreeGitUploadPackRefused:  {ParamKey},
+		WorktreeGitSettingsUnreadable: {ParamErr},
 	}
 }

@@ -19,7 +19,9 @@ func programKeys() []string {
 		"diff.external", "diff.probe.textconv", "diff.probe.command", "merge.probe.driver",
 		"filter.probe.clean", "filter.probe.smudge", "filter.probe.process", "credential.helper",
 		"core.askPass", "gpg.program", "gpg.ssh.program", "core.hooksPath", "uploadpack.packObjectsHook",
-		"alias.probe",
+		"alias.probe", "browser.probe.cmd", "man.viewer", "man.probe.path", "web.browser", "help.browser",
+		"help.format", "instaweb.browser", "difftool.probe.cmd", "mergetool.probe.cmd", "diff.tool",
+		"merge.tool", "interactive.difffilter",
 	}
 }
 
@@ -31,6 +33,7 @@ func ordinaryVerbs() [][]string {
 		{"ls-files"},
 		{"add", "--dry-run", "f.txt"},
 		{"commit", "--allow-empty", "-m", "refused"},
+		{"grep", "tre"},
 	}
 }
 

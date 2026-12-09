@@ -4259,6 +4259,16 @@
     "other": "refused: the git option {{.Option}} is not one herrscher knows, so it could hide the command it runs"
   },
   {
+    "id": "cli.worktree.git_verb_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
+    "other": "refused: {{.Verb}} is not a built-in git command, so git could run it as an alias or a program"
+  },
+  {
+    "id": "cli.worktree.git_environment_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
+    "other": "refused: the environment would set {{.Key}}, which would run a program or a hook"
+  },
+  {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
     "other": "cannot verify clean state of {{.Path}}: {{.Err}}"

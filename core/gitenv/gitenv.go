@@ -90,18 +90,33 @@ func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
 
 // Extend adds env to the environment of cmd, renumbering its GIT_CONFIG_* pairs after the ones cmd already carries so that the hardening of cmd is kept.
 func Extend(cmd *exec.Cmd, env []string) {
+	if err := extendEnvironment(cmd, env); err != nil && cmd.Err == nil {
+		cmd.Err = err
+	}
+}
+
+func extendEnvironment(cmd *exec.Cmd, env []string) error {
 	extra := make(map[string]string)
 	for _, entry := range env {
 		name, value, _ := strings.Cut(entry, "=")
-		if isConfigVariable(name) {
+		switch {
+		case isConfigVariable(name):
 			extra[name] = value
-			continue
+		case strings.HasPrefix(name, "GIT_CONFIG"):
+			return EnvironmentConfigRefusalError{Key: name}
+		default:
+			cmd.Env = append(cmd.Env, entry)
 		}
-		cmd.Env = append(cmd.Env, entry)
 	}
 	added := parseCount(extra["GIT_CONFIG_COUNT"])
 	if added == 0 {
-		return
+		return nil
+	}
+	for position := range added {
+		key := extra[fmt.Sprintf("GIT_CONFIG_KEY_%d", position)]
+		if classify(key, extra[fmt.Sprintf("GIT_CONFIG_VALUE_%d", position)]).refusedInEnvironment() {
+			return EnvironmentConfigRefusalError{Key: key}
+		}
 	}
 	base := configCount(cmd.Env)
 	for position := range added {
@@ -111,6 +126,7 @@ func Extend(cmd *exec.Cmd, env []string) {
 		)
 	}
 	cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT="+strconv.Itoa(base+added))
+	return nil
 }
 
 func isConfigVariable(name string) bool {
@@ -150,6 +166,9 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 	if err := refuseCommandLineConfig(commandNameAt(args, verb), commandLineScope(args, verb)); err != nil {
 		return nil, nil, err
 	}
+	if verb < len(args) && !slices.Contains(knownVerbs(), args[verb]) {
+		return nil, nil, UnknownVerbError{Verb: args[verb]}
+	}
 	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
 	if verb < len(args) {
 		if err := state.apply(ctx, dir, args, verb); err != nil {
@@ -187,6 +206,9 @@ func (state *hardening) configured(ctx context.Context, dir string, args []strin
 	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
 		return err
 	}
+	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
 	entries, err := listEntries(ctx, dir, args[:verb])
 	if err != nil {
 		return err
@@ -196,6 +218,7 @@ func (state *hardening) configured(ctx context.Context, dir string, args []strin
 	}
 	state.settings = append(state.settings, neutralisedSettings(entries)...)
 	state.settings = append(state.settings, noSubmoduleRecursion()...)
+	state.settings = append(state.settings, hooksSettings(entries)...)
 	if !mayLazyFetch(args[verb]) {
 		state.variables = append(state.variables, noLazyFetchVariable)
 	}
@@ -461,14 +484,13 @@ func neutralisedSettings(entries []entry) []setting {
 }
 
 func neutralise(settings []setting, entries []entry, current entry, replaced map[string]bool) []setting {
-	lower := strings.ToLower(current.key)
-	if value, ok := fixedValue(lower); ok {
-		return append(settings, setting{key: current.key, value: value})
-	}
-	if isSubmoduleUpdate(lower) {
+	roles := classify(current.key, current.value)
+	switch {
+	case roles.pinned:
+		return append(settings, setting{key: current.key, value: roles.fixed})
+	case roles.submoduleUpdate:
 		return submoduleUpdateSettings(settings, entries, current, replaced)
-	}
-	if !designatesProgram(current.key, current.value) || replaced[current.key] {
+	case !roles.program || replaced[current.key]:
 		return settings
 	}
 	return commandSettings(settings, entries, current.key, replaced)
@@ -513,23 +535,11 @@ func refuseLocalTransportProgram(verb string, entries []entry) error {
 		return nil
 	}
 	for _, current := range entries {
-		if isLocal(current.scope) && isUnoverridableTransportProgram(verb, current.key) {
+		if isLocal(current.scope) && classify(current.key, current.value).runsTransportIn(verb) {
 			return UploadPackRefusalError{Key: current.key}
 		}
 	}
 	return nil
-}
-
-func isUnoverridableTransportProgram(verb, key string) bool {
-	switch lastSegment(strings.ToLower(key)) {
-	case uploadPackSegment, gitProxySegment:
-		return true
-	case receivePackSegment:
-		return verb == pushVerb
-	case uploadArchiveSegment:
-		return verb == archiveVerb
-	}
-	return false
 }
 
 // SubmoduleRefusalError refuses the submodule command, which would run the commands of each submodule.
@@ -636,6 +646,24 @@ func (refusal UnknownGlobalOptionError) Error() string {
 	return fmt.Sprintf("refused: the git option %s is not one herrscher knows, so it could hide the command it runs", refusal.Option)
 }
 
+// UnknownVerbError refuses a command that is not a built-in git command, since git could run it as an alias or an external program.
+type UnknownVerbError struct {
+	Verb string
+}
+
+func (refusal UnknownVerbError) Error() string {
+	return fmt.Sprintf("refused: %s is not a built-in git command, so git could run it as an alias or a program", refusal.Verb)
+}
+
+// EnvironmentConfigRefusalError refuses a configuration entry in the environment of a command that would run a program or a hook.
+type EnvironmentConfigRefusalError struct {
+	Key string
+}
+
+func (refusal EnvironmentConfigRefusalError) Error() string {
+	return fmt.Sprintf("refused: the environment would set %s, which would run a program or a hook", refusal.Key)
+}
+
 // RefuseCloneOrigin refuses an origin that would be read as an option of the clone command.
 func RefuseCloneOrigin(origin string) error {
 	if strings.HasPrefix(origin, "-") {
@@ -652,7 +680,7 @@ func refuseCommandLineConfig(verb string, args []string) error {
 		}
 		position += skip
 		key, value, _ := strings.Cut(pair, "=")
-		if designatesProgram(key, value) || steersVerb(verb, key) {
+		if classify(key, value).refusedOnCommandLine(verb) {
 			return configRefusal(verb, key)
 		}
 	}
@@ -664,25 +692,6 @@ func configRefusal(verb, key string) error {
 		return ConfigRefusalError{Key: key}
 	}
 	return CommandConfigRefusalError{Verb: verb, Key: key}
-}
-
-func designatesProgram(key, value string) bool {
-	lower := strings.ToLower(key)
-	last := lastSegment(lower)
-	switch {
-	case endsWithCommandVariable(last), last == "textconv", strings.HasPrefix(lower, "pager."):
-		return true
-	case strings.HasPrefix(lower, "alias."):
-		return strings.HasPrefix(value, "!")
-	}
-	return false
-}
-
-func steersVerb(verb, key string) bool {
-	if verb == cloneVerb {
-		return steersTransport(key)
-	}
-	return steersTransport(key) || isUnoverridableTransportProgram(verb, key)
 }
 
 func refuseProgramOptions(verb string, options []string) error {
@@ -697,6 +706,9 @@ func refuseProgramOptions(verb string, options []string) error {
 		if verb == cloneVerb && isShortUploadPack(option) {
 			return ProgramOptionRefusalError{Option: "-u"}
 		}
+		if verb == grepVerb && isShortOpenFiles(option) {
+			return ProgramOptionRefusalError{Option: "-O"}
+		}
 	}
 	return nil
 }
@@ -708,6 +720,10 @@ const receivePackOption = "receive-pack"
 const templateOption = "template"
 
 const execOption = "exec"
+
+const openFilesOption = "open-files-in-pager"
+
+const grepVerb = "grep"
 
 func programOptionNames(verb string) []string {
 	switch verb {
@@ -723,8 +739,14 @@ func programOptionNames(verb string) []string {
 		return []string{receivePackOption, execOption}
 	case archiveVerb:
 		return []string{execOption}
+	case grepVerb:
+		return []string{openFilesOption}
 	}
 	return nil
+}
+
+func isShortOpenFiles(option string) bool {
+	return strings.HasPrefix(option, "-") && !strings.HasPrefix(option, "--") && strings.ContainsRune(option, 'O')
 }
 
 func longOptionName(option string) (string, bool) {
@@ -798,18 +820,6 @@ func valueAfter(args []string, position int) string {
 	return ""
 }
 
-func steersTransport(key string) bool {
-	lower := strings.ToLower(key)
-	last := lastSegment(lower)
-	switch {
-	case endsWithCommandVariable(last):
-		return true
-	case strings.EqualFold(key, hooksKey), strings.EqualFold(key, templateDirKey), strings.HasPrefix(lower, "protocol."), strings.HasPrefix(lower, "include"):
-		return true
-	}
-	return false
-}
-
 func noSubmoduleRecursion() []setting {
 	return []setting{
 		{key: "submodule.recurse", value: disabledValue},
@@ -869,19 +879,6 @@ func sshDefault() string {
 
 func shellQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
-}
-
-func fixedValue(lower string) (string, bool) {
-	last := lastSegment(lower)
-	switch {
-	case strings.HasPrefix(lower, "pager."):
-		return disabledValue, true
-	case lower == "log.showsignature", last == "required" && strings.HasPrefix(lower, "filter."), last == "fsmonitor":
-		return disabledValue, true
-	case last == "textconv":
-		return "cat", true
-	}
-	return "", false
 }
 
 func lastSegment(lower string) string {

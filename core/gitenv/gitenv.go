@@ -1,0 +1,924 @@
+// Package gitenv runs git without the inherited variables that steer it to another repository or configuration.
+package gitenv
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+const disabledValue = "false"
+
+const uploadPackSegment = "uploadpack"
+
+const receivePackSegment = "receivepack"
+
+const gitProxySegment = "gitproxy"
+
+const pushVerb = "push"
+
+const pullVerb = "pull"
+
+const fetchVerb = "fetch"
+
+const lsRemoteVerb = "ls-remote"
+
+const cloneVerb = "clone"
+
+const gitlinkMode = "160000"
+
+const hooksKey = "core.hooksPath"
+
+const templateDirKey = "init.templateDir"
+
+const allowedProtocolsVariable = "GIT_ALLOW_PROTOCOL=file:git:ssh:http:https"
+
+const noLazyFetchVariable = "GIT_NO_LAZY_FETCH=1"
+
+const maxSubmoduleDepth = 16
+
+var errSubmodulesTooDeep = errors.New("submodules nested too deeply")
+
+func commandVariables() []string {
+	return []string{
+		"program", "command", "cmd", "driver", "clean", "smudge", "process",
+		"external", "editor", "pager", "fsmonitor", "askpass", "gitproxy", "helper", "vcs",
+	}
+}
+
+func readOnlyWorktreeSubcommands() []string {
+	return []string{"list", "prune"}
+}
+
+// Environ returns the process environment without the variables that steer git to another repository or configuration, whatever their case.
+func Environ() []string {
+	return slices.DeleteFunc(os.Environ(), steersGit)
+}
+
+// Command returns git run with args in the current directory, bound to ctx, under Environ and with the repository's command-running settings switched off; building it reads that configuration, and a failed read leaves the command unstarted.
+func Command(ctx context.Context, args ...string) *exec.Cmd {
+	return CommandIn(ctx, "", args...)
+}
+
+// CommandIn is Command run in dir, whose repository configuration is the one read and switched off; building it reads that configuration, and a failed read leaves the command unstarted.
+func CommandIn(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	argv, env, err := harden(ctx, dir, args)
+	cmd := exec.CommandContext(ctx, "git", argv...)
+	cmd.Env = append(Environ(), env...)
+	cmd.Dir = dir
+	if err != nil {
+		cmd.Err = err
+	}
+	return cmd
+}
+
+// Extend adds env to the environment of cmd, renumbering its GIT_CONFIG_* pairs after the ones cmd already carries so that the hardening of cmd is kept.
+func Extend(cmd *exec.Cmd, env []string) {
+	extra := make(map[string]string)
+	for _, entry := range env {
+		name, value, _ := strings.Cut(entry, "=")
+		if isConfigVariable(name) {
+			extra[name] = value
+			continue
+		}
+		cmd.Env = append(cmd.Env, entry)
+	}
+	added := parseCount(extra["GIT_CONFIG_COUNT"])
+	if added == 0 {
+		return
+	}
+	base := configCount(cmd.Env)
+	for position := range added {
+		cmd.Env = append(cmd.Env,
+			fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", base+position, extra[fmt.Sprintf("GIT_CONFIG_KEY_%d", position)]),
+			fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", base+position, extra[fmt.Sprintf("GIT_CONFIG_VALUE_%d", position)]),
+		)
+	}
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT="+strconv.Itoa(base+added))
+}
+
+func isConfigVariable(name string) bool {
+	return name == "GIT_CONFIG_COUNT" || strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_")
+}
+
+func configCount(env []string) int {
+	count := 0
+	for _, entry := range env {
+		if value, found := strings.CutPrefix(entry, "GIT_CONFIG_COUNT="); found {
+			count = parseCount(value)
+		}
+	}
+	return count
+}
+
+func parseCount(value string) int {
+	count, err := strconv.Atoi(value)
+	if err != nil {
+		return 0
+	}
+	return count
+}
+
+type entryLister func(ctx context.Context, dir string, globals []string) ([]entry, error)
+
+type hardening struct {
+	settings  []setting
+	variables []string
+}
+
+func harden(ctx context.Context, dir string, args []string) ([]string, []string, error) {
+	verb, err := verbAt(args)
+	if err != nil {
+		return nil, nil, err
+	}
+	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
+	if verb < len(args) {
+		if err := state.apply(ctx, dir, args, verb); err != nil {
+			return nil, nil, err
+		}
+	}
+	argv := slices.Clone(args[:verb])
+	if verb < len(args) {
+		argv = append(argv, args[verb])
+		if isDiffVerb(args[verb]) {
+			argv = append(argv, "--no-ext-diff", "--no-textconv")
+		}
+		argv = append(argv, args[verb+1:]...)
+	}
+	return argv, append(configEnvironment(state.settings), state.variables...), nil
+}
+
+func (state *hardening) apply(ctx context.Context, dir string, args []string, verb int) error {
+	switch {
+	case args[verb] == cloneVerb:
+		return state.clone(args, verb)
+	case args[verb] == pullVerb:
+		return state.transport(ctx, dir, args, verb, listEntries)
+	case isTransportVerb(args[verb]):
+		return state.transport(ctx, dir, args, verb, listOwnEntries)
+	case runsConfiguredCommands(args[verb:]):
+		return state.configured(ctx, dir, args, verb)
+	case isLocalVerb(args[verb]):
+		state.variables = append(state.variables, noLazyFetchVariable)
+	}
+	return nil
+}
+
+func (state *hardening) configured(ctx context.Context, dir string, args []string, verb int) error {
+	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	entries, err := listEntries(ctx, dir, args[:verb])
+	if err != nil {
+		return err
+	}
+	if err := refuseLocalTransportProgram(args[verb], entries); err != nil {
+		return err
+	}
+	state.settings = append(state.settings, neutralisedSettings(entries)...)
+	state.settings = append(state.settings, noSubmoduleRecursion()...)
+	if !mayLazyFetch(args[verb]) {
+		state.variables = append(state.variables, noLazyFetchVariable)
+	}
+	return nil
+}
+
+func (state *hardening) transport(ctx context.Context, dir string, args []string, verb int, list entryLister) error {
+	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	if err := refuseTransportConfig(args[verb], args[:verb]); err != nil {
+		return err
+	}
+	entries, err := list(ctx, dir, args[:verb])
+	if err != nil {
+		return err
+	}
+	if err := refuseLocalTransportProgram(args[verb], entries); err != nil {
+		return err
+	}
+	state.settings = append(state.settings, neutralisedSettings(entries)...)
+	state.settings = append(state.settings, noSubmoduleRecursion()...)
+	state.settings = append(state.settings, hooksSettings(entries)...)
+	return nil
+}
+
+func (state *hardening) clone(args []string, verb int) error {
+	if err := refuseSubmoduleTransport(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
+		return err
+	}
+	return refuseTransportConfig(args[verb], args)
+}
+
+func isTransportVerb(verb string) bool {
+	switch verb {
+	case "fetch", pushVerb, lsRemoteVerb, "remote":
+		return true
+	}
+	return false
+}
+
+func mayLazyFetch(verb string) bool {
+	return verb != "status"
+}
+
+func isLocalVerb(verb string) bool {
+	switch verb {
+	case "rev-parse", "symbolic-ref", configVerb, "for-each-ref", "show-ref", "branch", "version":
+		return true
+	}
+	return false
+}
+
+func hooksSettings(entries []entry) []setting {
+	return replacementSettings(hooksKey, entries)
+}
+
+func replacementSettings(key string, entries []entry) []setting {
+	settings := []setting{{key: key}}
+	for _, value := range replacementValues(key, inheritedValues(entries, key)) {
+		settings = append(settings, setting{key: key, value: value})
+	}
+	return settings
+}
+
+func baseOverrides() []setting {
+	return []setting{
+		{key: "core.fsmonitor", value: disabledValue},
+		{key: "protocol.ext.allow", value: "never"},
+	}
+}
+
+func configEnvironment(overrides []setting) []string {
+	env := []string{"GIT_CONFIG_COUNT=" + strconv.Itoa(len(overrides))}
+	for position, override := range overrides {
+		env = append(env,
+			fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", position, override.key),
+			fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", position, override.value),
+		)
+	}
+	return env
+}
+
+func runsConfiguredCommands(words []string) bool {
+	switch words[0] {
+	case "rev-parse", "symbolic-ref", configVerb, "for-each-ref", "show-ref", "remote", lsRemoteVerb,
+		"fetch", "push", "branch", "init", "clone", "version":
+		return false
+	case "worktree":
+		return !slices.Contains(readOnlyWorktreeSubcommands(), subcommand(words[1:]))
+	}
+	return true
+}
+
+func subcommand(words []string) string {
+	for _, word := range words {
+		if !strings.HasPrefix(word, "-") {
+			return word
+		}
+	}
+	return ""
+}
+
+func listEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
+	return listEntriesAtDepth(ctx, dir, globals, 0)
+}
+
+func listEntriesAtDepth(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
+	own, err := listOwnEntries(ctx, dir, globals)
+	if err != nil {
+		return nil, err
+	}
+	nested, err := listSubmoduleEntries(ctx, dir, globals, depth)
+	if err != nil {
+		return nil, err
+	}
+	return append(own, nested...), nil
+}
+
+func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry, error) {
+	out, err := gitSettingsOutput(ctx, dir, globals, configVerb, "--show-scope", "-z", "--get-regexp", ".")
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return nil, nil
+		}
+		return nil, SettingsError{Err: err}
+	}
+	return parseEntries(out), nil
+}
+
+func listSubmoduleEntries(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
+	listing, err := gitSettingsOutput(ctx, dir, globals, "ls-files", "-z", "--stage", "--full-name", "--", ":/")
+	if err != nil {
+		return nil, SettingsError{Err: err}
+	}
+	paths := gitlinkPaths(listing)
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	if depth >= maxSubmoduleDepth {
+		return nil, SettingsError{Err: errSubmodulesTooDeep}
+	}
+	top, err := gitSettingsOutput(ctx, dir, globals, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, SettingsError{Err: err}
+	}
+	root := strings.TrimSpace(string(top))
+	var entries []entry
+	for _, path := range paths {
+		submodule := filepath.Join(root, filepath.FromSlash(path))
+		initialized, err := hasGitFile(submodule)
+		if err != nil {
+			return nil, SettingsError{Err: err}
+		}
+		if !initialized {
+			continue
+		}
+		nested, err := listEntriesAtDepth(ctx, submodule, nil, depth+1)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, localEntries(nested)...)
+	}
+	return entries, nil
+}
+
+func gitSettingsOutput(ctx context.Context, dir string, globals []string, args ...string) ([]byte, error) {
+	command := exec.CommandContext(ctx, "git", append(slices.Clone(globals), args...)...)
+	command.Dir = dir
+	command.Env = append(Environ(), configEnvironment(baseOverrides())...)
+	return command.Output()
+}
+
+func gitlinkPaths(listing []byte) []string {
+	var paths []string
+	for _, record := range strings.Split(string(listing), "\x00") {
+		meta, path, found := strings.Cut(record, "\t")
+		if found && strings.HasPrefix(meta, gitlinkMode+" ") {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
+func hasGitFile(dir string) (bool, error) {
+	_, err := os.Stat(filepath.Join(dir, ".git"))
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
+}
+
+func localEntries(entries []entry) []entry {
+	var local []entry
+	for _, current := range entries {
+		if isLocal(current.scope) {
+			local = append(local, current)
+		}
+	}
+	return local
+}
+
+// SettingsError reports that the command settings of a repository could not be read.
+type SettingsError struct {
+	Err error
+}
+
+func (refusal SettingsError) Error() string {
+	return "cannot read the command settings of the repository: " + refusal.Err.Error()
+}
+
+func (refusal SettingsError) Unwrap() error { return refusal.Err }
+
+type setting struct {
+	key   string
+	value string
+}
+
+type entry struct {
+	scope string
+	key   string
+	value string
+}
+
+func parseEntries(listing []byte) []entry {
+	fields := strings.Split(string(listing), "\x00")
+	var entries []entry
+	for position := 0; position+1 < len(fields); position += 2 {
+		key, value, _ := strings.Cut(fields[position+1], "\n")
+		entries = append(entries, entry{scope: fields[position], key: key, value: value})
+	}
+	return entries
+}
+
+func neutralisedSettings(entries []entry) []setting {
+	var settings []setting
+	replaced := make(map[string]bool)
+	for _, current := range entries {
+		if !isLocal(current.scope) || isCanonicalLFS(current.key, current.value) {
+			continue
+		}
+		settings = neutralise(settings, entries, current, replaced)
+	}
+	return settings
+}
+
+func neutralise(settings []setting, entries []entry, current entry, replaced map[string]bool) []setting {
+	lower := strings.ToLower(current.key)
+	if value, ok := fixedValue(lower); ok {
+		return append(settings, setting{key: current.key, value: value})
+	}
+	if isSubmoduleUpdate(lower) {
+		return submoduleUpdateSettings(settings, entries, current, replaced)
+	}
+	if !endsWithCommandVariable(lastSegment(lower)) || replaced[current.key] {
+		return settings
+	}
+	return commandSettings(settings, entries, current.key, replaced)
+}
+
+func submoduleUpdateSettings(settings []setting, entries []entry, current entry, replaced map[string]bool) []setting {
+	if !strings.HasPrefix(current.value, "!") || replaced[current.key] {
+		return settings
+	}
+	replaced[current.key] = true
+	return append(settings, setting{key: current.key, value: submoduleUpdateValue(entries, current.key)})
+}
+
+func commandSettings(settings []setting, entries []entry, key string, replaced map[string]bool) []setting {
+	replaced[key] = true
+	return append(settings, replacementSettings(key, entries)...)
+}
+
+func isSubmoduleUpdate(lower string) bool {
+	return strings.HasPrefix(lower, "submodule.") && lastSegment(lower) == "update"
+}
+
+func submoduleUpdateValue(entries []entry, key string) string {
+	values := inheritedValues(entries, key)
+	if len(values) == 0 {
+		return "checkout"
+	}
+	return values[len(values)-1]
+}
+
+// UploadPackRefusalError refuses a command that would run the transport program named by Key.
+type UploadPackRefusalError struct {
+	Key string
+}
+
+func (refusal UploadPackRefusalError) Error() string {
+	return fmt.Sprintf("refused: the repository sets %s, which would run a program during transport", refusal.Key)
+}
+
+func refuseLocalTransportProgram(verb string, entries []entry) error {
+	if !mayLazyFetch(verb) {
+		return nil
+	}
+	for _, current := range entries {
+		if isLocal(current.scope) && isUnoverridableTransportProgram(verb, current.key) {
+			return UploadPackRefusalError{Key: current.key}
+		}
+	}
+	return nil
+}
+
+func isUnoverridableTransportProgram(verb, key string) bool {
+	switch lastSegment(strings.ToLower(key)) {
+	case uploadPackSegment, gitProxySegment:
+		return true
+	case receivePackSegment:
+		return verb == pushVerb
+	}
+	return false
+}
+
+// SubmoduleRefusalError refuses the submodule command, which would run the commands of each submodule.
+type SubmoduleRefusalError struct{}
+
+func (SubmoduleRefusalError) Error() string {
+	return "refused: the submodule command would run the commands of each submodule's configuration"
+}
+
+// RecursionRefusalError refuses a recursion option that would descend into submodules.
+type RecursionRefusalError struct {
+	Option string
+}
+
+func (refusal RecursionRefusalError) Error() string {
+	return fmt.Sprintf("refused: %s would descend into submodules and run their configured transport", refusal.Option)
+}
+
+func refuseSubmoduleTransport(verb string, options []string) error {
+	if verb == "submodule" {
+		return SubmoduleRefusalError{}
+	}
+	for _, option := range options {
+		if requestsRecursion(option) {
+			return RecursionRefusalError{Option: option}
+		}
+	}
+	return nil
+}
+
+func requestsRecursion(word string) bool {
+	if !strings.HasPrefix(word, "--") {
+		return false
+	}
+	name, value, hasValue := strings.Cut(word[len("--"):], "=")
+	return isRecurseSubmodulesOption(name) && (!hasValue || value != "no")
+}
+
+const recurseSubmodulesName = "recurse-submodules"
+
+const recursiveName = "recursive"
+
+const configOptionName = "config"
+
+const configVerb = "config"
+
+func isRecurseSubmodulesOption(name string) bool {
+	return name != "" && (isOptionNameOf(name, recurseSubmodulesName) || isOptionNameOf(name, recursiveName))
+}
+
+func isOptionNameOf(name, option string) bool {
+	return strings.HasPrefix(option, name) || strings.HasPrefix(name, option)
+}
+
+// ConfigRefusalError refuses a clone option that would set a key running a program or a hook of the new repository.
+type ConfigRefusalError struct {
+	Key string
+}
+
+func (refusal ConfigRefusalError) Error() string {
+	return fmt.Sprintf("refused: clone would set %s, which would run a program or a hook", refusal.Key)
+}
+
+// TransportConfigRefusalError refuses a command-line -c option that would set a key running a program during transport.
+type TransportConfigRefusalError struct {
+	Verb string
+	Key  string
+}
+
+func (refusal TransportConfigRefusalError) Error() string {
+	return fmt.Sprintf("refused: the %s command would set %s on its command line, which would run a program during transport", refusal.Verb, refusal.Key)
+}
+
+// ProgramOptionRefusalError refuses an option that would name a program or a template run by the command.
+type ProgramOptionRefusalError struct {
+	Option string
+}
+
+func (refusal ProgramOptionRefusalError) Error() string {
+	return fmt.Sprintf("refused: %s would run a program or a hook during the command", refusal.Option)
+}
+
+// OriginRefusalError refuses a clone origin that the clone command would read as an option.
+type OriginRefusalError struct {
+	Origin string
+}
+
+func (refusal OriginRefusalError) Error() string {
+	return fmt.Sprintf("refused: the clone origin %s starts with a dash and would be read as an option", refusal.Origin)
+}
+
+// UnknownGlobalOptionError refuses a git global option herrscher does not know, since git could read it as the command.
+type UnknownGlobalOptionError struct {
+	Option string
+}
+
+func (refusal UnknownGlobalOptionError) Error() string {
+	return fmt.Sprintf("refused: the git option %s is not one herrscher knows, so it could hide the command it runs", refusal.Option)
+}
+
+// RefuseCloneOrigin refuses an origin that would be read as an option of the clone command.
+func RefuseCloneOrigin(origin string) error {
+	if strings.HasPrefix(origin, "-") {
+		return OriginRefusalError{Origin: origin}
+	}
+	return nil
+}
+
+func refuseTransportConfig(verb string, args []string) error {
+	for position := 0; position < len(args); position++ {
+		pair, skip, isConfig := configPair(args, position)
+		if !isConfig {
+			continue
+		}
+		position += skip
+		if key, _, _ := strings.Cut(pair, "="); steersVerb(verb, key) {
+			return configRefusal(verb, key)
+		}
+	}
+	return nil
+}
+
+func configRefusal(verb, key string) error {
+	if verb == cloneVerb {
+		return ConfigRefusalError{Key: key}
+	}
+	return TransportConfigRefusalError{Verb: verb, Key: key}
+}
+
+func steersVerb(verb, key string) bool {
+	if verb == cloneVerb {
+		return steersTransport(key)
+	}
+	return steersTransport(key) || isUnoverridableTransportProgram(verb, key)
+}
+
+func refuseProgramOptions(verb string, options []string) error {
+	names := programOptionNames(verb)
+	for _, option := range options {
+		if name, isLong := longOptionName(option); isLong {
+			if slices.ContainsFunc(names, func(program string) bool { return isOptionNameOf(name, program) }) {
+				return ProgramOptionRefusalError{Option: "--" + name}
+			}
+			continue
+		}
+		if verb == cloneVerb && isShortUploadPack(option) {
+			return ProgramOptionRefusalError{Option: "-u"}
+		}
+	}
+	return nil
+}
+
+const uploadPackOption = "upload-pack"
+
+const receivePackOption = "receive-pack"
+
+const templateOption = "template"
+
+const execOption = "exec"
+
+func programOptionNames(verb string) []string {
+	switch verb {
+	case cloneVerb:
+		return []string{templateOption, uploadPackOption}
+	case pushVerb:
+		return []string{uploadPackOption, receivePackOption, execOption}
+	case fetchVerb, pullVerb, lsRemoteVerb:
+		return []string{uploadPackOption, receivePackOption}
+	}
+	return nil
+}
+
+func longOptionName(option string) (string, bool) {
+	rest, isLong := strings.CutPrefix(option, "--")
+	if !isLong {
+		return "", false
+	}
+	name, _, _ := strings.Cut(rest, "=")
+	return name, name != ""
+}
+
+func isShortUploadPack(option string) bool {
+	if !strings.HasPrefix(option, "-") || strings.HasPrefix(option, "--") {
+		return false
+	}
+	for _, letter := range option[1:] {
+		switch letter {
+		case 'u':
+			return true
+		case 'b', 'c', 'j', 'o':
+			return false
+		}
+	}
+	return false
+}
+
+func configPair(args []string, position int) (string, int, bool) {
+	arg := args[position]
+	switch {
+	case arg == "-c":
+		return valueAfter(args, position), 1, true
+	case strings.HasPrefix(arg, "--"):
+		name, value, hasValue := strings.Cut(arg[len("--"):], "=")
+		if !isOptionNameOf(name, configOptionName) || name == "" {
+			return "", 0, false
+		}
+		if hasValue {
+			return value, 0, true
+		}
+		return valueAfter(args, position), 1, true
+	case strings.HasPrefix(arg, "-") && strings.ContainsRune(arg, 'c'):
+		rest := strings.TrimPrefix(arg[strings.IndexByte(arg, 'c')+1:], "=")
+		if rest == "" {
+			return valueAfter(args, position), 1, true
+		}
+		return rest, 0, true
+	}
+	return "", 0, false
+}
+
+func valueAfter(args []string, position int) string {
+	if position+1 < len(args) {
+		return args[position+1]
+	}
+	return ""
+}
+
+func steersTransport(key string) bool {
+	lower := strings.ToLower(key)
+	last := lastSegment(lower)
+	switch {
+	case endsWithCommandVariable(last):
+		return true
+	case strings.EqualFold(key, hooksKey), strings.EqualFold(key, templateDirKey), strings.HasPrefix(lower, "protocol."), strings.HasPrefix(lower, "include"):
+		return true
+	}
+	return false
+}
+
+func noSubmoduleRecursion() []setting {
+	return []setting{
+		{key: "submodule.recurse", value: disabledValue},
+		{key: "fetch.recurseSubmodules", value: disabledValue},
+		{key: "push.recurseSubmodules", value: disabledValue},
+	}
+}
+
+func isLocal(scope string) bool {
+	return scope == "local" || scope == "worktree"
+}
+
+func inheritedValues(entries []entry, key string) []string {
+	var values []string
+	for _, current := range entries {
+		if !isLocal(current.scope) && strings.EqualFold(current.key, key) {
+			values = append(values, current.value)
+		}
+	}
+	return values
+}
+
+func replacementValues(key string, inherited []string) []string {
+	if len(inherited) > 0 {
+		return inherited
+	}
+	if value := defaultValue(key); value != "" {
+		return []string{value}
+	}
+	return nil
+}
+
+func defaultValue(key string) string {
+	lower := strings.ToLower(key)
+	switch {
+	case lower == "core.sshcommand":
+		return sshDefault()
+	case lastSegment(lower) == uploadPackSegment:
+		return "git-upload-pack"
+	case lastSegment(lower) == receivePackSegment:
+		return "git-receive-pack"
+	case strings.EqualFold(key, hooksKey):
+		return os.DevNull
+	}
+	return ""
+}
+
+func sshDefault() string {
+	if _, ok := os.LookupEnv("GIT_SSH_COMMAND"); ok {
+		return "ssh"
+	}
+	if program, ok := os.LookupEnv("GIT_SSH"); ok {
+		return shellQuote(program)
+	}
+	return "ssh"
+}
+
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+}
+
+func fixedValue(lower string) (string, bool) {
+	last := lastSegment(lower)
+	switch {
+	case strings.HasPrefix(lower, "pager."):
+		return disabledValue, true
+	case lower == "log.showsignature", last == "required" && strings.HasPrefix(lower, "filter."), last == "fsmonitor":
+		return disabledValue, true
+	case last == "textconv":
+		return "cat", true
+	}
+	return "", false
+}
+
+func lastSegment(lower string) string {
+	return lower[strings.LastIndex(lower, ".")+1:]
+}
+
+func endsWithCommandVariable(last string) bool {
+	return slices.ContainsFunc(commandVariables(), func(variable string) bool {
+		return strings.HasSuffix(last, variable)
+	})
+}
+
+func isCanonicalLFS(key, value string) bool {
+	switch key {
+	case "filter.lfs.clean":
+		return value == "git-lfs clean -- %f"
+	case "filter.lfs.smudge":
+		return value == "git-lfs smudge -- %f"
+	case "filter.lfs.process":
+		return value == "git-lfs filter-process"
+	case "filter.lfs.required":
+		return value == "true"
+	}
+	return false
+}
+
+func isDiffVerb(verb string) bool {
+	switch verb {
+	case "diff", "show", "log":
+		return true
+	}
+	return false
+}
+
+func verbAt(args []string) (int, error) {
+	for position := 0; position < len(args); position++ {
+		arg := args[position]
+		switch {
+		case takesValue(arg):
+			position++
+		case isValuelessGlobal(arg):
+		case strings.HasPrefix(arg, "-"):
+			return position, UnknownGlobalOptionError{Option: arg}
+		default:
+			return position, nil
+		}
+	}
+	return len(args), nil
+}
+
+func takesValue(arg string) bool {
+	switch arg {
+	case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source", "--shallow-file":
+		return true
+	}
+	return isSeparatedLongConfig(arg)
+}
+
+func isValuelessGlobal(arg string) bool {
+	switch arg {
+	case "-p", "-P", "--paginate", "--no-pager", "--bare", "--no-replace-objects", "--literal-pathspecs",
+		"--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-lazy-fetch",
+		"--no-advice", "--version", "-v", "--help", "-h", "--exec-path", "--html-path", "--man-path", "--info-path":
+		return true
+	}
+	return isAttachedGlobal(arg)
+}
+
+func isAttachedGlobal(arg string) bool {
+	name, value, hasValue := strings.Cut(arg, "=")
+	name, isLong := strings.CutPrefix(name, "--")
+	return hasValue && isLong && isAttachableGlobal(name, value)
+}
+
+func isAttachableGlobal(name, value string) bool {
+	switch name {
+	case "git-dir", "work-tree", "namespace", "config-env", "attr-source", "shallow-file", "exec-path", "html-path", "man-path", "info-path", "list-cmds", configOptionName:
+		return value != ""
+	}
+	return false
+}
+
+func isSeparatedLongConfig(arg string) bool {
+	name, isLong := strings.CutPrefix(arg, "--")
+	return isLong && name != "" && !strings.Contains(name, "=") && strings.HasPrefix(configOptionName, name)
+}
+
+func steersGit(entry string) bool {
+	name, _, _ := strings.Cut(entry, "=")
+	name = strings.ToUpper(name)
+	if strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_") {
+		return true
+	}
+	switch name {
+	case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+		"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
+		"GIT_REPLACE_REF_BASE", "GIT_ATTR_SOURCE", "GIT_PREFIX", "GIT_EXEC_PATH",
+		"GIT_QUARANTINE_PATH", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+		"GIT_LITERAL_PATHSPECS":
+		return true
+	}
+	return false
+}

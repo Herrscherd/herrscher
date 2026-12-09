@@ -17,8 +17,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -35,7 +35,7 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
-	forge        *forgecreds.Credentials
+	forges       *connectorHost
 	lang         i18n.Language
 	language     languageSource
 	st           *state.State
@@ -50,6 +50,7 @@ type hub struct {
 	now          func() time.Time
 	warnings     io.Writer
 	messages     *hostMessages
+	log          *slog.Logger
 	cliMessages  *clitext.Messages
 	sink         *warningSink
 	hosts        manager.Hosts
@@ -81,6 +82,7 @@ type hub struct {
 	deferred         []warningAwait
 
 	teardownGrace    time.Duration
+	warnBudget       time.Duration
 	hubOverrunWarned atomic.Bool
 	listen           func(ctx context.Context, path string) (net.Listener, error)
 	startBridge      func(sess state.Session, grace time.Duration) error
@@ -108,6 +110,10 @@ type forgetter interface{ forget(string) }
 
 type hubOption func(*hub)
 
+func withWarnBudget(budget time.Duration) hubOption {
+	return func(h *hub) { h.warnBudget = budget }
+}
+
 func withWarnings(w io.Writer) hubOption {
 	return func(h *hub) { h.warnings = w }
 }
@@ -116,8 +122,8 @@ func withLifetime(ctx context.Context) hubOption {
 	return func(h *hub) { h.stopped = ctx.Done() }
 }
 
-func withForge(credentials *forgecreds.Credentials) hubOption {
-	return func(h *hub) { h.forge = credentials }
+func withForges(forges *connectorHost) hubOption {
+	return func(h *hub) { h.forges = forges }
 }
 
 func withTranscripts(folds *transcripts.Cache) hubOption {
@@ -133,13 +139,13 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+	created := &hub{folds: transcripts.NewCache(st.Log()), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
 		opt(created)
 	}
-	created.sink = newWarningSink(created.messages, created.warnings, created.lostWarningLine, slog.Default(), withStillRunningLine(created.writeStillRunningLine))
+	created.sink = newWarningSink(created.messages, created.warnings, created.lostWarningLine, slog.Default(), withWriteBudget(created.warnBudget), withStillRunningLine(created.writeStillRunningLine))
 	created.warnings = created.sink
 	if sup != nil {
 		sup.SetFailureSink(created.reportSessionFailure)
@@ -174,21 +180,20 @@ func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, c
 	if stage == supervisor.StageWorkdir {
 		h.holdWorkdirGone(sess.Name)
 	}
-	lang := sessionLanguage(sess, h.textLanguage()())
-	text := localizeHostError(h.messages, h.cliMessages, lang, wrapHost(h.messages, cause, sessionFailureKey(stage), map[string]any{nameParam: sess.Name, detailParam: cause.Error()})).Error()
-	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Text: text})
+	notice := contracts.Notice{Code: sessionFailureCode(stage), Args: []contracts.Arg{contracts.Text(nameParam, sess.Name), contracts.Text(detailParam, cause.Error())}}
+	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
-func sessionFailureKey(stage supervisor.Stage) string {
+func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 	switch stage {
-	case supervisor.StageLaunch:
-		return "session.launch_failed"
 	case supervisor.StagePrepare:
-		return "session.prepare_failed"
+		return contracts.CodeSessionPrepareFailed
 	case supervisor.StageWorkdir:
-		return "session.workdir_gone"
+		return contracts.CodeSessionWorkdirGone
+	case supervisor.StageLaunch:
+		return contracts.CodeSessionLaunchFailed
 	}
-	return "session.launch_failed"
+	return contracts.CodeSessionLaunchFailed
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
@@ -204,17 +209,45 @@ func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, er
 }
 
 func (h *hub) announceSelfRun(admitted admission, runErr error) {
-	key := "selftools.ran_" + admitted.how
-	detail := ""
-	if runErr != nil {
-		key, detail = "selftools.failed_"+admitted.how, runErr.Error()
-		if restartsTheDaemon(admitted.verb) && h.st != nil {
-			if err := h.st.ForgetRestartResume(admitted.session); err != nil {
-				slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.session, "err", err)
-			}
+	subject := clippedSubject(admitted.subject)
+	if runErr == nil {
+		h.announce(admitted.session, selfRanNotice(admitted.how, subject))
+		return
+	}
+	if restartsTheDaemon(admitted.verb) && h.st != nil {
+		if err := h.st.ForgetRestartResume(admitted.session); err != nil {
+			slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.session, "err", err)
 		}
 	}
-	h.announceSelfCall(admitted.session, key, clippedSubject(admitted.subject), detail)
+	h.announce(admitted.session, selfFailedNotice(admitted.how, subject, runErr.Error()))
+}
+
+func selfRanNotice(how, subject string) contracts.Notice {
+	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject)}}
+}
+
+func selfFailedNotice(how, subject, detail string) contracts.Notice {
+	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject), contracts.Text(detailParam, detail)}}
+}
+
+func selfRanCode(how string) contracts.Code {
+	switch how {
+	case admittedAsked:
+		return contracts.CodeSelfToolsRanAsked
+	case admittedSteward:
+		return contracts.CodeSelfToolsRanSteward
+	}
+	return contracts.CodeSelfToolsRanDirect
+}
+
+func selfFailedCode(how string) contracts.Code {
+	switch how {
+	case admittedAsked:
+		return contracts.CodeSelfToolsFailedAsked
+	case admittedSteward:
+		return contracts.CodeSelfToolsFailedSteward
+	}
+	return contracts.CodeSelfToolsFailedDirect
 }
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
@@ -517,12 +550,36 @@ func (h *hub) Pick(name, value string) bool {
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 	out := workspaceRepos(h.st.WorkspaceRoot())
-	repos, err := newForgeClient(h.forge).List(ctx)
+	connections, err := h.forges.forgeConnections(ctx)
 	if err != nil {
 		slog.Warn("repos unavailable", "err", err)
 		return out, nil
 	}
-	return append(out, remoteRepos(repos)...), nil
+	for _, connection := range connections {
+		repos, err := forge.New(connection.Credentials).List(ctx)
+		if err != nil {
+			slog.Warn("repos unavailable", "err", err)
+			continue
+		}
+		out = append(out, remoteRepos(coveredRepos(connection.Folders, repos))...)
+	}
+	return out, nil
+}
+
+func coveredRepos(folders []string, repos []forge.Repo) []forge.Repo {
+	covered := make(map[string]bool, len(folders))
+	for _, folder := range folders {
+		if canonical, err := connectors.CanonicalRepository(folder); err == nil {
+			covered[canonical] = true
+		}
+	}
+	var out []forge.Repo
+	for _, repo := range repos {
+		if canonical, err := connectors.CanonicalRepository(repo.FullName); err == nil && covered[canonical] {
+			out = append(out, repo)
+		}
+	}
+	return out
 }
 
 func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
@@ -535,13 +592,6 @@ func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
 		out = append(out, contracts.RepoRef{Name: spec, Description: repo.Desc})
 	}
 	return out
-}
-
-func newForgeClient(credentials *forgecreds.Credentials) *forge.Client {
-	if credentials == nil {
-		return forge.New(nil)
-	}
-	return forge.New(credentials)
 }
 
 func workspaceRepos(workspace string) []contracts.RepoRef {

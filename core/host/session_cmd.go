@@ -37,11 +37,11 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer) error {
+func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) error {
 	seen := newSeenTable(time.Now())
 	return addVerbs(
 		reg,
-		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings)),
+		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendVerb(sessions),
 		sessionPickVerb(cliMessages, lang, approvals, sessions),
 		sessionInfoVerb(store, partDir, sessions, models, folds),
@@ -74,8 +74,8 @@ func addCheckpointCommands(reg *cli.Registry, cliMessages *clitext.Messages, lan
 	return addVerbs(reg, addCheckpointVerbs(cliMessages, lang, store, sessions)...)
 }
 
-func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer) usageLedger {
-	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings}
+func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {
+	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
 func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) contracts.Cmd {
@@ -124,6 +124,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "send").
 		Help(clitext.CmdHelpSessionSend).
+		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionSendName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).

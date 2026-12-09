@@ -25,7 +25,7 @@ func (f keyedFailureError) MessageParams() map[string]any { return f.params }
 
 func failureVerbs(t *testing.T) *connectorVerbs {
 	t.Helper()
-	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "drive").Connector())
+	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
 }
 
 func TestAKeyedFailureReadsAsItsCatalogTextAndKeepsItsCause(t *testing.T) {

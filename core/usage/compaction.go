@@ -6,8 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const jevStage = "jev"
-
 // Compaction is what one stage of a compaction did, as the host records it once the
 // stack has run, failures included. The stages of one run share its Passage, and a
 // failed stage carries the note of its error.
@@ -29,6 +27,8 @@ type Compaction struct {
 }
 
 // StageUsage is what the compactions of one stage did over a period, summed over its runs.
+// Sessions counts the sessions where the stage was attempted, and Behind those where the
+// backend stage ran after it in the same passage, a backend skipped leaving no mark.
 type StageUsage struct {
 	Stage         string                           `json:"stage"`
 	Runs          int                              `json:"runs"`
@@ -45,6 +45,8 @@ type StageUsage struct {
 	Duration      time.Duration                    `json:"duration"`
 	Saved         float64                          `json:"saved,omitempty"`
 	UnpricedRuns  int                              `json:"unpricedRuns,omitempty"`
+	Sessions      int                              `json:"sessions,omitempty"`
+	Behind        int                              `json:"behind,omitempty"`
 }
 
 // CharsRemoved is the share of the characters the stage found that it removed, in percent.
@@ -63,26 +65,10 @@ func (s StageUsage) AverageDuration() time.Duration {
 	return s.Duration / time.Duration(s.Runs)
 }
 
-// JevUsage is how the Jev stage fared over a period. Runs counts the attempts of the
-// stage, the outcomes done, short and failed, and Succeeded those that ended done or
-// short. Sessions counts the sessions with an attempt, and Behind those where the backend
-// stage ran after such an attempt in the same passage, a backend skipped leaving no mark.
-type JevUsage struct {
-	Runs      int `json:"runs"`
-	Succeeded int `json:"succeeded"`
-	Sessions  int `json:"sessions"`
-	Behind    int `json:"behind"`
-}
-
-// SucceededShare is the part of the Jev runs that ended done or short, in percent.
-func (j JevUsage) SucceededShare() float64 {
-	return share(j.Succeeded, j.Runs)
-}
-
-// BehindShare is the part of the sessions with a Jev run where the backend stage had to
+// BehindShare is the part of the sessions where the stage ran and the backend stage had to
 // run after it, in percent.
-func (j JevUsage) BehindShare() float64 {
-	return share(j.Behind, j.Sessions)
+func (s StageUsage) BehindShare() float64 {
+	return share(s.Behind, s.Sessions)
 }
 
 func share(part, whole int) float64 {
@@ -147,25 +133,38 @@ func latestRuns(records []Record, keep func(contracts.CompactOutcome) bool) map[
 }
 
 func stageUsages(records []Record, since time.Time, key AccountKey) []StageUsage {
+	kept := keptCompactions(records, since, key)
 	var order []string
 	stages := make(map[string]StageUsage)
-	for index := range records {
-		entry := records[index].Compaction
-		if entry == nil || records[index].Time.Before(since) || !key.Matches(records[index].Vendor, records[index].Account) {
-			continue
-		}
+	for _, record := range kept {
+		entry := record.Compaction
 		stage, ok := stages[entry.Stage]
 		if !ok {
 			stage = StageUsage{Stage: entry.Stage, Outcomes: make(map[contracts.CompactOutcome]int)}
 			order = append(order, entry.Stage)
 		}
-		stages[entry.Stage] = stage.add(&records[index])
+		stages[entry.Stage] = stage.add(record)
 	}
+	behind := behindTallies(kept)
 	out := make([]StageUsage, 0, len(order))
 	for _, name := range order {
-		out = append(out, stages[name])
+		stage := stages[name]
+		stage.Sessions = len(behind[name].sessions)
+		stage.Behind = len(behind[name].behind)
+		out = append(out, stage)
 	}
 	return out
+}
+
+func keptCompactions(records []Record, since time.Time, key AccountKey) []*Record {
+	kept := make([]*Record, 0, len(records))
+	for index := range records {
+		record := &records[index]
+		if record.Compaction != nil && !record.Time.Before(since) && key.Matches(record.Vendor, record.Account) {
+			kept = append(kept, record)
+		}
+	}
+	return kept
 }
 
 func (s StageUsage) add(record *Record) StageUsage {
@@ -194,59 +193,43 @@ type passage struct {
 	id      string
 }
 
-type jevTally struct {
-	jev      JevUsage
+type behindTally struct {
 	sessions map[string]bool
 	behind   map[string]bool
-	ran      map[passage]bool
 }
 
-func jevUsages(records []Record, since time.Time, key AccountKey) JevUsage {
-	kept := make([]*Record, 0, len(records))
-	for index := range records {
-		record := &records[index]
-		if record.Compaction != nil && !record.Time.Before(since) && key.Matches(record.Vendor, record.Account) {
-			kept = append(kept, record)
-		}
-	}
-	tally := jevTally{sessions: make(map[string]bool), behind: make(map[string]bool), ran: make(map[passage]bool)}
+func behindTallies(kept []*Record) map[string]behindTally {
+	backendRan := backendPassages(kept)
+	tallies := make(map[string]behindTally)
 	for _, record := range kept {
-		if record.Compaction.Stage == jevStage {
-			tally.addJevRun(record)
+		entry := record.Compaction
+		if entry.Stage == contracts.CompactStageBackend || !attempted(entry.Outcome) {
+			continue
+		}
+		tally, ok := tallies[entry.Stage]
+		if !ok {
+			tally = behindTally{sessions: make(map[string]bool), behind: make(map[string]bool)}
+			tallies[entry.Stage] = tally
+		}
+		tally.sessions[record.Session] = true
+		if where := passageOf(record); where.id != "" && backendRan[where] {
+			tally.behind[record.Session] = true
 		}
 	}
+	return tallies
+}
+
+func backendPassages(kept []*Record) map[passage]bool {
+	ran := make(map[passage]bool)
 	for _, record := range kept {
-		if record.Compaction.Stage == contracts.CompactStageBackend {
-			tally.addBackend(record)
+		entry := record.Compaction
+		if entry.Stage == contracts.CompactStageBackend && entry.Outcome != contracts.CompactSkipped && entry.Passage != "" {
+			ran[passageOf(record)] = true
 		}
 	}
-	jev := tally.jev
-	jev.Sessions = len(tally.sessions)
-	jev.Behind = len(tally.behind)
-	return jev
+	return ran
 }
 
-func (t *jevTally) addJevRun(record *Record) {
-	outcome := record.Compaction.Outcome
-	if !attempted(outcome) {
-		return
-	}
-	t.jev.Runs++
-	if succeeded(outcome) {
-		t.jev.Succeeded++
-	}
-	t.sessions[record.Session] = true
-	if id := record.Compaction.Passage; id != "" {
-		t.ran[passage{session: record.Session, id: id}] = true
-	}
-}
-
-func (t *jevTally) addBackend(record *Record) {
-	if record.Compaction.Outcome == contracts.CompactSkipped {
-		return
-	}
-	where := passage{session: record.Session, id: record.Compaction.Passage}
-	if where.id != "" && t.ran[where] {
-		t.behind[record.Session] = true
-	}
+func passageOf(record *Record) passage {
+	return passage{session: record.Session, id: record.Compaction.Passage}
 }

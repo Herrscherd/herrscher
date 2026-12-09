@@ -88,6 +88,14 @@ role, as the connector effect `admin` says. A declared level always matches the
 effect of its connector operation, and a test in the root package fails when they
 differ.
 
+The host declares its own verbs the same way: `session create` reaches its session
+at the `write` level, and `session send`, `session pr reply` and `session issue
+comment` reach theirs at the `send` level. The level a role reaches is fixed in
+the table of `core/internal/authz`: a role that does not reach the declared level
+is refused, with the level and the role it holds named. That table only refuses.
+It never grants a verb that the role lists refuse, a declared resource never
+opens another resource, and a role missing from it is refused.
+
 A verb outside this table is undeclared. An undeclared verb of a gateway runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb
@@ -102,6 +110,9 @@ read runs for a member under a read grant and is refused under none:
 A grant is set per instance, never per folder: every folder of an instance gets
 the same level for an agent, so a folder that needs another level is another
 instance. The drive tests in `drive_access_test.go` use one instance per grant.
+
+A read-only device (a `viewer`) that holds no grant on an instance gets no read
+from it: the read is refused, as a member under no grant is refused.
 
 For a verb of a connector, `connectors.Service.Admit` checks the level the verb
 declares against the grant the agent holds on the instance: a read needs a read
@@ -165,6 +176,18 @@ and therefore needs the write level on that folder.
    of `connectors.AccessRead`: the rename runs and the file is gone from its old
    name.
 
+## Registration order
+
+The host builds its command registry once, at startup, in a fixed order:
+
+1. The host verbs, all of them, so a plugin can never displace one.
+2. The plugin memory verbs, in the order the plugins registered them.
+3. The contributed commands, in gateway order: the order in which the gateway plugins are declared, as `GatewayHub.Kinds()` lists them. It never depends on which gateway came up first or on a `Retry`. A contributed command's path starts with its gateway's kind, so two different gateways never overlap. Two gateway plugins declaring the same kind are not both used: the first declared owns the kind, and the later one is refused at startup with a notice, before anything is built. If the first cannot come up, the kind stays down; the later declaration is not tried in its place.
+
+The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. The overlap rule applies on every channel and in every family.
+
+A plugin command whose first word is a core command family is set aside with a notice that names the family. The memory channel is the one exception, and it is closed: it admits only verbs whose first word is `memory` or `skill`, the two open families. A memory verb outside them, whether its first word is a gateway kind, a host family or any other word, is set aside with a notice that names the verb and says the channel admits only those two families. A memory verb inside them may add to the family, with the access level it declares (an admin verb stays admin), but never overlaps a command the host registers there. Two memory verbs that overlap are resolved by declaration order: the first declared keeps its path, and the later one is set aside with an overlap notice, in either mount order. Contributed commands get no open family, so they cannot reach `memory` or `skill`. Since the memory channel admits nothing outside those two families, a gateway command and a memory verb can never share a path, whichever is declared first. A refused verb reserves nothing: a memory verb set aside leaves its first word free, so a connector of that family still loads. The connector families are registered before the contributed commands, so a gateway command whose first word is a connector family is set aside with a notice that names the connector family, once per kind however many of its commands are declared, and the connector stays hosted. A connector refused at startup is named in a notice. For the causes the host names (an invalid name, a reserved family, a family already taken, a catalogue or directory that would take a host file, a missing resource), the notice gives the cause in the language of the host. Any other fault of the declaration, such as a missing function, a function declared twice, an occupation window whose from or to is not a value the operation declares, or a reserved verb or setting, makes the notice say the connector was refused at startup and point to the log, which holds the cause.
+
 ## Connectors
 
 A connector plugin brings an external capability an agent reads from or acts
@@ -190,13 +213,34 @@ catalogue, its secrets, its journal and its ledger: a connector is compiled
 into herrscher and runs with your rights, so it is trusted by construction,
 like every plugin, and nothing but its own code keeps it to its own files.
 
+A forge plugin, such as the GitHub one, may declare a connector family as well as its
+forge port: `Plugin.Connector` is set beside `Plugin.Forge`, whatever its category.
+`contracts.Default.Connectors()` lists every plugin that declares one, so the host
+finds the family of a forge the same way it finds any other connector. The family
+name is the forge kind, `github` for GitHub, and its connections are the
+instances that name the repositories a session may reach through that forge.
+`herrscher connect github` creates the connection `github` (see
+[GitHub connection](github.md)). A forge port receives its credentials for one
+call, from the connection that covers the repository of that call: no plugin
+keeps a token between calls, and no environment variable or CLI login supplies
+one.
+
+The kind that signs in interactively declares where its forge host comes from.
+`HostSetting` names the setting that holds the host of an instance, `DefaultHost`
+is the host an instance reaches when it sets none, and `Pages` holds the install
+and revoke web pages that `herrscher connect` shows as given. `ForgeHostOf`
+resolves the host: the host setting when it is set and not blank, else
+`DefaultHost`, and a kind with neither is refused with `ErrInvalidForgeHost`. A
+default host needs a host setting, and `Pages` is allowed only on an interactive
+kind, with https URLs that name a host.
+
 A connector is refused at startup, logged and left out, while the daemon
 starts without it, when its declaration fails its check (an operation named
 like a verb herrscher gives every family, such as `list` or `grant`, or a
 setting keyed like a flag of `add`, such as `kind` or `folders`, included),
 when its family is a verb of herrscher or of an earlier connector, or when
 its catalogue would take the name of a file herrscher keeps in that
-directory, as the families `secret` and `operator-post` would.
+directory, as the families `secret` and `operator-post` would. For the causes the host names, the notice gives the cause in the host's language and does not repeat the English error text; for any other fault of the declaration, it names the connector and points to the log.
 
 Writing one takes a declaration and one function per operation:
 

@@ -54,7 +54,7 @@ var (
 // accepts: each passes its declaration check, and its family is a connector
 // word, none of the families in reserved, and none of an earlier connector. A
 // refused connector is logged and left out.
-func Connectors(statePath string, reserved []string) []*contracts.Connector {
+func Connectors(statePath string, reserved []string, refused func(family string, err error)) []*contracts.Connector {
 	plugins := contracts.Default.Connectors()
 	declared := make([]*contracts.Connector, 0, len(plugins))
 	for index := range plugins {
@@ -62,10 +62,10 @@ func Connectors(statePath string, reserved []string) []*contracts.Connector {
 			declared = append(declared, plugins[index].Connector)
 		}
 	}
-	return acceptedConnectors(declared, statePath, reserved)
+	return acceptedConnectors(declared, statePath, reserved, refused)
 }
 
-func acceptedConnectors(declared []*contracts.Connector, statePath string, reserved []string) []*contracts.Connector {
+func acceptedConnectors(declared []*contracts.Connector, statePath string, reserved []string, refused func(family string, err error)) []*contracts.Connector {
 	neighbours := stateNeighbours(statePath)
 	accepted := make([]*contracts.Connector, 0, len(declared))
 	families := make([]string, 0, len(declared))
@@ -82,6 +82,7 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 		}
 		if err != nil {
 			slog.Warn("a connector plugin was refused", "family", connector.Family(), "err", err)
+			refused(connector.Family(), err)
 			continue
 		}
 		accepted = append(accepted, connector)
@@ -133,6 +134,7 @@ type connectorVerbs struct {
 	pending   *proposalLedger
 	decisions *sync.Mutex
 	claimed   map[string]struct{}
+	retained  retainedWithdrawals
 }
 
 func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
@@ -145,6 +147,11 @@ func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang 
 }
 
 func (v *connectorVerbs) connector() *contracts.Connector { return v.service.Connector() }
+
+func (v *connectorVerbs) bindPeers(families []*contracts.Connector) {
+	v.service = v.service.WithPeerFamilies(families)
+	v.remover = v.service
+}
 
 func (v *connectorVerbs) commands() []contracts.Cmd {
 	family := v.family
@@ -197,6 +204,8 @@ func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contract
 	if spec.Effect == contracts.EffectRead {
 		builder = builder.Reads()
 	}
+	access := spec.Access()
+	builder = builder.Access(access.Resource, access.Level)
 	return builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.runOperation(ctx, spec, input)
 	})
@@ -360,6 +369,9 @@ func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
 }
 
 func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {
+	if isOperatorPrincipal(store, principal) {
+		return connectors.Operator()
+	}
 	if principal.Session == "" {
 		return connectors.Caller{}
 	}
@@ -375,6 +387,15 @@ func connectorCallerOf(store *state.State, principal authz.Principal) connectors
 		}
 	}
 	return caller
+}
+
+func isOperatorPrincipal(store *state.State, principal authz.Principal) bool {
+	var names map[string]string
+	if store != nil {
+		names = store.RoleNames()
+	}
+	role := authz.RoleOf(principal, names)
+	return principal.Session == "" && (role == authz.RoleOwner || role == authz.RoleOperator)
 }
 
 func (v *connectorVerbs) localCaller(ctx context.Context) (connectors.Caller, error) {
@@ -454,7 +475,7 @@ func (v *connectorVerbs) tellReconnect(ctx context.Context, session, instance st
 	if found, err := v.service.Catalog().Find(instance); err == nil {
 		kind = found.Kind
 	}
-	v.notices.tellOperator(context.WithoutCancel(ctx), session, noticeConnectorReconnect, map[string]any{noticeParamFamily: v.family, noticeParamInstance: instance, noticeParamKind: kind})
+	v.notices.tellOperator(context.WithoutCancel(ctx), session, contracts.Notice{Code: contracts.CodeConnectorReconnect, Args: []contracts.Arg{contracts.Text(noticeParamFamily, v.family), contracts.Text(noticeParamInstance, instance), contracts.Text(noticeParamKind, kind)}})
 }
 
 func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) string {
@@ -680,6 +701,9 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 			return contracts.Result{}, localizedHostError{text: text, cause: err}
 		}
 		return contracts.Result{}, err
+	}
+	for _, key := range v.retained.dropInstance(ctx, instance) {
+		v.warnStuck(v.notices, sessionNames(v.store), key)
 	}
 	var key clitext.Key = clitext.HostConnectorRemoved
 	if outcome == connectors.RevocationNotConfirmed {

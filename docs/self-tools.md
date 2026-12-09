@@ -107,7 +107,7 @@ The daemon decides each call under the role of the session, as it decides the
 
 - A session never writes a secret. A variable counts as one unless it is shown
   in clear by `env get`: a name under `HERRSCHER_`, `MEMORY_`, `AGENT_`,
-  `JEV_`, `OBSIDIAN_` or `OTEL_`, or ending in `_MODEL`, `_STREAM`,
+  `OTEL_`, or a prefix a plugin declares, or ending in `_MODEL`, `_STREAM`,
   `_DIR`, `_KIND`, `_EFFORT`, `_VERBOSITY`, `_CONTEXT_MESSAGES`, `_TIDY_PINGS`
   or `_MESSAGE_DELETES`, and holding none of `TOKEN`, `KEY`, `SECRET`,
   `PASSWORD`, `PASSWD`, `PASS`, `PAT`, `CREDENTIAL`, `AUTH`, `HEADERS`, `DSN`

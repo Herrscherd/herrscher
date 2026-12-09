@@ -328,7 +328,7 @@ func TestAttachedPumpShowsTheProtocolRefusalAndStops(t *testing.T) {
 	close(stream)
 	daemon.pump(stream)
 	got := <-events
-	if got.Event.T != eventwire.EventNotice || got.Event.Text != "events socket refused" {
+	if got.Event.T != eventwire.EventNotice || got.Event.Notice == nil || got.Event.Notice.Code != contracts.CodeUnexpected {
 		t.Fatalf("refusal shown as %+v", got.Event)
 	}
 	if _, more := <-events; more {

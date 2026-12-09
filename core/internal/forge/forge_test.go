@@ -187,7 +187,6 @@ func TestCollectPagesStopsWithTheSentinelAtTheBound(t *testing.T) {
 }
 
 func TestGitEnvironmentCarriesTheTokenOnlyInConfigValues(t *testing.T) {
-	t.Setenv(configCount, "")
 	env, err := GitEnvironment(context.Background(), fakeCreds{secret: testToken}, mustHost(t))
 	if err != nil {
 		t.Fatal(err)
@@ -582,8 +581,8 @@ func TestCloneExistingTargetIsReturnedWithoutReadingTheCredential(t *testing.T) 
 	}
 }
 
-func TestCloneKeepsTheUsersGitConfigEntries(t *testing.T) {
-	t.Setenv(configCount, "2")
+func TestCloneIgnoresAnInheritedConfigCountAndCarriesTheToken(t *testing.T) {
+	t.Setenv("GIT_CONFIG_COUNT", "9223372036854775807")
 	runner := &fakeRunner{}
 	client := newClient(fakeCreds{secret: testToken}, nil, runner)
 
@@ -592,76 +591,13 @@ func TestCloneKeepsTheUsersGitConfigEntries(t *testing.T) {
 	}
 	env := runner.calls[0].env
 	for _, want := range []string{
-		"GIT_CONFIG_COUNT=3",
-		"GIT_CONFIG_KEY_2=http.https://github.com/.extraheader",
-		"GIT_CONFIG_VALUE_2=Authorization: Basic " + basicTestHeader(),
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=http.https://github.com/.extraheader",
+		"GIT_CONFIG_VALUE_0=Authorization: Basic " + basicTestHeader(),
 	} {
 		if !slices.Contains(env, want) {
 			t.Fatalf("env misses %q: %v", want, env)
 		}
-	}
-	if slices.Contains(env, "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader") {
-		t.Fatalf("env reuses index 0 over the user's entries: %v", env)
-	}
-}
-
-func envWithCount(count string) func(string) string {
-	return func(key string) string {
-		if key == configCount {
-			return count
-		}
-		return ""
-	}
-}
-
-func TestGitEnvironmentIndexesFromTheExistingCount(t *testing.T) {
-	cases := map[string]struct {
-		count string
-		index string
-		next  string
-	}{
-		"unset":         {count: "", index: "0", next: "1"},
-		"two":           {count: "2", index: "2", next: "3"},
-		"largest bound": {count: "1000", index: "1000", next: "1001"},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			env, err := gitEnvironment(envWithCount(tc.count), mustHost(t), mustToken(t))
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantCount := "GIT_CONFIG_COUNT=" + tc.next
-			if !slices.Contains(env, wantCount) || !slices.Contains(env, "GIT_CONFIG_KEY_"+tc.index+"=http.https://github.com/.extraheader") {
-				t.Fatalf("env = %v, want %s and index %s", env, wantCount, tc.index)
-			}
-		})
-	}
-}
-
-func TestGitEnvironmentRefusesAUnusableCountOnlyWithAToken(t *testing.T) {
-	for _, count := range []string{"many", "-1", "1001", "9223372036854775807", "9223372036854775808"} {
-		t.Run(count, func(t *testing.T) {
-			env, err := gitEnvironment(envWithCount(count), mustHost(t), contracts.ForgeToken{})
-			if err != nil || len(env) != 1 {
-				t.Fatalf("anonymous env = %v, %v; the count must not be read", env, err)
-			}
-			if _, err := gitEnvironment(envWithCount(count), mustHost(t), mustToken(t)); !errors.Is(err, ErrConfigCount) {
-				t.Fatalf("err = %v, want ErrConfigCount", err)
-			}
-		})
-	}
-}
-
-func TestCloneRefusesAnUnusableCountBeforeGit(t *testing.T) {
-	t.Setenv(configCount, "9223372036854775807")
-	runner := &fakeRunner{}
-	client := newClient(fakeCreds{secret: testToken}, nil, runner)
-
-	if _, err := client.Clone(context.Background(), "owner/repo", t.TempDir()); !errors.Is(err, ErrConfigCount) {
-		t.Fatalf("err = %v, want ErrConfigCount", err)
-	}
-	if len(runner.calls) != 0 {
-		t.Fatal("git ran with an unusable GIT_CONFIG_COUNT")
 	}
 }
 
@@ -691,15 +627,6 @@ func TestCloneErrorNeverCarriesUserinfoFromAnInvalidSpec(t *testing.T) {
 			}
 		})
 	}
-}
-
-func mustToken(t *testing.T) contracts.ForgeToken {
-	t.Helper()
-	token, err := contracts.NewForgeToken(testToken, "octo", contracts.TokenSourceSaved)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return token
 }
 
 func TestListIncludesGitLabOnlyWhenGlabIsInstalled(t *testing.T) {

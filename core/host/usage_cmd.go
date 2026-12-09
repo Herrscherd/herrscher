@@ -45,7 +45,7 @@ func (h *hub) recordUsageWith(ctx context.Context, persists *persistWrites, sess
 }
 
 func (h *hub) usageLedger() usageLedger {
-	return usageLedger{partDir: h.partDir, current: h.st, messages: h.messages, warnings: h.warnings}
+	return usageLedger{partDir: h.partDir, current: h.st, messages: h.messages, warnings: h.warnings, log: h.log}
 }
 
 type usageLedger struct {
@@ -53,12 +53,13 @@ type usageLedger struct {
 	current  *state.State
 	messages *hostMessages
 	warnings io.Writer
+	log      *slog.Logger
 }
 
 func (l usageLedger) record(ctx context.Context, persists *persistWrites, lang languageSource, sess state.Session, records []usage.Record) {
 	end := persists.begin()
 	defer end()
-	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now}
+	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now, Log: l.log}
 	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(ctx, connID) })); err != nil {
 		warnLive(l.messages, l.warnings, lang, "warn.session_usage", map[string]any{nameParam: sess.Name, detailParam: err})
 	}
@@ -113,13 +114,13 @@ func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string
 	}
 }
 
-func newUsageSource(messages *hostMessages, partDir string) *usageSource {
+func newUsageSource(messages *hostMessages, partDir string, log *slog.Logger) *usageSource {
 	store, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		slog.Warn("usage: account store unavailable", "err", err)
 	}
 	return &usageSource{
-		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}},
+		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}, Log: log},
 		limits:      newLimitsCache(),
 		accounts:    store,
 		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now},

@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -54,5 +55,19 @@ func TestFailureWithAKeyNoCatalogDeclaresShowsTheKey(t *testing.T) {
 	failure := NewFailure(clitext.NewMessages(), clitext.Key("cli.worktree.undeclared"), nil, nil)
 	if text := failure.Text(i18n.French); text != "cli.worktree.undeclared" {
 		t.Fatalf("undeclared key rendered %q", text)
+	}
+}
+
+func TestCleanCheckIsNotRefusedByALocalUploadPack(t *testing.T) {
+	repo := initRepo(t)
+	if out, err := exec.CommandContext(t.Context(), "git", "-C", repo, "config", "remote.origin.uploadpack", "/bin/true").CombinedOutput(); err != nil {
+		t.Fatalf("git config: %v: %s", err, out)
+	}
+	clean, err := NewWorktreer(clitext.NewMessages(), "inst").IsCleanAt(t.Context(), repo)
+	if err != nil {
+		t.Fatalf("status refused a repo that sets remote.origin.uploadpack: %v", err)
+	}
+	if !clean {
+		t.Fatal("a fresh repo is not clean")
 	}
 }

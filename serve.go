@@ -21,7 +21,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/scope"
@@ -127,9 +126,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	credentials := forgecreds.New(*parsed.state)
 	opts := started.hubOptions(host.Options{
-		Forge:            credentials,
 		Warnings:         os.Stderr,
 		StatePath:        *parsed.state,
 		Runtime:          layout,
@@ -211,11 +208,15 @@ type gatewayStatus interface {
 	Unconfigured() []string
 	AwaitPending(ctx context.Context, window time.Duration, note func(failures []string, in time.Duration)) int
 	Failures() []string
+	Refused() []string
 }
 
 func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Key, clitext.Params)) {
 	for _, f := range hub.Unconfigured() {
 		emit(clitext.ServeGatewaySkipped, escapedParam(clitext.ParamFailure, f))
+	}
+	for _, kind := range hub.Refused() {
+		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind))
 	}
 	hub.AwaitPending(ctx, host.GatewayRetryWindow, func(failures []string, wait time.Duration) {
 		for _, f := range failures {
@@ -234,6 +235,7 @@ type startedGateways struct {
 	closers    []contracts.Gateway
 	foreground contracts.Foreground
 	extra      []contracts.Cmd
+	live       func() []host.Deps
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
@@ -253,13 +255,24 @@ func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Lan
 	if err != nil {
 		return startedGateways{}, err
 	}
-	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra}, nil
+	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, live: liveGateways(hub)}, nil
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
 	opts.ForegroundBound = started.foreground != nil
 	opts.ContributedCommands = started.extra
+	opts.LiveGateways = started.live
 	return opts
+}
+
+func liveGateways(hub *host.GatewayHub) func() []host.Deps {
+	return func() []host.Deps {
+		sets := hubGateways(hub)
+		for idx := range sets {
+			sets[idx].Gateway = contracts.Degrade(sets[idx].Gateway)
+		}
+		return sets
+	}
 }
 
 func hubGateways(hub *host.GatewayHub) []host.Deps {
@@ -352,7 +365,6 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	opts := host.Options{
-		Forge:      forgecreds.New(host.DefaultStatePath()),
 		Warnings:   os.Stderr,
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),

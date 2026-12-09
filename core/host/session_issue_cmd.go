@@ -76,6 +76,7 @@ func (p sessionPRs) issueVerbs() []contracts.Cmd {
 			Do(p.openIssue),
 		contracts.New(nsSession, verbIssue, verbIssueComment).
 			Help(clitext.CmdHelpSessionIssueComment).
+			Access(nsSession, contracts.LevelSend).
 			Param(paramName, clitext.CmdParamSessionIssueName, true).
 			ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
 			ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true).
@@ -83,7 +84,7 @@ func (p sessionPRs) issueVerbs() []contracts.Cmd {
 	}
 }
 
-func (p sessionPRs) issueTarget(ctx context.Context, name string) (issueTarget, error) {
+func (p sessionPRs) issueTarget(ctx context.Context, name string, effect contracts.Effect) (issueTarget, error) {
 	sess, err := p.session(name)
 	if err != nil {
 		return issueTarget{}, err
@@ -100,7 +101,11 @@ func (p sessionPRs) issueTarget(ctx context.Context, name string) (issueTarget, 
 	if err != nil {
 		return issueTarget{}, p.failure(language, err)
 	}
-	client, err := p.opener(ctx, repo.Host())
+	credentials, err := p.grant(ctx, language, repo, effect)
+	if err != nil {
+		return issueTarget{}, err
+	}
+	client, err := p.opener(ctx, repo.Host(), credentials)
 	if err != nil {
 		return issueTarget{}, p.failure(language, err)
 	}
@@ -153,7 +158,7 @@ func splitLabels(raw string) []string {
 func (p sessionPRs) listIssues(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.issueTarget(ctx, input.Get(paramName))
+	target, err := p.issueTarget(ctx, input.Get(paramName), contracts.EffectRead)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -216,7 +221,7 @@ func (p sessionPRs) issueLimit(language i18n.Language, raw string) (int, error) 
 func (p sessionPRs) showIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.issueTarget(ctx, input.Get(paramName))
+	target, err := p.issueTarget(ctx, input.Get(paramName), contracts.EffectRead)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -245,7 +250,7 @@ func (p sessionPRs) showIssue(ctx context.Context, input contracts.Input) (contr
 func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.issueTarget(ctx, input.Get(paramName))
+	target, err := p.issueTarget(ctx, input.Get(paramName), contracts.EffectSend)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -266,7 +271,7 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 func (p sessionPRs) commentIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.issueTarget(ctx, input.Get(paramName))
+	target, err := p.issueTarget(ctx, input.Get(paramName), contracts.EffectSend)
 	if err != nil {
 		return contracts.Result{}, err
 	}

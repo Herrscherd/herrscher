@@ -44,6 +44,8 @@ type hostErrorKey struct {
 func hostErrorKeys() []hostErrorKey {
 	return []hostErrorKey{
 		{errLedgerEntryWithoutToken, clitext.HostFaultLedgerWithoutToken},
+		{contracts.ErrPeerAbsent, clitext.HostFaultPeerAbsent},
+		{contracts.ErrPeerNotPermitted, clitext.HostFaultPeerNotPermitted},
 		{errConnectorProposalName, clitext.HostFaultConnectorProposalName},
 		{errConnectorProposalMissing, clitext.HostFaultConnectorProposalMissing},
 		{errConnectorProposalOperation, clitext.HostFaultConnectorProposalOperation},
@@ -56,6 +58,10 @@ func hostErrorKeys() []hostErrorKey {
 		{errSessionWorkdirGone, clitext.HostFaultSessionWorkdirGone},
 		{errConnectionTokenVendor, clitext.HostFaultConnectionClaudeOnly},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
+		{connectors.ErrUnknownPrincipal, clitext.HostFaultUnknownPrincipal},
+		{connectors.ErrNoIncarnation, clitext.HostFaultNoIncarnation},
+		{ErrSignInConnectorMissing, clitext.HostFaultSignInConnectorMissing},
+		{errSignInKindMissing, clitext.HostFaultSignInKindMissing},
 		{errClaudeTokenExhausted, clitext.HostFaultClaudeQuotaExhausted},
 		{errClaudeTokenRefused, clitext.HostFaultClaudeAccessRefused},
 		{errMCPSessionName, clitext.MCPErrSessionName},
@@ -161,6 +167,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectorSignInBusy, "cli.host.fault.connector_sign_in_busy"},
 		{errConnectorSignInLate, "cli.host.fault.connector_sign_in_late"},
 		{errConnectorSignInNowhere, "cli.host.fault.connector_sign_in_nowhere"},
+		{errLinkUnconfirmed, "cli.host.fault.connector_sign_in_unconfirmed"},
+		{errNoticeWithdrawPending, "cli.host.fault.notice_withdraw_pending"},
 		{errConnectorAddSetting, "cli.host.fault.connector_add_setting"},
 		{errGatewayOnlyNoModel, "cli.host.fault.gateway_only_no_model"},
 		{errFanoutNoTasks, "cli.host.fault.fanout_no_tasks"},
@@ -322,7 +330,18 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}
 	}
+	if clashText, ok := contributedClashText(messages, resolved, err); ok {
+		return localizedHostError{text: clashText, cause: err}
+	}
 	return localizeResolvedHostError(messages, cliMessages, resolved, err)
+}
+
+func contributedClashText(messages *hostMessages, lang i18n.Language, err error) (string, bool) {
+	clash, found := errors.AsType[*cli.ContributedClashError](err)
+	if !found {
+		return "", false
+	}
+	return messages.text(lang, "registry.clash", map[string]any{pathParam: strings.Join(clash.Path, " "), "Existing": strings.Join(clash.Existing, " ")}), true
 }
 
 func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Messages, resolved i18n.Language, err error) error {

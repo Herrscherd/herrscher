@@ -209,6 +209,7 @@ func describeWorktree(ctx context.Context, worktrees *worktree.Worktreer, bases 
 	if ctx.Err() != nil {
 		return worktreeEntry{}, false, ctx.Err()
 	}
+	log.Warn("worktree list: a worktree cannot be read, listed as broken", "path", candidate.path, "err", err)
 	return brokenEntry(candidate), true, nil
 }
 

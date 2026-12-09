@@ -15,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
@@ -71,7 +70,7 @@ type Deps = contracts.GatewaySet
 
 // Options holds the parsed flags for the serve daemon.
 type Options struct {
-	Forge           *forgecreds.Credentials
+	LiveGateways    func() []Deps
 	StatePath       string
 	Runtime         runtimedir.Layout
 	Language        i18n.Language

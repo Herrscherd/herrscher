@@ -56,7 +56,7 @@ func TestAPlanModeRefusalIsGivenInFrench(t *testing.T) {
 	approvals := frenchApprovalTable()
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	decision, reason := askApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, askPolicy(), approval.ModePlan, time.Minute, 0)
-	expectRefusal(t, askResult{decision: decision, reason: reason}, "herrscher : Bash(git push) a été refusé : cette session est en mode plan, qui ne fait que lire ; écris le plan, l'opérateur le valide avant toute écriture")
+	expectRefusal(t, askResult{decision: decision, reason: reason}, "herrscher : Bash(git push) a été refusé : cette session est en mode plan, qui ne fait que lire ; écrivez le plan, l'opérateur le valide avant toute écriture")
 }
 
 func TestAPolicyDenialIsGivenInFrench(t *testing.T) {
@@ -87,7 +87,7 @@ func TestASessionFullRefusalIsGivenInFrench(t *testing.T) {
 		approvals.m[id] = &pendingApproval{id: id, session: "s1", answer: make(chan approvalVerdict, 1)}
 	}
 	decision, reason := askApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, askPolicy(), approval.ModeAsk, time.Minute, 0)
-	want := fmt.Sprintf("herrscher : Bash(git push) a été refusé : la session « s1 » a déjà %d appels d'outils qui sont en attente d'un humain, c'est la limite ; attends leurs réponses, et demande moins de choses à la fois", maxPendingPerSession)
+	want := fmt.Sprintf("herrscher : Bash(git push) a été refusé : la session « s1 » a déjà %d appels d'outils qui sont en attente d'un humain, c'est la limite ; attendez leurs réponses, et demandez moins de choses à la fois", maxPendingPerSession)
 	expectRefusal(t, askResult{decision: decision, reason: reason}, want)
 }
 

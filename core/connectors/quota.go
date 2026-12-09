@@ -281,7 +281,7 @@ func (s Service) recordPrune(ctx context.Context, what string, removal Removal, 
 		return removal, err
 	}
 	reason := "pruned the journal of " + what + ": " + strconv.Itoa(removal.Files) + " files, " + strconv.FormatInt(removal.Bytes, 10) + " bytes"
-	if appendErr := s.append(ctx, Caller{}, Entry{Instance: "*", Path: what, Op: OpPrune, Outcome: OutcomeDone, Bytes: removal.Bytes, Reason: reason}); appendErr != nil {
+	if appendErr := s.append(ctx, Operator(), Entry{Instance: "*", Path: what, Op: OpPrune, Outcome: OutcomeDone, Bytes: removal.Bytes, Reason: reason}); appendErr != nil {
 		return removal, &JournalError{Cause: appendErr}
 	}
 	return removal, nil

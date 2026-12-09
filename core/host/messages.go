@@ -20,16 +20,18 @@ import (
 var hostLocales embed.FS
 
 const (
-	detailParam = "Detail"
-	nameParam   = "Name"
-	pathParam   = "Path"
-	graceParam  = "Grace"
-	roleParam   = "Role"
-	agentParam  = "Agent"
-	lineParam   = "Line"
-	ruleParam   = "Rule"
-	countParam  = "Count"
-	sourceParam = "Source"
+	detailParam  = "Detail"
+	nameParam    = "Name"
+	pathParam    = "Path"
+	numberParam  = "Number"
+	subjectParam = "Subject"
+	graceParam   = "Grace"
+	roleParam    = "Role"
+	agentParam   = "Agent"
+	lineParam    = "Line"
+	ruleParam    = "Rule"
+	countParam   = "Count"
+	sourceParam  = "Source"
 )
 
 const nilErrorText = "<nil>"
@@ -37,12 +39,13 @@ const nilErrorText = "<nil>"
 type hostMessages struct {
 	catalog    func() (*i18n.Catalog, error)
 	sshVersion *runner.SSHVersion
+	gitRefusal *clitext.Messages
 }
 
 var embeddedHostCatalog = sync.OnceValues(buildHostCatalog)
 
 func newHostMessages() *hostMessages {
-	return &hostMessages{catalog: embeddedHostCatalog, sshVersion: runner.NewSSHVersion()}
+	return &hostMessages{catalog: embeddedHostCatalog, sshVersion: runner.NewSSHVersion(), gitRefusal: clitext.NewMessages()}
 }
 
 // Messages is the catalogue owner a caller keeps for as long as it renders host errors.
@@ -157,6 +160,9 @@ func localizedPart(messages *hostMessages, lang i18n.Language, err error) (strin
 	if failure, found := errors.AsType[worktree.FailureError](err); found {
 		return failure.Error(), failure.Text(lang), true
 	}
+	if english, local, found := messages.gitRefusal.GitRefusal(lang, err); found {
+		return english, local, true
+	}
 	return "", "", false
 }
 
@@ -165,6 +171,12 @@ func isNilLocalizable(localizable localizableError) bool {
 	case *hostWrapError:
 		return typed == nil
 	case *pluginKindReservedError:
+		return typed == nil
+	case *pluginKindClaimedError:
+		return typed == nil
+	case *pluginPathOverlapError:
+		return typed == nil
+	case *pluginMemoryFamilyError:
 		return typed == nil
 	case *RemoteResolveError:
 		return typed == nil

@@ -3,13 +3,13 @@ package worktree
 import (
 	"bytes"
 	"context"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
@@ -55,7 +55,7 @@ func (w *Worktreer) ForeignInstanceEntries(ctx context.Context, repo string, own
 
 func (w *Worktreer) foreignInstanceBranches(ctx context.Context, repo string, owned map[string]bool) ([]string, error) {
 	prefix := "refs/heads/" + branchPrefix + w.instanceID + "/"
-	out, err := exec.CommandContext(ctx, "git", "-C", repo, "for-each-ref", "--format=%(refname)", prefix).CombinedOutput()
+	out, err := gitenv.Command(ctx, "-C", repo, "for-each-ref", "--format=%(refname)", prefix).CombinedOutput()
 	if err != nil {
 		return nil, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
 	}
@@ -70,7 +70,7 @@ func (w *Worktreer) foreignInstanceBranches(ctx context.Context, repo string, ow
 }
 
 func (w *Worktreer) registeredEntries(ctx context.Context, repo string) ([]registeredEntry, error) {
-	out, err := exec.CommandContext(ctx, "git", "-C", repo, subWorktree, "list", "--porcelain", "-z").CombinedOutput()
+	out, err := gitenv.Command(ctx, "-C", repo, subWorktree, "list", "--porcelain", "-z").CombinedOutput()
 	if err != nil {
 		return nil, NewFailure(w.messages, clitext.WorktreeListFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
 	}

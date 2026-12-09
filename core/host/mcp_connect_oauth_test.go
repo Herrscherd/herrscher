@@ -104,17 +104,20 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 			probed = append(probed, server.Headers["Authorization"])
 			return mcpweight.Result{Measured: true}
 		},
-		keeper: mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
-		signIn: new(oauthflow.Gate),
+		keeper:  mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+		signIn:  new(oauthflow.Gate),
+		signIns: newSignInWaits(),
 		linkTo: func(authURL string) {
 			linked = append(linked, authURL)
 			browserReturnsFromTheProvider(t, authURL)
 		},
 	}
+	woken := registry.signIns.watch(state.LocalPersonID)
 	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
+	assertWoken(t, woken)
 	if len(linked) != 1 {
 		t.Fatalf("%d authorization links handed to the operator, want one", len(linked))
 	}
@@ -164,8 +167,8 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 			name: "french",
 			lang: i18n.French,
 			want: []string{
-				"la connexion du serveur MCP notion a expiré, reconnecte-le",
-				"la connexion du serveur MCP linear n'a pas pu être renouvelée, le fournisseur n'a pas répondu, réessaie plus tard",
+				"la connexion du serveur MCP notion a expiré, reconnectez-le",
+				"la connexion du serveur MCP linear n'a pas pu être renouvelée, le fournisseur n'a pas répondu, réessayez plus tard",
 			},
 		},
 	}
@@ -215,5 +218,66 @@ func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
 	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
 	if _, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer}); !errors.Is(err, mcpauth.ErrInsecureServer) {
 		t.Fatalf("connect = %v, want ErrInsecureServer", err)
+	}
+}
+
+func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
+	useVaultState(t)
+	provider := connectProvider(t)
+	dir := vault.DefaultDir()
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: provider.URL + "/mcp", Status: state.MCPPending, Owner: headerOtherPerson}}); err != nil {
+		t.Fatalf("AddMCPServers: %v", err)
+	}
+	registry := mcpRegistry{
+		cliMessages: clitext.NewMessages(),
+		lang:        func() i18n.Language { return i18n.English },
+		store:       store,
+		probe: func(context.Context, agent.MCPServer) mcpweight.Result {
+			return mcpweight.Result{Measured: true}
+		},
+		keeper:  mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+		signIn:  new(oauthflow.Gate),
+		signIns: newSignInWaits(),
+		linkTo: func(authURL string) {
+			t.Errorf("an authorization link %q was handed out for a server of another person", authURL)
+			browserReturnsFromTheProvider(t, authURL)
+		},
+	}
+	otherPersonTurn := registry.signIns.watch(headerOtherPerson)
+	cmds := map[string]contracts.Cmd{verbMCPConnect: registry.connectVerb()}
+	_, err := runMCP(t, cmds, verbMCPConnect, map[string]string{paramName: oauthTestServer})
+	if err == nil {
+		t.Fatal("connect accepted a server that belongs to another person")
+	}
+	if !strings.Contains(err.Error(), "belongs to another person") {
+		t.Fatalf("connect refused with %q, want the refusal that the server belongs to another person", err)
+	}
+	record, ok := store.FindMCPServer(oauthTestServer)
+	if !ok {
+		t.Fatal("the refused connect removed the server")
+	}
+	if record.Owner != headerOtherPerson {
+		t.Fatalf("owner = %q after the refused connect, want %q", record.Owner, headerOtherPerson)
+	}
+	if record.OAuth != nil {
+		t.Fatalf("the refused connect stored OAuth endpoints %+v, want none", record.OAuth)
+	}
+	if record.Status != state.MCPPending {
+		t.Fatalf("status after the refused connect = %q, want pending", record.Status)
+	}
+	select {
+	case <-otherPersonTurn:
+		t.Fatal("the refused connect woke a turn of the other person")
+	default:
+	}
+}
+
+func assertWoken(t *testing.T, woken <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-woken:
+	default:
+		t.Fatal("the connect did not wake the turns waiting for the local person's sign in")
 	}
 }

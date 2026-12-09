@@ -105,8 +105,6 @@ func (h *Handler) cloneError(err error) error {
 	switch {
 	case errors.Is(err, forge.ErrRepoSpec):
 		return h.localized(forge.ErrRepoSpec, clitext.HostErrRepoSpec)
-	case errors.Is(err, forge.ErrConfigCount):
-		return h.localized(forge.ErrConfigCount, clitext.HostErrConfigCount)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
 		return localize(h.messages, h.currentLanguage(), "clone: "+err.Error(), clitext.HostErrForgeNotConnected, clitext.Params{}, err)
 	}
@@ -183,7 +181,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		req.runtime.cmd = agentSpec.Cmd
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
-	agentSpec.MCPSource = mcpregistry.Source(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent})
+	agentSpec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent}).Once()
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
@@ -209,7 +207,7 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	}
 	scope := mcpregistry.Scope{Parent: req.options.parent}
 	role := agent.DelegationRole(req.options.parent)
-	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
+	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}

@@ -112,7 +112,7 @@ func cheapestSkipped(t *testing.T, kept, outputs []contextwindow.ToolOutput) (co
 
 func TestLedgerLineNamesTheToolOutputsKey(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	record := Record{Time: testNow(), Session: "s", Model: "opus", ToolOutputs: []contextwindow.ToolOutput{{Tool: "bash", Calls: 1, Tokens: 3}}}
 	if err := ledger.Append(t.Context(), []Record{record}); err != nil {
 		t.Fatalf("Append: %v", err)

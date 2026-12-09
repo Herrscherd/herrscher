@@ -67,12 +67,12 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 		return &UnknownAgentError{Name: sess.Agent}
 	}
 	spec.Role = role
-	spec.MCPSource = mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)
+	spec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, scope)
 	return h.materializeOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, spec, sess.Worktree)
 }
 
 func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope mcpregistry.Scope, role string) error {
-	selection, err := agent.Agent{MCPSource: mcpregistry.Source(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
+	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
 	if err != nil {
 		return err
 	}

@@ -1,9 +1,11 @@
 package usage
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,10 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
 )
+
+func discardLog() *slog.Logger {
+	return slog.New(slog.DiscardHandler)
+}
 
 func testNow() time.Time {
 	return time.Date(2026, time.November, 8, 12, 0, 0, 0, time.UTC)
@@ -23,7 +29,7 @@ func clock(at time.Time) func() time.Time {
 
 func TestLedgerAppendWritesOneFilePerDay(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	records := []Record{
 		{Time: testNow(), Session: "a", Model: "opus", In: 1},
 		{Time: testNow().Add(-24 * time.Hour), Session: "b", Model: "haiku", Out: 2},
@@ -48,7 +54,7 @@ func TestLedgerAppendWritesOneFilePerDay(t *testing.T) {
 
 func TestLedgerAppendEmptyWritesNothing(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	if err := (Ledger{Dir: dir, Now: clock(testNow())}).Append(t.Context(), nil); err != nil {
+	if err := (Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}).Append(t.Context(), nil); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -68,7 +74,7 @@ func TestLedgerPruneRemovesOnlyFilesPastRetention(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if err := (Ledger{Dir: dir, Now: clock(testNow())}).Prune(); err != nil {
+	if err := (Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}).Prune(); err != nil {
 		t.Fatalf("Prune: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, fileName(old))); !os.IsNotExist(err) {
@@ -82,7 +88,7 @@ func TestLedgerPruneRemovesOnlyFilesPastRetention(t *testing.T) {
 }
 
 func TestLedgerRecordsMissingDirIsEmpty(t *testing.T) {
-	ledger := Ledger{Dir: filepath.Join(t.TempDir(), "absent"), Now: clock(testNow())}
+	ledger := Ledger{Dir: filepath.Join(t.TempDir(), "absent"), Now: clock(testNow()), Log: discardLog()}
 	got, err := ledger.Records(Range30d)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("Records = %v, %v; want none and no error", got, err)
@@ -99,7 +105,7 @@ not json
 	if err := os.WriteFile(filepath.Join(dir, "2026-11-08.jsonl"), []byte(body), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	got, err := ledger.Records(Range24h)
 	if err != nil {
 		t.Fatalf("Records: %v", err)
@@ -115,7 +121,7 @@ func TestLedgerAppendPrunesFilesPastRetention(t *testing.T) {
 	if err := os.WriteFile(old, []byte(`{"in":1}`+"\n"), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Model: "opus", In: 1}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -126,7 +132,7 @@ func TestLedgerAppendPrunesFilesPastRetention(t *testing.T) {
 
 func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	if err := ledger.Append(t.Context(), []Record{{Time: testNow().Add(-time.Hour), Session: "s1", Model: "opus"}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -151,7 +157,7 @@ func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 
 func TestLedgerRecordsSkipsAnOversizedLineOfADay(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	if err := ledger.Append(t.Context(), []Record{
 		{Time: testNow().AddDate(0, 0, -1), Session: "s1", Model: "opus"},
 		{Time: testNow().Add(-time.Hour), Session: "s2", Model: "sonnet"},
@@ -173,7 +179,7 @@ func TestLedgerRecordsSkipsAnOversizedLineOfADay(t *testing.T) {
 
 func TestLedgerAppendStartsOnANewLineAfterAnUnterminatedLine(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	path := filepath.Join(dir, fileName(testNow()))
 	partial := `{"time":"2026-11-08T11:00:00Z","session":"a"`
 	if err := os.WriteFile(path, []byte(partial), fileMode); err != nil {
@@ -190,7 +196,7 @@ func TestLedgerAppendStartsOnANewLineAfterAnUnterminatedLine(t *testing.T) {
 
 func TestLedgerAppendAddsNoLineBreakAfterATerminatedLine(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	path := filepath.Join(dir, fileName(testNow()))
 	seed := `{"time":"2026-11-08T11:00:00Z","session":"a"}` + "\n"
 	if err := os.WriteFile(path, []byte(seed), fileMode); err != nil {
@@ -215,7 +221,7 @@ func TestLedgerAppendAddsNoLineBreakAfterATerminatedLine(t *testing.T) {
 
 func TestLedgerAppendKeepsOnlyDayFilesInTheLedgerDirectory(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "a", In: 1}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -235,7 +241,7 @@ func TestLedgerAppendKeepsOnlyDayFilesInTheLedgerDirectory(t *testing.T) {
 
 func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	if err := os.MkdirAll(ledger.lockDir(), dirMode); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -258,7 +264,7 @@ func TestLedgerAppendWaitsForTheDayLock(t *testing.T) {
 
 func TestLedgerPruneRemovesTheLockOfAFilePastRetention(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	name := fileName(testNow().Add(-Retention - 48*time.Hour))
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		t.Fatalf("mkdir: %v", err)
@@ -282,7 +288,7 @@ func TestLedgerPruneRemovesTheLockOfAFilePastRetention(t *testing.T) {
 
 func TestLedgerPruneRemovesAnOrphanLockPastRetention(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	name := fileName(testNow().Add(-Retention - 48*time.Hour))
 	if err := os.MkdirAll(ledger.lockDir(), dirMode); err != nil {
 		t.Fatalf("mkdir: %v", err)
@@ -300,7 +306,7 @@ func TestLedgerPruneRemovesAnOrphanLockPastRetention(t *testing.T) {
 
 func TestLedgerAppendRefusesARecordTooLongForALineAndWritesNothing(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	path := filepath.Join(dir, fileName(testNow()))
 	seed := `{"time":"2026-11-08T11:00:00Z","session":"a"}` + "\n"
 	if err := os.WriteFile(path, []byte(seed), fileMode); err != nil {
@@ -322,7 +328,7 @@ func TestLedgerAppendRefusesARecordTooLongForALineAndWritesNothing(t *testing.T)
 
 func TestLedgerAppendAcceptsARecordThatFitsALineAndReadsItBack(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	base, err := json.Marshal(Record{Time: testNow(), Session: "b"})
 	if err != nil {
 		t.Fatal(err)
@@ -339,7 +345,7 @@ func TestLedgerAppendAcceptsARecordThatFitsALineAndReadsItBack(t *testing.T) {
 
 func TestLedgerAppendRefusesARecordOneByteOverTheLargestLine(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow())}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	base, err := json.Marshal(Record{Time: testNow(), Session: "b"})
 	if err != nil {
 		t.Fatal(err)
@@ -347,5 +353,21 @@ func TestLedgerAppendRefusesARecordOneByteOverTheLargestLine(t *testing.T) {
 	over := Record{Time: testNow(), Session: "b", Model: strings.Repeat("m", maxLedgerLine-len(base))}
 	if err := ledger.Append(t.Context(), []Record{over}); !errors.Is(err, ErrRecordTooLong) {
 		t.Fatalf("Append error = %v, want ErrRecordTooLong for a line of %d bytes plus its newline", err, maxLedgerLine)
+	}
+}
+
+func TestLedgerWarnsOnTheInjectedLoggerForADayItCannotRead(t *testing.T) {
+	dir := t.TempDir()
+	now := testNow()
+	if err := os.Mkdir(filepath.Join(dir, fileName(now)), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	ledger := Ledger{Dir: dir, Now: clock(now), Log: slog.New(slog.NewTextHandler(&logs, nil))}
+	if _, err := ledger.Records(Range7d); err == nil {
+		t.Fatal("Records over a day that cannot be read returned no error")
+	}
+	if !strings.Contains(logs.String(), "day left out") {
+		t.Fatalf("the warning did not reach the injected logger: %q", logs.String())
 	}
 }

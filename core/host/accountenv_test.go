@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,7 +37,7 @@ func keysWith(t *testing.T, provider string, env map[string]string) *keyproxy.Pr
 		provider: {Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	proxy, err := keyproxy.Open(context.Background(), keys, loader, slog.New(slog.DiscardHandler))
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger())
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)
 	}
@@ -150,7 +149,7 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 	}
 	for _, value := range env {
 		if strings.Contains(value, "nbx-secret-token") {
-			t.Fatal("the Neublox token reached the vendor child env")
+			t.Fatal("the projet-a token reached the vendor child env")
 		}
 	}
 }

@@ -14,13 +14,14 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -421,9 +422,8 @@ func indexEnv(index string) []string {
 }
 
 func git(ctx context.Context, dir string, env []string, stdin io.Reader, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
+	cmd := gitenv.CommandIn(ctx, dir, args...)
+	gitenv.Extend(cmd, env)
 	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

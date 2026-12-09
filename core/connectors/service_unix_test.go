@@ -282,7 +282,7 @@ func TestALocalValueThatWouldMisleadTheQuestionIsRefused(t *testing.T) {
 			t.Errorf("ReadTo %q succeeded, want a refusal", local)
 		}
 	}
-	if _, err := r.service.readTo(t.Context(), Caller{}, "a.md", t.TempDir()+"/x\ny"); err == nil {
+	if _, err := r.service.readTo(t.Context(), Operator(), "a.md", t.TempDir()+"/x\ny"); err == nil {
 		t.Fatal("the operator's copy to a path holding a line break succeeded")
 	}
 }

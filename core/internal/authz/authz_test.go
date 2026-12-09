@@ -854,3 +854,105 @@ func TestSessionReadVerbsByRole(t *testing.T) {
 		})
 	}
 }
+
+func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelAdmin}}
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		if ok, why := Decide(r, role); ok {
+			t.Fatalf("%s ran a plugin verb declared admin: %+v", role, why)
+		}
+		if Escalable(r, role) {
+			t.Fatalf("%s may put a plugin verb declared admin to the operator", role)
+		}
+	}
+	if ok, why := Decide(r, RoleOperator); !ok {
+		t.Fatalf("operator refused a plugin verb declared admin: %+v", why)
+	}
+}
+
+func declaredAt(resource contracts.Resource, level contracts.Level) *contracts.Access {
+	return &contracts.Access{Resource: resource, Level: level}
+}
+
+func decideDeclared(role Role, path []string, access *contracts.Access) (bool, Refusal) {
+	return Decide(Request{Principal: Principal{ID: "chat:1"}, Path: path, Access: access}, role)
+}
+
+func TestAnAdministerDeclarationRunsForOwnerOperatorAndSteward(t *testing.T) {
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleSteward} {
+		if ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", contracts.LevelAdmin)); !ok {
+			t.Fatalf("%s refused a verb declared administer: %+v", role, why)
+		}
+	}
+}
+
+func TestEachRoleReachesExactlyItsLevels(t *testing.T) {
+	allLevels := []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+	reach := []struct {
+		role    Role
+		reached []contracts.Level
+	}{
+		{RoleOwner, allLevels},
+		{RoleOperator, allLevels},
+		{RoleSteward, allLevels},
+		{RoleMember, []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}},
+		{RoleAgent, []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend}},
+		{RoleViewer, []contracts.Level{contracts.LevelRead}},
+	}
+	for _, entry := range reach {
+		for _, level := range allLevels {
+			ok, why := decideDeclared(entry.role, []string{"session", "info"}, declaredAt("session", level))
+			want := slices.Contains(entry.reached, level)
+			if ok != want {
+				t.Fatalf("%s at %s: ok=%v, want %v (%+v)", entry.role, level, ok, want, why)
+			}
+			if !want && why.Kind != RefusalNoLevel {
+				t.Fatalf("%s at %s refused for %v, want RefusalNoLevel", entry.role, level, why.Kind)
+			}
+		}
+	}
+}
+
+func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleSteward, RoleMember, RoleAgent, RoleViewer} {
+		if ok, why := decideDeclared(role, []string{"session", "info"}, declaredAt("session", contracts.Level("inconnu"))); ok || why.Kind != RefusalNoLevel {
+			t.Fatalf("%s ran a verb declared at an unknown level: ok=%v %+v", role, ok, why)
+		}
+	}
+}
+
+func TestALevelAloneGrantsNothing(t *testing.T) {
+	ok, why := decideDeclared(RoleViewer, []string{"session", "send"}, declaredAt("session", contracts.LevelRead))
+	want := Refusal{Kind: RefusalNeedsRole, Verb: "session send", Principal: "chat:1", Held: RoleViewer, Needed: RoleMember}
+	if ok || why != want {
+		t.Fatalf("a viewer sent into a session on a read level: ok=%v %+v, want %+v", ok, why, want)
+	}
+}
+
+func TestAContributedVerbIsNotJudgedByTheLevelTable(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "post"}, Contributed: true, Access: declaredAt(contracts.ResourceConnection, contracts.LevelWrite)}
+	if ok, why := Decide(r, RoleAgent); !ok {
+		t.Fatalf("agent refused a contributed verb declared write: %+v", why)
+	}
+}
+
+func TestAConnectorVerbIsNotJudgedByTheLevelTable(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"drive", "read"}, Connector: ConnectorRead, Access: declaredAt(contracts.ResourceConnection, contracts.LevelWrite)}
+	if ok, why := Decide(r, RoleAgent); !ok {
+		t.Fatalf("agent refused a connector verb declared write: %+v", why)
+	}
+}
+
+func TestTheLevelCheckOfSessionCreateReachesMemberAndAgentAtWriteAndRefusesAdminister(t *testing.T) {
+	request := func(level contracts.Level) Request {
+		return Request{Path: []string{"session", "create"}, Access: declaredAt("session", level)}
+	}
+	for _, role := range []Role{RoleMember, RoleAgent} {
+		if levelRefused(request(contracts.LevelWrite), role) {
+			t.Fatalf("%s refused at the declared level écrire of session create", role)
+		}
+		if !levelRefused(request(contracts.LevelAdmin), role) {
+			t.Fatalf("%s reaches administer on session create", role)
+		}
+	}
+}

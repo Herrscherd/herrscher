@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -9,9 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -49,7 +52,9 @@ func profiledStore(t *testing.T, st *state.State, profiles string) *agent.Store 
 }
 
 func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
-	h, d, _, wt, _, st := newTestHandler(t, "category")
+	h, _, _, wt, _, st := newTestHandler(t, "category")
+	router := &recordingNoticeRouter{}
+	h.SetNoticeRouter(router)
 	wt.path = t.TempDir()
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
@@ -59,12 +64,13 @@ func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
 	if _, err := h.sessionCreateRun(t.Context(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
-	if len(d.sent) != 1 {
-		t.Fatalf("expected exactly one banner, got %d", len(d.sent))
+	want := "Profile of role worker: loaded alpha, left out beta."
+	for _, notice := range router.notices {
+		if strings.Contains(renderedNotice(t, notice), want) {
+			return
+		}
 	}
-	if want := "Profile of role worker: loaded alpha, left out beta."; !strings.Contains(d.sent[0].content, want) {
-		t.Fatalf("banner misses %q:\n%s", want, d.sent[0].content)
-	}
+	t.Fatalf("no banner notice names the profile %q among %d notices", want, len(router.notices))
 }
 
 func provisionChild(t *testing.T, h *Handler, wt *fakeWT, parent string) (string, agent.MCPSelection, error) {
@@ -109,6 +115,28 @@ func TestProvisionWorkerKeepsOnlyTheWorkerServers(t *testing.T) {
 	}
 	if !selection.Applied || selection.Role != agent.RoleWorker || !slices.Equal(selection.Dropped, []string{"beta"}) {
 		t.Fatalf("selection = %+v, want the worker profile applied", selection)
+	}
+}
+
+func TestProvisionAgentResolvesTheRegistryOnce(t *testing.T) {
+	h, wt := profiledSessionHandler(t, `{"worker": ["alpha"]}`)
+	resolutions := 0
+	h.mcpSource = countingRegistry(&resolutions)
+	if _, _, err := provisionChild(t, h, wt, "lead-session"); err != nil {
+		t.Fatal(err)
+	}
+	if resolutions != 1 {
+		t.Fatalf("a provisioning pass resolved the MCP registry %d times, want 1", resolutions)
+	}
+}
+
+func countingRegistry(resolutions *int) func(context.Context, *state.State, *mcpregistry.Keeper, mcpregistry.Scope) agent.MCPSource {
+	return func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource {
+		registry := mcpregistry.Source(ctx, st, keeper, scope)
+		return func() ([]agent.MCPServer, error) {
+			*resolutions++
+			return registry()
+		}
 	}
 }
 
@@ -175,8 +203,11 @@ func TestProvisionRejectsAProfileRoleThatIsNotAssignable(t *testing.T) {
 }
 
 func TestMCPProfileLineNamesKeptAndDroppedInBothLanguages(t *testing.T) {
-	h, _ := profiledSessionHandler(t, "")
 	selection := agent.MCPSelection{Role: agent.RoleWorker, Applied: true, Kept: []string{"alpha"}, Dropped: []string{"beta"}}
+	notice, ok := mcpProfileNotice(selection)
+	if !ok {
+		t.Fatal("an applied profile has no notice")
+	}
 	cases := []struct {
 		lang i18n.Language
 		want string
@@ -185,12 +216,16 @@ func TestMCPProfileLineNamesKeptAndDroppedInBothLanguages(t *testing.T) {
 		{lang: i18n.French, want: "Profil du rôle worker : chargés alpha, écartés beta."},
 	}
 	for _, tc := range cases {
-		if got := h.mcpProfileLine(tc.lang, selection); !strings.Contains(got, tc.want) {
+		got, err := contracts.NewRenderer().Render(tc.lang, notice)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, tc.want) {
 			t.Fatalf("line = %q, want %q", got, tc.want)
 		}
 	}
-	if got := h.mcpProfileLine(i18n.English, agent.MCPSelection{Role: agent.RoleWorker}); got != "" {
-		t.Fatalf("a session without applied profile has a line: %q", got)
+	if _, ok := mcpProfileNotice(agent.MCPSelection{Role: agent.RoleWorker}); ok {
+		t.Fatal("a session without applied profile has a notice")
 	}
 }
 

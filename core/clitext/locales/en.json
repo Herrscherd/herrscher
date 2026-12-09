@@ -185,6 +185,31 @@
     "other": "herrscher: could not mark the process as non-dumpable, so other processes of this user may read its environment and memory: {{.Err}} (continuing)"
   },
   {
+    "id": "cli.plugin.env_prefix_refused",
+    "description": "Startup refusal of a plugin whose declared environment prefix would clear variables it must not, with the reason sentence in Reason",
+    "other": "herrscher: plugin {{.Kind}} refused, its environment prefix {{.Prefix}} {{.Reason}}; fix its manifest"
+  },
+  {
+    "id": "cli.plugin.env_prefix.empty",
+    "description": "Reason a plugin's environment prefix is refused: the empty prefix",
+    "other": "is empty, which would clear every variable"
+  },
+  {
+    "id": "cli.plugin.env_prefix.too_short",
+    "description": "Reason a plugin's environment prefix is refused: shorter than three characters",
+    "other": "is shorter than three characters"
+  },
+  {
+    "id": "cli.plugin.env_prefix.shape",
+    "description": "Reason a plugin's environment prefix is refused: not upper case letters, digits and underscores ending with an underscore",
+    "other": "must contain only upper case letters, digits and underscores, start with a letter and end with an underscore"
+  },
+  {
+    "id": "cli.plugin.env_prefix.reserved",
+    "description": "Reason a plugin's environment prefix is refused: it reaches into a family of variables the host and the system read",
+    "other": "reaches into a family of variables that the host and the system read"
+  },
+  {
     "id": "cli.env.open_failed",
     "description": "Error when an explicitly named env file cannot be opened",
     "other": "open env file: {{.Err}}"
@@ -373,6 +398,11 @@
     "id": "cli.serve.gateway_unavailable",
     "description": "Stderr line for a gateway that stayed down at startup",
     "other": "herrscher: gateway unavailable: {{.Failure}}"
+  },
+  {
+    "id": "cli.serve.gateway_refused",
+    "description": "Stderr line for a gateway plugin refused at startup because an earlier plugin already declares its kind",
+    "other": "herrscher: gateway refused, the kind {{.Kind}} is already declared by an earlier plugin"
   },
   {
     "id": "cli.serve.hub_stopped",
@@ -1844,11 +1874,6 @@
     "other": "upsert a memory node"
   },
   {
-    "id": "cli.help.cmd.memory.restore",
-    "description": "Help of the command memory restore",
-    "other": "reactivate an archived (or merged) memory node by key"
-  },
-  {
     "id": "cli.help.cmd.memory.unlink",
     "description": "Help of the command memory unlink",
     "other": "remove the edge from→to between two memory nodes"
@@ -1857,11 +1882,6 @@
     "id": "cli.help.cmd.skill.list",
     "description": "Help of the command skill list",
     "other": "list the skills agents wrote for themselves, with their state, approval and last use"
-  },
-  {
-    "id": "cli.help.cmd.skill.approve",
-    "description": "Help of the command skill approve",
-    "other": "let a learned skill be promoted from its agent's private scope to the shared project scope"
   },
   {
     "id": "cli.help.cmd.memory.search",
@@ -1914,16 +1934,6 @@
     "other": "node body (markdown)"
   },
   {
-    "id": "cli.help.param.memory.restore.key",
-    "description": "Help of the --key param of the command memory restore",
-    "other": "node key"
-  },
-  {
-    "id": "cli.help.param.memory.restore.force",
-    "description": "Help of the --force param of the command memory restore",
-    "other": "detach from its umbrella if the node was merged"
-  },
-  {
     "id": "cli.help.param.memory.unlink.from",
     "description": "Help of the --from param of the command memory unlink",
     "other": "source node key"
@@ -1937,16 +1947,6 @@
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
     "other": "max rows (default 50)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.key",
-    "description": "Help of the --key param of the command skill approve",
-    "other": "skill node key (see `skill list`)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.revoke",
-    "description": "Help of the --revoke param of the command skill approve",
-    "other": "clear the approval instead; a promotion already made is not undone"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -3169,11 +3169,6 @@
     "other": "undid the last rewind of {{.Name}}"
   },
   {
-    "id": "cli.host.memory.restored",
-    "description": "Reply of a host command, memory restored",
-    "other": "restored {{.Key}}"
-  },
-  {
     "id": "cli.host.memory.unlinked",
     "description": "Reply of a host command, memory unlinked",
     "other": "unlinked {{.From}} -> {{.To}}"
@@ -3324,16 +3319,6 @@
     "other": "last used {{.When}}"
   },
   {
-    "id": "cli.host.memory.skill_revoked",
-    "description": "Reply of a host command, memory skill revoked",
-    "other": "revoked {{.Key}} (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)"
-  },
-  {
-    "id": "cli.host.memory.skill_approved",
-    "description": "Reply of a host command, memory skill approved",
-    "other": "approved {{.Key}}"
-  },
-  {
     "id": "cli.host.memory.search_none",
     "description": "Reply of a host command, memory search none",
     "other": "no matches"
@@ -3442,11 +3427,6 @@
     "id": "cli.host.err.repo_spec",
     "description": "Reply of a host command, err repo spec",
     "other": "clone expects owner/name, or a clone URL over https or ssh"
-  },
-  {
-    "id": "cli.host.err.config_count",
-    "description": "Reply of a host command, err config count",
-    "other": "GIT_CONFIG_COUNT is not a usable count: unset it, or set it to a number from 0 to 1000"
   },
   {
     "id": "cli.host.err.no_host",
@@ -4232,6 +4212,51 @@
     "id": "cli.worktree.branch_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unreadable)",
     "other": "cannot read the branch checked out at {{.Path}} (detached HEAD?): {{.Err}}"
+  },
+  {
+    "id": "cli.worktree.git_submodule_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_submodule_refused)",
+    "other": "refused: the submodule command would run the commands of each submodule's configuration"
+  },
+  {
+    "id": "cli.worktree.git_recursion_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_recursion_refused)",
+    "other": "refused: {{.Option}} would descend into submodules and run their configured transport"
+  },
+  {
+    "id": "cli.worktree.git_uploadpack_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_uploadpack_refused)",
+    "other": "refused: the repository sets {{.Key}}, which would run a program during transport"
+  },
+  {
+    "id": "cli.worktree.git_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_config_refused)",
+    "other": "refused: clone would set {{.Key}}, which would run a program or a hook"
+  },
+  {
+    "id": "cli.worktree.git_settings_unreadable",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
+    "other": "cannot read the command settings of the repository: {{.Err}}"
+  },
+  {
+    "id": "cli.worktree.git_transport_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_transport_config_refused)",
+    "other": "refused: the {{.Verb}} command would set {{.Key}} on its command line, which would run a program during transport"
+  },
+  {
+    "id": "cli.worktree.git_program_option_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_program_option_refused)",
+    "other": "refused: {{.Option}} would run a program or a hook during the command"
+  },
+  {
+    "id": "cli.worktree.git_origin_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_origin_refused)",
+    "other": "refused: the clone origin {{.Origin}} starts with a dash and would be read as an option"
+  },
+  {
+    "id": "cli.worktree.git_global_option_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_global_option_refused)",
+    "other": "refused: the git option {{.Option}} is not one herrscher knows, so it could hide the command it runs"
   },
   {
     "id": "cli.worktree.clean_unverified",
@@ -5208,14 +5233,9 @@
     "other": "average {{.Duration}}"
   },
   {
-    "id": "cli.compaction.jev_share",
-    "description": "Compaction report: the share of Jev compactions that succeeded (done or short)",
-    "other": "Jev succeeded {{.Percent}} ({{.Succeeded}} of {{.Count}})"
-  },
-  {
-    "id": "cli.compaction.jev_behind",
-    "description": "Compaction report: the share of sessions where the backend stage had to run after Jev",
-    "other": "backend behind Jev in {{.Percent}} of sessions ({{.Behind}} of {{.Sessions}})"
+    "id": "cli.compaction.behind",
+    "description": "Compaction report: the share of the sessions where the stage ran and the backend stage had to run after it",
+    "other": "backend ran after it in {{.Percent}} of sessions ({{.Behind}} of {{.Sessions}})"
   },
   {
     "id": "cli.compaction.money",
@@ -6130,26 +6150,6 @@
     "other": "install the app on your account: {{.URL}}"
   },
   {
-    "id": "cli.setup.github.code",
-    "description": "Connections screen: device code to enter on GitHub",
-    "other": "open {{.URL}} and enter the code {{.UserCode}}"
-  },
-  {
-    "id": "cli.setup.github.denied",
-    "description": "Connections screen: the GitHub sign-in was refused",
-    "other": "the sign-in was denied on GitHub"
-  },
-  {
-    "id": "cli.setup.github.expired",
-    "description": "Connections screen: the device code expired",
-    "other": "the sign-in code expired, start again"
-  },
-  {
-    "id": "cli.setup.github.app_unavailable",
-    "description": "Connections screen: GitHub offers no usable herrscher app",
-    "other": "GitHub has no herrscher app usable for sign-in"
-  },
-  {
     "id": "cli.setup.github.failed",
     "description": "Connections screen: the GitHub connection failed",
     "other": "the connection failed: {{.Err}}"
@@ -6245,29 +6245,9 @@
     "other": "invalid forge host: {{.Err}}"
   },
   {
-    "id": "cli.connect.start",
-    "description": "Prompt: the device code to enter on the forge to connect a host",
-    "other": "To connect {{.Host}}, open {{.URL}} and enter the code {{.UserCode}}. Waiting for the authorization."
-  },
-  {
     "id": "cli.connect.done",
     "description": "Confirmation: the host is connected",
     "other": "connected to {{.Host}}. Run herrscher connect status to see the account."
-  },
-  {
-    "id": "cli.connect.app_unavailable",
-    "description": "Error: the forge host offers no usable herrscher app for sign-in",
-    "other": "{{.Host}} has no herrscher app for sign-in, or the app refuses its credentials or has device sign-in turned off. Use GH_TOKEN, or log in with gh auth login. If this host should accept herrscher, report the problem to the herrscher maintainers."
-  },
-  {
-    "id": "cli.connect.device_expired",
-    "description": "Error: the device code expired before the user entered it",
-    "other": "the sign-in code expired before it was entered. Run the command again."
-  },
-  {
-    "id": "cli.connect.device_denied",
-    "description": "Error: the user refused the sign-in on the forge",
-    "other": "the sign-in was denied on the forge."
   },
   {
     "id": "cli.connect.failed",
@@ -6277,7 +6257,22 @@
   {
     "id": "cli.connect.status.line",
     "description": "Status line: one forge host with its token source, account and token expiry",
-    "other": "{{.Host}}: source {{.Source}}, account {{.Login}}, token {{.Access}}"
+    "other": "{{.Host}}: connection {{.Name}}, source {{.Source}}, token {{.Access}}"
+  },
+  {
+    "id": "cli.connect.status.none",
+    "description": "Status: no connection to a forge host",
+    "other": "no forge host is connected. Run herrscher connect {{.Name}} to connect one."
+  },
+  {
+    "id": "cli.connect.status.access_valid",
+    "description": "Status: the connection holds a usable token",
+    "other": "valid"
+  },
+  {
+    "id": "cli.connect.status.access_missing",
+    "description": "Status: the connection holds no usable token",
+    "other": "missing"
   },
   {
     "id": "cli.connect.status.source_none",
@@ -6288,21 +6283,6 @@
     "id": "cli.connect.status.login_unknown",
     "description": "Status value: the account of the host could not be read",
     "other": "unknown"
-  },
-  {
-    "id": "cli.connect.status.access_never",
-    "description": "Status value: the saved token does not expire",
-    "other": "no expiry"
-  },
-  {
-    "id": "cli.connect.status.access_expires",
-    "description": "Status value: the saved token expires at this time",
-    "other": "expires {{.Time}}"
-  },
-  {
-    "id": "cli.connect.status.access_rejected",
-    "description": "Status value: the forge refused the saved token",
-    "other": "refused by the forge, run herrscher connect github again"
   },
   {
     "id": "cli.connect.status.install",
@@ -6328,31 +6308,6 @@
     "id": "cli.connect.logout_revoke",
     "description": "Reminder printed after logout: the saved token is not revoked on the forge",
     "other": "The saved token is not revoked by logout. To revoke the herrscher app on the forge, open {{.URL}}"
-  },
-  {
-    "id": "cli.connect.store_corrupt",
-    "description": "Error: the forge connections in the vault cannot be read, with its path",
-    "other": "The forge connections in the vault {{.Path}} cannot be read. Run herrscher connect logout for the unreadable host, then connect again."
-  },
-  {
-    "id": "cli.connect.status.access_expired",
-    "description": "Status value: the saved connection ran out and cannot be renewed",
-    "other": "expired, run herrscher connect github again"
-  },
-  {
-    "id": "cli.connect.status.access_renews",
-    "description": "Status value: the saved connection is renewed until this time",
-    "other": "renewable until {{.Time}}"
-  },
-  {
-    "id": "cli.connect.status.renew_soon",
-    "description": "Warning: the renewal token of the saved connection runs out soon",
-    "other": "warning: the renewal token expires {{.Time}}. Run herrscher connect github again before then."
-  },
-  {
-    "id": "cli.connect.status.access_app_misconfigured",
-    "description": "Status value: the herrscher app is misconfigured on the forge, so the saved token cannot be renewed",
-    "other": "cannot be renewed: the herrscher app is misconfigured on the forge, report this to the herrscher maintainers"
   },
   {
     "id": "cli.health.group.forge",
@@ -8688,6 +8643,16 @@
     "other": "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`"
   },
   {
+    "id": "cli.host.fault.connector_sign_in_unconfirmed",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it"
+  },
+  {
+    "id": "cli.host.fault.notice_withdraw_pending",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds"
+  },
+  {
     "id": "cli.host.fault.oauth_reconnect",
     "description": "Error of a connector verb shown to the operator",
     "other": "the provider refused the refresh of this instance: sign in again"
@@ -8778,14 +8743,19 @@
     "other": "the link was sent to the operator but its ledger entry could not be written"
   },
   {
+    "id": "cli.host.fault.unknown_principal",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "your identity is not recognised, so no connection of this connector reaches you"
+  },
+  {
+    "id": "cli.host.fault.no_incarnation",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "this session has no persisted identity in the daemon's state, so it reaches no connector"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "open this link in a browser to sign in, then come back here: {{.Link}}"
-  },
-  {
-    "id": "cli.connector.oauth_note",
-    "description": "Note shown with the link of an OAuth sign in, which tells where the redirect comes back",
-    "other": "open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on."
   },
   {
     "id": "cli.connector.oauth_page_success",
@@ -9253,6 +9223,11 @@
     "other": "the session that asks for the headers"
   },
   {
+    "id": "cli.mcp.error.connect_other_owner",
+    "description": "Reason an MCP server is not connected because another person owns it, Name is the name",
+    "other": "the MCP server {{.Name}} belongs to another person, it cannot be connected from here"
+  },
+  {
     "id": "cli.mcp.error.oauth_expired",
     "description": "Reason an OAuth MCP server is not started, Name is the name",
     "other": "the sign in of the MCP server {{.Name}} has expired, connect it again"
@@ -9618,6 +9593,11 @@
     "other": "herrscher: `{{.Verb}}` is not something any role may run."
   },
   {
+    "id": "cli.host.fault.refusal_no_level",
+    "description": "Error of a host command: the role of the caller does not reach the level the verb declares on its resource; names the verb, the level, the identity and the role it holds",
+    "other": "herrscher: `{{.Verb}}` needs the `{{.Level}}` level, which the `{{.Held}}` role of {{.Principal}} does not reach."
+  },
+  {
     "id": "cli.host.fault.refusal_never_for_session",
     "description": "Error of a host command: a session asks for a verb that is never run for a session, even with the operator's approval; names the verb",
     "other": "herrscher: `{{.Verb}}` is never run for a session, even with the operator's approval: it grants rights or answers an approval."
@@ -9676,11 +9656,6 @@
     "id": "cli.host.err.provision_session",
     "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
     "other": "provision the MCP servers of session \"{{.Session}}\": {{.Err}}"
-  },
-  {
-    "id": "cli.connect.status.insecure",
-    "description": "Warning: the forge connections file can be read by other users, with its path",
-    "other": "warning: {{.Path}} can be read by other users of this machine. Connect again to rewrite it with owner-only access."
   },
   {
     "id": "cli.host.fault.connector_forget_stalled",
@@ -9802,6 +9777,41 @@
     "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
   },
+  {
+    "id": "cli.host.warn.refused_connector",
+    "description": "Warning at startup, a connector plugin was left out because one of its operations names no resource, so the operator cannot grant access to what it touches",
+    "other": "connector {{.Family}} was left out: one of its operations names no resource, so access to what it touches cannot be granted. The plugin must name a resource for each of its operations"
+  },
+  {
+    "id": "cli.host.warn.connector_word",
+    "description": "Warning at startup, a connector plugin was left out because its name is not a valid connector word",
+    "other": "connector {{.Family}} was left out: its name is 1 to 32 lowercase letters, digits, - or _, starting with a letter or a digit"
+  },
+  {
+    "id": "cli.host.warn.connector_reserved",
+    "description": "Warning at startup, a connector plugin was left out because its name is a verb family of the host",
+    "other": "connector {{.Family}} was left out: its name is the name of a verb family of the host"
+  },
+  {
+    "id": "cli.host.warn.connector_taken",
+    "description": "Warning at startup, a connector plugin was left out because another connector already declares its family",
+    "other": "connector {{.Family}} was left out: another connector already declares this family"
+  },
+  {
+    "id": "cli.host.warn.connector_file",
+    "description": "Warning at startup, a connector plugin was left out because its catalogue or lock file would take the name of a file the host keeps beside it",
+    "other": "connector {{.Family}} was left out: its catalogue or lock file would take the name of a file the host keeps beside it"
+  },
+  {
+    "id": "cli.host.warn.connector_dir",
+    "description": "Warning at startup, a connector plugin was left out because its directory would take the name of a file or directory the host keeps beside its state",
+    "other": "connector {{.Family}} was left out: its directory would take the name of a file or directory the host keeps beside its state"
+  },
+  {
+    "id": "cli.host.warn.connector_declared",
+    "description": "Warning at startup, a connector plugin was left out for a cause without a dedicated notice; the log holds the cause",
+    "other": "connector {{.Family}} was left out at startup: its declaration was refused. Check it; the log holds the cause"
+  },
   {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},
   {"id": "cli.help.cmd.connector.keep", "description": "Help of the keep verb of a connector family", "other": "operator only: run a waiting proposal now, then remove it"},
@@ -9812,6 +9822,8 @@
   {"id": "cli.host.connector.no_proposals", "description": "Text when no proposal waits in a family", "other": "no proposal waits for the {{.Family}} family"},
   {"id": "cli.host.fault.session_close_in_progress", "description": "Error of a session verb shown to the operator when the session is being closed and cannot be resumed yet", "other": "the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it"},
   {"id": "cli.host.fault.session_workdir_gone", "description": "Error of a session verb shown to the operator when the session folder no longer exists, so the session cannot be resumed", "other": "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first"},
+  {"id": "cli.host.fault.peer_absent", "description": "Error of a connector verb shown to the operator when a declared instance is missing from the host", "other": "a declared instance is absent"},
+  {"id": "cli.host.fault.peer_not_permitted", "description": "Error of a connector verb shown to the operator when the connector does not declare the instance", "other": "the connector does not declare this instance"},
   {"id": "cli.host.fault.session_close_unrecorded", "description": "Error of a session verb shown to the operator when the session is stopped because its close was not recorded", "other": "the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone"},
   {"id": "cli.host.fault.connector_proposal_operation", "description": "Error of a connector proposal whose operation the connector no longer proposes", "other": "the proposal names an operation this connector does not propose"},
   {"id": "cli.host.fault.connector_proposal_missing", "description": "Error of a connector verb shown to the operator", "other": "no proposal of that identifier is waiting"},
@@ -9895,6 +9907,16 @@
     "id": "cli.host.fault.connection_token_vendor",
     "description": "Error of connection add: --token is given for a connection that is not a claude connection",
     "other": "herrscher: --token applies only to a claude connection: drop --token"
+  },
+  {
+    "id": "cli.host.fault.sign_in_connector_missing",
+    "description": "Error of connect: the sign in connector is not built in this herrscher",
+    "other": "no connector of this build declares an interactive sign in with a host setting"
+  },
+  {
+    "id": "cli.host.fault.sign_in_kind_missing",
+    "description": "Error of connect: the connector declares no interactive sign in with a host setting",
+    "other": "the connector declares no interactive sign in with a host setting"
   },
   {
     "id": "cli.host.fault.connection_token_empty",

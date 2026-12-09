@@ -6,31 +6,80 @@ import (
 	"path/filepath"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func (h *Handler) sessionBanner(lang i18n.Language, repo, name, worktree, branch, cmd, modelID string, shared bool) string {
-	banner := h.textIn(lang, clitext.SessionBannerReady, clitext.Params{clitext.ParamName: name}) + "\n"
-	if repo == "" {
-		banner += h.textIn(lang, clitext.SessionBannerProjectCwd, nil) + "\n"
-	} else {
-		banner += h.textIn(lang, clitext.SessionBannerProject, clitext.Params{clitext.ParamName: filepath.Base(repo), clitext.ParamRepo: fmt.Sprintf("%#q", repo)}) + "\n"
+func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shared bool) contracts.Notice {
+	args := []contracts.Arg{contracts.Text(noticeNameParam, name)}
+	if repo != "" {
+		args = append(args,
+			contracts.Text(noticeProjectParam, filepath.Base(repo)),
+			contracts.Text(noticeRepoParam, " ("+fmt.Sprintf("%#q", repo)+")"),
+		)
 	}
+	args = append(args, contracts.Text(commandParam, fmt.Sprintf("%#q", cmd)))
+	code := contracts.CodeSessionBannerNotGit
 	switch {
 	case worktree != "":
-		banner += h.textIn(lang, clitext.SessionBannerWorktree, clitext.Params{clitext.ParamPath: fmt.Sprintf("%#q", worktree), clitext.ParamBranch: fmt.Sprintf("%#q", branch)}) + "\n"
+		code = contracts.CodeSessionBannerWorktree
+		args = append(args, contracts.Text(worktreePathParam, fmt.Sprintf("%#q", worktree)), contracts.Text(branchParam, fmt.Sprintf("%#q", branch)))
 	case shared:
-		banner += h.textIn(lang, clitext.SessionBannerShared, nil) + "\n"
-	default:
-		banner += h.textIn(lang, clitext.SessionBannerNotGit, nil) + "\n"
+		code = contracts.CodeSessionBannerShared
 	}
-	banner += h.textIn(lang, clitext.SessionBannerCommand, clitext.Params{clitext.ParamCommand: fmt.Sprintf("%#q", cmd)})
 	if modelID != "" {
-		banner += h.textIn(lang, clitext.SessionBannerModel, clitext.Params{clitext.ParamModel: fmt.Sprintf("%#q", modelID)})
+		code = withModelBanner(code)
+		args = append(args, contracts.Text(modelParam, fmt.Sprintf("%#q", modelID)))
 	}
-	return banner
+	if repo == "" {
+		code = withoutRepoBanner(code)
+	}
+	return contracts.Notice{Code: code, Args: args}
+}
+
+func withModelBanner(code contracts.Code) contracts.Code {
+	if code == contracts.CodeSessionBannerWorktree {
+		return contracts.CodeSessionBannerWorktreeModel
+	}
+	if code == contracts.CodeSessionBannerShared {
+		return contracts.CodeSessionBannerSharedModel
+	}
+	return contracts.CodeSessionBannerNotGitModel
+}
+
+func withoutRepoBanner(code contracts.Code) contracts.Code {
+	if code == contracts.CodeSessionBannerWorktree {
+		return contracts.CodeSessionBannerNoRepoWorktree
+	}
+	if code == contracts.CodeSessionBannerWorktreeModel {
+		return contracts.CodeSessionBannerNoRepoWorktreeModel
+	}
+	if code == contracts.CodeSessionBannerShared {
+		return contracts.CodeSessionBannerNoRepoShared
+	}
+	if code == contracts.CodeSessionBannerSharedModel {
+		return contracts.CodeSessionBannerNoRepoSharedModel
+	}
+	if code == contracts.CodeSessionBannerNotGitModel {
+		return contracts.CodeSessionBannerNoRepoNotGitModel
+	}
+	return contracts.CodeSessionBannerNoRepoNotGit
+}
+
+func (h *Handler) renderNotices(lang i18n.Language, notices []contracts.Notice) string {
+	lines := make([]string, 0, len(notices))
+	for _, notice := range notices {
+		text, err := contracts.NewRenderer().Render(lang, notice)
+		if err != nil {
+			h.log.Warn("session notice not rendered for the reply", "code", notice.Code, "err", err)
+			continue
+		}
+		lines = append(lines, text)
+	}
+	return strings.Join(lines, "\n")
 }
 
 type channelSlot struct {

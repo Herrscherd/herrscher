@@ -5,7 +5,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -17,6 +16,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -29,7 +30,7 @@ func trackedImportFile(t *testing.T, content string) string {
 	dir := t.TempDir()
 	git := func(args ...string) {
 		t.Helper()
-		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		if out, err := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
@@ -196,7 +197,7 @@ func TestRemoteMaterializeRefusesAProviderFileTheRepositoryTracks(t *testing.T) 
 	const committed = `{"mcpServers":{"committed":{"command":"x"}}}`
 	git := func(args ...string) {
 		t.Helper()
-		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dst}, args...)...).CombinedOutput(); err != nil {
+		if out, err := gitenv.Command(t.Context(), append([]string{"-C", dst}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}

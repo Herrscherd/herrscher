@@ -46,6 +46,11 @@ Each identity holds a role through `role grant`, as before. The roles are:
 | `member` | What a `viewer` runs, plus what a session runs (send, seed, handoff, pull requests, issues, memory). It never answers an approval, configures the daemon or runs a `person` or `device` verb. |
 | `viewer` | Reads only. A linked identity with no role of its own is a `viewer` once any role is granted. |
 
+Each role also reaches a set of levels on the resource a verb declares: `lire`
+for `viewer`; `lire`, `écrire` and `envoyer` for `member` and `agent`; all four,
+`administrer` included, for `operator`, `owner` and `steward`. A verb declared at a
+level its role does not reach is refused, whatever the role's verb list says.
+
 `agent` (a session's own command socket) and `steward` (a session the operator
 trusts to configure the daemon) are unchanged.
 

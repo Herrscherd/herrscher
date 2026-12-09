@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -171,7 +170,14 @@ func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard
 		return
 	}
 	d.Interrupt()
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("turn.token_ceiling", map[string]any{"Spent": strconv.FormatUint(spent, 10), "Margin": strconv.FormatUint(guard.headroom, 10)})})
+	d.fanOutNotice(ctx, tokenCeilingNotice(spent, guard.headroom))
+}
+
+func tokenCeilingNotice(spent, margin uint64) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeTurnTokenCeiling, Args: []contracts.Arg{
+		contracts.Text("Spent", strconv.FormatUint(spent, 10)),
+		contracts.Text("Margin", strconv.FormatUint(margin, 10)),
+	}}
 }
 
 func promptSize(e contracts.Event) int {

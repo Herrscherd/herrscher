@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/attach"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 type stubFrontend struct {
@@ -30,7 +30,7 @@ func TestAttachedLaunchPlacesTheSessionInTheRepositoryOfTheServedState(t *testin
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(context.Background(), "git", "init", "-q", repo).CombinedOutput(); err != nil {
+	if out, err := gitenv.Command(context.Background(), "init", "-q", repo).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	statePath := tempStatePath(t)

@@ -600,11 +600,9 @@ func TestEnvFileHasRequired(t *testing.T) {
 	if envFileHasRequired(t.Context(), legacy, vars) {
 		t.Error("a secret written in the env file should not count: the vault holds the secret")
 	}
-	opened, err := vault.OpenForWrite(vault.DefaultDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := opened.Set(vault.EnvName("GW_TOKEN"), vault.EnvKind, "abc.def"); err != nil {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {
+		return opened.Set(vault.EnvName("GW_TOKEN"), vault.EnvKind, "abc.def")
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if !envFileHasRequired(t.Context(), tmpl, vars) {

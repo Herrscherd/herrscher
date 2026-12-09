@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 type campaign struct {
@@ -235,7 +237,7 @@ func initRepo(ctx context.Context, dir string) error {
 		{"init", "-q"},
 		{"-c", "user.name=contextab", "-c", "user.email=contextab@example.invalid", "commit", "-q", "--allow-empty", "-m", "init"},
 	} {
-		if out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		if out, err := gitenv.Command(ctx, append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			return messageError{key: msgErrGit, params: params{paramCommand: args[0], paramOutput: strings.TrimSpace(string(out))}, cause: err}
 		}
 	}

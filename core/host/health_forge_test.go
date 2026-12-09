@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/forgecreds"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -54,8 +53,24 @@ func openingWith(forge contracts.Forge, err error) forgeOpener {
 
 func probeOnce(t *testing.T, open forgeOpener, origin string) (contracts.ProbeReport, health.Facts) {
 	t.Helper()
-	return githubRun(open, origin, sessionRepoAccess)(context.Background(), false)
+	return forgeRun(open, testGitHubHost(), origin, sessionRepoAccess)(context.Background(), false)
 }
+
+func testGitHubHost() contracts.ForgeHost {
+	host, err := contracts.ParseForgeHost(forgeport.GitHubHost)
+	if err != nil {
+		panic(err)
+	}
+	return host
+}
+
+type stubConnectionCredentials struct{}
+
+func (stubConnectionCredentials) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
+	return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+}
+
+func (stubConnectionCredentials) Invalidate(context.Context, contracts.ForgeHost) {}
 
 func connectedAs(remaining int) *fakeForge {
 	return &fakeForge{connection: contracts.ForgeConnection{Login: "octo", Source: contracts.TokenSourceSaved, RateLimit: contracts.ForgeRateLimit{Remaining: remaining, Reset: time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)}}}
@@ -233,7 +248,7 @@ func TestFailedForgeProbeIsReprobedOnTheNextTick(t *testing.T) {
 				return forge, nil
 			}
 			origin := "https://github.com/octo/herrscher"
-			run := newForgeCache(clock.Now).memo(githubRun(open, origin, sessionRepoAccess), origin)
+			run := newForgeCache(clock.Now).memo(forgeRun(open, testGitHubHost(), origin, sessionRepoAccess), origin)
 			if report, _ := run(context.Background(), false); report.State == contracts.HealthOK {
 				t.Fatalf("first tick = %+v, want a failure", report)
 			}
@@ -254,7 +269,7 @@ func TestFailedRepoReadIsRetriedOncePerMinute(t *testing.T) {
 	forge.accessErr = contracts.ErrForgeNotFound
 	origin := "https://github.com/octo/herrscher"
 	cache := newForgeCache(clock.Now)
-	run := cache.memo(githubRun(openingWith(forge, nil), origin, cache.repoAccess(sessionRepoAccess)), origin)
+	run := cache.memo(forgeRun(openingWith(forge, nil), testGitHubHost(), origin, cache.repoAccess(sessionRepoAccess)), origin)
 	for elapsed := time.Duration(0); elapsed <= 3*time.Minute; elapsed += 15 * time.Second {
 		clock.now = start.Add(elapsed)
 		run(context.Background(), false)
@@ -280,6 +295,7 @@ func TestGitHubForgeCredentialsReachTheProbe(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	var opened contracts.ForgeCredentials
+	creds := stubConnectionCredentials{}
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: forgeport.KindGitHub, Category: contracts.CategoryForge},
 		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error) {
@@ -287,15 +303,14 @@ func TestGitHubForgeCredentialsReachTheProbe(t *testing.T) {
 			return connectedAs(4000), nil
 		},
 	})
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "forge.json"))
-	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), forgeCredentials(creds))
+	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), []connectors.ForgeConnection{{Name: "octo", Host: testGitHubHost(), Credentials: creds}}, discardLogger())
 	probes := forgeProbes(inputs)
 	if len(probes) != 1 {
 		t.Fatalf("forge probes = %d, want the GitHub probe", len(probes))
 	}
 	probes[0].Run(context.Background(), false)
-	if opened != forgeCredentials(creds) {
-		t.Errorf("forge opened with %v, want the host's forge credentials", opened)
+	if opened != creds {
+		t.Errorf("forge opened with %v, want the connection's own credentials", opened)
 	}
 }
 
@@ -303,7 +318,7 @@ func TestWatchedForgeFactsAreRefreshedEveryFiveMinutes(t *testing.T) {
 	clock := &manualClock{now: time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)}
 	forge := connectedAs(4000)
 	cache := newForgeCache(clock.Now)
-	run := cache.memo(githubRun(openingWith(forge, nil), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")
+	run := cache.memo(forgeRun(openingWith(forge, nil), testGitHubHost(), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")
 	for _, step := range []struct {
 		advance time.Duration
 		want    int
@@ -326,8 +341,8 @@ func TestWatchedForgeFactsAreNotCachedForAnotherCheckout(t *testing.T) {
 	forge := connectedAs(4000)
 	cache := newForgeCache(clock.Now)
 	open := openingWith(forge, nil)
-	cache.memo(githubRun(open, "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")(context.Background(), false)
-	cache.memo(githubRun(open, "https://github.com/octo/other", sessionRepoAccess), "https://github.com/octo/other")(context.Background(), false)
+	cache.memo(forgeRun(open, testGitHubHost(), "https://github.com/octo/herrscher", sessionRepoAccess), "https://github.com/octo/herrscher")(context.Background(), false)
+	cache.memo(forgeRun(open, testGitHubHost(), "https://github.com/octo/other", sessionRepoAccess), "https://github.com/octo/other")(context.Background(), false)
 	if forge.connects != 2 {
 		t.Errorf("forge asked %d times, want 2 for two checkouts", forge.connects)
 	}
@@ -344,8 +359,8 @@ func TestForgeProbesNeedCredentials(t *testing.T) {
 	if probes := forgeProbes(healthInputs{}); probes != nil {
 		t.Errorf("probes without credentials = %d, want none", len(probes))
 	}
-	if probes := forgeProbes(healthInputs{forge: forgeCredentials(nil)}); probes != nil {
-		t.Errorf("probes with nil credentials = %d, want none", len(probes))
+	if probes := forgeProbes(healthInputs{forges: []connectors.ForgeConnection{}}); probes != nil {
+		t.Errorf("probes without connections = %d, want none", len(probes))
 	}
 }
 

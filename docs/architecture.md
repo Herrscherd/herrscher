@@ -11,6 +11,28 @@ Purity tests (`TestHostPurity`, `TestCorePurity`,
 `TestCoreNamesNoConcretePlatform`) fail the build if a concrete platform leaks
 in.
 
+## A plugin brings all of its own code
+
+This rule is mandatory for every change, in herrscher and in
+herrscher-contracts.
+
+- A plugin adds no code of its own to herrscher: no logic, no setting, no
+  validation of its settings, no message key, no error text, no test fake that
+  only it uses. Everything specific to a plugin lives in its own module.
+- herrscher only gains generic mechanisms that serve every plugin of a
+  category the same way, and its diff never names a plugin or the domain of
+  one (`mail`, `calendar`, `drive`, a platform name).
+- herrscher-contracts knows no capability type. It declares the ports and a
+  generic API to do things (register, resolve, call, notify, withdraw), never
+  the types of what a capability does. A plugin that publishes types for
+  another plugin to use does it in a public package of its own module.
+- One plugin reaches another only through the host's generic resolver, under
+  the grants the operator declared, never by importing its implementation.
+
+A change that needs a plugin-specific line in herrscher or in contracts is the
+sign that a generic mechanism is missing: add that mechanism, then put the
+plugin's part in its module.
+
 
 
 ## A note on history

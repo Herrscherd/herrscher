@@ -28,6 +28,7 @@ type Handler struct {
 	td               channelAdmin
 	gatewayAdmins    map[string]contracts.ChannelAdmin
 	fallback         accountFallback
+	notices          noticeRouter
 	sup              supervisor
 	wt               Worktrees
 	fg               forges
@@ -36,6 +37,7 @@ type Handler struct {
 	botTokens        botTokens
 	st               *state.State
 	mcpKeeper        *mcpregistry.Keeper
+	mcpSource        func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource
 	messages         *clitext.Messages
 	defaultCmd       string
 	defaultGateways  []string
@@ -442,7 +444,7 @@ type coordinationReader interface {
 // which per-session participant journals live (participants/<name>.log). agents
 // owns the durable agent homes used to provision sessions.
 func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error)) *Handler {
-	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpKeeper: mcpregistry.NewKeeper(vault.DefaultDir()), defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
+	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpKeeper: mcpregistry.NewKeeper(vault.DefaultDir()), mcpSource: mcpregistry.Source, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
 	return handler
 }
@@ -464,6 +466,9 @@ func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 // SetBotTokens wires the source that tells whether an agent has its own bot
 // token on a gateway. Without it no agent is reported as having one.
 func (h *Handler) SetBotTokens(tokens botTokens) { h.botTokens = tokens }
+
+// SetForges gives the handler the forge connections that serve the forge commands.
+func (h *Handler) SetForges(fg forges) { h.fg = fg }
 
 // Transcripts returns the transcript reader shared by every session view and the budget gate of this handler.
 func (h *Handler) Transcripts() *transcripts.Cache { return h.folds }

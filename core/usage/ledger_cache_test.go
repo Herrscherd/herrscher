@@ -10,7 +10,7 @@ import (
 
 func TestDayCacheReadsOnlyTheAppendedLines(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog(), Days: &DayCache{}}
 	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Session: "a", In: 1}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -28,7 +28,7 @@ func TestDayCacheReadsOnlyTheAppendedLines(t *testing.T) {
 
 func TestDayCacheRereadsAFileRewrittenShorter(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog(), Days: &DayCache{}}
 	path := filepath.Join(dir, fileName(testNow()))
 	write := func(content string) {
 		if err := os.WriteFile(path, []byte(content), fileMode); err != nil {
@@ -48,7 +48,7 @@ func TestDayCacheRereadsAFileRewrittenShorter(t *testing.T) {
 
 func TestDayCacheKeepsDecodedRecordsWhenTheirPrefixIsRewrittenAtTheSameSize(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog(), Days: &DayCache{}}
 	path := filepath.Join(dir, fileName(testNow()))
 	line := func(session string) string {
 		return `{"time":"2026-11-08T11:00:00Z","session":"` + session + `"}` + "\n"
@@ -87,7 +87,7 @@ func TestDayCacheKeepsDecodedRecordsWhenTheirPrefixIsRewrittenAtTheSameSize(t *t
 
 func TestDayCacheKeepsAnUnterminatedLineForLater(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog(), Days: &DayCache{}}
 	path := filepath.Join(dir, fileName(testNow()))
 	line := `{"time":"2026-11-08T11:00:00Z","session":"a"}`
 	if err := os.WriteFile(path, []byte(line[:20]), fileMode); err != nil {
@@ -106,7 +106,7 @@ func TestDayCacheKeepsAnUnterminatedLineForLater(t *testing.T) {
 
 func TestDayCacheFiltersByTheAskedPeriod(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
-	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog(), Days: &DayCache{}}
 	records := []Record{{Time: testNow().Add(-30 * time.Hour), Session: "old"}, {Time: testNow(), Session: "new"}}
 	if err := ledger.Append(t.Context(), records); err != nil {
 		t.Fatalf("Append: %v", err)
@@ -121,7 +121,7 @@ func TestDayCacheFiltersByTheAskedPeriod(t *testing.T) {
 
 func TestDayCacheReadsTheRecordAppendedAfterAnUnterminatedLine(t *testing.T) {
 	dir := t.TempDir()
-	ledger := Ledger{Dir: dir, Now: clock(testNow()), Days: &DayCache{}}
+	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog(), Days: &DayCache{}}
 	path := filepath.Join(dir, fileName(testNow()))
 	partial := `{"time":"2026-11-08T11:00:00Z","session":"a"`
 	if err := os.WriteFile(path, []byte(partial), fileMode); err != nil {

@@ -23,7 +23,7 @@ func TestTrailerMarkersGolden(t *testing.T) {
 	}
 	for k, w := range want {
 		if got[k] != w {
-			t.Errorf("marker %q drifted: got %q, want %q (sync with Neublox catalog.rs TRAILER_MARKERS)", k, got[k], w)
+			t.Errorf("marker %q drifted: got %q, want %q (sync with projet-a catalog.rs TRAILER_MARKERS)", k, got[k], w)
 		}
 	}
 }

@@ -94,7 +94,7 @@ func newAttachedDaemon(ctx context.Context, req attach.Request, lang i18n.Langua
 }
 
 func (a *attachedDaemon) options(req attach.Request) []tui.Option {
-	opts := []tui.Option{tui.Logger(req.Log), tui.Language(a.lang)}
+	opts := []tui.Option{tui.Logger(req.Log), tui.Language(a.lang), tui.Notices(RenderNotice)}
 	if req.Window != nil {
 		opts = append(opts, tui.OpenOn(req.Window.Session, req.Window.Text))
 	}
@@ -122,9 +122,9 @@ func (a *attachedDaemon) pump(stream <-chan host.DaemonEvent) {
 
 func (a *attachedDaemon) refuse(event host.DaemonEvent) {
 	conv := contracts.Conversation{Gateway: Kind, ID: a.channelFor(event.Session)}
-	text := a.hostMessages.Localize(a.messages, a.lang, event.Err).Error()
+	notice := contracts.NoticeOf(event.Err)
 	select {
-	case a.events <- tui.RoutedEvent{Conv: conv, Event: contracts.Event{T: eventwire.EventNotice, Text: text}}:
+	case a.events <- tui.RoutedEvent{Conv: conv, Event: contracts.Event{T: eventwire.EventNotice, Notice: &notice}}:
 	case <-a.done:
 	}
 }

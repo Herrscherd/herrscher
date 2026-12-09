@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -15,7 +14,7 @@ import (
 )
 
 func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	started := make(chan struct{})
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
@@ -25,7 +24,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 		return nil
 	})
 	partDir := t.TempDir()
-	catalog := connectors.Open(partDir, "drive")
+	catalog := connectors.Open(partDir, "alpha")
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "drive1", Kind: connectorstest.KindPlain}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -34,7 +33,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)
-		hosted.runSyncs(ctx, slog.New(slog.DiscardHandler))
+		hosted.runSyncs(ctx, discardLogger())
 	}()
 	select {
 	case <-started:

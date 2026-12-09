@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -24,7 +23,7 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 	var warned []string
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return fmt.Errorf("write .mcp.json: %w", &agent.HandEditedError{Path: ".mcp.json"})
-	}, slog.New(slog.DiscardHandler), drift, func(session, path string) {
+	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
@@ -44,7 +43,7 @@ func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
 			return &agent.HandEditedError{Path: ".mcp.json"}
 		}
 		return nil
-	}, slog.New(slog.DiscardHandler), drift, func(string, string) {})
+	}, discardLogger(), drift, func(string, string) {})
 	sess := state.Session{Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sess)
 	edited = false
@@ -60,7 +59,7 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 		want []string
 	}{
 		{i18n.English, []string{"s1: .mcp.json was edited by hand", "delete .mcp.json, then delete the session and create it again", "the hand edits in it are lost"}},
-		{i18n.French, []string{"s1 : .mcp.json a été modifié à la main", "supprime .mcp.json, puis supprime la session et crée-la à nouveau", "les modifications faites à la main sont perdues"}},
+		{i18n.French, []string{"s1 : .mcp.json a été modifié à la main", "supprimez .mcp.json, puis supprimez la session et créez-la à nouveau", "les modifications faites à la main sont perdues"}},
 	}
 	for _, tc := range cases {
 		var out bytes.Buffer

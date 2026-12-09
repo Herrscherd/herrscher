@@ -7,10 +7,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func isolateGit(t *testing.T) {
@@ -25,7 +26,7 @@ func isolateGit(t *testing.T) {
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -86,7 +87,7 @@ func emptyTarget(t *testing.T) string {
 
 func headOrNone(t *testing.T, dir string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", "-C", dir, "rev-parse", "--verify", "-q", "HEAD")
+	cmd := gitenv.Command(t.Context(), "-C", dir, "rev-parse", "--verify", "-q", "HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return "none"
@@ -220,7 +221,7 @@ func TestReceiveRefusesBundleMissingItsPrerequisites(t *testing.T) {
 	m, _ := capture(t, src)
 	git(t, src, "update-ref", snapshotRefPrefix+m.Snapshot, m.Snapshot)
 	git(t, src, "update-ref", snapshotRefPrefix+m.Index, m.Index)
-	bundle, err := exec.CommandContext(t.Context(), "git", "-C", src, "bundle", "create", "-",
+	bundle, err := gitenv.Command(t.Context(), "-C", src, "bundle", "create", "-",
 		snapshotRefPrefix+m.Snapshot, snapshotRefPrefix+m.Index, "^"+m.Head+"~1").Output()
 	if err != nil {
 		t.Fatalf("craft incomplete bundle: %v", err)

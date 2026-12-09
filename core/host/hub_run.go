@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -89,6 +90,13 @@ func localizeCompactorSettings(messages *hostMessages, cliMessages *clitext.Mess
 	notice := cli.Localize(cliMessages, settings, lang).Error()
 	text := messages.text(lang, "compaction.stack_named", map[string]any{nameParam: settings.stage, detailParam: notice})
 	return localizedHostError{text: text, cause: settings}
+}
+
+func (options Options) gatewayResolver(gws []Deps) func() []Deps {
+	if options.LiveGateways != nil {
+		return options.LiveGateways
+	}
+	return func() []Deps { return gws }
 }
 
 func (options Options) withDefaultGateways(gws []Deps) Options {
@@ -227,7 +235,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	approvals := newApprovalTable(options.Warnings).withRules(store).withMessages(messages, options.languageSource())
 	sessions := newSessionTable(messages, cliMessages, options.languageSource(), store)
 	options.health = &healthSource{}
-	options.usage = newUsageSource(messages, partDir)
+	options.usage = newUsageSource(messages, partDir, log)
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.modelDiscovery(messages))
 	stopUsageWatch := options.usage.startWatch(ctx)
 	defer stopUsageWatch()
@@ -237,6 +245,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
+	sessions.ledger = newOperatorPostLedger(partDir)
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
@@ -244,6 +253,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)
 	}
+	sessions.keeper = deps.handler.MCPKeeper()
 	kinds := contributedKinds(options.ContributedCommands)
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
@@ -259,6 +269,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
+	notices := newGatewayNotices(gws)
+	defer notices.Wait()
+	deps.handler.SetNoticeRouter(notices)
 	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
@@ -267,7 +280,11 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, "serve.key_proxy", nil)
 	}
 	defer CloseKeyProxy(ctx, log, keys)
-	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forgeCredentials(options.Forge))
+	forges, err := deps.connectors.forgeConnections(ctx)
+	if err != nil {
+		log.Warn("forge connections unavailable", "err", err)
+	}
+	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forges, log)
 	inputs.selfTools = selfTools
 	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors
@@ -275,7 +292,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.ledger = options.usage.ledger
 	inputs.selfToolsAnswer = askSelfToolsServer
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForge(options.Forge), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
@@ -284,21 +301,27 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, deps.handler.MCPKeeper())
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
 	runningHub.selfRestarts = newSelfRestarts(store)
-	deps.notices.bind(func(session, key string, params map[string]any) {
-		runningHub.announce(session, key, params)
+	deps.notices.bind(func(session string, notice contracts.Notice) {
+		runningHub.announce(session, notice)
 	})
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
+	runningHub.pluginWrites = settings.pluginWrites.policy
+	resolveGateways := options.gatewayResolver(gws)
+	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
+	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	cancelWithdraw()
+	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)
-		deps.connectors.runSyncs(ctx, log)
+		var running sync.WaitGroup
+		running.Go(func() { deps.connectors.runSyncs(ctx, log) })
+		running.Go(func() {
+			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) }, resolveGateways)
+		})
+		running.Wait()
 	}()
-	runningHub.pluginWrites = settings.pluginWrites.policy
-	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, gws, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
-	cancelWithdraw()
-	deps.notices.bindOperator(runningHub.operatorChannel())
 	runningHub.contributedKinds = kinds
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
@@ -308,7 +331,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 
-	if startErr := intake.start(ctx, stopHub, webhook, messages, options, settings.issueTargets, store, runningHub, sessions, clock, tick, log); startErr != nil {
+	if startErr := intake.start(ctx, stopHub, webhook, messages, options, settings.issueTargets, store, runningHub, sessions, clock, tick, log, deps.connectors); startErr != nil {
 		return startErr
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
@@ -325,7 +348,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}()
 	deps.schedSlot.sched = intake.sched
 	intake.startScheduler(ctx)
-	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify, sessions.prSightings)
+	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, forgeRepositoryGate(options.StatePath, store), openForgeSession, sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify, sessions.prSightings)
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)
@@ -336,7 +359,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	go func() {
 		defer close(resumesStopped)
 		resumeAfterSelfRestart(ctx, store, sessions.Seed, func(session string) string {
-			return messages.text(runningHub.sessionLanguageSource(session)(), "selftools.restart_resumed", nil)
+			return messages.text(runningHub.sessionLanguageSource(session)(), "daemon.restart_resumed", nil)
 		}, log)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
@@ -360,7 +383,14 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
 	return func(family string) {
-		notices.hold(noticeLedgerUnreadable, map[string]any{noticeParamFamily: family})
+		notices.hold(contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
+		notices.deliverHeldTo(sessions())
+	}
+}
+
+func undrawnLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
+	return func(family string) {
+		notices.hold(contracts.Notice{Code: contracts.CodeOperatorPostUndrawn, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
 		notices.deliverHeldTo(sessions())
 	}
 }

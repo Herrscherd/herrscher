@@ -84,10 +84,11 @@ func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway co
 }
 
 type operatorPost struct {
-	poster contracts.OperatorPoster
-	conv   contracts.Conversation
-	id     contracts.MessageID
-	token  string
+	poster  contracts.OperatorPoster
+	conv    contracts.Conversation
+	id      contracts.MessageID
+	token   string
+	abandon abandonedWait
 }
 
 func (d *sessionDriver) postsForOperator() bool {
@@ -117,28 +118,28 @@ func (d *sessionDriver) operatorTargets() []operatorTarget {
 	return targets
 }
 
-func (d *sessionDriver) postForOperator(ctx context.Context, text string, targets []operatorTarget) []operatorPost {
+func (d *sessionDriver) postForOperator(ctx context.Context, notice contracts.Notice, abandon abandonedWait, targets []operatorTarget) ([]operatorPost, bool) {
 	var posts []operatorPost
+	landed := false
+	lang := d.textLanguage()()
 	for _, target := range targets {
-		posted, err := target.poster.PostForOperator(ctx, target.conv, text)
-		if posted != "" {
-			posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken()})
-		}
+		posted, err := target.poster.PostNoticeForOperator(ctx, target.conv, lang, notice)
 		if err != nil {
 			d.noticeLog.Warn("operator post failed", keySession, d.name, "gateway", target.conv.Gateway, "err", err)
 		}
+		if posted == "" {
+			continue
+		}
+		posts = append(posts, operatorPost{poster: target.poster, conv: target.conv, id: posted, token: newRecordToken(), abandon: abandon})
+		landed = landed || err == nil
 	}
-	return posts
+	return posts, landed
 }
 
 func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operatorPost) []operatorPost {
 	var withdrawn []operatorPost
 	for _, post := range posts {
-		err := post.poster.WithdrawForOperator(ctx, post.conv, post.id)
-		if err != nil {
-			err = post.poster.WithdrawForOperator(ctx, post.conv, post.id)
-		}
-		if err != nil {
+		if err := withdrawOnce(ctx, post.poster, post.conv, post.id); err != nil {
 			d.noticeLog.Warn("operator post not withdrawn", keySession, d.name, "gateway", post.conv.Gateway, "err", err)
 			continue
 		}
@@ -147,16 +148,42 @@ func (d *sessionDriver) withdrawForOperator(ctx context.Context, posts []operato
 	return withdrawn
 }
 
-func (d *sessionDriver) postToGateways(ctx context.Context, text string) {
+func (d *sessionDriver) gatewayConversation(gateway contracts.GatewaySet) contracts.Conversation {
+	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+}
+
+func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostRecord {
+	var records []operatorPostRecord
 	for _, gateway := range d.gateways {
 		if gateway.Gateway == nil {
 			continue
 		}
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-		if _, err := gateway.Gateway.Post(ctx, conv, text); err != nil {
-			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
-		}
+		conv := d.gatewayConversation(gateway)
+		records = append(records, operatorPostRecord{Gateway: conv.Gateway, Conversation: conv.ID, Abandon: abandon})
 	}
+	return records
+}
+
+func (d *sessionDriver) postRecordedToGateways(ctx context.Context, notice contracts.Notice, abandon abandonedWait) []operatorPost {
+	var posts []operatorPost
+	for _, gateway := range d.gateways {
+		if gateway.Gateway == nil {
+			continue
+		}
+		sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+		conv := d.gatewayConversation(gateway)
+		if !ok {
+			d.noticeLog.Warn("operator notice not posted: the gateway cannot render a notice", keySession, d.name, "gateway", conv.Gateway)
+			continue
+		}
+		posted, err := sink.Notify(ctx, conv, d.tellLanguage(), notice)
+		if err != nil {
+			d.noticeLog.Warn("operator notice not posted", keySession, d.name, "gateway", conv.Gateway, "err", err)
+			continue
+		}
+		posts = append(posts, operatorPost{conv: conv, id: posted, token: newRecordToken(), abandon: abandon})
+	}
+	return posts
 }
 
 func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {

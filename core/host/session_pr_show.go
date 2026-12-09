@@ -28,7 +28,7 @@ type prRecordedView struct {
 	LatestReview string `json:"latestReview"`
 }
 
-func (p sessionPRs) show(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (p sessionPRs) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	sess, err := p.session(name)
 	if err != nil {
@@ -38,6 +38,9 @@ func (p sessionPRs) show(_ context.Context, input contracts.Input) (contracts.Re
 	record := sess.PullRequestRecord()
 	if record.Number == 0 {
 		return p.showUnrecorded(language, name, input.JSON)
+	}
+	if err := p.admitSession(ctx, language, name, sess, contracts.EffectRead); err != nil {
+		return contracts.Result{}, err
 	}
 	if input.JSON {
 		return cli.Data(marshalJSON(recordedView(record)))

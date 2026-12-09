@@ -247,9 +247,6 @@ linters:
       - path: ^core/internal/mcpweight/fake_test\.go$
         linters: [revive]
         text: "deep-exit"
-      - path: ^core/forgecreds/gh\.go$
-        linters: [gosec]
-        text: "^G204:"
       - path: ^core/host/session_shell\.go$
         linters: [gosec]
         text: "^G204:"
@@ -257,6 +254,9 @@ linters:
         linters: [gosec]
         text: "^G703:"
       - path: ^core/internal/sessionmove/sessionmove\.go$
+        linters: [gosec]
+        text: "^G204:"
+      - path: ^core/gitenv/gitenv\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/envx/hide\.go$

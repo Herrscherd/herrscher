@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -301,15 +301,17 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if err != nil {
 		return wrapHost(p.messages, err, "hosts.clone", map[string]any{"Project": project, "Host": name})
 	}
-	if _, cloneErr := capture(ctx, run, "git", "clone", origin, repo); cloneErr != nil {
+	if refuseErr := gitenv.RefuseCloneOrigin(origin); refuseErr != nil {
+		return wrapHost(p.messages, refuseErr, "hosts.clone", map[string]any{"Project": project, offerHostParam: name})
+	}
+	if _, cloneErr := capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
 		return cloneErr
 	}
 	return nil
 }
 
 func originOf(ctx context.Context, dir string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", "remote", "get-url", "origin")
-	cmd.Dir = dir
+	cmd := gitenv.CommandIn(ctx, dir, "remote", "get-url", "origin")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

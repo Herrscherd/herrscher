@@ -32,7 +32,6 @@ const (
 	HostSessionStartedPost          = "cli.host.session.started_post"
 	HostCheckpointNone              = "cli.host.checkpoint.none"
 	HostCheckpointUndone            = "cli.host.checkpoint.undone"
-	HostMemoryRestored              = "cli.host.memory.restored"
 	HostMemoryUnlinked              = "cli.host.memory.unlinked"
 	HostScheduleNone                = "cli.host.schedule.none"
 	HostScheduleRemoved             = "cli.host.schedule.removed"
@@ -63,8 +62,6 @@ const (
 	HostMemoryRecorded              = "cli.host.memory.recorded"
 	HostMemorySkillsNone            = "cli.host.memory.skills_none"
 	HostMemorySkillLastUsed         = "cli.host.memory.skill_last_used"
-	HostMemorySkillRevoked          = "cli.host.memory.skill_revoked"
-	HostMemorySkillApproved         = "cli.host.memory.skill_approved"
 	HostMemorySearchNone            = "cli.host.memory.search_none"
 	HostApproveModeSet              = "cli.host.approve.mode_set"
 	HostApproveSmartNoBackend       = "cli.host.approve.smart_no_backend"
@@ -95,7 +92,6 @@ const (
 	HostErrCloneFailed              = "cli.host.err.clone_failed"
 	HostErrForgeNotConnected        = "cli.host.err.forge_not_connected"
 	HostErrRepoSpec                 = "cli.host.err.repo_spec"
-	HostErrConfigCount              = "cli.host.err.config_count"
 	HostErrNoHostRegistered         = "cli.host.err.no_host"
 	HostErrAccountVendor            = "cli.host.err.account_vendor"
 	HostErrAccountRemote            = "cli.host.err.account_remote"
@@ -153,6 +149,7 @@ const (
 	HostFaultRefusalOtherPerson     = "cli.host.fault.refusal_other_person"
 	HostFaultRefusalNeedsRole       = "cli.host.fault.refusal_needs_role"
 	HostFaultRefusalNoRole          = "cli.host.fault.refusal_no_role"
+	HostFaultRefusalNoLevel         = "cli.host.fault.refusal_no_level"
 	HostFaultRefusalNeverForSession = "cli.host.fault.refusal_never_for_session"
 	HostFaultRefusalSessionCreate   = "cli.host.fault.refusal_session_create"
 	HostFaultRefusalSessionAlone    = "cli.host.fault.refusal_session_alone"
@@ -199,7 +196,6 @@ func hostKeys() map[Key][]string {
 		HostSessionStartedPost:          {ParamName},
 		HostCheckpointNone:              nil,
 		HostCheckpointUndone:            {ParamName},
-		HostMemoryRestored:              {ParamKey},
 		HostMemoryUnlinked:              {ParamFrom, ParamTo},
 		HostScheduleNone:                nil,
 		HostScheduleRemoved:             {ParamName},
@@ -227,6 +223,7 @@ func hostKeys() map[Key][]string {
 		HostFaultRefusalOtherPerson:     {ParamVerb, ParamSession, ParamOwner, ParamPrincipal, ParamPerson},
 		HostFaultRefusalNeedsRole:       {ParamVerb, ParamNeeded, ParamPrincipal, ParamHeld},
 		HostFaultRefusalNoRole:          {ParamVerb},
+		HostFaultRefusalNoLevel:         {ParamVerb, ParamLevel, ParamPrincipal, ParamHeld},
 		HostFaultRefusalNeverForSession: {ParamVerb},
 		HostFaultRefusalSessionCreate:   {ParamVerb},
 		HostFaultRefusalSessionAlone:    {ParamVerb},
@@ -245,8 +242,6 @@ func hostKeys() map[Key][]string {
 		HostMemoryRecorded:              {ParamKey},
 		HostMemorySkillsNone:            nil,
 		HostMemorySkillLastUsed:         {ParamWhen},
-		HostMemorySkillRevoked:          {ParamKey},
-		HostMemorySkillApproved:         {ParamKey},
 		HostMemorySearchNone:            nil,
 		HostApproveModeSet:              {ParamName, ParamMode},
 		HostApproveSmartNoBackend:       {ParamName, ParamMode},
@@ -270,7 +265,6 @@ func hostKeys() map[Key][]string {
 		HostErrCloneFailed:              {ParamErr},
 		HostErrForgeNotConnected:        nil,
 		HostErrRepoSpec:                 nil,
-		HostErrConfigCount:              nil,
 		HostErrNoHostRegistered:         {ParamHost},
 		HostErrAccountVendor:            {ParamAccount},
 		HostErrAccountRemote:            {ParamAccount},

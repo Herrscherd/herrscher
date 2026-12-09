@@ -34,7 +34,10 @@ func TestResumeLostNoticeReachesTheTabInEachLanguage(t *testing.T) {
 		case <-time.After(2 * time.Second):
 			t.Fatalf("Notify(%v) emitted nothing to the tab", lang)
 		}
-		if re.Event.T != eventwire.EventNotice || re.Event.Text != want || want == "" {
+		if re.Event.T != eventwire.EventNotice || re.Event.Notice == nil {
+			t.Fatalf("Notify(%v) emitted %+v, want a notice event", lang, re.Event)
+		}
+		if got, err := RenderNotice(lang, *re.Event.Notice); err != nil || got != want || want == "" {
 			t.Fatalf("Notify(%v) emitted %+v, want a notice event with %q", lang, re.Event, want)
 		}
 	}

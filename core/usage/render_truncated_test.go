@@ -20,7 +20,7 @@ func TestTruncatedLedgerShowsTheNoticeBeforeThePartialData(t *testing.T) {
 			Cost:     4.2,
 			Sessions: 3,
 			Tokens:   Tokens{In: 100},
-			Stages:   []StageUsage{{Stage: "jev", Runs: 1, Calls: 2}},
+			Stages:   []StageUsage{{Stage: "compactor", Runs: 1, Calls: 2}},
 		},
 	}
 	truncated := readable

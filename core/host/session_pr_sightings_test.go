@@ -27,10 +27,10 @@ func watchedPullRequest(t *testing.T, number int) contracts.PullRequest {
 	return pull
 }
 
-func prRegistryWithSightings(t *testing.T, st *state.State, opener forgeOpener, sightings *prSightings) *cli.Registry {
+func prRegistryWithSightings(t *testing.T, st *state.State, opener sessionOpener, sightings *prSightings) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, opener, nil, nil, nil, sightings); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, nil, sightings); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -95,11 +95,11 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}
 			sightings := newPRSightings(clock)
 			lang := fixedLanguage(i18n.English)
-			w := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(client), nil, &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
+			w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
 			pull := prNumbered(t)
 			group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: client, last: pull, lastSeen: clock.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
 
-			w.catchUp(t.Context(), group, "beta")
+			w.catchUp(withLocalPrincipal(t.Context()), group, "beta")
 
 			if _, ok := sightings.fresh("beta", pull.Ref); ok != c.wantKept {
 				t.Fatalf("replayed read served = %t, want %t", ok, c.wantKept)
@@ -116,7 +116,7 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
 	sightings := newPRSightings(clock)
 	lang := fixedLanguage(i18n.English)
-	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, prForgeOpener(client), nil, &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
+	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
 	w.stagger = func() time.Duration { return 0 }
 	ctx := prWatchTestContext(t)
 

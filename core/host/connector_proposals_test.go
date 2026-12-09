@@ -68,14 +68,14 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			return remote, nil
 		},
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "events", Help: "desk.op.events", Effect: contracts.EffectRead,
+			Resource: contracts.ResourceConnection, Name: "events", Help: "desk.op.events", Effect: contracts.EffectRead,
 			Params:      []contracts.OperationParam{account, field("from"), field("to"), field("zone")},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			return r.recordEvents(call)
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
+			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
 			Params:      []contracts.OperationParam{account, calendarPath, field("title"), field("from"), field("to"), field("zone")},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
@@ -88,7 +88,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			r.put = append(r.put, title)
 			return contracts.OperationOutput{}, nil
 		}),
-		contracts.NewOperation(contracts.OperationSpec{Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("calendar"), field("event"), field("emails")}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("calendar"), field("event"), field("emails")}},
 			func(_ context.Context, r *memoryRemote, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				r.mu.Lock()
 				defer r.mu.Unlock()
@@ -116,13 +116,13 @@ func deskSlotTaken(call contracts.OperationCall) bool {
 	return false
 }
 
-func newDeskRig(t *testing.T) (driveRig, *memoryRemote) {
+func newDeskRig(t *testing.T) (connRig, *memoryRemote) {
 	t.Helper()
 	remote := &memoryRemote{}
 	return newConnectorRig(t, deskOperations(remote), connectors.Instance{Name: "work", Kind: "memory", Default: connectors.AccessWrite}), remote
 }
 
-func proposeRevue(t *testing.T, rig driveRig) string {
+func proposeRevue(t *testing.T, rig connRig) string {
 	t.Helper()
 	done := rig.dispatchAsync(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, revueWindow()))
 	select {
@@ -145,7 +145,7 @@ func revueWindow() []string {
 	return []string{"--calendar", "primary", "--title", "Revue", "--from", "2027-03-01T09:00:00+01:00", "--to", "2027-03-01T10:00:00+01:00", "--zone", "Europe/Paris"}
 }
 
-func operatorDispatch(t *testing.T, rig driveRig, argv ...string) (string, error) {
+func operatorDispatch(t *testing.T, rig connRig, argv ...string) (string, error) {
 	t.Helper()
 	res, err := rig.hub.Dispatch(withLocalPrincipal(t.Context()), argv)
 	if err != nil {
@@ -158,7 +158,7 @@ func operatorDispatch(t *testing.T, rig driveRig, argv ...string) (string, error
 	return text, nil
 }
 
-func deskTools(t *testing.T, rig driveRig) map[string]bool {
+func deskTools(t *testing.T, rig connRig) map[string]bool {
 	t.Helper()
 	specs, err := rig.hub.reg.Specs(i18n.English)
 	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {
@@ -309,8 +309,8 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := withDevicePrincipal(t.Context(), authz.DevicePrincipal("laptop"))
-	if _, err := rig.hub.Dispatch(ctx, []string{deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err != nil {
-		t.Fatalf("a read-only device cannot read the agenda: %v", err)
+	if _, err := rig.hub.Dispatch(ctx, []string{deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err == nil {
+		t.Fatal("a read-only device read the agenda with no connection granting it to it, want a refusal")
 	}
 	if _, err := rig.dispatch(t, slices.Concat([]string{deskFamily, "propose-put", "work"}, revueWindow())...); err != nil {
 		t.Fatalf("second propose: %v", err)

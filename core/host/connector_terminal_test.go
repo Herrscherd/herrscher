@@ -25,14 +25,14 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	service := ConnectorTerminalService(statePath, fake.Connector())
 	box := connectorNameOf(t, "box")
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
 
 	err = ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
 		declaring := func(write func() error) error {
-			if declareErr := store.AddDeclaredConnection("drive:box", "drive", "sam", false, noComputedConnections); declareErr != nil {
+			if declareErr := store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); declareErr != nil {
 				return declareErr
 			}
 			return commit(write)
@@ -53,7 +53,7 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 
 func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 	provider := newOAuthProvider(t)
-	fake := connectorstest.New(t, "drive")
+	fake := connectorstest.New(t, "alpha")
 	fake.UseOAuth(provider.endpoint())
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	if _, err := state.LoadState(statePath); err != nil {

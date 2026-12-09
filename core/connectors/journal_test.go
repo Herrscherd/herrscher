@@ -358,7 +358,7 @@ func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) 
 		t.Fatalf("drives.json = %s, %v, want the settings and never the secret", raw, err)
 	}
 	assertNoPlaintextUnder(t, service.Catalog().vaultDir, "s3cr/t+key=")
-	if _, runErr := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "r2"}); runErr != nil {
+	if _, runErr := service.Run(t.Context(), Operator(), Request{Operation: "ls", Target: "r2"}); runErr != nil {
 		t.Fatalf("ls: %v", runErr)
 	}
 	if lent := fake.Lent(); !slices.Equal(lent, []string{"s3cr/t+key="}) {
@@ -431,7 +431,7 @@ func TestAnOrphanSecretIsReplacedByTheNextAdd(t *testing.T) {
 	if err := service.Add(t.Context(), keyedInstance("s3"), secretOf(t, "fresh")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Run(t.Context(), Caller{}, Request{Operation: "ls", Target: "s3"}); err != nil {
+	if _, err := service.Run(t.Context(), Operator(), Request{Operation: "ls", Target: "s3"}); err != nil {
 		t.Fatalf("ls: %v", err)
 	}
 	if lent := fake.Lent(); !slices.Equal(lent, []string{"fresh"}) {

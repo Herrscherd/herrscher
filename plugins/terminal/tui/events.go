@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -57,6 +58,13 @@ func (m *model) route(routed RoutedEvent) tea.Cmd {
 	return tea.Batch(flushCmd, gitCmd, notice, images)
 }
 
+func (m *model) statusText(event contracts.Event) string {
+	if event.Text == "" && event.Notice != nil {
+		return clitext.RenderNotice(m.tr.lang, *event.Notice)
+	}
+	return event.Text
+}
+
 func (m *model) replyImages(tab *tab) tea.Cmd {
 	last := lastAgentIndex(tab.entries)
 	if last < 0 {
@@ -100,9 +108,10 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 	case eventwire.EventStatus:
 		target.busy = true
 		target.endStream()
-		target.noteToolFile(event.Text)
-		text, _ := hostError(event.Text)
-		target.appendEntry(entry{role: statusRole(event.Text), text: text})
+		raw := m.statusText(event)
+		target.noteToolFile(raw)
+		text, _ := hostError(raw)
+		target.appendEntry(entry{role: statusRole(raw), text: text})
 	case eventwire.EventReply:
 		target.appendReply(m.tr, event)
 	case eventwire.EventTodos:
@@ -118,7 +127,7 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 		m.tsCache.valid = false
 		target.appendEntry(entry{role: roleNotice, text: m.tr.t("tui.render.turn_reset", nil)})
 	case eventwire.EventNotice:
-		target.appendEntry(entry{role: roleNotice, text: event.Text, markdown: true})
+		m.appendNotice(target, event)
 	case eventwire.EventBackendNotice:
 		m.appendBackendNotice(target, event)
 	case eventwire.EventCompactionStarted:
@@ -137,6 +146,19 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 		target.endStream()
 		target.appendEntry(entry{role: roleNotice, text: m.tr.t("tui.render.turn_abandoned", nil)})
 	}
+}
+
+func (m *model) appendNotice(target *tab, event contracts.Event) {
+	if event.Notice == nil {
+		target.appendEntry(entry{role: roleNotice, text: event.Text, markdown: true})
+		return
+	}
+	text, err := m.notices(m.tr.lang, *event.Notice)
+	if err != nil {
+		slog.Warn("notice not shown, it does not render", "code", event.Notice.Code, "err", err)
+		return
+	}
+	target.appendEntry(entry{role: roleNotice, text: text, markdown: true})
 }
 
 func (m *model) appendBackendNotice(target *tab, event contracts.Event) {

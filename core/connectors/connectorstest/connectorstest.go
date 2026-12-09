@@ -151,27 +151,27 @@ func (f *Fake) Connector() *contracts.Connector {
 		return contracts.OperationParam{Name: "path", Help: "fake.param.path", Role: contracts.ParamScopedPath, Required: required}
 	}
 	return contracts.NewConnector(f.family, f.kinds(), f.build,
-		contracts.NewOperation(contracts.OperationSpec{Name: "ls", Help: "fake.op.ls", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, path(false)}}, f.list).WithText(listText),
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "ls", Help: "fake.op.ls", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, path(false)}}, f.list).WithText(listText),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "read", Help: "fake.op.read", Effect: contracts.EffectRead, Stream: true, MaxBytes: copyBytes,
+			Resource: contracts.ResourceFolder, Name: "read", Help: "fake.op.read", Effect: contracts.EffectRead, Stream: true, MaxBytes: copyBytes,
 			Params: []contracts.OperationParam{target, path(true), {Name: "to", Help: "fake.param.to", Role: contracts.ParamLocalSink}},
 		}, f.read),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "write", Help: "fake.op.write", Effect: contracts.EffectWrite, MaxBytes: copyBytes,
+			Resource: contracts.ResourceFolder, Name: "write", Help: "fake.op.write", Effect: contracts.EffectWrite, MaxBytes: copyBytes,
 			Params: []contracts.OperationParam{target, path(true), {Name: "from", Help: "fake.param.from", Role: contracts.ParamLocalSource, Required: true}},
 		}, f.write),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "move", Help: "fake.op.move", Effect: contracts.EffectWrite,
+			Resource: contracts.ResourceFolder, Name: "move", Help: "fake.op.move", Effect: contracts.EffectWrite,
 			Params: []contracts.OperationParam{target, path(true), {Name: "dest", Help: "fake.param.dest", Role: contracts.ParamScopedPath, Required: true}},
 		}, f.move),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target},
+			Resource: contracts.ResourceFolder, Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target},
 		}, f.count),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend, Params: []contracts.OperationParam{target},
+			Resource: contracts.ResourceFolder, Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend, Params: []contracts.OperationParam{target},
 		}, f.send),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
+			Resource: contracts.ResourceFolder, Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
 		}, f.purge),
 	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod(), Notify: f.notify, NotifyEvery: f.notifyPeriod(), Acknowledge: f.acknowledge})
 }

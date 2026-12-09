@@ -854,3 +854,18 @@ func TestSessionReadVerbsByRole(t *testing.T) {
 		})
 	}
 }
+
+func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T) {
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelAdmin}}
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		if ok, why := Decide(r, role); ok {
+			t.Fatalf("%s ran a plugin verb declared admin: %+v", role, why)
+		}
+		if Escalable(r, role) {
+			t.Fatalf("%s may put a plugin verb declared admin to the operator", role)
+		}
+	}
+	if ok, why := Decide(r, RoleOperator); !ok {
+		t.Fatalf("operator refused a plugin verb declared admin: %+v", why)
+	}
+}

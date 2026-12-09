@@ -8,21 +8,21 @@ require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.1
-	github.com/Herrscherd/herrscher-calendar v0.6.0
+	github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc
 	github.com/Herrscherd/herrscher-claude-backend v0.25.1
 	github.com/Herrscherd/herrscher-codex-backend v0.12.2
-	github.com/Herrscherd/herrscher-contracts v0.73.2-0.20261209031238-ea46fc407f0c
+	github.com/Herrscherd/herrscher-contracts v0.74.1-0.20261209042636-1f9a52587fd8
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
-	github.com/Herrscherd/herrscher-github-forge v0.7.1-0.20261209031254-58efaeee619a
+	github.com/Herrscherd/herrscher-github-forge v0.8.1-0.20261209042919-580a64046791
 	github.com/Herrscherd/herrscher-grok-backend v0.2.1
-	github.com/Herrscherd/herrscher-jev-compactor v0.4.0
+	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209042901-04e44eb51190
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
-	github.com/Herrscherd/herrscher-mail v0.3.0
-	github.com/Herrscherd/herrscher-obsidian-memory v0.7.0
-	github.com/Herrscherd/herrscher-orchestrator v0.7.0
+	github.com/Herrscherd/herrscher-mail v0.3.1-0.20261209043116-1c94d76bc199
+	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209042904-6253bfb571d0
+	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209051057-ae0a97c3f0b3
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
-	github.com/Herrscherd/herrscher-rclone-drive v0.1.1-0.20261209031303-6db6c248fd99
+	github.com/Herrscherd/herrscher-rclone-drive v0.2.1-0.20261209042816-88db2115cea5
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0
 	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261209002628-9ea74453103a
 	github.com/Herrscherd/herrscher-transport v0.8.1

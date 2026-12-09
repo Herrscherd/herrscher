@@ -54,7 +54,7 @@ var (
 // accepts: each passes its declaration check, and its family is a connector
 // word, none of the families in reserved, and none of an earlier connector. A
 // refused connector is logged and left out.
-func Connectors(statePath string, reserved []string) []*contracts.Connector {
+func Connectors(statePath string, reserved []string, refused func(family string, err error)) []*contracts.Connector {
 	plugins := contracts.Default.Connectors()
 	declared := make([]*contracts.Connector, 0, len(plugins))
 	for index := range plugins {
@@ -62,10 +62,10 @@ func Connectors(statePath string, reserved []string) []*contracts.Connector {
 			declared = append(declared, plugins[index].Connector)
 		}
 	}
-	return acceptedConnectors(declared, statePath, reserved)
+	return acceptedConnectors(declared, statePath, reserved, refused)
 }
 
-func acceptedConnectors(declared []*contracts.Connector, statePath string, reserved []string) []*contracts.Connector {
+func acceptedConnectors(declared []*contracts.Connector, statePath string, reserved []string, refused func(family string, err error)) []*contracts.Connector {
 	neighbours := stateNeighbours(statePath)
 	accepted := make([]*contracts.Connector, 0, len(declared))
 	families := make([]string, 0, len(declared))
@@ -82,6 +82,7 @@ func acceptedConnectors(declared []*contracts.Connector, statePath string, reser
 		}
 		if err != nil {
 			slog.Warn("a connector plugin was refused", "family", connector.Family(), "err", err)
+			refused(connector.Family(), err)
 			continue
 		}
 		accepted = append(accepted, connector)
@@ -203,6 +204,8 @@ func (v *connectorVerbs) operationCommand(spec contracts.OperationSpec) contract
 	if spec.Effect == contracts.EffectRead {
 		builder = builder.Reads()
 	}
+	access := spec.Access()
+	builder = builder.Access(access.Resource, access.Level)
 	return builder.Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return v.runOperation(ctx, spec, input)
 	})

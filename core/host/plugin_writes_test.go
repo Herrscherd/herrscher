@@ -33,11 +33,11 @@ func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs)
 	t.Helper()
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked})
 	verbs := &chatVerbs{}
-	post := contracts.New("chat", "channel", "post").Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := contracts.New("chat", "channel", "post").Access(contracts.ResourceConnection, contracts.LevelSend).Param("text", "chat.text", false).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
 	})
-	read := contracts.New("chat", "channel", "read").Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+	read := contracts.New("chat", "channel", "read").Access(contracts.ResourceConnection, contracts.LevelRead).Reads().Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
 	})

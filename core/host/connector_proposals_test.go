@@ -68,14 +68,14 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			return remote, nil
 		},
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "events", Help: "desk.op.events", Effect: contracts.EffectRead,
+			Resource: contracts.ResourceConnection, Name: "events", Help: "desk.op.events", Effect: contracts.EffectRead,
 			Params:      []contracts.OperationParam{account, field("from"), field("to"), field("zone")},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			return r.recordEvents(call)
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
+			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
 			Params:      []contracts.OperationParam{account, calendarPath, field("title"), field("from"), field("to"), field("zone")},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
@@ -88,7 +88,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			r.put = append(r.put, title)
 			return contracts.OperationOutput{}, nil
 		}),
-		contracts.NewOperation(contracts.OperationSpec{Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("calendar"), field("event"), field("emails")}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("calendar"), field("event"), field("emails")}},
 			func(_ context.Context, r *memoryRemote, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				r.mu.Lock()
 				defer r.mu.Unlock()

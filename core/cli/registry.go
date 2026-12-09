@@ -36,6 +36,38 @@ type Registry struct {
 	credentials map[string]map[string]bool
 	commands    map[string]map[string]bool
 	tools       map[string]bool
+	contributed map[string]bool
+}
+
+// MarkContributed records that the command at path comes from a plugin, so its access is checked as contributed.
+func (r *Registry) MarkContributed(path []string) {
+	if r.contributed == nil {
+		r.contributed = make(map[string]bool)
+	}
+	r.contributed[key(path)] = true
+}
+
+// Contributed reports whether the command at path was marked as contributed by a plugin.
+func (r *Registry) Contributed(path []string) bool {
+	return r.contributed[key(path)]
+}
+
+// Overlap returns the registered path that path extends, or that extends path, when one exists.
+func (r *Registry) Overlap(path []string) ([]string, bool) {
+	for _, cmd := range r.cmds {
+		if overlapping(cmd.Path, path) {
+			return cmd.Path, true
+		}
+	}
+	return nil, false
+}
+
+func overlapping(a, b []string) bool {
+	return slices.Equal(a, b) || strictPrefix(a, b) || strictPrefix(b, a)
+}
+
+func strictPrefix(prefix, path []string) bool {
+	return len(prefix) < len(path) && slices.Equal(prefix, path[:len(prefix)])
 }
 
 // RedactedValue stands in for a value that a rendering must not show.
@@ -158,7 +190,7 @@ func (r *Registry) SetHelpParams(key clitext.Key, params clitext.Params) {
 
 func key(path []string) string { return strings.Join(path, " ") }
 
-// Add registers a command. It rejects an empty path or a duplicate path.
+// Add registers a command. It rejects an empty path, a duplicate path, or a path that overlaps a contributed one, whatever the order of registration.
 func (r *Registry) Add(cmd contracts.Cmd) error {
 	if len(cmd.Path) == 0 {
 		return errEmptyPath
@@ -166,6 +198,11 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 	for _, e := range r.cmds {
 		if key(e.Path) == key(cmd.Path) {
 			return fmt.Errorf("%w %q", errDuplicateCommand, key(cmd.Path))
+		}
+	}
+	for _, registered := range r.cmds {
+		if r.contributed[key(registered.Path)] && overlapping(registered.Path, cmd.Path) {
+			return &ContributedClashError{Path: cmd.Path, Existing: registered.Path}
 		}
 	}
 	r.cmds = append(r.cmds, cmd)
@@ -419,6 +456,7 @@ type Spec struct {
 	Help   string            `json:"help,omitempty"`
 	Params []contracts.Param `json:"params,omitempty"`
 	Tool   bool              `json:"tool,omitempty"`
+	Access *contracts.Access `json:"access,omitempty"`
 }
 
 // Specs returns every registered command's shape, sorted by path, with its help texts rendered in lang.
@@ -438,10 +476,27 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
 		}
-		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)]})
+		out = append(out, Spec{Path: cmd.Path, Help: help, Params: params, Tool: r.tools[key(cmd.Path)], Access: accessPointer(cmd.Access)})
 	}
 	sort.Slice(out, func(i, j int) bool { return key(out[i].Path) < key(out[j].Path) })
 	return out, errors.Join(failures...)
+}
+
+func accessPointer(access contracts.Access) *contracts.Access {
+	if !access.Valid() {
+		return nil
+	}
+	return &access
+}
+
+// AccessOf returns the declared access of the command at path, or nil when it declares none.
+func (r *Registry) AccessOf(path []string) *contracts.Access {
+	for index := range r.cmds {
+		if key(r.cmds[index].Path) == key(path) {
+			return accessPointer(r.cmds[index].Access)
+		}
+	}
+	return nil
 }
 
 func (r *Registry) helpText(translator *clitext.Translator, helpKey string) (string, error) {

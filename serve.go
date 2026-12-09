@@ -203,11 +203,15 @@ type gatewayStatus interface {
 	Unconfigured() []string
 	AwaitPending(ctx context.Context, window time.Duration, note func(failures []string, in time.Duration)) int
 	Failures() []string
+	Refused() []string
 }
 
 func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Key, clitext.Params)) {
 	for _, f := range hub.Unconfigured() {
 		emit(clitext.ServeGatewaySkipped, escapedParam(clitext.ParamFailure, f))
+	}
+	for _, kind := range hub.Refused() {
+		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind))
 	}
 	hub.AwaitPending(ctx, host.GatewayRetryWindow, func(failures []string, wait time.Duration) {
 		for _, f := range failures {

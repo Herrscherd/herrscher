@@ -189,13 +189,12 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 			return admission{}, err
 		}
 	}
-	contributed := h.isContributedCommand(args)
-	access := declaredAccess(path, contributed)
+	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
 		Principal:   principal,
 		Path:        path,
 		Contributed: contributed,
-		Access:      access,
+		Access:      h.reg.AccessOf(path),
 		Connector:   h.verbClass(path),
 		Subject:     h.subjectOf(principal, path, input),
 		Person:      personOf(h.st, principal),
@@ -222,18 +221,6 @@ func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path 
 		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)
 	}
 	return h.escalate(ctx, principal.Session, path, subject, shown)
-}
-
-func declaredAccess(path []string, contributed bool) *contracts.Access {
-	verb := path
-	if contributed && len(path) > 0 {
-		verb = path[1:]
-	}
-	access, ok := contracts.AccessOf(strings.Join(verb, " "))
-	if !ok {
-		return nil
-	}
-	return &access
 }
 
 func (h *hub) admitted(session string, path []string, subject string, role authz.Role, contributed bool, class authz.ConnectorClass) (admission, error) {

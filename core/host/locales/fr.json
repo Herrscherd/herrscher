@@ -650,6 +650,26 @@
     "other": "le genre de plugin {{.Name}} reprend une famille de commandes du cœur, il est refusé"
   },
   {
+    "id": "plugin.kind_claimed_by_connector",
+    "description": "Une commande de passerelle dont le premier mot est une famille de connecteur est écartée une fois par genre, Name porte le genre",
+    "other": "le genre de plugin {{.Name}} est la famille d'un connecteur : ses commandes sont écartées et le connecteur reste hébergé"
+  },
+  {
+    "id": "plugin.path_overlap",
+    "description": "A plugin verb whose path extends, or is extended by, a registered verb is refused at registration, Path carries the plugin verb and Existing the registered one",
+    "other": "le verbe du plugin « {{.Path}} » chevauche le verbe déjà enregistré « {{.Existing}} » : il est refusé. Vérifiez ce plugin."
+  },
+  {
+    "id": "plugin.memory_family_closed",
+    "description": "Un verbe mémoire de plugin hors des familles memory et skill est écarté à l'enregistrement, Path porte le verbe du plugin",
+    "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles memory et skill"
+  },
+  {
+    "id": "registry.clash",
+    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
+    "other": "la commande de l'hôte « {{.Path}} » chevauche la commande contribuée « {{.Existing}} » : l'hôte ne peut pas construire son registre de commandes"
+  },
+  {
     "id": "serve.registry",
     "description": "The command registry cannot be built, Detail carries the cause",
     "other": "construction du registre des commandes impossible : {{.Detail}}"

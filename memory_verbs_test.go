@@ -39,8 +39,8 @@ func TestMemoryLocateVerb(t *testing.T) {
 	if !strings.HasSuffix(loc.File, "/a/b.md") {
 		t.Fatalf("File = %q", loc.File)
 	}
-	if !strings.Contains(loc.Obsidian, "obsidian://open?vault=") {
-		t.Fatalf("Obsidian = %q", loc.Obsidian)
+	if !strings.Contains(loc.Link, "obsidian://open?vault=") {
+		t.Fatalf("Link = %q", loc.Link)
 	}
 }
 

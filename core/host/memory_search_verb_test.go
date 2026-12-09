@@ -12,7 +12,7 @@ import (
 )
 
 func TestMemorySearchVerbReturnsFormattedHits(t *testing.T) {
-	useRestoreMem(t, &restoreVerbMem{nodes: map[string]contracts.Node{
+	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
 		"facts/a": {Key: "facts/a", Kind: contracts.KindDecision, Title: "Some Decision"},
 	}})
 	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
@@ -29,7 +29,7 @@ func TestMemorySearchVerbReturnsFormattedHits(t *testing.T) {
 }
 
 func TestMemorySearchVerbRawFlag(t *testing.T) {
-	mem := useRestoreMem(t, &restoreVerbMem{nodes: make(map[string]contracts.Node)})
+	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
@@ -47,5 +47,23 @@ func TestMemorySearchVerbRawFlag(t *testing.T) {
 	}
 	if mem.lastQuery.IncludeRaw {
 		t.Errorf("IncludeRaw = true, want false when --raw is absent")
+	}
+}
+
+func TestMemoryUnlinkVerbDispatchesToMemory(t *testing.T) {
+	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"memory", "unlink", "--from", "facts/a", "--to", "facts/b"}))
+	if err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if out != "unlinked facts/a -> facts/b" {
+		t.Errorf("output = %q, want %q", out, "unlinked facts/a -> facts/b")
+	}
+	if mem.lastUnlink != [2]string{"facts/a", "facts/b"} {
+		t.Errorf("Unlink not dispatched, got %+v", mem.lastUnlink)
 	}
 }

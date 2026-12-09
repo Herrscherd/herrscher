@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"path/filepath"
@@ -63,7 +64,9 @@ func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {
 	seen := make(map[string]bool, len(commands))
 	for _, command := range commands {
 		verb := strings.Join(command.Path, " ")
-		if path, _, taken := reg.Resolve(command.Path); seen[verb] || (taken && slices.Equal(path, command.Path)) {
+		path, _, taken := reg.Resolve(command.Path)
+		_, overlaps := reg.Overlap(command.Path)
+		if seen[verb] || overlaps || (taken && slices.Equal(path, command.Path)) {
 			return &verbTakenError{Verb: verb}
 		}
 		seen[verb] = true
@@ -188,12 +191,44 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 	}
 }
 
-func (o Options) hostedConnectors(families []string) []*contracts.Connector {
+func (o Options) hostedConnectors(families []string, cliMessages *clitext.Messages) []*contracts.Connector {
 	reserved := slices.Concat(families, clientFamilies())
+	refused := warnRefusedConnector(o.Warnings, cliMessages, o.languageSource())
 	if o.Connectors == nil {
-		return Connectors(o.StatePath, reserved)
+		return Connectors(o.StatePath, reserved, refused)
 	}
-	return acceptedConnectors(o.Connectors, o.StatePath, reserved)
+	return acceptedConnectors(o.Connectors, o.StatePath, reserved, refused)
+}
+
+func warnRefusedConnector(out io.Writer, cliMessages *clitext.Messages, lang languageSource) func(family string, err error) {
+	return func(family string, err error) {
+		warnCatalog(out, cliMessages, lang, refusedConnectorKey(err), clitext.Params{clitext.ParamFamily: family})
+	}
+}
+
+type connectorRefusal struct {
+	cause error
+	key   clitext.Key
+}
+
+func connectorRefusals() []connectorRefusal {
+	return []connectorRefusal{
+		{contracts.ErrMissingResource, clitext.HostWarnRefusedConnector},
+		{contracts.ErrInvalidConnectorWord, clitext.HostWarnConnectorWord},
+		{contracts.ErrReservedFamily, clitext.HostWarnConnectorReserved},
+		{contracts.ErrFamilyTaken, clitext.HostWarnConnectorTaken},
+		{connectors.ErrFamilyFile, clitext.HostWarnConnectorFile},
+		{connectors.ErrFamilyDir, clitext.HostWarnConnectorDir},
+	}
+}
+
+func refusedConnectorKey(err error) clitext.Key {
+	for _, refusal := range connectorRefusals() {
+		if errors.Is(err, refusal.cause) {
+			return refusal.key
+		}
+	}
+	return clitext.HostWarnConnectorDeclared
 }
 
 func clientFamilies() []string {
@@ -248,7 +283,7 @@ func connectorProbe(service connectors.Service) health.Probe {
 // TerminalConnectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
 func TerminalConnectors() []*contracts.Connector {
-	return Connectors(DefaultStatePath(), clientFamilies())
+	return Connectors(DefaultStatePath(), clientFamilies(), func(string, error) {})
 }
 
 // ConnectorTerminalService is the service of connector on the catalogue

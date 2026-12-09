@@ -185,6 +185,31 @@
     "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
   },
   {
+    "id": "cli.plugin.env_prefix_refused",
+    "description": "Refus au démarrage d'un plugin dont le préfixe d'environnement déclaré effacerait des variables interdites, avec la raison dans Reason",
+    "other": "herrscher : le plugin {{.Kind}} est refusé, son préfixe d'environnement {{.Prefix}} {{.Reason}} ; corrigez son manifeste"
+  },
+  {
+    "id": "cli.plugin.env_prefix.empty",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : préfixe vide",
+    "other": "est vide, il effacerait toutes les variables"
+  },
+  {
+    "id": "cli.plugin.env_prefix.too_short",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : moins de trois caractères",
+    "other": "fait moins de trois caractères"
+  },
+  {
+    "id": "cli.plugin.env_prefix.shape",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : forme non conforme",
+    "other": "ne doit contenir que des lettres majuscules, des chiffres et des tirets bas, commencer par une lettre et finir par un tiret bas"
+  },
+  {
+    "id": "cli.plugin.env_prefix.reserved",
+    "description": "Raison du refus d'un préfixe d'environnement de plugin : famille de variables réservée",
+    "other": "touche à une famille de variables que l'hôte et le système lisent"
+  },
+  {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
     "other": "ouverture du fichier d'environnement : {{.Err}}"
@@ -373,6 +398,11 @@
     "id": "cli.serve.gateway_unavailable",
     "description": "Ligne d'erreur pour une passerelle restée indisponible au démarrage",
     "other": "herrscher : passerelle indisponible : {{.Failure}}"
+  },
+  {
+    "id": "cli.serve.gateway_refused",
+    "description": "Ligne d'erreur pour une passerelle refusée au démarrage parce qu'un plugin précédent déclare déjà son type",
+    "other": "herrscher : passerelle refusée, le type {{.Kind}} est déjà déclaré par un plugin précédent"
   },
   {
     "id": "cli.serve.hub_stopped",
@@ -1844,11 +1874,6 @@
     "other": "créer ou mettre à jour un nœud de mémoire"
   },
   {
-    "id": "cli.help.cmd.memory.restore",
-    "description": "Help of the command memory restore",
-    "other": "réactiver par sa clé un nœud de mémoire archivé (ou fusionné)"
-  },
-  {
     "id": "cli.help.cmd.memory.unlink",
     "description": "Help of the command memory unlink",
     "other": "supprimer le lien from→to entre deux nœuds de mémoire"
@@ -1857,11 +1882,6 @@
     "id": "cli.help.cmd.skill.list",
     "description": "Help of the command skill list",
     "other": "lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage"
-  },
-  {
-    "id": "cli.help.cmd.skill.approve",
-    "description": "Help of the command skill approve",
-    "other": "permettre de promouvoir une compétence apprise du périmètre privé de son agent vers le périmètre partagé du projet"
   },
   {
     "id": "cli.help.cmd.memory.search",
@@ -1914,16 +1934,6 @@
     "other": "contenu du nœud (markdown)"
   },
   {
-    "id": "cli.help.param.memory.restore.key",
-    "description": "Help of the --key param of the command memory restore",
-    "other": "clé du nœud"
-  },
-  {
-    "id": "cli.help.param.memory.restore.force",
-    "description": "Help of the --force param of the command memory restore",
-    "other": "se détacher de son parent si le nœud a été fusionné"
-  },
-  {
     "id": "cli.help.param.memory.unlink.from",
     "description": "Help of the --from param of the command memory unlink",
     "other": "clé du nœud source"
@@ -1937,16 +1947,6 @@
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
     "other": "nombre maximal de lignes (défaut 50)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.key",
-    "description": "Help of the --key param of the command skill approve",
-    "other": "clé du nœud de compétence (voir `skill list`)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.revoke",
-    "description": "Help of the --revoke param of the command skill approve",
-    "other": "effacer l'approbation à la place ; une promotion déjà faite n'est pas annulée"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -3169,11 +3169,6 @@
     "other": "dernier retour arrière de {{.Name}} annulé"
   },
   {
-    "id": "cli.host.memory.restored",
-    "description": "Reply of a host command, memory restored",
-    "other": "{{.Key}} restauré"
-  },
-  {
     "id": "cli.host.memory.unlinked",
     "description": "Reply of a host command, memory unlinked",
     "other": "lien retiré : {{.From}} -> {{.To}}"
@@ -3322,16 +3317,6 @@
     "id": "cli.host.memory.skill_last_used",
     "description": "Reply of a host command, memory skill last used",
     "other": "dernier usage {{.When}}"
-  },
-  {
-    "id": "cli.host.memory.skill_revoked",
-    "description": "Reply of a host command, memory skill revoked",
-    "other": "{{.Key}} révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)"
-  },
-  {
-    "id": "cli.host.memory.skill_approved",
-    "description": "Reply of a host command, memory skill approved",
-    "other": "{{.Key}} approuvé"
   },
   {
     "id": "cli.host.memory.search_none",
@@ -5228,14 +5213,9 @@
     "other": "durée moyenne {{.Duration}}"
   },
   {
-    "id": "cli.compaction.jev_share",
-    "description": "Rapport de compaction : la part des compactions Jev réussies (terminées ou courtes)",
-    "other": "Jev réussie {{.Percent}} ({{.Succeeded}} sur {{.Count}})"
-  },
-  {
-    "id": "cli.compaction.jev_behind",
-    "description": "Rapport de compaction : la part des sessions où l'étage backend a dû prendre le relais de Jev",
-    "other": "backend derrière Jev dans {{.Percent}} des sessions ({{.Behind}} sur {{.Sessions}})"
+    "id": "cli.compaction.behind",
+    "description": "Rapport de compaction : la part des sessions où l'étage a tourné et où l'étage backend a dû prendre le relais",
+    "other": "backend a pris le relais dans {{.Percent}} des sessions ({{.Behind}} sur {{.Sessions}})"
   },
   {
     "id": "cli.compaction.money",
@@ -9756,6 +9736,41 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Avertissement au démarrage, un changement MCP de session a été interrompu avant la régénération de ses fichiers, qui peuvent donc ne pas correspondre aux serveurs enregistrés",
     "other": "la session {{.Session}} peut ne pas correspondre à ses serveurs MCP : un changement a été interrompu avant la régénération de ses fichiers. Désactivez puis réactivez un serveur que cette session garde pour régénérer ses fichiers"
+  },
+  {
+    "id": "cli.host.warn.refused_connector",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce qu'une de ses opérations ne nomme aucune ressource, si bien que l'opérateur ne peut pas accorder l'accès à ce qu'elle touche",
+    "other": "le connecteur {{.Family}} a été écarté : une de ses opérations ne nomme aucune ressource, si bien que l'accès à ce qu'elle touche ne peut pas être accordé. Déclarez une ressource pour chaque opération du plugin"
+  },
+  {
+    "id": "cli.host.warn.connector_word",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son nom n'est pas un mot de connecteur valide",
+    "other": "le connecteur {{.Family}} a été écarté : son nom compte de 1 à 32 lettres minuscules, chiffres, - ou _, et commence par une lettre ou un chiffre"
+  },
+  {
+    "id": "cli.host.warn.connector_reserved",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son nom est celui d'une famille de commandes de l'hôte",
+    "other": "le connecteur {{.Family}} a été écarté : son nom est celui d'une famille de commandes de l'hôte"
+  },
+  {
+    "id": "cli.host.warn.connector_taken",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce qu'un autre connecteur déclare déjà sa famille",
+    "other": "le connecteur {{.Family}} a été écarté : un autre connecteur déclare déjà cette famille"
+  },
+  {
+    "id": "cli.host.warn.connector_file",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son catalogue ou son fichier de verrou prendrait le nom d'un fichier que l'hôte garde à côté",
+    "other": "le connecteur {{.Family}} a été écarté : son catalogue ou son fichier de verrou prendrait le nom d'un fichier que l'hôte garde à côté"
+  },
+  {
+    "id": "cli.host.warn.connector_dir",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté parce que son répertoire prendrait le nom d'un fichier ou d'un dossier que l'hôte garde à côté de son état",
+    "other": "le connecteur {{.Family}} a été écarté : son répertoire prendrait le nom d'un fichier ou d'un dossier que l'hôte garde à côté de son état"
+  },
+  {
+    "id": "cli.host.warn.connector_declared",
+    "description": "Avertissement au démarrage, un plugin de connecteur a été écarté pour une cause sans avis dédié ; le journal porte la cause",
+    "other": "le connecteur {{.Family}} a été écarté au démarrage : sa déclaration a été refusée. Vérifiez-la ; le journal contient la cause"
   },
   {"id": "cli.help.cmd.connector.propose", "description": "Aide du verbe propose d'une famille de connecteurs", "other": "proposer une écriture de la famille à garder plus tard pour l'opérateur, avec les arguments de l'écriture ; rien n'est écrit maintenant"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Aide du verbe proposals d'une famille de connecteurs", "other": "lister les propositions qui attendent l'opérateur"},

@@ -185,6 +185,31 @@
     "other": "herrscher: could not mark the process as non-dumpable, so other processes of this user may read its environment and memory: {{.Err}} (continuing)"
   },
   {
+    "id": "cli.plugin.env_prefix_refused",
+    "description": "Startup refusal of a plugin whose declared environment prefix would clear variables it must not, with the reason sentence in Reason",
+    "other": "herrscher: plugin {{.Kind}} refused, its environment prefix {{.Prefix}} {{.Reason}}; fix its manifest"
+  },
+  {
+    "id": "cli.plugin.env_prefix.empty",
+    "description": "Reason a plugin's environment prefix is refused: the empty prefix",
+    "other": "is empty, which would clear every variable"
+  },
+  {
+    "id": "cli.plugin.env_prefix.too_short",
+    "description": "Reason a plugin's environment prefix is refused: shorter than three characters",
+    "other": "is shorter than three characters"
+  },
+  {
+    "id": "cli.plugin.env_prefix.shape",
+    "description": "Reason a plugin's environment prefix is refused: not upper case letters, digits and underscores ending with an underscore",
+    "other": "must contain only upper case letters, digits and underscores, start with a letter and end with an underscore"
+  },
+  {
+    "id": "cli.plugin.env_prefix.reserved",
+    "description": "Reason a plugin's environment prefix is refused: it reaches into a family of variables the host and the system read",
+    "other": "reaches into a family of variables that the host and the system read"
+  },
+  {
     "id": "cli.env.open_failed",
     "description": "Error when an explicitly named env file cannot be opened",
     "other": "open env file: {{.Err}}"
@@ -373,6 +398,11 @@
     "id": "cli.serve.gateway_unavailable",
     "description": "Stderr line for a gateway that stayed down at startup",
     "other": "herrscher: gateway unavailable: {{.Failure}}"
+  },
+  {
+    "id": "cli.serve.gateway_refused",
+    "description": "Stderr line for a gateway plugin refused at startup because an earlier plugin already declares its kind",
+    "other": "herrscher: gateway refused, the kind {{.Kind}} is already declared by an earlier plugin"
   },
   {
     "id": "cli.serve.hub_stopped",
@@ -1844,11 +1874,6 @@
     "other": "upsert a memory node"
   },
   {
-    "id": "cli.help.cmd.memory.restore",
-    "description": "Help of the command memory restore",
-    "other": "reactivate an archived (or merged) memory node by key"
-  },
-  {
     "id": "cli.help.cmd.memory.unlink",
     "description": "Help of the command memory unlink",
     "other": "remove the edge from→to between two memory nodes"
@@ -1857,11 +1882,6 @@
     "id": "cli.help.cmd.skill.list",
     "description": "Help of the command skill list",
     "other": "list the skills agents wrote for themselves, with their state, approval and last use"
-  },
-  {
-    "id": "cli.help.cmd.skill.approve",
-    "description": "Help of the command skill approve",
-    "other": "let a learned skill be promoted from its agent's private scope to the shared project scope"
   },
   {
     "id": "cli.help.cmd.memory.search",
@@ -1914,16 +1934,6 @@
     "other": "node body (markdown)"
   },
   {
-    "id": "cli.help.param.memory.restore.key",
-    "description": "Help of the --key param of the command memory restore",
-    "other": "node key"
-  },
-  {
-    "id": "cli.help.param.memory.restore.force",
-    "description": "Help of the --force param of the command memory restore",
-    "other": "detach from its umbrella if the node was merged"
-  },
-  {
     "id": "cli.help.param.memory.unlink.from",
     "description": "Help of the --from param of the command memory unlink",
     "other": "source node key"
@@ -1937,16 +1947,6 @@
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
     "other": "max rows (default 50)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.key",
-    "description": "Help of the --key param of the command skill approve",
-    "other": "skill node key (see `skill list`)"
-  },
-  {
-    "id": "cli.help.param.skill.approve.revoke",
-    "description": "Help of the --revoke param of the command skill approve",
-    "other": "clear the approval instead; a promotion already made is not undone"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -3169,11 +3169,6 @@
     "other": "undid the last rewind of {{.Name}}"
   },
   {
-    "id": "cli.host.memory.restored",
-    "description": "Reply of a host command, memory restored",
-    "other": "restored {{.Key}}"
-  },
-  {
     "id": "cli.host.memory.unlinked",
     "description": "Reply of a host command, memory unlinked",
     "other": "unlinked {{.From}} -> {{.To}}"
@@ -3322,16 +3317,6 @@
     "id": "cli.host.memory.skill_last_used",
     "description": "Reply of a host command, memory skill last used",
     "other": "last used {{.When}}"
-  },
-  {
-    "id": "cli.host.memory.skill_revoked",
-    "description": "Reply of a host command, memory skill revoked",
-    "other": "revoked {{.Key}} (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)"
-  },
-  {
-    "id": "cli.host.memory.skill_approved",
-    "description": "Reply of a host command, memory skill approved",
-    "other": "approved {{.Key}}"
   },
   {
     "id": "cli.host.memory.search_none",
@@ -5228,14 +5213,9 @@
     "other": "average {{.Duration}}"
   },
   {
-    "id": "cli.compaction.jev_share",
-    "description": "Compaction report: the share of Jev compactions that succeeded (done or short)",
-    "other": "Jev succeeded {{.Percent}} ({{.Succeeded}} of {{.Count}})"
-  },
-  {
-    "id": "cli.compaction.jev_behind",
-    "description": "Compaction report: the share of sessions where the backend stage had to run after Jev",
-    "other": "backend behind Jev in {{.Percent}} of sessions ({{.Behind}} of {{.Sessions}})"
+    "id": "cli.compaction.behind",
+    "description": "Compaction report: the share of the sessions where the stage ran and the backend stage had to run after it",
+    "other": "backend ran after it in {{.Percent}} of sessions ({{.Behind}} of {{.Sessions}})"
   },
   {
     "id": "cli.compaction.money",
@@ -9771,6 +9751,41 @@
     "id": "cli.host.warn.mcp_pending",
     "description": "Warning at startup, a session's MCP change was interrupted before its files were regenerated, so those files may not match the saved servers",
     "other": "session {{.Session}} may not match its MCP servers: a change was interrupted before its files were regenerated. Turn off and on again a server this session keeps to regenerate its files"
+  },
+  {
+    "id": "cli.host.warn.refused_connector",
+    "description": "Warning at startup, a connector plugin was left out because one of its operations names no resource, so the operator cannot grant access to what it touches",
+    "other": "connector {{.Family}} was left out: one of its operations names no resource, so access to what it touches cannot be granted. The plugin must name a resource for each of its operations"
+  },
+  {
+    "id": "cli.host.warn.connector_word",
+    "description": "Warning at startup, a connector plugin was left out because its name is not a valid connector word",
+    "other": "connector {{.Family}} was left out: its name is 1 to 32 lowercase letters, digits, - or _, starting with a letter or a digit"
+  },
+  {
+    "id": "cli.host.warn.connector_reserved",
+    "description": "Warning at startup, a connector plugin was left out because its name is a verb family of the host",
+    "other": "connector {{.Family}} was left out: its name is the name of a verb family of the host"
+  },
+  {
+    "id": "cli.host.warn.connector_taken",
+    "description": "Warning at startup, a connector plugin was left out because another connector already declares its family",
+    "other": "connector {{.Family}} was left out: another connector already declares this family"
+  },
+  {
+    "id": "cli.host.warn.connector_file",
+    "description": "Warning at startup, a connector plugin was left out because its catalogue or lock file would take the name of a file the host keeps beside it",
+    "other": "connector {{.Family}} was left out: its catalogue or lock file would take the name of a file the host keeps beside it"
+  },
+  {
+    "id": "cli.host.warn.connector_dir",
+    "description": "Warning at startup, a connector plugin was left out because its directory would take the name of a file or directory the host keeps beside its state",
+    "other": "connector {{.Family}} was left out: its directory would take the name of a file or directory the host keeps beside its state"
+  },
+  {
+    "id": "cli.host.warn.connector_declared",
+    "description": "Warning at startup, a connector plugin was left out for a cause without a dedicated notice; the log holds the cause",
+    "other": "connector {{.Family}} was left out at startup: its declaration was refused. Check it; the log holds the cause"
   },
   {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
   {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},

@@ -140,6 +140,13 @@ type Request struct {
 	Person      string
 }
 
+func (req Request) class() ConnectorClass {
+	if req.Connector == NotConnector && req.Contributed && req.Access != nil && req.Access.Level == contracts.LevelAdmin {
+		return ConnectorOperatorOnly
+	}
+	return req.Connector
+}
+
 // Undeclared reports whether a plugin verb carries no declared resource and level, which only the owner may run.
 func Undeclared(req Request, role Role) bool {
 	return req.Contributed && req.Access == nil && role != RoleOwner && role != RoleNone
@@ -228,7 +235,7 @@ func agentDenies() []string {
 		"host add", "host check", "host provision", "host rm", roleFamily, deviceFamily, personFamily, connFamily, vaultFamily,
 		"schedule add", "schedule rm", "schedule run", "schedule pause", "schedule resume",
 		"service *", "set *", "plugin add", "plugin rm",
-		"skill approve", "memory forget",
+		"memory forget",
 		sessionCreate,
 		"session close", "session archive", "session resume", "session interrupt",
 		"session switch", "session set-budget",
@@ -304,7 +311,7 @@ func Escalable(req Request, role Role) bool {
 		return false
 	}
 	verb := strings.Join(req.Path, " ")
-	return !permits(role, verb, req.Contributed, req.Connector) && !isNeverForSessions(verb, req.Connector)
+	return !permits(role, verb, req.Contributed, req.class()) && !isNeverForSessions(verb, req.class())
 }
 
 // Decide answers whether the request may run, and why not when it may not.
@@ -318,7 +325,7 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	if Undeclared(req, role) {
 		return false, Refusal{}
 	}
-	if !permits(role, verb, req.Contributed, req.Connector) {
+	if !permits(role, verb, req.Contributed, req.class()) {
 		return false, refusal(req, role, verb)
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
@@ -376,10 +383,10 @@ func isSessionCreate(verb string) bool {
 
 func refusal(req Request, role Role, verb string) Refusal {
 	if role == RoleAgent || role == RoleSteward {
-		return sessionRefusal(verb, req.Connector)
+		return sessionRefusal(verb, req.class())
 	}
 	for _, candidate := range []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner} {
-		if permits(candidate, verb, req.Contributed, req.Connector) {
+		if permits(candidate, verb, req.Contributed, req.class()) {
 			return Refusal{Kind: RefusalNeedsRole, Verb: verb, Principal: req.Principal.ID, Held: role, Needed: candidate}
 		}
 	}

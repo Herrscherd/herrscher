@@ -168,6 +168,18 @@ and therefore needs the write level on that folder.
    of `connectors.AccessRead`: the rename runs and the file is gone from its old
    name.
 
+## Registration order
+
+The host builds its command registry once, at startup, in a fixed order:
+
+1. The host verbs, all of them, so a plugin can never displace one.
+2. The plugin memory verbs, in the order the plugins registered them.
+3. The contributed commands, in gateway order: the order in which the gateway plugins are declared, as `GatewayHub.Kinds()` lists them. It never depends on which gateway came up first or on a `Retry`. A contributed command's path starts with its gateway's kind, so two different gateways never overlap. Two gateway plugins declaring the same kind are not both used: the first declared owns the kind, and the later one is refused at startup with a notice, before anything is built. If the first cannot come up, the kind stays down; the later declaration is not tried in its place.
+
+The first command to claim a path wins. A later command whose path overlaps it, that is, extends it or is extended by it, is set aside: the host prints a notice that names both paths and starts anyway. The overlap rule applies on every channel and in every family.
+
+A plugin command whose first word is a core command family is set aside with a notice that names the family. The memory channel is the one exception, and it is closed: it admits only verbs whose first word is `memory` or `skill`, the two open families. A memory verb outside them, whether its first word is a gateway kind, a host family or any other word, is set aside with a notice that names the verb and says the channel admits only those two families. A memory verb inside them may add to the family, with the access level it declares (an admin verb stays admin), but never overlaps a command the host registers there. Two memory verbs that overlap are resolved by declaration order: the first declared keeps its path, and the later one is set aside with an overlap notice, in either mount order. Contributed commands get no open family, so they cannot reach `memory` or `skill`. Since the memory channel admits nothing outside those two families, a gateway command and a memory verb can never share a path, whichever is declared first. A refused verb reserves nothing: a memory verb set aside leaves its first word free, so a connector of that family still loads. The connector families are registered before the contributed commands, so a gateway command whose first word is a connector family is set aside with a notice that names the connector family, once per kind however many of its commands are declared, and the connector stays hosted. A connector refused at startup is named in a notice. For the causes the host names (an invalid name, a reserved family, a family already taken, a catalogue or directory that would take a host file, a missing resource), the notice gives the cause in the language of the host. Any other fault of the declaration, such as a missing function, a function declared twice, an occupation window whose from or to is not a value the operation declares, or a reserved verb or setting, makes the notice say the connector was refused at startup and point to the log, which holds the cause.
+
 ## Connectors
 
 A connector plugin brings an external capability an agent reads from or acts
@@ -220,7 +232,7 @@ like a verb herrscher gives every family, such as `list` or `grant`, or a
 setting keyed like a flag of `add`, such as `kind` or `folders`, included),
 when its family is a verb of herrscher or of an earlier connector, or when
 its catalogue would take the name of a file herrscher keeps in that
-directory, as the families `secret` and `operator-post` would.
+directory, as the families `secret` and `operator-post` would. For the causes the host names, the notice gives the cause in the host's language and does not repeat the English error text; for any other fault of the declaration, it names the connector and points to the log.
 
 Writing one takes a declaration and one function per operation:
 

@@ -73,7 +73,7 @@ func TestSkillVerbsAreRegistered(t *testing.T) {
 	for _, s := range specs {
 		have[strings.Join(s.Path, " ")] = true
 	}
-	for _, want := range []string{"skill list", "skill approve"} {
+	for _, want := range []string{"skill list"} {
 		if !have[want] {
 			t.Errorf("%q is not dispatched", want)
 		}

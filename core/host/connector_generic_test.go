@@ -31,7 +31,7 @@ func notesConnector(store *memoryNotes) *contracts.Connector {
 		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryNotes, error) {
 			return store, nil
 		},
-		contracts.NewOperation(contracts.OperationSpec{Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}},
 			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
 				notes.mu.Lock()
 				defer notes.mu.Unlock()
@@ -41,7 +41,7 @@ func notesConnector(store *memoryNotes) *contracts.Connector {
 				}
 				return contracts.OperationOutput{Data: saved}, nil
 			}),
-		contracts.NewOperation(contracts.OperationSpec{Name: "put", Help: "notes.op.put", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, key, text}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "put", Help: "notes.op.put", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, key, text}},
 			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
 				saved, _ := call.Value("text")
 				notes.mu.Lock()
@@ -49,7 +49,7 @@ func notesConnector(store *memoryNotes) *contracts.Connector {
 				notes.texts[call.Path("key").String()] = saved
 				return contracts.OperationOutput{}, nil
 			}),
-		contracts.NewOperation(contracts.OperationSpec{Name: "purge", Help: "notes.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, key}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "purge", Help: "notes.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, key}},
 			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
 				notes.mu.Lock()
 				defer notes.mu.Unlock()

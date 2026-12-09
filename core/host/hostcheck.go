@@ -20,6 +20,10 @@ func warnCatalog(out io.Writer, cliMessages *clitext.Messages, lang languageSour
 	logWriteFailure(fmt.Fprintln(warningWriter(out), text))
 }
 
+func warnHostError(out io.Writer, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, err error) {
+	logWriteFailure(fmt.Fprintln(warningWriter(out), localizeHostError(messages, cliMessages, lang(), err).Error()))
+}
+
 type hostProbe struct {
 	pinned  string
 	scanned string

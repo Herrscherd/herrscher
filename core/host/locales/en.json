@@ -650,6 +650,26 @@
     "other": "plugin kind {{.Name}} reuses a core command family, so it is refused"
   },
   {
+    "id": "plugin.kind_claimed_by_connector",
+    "description": "A gateway command whose first word is a connector family is set aside once per Kind, Name carries the Kind",
+    "other": "plugin kind {{.Name}} is the family of a connector, so its commands are set aside and the connector stays hosted"
+  },
+  {
+    "id": "plugin.path_overlap",
+    "description": "A plugin verb whose path extends, or is extended by, a registered verb is refused at registration, Path carries the plugin verb and Existing the registered one",
+    "other": "plugin verb {{.Path}} overlaps the registered verb {{.Existing}}, so it is refused"
+  },
+  {
+    "id": "plugin.memory_family_closed",
+    "description": "A plugin memory verb outside the memory and skill families is set aside at registration, Path carries the plugin verb",
+    "other": "plugin memory verb {{.Path}} is set aside: the memory channel only admits the memory and skill families"
+  },
+  {
+    "id": "registry.clash",
+    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
+    "other": "host command {{.Path}} overlaps the contributed command {{.Existing}}, so the host cannot build its command registry"
+  },
+  {
     "id": "serve.registry",
     "description": "The command registry cannot be built, Detail carries the cause",
     "other": "build command registry: {{.Detail}}"

@@ -3,7 +3,9 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,16 +13,54 @@ import (
 )
 
 func TestLocalRunsInPlace(t *testing.T) {
-	cmd := Local{}.Command(context.Background(), "/srv/work/proj", "git", "status")
-	if cmd.Dir != "/srv/work/proj" {
+	repo := newTestRepo(t)
+	cmd := Local{}.Command(context.Background(), repo, "git", "status")
+	if cmd.Dir != repo {
 		t.Fatalf("Dir = %q", cmd.Dir)
 	}
 	if got := strings.Join(cmd.Args, " "); got != "git status" {
 		t.Fatalf("argv = %q", got)
 	}
+	overrides := gitConfigOverrides(cmd.Env)
+	want := map[string]string{
+		"core.fsmonitor":          "false",
+		"protocol.ext.allow":      "never",
+		"submodule.recurse":       "false",
+		"fetch.recurseSubmodules": "false",
+	}
+	for key, value := range want {
+		if got, ok := overrides[key]; !ok || got != value {
+			t.Fatalf("override %s = %q (set %v), want %q: %v", key, got, ok, value, cmd.Env)
+		}
+	}
+	if len(overrides) != len(want) {
+		t.Fatalf("overrides = %v, want exactly %v", overrides, want)
+	}
 	if got := (Local{}).Describe(); got != "local" {
 		t.Fatalf("Describe = %q", got)
 	}
+}
+
+func gitConfigOverrides(env []string) map[string]string {
+	count, err := strconv.Atoi(envValue(env, "GIT_CONFIG_COUNT"))
+	if err != nil {
+		return nil
+	}
+	overrides := make(map[string]string, count)
+	for position := range count {
+		key := envValue(env, fmt.Sprintf("GIT_CONFIG_KEY_%d", position))
+		overrides[key] = envValue(env, fmt.Sprintf("GIT_CONFIG_VALUE_%d", position))
+	}
+	return overrides
+}
+
+func envValue(env []string, name string) string {
+	for _, entry := range env {
+		if value, ok := strings.CutPrefix(entry, name+"="); ok {
+			return value
+		}
+	}
+	return ""
 }
 
 func TestSSHBuildsACdAndExecScript(t *testing.T) {

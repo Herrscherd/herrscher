@@ -4229,6 +4229,26 @@
     "other": "cannot read the branch checked out at {{.Path}} (detached HEAD?): {{.Err}}"
   },
   {
+    "id": "cli.worktree.git_submodule_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_submodule_refused)",
+    "other": "refused: the submodule command would run the commands of each submodule's configuration"
+  },
+  {
+    "id": "cli.worktree.git_recursion_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_recursion_refused)",
+    "other": "refused: {{.Option}} would descend into submodules and run their configured transport"
+  },
+  {
+    "id": "cli.worktree.git_uploadpack_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_uploadpack_refused)",
+    "other": "refused: the repository sets {{.Key}}, which would run a program during transport"
+  },
+  {
+    "id": "cli.worktree.git_settings_unreadable",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
+    "other": "cannot read the command settings of the repository: {{.Err}}"
+  },
+  {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
     "other": "cannot verify clean state of {{.Path}}: {{.Err}}"

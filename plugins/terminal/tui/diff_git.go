@@ -80,11 +80,10 @@ func execRunner(ctx context.Context, dir string, env []string, tool cliTool, arg
 	if len(args) == 0 {
 		return "", errNoArguments
 	}
-	cmd, err := commandFor(ctx, tool, args)
+	cmd, err := commandFor(ctx, dir, tool, args)
 	if err != nil {
 		return "", err
 	}
-	cmd.Dir = dir
 	cmd.Env = append(cmd.Env, env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -94,10 +93,10 @@ func execRunner(ctx context.Context, dir string, env []string, tool cliTool, arg
 	return stdout.String(), nil
 }
 
-func commandFor(ctx context.Context, tool cliTool, args []string) (*exec.Cmd, error) {
+func commandFor(ctx context.Context, dir string, tool cliTool, args []string) (*exec.Cmd, error) {
 	switch tool {
 	case toolGit:
-		return gitenv.Command(ctx, args...), nil
+		return gitenv.CommandIn(ctx, dir, args...), nil
 	default:
 		return nil, errUnknownTool
 	}
@@ -247,10 +246,19 @@ func (r gitRepo) git(ctx context.Context, args ...string) (string, error) {
 
 func (r gitRepo) optionalValue(ctx context.Context, args ...string) (string, error) {
 	out, err := r.git(ctx, args...)
-	if failure, ok := errors.AsType[*commandError](err); ok && failure.exitCode == gitExitMissing {
+	if absentValue(err) {
 		return "", nil
 	}
 	return strings.TrimSpace(out), err
+}
+
+func absentValue(err error) bool {
+	failure, ok := errors.AsType[*commandError](err)
+	if !ok || failure.exitCode != gitExitMissing {
+		return false
+	}
+	_, exited := errors.AsType[*exec.ExitError](failure.cause)
+	return exited
 }
 
 func (r gitRepo) snapshot(ctx context.Context) (string, error) {
@@ -360,7 +368,7 @@ func (r gitRepo) loadDiff(ctx context.Context, scope diffScope, turnStart string
 	if err != nil {
 		return report, err
 	}
-	patch, err := r.git(ctx, "diff", diffPatchFlags, "--no-color", "--no-ext-diff", "-U3", "--src-prefix=a/", "--dst-prefix=b/", from, now)
+	patch, err := r.git(ctx, "diff", diffPatchFlags, "--no-color", "-U3", "--src-prefix=a/", "--dst-prefix=b/", from, now)
 	if err != nil {
 		return report, err
 	}

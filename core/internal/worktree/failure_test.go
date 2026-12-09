@@ -3,6 +3,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -54,5 +55,27 @@ func TestFailureWithAKeyNoCatalogDeclaresShowsTheKey(t *testing.T) {
 	failure := NewFailure(clitext.NewMessages(), clitext.Key("cli.worktree.undeclared"), nil, nil)
 	if text := failure.Text(i18n.French); text != "cli.worktree.undeclared" {
 		t.Fatalf("undeclared key rendered %q", text)
+	}
+}
+
+func TestCleanRefusalReadsInFrench(t *testing.T) {
+	repo := initRepo(t)
+	if out, err := exec.CommandContext(t.Context(), "git", "-C", repo, "config", "remote.origin.uploadpack", "/bin/true").CombinedOutput(); err != nil {
+		t.Fatalf("git config: %v: %s", err, out)
+	}
+	_, err := NewWorktreer(clitext.NewMessages(), "inst").IsCleanAt(t.Context(), repo)
+	if err == nil {
+		t.Fatal("want a refusal for a repo that sets remote.origin.uploadpack")
+	}
+	var failure FailureError
+	if !errors.As(err, &failure) {
+		t.Fatalf("err = %T %v, want a FailureError", err, err)
+	}
+	french := failure.Text(i18n.French)
+	if !strings.Contains(french, "refusé : le dépôt définit remote.origin.uploadpack") {
+		t.Fatalf("french = %q", french)
+	}
+	if strings.Contains(french, "refused:") {
+		t.Fatalf("english refusal reached the french operator: %q", french)
 	}
 }

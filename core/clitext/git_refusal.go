@@ -1,0 +1,39 @@
+package clitext
+
+import (
+	"errors"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/gitenv"
+)
+
+// GitRefusal reports the typed refusal of the gitenv package found in err, with its
+// English text and its text rendered in lang. found is false when err carries no
+// refusal, or when the catalog cannot render it.
+func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bool) {
+	var uploadPack gitenv.UploadPackRefusalError
+	if errors.As(err, &uploadPack) {
+		return m.localizeRefusal(lang, uploadPack, GitUploadPackRefused, Params{ParamKey: uploadPack.Key})
+	}
+	var submodule gitenv.SubmoduleRefusalError
+	if errors.As(err, &submodule) {
+		return m.localizeRefusal(lang, submodule, GitSubmoduleRefused, Params{})
+	}
+	var recursion gitenv.RecursionRefusalError
+	if errors.As(err, &recursion) {
+		return m.localizeRefusal(lang, recursion, GitRecursionRefused, Params{ParamOption: recursion.Option})
+	}
+	var settings gitenv.SettingsError
+	if errors.As(err, &settings) {
+		return m.localizeRefusal(lang, settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()})
+	}
+	return "", "", false
+}
+
+func (m *Messages) localizeRefusal(lang i18n.Language, refusal error, key Key, params Params) (string, string, bool) {
+	local, err := m.Text(lang, key, params)
+	if err != nil {
+		return "", "", false
+	}
+	return refusal.Error(), local, true
+}

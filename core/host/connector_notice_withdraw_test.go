@@ -41,7 +41,7 @@ func postedNoticeVerbs(t *testing.T, notice noticeKey) (*connectorVerbs, *operat
 func deliverWithdrawal(t *testing.T, verbs *connectorVerbs, gateway *withdrawingGateway, id string) bool {
 	t.Helper()
 	gateways := func() []Deps { return []Deps{{Gateway: gateway}} }
-	delivered, err := verbs.deliverNotice(t.Context(), &noticeSlot{}, "gdrive", nil, contracts.OperatorNotice{ID: id, Withdraw: true}, gateways)
+	delivered, err := verbs.deliverNotice(t.Context(), &noticeSlot{}, "charlie", nil, contracts.OperatorNotice{ID: id, Withdraw: true}, gateways)
 	if err != nil {
 		t.Fatalf("deliverNotice withdrawal: %v", err)
 	}
@@ -49,7 +49,7 @@ func deliverWithdrawal(t *testing.T, verbs *connectorVerbs, gateway *withdrawing
 }
 
 func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
-	key := noticeKey{instance: "gdrive", id: "notice-1"}
+	key := noticeKey{instance: "charlie", id: "notice-1"}
 	verbs, ledger := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
@@ -65,7 +65,7 @@ func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
-	key := noticeKey{instance: "gdrive", id: "notice-1"}
+	key := noticeKey{instance: "charlie", id: "notice-1"}
 	verbs, ledger := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{err: contracts.ErrMessageAbsent}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
@@ -92,7 +92,7 @@ func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *
 }
 
 func TestARefusedWithdrawalNoticeIsKeptPendingAndNotAcknowledged(t *testing.T) {
-	key := noticeKey{instance: "gdrive", id: "notice-1"}
+	key := noticeKey{instance: "charlie", id: "notice-1"}
 	verbs, ledger := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{err: errors.New("the gateway refused the withdrawal")}
 	if deliverWithdrawal(t, verbs, gateway, "notice-1") {

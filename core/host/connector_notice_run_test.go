@@ -27,7 +27,7 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 		return nil
 	})
 	catalog := connectors.Open(filepath.Join(t.TempDir(), "drives"), noticeRunFamily)
-	if err := catalog.Add(t.Context(), connectors.Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
+	if err := catalog.Add(t.Context(), connectors.Instance{Name: "charlie", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	verbs := &connectorVerbs{

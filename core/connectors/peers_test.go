@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
-const peerFamily = "agenda"
+const peerFamily = "bravo"
 
 func declaredByPeersSetting(settings contracts.PluginConfig) ([]contracts.ConnectorName, error) {
 	raw := settings.Get("peers")
@@ -77,8 +77,8 @@ func (h peerHarness) resolve(t *testing.T, raw string) (any, error) {
 }
 
 func TestDeclaredPeerIsResolvedThroughItsConnector(t *testing.T) {
-	h := newPeerHarness(t, "agenda", "agenda")
-	value, err := h.resolve(t, "agenda")
+	h := newPeerHarness(t, "bravo", "bravo")
+	value, err := h.resolve(t, "bravo")
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -88,8 +88,8 @@ func TestDeclaredPeerIsResolvedThroughItsConnector(t *testing.T) {
 }
 
 func TestPeerNotDeclaredIsNeverCalled(t *testing.T) {
-	h := newPeerHarness(t, "", "agenda")
-	_, err := h.resolve(t, "agenda")
+	h := newPeerHarness(t, "", "bravo")
+	_, err := h.resolve(t, "bravo")
 	if !errors.Is(err, contracts.ErrPeerNotPermitted) {
 		t.Fatalf("err %v, want ErrPeerNotPermitted", err)
 	}
@@ -99,7 +99,7 @@ func TestPeerNotDeclaredIsNeverCalled(t *testing.T) {
 }
 
 func TestUndeclaredInstanceIsNeverResolved(t *testing.T) {
-	h := newPeerHarness(t, "agenda", "agenda", "voisin")
+	h := newPeerHarness(t, "bravo", "bravo", "voisin")
 	_, err := h.resolve(t, "voisin")
 	if !errors.Is(err, contracts.ErrPeerNotPermitted) {
 		t.Fatalf("err %v, want ErrPeerNotPermitted", err)
@@ -110,8 +110,8 @@ func TestUndeclaredInstanceIsNeverResolved(t *testing.T) {
 }
 
 func TestDeclaredPeerAbsentFromTheHostIsReported(t *testing.T) {
-	h := newPeerHarness(t, "agenda")
-	_, err := h.resolve(t, "agenda")
+	h := newPeerHarness(t, "bravo")
+	_, err := h.resolve(t, "bravo")
 	if !errors.Is(err, contracts.ErrPeerAbsent) {
 		t.Fatalf("err %v, want ErrPeerAbsent", err)
 	}
@@ -121,13 +121,13 @@ func TestDeclaredPeerAbsentFromTheHostIsReported(t *testing.T) {
 }
 
 func TestRegistrationRefusesADeclaredPeerThatIsAbsent(t *testing.T) {
-	absent := newPeerHarness(t, "agenda")
-	err := absent.service.CheckPeers(contracts.PluginConfig{Settings: map[string]string{"peers": "agenda"}})
+	absent := newPeerHarness(t, "bravo")
+	err := absent.service.CheckPeers(contracts.PluginConfig{Settings: map[string]string{"peers": "bravo"}})
 	if !errors.Is(err, contracts.ErrPeerAbsent) {
 		t.Fatalf("CheckPeers %v, want ErrPeerAbsent", err)
 	}
-	present := newPeerHarness(t, "", "agenda")
-	if err := present.service.CheckPeers(contracts.PluginConfig{Settings: map[string]string{"peers": "agenda"}}); err != nil {
+	present := newPeerHarness(t, "", "bravo")
+	if err := present.service.CheckPeers(contracts.PluginConfig{Settings: map[string]string{"peers": "bravo"}}); err != nil {
 		t.Fatalf("CheckPeers on a held instance: %v", err)
 	}
 }

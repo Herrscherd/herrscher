@@ -4209,6 +4209,26 @@
     "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?) : {{.Err}}"
   },
   {
+    "id": "cli.worktree.git_submodule_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_submodule_refused)",
+    "other": "refusé : la commande submodule lancerait les commandes de la configuration de chaque sous-module"
+  },
+  {
+    "id": "cli.worktree.git_recursion_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_recursion_refused)",
+    "other": "refusé : {{.Option}} descendrait dans les sous-modules et lancerait leur transport configuré"
+  },
+  {
+    "id": "cli.worktree.git_uploadpack_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_uploadpack_refused)",
+    "other": "refusé : le dépôt définit {{.Key}}, ce qui lancerait un programme pendant le transport"
+  },
+  {
+    "id": "cli.worktree.git_settings_unreadable",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
+    "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"
+  },
+  {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
     "other": "impossible de vérifier l'état propre de {{.Path}} : {{.Err}}"
@@ -9790,6 +9810,8 @@
   {"id": "cli.host.connector.proposed", "description": "Réponse du verbe propose", "other": "la proposition {{.ID}} pour {{.Instance}} attend l'opérateur : rien n'a été écrit."},
   {"id": "cli.host.connector.ignored", "description": "Réponse du verbe ignore", "other": "la proposition {{.ID}} est ignorée et retirée."},
   {"id": "cli.host.connector.no_proposals", "description": "Texte quand aucune proposition n'attend dans une famille", "other": "aucune proposition n'attend pour la famille {{.Family}}"},
+  {"id": "cli.host.fault.peer_absent", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand une instance déclarée manque sur l'hôte", "other": "une instance déclarée n'existe plus sur cet hôte"},
+  {"id": "cli.host.fault.peer_not_permitted", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand le connecteur ne déclare pas l'instance", "other": "le connecteur ne déclare pas cette instance dans ses réglages"},
   {"id": "cli.host.fault.session_close_in_progress", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est en cours de fermeture et ne peut pas encore être reprise", "other": "la session est en cours de fermeture et ne peut pas être reprise tant que sa fermeture n'est pas terminée. Attendez la fin de la fermeture, puis reprenez-la"},
   {"id": "cli.host.fault.session_workdir_gone", "description": "Erreur d'un verbe de session montrée à l'opérateur quand le dossier de la session n'existe plus, donc elle ne peut pas être reprise", "other": "son dossier n'existe plus, donc la session ne peut pas être reprise. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier"},
   {"id": "cli.host.fault.session_close_unrecorded", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est arrêtée parce que sa fermeture n'a pas été enregistrée", "other": "la session est arrêtée parce que sa fermeture n'a pas été enregistrée : sa suppression n'a pas pu être écrite, donc elle reste arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."},

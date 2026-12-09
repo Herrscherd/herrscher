@@ -926,7 +926,11 @@ func writeFile(messages *clitext.Messages, write FileWrite) error {
 func runCapture(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	cmd.Env = append(gitenv.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = gitenv.Environ()
+	if name == "git" {
+		cmd = gitenv.CommandIn(ctx, dir, args...)
+	}
+	cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.CombinedOutput()
 	return []byte(strings.TrimSpace(string(out))), err
 }

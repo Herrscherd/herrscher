@@ -274,6 +274,9 @@ func (v *connectorVerbs) add(ctx context.Context, input contracts.Input) (contra
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	if err := v.service.CheckPeers(contracts.PluginConfig{Settings: request.instance().Settings}); err != nil {
+		return contracts.Result{}, err
+	}
 	if err := v.service.Free(ctx, request.name); err != nil {
 		return contracts.Result{}, err
 	}

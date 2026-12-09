@@ -37,7 +37,7 @@ func (f FailureError) Unwrap() error { return f.Cause }
 func (f FailureError) Text(lang i18n.Language) string {
 	params := make(clitext.Params, len(f.Params))
 	for name, value := range f.Params {
-		params[name] = renderParam(lang, value)
+		params[name] = f.renderParam(lang, value)
 	}
 	text, err := f.messages.Text(lang, f.Key, params)
 	if err != nil {
@@ -46,7 +46,7 @@ func (f FailureError) Text(lang i18n.Language) string {
 	return text
 }
 
-func renderParam(lang i18n.Language, value any) any {
+func (f FailureError) renderParam(lang i18n.Language, value any) any {
 	err, isError := value.(error)
 	if !isError {
 		return value
@@ -54,6 +54,9 @@ func renderParam(lang i18n.Language, value any) any {
 	var failure FailureError
 	if errors.As(err, &failure) {
 		return strings.Replace(err.Error(), failure.Error(), failure.Text(lang), 1)
+	}
+	if _, local, isGitRefusal := f.messages.GitRefusal(lang, err); isGitRefusal {
+		return local
 	}
 	return err.Error()
 }

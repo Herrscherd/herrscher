@@ -90,6 +90,8 @@ const (
 	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
 	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
 	HostFaultSessionWorkdirGone             = "cli.host.fault.session_workdir_gone"
+	HostFaultPeerAbsent                     = "cli.host.fault.peer_absent"
+	HostFaultPeerNotPermitted               = "cli.host.fault.peer_not_permitted"
 )
 
 const (
@@ -209,6 +211,8 @@ func connectorKeys() map[Key][]string {
 		HostFaultSessionCloseUnrecorded:                nil,
 		HostFaultSessionCloseInProgress:                nil,
 		HostFaultSessionWorkdirGone:                    nil,
+		HostFaultPeerAbsent:                            nil,
+		HostFaultPeerNotPermitted:                      nil,
 		"cli.host.fault.connector_add_setting":         nil,
 	}
 }

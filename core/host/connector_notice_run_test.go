@@ -41,7 +41,7 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		host.runNotifies(ctx, slog.New(slog.DiscardHandler), notices, func() []string { return sessions })
+		host.runNotifies(ctx, slog.New(slog.DiscardHandler), notices, func() []string { return sessions }, func() []Deps { return nil })
 	}()
 	t.Cleanup(func() {
 		stop()

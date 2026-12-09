@@ -35,13 +35,14 @@ type Local struct{}
 
 // Command builds the command that runs argv in dir, bound to ctx.
 func (Local) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = dir
+	var cmd *exec.Cmd
 	if argv[0] == "git" {
-		cmd.Env = gitenv.Environ()
+		cmd = gitenv.CommandIn(ctx, dir, argv[1:]...)
 	} else {
+		cmd = exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Env = os.Environ()
 	}
+	cmd.Dir = dir
 	return cmd
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
@@ -487,7 +488,7 @@ func TestHostTextFallsBackToEnglishWhenFrenchDoesNotRender(t *testing.T) {
 	}
 	messages := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return i18n.NewCatalog(slog.Default(), source)
-	}}
+	}, gitRefusal: clitext.NewMessages()}
 	params := map[string]any{detailParam: "disk full"}
 	if got := messages.text(i18n.French, "probe", params); got != "english disk full" {
 		t.Fatalf("text in french = %q, want the english text", got)
@@ -503,7 +504,7 @@ func countingOwner() (*hostMessages, *int) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		catalogueLookups++
 		return built()
-	}}
+	}, gitRefusal: clitext.NewMessages()}
 	return owner, &catalogueLookups
 }
 
@@ -744,7 +745,7 @@ func TestLocalizeHostErrorSurvivesATypedNilInTheChain(t *testing.T) {
 func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 	owner := &hostMessages{catalog: func() (*i18n.Catalog, error) {
 		return nil, errors.New("catalogue indisponible")
-	}}
+	}, gitRefusal: clitext.NewMessages()}
 	err := wrapHost(owner, errors.New("boom"), "serve.load_state", nil)
 	if got := err.Error(); got != "catalogue indisponible" {
 		t.Fatalf("Error() = %q, want the text of its own owner's catalog", got)
@@ -784,5 +785,16 @@ func TestErrorTextKeepsTheTextOfEveryJoinedBranch(t *testing.T) {
 	want := inner.render(messages, i18n.French) + "\n" + "close"
 	if got := errorTextIn(messages, i18n.French, err); got != want {
 		t.Fatalf("errorTextIn of a join = %q, want %q", got, want)
+	}
+}
+
+func TestGitRefusalWrappedByCheckpointReadsInFrench(t *testing.T) {
+	err := fmt.Errorf("git commit: fatal: %w", gitenv.SubmoduleRefusalError{})
+	text := errorTextIn(newHostMessages(), i18n.French, err)
+	if !strings.Contains(text, "refusé : la commande submodule") {
+		t.Fatalf("the refusal is not in French: %q", text)
+	}
+	if strings.Contains(text, "refused: the submodule command") {
+		t.Fatalf("the English refusal is still shown: %q", text)
 	}
 }

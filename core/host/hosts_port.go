@@ -308,8 +308,7 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 }
 
 func originOf(ctx context.Context, dir string) (string, error) {
-	cmd := gitenv.Command(ctx, "remote", "get-url", "origin")
-	cmd.Dir = dir
+	cmd := gitenv.CommandIn(ctx, dir, "remote", "get-url", "origin")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

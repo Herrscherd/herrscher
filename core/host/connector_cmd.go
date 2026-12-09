@@ -366,6 +366,9 @@ func (v *connectorVerbs) caller(ctx context.Context) connectors.Caller {
 }
 
 func connectorCallerOf(store *state.State, principal authz.Principal) connectors.Caller {
+	if isOperatorPrincipal(store, principal) {
+		return connectors.Operator()
+	}
 	if principal.Session == "" {
 		return connectors.Caller{}
 	}
@@ -381,6 +384,15 @@ func connectorCallerOf(store *state.State, principal authz.Principal) connectors
 		}
 	}
 	return caller
+}
+
+func isOperatorPrincipal(store *state.State, principal authz.Principal) bool {
+	var names map[string]string
+	if store != nil {
+		names = store.RoleNames()
+	}
+	role := authz.RoleOf(principal, names)
+	return principal.Session == "" && (role == authz.RoleOwner || role == authz.RoleOperator)
 }
 
 func (v *connectorVerbs) localCaller(ctx context.Context) (connectors.Caller, error) {

@@ -31,18 +31,18 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 	return st, path
 }
 
-func showRegistry(t *testing.T, st *state.State, opener forgeOpener, notices *sessionNotices) *cli.Registry {
+func showRegistry(t *testing.T, st *state.State, opener sessionOpener, notices *sessionNotices) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, opener, nil, notices, nil, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, notices, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg
 }
 
-func refusingOpener(t *testing.T) forgeOpener {
+func refusingOpener(t *testing.T) sessionOpener {
 	t.Helper()
-	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) {
+	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 		t.Error("session pr show must not open the forge")
 		return nil, errors.New("forge opened")
 	}
@@ -63,7 +63,7 @@ func recordedPullRequest() state.PullRequestRecord {
 }
 
 func TestPRShowReportsTheRecordedPullRequestWithoutTheForge(t *testing.T) {
-	st, _ := showState(t, t.TempDir())
+	st, _ := showState(t, originedRepo(t))
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestPRShowReportsTheRecordedPullRequestWithoutTheForge(t *testing.T) {
 }
 
 func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
-	st, _ := showState(t, t.TempDir())
+	st, _ := showState(t, originedRepo(t))
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
 }
 
 func TestPRShowSaysNothingIsRecorded(t *testing.T) {
-	st, _ := showState(t, t.TempDir())
+	st, _ := showState(t, originedRepo(t))
 	reg := showRegistry(t, st, refusingOpener(t), nil)
 
 	out, err := runPR(t, reg, verbPRShow, "--name", "alpha")
@@ -133,7 +133,7 @@ func TestPRShowSaysNothingIsRecorded(t *testing.T) {
 }
 
 func TestPRShowRefusesAnUnknownSession(t *testing.T) {
-	st, _ := showState(t, t.TempDir())
+	st, _ := showState(t, originedRepo(t))
 	reg := showRegistry(t, st, refusingOpener(t), nil)
 
 	if _, err := runPR(t, reg, verbPRShow, "--name", "ghost"); err == nil {
@@ -142,7 +142,7 @@ func TestPRShowRefusesAnUnknownSession(t *testing.T) {
 }
 
 func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
-	st, path := showState(t, t.TempDir())
+	st, path := showState(t, originedRepo(t))
 	if err := st.AddSession(state.Session{Name: "beta", ChannelID: "chan-beta"}); err != nil {
 		t.Fatal(err)
 	}

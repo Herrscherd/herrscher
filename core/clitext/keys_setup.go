@@ -154,10 +154,6 @@ const (
 	SetupGitHubNotConnected     = "cli.setup.github.not_connected"
 	SetupGitHubConnect          = "cli.setup.github.connect"
 	SetupGitHubInstall          = "cli.setup.github.install"
-	SetupGitHubCode             = "cli.setup.github.code"
-	SetupGitHubDenied           = "cli.setup.github.denied"
-	SetupGitHubExpired          = "cli.setup.github.expired"
-	SetupGitHubAppUnavailable   = "cli.setup.github.app_unavailable"
 	SetupGitHubFailed           = "cli.setup.github.failed"
 	SetupGitHubStatusFailed     = "cli.setup.github.status_failed"
 	SetupGitHubForgeRefused     = "cli.setup.github.forge_refused"
@@ -331,10 +327,6 @@ func setupKeys() map[Key][]string {
 		SetupGitHubNotConnected:     nil,
 		SetupGitHubConnect:          nil,
 		SetupGitHubInstall:          {ParamURL},
-		SetupGitHubCode:             {ParamURL, ParamUserCode},
-		SetupGitHubDenied:           nil,
-		SetupGitHubExpired:          nil,
-		SetupGitHubAppUnavailable:   nil,
 		SetupGitHubFailed:           {ParamErr},
 		SetupGitHubStatusFailed:     {ParamErr},
 		SetupGitHubForgeRefused:     nil,

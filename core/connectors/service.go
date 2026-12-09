@@ -94,16 +94,19 @@ func (e *JournalError) Error() string {
 
 func (e *JournalError) Unwrap() error { return e.Cause }
 
-// Caller is who runs an operation. A caller with no session is the operator,
-// who holds write access on every instance.
+// Caller is who runs an operation; the zero Caller is nobody and is refused.
 type Caller struct {
+	operator    bool
 	Session     string
 	Incarnation string
 	Agent       string
 	Worktree    string
 }
 
-func (c Caller) isOperator() bool { return c.Session == "" }
+// Operator is the caller the operator runs as, admitted on every covering instance.
+func Operator() Caller { return Caller{operator: true} }
+
+func (c Caller) isOperator() bool { return c.operator }
 
 // Service runs the operations of one connector on its catalogue, checking
 // access and journaling each one.
@@ -467,13 +470,9 @@ func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contrac
 	if err != nil {
 		return contracts.ConnectorConfig{}, nil, err
 	}
-	var secrets contracts.ConnectorSecrets = instanceSecrets{catalog: s.catalog, name: instance.Name, sole: soleSecret(s.kindOf(instance.Kind))}
-	if refresher, oauth := s.oauth.refreshers[instance.Kind]; oauth {
-		endpoint, err := s.endpointOf(instance)
-		if err != nil {
-			return contracts.ConnectorConfig{}, nil, err
-		}
-		secrets = oauthSecrets{inner: secrets, refresher: refresher, slot: s.tokenSlot(instance.Name), endpoint: endpoint}
+	secrets, err := s.secretsFor(instance)
+	if err != nil {
+		return contracts.ConnectorConfig{}, nil, err
 	}
 	config.Peers = s.peerResolver(config.Settings)
 	return config, secrets, nil

@@ -106,6 +106,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if hostErr != nil {
 		return nil, hostDeps{}, hostErr
 	}
+	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
 	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted}, nil
 }
@@ -179,7 +180,7 @@ func addVerbs(reg *cli.Registry, cmds ...contracts.Cmd) error {
 func newManagerHandler(messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
 	options = withOperatorLanguage(options)
 	launch := func(vendor, modelID, cmd string) (string, error) { return launchVendor(models, vendor, modelID, cmd) }
-	hdl := manager.NewHandler(cliMessages, deps.Admin, sup, worktrees, newForgeClient(options.Forge), updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch)
+	hdl := manager.NewHandler(cliMessages, deps.Admin, sup, worktrees, forgeCloner{}, updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch)
 	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)
@@ -349,7 +350,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 		return err
 	}
 	reviews := sessions.reviewLoopFor()
-	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, GitHubOpener(options.Forge), forgeCredentials(options.Forge), sessions.notices, reviews, sessions.prSightings)
+	return addSessionPRVerbs(reg, sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessions.notices, reviews, sessions.prSightings)
 }
 
 func addAccessAndRoutes(reg *cli.Registry, cliMessages *clitext.Messages, options Options, hostState *state.State, listening func() (bool, error)) error {

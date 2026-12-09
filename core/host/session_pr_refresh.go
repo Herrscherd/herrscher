@@ -50,7 +50,7 @@ func (l *refreshLocks) slot(name string) chan struct{} {
 }
 
 func (p sessionPRs) status(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	target, err := p.target(ctx, input.Get(paramName))
+	target, err := p.target(ctx, input.Get(paramName), contracts.EffectRead)
 	if err != nil {
 		return contracts.Result{}, err
 	}

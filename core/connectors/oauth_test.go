@@ -220,6 +220,7 @@ func oauthServiceWith(t *testing.T, provider *fakeOAuthProvider, endpoint contra
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
 	fake.UseOAuth(endpoint)
+	fake.UseSignInPages(contracts.ConnectorPages{}, "github.com")
 	store := newMemoryTokens()
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	service := NewService(catalog, fake.Connector()).WithTokenStore(store).WithOAuthClient(provider.server.Client())
@@ -449,7 +450,7 @@ func TestAnInstanceWhoseRefusedTokensAreGoneIsListedToReconnect(t *testing.T) {
 	if err := store.Save(t.Context(), service.tokenSlot("fresh-one"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	operator := Caller{}
+	operator := Operator()
 
 	listed, err := service.Visible(t.Context(), operator)
 	if err != nil {
@@ -612,7 +613,7 @@ func TestAnUnreadableTokenStoreFailsOnlyItsOwnInstanceInTheList(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 
-	listed, err := service.Visible(t.Context(), Caller{})
+	listed, err := service.Visible(t.Context(), Operator())
 	if err != nil {
 		t.Fatalf("Visible = %v: one unreadable instance must not fail the whole list", err)
 	}
@@ -647,7 +648,7 @@ func TestAnUnnamedRefusalMarksTheInstanceInTheListAndKeepsItsTokens(t *testing.T
 	if err != nil || held.RefreshToken != oauthRefresh || !held.NeedsSignIn {
 		t.Fatalf("the vault after an unnamed refusal = %v, %v, want the refresh token kept and marked", held, err)
 	}
-	listed, err := service.Visible(t.Context(), Caller{})
+	listed, err := service.Visible(t.Context(), Operator())
 	if err != nil {
 		t.Fatalf("Visible: %v", err)
 	}
@@ -673,7 +674,7 @@ func TestAnUnreadableTokenStoreIsLoggedOncePerInstance(t *testing.T) {
 	}
 
 	for range 3 {
-		if _, err := service.Visible(t.Context(), Caller{}); err != nil {
+		if _, err := service.Visible(t.Context(), Operator()); err != nil {
 			t.Fatalf("Visible: %v", err)
 		}
 	}
@@ -703,7 +704,7 @@ func TestTheNeedsSignInFlagReadsBackFromTheVaultInList(t *testing.T) {
 	}
 
 	reopened := NewService(catalog, fake.Connector()).WithTokenStore(oauthflow.VaultStore{Dir: vaultDir}).WithOAuthClient(provider.server.Client())
-	listed, err := reopened.Visible(t.Context(), Caller{})
+	listed, err := reopened.Visible(t.Context(), Operator())
 	if err != nil {
 		t.Fatalf("Visible after a reopen: %v", err)
 	}
@@ -723,7 +724,7 @@ func TestRemoveThenAddClearsTheNeedsSignInFlag(t *testing.T) {
 	if err := store.Save(t.Context(), service.tokenSlot(testInstance), flagged); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if listed, err := service.Visible(t.Context(), Caller{}); err != nil || len(listed) != 1 || !listed[0].NeedsReconnect {
+	if listed, err := service.Visible(t.Context(), Operator()); err != nil || len(listed) != 1 || !listed[0].NeedsReconnect {
 		t.Fatalf("Visible of a flagged instance = %+v, %v, want the mark", listed, err)
 	}
 
@@ -732,7 +733,7 @@ func TestRemoveThenAddClearsTheNeedsSignInFlag(t *testing.T) {
 	}
 	connectOAuthInstance(t, provider, service)
 
-	listed, err := service.Visible(t.Context(), Caller{})
+	listed, err := service.Visible(t.Context(), Operator())
 	if err != nil {
 		t.Fatalf("Visible after add: %v", err)
 	}

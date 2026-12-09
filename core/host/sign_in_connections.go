@@ -1,0 +1,125 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/connectors"
+)
+
+var (
+	// ErrSignInConnectorMissing is returned when no connector of this build declares an interactive sign in with a host setting.
+	ErrSignInConnectorMissing = errors.New("no connector of this build declares an interactive sign in with a host setting")
+	errSignInKindMissing      = errors.New("the connector declares no interactive sign in with a host setting")
+)
+
+// SignInConnections is the interactive sign in of one connector family, as run from a terminal.
+type SignInConnections struct {
+	messages  *Messages
+	statePath string
+	connector *contracts.Connector
+	kind      contracts.ConnectorKind
+}
+
+// TerminalSignIns lists the interactive sign ins of every connector this terminal can run.
+func TerminalSignIns() []SignInConnections {
+	var signIns []SignInConnections
+	for _, connector := range TerminalConnectors() {
+		if sign, err := NewSignInConnections(DefaultStatePath(), connector); err == nil {
+			signIns = append(signIns, sign)
+		}
+	}
+	return signIns
+}
+
+// TerminalSignIn returns the interactive sign in of the connector family, or ErrSignInConnectorMissing.
+func TerminalSignIn(family string) (SignInConnections, error) {
+	signIns := TerminalSignIns()
+	for index := range signIns {
+		if signIns[index].Family() == family {
+			return signIns[index], nil
+		}
+	}
+	return SignInConnections{}, ErrSignInConnectorMissing
+}
+
+// NewSignInConnections binds the interactive sign in of a connector to the state file at statePath.
+func NewSignInConnections(statePath string, connector *contracts.Connector) (SignInConnections, error) {
+	kinds := connector.Kinds()
+	index := slices.IndexFunc(kinds, func(kind contracts.ConnectorKind) bool {
+		return kind.SignIn == contracts.SignInInteractive && kind.HostSetting != ""
+	})
+	if index < 0 {
+		return SignInConnections{}, errSignInKindMissing
+	}
+	return SignInConnections{messages: NewMessages(), statePath: statePath, connector: connector, kind: kinds[index]}, nil
+}
+
+// Family returns the connector family of the sign in.
+func (s SignInConnections) Family() string {
+	return s.connector.Family()
+}
+
+// DefaultHost returns the host the sign in uses when none is given.
+func (s SignInConnections) DefaultHost() (contracts.ForgeHost, error) {
+	return s.kind.ForgeHostOf(nil)
+}
+
+// Pages returns the install and revoke pages the sign in declares.
+func (s SignInConnections) Pages() contracts.ConnectorPages {
+	return s.kind.Pages
+}
+
+// Connections lists the forge connections of the connector family.
+func (s SignInConnections) Connections(ctx context.Context) ([]connectors.ForgeConnection, error) {
+	return s.service().ForgeConnections(ctx)
+}
+
+// Connect signs the connector family in to forgeHost, for the folders it covers.
+func (s SignInConnections) Connect(ctx context.Context, forgeHost contracts.ForgeHost, folders []string, run contracts.SignInRun) error {
+	name, err := contracts.ParseConnectorName(s.instanceName(forgeHost))
+	if err != nil {
+		return err
+	}
+	instance := connectors.Instance{
+		Name:     name.String(),
+		Kind:     s.kind.Name,
+		Folders:  folders,
+		Settings: map[string]string{s.kind.HostSetting: forgeHost.String()},
+	}
+	return ConnectorTerminalAdd(ctx, s.messages, s.statePath, s.connector, name, func(commit ConnectorTerminalWrite) error {
+		return ConnectorTerminalSignIn(ctx, s.service(), instance, run, commit)
+	})
+}
+
+// Disconnect removes the connection bound to forgeHost and reports whether one was found.
+func (s SignInConnections) Disconnect(ctx context.Context, forgeHost contracts.ForgeHost) (bool, connectors.RevocationOutcome, error) {
+	connections, err := s.Connections(ctx)
+	if err != nil {
+		return false, connectors.RevocationNotRequired, err
+	}
+	for _, connection := range connections {
+		if connection.Host == forgeHost {
+			outcome, err := s.service().Remove(ctx, connection.Name)
+			return true, outcome, err
+		}
+	}
+	return false, connectors.RevocationNotRequired, nil
+}
+
+func (s SignInConnections) service() connectors.Service {
+	return ConnectorTerminalService(s.statePath, s.connector)
+}
+
+func (s SignInConnections) instanceName(forgeHost contracts.ForgeHost) string {
+	text := forgeHost.String()
+	family := s.connector.Family()
+	if strings.EqualFold(text, s.kind.DefaultHost) {
+		return family
+	}
+	return family + "-" + strings.NewReplacer("-", "-h", ".", "-d", ":", "-c").Replace(strings.ToLower(text))
+}

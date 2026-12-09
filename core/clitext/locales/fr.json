@@ -6145,26 +6145,6 @@
     "other": "installer l'application sur votre compte : {{.URL}}"
   },
   {
-    "id": "cli.setup.github.code",
-    "description": "Connections screen: device code to enter on GitHub",
-    "other": "ouvrez {{.URL}} et saisissez le code {{.UserCode}}"
-  },
-  {
-    "id": "cli.setup.github.denied",
-    "description": "Connections screen: the GitHub sign-in was refused",
-    "other": "la connexion a été refusée sur GitHub"
-  },
-  {
-    "id": "cli.setup.github.expired",
-    "description": "Connections screen: the device code expired",
-    "other": "le code de connexion a expiré, recommence"
-  },
-  {
-    "id": "cli.setup.github.app_unavailable",
-    "description": "Connections screen: GitHub offers no usable herrscher app",
-    "other": "GitHub n'a aucune application herrscher utilisable pour la connexion"
-  },
-  {
     "id": "cli.setup.github.failed",
     "description": "Connections screen: the GitHub connection failed",
     "other": "la connexion a échoué : {{.Err}}"
@@ -6260,29 +6240,9 @@
     "other": "hôte forge invalide : {{.Err}}"
   },
   {
-    "id": "cli.connect.start",
-    "description": "Invite : le code d'appareil à saisir sur le forge pour connecter un hôte",
-    "other": "Pour connecter {{.Host}}, ouvrez {{.URL}} et saisissez le code {{.UserCode}}. En attente de l'autorisation."
-  },
-  {
     "id": "cli.connect.done",
     "description": "Confirmation : l'hôte est connecté",
     "other": "connecté à {{.Host}}. Lancez herrscher connect status pour voir le compte."
-  },
-  {
-    "id": "cli.connect.app_unavailable",
-    "description": "Erreur : l'hôte de forge n'offre aucune application herrscher utilisable pour la connexion",
-    "other": "{{.Host}} n'a pas d'application herrscher pour la connexion, ou l'application refuse ses identifiants ou a la connexion par appareil désactivée. Utilisez GH_TOKEN, ou connectez-vous avec gh auth login. Si cet hôte doit accepter herrscher, signale le problème aux mainteneurs de herrscher."
-  },
-  {
-    "id": "cli.connect.device_expired",
-    "description": "Erreur : le code d'appareil a expiré avant d'être saisi",
-    "other": "le code de connexion a expiré avant d'être saisi. Relancez la commande."
-  },
-  {
-    "id": "cli.connect.device_denied",
-    "description": "Erreur : l'utilisateur a refusé la connexion sur le forge",
-    "other": "la connexion a été refusée sur le forge."
   },
   {
     "id": "cli.connect.failed",
@@ -6292,7 +6252,7 @@
   {
     "id": "cli.connect.status.line",
     "description": "Ligne d'état : un hôte de forge avec la source de son jeton, son compte et l'expiration du jeton",
-    "other": "{{.Host}} : source {{.Source}}, compte {{.Login}}, jeton {{.Access}}"
+    "other": "{{.Host}} : connexion {{.Name}}, source {{.Source}}, jeton {{.Access}}"
   },
   {
     "id": "cli.connect.status.source_none",
@@ -6303,21 +6263,6 @@
     "id": "cli.connect.status.login_unknown",
     "description": "Valeur d'état : le compte de l'hôte n'a pas pu être lu",
     "other": "inconnu"
-  },
-  {
-    "id": "cli.connect.status.access_never",
-    "description": "Valeur d'état : le jeton enregistré n'expire pas",
-    "other": "sans expiration"
-  },
-  {
-    "id": "cli.connect.status.access_expires",
-    "description": "Valeur d'état : le jeton enregistré expire à cet instant",
-    "other": "expire le {{.Time}}"
-  },
-  {
-    "id": "cli.connect.status.access_rejected",
-    "description": "Valeur d'état : le forge a refusé le jeton enregistré",
-    "other": "refusé par le forge, relancez herrscher connect github"
   },
   {
     "id": "cli.connect.status.install",
@@ -6343,31 +6288,6 @@
     "id": "cli.connect.logout_revoke",
     "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur le forge",
     "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur le forge, ouvrez {{.URL}}"
-  },
-  {
-    "id": "cli.connect.store_corrupt",
-    "description": "Erreur : les connexions aux forges dans le coffre ne peuvent pas être lues, avec son chemin",
-    "other": "Les connexions aux forges dans le coffre {{.Path}} ne peuvent pas être lues. Lancez herrscher connect logout pour l'hôte illisible, puis reconnectez-vous."
-  },
-  {
-    "id": "cli.connect.status.access_expired",
-    "description": "Valeur de statut : la connexion enregistrée est échue et ne peut plus être renouvelée",
-    "other": "expirée, relancez herrscher connect github"
-  },
-  {
-    "id": "cli.connect.status.access_renews",
-    "description": "Valeur de statut : la connexion enregistrée se renouvelle jusqu'à ce moment",
-    "other": "renouvelable jusqu'au {{.Time}}"
-  },
-  {
-    "id": "cli.connect.status.renew_soon",
-    "description": "Avertissement : le jeton de renouvellement de la connexion arrive bientôt à échéance",
-    "other": "avertissement : le jeton de renouvellement expire le {{.Time}}. Relancez herrscher connect github avant cette date."
-  },
-  {
-    "id": "cli.connect.status.access_app_misconfigured",
-    "description": "Valeur de statut : l'application herrscher est mal configurée sur le forge, le jeton enregistré ne peut pas être renouvelé",
-    "other": "ne peut pas être renouvelé : l'application herrscher est mal configurée sur le forge, signalez-le aux mainteneurs de herrscher"
   },
   {
     "id": "cli.health.group.forge",
@@ -8803,6 +8723,16 @@
     "other": "le lien a été envoyé à l'opérateur mais son entrée au registre n'a pas pu être écrite"
   },
   {
+    "id": "cli.host.fault.unknown_principal",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "votre identité n'est pas reconnue, aucune connexion de ce connecteur ne vous atteint"
+  },
+  {
+    "id": "cli.host.fault.no_incarnation",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "votre session n'a pas d'identité enregistrée dans l'état du démon, elle n'atteint donc aucun connecteur"
+  },
+  {
     "id": "cli.connector.oauth_link",
     "description": "Reply of herrscher <family> add",
     "other": "ouvrez ce lien dans un navigateur pour vous connecter, puis revenez ici : {{.Link}}"
@@ -9703,11 +9633,6 @@
     "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
   },
   {
-    "id": "cli.connect.status.insecure",
-    "description": "Avertissement : le fichier des connexions du forge est lisible par d'autres utilisateurs, avec son chemin",
-    "other": "avertissement : {{.Path}} est lisible par d'autres utilisateurs de cette machine. Reconnectez-vous pour le réécrire en accès réservé au propriétaire."
-  },
-  {
     "id": "cli.host.fault.connector_forget_stalled",
     "description": "Error of a connector verb shown to the operator",
     "other": "le connecteur n'a pas fini de retirer cette instance : relancez remove pour finir"
@@ -10063,5 +9988,30 @@
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
     "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation : {{.Err}}"
+  },
+  {
+    "id": "cli.connect.status.none",
+    "description": "État : aucune connexion à un hôte de forge",
+    "other": "aucun hôte de forge n'est connecté. Lancez herrscher connect {{.Name}} pour en connecter un."
+  },
+  {
+    "id": "cli.connect.status.access_valid",
+    "description": "État : la connexion détient un jeton utilisable",
+    "other": "valide"
+  },
+  {
+    "id": "cli.connect.status.access_missing",
+    "description": "État : la connexion ne détient aucun jeton utilisable",
+    "other": "absent"
+  },
+  {
+    "id": "cli.host.fault.sign_in_connector_missing",
+    "description": "Erreur de connect : le connecteur de connexion n'est pas compilé dans ce herrscher",
+    "other": "le connecteur de connexion n'est pas compilé"
+  },
+  {
+    "id": "cli.host.fault.sign_in_kind_missing",
+    "description": "Erreur de connect : le connecteur ne déclare aucune connexion interactive avec un réglage d'hôte",
+    "other": "le connecteur ne déclare aucune connexion interactive avec un réglage d'hôte"
   }
 ]

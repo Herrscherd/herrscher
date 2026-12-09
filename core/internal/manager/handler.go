@@ -467,6 +467,9 @@ func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 // token on a gateway. Without it no agent is reported as having one.
 func (h *Handler) SetBotTokens(tokens botTokens) { h.botTokens = tokens }
 
+// SetForges gives the handler the forge connections that serve the forge commands.
+func (h *Handler) SetForges(fg forges) { h.fg = fg }
+
 // Transcripts returns the transcript reader shared by every session view and the budget gate of this handler.
 func (h *Handler) Transcripts() *transcripts.Cache { return h.folds }
 

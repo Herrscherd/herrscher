@@ -2,275 +2,220 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"io"
-	"net"
-	"net/http"
-	"net/http/httptest"
-	"os"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/zalando/go-keyring"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func isolateGitHubEnvironment(t *testing.T) {
+const (
+	connectTestClientID    = "Iv1-connect-test"
+	connectTestAccess      = "ghu_connect_test_access"
+	connectTestRefresh     = "ghr_connect_test_refresh"
+	connectTestFolders     = "herrscherd/herrscher"
+	connectTestInstallPage = "https://github.com/apps/herrscher-for-github/installations/new"
+	connectTestRevokePage  = "https://github.com/settings/connections/applications/"
+	connectTestHost        = "github.com"
+	connectTestFamily      = forgeport.KindGitHub
+)
+
+func isolateConnectState(t *testing.T) {
 	t.Helper()
-	t.Setenv("PATH", t.TempDir())
-	for _, name := range []string{"GH_TOKEN", "GITHUB_TOKEN", connectGitHubHostEnv} {
-		t.Setenv(name, "")
-	}
+	keyring.MockInit()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 }
 
-func TestStatusNeverPrintsTheSavedToken(t *testing.T) {
-	isolateGitHubEnvironment(t)
-	const secret = "ghu_STATUS_SECRET_VALUE"
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	host, err := contracts.ParseForgeHost(connectDefaultHost)
+func connectFixture(t *testing.T, expiry time.Time) host.SignInConnections {
+	t.Helper()
+	isolateConnectState(t)
+	fake := connectorstest.New(t, forgeport.KindGitHub)
+	fake.UseOAuth(contracts.OAuthEndpoint{
+		AuthURL:  "https://github.com/login/device",
+		TokenURL: "https://github.com/login/oauth/access_token",
+		ClientID: connectTestClientID,
+	})
+	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
+	fake.UseSignInPages(contracts.ConnectorPages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
+	github, err := host.NewSignInConnections(filepath.Join(t.TempDir(), "state.json"), fake.Connector())
 	if err != nil {
-		t.Fatalf("ParseForgeHost: %v", err)
+		t.Fatalf("NewGitHubConnections: %v", err)
 	}
-	if err := creds.Store().Put(t.Context(), host, forgecreds.Record{
-		AccessToken:     secret,
-		Login:           "octo",
-		AccessExpiresAt: time.Date(2026, 11, 23, 17, 0, 0, 0, time.UTC),
-	}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
+	return github
+}
+
+func usableUntil() time.Time {
+	return time.Now().Add(time.Hour)
+}
+
+func runConnectCommand(t *testing.T, github host.SignInConnections, args ...string) (string, error) {
+	t.Helper()
 	var out bytes.Buffer
+	err := dispatchConnect(t.Context(), testMessages(), testLang(), []host.SignInConnections{github}, args, &out)
+	return out.String(), err
+}
 
-	if err := connectStatus(t.Context(), testMessages(), testLang(), creds, &out); err != nil {
-		t.Fatalf("connectStatus: %v", err)
-	}
-	if strings.Contains(out.String(), secret) {
-		t.Fatalf("status output carries the saved token: %q", out.String())
-	}
-	if !strings.Contains(out.String(), connectDefaultHost) {
-		t.Fatalf("status output = %q, want the host line", out.String())
+func connectGitHubForTest(t *testing.T, github host.SignInConnections) {
+	t.Helper()
+	if _, err := runConnectCommand(t, github, connectTestFamily, connectArgFolders, connectTestFolders); err != nil {
+		t.Fatalf("connect github: %v", err)
 	}
 }
 
-func TestStatusReportsARefusedTokenAsRejected(t *testing.T) {
-	isolateGitHubEnvironment(t)
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	host, err := contracts.ParseForgeHost(connectDefaultHost)
+func translatedText(key clitext.Key, params clitext.Params) string {
+	return testMessages().For(testLang()).Text(key, params)
+}
+
+func TestConnectGitHubStoresOneConnectionNamedGitHub(t *testing.T) {
+	github := connectFixture(t, usableUntil())
+	out, err := runConnectCommand(t, github, connectTestFamily, connectArgFolders, connectTestFolders)
 	if err != nil {
-		t.Fatalf("ParseForgeHost: %v", err)
+		t.Fatalf("connect github: %v", err)
 	}
-	if err := creds.Store().Put(t.Context(), host, forgecreds.Record{AccessToken: "ghu_refused", Rejected: true}); err != nil {
-		t.Fatalf("Put: %v", err)
+	if want := translatedText(clitext.ConnectDone, clitext.Params{clitext.ParamHost: connectTestHost}); !strings.Contains(out, want) {
+		t.Fatalf("connect output = %q, want %q", out, want)
 	}
-	messages := testMessages()
-	translator := messages.For(testLang())
-	want := translator.Text(clitext.ConnectAccessRejected, nil)
-	if err := translator.Err(); err != nil {
-		t.Fatalf("catalog: %v", err)
-	}
-	var out bytes.Buffer
-
-	if err := connectStatus(t.Context(), messages, testLang(), creds, &out); err != nil {
-		t.Fatalf("connectStatus: %v", err)
-	}
-	if !strings.Contains(out.String(), want) {
-		t.Fatalf("status output = %q, want the rejected line %q", out.String(), want)
-	}
-}
-
-func TestLogoutReportsWhetherARecordWasRemoved(t *testing.T) {
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	host, err := contracts.ParseForgeHost(connectDefaultHost)
+	connections, err := github.Connections(t.Context())
 	if err != nil {
-		t.Fatalf("ParseForgeHost: %v", err)
+		t.Fatalf("Connections: %v", err)
 	}
-	var first, second bytes.Buffer
-	if err := connectLogout(t.Context(), testMessages(), testLang(), creds, host, &first); err != nil {
-		t.Fatalf("connectLogout on an empty store: %v", err)
-	}
-	if err := creds.Store().Put(t.Context(), host, forgecreds.Record{AccessToken: "ghu_logout"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	if err := connectLogout(t.Context(), testMessages(), testLang(), creds, host, &second); err != nil {
-		t.Fatalf("connectLogout with a record: %v", err)
-	}
-	if first.String() == second.String() {
-		t.Fatalf("logout output does not tell a removed record from none: %q", first.String())
-	}
-	if _, found, err := creds.Store().Get(t.Context(), host); err != nil || found {
-		t.Fatalf("the record is still saved after logout")
+	if len(connections) != 1 || connections[0].Name != "github" || connections[0].Host.String() != connectTestHost {
+		t.Fatalf("connections = %+v, want one connection named github on %s", connections, connectTestHost)
 	}
 }
 
-func TestParseConnectArgsReadsTheHost(t *testing.T) {
-	for _, args := range [][]string{{}, {"--host", "ghe.example.com"}, {"--host=ghe.example.com"}} {
-		opts, err := parseConnectArgs(testMessages(), testLang(), args)
-		if err != nil {
-			t.Fatalf("parseConnectArgs(%v): %v", args, err)
+func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
+	github := connectFixture(t, usableUntil())
+	connectGitHubForTest(t, github)
+	out, err := runConnectCommand(t, github, connectSubStatus)
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if want := translatedText(clitext.ConnectAccessValid, nil); !strings.Contains(out, want) {
+		t.Fatalf("status = %q, want the access %q", out, want)
+	}
+	if !strings.Contains(out, "connection github") {
+		t.Fatalf("status = %q, want the connection name", out)
+	}
+	for _, secret := range []string{connectTestAccess, connectTestRefresh} {
+		if strings.Contains(out, secret) {
+			t.Fatalf("status printed a token: %q", out)
 		}
-		if len(args) == 0 && opts.host.String() != connectDefaultHost {
-			t.Fatalf("default host = %s, want %s", opts.host, connectDefaultHost)
-		}
-		if len(args) > 0 && opts.host.String() != "ghe.example.com" {
-			t.Fatalf("parseConnectArgs(%v) host = %s, want ghe.example.com", args, opts.host)
-		}
+	}
+}
+
+func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
+	github := connectFixture(t, usableUntil())
+	out, err := runConnectCommand(t, github, connectSubStatus)
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if want := translatedText(clitext.ConnectNone, clitext.Params{clitext.ParamName: connectTestFamily}); !strings.Contains(out, want) {
+		t.Fatalf("status = %q, want %q", out, want)
+	}
+}
+
+func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
+	github := connectFixture(t, usableUntil())
+	connectGitHubForTest(t, github)
+	out, err := runConnectCommand(t, github, connectTestFamily, connectSubLogout)
+	if err != nil {
+		t.Fatalf("logout: %v", err)
+	}
+	if want := translatedText(clitext.ConnectLogoutDone, clitext.Params{clitext.ParamHost: connectTestHost}); !strings.Contains(out, want) {
+		t.Fatalf("logout = %q, want %q", out, want)
+	}
+	connections, err := github.Connections(t.Context())
+	if err != nil {
+		t.Fatalf("Connections: %v", err)
+	}
+	if len(connections) != 0 {
+		t.Fatalf("connections after logout = %+v, want none", connections)
+	}
+	again, err := runConnectCommand(t, github, connectTestFamily, connectSubLogout)
+	if err != nil {
+		t.Fatalf("second logout: %v", err)
+	}
+	if want := translatedText(clitext.ConnectLogoutNothing, clitext.Params{clitext.ParamHost: connectTestHost}); !strings.Contains(again, want) {
+		t.Fatalf("second logout = %q, want %q", again, want)
+	}
+}
+
+func TestLogoutSaysTheTokenIsNotRevokedAndNamesTheAppPage(t *testing.T) {
+	github := connectFixture(t, usableUntil())
+	connectGitHubForTest(t, github)
+	out, err := runConnectCommand(t, github, connectTestFamily, connectSubLogout)
+	if err != nil {
+		t.Fatalf("logout: %v", err)
+	}
+	want := translatedText(clitext.ConnectLogoutRevoke, clitext.Params{clitext.ParamURL: connectTestRevokePage + connectTestClientID})
+	if !strings.Contains(out, want) {
+		t.Fatalf("logout = %q, want %q", out, want)
+	}
+}
+
+func TestParseConnectArgsReadsTheHostAndTheFolders(t *testing.T) {
+	cases := []struct {
+		name    string
+		args    []string
+		host    string
+		folders []string
+	}{
+		{"defaults", nil, connectTestHost, nil},
+		{"host with equals", []string{"--host=ghe.example.com"}, "ghe.example.com", nil},
+		{"host with next argument", []string{connectArgHost, "ghe.example.com"}, "ghe.example.com", nil},
+		{"folders", []string{connectArgFolders, "a/b,c/d"}, connectTestHost, []string{"a/b", "c/d"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			opts, err := parseConnectArgs(testMessages(), testLang(), connectFixture(t, usableUntil()), tc.args)
+			if err != nil {
+				t.Fatalf("parseConnectArgs(%q): %v", tc.args, err)
+			}
+			if opts.host.String() != tc.host {
+				t.Fatalf("host = %q, want %q", opts.host, tc.host)
+			}
+			if strings.Join(opts.folders, ",") != strings.Join(tc.folders, ",") {
+				t.Fatalf("folders = %q, want %q", opts.folders, tc.folders)
+			}
+		})
 	}
 }
 
 func TestParseConnectArgsRefusesBadInput(t *testing.T) {
-	for _, args := range [][]string{{"--host"}, {"--host", "not a host!"}, {"--unknown", "x"}} {
-		if _, err := parseConnectArgs(testMessages(), testLang(), args); err == nil {
-			t.Fatalf("parseConnectArgs(%v) accepted bad input", args)
-		}
+	cases := map[string][]string{
+		"host without value":    {connectArgHost},
+		"folders without value": {connectArgFolders},
+		"host with userinfo":    {"--host=user@github.com"},
+		"host with port zero":   {"--host=github.com:0"},
+		"folder escaping root":  {connectArgFolders, "../escape"},
+	}
+	for name, args := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parseConnectArgs(testMessages(), testLang(), connectFixture(t, usableUntil()), args); err == nil {
+				t.Fatalf("parseConnectArgs(%q) accepted bad input", args)
+			}
+		})
 	}
 }
 
-func TestStatusOfAnUnreadableVaultNamesNoSecret(t *testing.T) {
-	isolateGitHubEnvironment(t)
-	const leaked = "ghu_CORRUPT_STATUS_SECRET"
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	if err := os.WriteFile(creds.Store().Path(), []byte(`{"version": `+leaked), 0o600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-	var out bytes.Buffer
-
-	err := connectStatus(t.Context(), testMessages(), testLang(), creds, &out)
-	if err == nil {
-		t.Fatalf("connectStatus on an unreadable vault returned no error; output %q", out.String())
-	}
-	if strings.Contains(err.Error(), leaked) || strings.Contains(out.String(), leaked) {
-		t.Fatalf("the unreadable vault content reached the output")
-	}
-}
-
-func TestStatusShowsTheRenewalWindowOfAConnection(t *testing.T) {
-	isolateGitHubEnvironment(t)
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	refreshUntil := time.Now().Add(10 * 24 * time.Hour)
-	if err := creds.Store().Put(t.Context(), mustConnectHost(t), forgecreds.Record{
-		AccessToken:      "ghu_renewable",
-		AccessExpiresAt:  time.Now().Add(time.Hour),
-		RefreshToken:     "ghr_renewable",
-		RefreshExpiresAt: refreshUntil,
-	}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	messages := testMessages()
-	translator := messages.For(testLang())
-	wantRenews := translator.Text(clitext.ConnectAccessRenews, clitext.Params{clitext.ParamTime: refreshUntil.UTC().Format(time.RFC3339)})
-	wantSoon, err := messages.Text(testLang(), clitext.ConnectRenewSoon, clitext.Params{clitext.ParamTime: refreshUntil.UTC().Format(time.RFC3339)})
-	if err != nil {
-		t.Fatalf("catalog: %v", err)
-	}
-	var out bytes.Buffer
-
-	if err := connectStatus(t.Context(), messages, testLang(), creds, &out); err != nil {
-		t.Fatalf("connectStatus: %v", err)
-	}
-	if !strings.Contains(out.String(), wantRenews) {
-		t.Fatalf("status output = %q, want the renewal line %q", out.String(), wantRenews)
-	}
-	if !strings.Contains(out.String(), wantSoon) {
-		t.Fatalf("status output = %q, want the renewal warning inside 14 days", out.String())
-	}
-}
-
-func TestLogoutSaysTheTokenIsNotRevoked(t *testing.T) {
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	if err := creds.Store().Put(t.Context(), mustConnectHost(t), forgecreds.Record{AccessToken: "ghu_logout"}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	var out bytes.Buffer
-
-	if err := connectLogout(t.Context(), testMessages(), testLang(), creds, mustConnectHost(t), &out); err != nil {
-		t.Fatalf("connectLogout: %v", err)
-	}
-	if !strings.Contains(out.String(), "not revoked") || !strings.Contains(out.String(), "https://github.com/settings/connections/applications/"+forgecreds.ClientID) {
-		t.Fatalf("logout output = %q, want the revocation reminder with the app page", out.String())
-	}
-}
-
-func mustConnectHost(t *testing.T) contracts.ForgeHost {
-	t.Helper()
-	host, err := contracts.ParseForgeHost(connectDefaultHost)
+func TestConnectFailureNamesTheHostAndTheCause(t *testing.T) {
+	forgeHost, err := contracts.ParseForgeHost(connectTestHost)
 	if err != nil {
 		t.Fatalf("ParseForgeHost: %v", err)
 	}
-	return host
-}
-
-func serveForgeOverTLS(t *testing.T, reply string) {
-	t.Helper()
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if _, err := io.WriteString(w, reply); err != nil {
-			t.Errorf("write reply: %v", err)
-		}
-	}))
-	t.Cleanup(server.Close)
-	transport, ok := server.Client().Transport.(*http.Transport)
-	if !ok {
-		t.Fatalf("test client transport is %T, want *http.Transport", server.Client().Transport)
-	}
-	transport = transport.Clone()
-	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
-		var dialer net.Dialer
-		return dialer.DialContext(ctx, network, server.Listener.Addr().String())
-	}
-	previous := http.DefaultTransport
-	http.DefaultTransport = transport
-	t.Cleanup(func() { http.DefaultTransport = previous })
-}
-
-func TestAppUnavailableNamesTheCausesAndTheWayOut(t *testing.T) {
-	forgeHost, err := contracts.ParseForgeHost("ghe.example.com")
-	if err != nil {
-		t.Fatalf("ParseForgeHost: %v", err)
-	}
-	failure := connectFailure(testMessages(), testLang(), forgeHost, forgecreds.ErrAppUnavailable)
-	for _, want := range []string{"ghe.example.com", "GH_TOKEN", "gh auth login", "maintainers"} {
-		if !strings.Contains(failure.Error(), want) {
-			t.Fatalf("app unavailable message = %q, want it to contain %q", failure.Error(), want)
-		}
-	}
-}
-
-func TestStatusReportsAMisconfiguredAppInsteadOfTheToken(t *testing.T) {
-	isolateGitHubEnvironment(t)
-	serveForgeOverTLS(t, `{"error":"incorrect_client_credentials"}`)
-	creds := forgecreds.New(filepath.Join(t.TempDir(), "state.json"))
-	forgeHost, err := contracts.ParseForgeHost("example.com")
-	if err != nil {
-		t.Fatalf("ParseForgeHost: %v", err)
-	}
-	if err = creds.Store().Put(t.Context(), forgeHost, forgecreds.Record{
-		AccessToken:     "ghu_app_bad",
-		AccessExpiresAt: time.Now().Add(2 * time.Minute),
-		RefreshToken:    "ghr_app_bad",
-	}); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	messages := testMessages()
-	translator := messages.For(testLang())
-	want := translator.Text(clitext.ConnectAccessAppBad, nil)
-	if err = translator.Err(); err != nil {
-		t.Fatalf("catalog: %v", err)
-	}
-	var out bytes.Buffer
-
-	if err = connectStatus(t.Context(), messages, testLang(), creds, &out); err != nil {
-		t.Fatalf("connectStatus: %v", err)
-	}
-	if !strings.Contains(out.String(), want) {
-		t.Fatalf("status output = %q, want the misconfigured app line %q", out.String(), want)
-	}
-	record, _, err := creds.Store().Get(t.Context(), forgeHost)
-	if err != nil {
-		t.Fatalf("read the saved record: %v", err)
-	}
-	if record.Rejected {
-		t.Fatalf("the token was marked refused for an app error: %+v", record)
+	cause := errors.New("the vault is locked")
+	err = connectFailure(testMessages(), testLang(), forgeHost, cause)
+	if err == nil || !strings.Contains(err.Error(), connectTestHost) || !strings.Contains(err.Error(), cause.Error()) {
+		t.Fatalf("connectFailure = %v, want the host and the cause", err)
 	}
 }

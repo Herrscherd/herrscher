@@ -91,6 +91,10 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}
+	credentials, err := p.grant(ctx, language, repo, contracts.EffectWrite)
+	if err != nil {
+		return sessionEndTarget{}, err
+	}
 	head, err := p.git(ctx, dir, nil, "rev-parse", "HEAD")
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
@@ -103,7 +107,7 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}
-	env, err := forge.GitEnvironment(ctx, p.credentials, repo.Host())
+	env, err := forge.GitEnvironment(ctx, credentials, repo.Host())
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}

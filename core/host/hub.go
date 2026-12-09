@@ -17,8 +17,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/forgecreds"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -35,7 +35,7 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
-	forge        *forgecreds.Credentials
+	forges       *connectorHost
 	lang         i18n.Language
 	language     languageSource
 	st           *state.State
@@ -110,10 +110,6 @@ type forgetter interface{ forget(string) }
 
 type hubOption func(*hub)
 
-func withLog(log *slog.Logger) hubOption {
-	return func(h *hub) { h.log = log }
-}
-
 func withWarnBudget(budget time.Duration) hubOption {
 	return func(h *hub) { h.warnBudget = budget }
 }
@@ -126,8 +122,8 @@ func withLifetime(ctx context.Context) hubOption {
 	return func(h *hub) { h.stopped = ctx.Done() }
 }
 
-func withForge(credentials *forgecreds.Credentials) hubOption {
-	return func(h *hub) { h.forge = credentials }
+func withForges(forges *connectorHost) hubOption {
+	return func(h *hub) { h.forges = forges }
 }
 
 func withTranscripts(folds *transcripts.Cache) hubOption {
@@ -554,12 +550,36 @@ func (h *hub) Pick(name, value string) bool {
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 	out := workspaceRepos(h.st.WorkspaceRoot())
-	repos, err := newForgeClient(h.forge).List(ctx)
+	connections, err := h.forges.forgeConnections(ctx)
 	if err != nil {
 		slog.Warn("repos unavailable", "err", err)
 		return out, nil
 	}
-	return append(out, remoteRepos(repos)...), nil
+	for _, connection := range connections {
+		repos, err := forge.New(connection.Credentials).List(ctx)
+		if err != nil {
+			slog.Warn("repos unavailable", "err", err)
+			continue
+		}
+		out = append(out, remoteRepos(coveredRepos(connection.Folders, repos))...)
+	}
+	return out, nil
+}
+
+func coveredRepos(folders []string, repos []forge.Repo) []forge.Repo {
+	covered := make(map[string]bool, len(folders))
+	for _, folder := range folders {
+		if canonical, err := connectors.CanonicalRepository(folder); err == nil {
+			covered[canonical] = true
+		}
+	}
+	var out []forge.Repo
+	for _, repo := range repos {
+		if canonical, err := connectors.CanonicalRepository(repo.FullName); err == nil && covered[canonical] {
+			out = append(out, repo)
+		}
+	}
+	return out
 }
 
 func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
@@ -572,13 +592,6 @@ func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
 		out = append(out, contracts.RepoRef{Name: spec, Description: repo.Desc})
 	}
 	return out
-}
-
-func newForgeClient(credentials *forgecreds.Credentials) *forge.Client {
-	if credentials == nil {
-		return forge.New(nil)
-	}
-	return forge.New(credentials)
 }
 
 func workspaceRepos(workspace string) []contracts.RepoRef {

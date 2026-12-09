@@ -2,8 +2,11 @@ package core_test
 
 import (
 	"go/build"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -36,6 +39,50 @@ func TestCorePurity(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestCoreImportsNoPluginModule(t *testing.T) {
+	const prefix = "github.com/Herrscherd/herrscher-"
+	allowed := []string{
+		"github.com/Herrscherd/herrscher-contracts",
+		"github.com/Herrscherd/herrscher-transport",
+	}
+	fset := token.NewFileSet()
+	err := filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, spec := range file.Imports {
+			imp, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			if !strings.HasPrefix(imp, prefix) || isAllowedModule(imp, allowed) {
+				continue
+			}
+			t.Errorf("%s imports the plugin module %q: the core knows plugins only through herrscher-contracts", path, imp)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func isAllowedModule(imp string, allowed []string) bool {
+	for _, module := range allowed {
+		if imp == module || strings.HasPrefix(imp, module+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func TestCoreNamesNoConcretePlatform(t *testing.T) {

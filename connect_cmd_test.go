@@ -119,7 +119,7 @@ func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
-	if want := translatedText(clitext.ConnectNone, nil); !strings.Contains(out, want) {
+	if want := translatedText(clitext.ConnectNone, clitext.Params{clitext.ParamName: connectTestFamily}); !strings.Contains(out, want) {
 		t.Fatalf("status = %q, want %q", out, want)
 	}
 }

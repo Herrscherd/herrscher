@@ -28,7 +28,7 @@ func connectKeys() map[Key][]string {
 		ConnectDone:          {ParamHost},
 		ConnectFailed:        {ParamHost, ParamErr},
 		ConnectStatusLine:    {ParamHost, ParamName, ParamSource, ParamAccess},
-		ConnectNone:          nil,
+		ConnectNone:          {ParamName},
 		ConnectSourceNone:    nil,
 		ConnectAccessValid:   nil,
 		ConnectAccessMissing: nil,

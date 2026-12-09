@@ -6237,7 +6237,7 @@
   {
     "id": "cli.connect.status.none",
     "description": "Status: no connection to a forge host",
-    "other": "no forge host is connected. Run herrscher connect github to connect one."
+    "other": "no forge host is connected. Run herrscher connect {{.Name}} to connect one."
   },
   {
     "id": "cli.connect.status.access_valid",

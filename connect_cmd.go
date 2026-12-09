@@ -169,8 +169,10 @@ func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.La
 		connections = append(connections, found...)
 	}
 	if len(connections) == 0 {
-		if err := writeText(output, translator, clitext.ConnectNone, nil); err != nil {
-			return err
+		for _, sign := range signIns {
+			if err := writeText(output, translator, clitext.ConnectNone, clitext.Params{clitext.ParamName: sign.Family()}); err != nil {
+				return err
+			}
 		}
 	}
 	for _, connection := range connections {

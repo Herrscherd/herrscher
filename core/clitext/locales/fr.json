@@ -9960,7 +9960,7 @@
   {
     "id": "cli.connect.status.none",
     "description": "État : aucune connexion à un hôte de forge",
-    "other": "aucun hôte de forge n'est connecté. Lancez herrscher connect github pour en connecter un."
+    "other": "aucun hôte de forge n'est connecté. Lancez herrscher connect {{.Name}} pour en connecter un."
   },
   {
     "id": "cli.connect.status.access_valid",

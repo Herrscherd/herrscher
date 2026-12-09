@@ -16,11 +16,11 @@ require (
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
 	github.com/Herrscherd/herrscher-github-forge v0.7.0
 	github.com/Herrscherd/herrscher-grok-backend v0.2.1
-	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209014856-947a03f5626e
+	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209022359-e2ea190f0fe2
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
 	github.com/Herrscherd/herrscher-mail v0.2.0
-	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209014911-354890d79047
-	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209012530-eb813a542272
+	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209022410-266e3c448a78
+	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209022421-ebda997094f3
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.1.0
 	github.com/Herrscherd/herrscher-superset-skills v0.4.0

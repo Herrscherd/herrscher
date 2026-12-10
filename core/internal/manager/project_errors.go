@@ -112,6 +112,24 @@ func (e *RepoNotFoundError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeRepoNotFound, Args: []contracts.Arg{contracts.Text("Name", e.Name)}}
 }
 
+// ProjectNoRepoError reports a project that holds no repository yet, so no session can be placed in it.
+type ProjectNoRepoError struct {
+	Name string
+}
+
+func (e *ProjectNoRepoError) Error() string {
+	return fmt.Sprintf("project %q has no repository", e.Name)
+}
+
+func (e *ProjectNoRepoError) Unwrap() error {
+	return ErrProjectNoRepo
+}
+
+// Notice returns the shared notice naming the project to add a repository to.
+func (e *ProjectNoRepoError) Notice() contracts.Notice {
+	return projectNotice(contracts.CodeProjectNoRepo, e.Name)
+}
+
 func projectNotice(code contracts.Code, name string) contracts.Notice {
 	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Text("Name", name)}}
 }

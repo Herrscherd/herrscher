@@ -17,6 +17,7 @@ func TestProjectErrorsReachTheCLILocalizedWithTheirNoticeCode(t *testing.T) {
 	}{
 		{&ProjectNotFoundError{Name: "shop"}, contracts.CodeProjectNotFound},
 		{&ProjectExistsError{Name: "shop"}, contracts.CodeProjectExists},
+		{&ProjectNoRepoError{Name: "shop"}, contracts.CodeProjectNoRepo},
 		{&RepoNotInProjectError{Repo: "web", Project: "shop"}, contracts.CodeRepoNotInProject},
 		{&RepoAmbiguousError{Project: "shop", Repos: []string{"api", "web"}}, contracts.CodeRepoAmbiguous},
 		{&RepoNotFoundError{Name: "ghost"}, contracts.CodeRepoNotFound},

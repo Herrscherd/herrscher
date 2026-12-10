@@ -10079,7 +10079,6 @@
   {"id": "cli.project.repo_added", "description": "Sortie de project repo-add", "other": "dépôt {{.Repo}} ajouté au projet {{.Name}}"},
   {"id": "cli.project.repo_removed", "description": "Sortie de project repo-remove", "other": "dépôt {{.Repo}} retiré du projet {{.Name}}"},
   {"id": "cli.project.repo_already", "description": "Erreur quand le dépôt appartient déjà au projet", "other": "le dépôt {{.Repo}} est déjà dans le projet {{.Project}}"},
-  {"id": "cli.project.no_repo", "description": "Erreur quand une session vise un projet qui n'a encore aucun dépôt", "other": "le projet {{.Project}} n'a aucun dépôt : ajoutez-en un avec project repo-add"},
   {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"},
   {
     "id": "cli.agent.self_bin_unnamed",

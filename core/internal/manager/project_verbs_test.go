@@ -11,6 +11,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -109,8 +112,8 @@ func TestSessionCreateRefusesAProjectWithoutRepositoryWithItsRemedy(t *testing.T
 	if !errors.Is(err, ErrProjectNoRepo) {
 		t.Fatalf("err = %v, want ErrProjectNoRepo", err)
 	}
-	if !strings.Contains(err.Error(), "project repo-add") {
-		t.Fatalf("the refusal must cite project repo-add, got %q", err.Error())
+	if shown := cli.Localize(clitext.NewMessages(), err, i18n.French).Error(); !strings.Contains(shown, "project repo-add bare") {
+		t.Fatalf("the refusal must cite the repo-add command of the project, got %q", shown)
 	}
 	if len(wt.createdRepos) != 0 {
 		t.Fatalf("a refused project must not create a worktree, created %+v", wt.createdRepos)

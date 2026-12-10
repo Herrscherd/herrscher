@@ -1,13 +1,15 @@
 [
   {
     "id": "coordination.fanout_partial",
-    "description": "A cohort launch stops after some workers: Launched counts the workers started; the technical reason goes to the warnings log, not to the public status",
-    "other": "partial fan-out: {{.Launched}} launched"
+    "description": "A cohort launch stops after some workers: Count counts the workers started; the technical reason goes to the warnings log, not to the public status",
+    "one": "partial fan-out: {{.Count}} launched",
+    "other": "partial fan-out: {{.Count}} launched"
   },
   {
     "id": "coordination.fanout_partial_orphan",
-    "description": "A cohort launch stops after some workers and leaves an orphan session: Launched counts the workers started, Notice is the orphan notice",
-    "other": "partial fan-out: {{.Launched}} launched, then {{.Notice}}"
+    "description": "A cohort launch stops after some workers and leaves an orphan session: Count counts the workers started, Notice is the orphan notice",
+    "one": "partial fan-out: {{.Count}} launched, then {{.Notice}}",
+    "other": "partial fan-out: {{.Count}} launched, then {{.Notice}}"
   },
   {
     "id": "coordination.route_refused",
@@ -82,6 +84,7 @@
   {
     "id": "coordination.launched",
     "description": "A cohort of workers launches without incident; Count gives their number and Workers their names",
+    "one": "cohort launched: {{.Count}} worker ({{.Workers}})",
     "other": "cohort launched: {{.Count}} workers ({{.Workers}})"
   },
   {

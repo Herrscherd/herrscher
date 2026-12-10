@@ -61,8 +61,8 @@ func TestEnglishCatalogDescriptionsAreEnglish(t *testing.T) {
 
 func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 	declared := map[string][]string{
-		"coordination.fanout_partial":            {"Launched"},
-		"coordination.fanout_partial_orphan":     {"Launched", "Notice"},
+		"coordination.fanout_partial":            {"Count"},
+		"coordination.fanout_partial_orphan":     {"Count", "Notice"},
 		"coordination.route_refused":             nil,
 		"coordination.seal_refused":              nil,
 		"coordination.merge_refused":             nil,

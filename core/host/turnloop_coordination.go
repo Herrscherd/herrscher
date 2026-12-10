@@ -54,8 +54,7 @@ func (d *sessionDriver) reportDone(ctx context.Context, summary string) *contrac
 		FromSession: d.name, Summary: summary,
 	})
 	if err != nil {
-		refusal := d.hostText("coordination.report_refused", nil)
-		d.logRefusal(refusal, err)
+		refusal := d.refusedStatus("coordination.report_refused", nil, err)
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: refusal})
 		return &contracts.CoordinationEvent{
 			Kind: "report_failed", SourceSession: d.name,
@@ -93,6 +92,9 @@ func (d *sessionDriver) refusedStatus(key string, params map[string]any, err err
 	if orphan, found := errors.AsType[*orphanedSessionError](err); found {
 		return d.hostText("coordination.orphan_notice", map[string]any{nameParam: orphan.Session})
 	}
+	if orphan, found := errors.AsType[*orphanReportError](err); found {
+		return d.hostText("coordination.orphan_report_refused", map[string]any{nameParam: orphan.Session})
+	}
 	return refusal
 }
 
@@ -105,11 +107,11 @@ func (d *sessionDriver) logRefusal(refusal string, err error) {
 }
 
 func (d *sessionDriver) partialFanOutStatus(launched int, err error) string {
-	status := d.refusedStatus("coordination.fanout_partial", map[string]any{"Launched": launched}, err)
+	status := d.refusedStatus("coordination.fanout_partial", map[string]any{countParam: launched}, err)
 	if _, found := errors.AsType[*orphanedSessionError](err); !found {
 		return status
 	}
-	return d.hostText("coordination.fanout_partial_orphan", map[string]any{"Launched": launched, "Notice": status})
+	return d.hostText("coordination.fanout_partial_orphan", map[string]any{countParam: launched, "Notice": status})
 }
 
 func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks []string) {

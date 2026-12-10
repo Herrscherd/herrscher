@@ -41,6 +41,13 @@ func refusalCases(cause error) []refusalCase {
 			french:  "passation refusée",
 		},
 		{
+			name:    "report",
+			coord:   &erroringCoord{err: cause},
+			launch:  func(ctx context.Context, d *sessionDriver) { d.reportDone(ctx, "fini") },
+			english: "report refused",
+			french:  "report refusé",
+		},
+		{
 			name:    "route",
 			coord:   &erroringCoord{err: cause},
 			launch:  func(ctx context.Context, d *sessionDriver) { d.routeTask(ctx, "", "écris le module") },
@@ -68,7 +75,7 @@ func refusalCases(cause error) []refusalCase {
 				d.launchCohort(ctx, "scripter", []string{"écris le module"})
 			},
 			english: "partial fan-out: 1 launched",
-			french:  "lancement incomplet : 1 lancés",
+			french:  "lancement incomplet : 1 lancé",
 		},
 	}
 }
@@ -150,7 +157,7 @@ func TestPartialFanOutWithAnOrphanKeepsTheLaunchedCount(t *testing.T) {
 		prefix string
 	}{
 		{name: "english", lang: i18n.English, prefix: `partial fan-out: 1 launched, then session "lead-scripter" is still running`},
-		{name: "french", lang: i18n.French, prefix: `lancement incomplet : 1 lancés, puis la session "lead-scripter" reste en marche`},
+		{name: "french", lang: i18n.French, prefix: `lancement incomplet : 1 lancé, puis la session "lead-scripter" reste en marche`},
 	}
 	for _, language := range languages {
 		t.Run(language.name, func(t *testing.T) {
@@ -161,6 +168,55 @@ func TestPartialFanOutWithAnOrphanKeepsTheLaunchedCount(t *testing.T) {
 			assertNoRawCause(t, status)
 			if !strings.HasPrefix(status, language.prefix) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
 				t.Fatalf("public status %q does not carry the launched count and the whole orphan notice", status)
+			}
+		})
+	}
+}
+
+func TestOrphanReportStatusKeepsTheCloseCommand(t *testing.T) {
+	languages := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{name: "english", lang: i18n.English, want: `session "lead-scripter" is an orphan`},
+		{name: "french", lang: i18n.French, want: `la session "lead-scripter" est orpheline`},
+	}
+	for _, language := range languages {
+		t.Run(language.name, func(t *testing.T) {
+			cause := &orphanReportError{messages: newHostMessages(), Session: "lead-scripter"}
+			var summary string
+			status := statusAfter(language.lang, &erroringCoord{err: cause}, func(ctx context.Context, d *sessionDriver) {
+				summary = d.reportDone(ctx, "fini").Summary
+			})
+
+			if !strings.HasPrefix(status, language.want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
+				t.Fatalf("public status %q does not name the orphan and its close command", status)
+			}
+			if summary != status {
+				t.Fatalf("summary = %q, want the public status %q", summary, status)
+			}
+		})
+	}
+}
+
+func TestCohortStatusesAgreeInNumber(t *testing.T) {
+	tests := []struct {
+		name   string
+		lang   i18n.Language
+		key    string
+		params map[string]any
+		want   string
+	}{
+		{name: "one partial, french", lang: i18n.French, key: "coordination.fanout_partial", params: map[string]any{countParam: 1}, want: "lancement incomplet : 1 lancé"},
+		{name: "two partial, french", lang: i18n.French, key: "coordination.fanout_partial", params: map[string]any{countParam: 2}, want: "lancement incomplet : 2 lancés"},
+		{name: "one worker, english", lang: i18n.English, key: "coordination.launched", params: map[string]any{countParam: 1, "Workers": "w"}, want: "cohort launched: 1 worker (w)"},
+		{name: "two workers, french", lang: i18n.French, key: "coordination.launched", params: map[string]any{countParam: 2, "Workers": "v, w"}, want: "cohorte lancée : 2 workers (v, w)"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := newHostMessages().text(tc.lang, tc.key, tc.params); got != tc.want {
+				t.Fatalf("text = %q, want %q", got, tc.want)
 			}
 		})
 	}

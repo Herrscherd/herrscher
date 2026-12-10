@@ -654,7 +654,7 @@ func TestDriverRefusesAnEmptySlashRoleBeforeCreatingAnything(t *testing.T) {
 
 	ev := d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/ "+trailer.Separator+" lis le dépôt")
 	if ev == nil || ev.Kind != "delegate_failed" || ev.Summary != "delegate refused" {
-		t.Fatalf("delegate to scripter/ = %+v, want a delegate_failed event that names the empty slash", ev)
+		t.Fatalf("delegate to scripter/ = %+v, want a delegate_failed event with the public label", ev)
 	}
 	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/ "+trailer.Separator+" a ;; b")
 	if len(cr.specs) != 0 || len(seeded) != 0 {

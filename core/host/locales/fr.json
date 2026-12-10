@@ -1,13 +1,15 @@
 [
   {
     "id": "coordination.fanout_partial",
-    "description": "Un lancement de cohorte s'arrête après quelques workers : Launched compte les workers partis, la raison technique part dans le journal d'avertissements, pas dans le statut public",
-    "other": "lancement incomplet : {{.Launched}} lancés"
+    "description": "Un lancement de cohorte s'arrête après quelques workers : Count compte les workers partis, la raison technique part dans le journal d'avertissements, pas dans le statut public",
+    "one": "lancement incomplet : {{.Count}} lancé",
+    "other": "lancement incomplet : {{.Count}} lancés"
   },
   {
     "id": "coordination.fanout_partial_orphan",
-    "description": "Un lancement de cohorte s'arrête après quelques workers et laisse une session orpheline : Launched compte les workers partis, Notice porte la ligne d'orpheline",
-    "other": "lancement incomplet : {{.Launched}} lancés, puis {{.Notice}}"
+    "description": "Un lancement de cohorte s'arrête après quelques workers et laisse une session orpheline : Count compte les workers partis, Notice porte la ligne d'orpheline",
+    "one": "lancement incomplet : {{.Count}} lancé, puis {{.Notice}}",
+    "other": "lancement incomplet : {{.Count}} lancés, puis {{.Notice}}"
   },
   {
     "id": "coordination.route_refused",
@@ -82,6 +84,7 @@
   {
     "id": "coordination.launched",
     "description": "Une cohorte de workers est lancée sans incident, Count donne leur nombre et Workers leurs noms",
+    "one": "cohorte lancée : {{.Count}} worker ({{.Workers}})",
     "other": "cohorte lancée : {{.Count}} workers ({{.Workers}})"
   },
   {

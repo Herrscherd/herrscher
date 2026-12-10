@@ -38,14 +38,10 @@ func newFallbackSource(t *testing.T, read contracts.LimitReader, profiles ...str
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},
-		Limits:   read,
-	})
+	backendfixture.DeclareWithLimits(&contracts.Default, read)
 	store := accounts.Store{Root: t.TempDir()}
 	for _, name := range profiles {
-		if _, err := store.Create("claude", contracts.ProfileName(name)); err != nil {
+		if _, err := store.Create(backendfixture.Kind, contracts.ProfileName(name)); err != nil {
 			t.Fatalf("create profile %s: %v", name, err)
 		}
 	}
@@ -63,7 +59,7 @@ func TestBalanceMovesANewSessionOffASpentAccount(t *testing.T) {
 	}), "work", "perso")
 	fallback := newAccountFallback(source, nil)
 
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	want := usage.Choice{Outcome: usage.ChoiceSwitched, From: "work", To: "perso"}
 	if got != want {
 		t.Fatalf("Balance = %+v, want %+v", got, want)
@@ -77,7 +73,7 @@ func TestBalanceKeepsAnAccountWhoseLimitsCannotBeRead(t *testing.T) {
 	}), "work", "perso")
 	fallback := newAccountFallback(source, nil)
 
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	if got.Outcome != usage.ChoiceKept || got.From != "work" {
 		t.Fatalf("Balance = %+v, want the planned account kept", got)
 	}
@@ -91,7 +87,7 @@ func TestBalanceReportsNoQuotaWhenEveryAccountIsSpent(t *testing.T) {
 	}), "work", "perso")
 	fallback := newAccountFallback(source, nil)
 
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	if got.Outcome != usage.ChoiceNoQuota || got.From != "work" {
 		t.Fatalf("Balance = %+v, want no quota with the planned account named", got)
 	}
@@ -104,7 +100,7 @@ func TestBalanceKeepsThePlannedAccountWhenAnotherAccountCannotBeRead(t *testing.
 	}), "work", "perso")
 	fallback := newAccountFallback(source, nil)
 
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	if got.Outcome != usage.ChoiceKept || got.From != "work" {
 		t.Fatalf("Balance = %+v, want the planned account kept with no no-quota verdict", got)
 	}
@@ -116,16 +112,18 @@ func TestBalanceReadsTheLimitsAgainInsteadOfServingATwoMinuteReading(t *testing.
 	at := time.Date(2026, time.November, 9, 12, 0, 0, 0, time.UTC)
 	source.limits.Now = func() time.Time { return at }
 	fallback := newAccountFallback(source, nil)
-	fallback.Balance(t.Context(), "claude", "work")
+	fallback.Balance(t.Context(), backendfixture.Kind, "work")
 
 	at = at.Add(2 * time.Minute)
 	reads["work"] = limitRead{used: 100}
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	want := usage.Choice{Outcome: usage.ChoiceSwitched, From: "work", To: "perso"}
 	if got != want {
 		t.Fatalf("Balance = %+v after a two minute reading, want %+v: the limits are read again", got, want)
 	}
 }
+
+const otherKind = "otherbackend"
 
 func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
 	saved := contracts.Default
@@ -135,17 +133,20 @@ func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
 		"work": {used: 100},
 	}), "work")
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "codex", Category: contracts.CategoryBackend},
+		Manifest: contracts.Manifest{Kind: otherKind, Category: contracts.CategoryBackend},
 		Limits:   readsFrom(map[contracts.ProfileName]limitRead{"perso": {used: 0}}),
+		Declaration: &contracts.BackendDeclaration{
+			Home: contracts.HomeDeclaration{Env: "OTHERBACKEND_HOME", Dir: ".otherbackend"},
+		},
 	})
-	if _, err := (accounts.Store{Root: source.accounts.Root}).Create("codex", "perso"); err != nil {
-		t.Fatalf("create codex profile: %v", err)
+	if _, err := (accounts.Store{Root: source.accounts.Root}).Create(otherKind, "perso"); err != nil {
+		t.Fatalf("create other profile: %v", err)
 	}
 	fallback := newAccountFallback(source, nil)
 
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	if got.Outcome != usage.ChoiceNoQuota {
-		t.Fatalf("Balance = %+v, want no quota: the codex account is another vendor", got)
+		t.Fatalf("Balance = %+v, want no quota: the other vendor's account is not taken", got)
 	}
 }
 
@@ -159,7 +160,7 @@ func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
 	fallback.timeout = 10 * time.Millisecond
 	source.limits.Timeout = fallback.timeout
 
-	got := fallback.Balance(t.Context(), "claude", "work")
+	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	if got.Outcome != usage.ChoiceKept {
 		t.Fatalf("Balance = %+v, want the planned account kept after the timeout", got)
 	}
@@ -167,8 +168,8 @@ func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
 
 func TestDefaultFirstPutsTheDefaultProfileFirst(t *testing.T) {
 	targets := []usage.Target{
-		{Vendor: "claude", Account: "perso"},
-		{Vendor: "claude", Account: "work", Default: true},
+		{Vendor: backendfixture.Kind, Account: "perso"},
+		{Vendor: backendfixture.Kind, Account: "work", Default: true},
 	}
 	got := defaultFirst(targets)
 	if got[0].Account != "work" || got[1].Account != "perso" {
@@ -178,8 +179,8 @@ func TestDefaultFirstPutsTheDefaultProfileFirst(t *testing.T) {
 
 func TestDefaultFirstMakesTheNativeLoginTheDefaultWhenNoProfileIs(t *testing.T) {
 	targets := []usage.Target{
-		{Vendor: "claude", Account: "perso"},
-		{Vendor: "claude", Account: ""},
+		{Vendor: backendfixture.Kind, Account: "perso"},
+		{Vendor: backendfixture.Kind, Account: ""},
 	}
 	got := defaultFirst(targets)
 	if got[0].Account != "" || !got[0].Default || got[1].Default {
@@ -232,7 +233,7 @@ func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 	}, "work", "perso")
 
 	if fallback := accountFallbackFor(config.Config{}, source, nil, nil); fallback != nil {
-		fallback.Balance(t.Context(), "claude", "work")
+		fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	}
 
 	if reads != 0 {
@@ -263,7 +264,7 @@ func TestNoticeIsNotResentWhenTheGatewayPostedItsFallback(t *testing.T) {
 	gateway := &fallbackPostedSink{}
 	admin := &sendRecorder{}
 	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: admin}})
-	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "claude"), contracts.Text("Account", "work")}}
+	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", backendfixture.Kind), contracts.Text("Account", "work")}}
 
 	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()

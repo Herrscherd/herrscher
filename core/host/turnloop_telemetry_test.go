@@ -202,9 +202,8 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		vendor string
 		want   string
 	}{
-		{backendfixture.Kind, "anthropic"},
 		{backendfixture.Kind, "openai"},
-		{"cursor", "cursor"},
+		{"undeclaredvendor", "undeclaredvendor"},
 	} {
 		d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: tc.vendor} })
 		d.turnSpan = d.openTurnSpan()
@@ -216,7 +215,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		value := spanAttr(span, "gen_ai.provider.name")
 		got = append(got, value.GetStringValue())
 	}
-	want := []string{"anthropic", "openai", "cursor"}
+	want := []string{"openai", "undeclaredvendor"}
 	if len(got) != len(want) {
 		t.Fatalf("got %d providers %v, want %v", len(got), got, want)
 	}

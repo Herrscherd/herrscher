@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -46,15 +47,21 @@ const (
 
 // Declare registers the testbackend fixture declaration into registry.
 func Declare(registry *contracts.Registry) {
-	registry.Register(plugin())
+	registry.Register(plugin(nil))
 }
 
-func plugin() contracts.Plugin {
+// DeclareWithLimits registers the testbackend fixture declaration with the given limit reader into registry.
+func DeclareWithLimits(registry *contracts.Registry, limits contracts.LimitReader) {
+	registry.Register(plugin(limits))
+}
+
+func plugin(limits contracts.LimitReader) contracts.Plugin {
 	return contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: Kind, Category: contracts.CategoryBackend},
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
 			return fakeBackend{}, nil
 		},
+		Limits: limits,
 		Declaration: &contracts.BackendDeclaration{
 			Login:         contracts.LoginDeclaration{Command: []string{Kind, "login"}, Form: contracts.LoginBrowser},
 			Status:        []string{Kind, "status"},
@@ -110,14 +117,17 @@ func (transcriptFormat) NewReader(string) contracts.TranscriptReader {
 
 type transcriptLine struct {
 	Key     string    `json:"key"`
+	At      time.Time `json:"at"`
 	Session string    `json:"session"`
 	Model   string    `json:"model"`
 	Usage   tokenBook `json:"usage"`
 }
 
 type tokenBook struct {
-	In  int64 `json:"in"`
-	Out int64 `json:"out"`
+	In          int64 `json:"in"`
+	Out         int64 `json:"out"`
+	CacheRead   int64 `json:"cache_read"`
+	CacheCreate int64 `json:"cache_create"`
 }
 
 type transcriptReader struct {
@@ -131,11 +141,14 @@ func (r *transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
 	}
 	r.Lines++
 	emit(contracts.TokenEvent{
-		Session:   parsed.Session,
-		Model:     parsed.Model,
-		In:        parsed.Usage.In,
-		Out:       parsed.Usage.Out,
-		DedupeKey: parsed.Key,
+		At:          parsed.At,
+		Session:     parsed.Session,
+		Model:       parsed.Model,
+		In:          parsed.Usage.In,
+		Out:         parsed.Usage.Out,
+		CacheRead:   parsed.Usage.CacheRead,
+		CacheCreate: parsed.Usage.CacheCreate,
+		DedupeKey:   parsed.Key,
 	})
 }
 

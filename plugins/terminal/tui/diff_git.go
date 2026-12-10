@@ -318,7 +318,6 @@ func (r gitRepo) diffFrom(ctx context.Context, scope diffScope, turnStart string
 	case diffScopeBranch:
 		return r.branchOrigin(ctx, report)
 	case diffScopeTurn:
-		report.Base = r.turnBase(ctx)
 		if turnStart != "" {
 			return turnStart, nil
 		}
@@ -327,12 +326,15 @@ func (r gitRepo) diffFrom(ctx context.Context, scope diffScope, turnStart string
 	return "", errUnknownScope
 }
 
-func (r gitRepo) turnBase(ctx context.Context) string {
+func (r gitRepo) prBase(ctx context.Context) (string, error) {
 	base, err := r.baseBranch(ctx)
-	if errors.Is(err, errBaseRefused) {
-		return ""
+	if err != nil {
+		return "", err
 	}
-	return base
+	if base == "" {
+		return "", errNoBase
+	}
+	return base, nil
 }
 
 func (r gitRepo) branchOrigin(ctx context.Context, report *diffReport) (string, error) {
@@ -571,6 +573,9 @@ func (r gitRepo) commit(ctx context.Context, message string) (string, error) {
 }
 
 func (r gitRepo) publishBranch(ctx context.Context, base string) error {
+	if base == "" {
+		return errNoBase
+	}
 	branch, err := r.git(ctx, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return err

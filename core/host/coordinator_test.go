@@ -1552,6 +1552,62 @@ func TestReportFailedDeliveryNeverLeaksACompletedCohort(t *testing.T) {
 	}
 }
 
+func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
+	sessions := []state.Session{
+		{Name: "lead", Worktree: "/wt/lead"},
+		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+	}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var enteredOnce, releaseOnce sync.Once
+	releaseSeed := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseSeed()
+	seed := func(_, _ string) bool {
+		enteredOnce.Do(func() { close(entered) })
+		<-release
+		return true
+	}
+	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"})
+		firstDone <- err
+	}()
+	<-entered
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	secondDone := make(chan error, 1)
+	go func() {
+		_, err := c.Report(cancelled, contracts.ReportRequest{FromSession: "w2", Summary: "ok"})
+		secondDone <- err
+	}()
+
+	select {
+	case err := <-secondDone:
+		var timeout *deliveryTimeoutError
+		if !errors.As(err, &timeout) {
+			t.Fatalf("err = %v, want deliveryTimeoutError: an annulled report must not wait for the gate", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled report waited for the gate instead of giving up")
+	}
+
+	c.mu.Lock()
+	marked := c.reported["lead"]["w2"]
+	c.mu.Unlock()
+	if marked {
+		t.Fatal("w2 is marked as delivered although its report was cancelled")
+	}
+	releaseSeed()
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first report: %v", err)
+	}
+}
+
 func TestMergeRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)

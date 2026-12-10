@@ -2301,7 +2301,8 @@
   {
     "id": "cli.discover.dropped",
     "description": "Reply of host discover, candidates dropped beyond the local network limit",
-    "other": "{{.Count}} more candidate(s) ignored, the local network limit is reached"
+    "one": "{{.Count}} more candidate ignored, the local network limit is reached",
+    "other": "{{.Count}} more candidates ignored, the local network limit is reached"
   },
   {
     "id": "cli.discover.reason.failed",
@@ -3251,7 +3252,8 @@
   {
     "id": "cli.host.models.discovered",
     "description": "Reply of a host command, models discovered",
-    "other": "{{.Count}} model(s) discovered"
+    "one": "{{.Count}} model discovered",
+    "other": "{{.Count}} models discovered"
   },
   {
     "id": "cli.host.models.discovery_kept",
@@ -3456,6 +3458,7 @@
   {
     "id": "cli.host.err.session_limit",
     "description": "Error: creating a session would exceed the session limit",
+    "one": "session limit reached ({{.Count}}): close a session before creating another",
     "other": "session limit reached ({{.Count}}): close a session before creating another"
   },
   {
@@ -5601,6 +5604,7 @@
   {
     "id": "cli.setup.modules.count",
     "description": "Count of the checked modules",
+    "one": "{{.Count}} module checked",
     "other": "{{.Count}} modules checked"
   },
   {
@@ -5987,6 +5991,7 @@
   {
     "id": "cli.setup.review.plugins",
     "description": "Header of the module list in the review",
+    "one": "plugins.go, {{.Count}} module",
     "other": "plugins.go, {{.Count}} modules"
   },
   {
@@ -6012,7 +6017,8 @@
   {
     "id": "cli.setup.review.warnings",
     "description": "Review: some checks failed",
-    "other": "{{.Count}} check(s) failed; you can install anyway and come back with herrscher setup"
+    "one": "{{.Count}} check failed; you can install anyway and come back with herrscher setup",
+    "other": "{{.Count}} checks failed; you can install anyway and come back with herrscher setup"
   },
   {
     "id": "cli.setup.review.checked",
@@ -6122,6 +6128,7 @@
   {
     "id": "cli.setup.hub.modules",
     "description": "Dashboard state of the module section",
+    "one": "{{.Count}} module checked",
     "other": "{{.Count}} modules checked"
   },
   {
@@ -6377,6 +6384,7 @@
   {
     "id": "cli.health.facts.forge_quota",
     "description": "Detail line of the code forge, Count requests are left in the rate limit",
+    "one": "{{.Count}} request left",
     "other": "{{.Count}} requests left"
   },
   {
@@ -7423,6 +7431,7 @@
   {
     "id": "cli.health.facts.self_tools",
     "description": "Facts of the self tools health check",
+    "one": "{{.Mode}} · {{.Count}} tool · {{.Size}} bytes of schemas a turn",
     "other": "{{.Mode}} · {{.Count}} tools · {{.Size}} bytes of schemas a turn"
   },
   {
@@ -7438,11 +7447,13 @@
   {
     "id": "cli.session.issue.truncated",
     "description": "Line under an issue listing cut at its limit",
+    "one": "(the first {{.Count}} only: raise --limit to see more)",
     "other": "(the first {{.Count}} only: raise --limit to see more)"
   },
   {
     "id": "cli.session.issue.bad_limit",
     "description": "Refusal of an issue limit out of range",
+    "one": "--limit takes a number from 1 to {{.Count}}",
     "other": "--limit takes a number from 1 to {{.Count}}"
   },
   {
@@ -9150,6 +9161,7 @@
   {
     "id": "cli.mcp.imported",
     "description": "Result of mcp import, Count is the number of servers, From is the file read",
+    "one": "imported {{.Count}} MCP server from {{.From}}",
     "other": "imported {{.Count}} MCP servers from {{.From}}"
   },
   {
@@ -9866,7 +9878,7 @@
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Error of a connector verb shown to the operator when the proposal is being decided", "other": "the proposal is being decided: try again once it is done"},
   {"id": "cli.host.fault.connector_proposals_read", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be read", "other": "the waiting proposals cannot be read from their ledger"},
   {"id": "cli.host.fault.connector_proposals_write", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be written", "other": "the waiting proposals cannot be written to their ledger"},
-  {"id": "cli.host.fault.connector_proposals_full", "description": "Refusal shown to a session that proposes while the family already holds the maximum of waiting proposals", "other": "the family already holds {{.Count}} waiting proposals: keep or ignore one before proposing another"},
+  {"id": "cli.host.fault.connector_proposals_full", "description": "Refusal shown to a session that proposes while the family already holds the maximum of waiting proposals", "one": "the family already holds {{.Count}} waiting proposal: keep or ignore it before proposing another", "other": "the family already holds {{.Count}} waiting proposals: keep or ignore one before proposing another"},
   {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs directly an operation the connector only proposes", "other": "a session never runs {{.Operation}} directly: run propose-{{.Operation}}, and the operator keeps the proposal"},
   {
     "id": "cli.help.cmd.connection.list",

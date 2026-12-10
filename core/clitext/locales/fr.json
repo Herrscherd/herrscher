@@ -2301,7 +2301,8 @@
   {
     "id": "cli.discover.dropped",
     "description": "Réponse de host discover, candidats écartés au-delà de la limite du réseau local",
-    "other": "{{.Count}} candidat(s) en plus ignoré(s), la limite du réseau local est atteinte"
+    "one": "{{.Count}} candidat en plus ignoré, la limite du réseau local est atteinte",
+    "other": "{{.Count}} candidats en plus ignorés, la limite du réseau local est atteinte"
   },
   {
     "id": "cli.discover.reason.failed",
@@ -3251,7 +3252,8 @@
   {
     "id": "cli.host.models.discovered",
     "description": "Reply of a host command, models discovered",
-    "other": "{{.Count}} modèle(s) découvert(s)"
+    "one": "{{.Count}} modèle découvert",
+    "other": "{{.Count}} modèles découverts"
   },
   {
     "id": "cli.host.models.discovery_kept",
@@ -3456,6 +3458,7 @@
   {
     "id": "cli.host.err.session_limit",
     "description": "Erreur d'une commande hôte, la limite de sessions serait dépassée",
+    "one": "limite de sessions atteinte ({{.Count}}) : fermez une session avant d'en créer une autre",
     "other": "limite de sessions atteinte ({{.Count}}) : fermez une session avant d'en créer une autre"
   },
   {
@@ -5601,6 +5604,7 @@
   {
     "id": "cli.setup.modules.count",
     "description": "Count of the checked modules",
+    "one": "{{.Count}} module coché",
     "other": "{{.Count}} modules cochés"
   },
   {
@@ -5987,6 +5991,7 @@
   {
     "id": "cli.setup.review.plugins",
     "description": "Header of the module list in the review",
+    "one": "plugins.go, {{.Count}} module",
     "other": "plugins.go, {{.Count}} modules"
   },
   {
@@ -6012,7 +6017,8 @@
   {
     "id": "cli.setup.review.warnings",
     "description": "Review: some checks failed",
-    "other": "{{.Count}} vérification(s) en échec ; vous pouvez installer quand même et y revenir avec herrscher setup"
+    "one": "{{.Count}} vérification en échec ; vous pouvez installer quand même et y revenir avec herrscher setup",
+    "other": "{{.Count}} vérifications en échec ; vous pouvez installer quand même et y revenir avec herrscher setup"
   },
   {
     "id": "cli.setup.review.checked",
@@ -6122,6 +6128,7 @@
   {
     "id": "cli.setup.hub.modules",
     "description": "Dashboard state of the module section",
+    "one": "{{.Count}} module coché",
     "other": "{{.Count}} modules cochés"
   },
   {
@@ -6362,6 +6369,7 @@
   {
     "id": "cli.health.facts.forge_quota",
     "description": "Ligne de détail de la forge de code, Count requêtes restent dans la limite",
+    "one": "{{.Count}} requête restante",
     "other": "{{.Count}} requêtes restantes"
   },
   {
@@ -7408,6 +7416,7 @@
   {
     "id": "cli.health.facts.self_tools",
     "description": "Facts of the self tools health check",
+    "one": "{{.Mode}} · {{.Count}} outil · {{.Size}} octets de schémas par tour",
     "other": "{{.Mode}} · {{.Count}} outils · {{.Size}} octets de schémas par tour"
   },
   {
@@ -7423,11 +7432,13 @@
   {
     "id": "cli.session.issue.truncated",
     "description": "Line under an issue listing cut at its limit",
+    "one": "(la première seulement : augmentez --limit pour voir la suite)",
     "other": "(les {{.Count}} premières seulement : augmentez --limit pour voir la suite)"
   },
   {
     "id": "cli.session.issue.bad_limit",
     "description": "Refusal of an issue limit out of range",
+    "one": "--limit prend un nombre de 1 à {{.Count}}",
     "other": "--limit prend un nombre de 1 à {{.Count}}"
   },
   {
@@ -9135,6 +9146,7 @@
   {
     "id": "cli.mcp.imported",
     "description": "Result of mcp import, Count is the number of servers, From is the file read",
+    "one": "{{.Count}} serveur MCP importé depuis {{.From}}",
     "other": "{{.Count}} serveurs MCP importés depuis {{.From}}"
   },
   {
@@ -9851,7 +9863,7 @@
   {"id": "cli.host.fault.connector_proposal_busy", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand la proposition est en cours de décision", "other": "la proposition est en cours de décision : réessayez quand elle sera traitée"},
   {"id": "cli.host.fault.connector_proposals_read", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être lues", "other": "les propositions en attente ne peuvent pas être lues dans leur registre"},
   {"id": "cli.host.fault.connector_proposals_write", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand les propositions en attente ne peuvent pas être écrites", "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"},
-  {"id": "cli.host.fault.connector_proposals_full", "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente", "other": "la famille tient déjà {{.Count}} propositions en attente : gardez ou ignorez-en une avant d'en proposer une autre"},
+  {"id": "cli.host.fault.connector_proposals_full", "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente", "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre", "other": "la famille tient déjà {{.Count}} propositions en attente : gardez ou ignorez-en une avant d'en proposer une autre"},
   {"id": "cli.host.fault.connector_create_from_session", "description": "Refus montré à une session qui lance directement une opération que le connecteur ne fait que proposer", "other": "une session n'exécute jamais {{.Operation}} directement : lancez propose-{{.Operation}}, et l'opérateur garde la proposition"},
   {
     "id": "cli.help.cmd.connection.list",

@@ -116,7 +116,7 @@ func TestTheHostTokenAcceptsPlainNamesAndWholeIPv6Literals(t *testing.T) {
 func TestTheDiscoveryReportsTheCandidatesDroppedBeyondTheLimit(t *testing.T) {
 	report := discovery.Report{Dropped: 44}
 	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
-	if !strings.Contains(text, "44 more candidate(s) ignored") {
+	if !strings.Contains(text, "44 more candidates ignored") {
 		t.Fatalf("the dropped count is not reported:\n%s", text)
 	}
 }

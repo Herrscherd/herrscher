@@ -255,6 +255,9 @@ func (s Store) saveDefaults(defaults map[string]string) error {
 	return nil
 }
 
+// ErrNoStatusCheck is returned for a backend whose declaration names no command that reports its login.
+var ErrNoStatusCheck = errors.New("backend declares no status check")
+
 // Runner runs the status check of a vendor CLI under the extra environment and returns its standard output.
 type Runner func(ctx context.Context, vendor string, env map[string]string) ([]byte, error)
 
@@ -328,8 +331,11 @@ func Status(ctx context.Context, run Runner, vendor string, env map[string]strin
 
 func statusCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
 	declaration, ok := backendkind.Declaration(backend)
-	if !ok || len(declaration.Status) == 0 {
+	if !ok {
 		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
+	}
+	if len(declaration.Status) == 0 {
+		return nil, fmt.Errorf("backend %q: %w", backend, ErrNoStatusCheck)
 	}
 	return commandOf(ctx, declaration.Status), nil
 }

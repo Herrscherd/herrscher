@@ -75,6 +75,7 @@ func TestExitCodeFollowsTheWorstState(t *testing.T) {
 		{"ok and off", []contracts.HealthState{contracts.HealthOK, contracts.HealthOff}, health.ExitHealthy},
 		{"degraded", []contracts.HealthState{contracts.HealthOK, contracts.HealthDegraded}, health.ExitDegraded},
 		{"down beats degraded", []contracts.HealthState{contracts.HealthDegraded, contracts.HealthDown}, health.ExitDown},
+		{"unknown is not a failure", []contracts.HealthState{contracts.HealthOK, contracts.HealthUnknown}, health.ExitHealthy},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

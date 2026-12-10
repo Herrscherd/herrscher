@@ -252,7 +252,7 @@ func (s Summary) ExitCode() ExitCode {
 		return ExitDown
 	case contracts.HealthDegraded:
 		return ExitDegraded
-	case contracts.HealthOK, contracts.HealthOff:
+	case contracts.HealthOK, contracts.HealthOff, contracts.HealthUnknown:
 		return ExitHealthy
 	}
 	return ExitHealthy

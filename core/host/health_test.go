@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -209,6 +210,13 @@ func TestLoginReportTurnsAnUnreadableCodexAnswerIntoDown(t *testing.T) {
 	got := loginReport(context.Background(), run, "codex", "", nil)
 	if got.State != contracts.HealthDown || got.Detail.Code != contracts.CodeHealthUnreachable {
 		t.Fatalf("report = %+v, want down and unreachable", got)
+	}
+}
+
+func TestLoginReportWithoutAStatusCheckIsUnknown(t *testing.T) {
+	got := loginReport(context.Background(), accounts.OSRunner, "grok", "", nil)
+	if got.State != contracts.HealthUnknown {
+		t.Fatalf("report = %+v, want unknown", got)
 	}
 }
 

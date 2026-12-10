@@ -4513,6 +4513,11 @@
     "other": "déconnecté"
   },
   {
+    "id": "cli.health.state.unknown",
+    "description": "State unknown in health, the backend declares no way to check it",
+    "other": "inconnu"
+  },
+  {
     "id": "cli.health.daemon_down",
     "description": "Error when no daemon answers health, Socket is its socket path",
     "other": "aucun démon herrscher n'écoute sur {{.Socket}}, démarrez-le avec `herrscher serve`"

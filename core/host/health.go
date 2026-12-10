@@ -276,6 +276,8 @@ func closedEnvGetter(env map[string]string) func(string) string {
 func loginReport(ctx context.Context, run accounts.Runner, vendor string, account contracts.ProfileName, env map[string]string) contracts.ProbeReport {
 	loggedIn, err := accounts.Status(ctx, run, vendor, env)
 	switch {
+	case errors.Is(err, accounts.ErrNoStatusCheck):
+		return contracts.ProbeReport{State: contracts.HealthUnknown}
 	case errors.Is(err, contracts.ErrNoProfileHome):
 		return contracts.ProbeReport{State: contracts.HealthOff}
 	case err != nil:

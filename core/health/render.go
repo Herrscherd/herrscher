@@ -215,6 +215,8 @@ func stateGlyph(state contracts.HealthState) string {
 		return "✕"
 	case contracts.HealthOff:
 		return "○"
+	case contracts.HealthUnknown:
+		return "?"
 	}
 	return "○"
 }
@@ -229,6 +231,8 @@ func stateKey(state contracts.HealthState) clitext.Key {
 		return clitext.HealthStateDown
 	case contracts.HealthOff:
 		return clitext.HealthStateOff
+	case contracts.HealthUnknown:
+		return clitext.HealthStateUnknown
 	}
 	return clitext.HealthStateOff
 }

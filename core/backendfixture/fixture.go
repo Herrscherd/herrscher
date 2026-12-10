@@ -40,16 +40,15 @@ func plugins() []contracts.Plugin {
 			Gateway: contracts.GatewayEnv{BaseURLEnv: envCodexURL, TokenEnv: codexGatewayVar},
 		}),
 		backend("cursor", &contracts.BackendDeclaration{
-			Login:  contracts.LoginDeclaration{Command: []string{"cursor-agent", loginVerb}, Form: contracts.LoginBrowser},
-			Status: []string{"cursor-agent", statusVerb},
+			Login:  contracts.LoginDeclaration{Command: []string{"agent", loginVerb}, Form: contracts.LoginBrowser},
+			Status: []string{"agent", statusVerb},
 		}),
 		backend("grok", &contracts.BackendDeclaration{
-			Login:  contracts.LoginDeclaration{Command: []string{"grok", loginVerb}, Form: contracts.LoginBrowser},
-			Status: []string{"grok", "models"},
-			Home:   contracts.HomeDeclaration{Env: envGrokHome, Dir: ".grok"},
+			Login: contracts.LoginDeclaration{Command: []string{"grok", loginVerb}, Form: contracts.LoginBrowser},
+			Home:  contracts.HomeDeclaration{Env: envGrokHome, Dir: ".grok"},
 		}),
 		backend("antigravity", &contracts.BackendDeclaration{
-			Login: contracts.LoginDeclaration{Command: []string{"agy", loginVerb}, Form: contracts.LoginBrowser},
+			Login: contracts.LoginDeclaration{Command: []string{"agy"}, Form: contracts.LoginBrowser},
 		}),
 	}
 }

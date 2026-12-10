@@ -620,11 +620,19 @@ func (e *freeNameExhaustedError) Error() string {
 var errSeedTimedOut = errors.New("the session seeding timed out")
 
 type seedTimedOutError struct {
-	Session string
+	messages *hostMessages
+	Session  string
 }
 
 func (e *seedTimedOutError) Error() string {
-	return fmt.Sprintf("session %q created but seeding timed out; rolled back", e.Session)
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *seedTimedOutError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "coordination.seed_timed_out", map[string]any{nameParam: e.Session})
 }
 
 func (e *seedTimedOutError) Unwrap() error {

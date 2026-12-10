@@ -72,7 +72,7 @@ func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) 
 		FromSession: d.name, ToAgent: toAgent, Task: task,
 	})
 	if err != nil {
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.delegate_refused", nil)})
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.delegate_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()})})
 		return &contracts.CoordinationEvent{
 			Kind: "delegate_failed", SourceSession: d.name,
 			Agent: toAgent, Summary: sanitizeCoordinationError(localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err)),

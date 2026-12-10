@@ -92,6 +92,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"coordination.merged":                    {"Lead"},
 		"coordination.launched":                  {"Count", "Workers"},
 		"coordination.orphaned":                  {"Name", "Detail"},
+		"coordination.seed_timed_out":            {"Name"},
 
 		"outbound.refused":   {"Names"},
 		"outbound.unsent":    {"Names"},
@@ -215,7 +216,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"turn.budget_refused":               {"Reason"},
 		"coordination.report_refused":       nil,
 		"coordination.report_delivered":     {"Parent"},
-		"coordination.delegate_refused":     nil,
+		"coordination.delegate_refused":     {"Detail"},
 		"warn.session_start":                {"Detail", "Name"},
 		"warn.session_start_recovered":      {"Name"},
 		"warn.session_checkpoint":           {"Detail", "Name"},
@@ -610,6 +611,7 @@ func typedNilLocalizables() []error {
 		(*instanceIDMismatchError)(nil),
 		(*remoteAccountError)(nil),
 		(*orphanedSessionError)(nil),
+		(*seedTimedOutError)(nil),
 	}
 }
 

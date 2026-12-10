@@ -192,6 +192,8 @@ func isNilLocalizable(localizable localizableError) bool {
 		return typed == nil
 	case *orphanedSessionError:
 		return typed == nil
+	case *seedTimedOutError:
+		return typed == nil
 	}
 	return false
 }

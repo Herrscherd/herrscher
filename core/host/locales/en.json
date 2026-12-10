@@ -205,6 +205,11 @@
     "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed ({{.Detail}}). Close it by hand with herrscher session close {{.Name}}"
   },
   {
+    "id": "coordination.seed_timed_out",
+    "description": "A session created for a coordination whose seeding timed out and was rolled back; Name is the session",
+    "other": "session \"{{.Name}}\" created but seeding timed out; rolled back"
+  },
+  {
     "id": "handoff.wrap",
     "description": "A session handoff fails, Detail carries the cause",
     "other": "handoff: {{.Detail}}"
@@ -751,8 +756,8 @@
   },
   {
     "id": "coordination.delegate_refused",
-    "description": "A task delegation refused, shown as an event",
-    "other": "delegate refused"
+    "description": "A task delegation refused, shown as an event; Detail holds the technical reason",
+    "other": "delegate refused: {{.Detail}}"
   },
   {
     "id": "warn.session_start",

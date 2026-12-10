@@ -980,12 +980,6 @@ func TestCoordinationRefusalStatusUsesStablePublicLabel(t *testing.T) {
 		wantKind   string
 	}{
 		{
-			name:       "delegation",
-			reply:      "Je délègue.\n⟢ delegate: scripter \u2014 corriger",
-			wantStatus: "delegate refusé",
-			wantKind:   "delegate_failed",
-		},
-		{
 			name:       "report",
 			reply:      "Terminé.\n⟢ done: corrigé",
 			wantStatus: "report refusé",

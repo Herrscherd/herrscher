@@ -205,6 +205,11 @@
     "other": "la session \"{{.Name}}\" reste en marche : le semis a expiré et son retour en arrière a échoué ({{.Detail}}). Fermez-la à la main avec herrscher session close {{.Name}}"
   },
   {
+    "id": "coordination.seed_timed_out",
+    "description": "A session created for a coordination whose seeding timed out and was rolled back; Name is the session",
+    "other": "la session \"{{.Name}}\" a été créée, le semis a expiré : retour en arrière effectué"
+  },
+  {
     "id": "handoff.wrap",
     "description": "A session handoff fails, Detail carries the cause",
     "other": "transfert : {{.Detail}}"
@@ -751,8 +756,8 @@
   },
   {
     "id": "coordination.delegate_refused",
-    "description": "A task delegation refused, shown as an event",
-    "other": "delegate refusé"
+    "description": "A task delegation refused, shown as an event; Detail holds the technical reason",
+    "other": "délégation refusée : {{.Detail}}"
   },
   {
     "id": "warn.session_start",

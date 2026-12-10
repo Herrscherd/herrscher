@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"log/slog"
 	"net/http"
@@ -116,7 +117,7 @@ func telemetryDriver(exporter otelexport.Exporter, terms func() modelTerms) *ses
 }
 
 func claudeTerms() modelTerms {
-	return modelTerms{vendor: vendorClaude, model: "claude-x"}
+	return modelTerms{vendor: backendfixture.Kind, model: "claude-x"}
 }
 
 func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
@@ -201,8 +202,8 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		vendor string
 		want   string
 	}{
-		{vendorClaude, "anthropic"},
-		{backendCodex, "openai"},
+		{backendfixture.Kind, "anthropic"},
+		{backendfixture.Kind, "openai"},
 		{"cursor", "cursor"},
 	} {
 		d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: tc.vendor} })
@@ -229,7 +230,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 func TestModelIsReadWhenTheTurnStarts(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	model := "claude-before"
-	d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: vendorClaude, model: model} })
+	d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: backendfixture.Kind, model: model} })
 	d.turnSpan = d.openTurnSpan()
 	model = "claude-after"
 	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})

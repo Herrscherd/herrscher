@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -648,7 +648,7 @@ func sessionConnectionOf(t *testing.T, store *state.State, name string) string {
 
 func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Name: "alpha", ChannelID: "c1", Vendor: declaration.Claude, Connection: "claude:work"}); err != nil {
+	if err := store.AddSession(state.Session{Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "claude:work"}); err != nil {
 		t.Fatal(err)
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -665,7 +665,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": declaration.Claude}
+	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
 	if _, err := cli.Plain(cmd.Run(withLocalPrincipal(context.Background()), contracts.Input{Args: args})); err != nil {
 		t.Fatal(err)
 	}

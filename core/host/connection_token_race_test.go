@@ -31,7 +31,7 @@ func (r *removeDuringTokenPrompt) Read(p []byte) (int, error) {
 
 func TestRemoveDuringTokenPromptLeavesNoOrphanToken(t *testing.T) {
 	fx := isolateTokenTest(t)
-	prompt := &removeDuringTokenPrompt{t: t, fx: fx, token: strings.NewReader(claudeTokenSentinel + "\n")}
+	prompt := &removeDuringTokenPrompt{t: t, fx: fx, token: strings.NewReader(tokenSentinel + "\n")}
 	args := map[string]string{connRefParam: "claude:work", connTokenParam: "true"}
 	_, err := addConnectionWithToken(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, secretSource{in: prompt, prompt: io.Discard}, fx.tokens, connectionInput(args))
 	if !errors.Is(err, state.ErrConnectionUnknown) {

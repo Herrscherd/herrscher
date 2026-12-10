@@ -31,7 +31,7 @@ func TestTokenDefaultHoldsOnlyForAClaudeDefaultWithAStoredToken(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.withToken {
-				if err := fx.tokens.store(t.Context(), tc.connID, claudeTokenSentinel); err != nil {
+				if err := fx.tokens.store(t.Context(), tc.connID, tokenSentinel); err != nil {
 					t.Fatal(err)
 				}
 			}

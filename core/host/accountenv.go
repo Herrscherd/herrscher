@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	codexProxyHomeDir = "herrscher-proxy"
-	proxyDirMode      = 0o700
-	proxyFileMode     = 0o600
+	proxyHomeDir  = "herrscher-proxy"
+	proxyDirMode  = 0o700
+	proxyFileMode = 0o600
 )
 
 func providerByVendor(vendor string) (string, bool) {
@@ -105,7 +105,7 @@ func proxyEnvFor(vendor string, grant keyproxy.Grant) map[string]string {
 
 func gatewayProfileEnv(ctx context.Context, messages *hostMessages, preparer contracts.GatewayPreparer, vendor, profileDir string, grant keyproxy.Grant) (map[string]string, error) {
 	gateway, _ := declaration.Gateway(vendor)
-	sessionDir := filepath.Join(profileDir, codexProxyHomeDir)
+	sessionDir := filepath.Join(profileDir, proxyHomeDir)
 	if err := makeProxyHome(messages, profileDir); err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func gatewayProfileEnv(ctx context.Context, messages *hostMessages, preparer con
 	}
 	env, err := contracts.ApplyGatewayPreparation(sessionDir, preparation, nil)
 	if err != nil {
-		return nil, wrapHost(messages, err, "account.codex_home", nil)
+		return nil, wrapHost(messages, err, "account.gateway_apply", nil)
 	}
 	return env, nil
 }
@@ -126,15 +126,15 @@ func makeProxyHome(messages *hostMessages, profileDir string) error {
 		return wrapHost(messages, err, "account.profile_open", nil)
 	}
 	defer root.Close()
-	if mkErr := root.Mkdir(codexProxyHomeDir, proxyDirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
-		return wrapHost(messages, mkErr, "account.codex_home_create", nil)
+	if mkErr := root.Mkdir(proxyHomeDir, proxyDirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
+		return wrapHost(messages, mkErr, "account.proxy_home_create", nil)
 	}
-	info, err := root.Lstat(codexProxyHomeDir)
+	info, err := root.Lstat(proxyHomeDir)
 	if err != nil {
-		return wrapHost(messages, err, "account.codex_home_create", nil)
+		return wrapHost(messages, err, "account.proxy_home_create", nil)
 	}
 	if !info.IsDir() {
-		return wrapHost(messages, contracts.ErrGatewayPreparationPath, "account.codex_home_create", nil)
+		return wrapHost(messages, contracts.ErrGatewayPreparationPath, "account.proxy_home_create", nil)
 	}
 	return nil
 }

@@ -2,11 +2,11 @@ package host
 
 import (
 	"errors"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -14,7 +14,7 @@ func TestSessionNameMustBeASingleSegment(t *testing.T) {
 	useVaultState(t)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a/b", "../x", "..", ".", ""} {
-		path, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: declaration.Claude})
+		path, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendfixture.Kind})
 		if !errors.Is(err, errMCPSessionName) {
 			t.Fatalf("session %q: err = %v, want errMCPSessionName", name, err)
 		}

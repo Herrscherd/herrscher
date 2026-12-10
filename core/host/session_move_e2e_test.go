@@ -5,6 +5,7 @@ package host
 import (
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"os"
 	"os/exec"
@@ -14,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
@@ -80,7 +80,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: declaration.Claude, ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
+	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: backendfixture.Kind, ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
 		w.t.Fatal(err)
 	}
 	return path

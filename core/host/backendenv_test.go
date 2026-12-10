@@ -44,7 +44,7 @@ func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
 }
 
 func TestGatewayEnvNeverHalfSet(t *testing.T) {
-	for _, vendor := range []string{declaration.Claude, declaration.Codex} {
+	for _, vendor := range []string{backendfixture.Kind, backendfixture.Kind} {
 		gateway, ok := declaration.Gateway(vendor)
 		if !ok {
 			t.Fatalf("%s declares no gateway", vendor)

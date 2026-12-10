@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,7 +17,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -50,7 +50,7 @@ func createTestProfile(t *testing.T, catalog connectionCatalog, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: catalog.accounts}).Create(declaration.Claude, profile); err != nil {
+	if _, err := (accounts.Store{Root: catalog.accounts}).Create(backendfixture.Kind, profile); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -74,7 +74,7 @@ func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 func TestListShowsAProviderKeyOfTheConfiguration(t *testing.T) {
 	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"main","vault":"anthropic-main"}]}`)
 	rows := connectionRowsOf(t, catalog, connectionTestState(t))
-	if len(rows) != 1 || rows[0].ID != "provider:anthropic" || rows[0].Type != declaration.Claude || rows[0].Source != connectionSourceProvider {
+	if len(rows) != 1 || rows[0].ID != "provider:anthropic" || rows[0].Type != backendfixture.Kind || rows[0].Source != connectionSourceProvider {
 		t.Fatalf("rows = %+v, want the anthropic key shown as the claude connection", rows)
 	}
 }
@@ -104,7 +104,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := connectionTestState(t)
-	if err := st.AddDeclaredConnection("claude:work", declaration.Claude, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.AddDeclaredConnection("claude:work", backendfixture.Kind, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
 	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
@@ -349,7 +349,7 @@ func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
 	if !defaults["claude:main"] || defaults["claude:work"] {
 		t.Fatalf("defaults = %v, want claude:main alone as the default of its owner and type", defaults)
 	}
-	if got := st.DefaultConnection(state.LocalPersonID, declaration.Claude, liveSetOf(t, catalog, st)); got != "claude:main" {
+	if got := st.DefaultConnection(state.LocalPersonID, backendfixture.Kind, liveSetOf(t, catalog, st)); got != "claude:main" {
 		t.Fatalf("default = %q, want claude:main", got)
 	}
 }

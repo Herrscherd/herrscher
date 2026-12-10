@@ -1,63 +1,152 @@
-// Package backendfixture declares the backend fixtures the core tests need, without importing any backend module.
+// Package backendfixture declares the backend fixture the core tests need, without importing any backend module.
 package backendfixture
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
-	envClaudeHome     = "CLAUDE_CONFIG_DIR"
-	envAnthropicURL   = "ANTHROPIC_BASE_URL"
-	anthropicKeyVar   = "ANTHROPIC_API_KEY"
-	envCodexHome      = "CODEX_HOME"
-	envCodexURL       = "OPENAI_BASE_URL"
-	codexGatewayVar   = "CODEX_GATEWAY_TOKEN"
-	envGrokHome       = "GROK_HOME"
-	loginVerb         = "login"
-	statusVerb        = "status"
-	usageLimitReached = "usage_limit_reached"
+	// Kind is the backend kind of the fixture.
+	Kind = "testbackend"
+	// TokenEnv is the variable the fixture reads its OAuth token from.
+	TokenEnv = envOAuthToken
+	// GatewayKeyEnv is the variable the fixture reads its gateway key from.
+	GatewayKeyEnv = envGatewayKey
+	// TokenVaultPrefix is the vault prefix of the fixture token.
+	TokenVaultPrefix = tokenPrefix
+	// HomeEnv is the variable the fixture reads its profile folder from.
+	HomeEnv = envHome
+	// BaseURLEnv is the variable the fixture reads its gateway base URL from.
+	BaseURLEnv = envBaseURL
+	// SessionConfigEnv is the variable a gateway route points at the config file it writes.
+	SessionConfigEnv = envSessionConf
+	// SessionConfigFile is the name of the config file a gateway route writes under its session folder.
+	SessionConfigFile = configFile
+	// Provider is the upstream key pool the fixture gateway takes its keys from.
+	Provider = provider
+
+	envHome        = "TESTBACKEND_HOME"
+	envBaseURL     = "TESTBACKEND_BASE_URL"
+	envGatewayKey  = "TESTBACKEND_API_KEY"
+	envModel       = "TESTBACKEND_MODEL"
+	envOAuthToken  = "TESTBACKEND_OAUTH_TOKEN"
+	envSessionConf = "TESTBACKEND_SESSION_CONFIG"
+	provider       = "testprovider"
+	tokenPrefix    = "testbackend-oauth."
+	quotaMarker    = "testbackend_quota_reached"
+	transcriptsDir = "transcripts"
+	configFile     = "session.json"
 )
 
-// Declare registers the fixture declarations of the five backends into registry.
+// Declare registers the testbackend fixture declaration into registry.
 func Declare(registry *contracts.Registry) {
-	list := plugins()
-	for index := range list {
-		registry.Register(list[index])
-	}
+	registry.Register(plugin())
 }
 
-func plugins() []contracts.Plugin {
-	return []contracts.Plugin{
-		backend("claude", &contracts.BackendDeclaration{
-			Login:   contracts.LoginDeclaration{Command: []string{"claude", "auth", loginVerb}, Form: contracts.LoginBrowser},
-			Status:  []string{"claude", "auth", statusVerb},
-			Home:    contracts.HomeDeclaration{Env: envClaudeHome, Dir: ".claude"},
-			Gateway: contracts.GatewayEnv{BaseURLEnv: envAnthropicURL, TokenEnv: anthropicKeyVar},
-			Quota:   contracts.QuotaDeclaration{Markers: []string{usageLimitReached}},
-		}),
-		backend("codex", &contracts.BackendDeclaration{
-			Login:   contracts.LoginDeclaration{Command: []string{"codex", loginVerb}, Form: contracts.LoginBrowser},
-			Status:  []string{"codex", loginVerb, statusVerb},
-			Home:    contracts.HomeDeclaration{Env: envCodexHome, Dir: ".codex"},
-			Gateway: contracts.GatewayEnv{BaseURLEnv: envCodexURL, TokenEnv: codexGatewayVar},
-		}),
-		backend("cursor", &contracts.BackendDeclaration{
-			Login:  contracts.LoginDeclaration{Command: []string{"agent", loginVerb}, Form: contracts.LoginBrowser},
-			Status: []string{"agent", statusVerb},
-		}),
-		backend("grok", &contracts.BackendDeclaration{
-			Login: contracts.LoginDeclaration{Command: []string{"grok", loginVerb}, Form: contracts.LoginBrowser},
-			Home:  contracts.HomeDeclaration{Env: envGrokHome, Dir: ".grok"},
-		}),
-		backend("antigravity", &contracts.BackendDeclaration{
-			Login: contracts.LoginDeclaration{Command: []string{"agy"}, Form: contracts.LoginBrowser},
-		}),
-	}
-}
-
-func backend(kind string, declaration *contracts.BackendDeclaration) contracts.Plugin {
+func plugin() contracts.Plugin {
 	return contracts.Plugin{
-		Manifest:    contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-		Declaration: declaration,
+		Manifest: contracts.Manifest{Kind: Kind, Category: contracts.CategoryBackend},
+		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+			return fakeBackend{}, nil
+		},
+		Declaration: &contracts.BackendDeclaration{
+			Login:         contracts.LoginDeclaration{Command: []string{Kind, "login"}, Form: contracts.LoginBrowser},
+			Status:        []string{Kind, "status"},
+			Home:          contracts.HomeDeclaration{Env: envHome, Dir: ".testbackend"},
+			Gateway:       contracts.GatewayEnv{BaseURLEnv: envBaseURL, TokenEnv: envGatewayKey, ModelEnv: envModel, Provider: provider, Auth: contracts.GatewayAuthBearer},
+			Quota:         contracts.QuotaDeclaration{Markers: []string{quotaMarker}},
+			Token:         contracts.TokenDeclaration{Env: envOAuthToken, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}},
+			Usage:         contracts.UsageDeclaration{Name: "Testbackend", Glyph: "T", Tone: 0x3366cc, Order: 9},
+			Resumable:     true,
+			StatusEnvDrop: []string{envGatewayKey},
+			Workspace:     workspacePreparer{},
+			Route:         gatewayPreparer{},
+			Transcripts:   transcriptFormat{},
+		},
 	}
+}
+
+type fakeBackend struct{}
+
+func (fakeBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+	return "", nil
+}
+
+func (fakeBackend) Close() error { return nil }
+
+type workspacePreparer struct{}
+
+func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
+	return nil
+}
+
+type gatewayPreparer struct{}
+
+func (gatewayPreparer) PrepareGateway(_ context.Context, route contracts.GatewayRoute) (contracts.GatewayPreparation, error) {
+	return contracts.GatewayPreparation{
+		Env:   map[string]string{envSessionConf: filepath.Join(route.SessionDir, configFile), envGatewayKey: route.Token},
+		Files: map[string]string{configFile: fmt.Sprintf(`{"base_url":%q}`, route.BaseURL)},
+	}, nil
+}
+
+type transcriptFormat struct{}
+
+func (transcriptFormat) Dir(profileDir string) (string, bool) {
+	if profileDir == "" {
+		return "", false
+	}
+	return filepath.Join(profileDir, transcriptsDir), true
+}
+
+func (transcriptFormat) NewReader(string) contracts.TranscriptReader {
+	return &transcriptReader{}
+}
+
+type transcriptLine struct {
+	Key     string    `json:"key"`
+	Session string    `json:"session"`
+	Model   string    `json:"model"`
+	Usage   tokenBook `json:"usage"`
+}
+
+type tokenBook struct {
+	In  int64 `json:"in"`
+	Out int64 `json:"out"`
+}
+
+type transcriptReader struct {
+	Lines int64 `json:"lines"`
+}
+
+func (r *transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
+	var parsed transcriptLine
+	if json.Unmarshal(line, &parsed) != nil || parsed.Key == "" {
+		return
+	}
+	r.Lines++
+	emit(contracts.TokenEvent{
+		Session:   parsed.Session,
+		Model:     parsed.Model,
+		In:        parsed.Usage.In,
+		Out:       parsed.Usage.Out,
+		DedupeKey: parsed.Key,
+	})
+}
+
+func (r *transcriptReader) State() ([]byte, error) {
+	return json.Marshal(r)
+}
+
+func (r *transcriptReader) Restore(state []byte) error {
+	var restored transcriptReader
+	if err := json.Unmarshal(state, &restored); err != nil {
+		return fmt.Errorf("%w: %w", contracts.ErrTranscriptState, err)
+	}
+	*r = restored
+	return nil
 }

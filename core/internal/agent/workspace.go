@@ -50,6 +50,7 @@ type workspaceInput struct {
 	worktree  string
 	bin       string
 	rtk       bool
+	hooks     bool
 	selfTools bool
 	servers   []MCPServer
 	persona   string
@@ -64,7 +65,7 @@ func (input workspaceInput) workspace(dir string) contracts.Workspace {
 		Instructions: contracts.Instructions{Persona: input.persona, User: input.user},
 		Settings:     []byte(strings.ReplaceAll(string(input.settings), worktreeToken, jsonStringInner(input.worktree))),
 	}
-	if input.bin != "" {
+	if input.bin != "" && input.hooks {
 		prepared.Hooks = []contracts.Hook{approvalHook(input.bin, input.rtk)}
 	}
 	return prepared
@@ -195,12 +196,23 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) ([
 	if decl.Workspace == nil {
 		return nil, nil
 	}
+	input.hooks = enforcesApprovals(kind)
 	scratch, err := os.MkdirTemp("", workspaceScratchPrefix)
 	if err != nil {
 		return nil, err
 	}
 	files, prepareErr := runPreparer(ctx, decl, scratch, input)
 	return files, errors.Join(prepareErr, os.RemoveAll(scratch))
+}
+
+func enforcesApprovals(kind string) bool {
+	backends := contracts.Default.Backends()
+	for idx := range backends {
+		if backends[idx].Manifest.Kind == kind {
+			return backends[idx].Manifest.Capabilities.Gate == contracts.GrainTool
+		}
+	}
+	return false
 }
 
 func resolveKind(kind string) (string, error) {

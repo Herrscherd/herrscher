@@ -73,12 +73,24 @@ func DeclareVendors(registry *contracts.Registry) {
 		"cursor":      {".cursor/mcp.json", agentsFile},
 		"antigravity": {agentsFile},
 	}
+	unenforced := map[string]bool{"antigravity": true, "cursor": true}
 	for _, kind := range []string{"antigravity", "claude", "codex", "cursor", "grok"} {
 		fixture := plugin(nil, nil, nil)
 		fixture.Manifest.Kind = kind
+		if unenforced[kind] {
+			fixture.Manifest.Capabilities.Gate = contracts.GrainNone
+		}
 		fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned[kind]...)}
 		registry.Register(fixture)
 	}
+}
+
+// DeclareUnenforced registers the fixture declaration under kind as a backend whose CLI exposes no approval hook, so the host passes it none.
+func DeclareUnenforced(registry *contracts.Registry, kind string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Manifest.Capabilities.Gate = contracts.GrainNone
+	registry.Register(fixture)
 }
 
 // DeclareWithStatusEnv registers the fixture declaration under kind, with the variables its status command must not inherit.
@@ -110,10 +122,11 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 	}
 	return contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     Kind,
-			Category: contracts.CategoryBackend,
-			Models:   models,
-			Config:   []contracts.Setting{{Key: "cmd", Default: Kind}},
+			Kind:         Kind,
+			Category:     contracts.CategoryBackend,
+			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool},
+			Models:       models,
+			Config:       []contracts.Setting{{Key: "cmd", Default: Kind}},
 		},
 		Backend: build,
 		Limits:  limits,

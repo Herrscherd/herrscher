@@ -52,8 +52,9 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 	if !strings.Contains(out, "ungated") {
 		t.Fatalf("the warning must say the session is ungated, got %q", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".claude")); !os.IsNotExist(err) {
-		t.Fatalf("nothing may be materialized for a vendor that cannot enforce, err = %v", err)
+	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
+	if err == nil && strings.Contains(string(buf), `"approve"`) {
+		t.Fatalf("a vendor that cannot enforce must get no approval hook: %s", buf)
 	}
 }
 

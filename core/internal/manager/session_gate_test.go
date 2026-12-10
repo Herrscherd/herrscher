@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func gateHandler(t *testing.T, dir, grain, why string) *Handler {
@@ -36,6 +36,39 @@ func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 	}
 	if !strings.Contains(string(buf), `"approve"`) || !strings.Contains(string(buf), `"failClosed": true`) {
 		t.Fatalf("the workspace carries no fail-closed approval hook: %s", buf)
+	}
+}
+
+func TestSessionCreateLeavesATrackedOwnedFileAlone(t *testing.T) {
+	dir := t.TempDir()
+	h := gateHandler(t, dir, "tool", "")
+	runGitIn(t, dir, "init", "-q")
+	claude := filepath.Join(dir, ".claude")
+	if err := os.MkdirAll(claude, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tracked := filepath.Join(claude, "settings.json")
+	if err := os.WriteFile(tracked, []byte(`{"model":"repo"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGitIn(t, dir, "add", ".claude/settings.json")
+	runGitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "claude", "approvals", "ask")); err != nil {
+		t.Fatalf("create must not refuse a tracked owned file the backend does not write: %v", err)
+	}
+	buf, err := os.ReadFile(tracked)
+	if err != nil {
+		t.Fatalf("the tracked settings.json disappeared: %v", err)
+	}
+	if string(buf) != `{"model":"repo"}` {
+		t.Fatalf("the tracked settings.json was rewritten: %s", buf)
+	}
+}
+
+func runGitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
 

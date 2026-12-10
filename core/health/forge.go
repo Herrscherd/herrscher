@@ -4,11 +4,11 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/forgeport"
 )
 
 const forgeAbsoluteQuotaFloor = 100
-
-const gitHubConnectCommand = "herrscher connect github"
 
 // ForgeReport is the report of a connected forge: healthy when the connection
 // answers, whether or not it names an account, and degraded when the rate limit
@@ -72,5 +72,5 @@ func repoAccessNotice(repo string, err error) contracts.Notice {
 }
 
 func connectRemedy() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", gitHubConnectCommand)}}
+	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "herrscher connect "+forgeport.Family())}}
 }

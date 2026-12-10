@@ -18,11 +18,11 @@ func (unconnectedCredentials) Token(context.Context, contracts.ForgeHost) (contr
 func (unconnectedCredentials) Invalidate(context.Context, contracts.ForgeHost) {}
 
 func TestCompiledGitHubForgeOffersItsPullRequestEventFeed(t *testing.T) {
-	forgeHost, err := contracts.ParseForgeHost(forgeport.GitHubHost)
+	forgeHost, err := contracts.ParseForgeHost("github.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	forge, err := forgeport.Open(context.Background(), forgeport.KindGitHub, forgeHost, unconnectedCredentials{})
+	forge, err := forgeport.Open(context.Background(), "github", forgeHost, unconnectedCredentials{})
 	if err != nil {
 		t.Fatalf("the GitHub forge compiled into the binary did not open: %v", err)
 	}

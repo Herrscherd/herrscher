@@ -66,7 +66,7 @@ func TestPullRefusesALocalUploadPackOfTheRepo(t *testing.T) {
 				gitenvtest.Git(t, clone, "remote", "add", "other", origin)
 				gitenvtest.Git(t, clone, "config", "remote.other.uploadpack", script)
 			},
-			pull: []string{"pull", "-qs", "ort", "--ff-only", "other", "main"},
+			pull: []string{"pull", "-qv", "--ff-only", "other", "main"},
 			key:  "remote.other.uploadpack",
 		},
 	}
@@ -277,7 +277,7 @@ func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
 		t.Fatal("control: raw git submodule update did not run the update command of the repo")
 	}
 	removeMarker(t, marker)
-	requireRefusal(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "the submodule command")
+	requireRefusal(t, gitenv.Command(t.Context(), "-C", cloneWithUpdateCommand(), "submodule", "update", "--init"), "is not a command herrscher allows")
 	if fired(marker) {
 		t.Fatal("git submodule update ran the update command the repo sets")
 	}

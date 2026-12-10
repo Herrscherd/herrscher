@@ -28,6 +28,7 @@ func TestLocalRunsInPlace(t *testing.T) {
 		"submodule.recurse":       "false",
 		"fetch.recurseSubmodules": "false",
 		"push.recurseSubmodules":  "false",
+		"core.hooksPath":          "/dev/null",
 	}
 	for key, value := range want {
 		if got, ok := overrides[key]; !ok || got != value {

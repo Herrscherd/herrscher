@@ -28,7 +28,6 @@ func TestVerbAtSkipsTheValueOfGlobalOptions(t *testing.T) {
 		{[]string{"--git-dir=x", "--attr-source", "config", "status"}, 3},
 		{[]string{"--namespace=x", "--config-env=a=ENV", "status"}, 2},
 		{[]string{"--config=a=b", "status"}, 1},
-		{[]string{"--exec-path=/x", "status"}, 1},
 		{[]string{"--exec-path", "--html-path", "status"}, 2},
 		{[]string{"--man-path", "status"}, 1},
 		{[]string{"--info-path", "status"}, 1},

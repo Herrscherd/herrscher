@@ -141,12 +141,12 @@ func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"github"}
+	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
 	live := catalog.liveness(newHostMessages())
-	if err := st.SetDefaultConnection("github:perso", "github", live); err != nil {
+	if err := st.SetDefaultConnection("testforge:perso", "testforge", live); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, live); err != nil {
@@ -159,7 +159,7 @@ func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if st.DefaultConnection(state.LocalPersonID, "github", liveSetOf(t, catalog, st)) != "github:perso" {
+	if st.DefaultConnection(state.LocalPersonID, "testforge", liveSetOf(t, catalog, st)) != "testforge:perso" {
 		t.Fatal("a vendor session binding must not prune the default mark of a connector")
 	}
 }
@@ -167,10 +167,10 @@ func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"github"}
+	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "github:perso"})); err != nil {
+	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {

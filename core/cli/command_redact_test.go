@@ -8,6 +8,7 @@ import (
 )
 
 func TestRedactCommandMasksEachKnownForm(t *testing.T) {
+	registerSecretShapes(t, "zqtk_", "zqpat_")
 	tests := []struct {
 		name string
 		line string
@@ -17,10 +18,10 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "secret option nested in the value of another option", line: "tool --args=--token=hunter2", want: "tool --args=--token=…"},
 		{name: "secret assignment nested in another assignment", line: "FOO=GITHUB_TOKEN=hunter2 cmd", want: "FOO=GITHUB_TOKEN=… cmd"},
 		{name: "secret assignment nested in an option value", line: "tool --env=GITHUB_TOKEN=hunter2", want: "tool --env=GITHUB_TOKEN=…"},
-		{name: "assignment revealed by a masked known token", line: "ghp_abcdefghijklmnopqr=GITHUB_TOKEN=hunter2", want: "…=GITHUB_TOKEN=…"},
+		{name: "assignment revealed by a masked known token", line: "zqtk_abcdefghijklmnopqr=GITHUB_TOKEN=hunter2", want: "…=GITHUB_TOKEN=…"},
 		{name: "unclosed quote inside nested quotes joins the masked value", line: `a "b 'c \"d 'e --token x' f\" g" h`, want: `a "b 'c \"d 'e --token …" h`},
-		{name: "known token inside a quoted credential url", line: `tool "https://u:p@h/x ghp_abcdefghijklmnopqr"`, want: `tool "https://h/x%20%E2%80%A6"`},
-		{name: "known token inside a single-quoted credential url", line: `tool 'https://u:p@h/x ghp_abcdefghijklmnopqr'`, want: `tool 'https://h/x%20%E2%80%A6'`},
+		{name: "known token inside a quoted credential url", line: `tool "https://u:p@h/x zqtk_abcdefghijklmnopqr"`, want: `tool "https://h/x%20%E2%80%A6"`},
+		{name: "known token inside a single-quoted credential url", line: `tool 'https://u:p@h/x zqtk_abcdefghijklmnopqr'`, want: `tool 'https://h/x%20%E2%80%A6'`},
 		{name: "assignment revealed once an unclosed quoted url is reduced", line: `'''https://u:p@h&TOKEN=v`, want: `'''https://h&TOKEN=…`},
 		{name: "credential url nested in a query", line: "curl https://h/cb?next=https://u:hunter2@h/x", want: "curl https://h/cb?next=https://h/x"},
 		{name: "quoted credential url nested in a query", line: `curl "https://h/cb?next=https://u:hunter2@h/x"`, want: `curl "https://h/cb?next=https://h/x"`},
@@ -193,13 +194,8 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "x-api-key header unquoted", line: "curl -H X-Api-Key: hunter2", want: "curl -H X-Api-Key: …"},
 		{name: "url with a user and a password", line: "git clone https://u:hunter2@host.example/r.git", want: "git clone https://host.example/r.git"},
 		{name: "mysql short password", line: "mysql -u root -p hunter2 db", want: "mysql -u root -p … db"},
-		{name: "github token anywhere", line: "echo ghp_abcdefghijklmnopqrstuvwxyz0123456789", want: "echo …"},
-		{name: "github fine grained token", line: "echo github_pat_abcdefghijklmnopqrst", want: "echo …"},
-		{name: "gitlab token", line: "echo glpat-abcdefghijklmnopqrst", want: "echo …"},
-		{name: "slack bot token", line: "echo xoxb-1234567890-abcdefghij", want: "echo …"},
-		{name: "slack user token", line: "echo xoxp-1234567890-abcdefghij", want: "echo …"},
-		{name: "openai style key", line: "echo sk-abcdefghijklmnopqrstuvwx", want: "echo …"},
-		{name: "aws access key", line: "echo AKIAIOSFODNN7EXAMPLE", want: "echo …"},
+		{name: "plugin token anywhere", line: "echo zqtk_abcdefghijklmnopqrstuvwxyz0123456789", want: "echo …"},
+		{name: "plugin fine grained token", line: "echo zqpat_abcdefghijklmnopqrst", want: "echo …"},
 		{name: "double quoted value with an escaped quote", line: `tool --token "a\"b c"`, want: "tool --token …"},
 		{name: "double quoted value unclosed runs to the end", line: `tool --token "a b c`, want: "tool --token …"},
 		{name: "single quoted value unclosed runs to the end", line: "tool --token 'a b c", want: "tool --token …"},
@@ -260,7 +256,7 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "option value with an unclosed quote after a closed one", line: `tool --token="ab"cd" x`, want: "tool --token=…"},
 		{name: "spaced value with an escaped space", line: `tool --token a\ b c`, want: "tool --token … c"},
 		{name: "curl attached user and password", line: "curl -uuser:hunter2", want: "curl -uuser:…"},
-		{name: "known token after a dash", line: "tool --x-ghp_abcdefghijklmnopqrstuvwx", want: "tool --x-…"},
+		{name: "known token after a dash", line: "tool --x-zqtk_abcdefghijklmnopqrstuvwx", want: "tool --x-…"},
 		{name: "curl user inside an echo", line: "echo curl -u a:b", want: "echo curl -u a:…"},
 		{name: "env option with an equals sign", line: "docker run --env=GITHUB_TOKEN=hunter2 img", want: "docker run --env=GITHUB_TOKEN=… img"},
 		{name: "option inside a double-quoted script keeps its closing quote", line: `bash -c "tool --token X"`, want: `bash -c "tool --token …"`},
@@ -366,7 +362,25 @@ func TestRedactCommandKeepsTheNameOfEachSecret(t *testing.T) {
 	}
 }
 
+func TestRedactCommandMasksEveryBuiltinShapeWithoutAnyPlugin(t *testing.T) {
+	registerSecretShapes(t)
+	for _, token := range []string{
+		"xoxb-1234567890abcdefghij",
+		"xoxp-1234567890abcdefghij",
+		"sk-live-ABCDEFGHIJKLMNOPQRST",
+		"AKIAIOSFODNN7EXAMPLE",
+		"glpat-abcdefghijklmnopqrst",
+	} {
+		t.Run(token, func(t *testing.T) {
+			if got, want := RedactCommand("echo "+token), "echo …"; got != want {
+				t.Fatalf("RedactCommand(echo %s) = %q, want %q", token, got, want)
+			}
+		})
+	}
+}
+
 func TestRedactCommandKeepsItsOutputOnTrapInputs(t *testing.T) {
+	registerSecretShapes(t, "zqtk_")
 	tests := []struct {
 		name, line, want string
 	}{
@@ -379,7 +393,7 @@ func TestRedactCommandKeepsItsOutputOnTrapInputs(t *testing.T) {
 		{"flag without value at the end", `x --token`, `x --token`},
 		{"curl user at the end of the line", `curl -u user:pass https://x.example`, `curl -u user:… https://x.example`},
 		{"option value at the end of the line", `tool --token=abc`, `tool --token=…`},
-		{"known token at the end of the line", `echo ghp_abcdefghijklmnop1234`, `echo …`},
+		{"known token at the end of the line", `echo zqtk_abcdefghijklmnop1234`, `echo …`},
 		{"secret after chained pairs", `--a=B=--a=B=--a=B=--token=SECRET`, `--a=B=--a=B=--a=B=--token=…`},
 		{"escaped JSON then a token", `curl -d "{\"k\":\"v\"}, {\"k\":\"v\"}, {\"k\":\"v\"}, {\"token\":\"s3\"}" https://x.example`, `curl -d "{\"k\":\"v\"}, {\"k\":\"v\"}, {\"k\":\"v\"}, {\"token\":\"s3\"}" https://x.example`},
 		{"credentials in a URL and a password", `git clone "https://user:tok@h.example/r.git" && tool --password "a b"`, `git clone "https://h.example/r.git" && tool --password …`},
@@ -452,6 +466,39 @@ func redactSampleTime(line string) time.Duration {
 		}
 		if elapsed := time.Since(start); elapsed >= minRedactSample {
 			return elapsed / time.Duration(calls)
+		}
+	}
+}
+
+func TestRedactCommandMasksShapesGluedToAnIdentifier(t *testing.T) {
+	registerSecretShapes(t, "zq_")
+	for _, c := range []struct{ line, secret string }{
+		{"echo APIKEY_AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"},
+		{"echo KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"echo tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
+		{"echo xsk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"echo tokensk-proj-Xk3vQ9mL2pR7nT4wZ8sB", "proj-Xk3vQ9mL2pR7nT4wZ8sB"},
+		{"echo xsk-abcdef1234567890abcd", "abcdef1234567890abcd"},
+		{"echo xsk-0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef"},
+		{"echo 1sk-abcdef1234567890abcd", "abcdef1234567890abcd"},
+		{"echo xzq_abcdef1234567890abcd", "abcdef1234567890abcd"},
+	} {
+		if got := RedactCommand(c.line); strings.Contains(got, c.secret) {
+			t.Fatalf("RedactCommand(%q) = %q, secret still present", c.line, got)
+		}
+	}
+}
+
+func TestRedactCommandKeepsShortGluedPrefixWithoutAnUppercaseBody(t *testing.T) {
+	registerSecretShapes(t)
+	for _, line := range []string{
+		"echo xsk-live-abcdefghijklmnopqrst",
+		"echo risk-management-review-2026",
+		"echo desk-top-review-2026",
+		"echo xsk-management-review-2026",
+	} {
+		if got := RedactCommand(line); got != line {
+			t.Fatalf("RedactCommand(%q) = %q, word altered", line, got)
 		}
 	}
 }

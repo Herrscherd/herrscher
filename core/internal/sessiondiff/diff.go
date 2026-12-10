@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 )
 
@@ -122,7 +123,7 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	if err != nil {
 		return Changes{}, err
 	}
-	mergeBase, err := gitOutput(ctx, dir, "merge-base", "HEAD", base)
+	mergeBase, err := mergeBaseWith(ctx, dir, base)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -450,4 +451,8 @@ func keepIndexTimestamp(source, destination string) error {
 		return fmt.Errorf("keep git index timestamp: %w", err)
 	}
 	return nil
+}
+
+func mergeBaseWith(ctx context.Context, dir, base string) (string, error) {
+	return gitOutput(ctx, dir, "merge-base", "HEAD", gitenv.EndOfOptions, base)
 }

@@ -9,7 +9,7 @@ import (
 )
 
 func TestDiffPathReasonTranslatesAGitRefusal(t *testing.T) {
-	refusal := gitenv.SubmoduleRefusalError{}
+	refusal := gitenv.UnknownVerbError{Verb: "lfs"}
 	err := commandFailure(toolGit, "status", "", refusal)
 	english := localizedReason(testTranslator(), err)
 	if !strings.Contains(english, refusal.Error()) {

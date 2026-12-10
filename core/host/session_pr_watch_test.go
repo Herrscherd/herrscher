@@ -66,12 +66,16 @@ func newPRWatchTestWatcher(t *testing.T, st *state.State, client contracts.Forge
 
 func prWatchTestContext(t *testing.T) context.Context {
 	t.Helper()
+	registerTestForgeHost(t)
+	t.Helper()
 	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
 	t.Cleanup(cancel)
 	return ctx
 }
 
 func openPRSession(t *testing.T, st *state.State, name, dir string, number int) {
+	t.Helper()
+	registerTestForgeHost(t)
 	t.Helper()
 	sess := state.Session{Name: name, ChannelID: "chan-" + name, Dir: dir, PullRequest: number, PullRequestState: contracts.PullRequestOpen}
 	if err := st.AddSession(sess); err != nil {

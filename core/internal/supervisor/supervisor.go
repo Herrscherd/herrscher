@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -393,7 +394,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 	} else if sess.Worktree != "" {
 		cmd.Dir = sess.Worktree
 	}
-	cmd.Env = append(os.Environ(), s.bridgeEnv...)
+	cmd.Env = append(gitenv.Environ(), s.bridgeEnv...)
 	cmd.Env = append(cmd.Env, control.SessionVar+"="+sess.Name)
 	if s.sessionToken != nil {
 		cmd.Env = append(cmd.Env, control.ApprovalKeyVar+"="+s.sessionToken(sess.Name))

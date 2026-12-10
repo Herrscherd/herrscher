@@ -25,7 +25,7 @@ func (f *fakeConnectorRemover) Remove(context.Context, string) (connectors.Revoc
 
 func connectorRemoveVerbs(st *state.State, remover connectorRemover) *connectorVerbs {
 	return &connectorVerbs{
-		family:   "github",
+		family:   "testforge",
 		remover:  remover,
 		store:    st,
 		hosts:    newHostMessages(),

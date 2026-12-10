@@ -3,6 +3,8 @@ package worktree
 import (
 	"context"
 	"path/filepath"
+
+	"github.com/Herrscherd/herrscher/core/internal/gitref"
 )
 
 // BranchReader reads which branch a session worktree has checked out.
@@ -20,6 +22,9 @@ func SessionBranch(ctx context.Context, worktrees BranchReader, path string) (st
 	branch, err := worktrees.BranchAt(ctx, path)
 	if err != nil || branch == "" {
 		return worktrees.Branch(filepath.Base(path)), err
+	}
+	if err := gitref.CheckBranch(branch); err != nil {
+		return "", err
 	}
 	return branch, nil
 }

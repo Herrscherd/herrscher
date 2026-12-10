@@ -195,7 +195,7 @@ func (f *fakeFeed) subscriptionContext(index int) context.Context {
 
 func testRef(t *testing.T) contracts.PullRequestRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("https://github.com/acme/app")
+	repo, err := contracts.ParseRepoRef("https://forge.example.test/acme/app")
 	if err != nil {
 		t.Fatal(err)
 	}

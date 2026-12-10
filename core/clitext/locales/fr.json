@@ -4069,6 +4069,11 @@
     "other": "webhook des issues arrêté"
   },
   {
+    "id": "cli.host.fault.issue_webhook_undeclared",
+    "description": "Le webhook des issues est activé mais aucun plugin forge n'en déclare un",
+    "other": "webhook des issues activé sans plugin forge qui en déclare un"
+  },
+  {
     "id": "cli.host.fault.orphan_claim_release",
     "description": "Le démon n'a pas pu libérer la réservation d'une issue dont la session n'a jamais ouvert",
     "other": "le déclencheur d'issues n'a pas pu libérer une réservation"
@@ -4169,6 +4174,11 @@
     "other": "référence de base refusée, elle ressemble à une option : {{.Ref}}"
   },
   {
+    "id": "cli.worktree.flag_branch",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_branch)",
+    "other": "nom de branche refusé, il ressemble à une option : {{.Branch}}"
+  },
+  {
     "id": "cli.worktree.not_a_worktree",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.not_a_worktree)",
     "other": "{{.Path}} existe déjà et n'est pas un worktree git ; déplacez-le pour démarrer cette session"
@@ -4224,11 +4234,6 @@
     "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?) : {{.Err}}"
   },
   {
-    "id": "cli.worktree.git_submodule_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_submodule_refused)",
-    "other": "refusé : la commande submodule lancerait les commandes de la configuration de chaque sous-module"
-  },
-  {
     "id": "cli.worktree.git_recursion_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_recursion_refused)",
     "other": "refusé : {{.Option}} descendrait dans les sous-modules et lancerait leur transport configuré"
@@ -4249,9 +4254,9 @@
     "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"
   },
   {
-    "id": "cli.worktree.git_transport_config_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_transport_config_refused)",
-    "other": "refusé : la commande {{.Verb}} définirait {{.Key}} sur sa ligne de commande, ce qui lancerait un programme pendant le transport"
+    "id": "cli.worktree.git_command_config_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_command_config_refused)",
+    "other": "refusé : la commande {{.Verb}} définirait {{.Key}} sur sa ligne de commande, ce qui lancerait un programme ou un hook"
   },
   {
     "id": "cli.worktree.git_program_option_refused",
@@ -4267,6 +4272,16 @@
     "id": "cli.worktree.git_global_option_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_global_option_refused)",
     "other": "refusé : l'option git {{.Option}} n'est pas connue de herrscher, elle pourrait masquer la commande lancée"
+  },
+  {
+    "id": "cli.worktree.git_verb_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
+    "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"
+  },
+  {
+    "id": "cli.worktree.git_environment_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
+    "other": "refusé : l'environnement fixerait {{.Key}}, ce qui lancerait un programme ou un hook"
   },
   {
     "id": "cli.worktree.clean_unverified",
@@ -6626,8 +6641,8 @@
   },
   {
     "id": "cli.session.pr.wrong_host",
-    "description": "Error: origin is not on github.com",
-    "other": "origin n'est pas sur github.com : les pull requests ne s'ouvrent que là-bas"
+    "description": "Error: origin is not on {{.Host}}",
+    "other": "origin n'est pas sur {{.Host}} : les pull requests ne s'ouvrent que là-bas"
   },
   {
     "id": "cli.session.pr.not_connected",

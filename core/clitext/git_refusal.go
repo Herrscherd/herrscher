@@ -19,17 +19,13 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	if errors.As(err, &config) {
 		return m.localizeRefusal(lang, config, GitConfigRefused, Params{ParamKey: config.Key})
 	}
-	var submodule gitenv.SubmoduleRefusalError
-	if errors.As(err, &submodule) {
-		return m.localizeRefusal(lang, submodule, GitSubmoduleRefused, Params{})
-	}
 	var recursion gitenv.RecursionRefusalError
 	if errors.As(err, &recursion) {
 		return m.localizeRefusal(lang, recursion, GitRecursionRefused, Params{ParamOption: recursion.Option})
 	}
-	var transportConfig gitenv.TransportConfigRefusalError
-	if errors.As(err, &transportConfig) {
-		return m.localizeRefusal(lang, transportConfig, GitTransportConfigRefused, Params{ParamVerb: transportConfig.Verb, ParamKey: transportConfig.Key})
+	var commandConfig gitenv.CommandConfigRefusalError
+	if errors.As(err, &commandConfig) {
+		return m.localizeRefusal(lang, commandConfig, GitCommandConfigRefused, Params{ParamVerb: commandConfig.Verb, ParamKey: commandConfig.Key})
 	}
 	var programOption gitenv.ProgramOptionRefusalError
 	if errors.As(err, &programOption) {
@@ -42,6 +38,14 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	var globalOption gitenv.UnknownGlobalOptionError
 	if errors.As(err, &globalOption) {
 		return m.localizeRefusal(lang, globalOption, GitGlobalOptionRefused, Params{ParamOption: globalOption.Option})
+	}
+	var verb gitenv.UnknownVerbError
+	if errors.As(err, &verb) {
+		return m.localizeRefusal(lang, verb, GitVerbRefused, Params{ParamVerb: verb.Verb})
+	}
+	var environment gitenv.EnvironmentConfigRefusalError
+	if errors.As(err, &environment) {
+		return m.localizeRefusal(lang, environment, GitEnvironmentRefused, Params{ParamKey: environment.Key})
 	}
 	var settings gitenv.SettingsError
 	if errors.As(err, &settings) {

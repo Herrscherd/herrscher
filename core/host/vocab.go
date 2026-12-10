@@ -26,6 +26,7 @@ const (
 	kindTerminal    = "terminal"
 	roleSession     = "session"
 	roleLead        = "lead"
+	roleParent      = "parent"
 	roleWorker      = agent.RoleWorker
 	keySession      = "session"
 	keySchedule     = "schedule"

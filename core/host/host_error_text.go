@@ -198,6 +198,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errInstanceLocked, "cli.host.fault.instance_locked"},
 		{errNoRuntimeLayout, "cli.host.fault.no_runtime_dir"},
 		{errIssueWebhookStopped, "cli.host.fault.issue_webhook_stopped"},
+		{errWebhookUndeclared, "cli.host.fault.issue_webhook_undeclared"},
 		{errOrphanClaimRelease, "cli.host.fault.orphan_claim_release"},
 		{errHubClosed, "cli.host.fault.hub_closed"},
 		{supervisor.ErrStillStopping, "cli.host.fault.still_stopping"},

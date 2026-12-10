@@ -176,6 +176,112 @@ func TestBranchScopeShowsCommitsAheadOfBase(t *testing.T) {
 	}
 }
 
+func TestBranchScopeRefusesAnOriginHeadNamedLikeAFlag(t *testing.T) {
+	dir := initRepo(t)
+	gitIn(t, dir, "checkout", "-q", "-b", "feature")
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+	gitIn(t, dir, "commit", "-q", "-am", "feat: change a")
+	gitIn(t, dir, "update-ref", "refs/remotes/origin/--output=x", "master")
+	gitIn(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/--output=x")
+
+	_, err := newGitRepo(dir, nil).loadDiff(t.Context(), diffScopeBranch, "")
+	if !errors.Is(err, errBaseRefused) {
+		t.Fatalf("err = %v, want errBaseRefused: the diff must not fall back to master in silence", err)
+	}
+}
+
+func TestTurnScopeLoadsWhenOriginHeadNamesAFlag(t *testing.T) {
+	dir := initRepo(t)
+	gitIn(t, dir, "update-ref", "refs/remotes/origin/--output=x", "master")
+	gitIn(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/--output=x")
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+
+	report, err := newGitRepo(dir, nil).loadDiff(t.Context(), diffScopeTurn, "")
+	if err != nil {
+		t.Fatalf("turn scope must load while the branch scope refuses: %v", err)
+	}
+	if _, ok := findDiffFile(report.Files, "a.txt"); !ok {
+		t.Fatalf("turn files = %+v, want a.txt", report.Files)
+	}
+	if report.Base != "" {
+		t.Fatalf("base = %q, want none: the refused origin/HEAD is not replaced by another base", report.Base)
+	}
+}
+
+func repoWithOrigin(t *testing.T) (string, string) {
+	t.Helper()
+	dir := initRepo(t)
+	remote := t.TempDir()
+	gitIn(t, remote, "init", "-q", "--bare")
+	gitIn(t, dir, "remote", "add", "origin", remote)
+	gitIn(t, dir, "push", "-q", "origin", "master")
+	return dir, remote
+}
+
+func TestPRFromTurnScopeRefusesARefusedBaseBeforeCommitting(t *testing.T) {
+	dir, remote := repoWithOrigin(t)
+	gitIn(t, dir, "update-ref", "refs/remotes/origin/--output=x", "master")
+	gitIn(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/--output=x")
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+	headBefore := gitIn(t, dir, "rev-parse", "HEAD")
+	remoteBefore := gitIn(t, remote, "rev-parse", "master")
+
+	trans := testTranslator()
+	backend := newPROpenBackend(t, "PR #42 opened")
+	msg := commitJob{trans: trans, backend: backend, repo: newGitRepo(dir, nil), withPR: true, message: "feat: change a", subject: "feat: change a"}.run(t.Context())
+
+	want := trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(trans, errBaseRefused)})
+	if !msg.bad || msg.notice != want {
+		t.Fatalf("notice = %q bad = %v, want refusal %q", msg.notice, msg.bad, want)
+	}
+	if len(backend.dispatched) != 0 {
+		t.Fatalf("dispatched = %v, want no session pr open after a refused base", backend.dispatched)
+	}
+	if got := gitIn(t, dir, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatalf("HEAD moved to %s: a refused PR must not leave a commit behind", got)
+	}
+	if got := gitIn(t, remote, "rev-parse", "master"); got != remoteBefore {
+		t.Fatalf("origin/master moved to %s: a refused PR must not push", got)
+	}
+}
+
+func TestPRRefusesWhenNoBaseBranchExists(t *testing.T) {
+	dir := initRepo(t)
+	gitIn(t, dir, "branch", "-m", "trunk")
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+	headBefore := gitIn(t, dir, "rev-parse", "HEAD")
+
+	trans := testTranslator()
+	backend := newPROpenBackend(t, "PR #42 opened")
+	msg := commitJob{trans: trans, backend: backend, repo: newGitRepo(dir, nil), withPR: true, message: "feat: change a", subject: "feat: change a"}.run(t.Context())
+
+	want := trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(trans, errNoBase)})
+	if !msg.bad || msg.notice != want {
+		t.Fatalf("notice = %q bad = %v, want refusal %q", msg.notice, msg.bad, want)
+	}
+	if len(backend.dispatched) != 0 {
+		t.Fatalf("dispatched = %v, want no session pr open without a base", backend.dispatched)
+	}
+	if got := gitIn(t, dir, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatalf("HEAD moved to %s: a PR without base must not leave a commit behind", got)
+	}
+}
+
+func TestPublishBranchRefusesAnEmptyBaseBeforePushing(t *testing.T) {
+	dir, remote := repoWithOrigin(t)
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+	gitIn(t, dir, "commit", "-q", "-am", "feat: change a")
+	remoteBefore := gitIn(t, remote, "rev-parse", "master")
+
+	err := newGitRepo(dir, nil).publishBranch(t.Context(), "")
+	if !errors.Is(err, errNoBase) {
+		t.Fatalf("err = %v, want errNoBase", err)
+	}
+	if got := gitIn(t, remote, "rev-parse", "master"); got != remoteBefore {
+		t.Fatalf("origin/master moved to %s: an empty base must not push", got)
+	}
+}
+
 func TestCommitStagesEverythingWithTheGivenMessage(t *testing.T) {
 	dir := initRepo(t)
 	writeRepoFile(t, dir, "b.txt", "new\n")

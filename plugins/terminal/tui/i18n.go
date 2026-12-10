@@ -108,6 +108,7 @@ func reasonKeys() []reasonKey {
 	return []reasonKey{
 		{errNotRepo, "tui.diffgit.not_repo"},
 		{errNoBase, "tui.diffgit.no_base"},
+		{errBaseRefused, "tui.diffgit.base_refused"},
 		{errOnBase, "tui.diffgit.on_base"},
 		{errNoArguments, "tui.diffgit.no_arguments"},
 		{errUnknownTool, "tui.diffgit.unknown_tool"},

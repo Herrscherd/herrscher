@@ -798,12 +798,12 @@ func TestErrorTextKeepsTheTextOfEveryJoinedBranch(t *testing.T) {
 }
 
 func TestGitRefusalWrappedByCheckpointReadsInFrench(t *testing.T) {
-	err := fmt.Errorf("git commit: fatal: %w", gitenv.SubmoduleRefusalError{})
+	err := fmt.Errorf("git commit: fatal: %w", gitenv.UnknownVerbError{Verb: "lfs"})
 	text := errorTextIn(newHostMessages(), i18n.French, err)
-	if !strings.Contains(text, "refusé : la commande submodule") {
+	if !strings.Contains(text, "refusé : lfs n'est pas une commande autorisée") {
 		t.Fatalf("the refusal is not in French: %q", text)
 	}
-	if strings.Contains(text, "refused: the submodule command") {
+	if strings.Contains(text, "refused: lfs is not") {
 		t.Fatalf("the English refusal is still shown: %q", text)
 	}
 }

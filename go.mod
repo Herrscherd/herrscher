@@ -10,7 +10,7 @@ require (
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210202644-59f8723b7f78
 	github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc
 	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210202042-0f3cdc4712b1
-	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210202343-cf869021d4ac
+	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210212056-dc4a89e7f42d
 	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210201920-4098a30a78d8
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210202641-a86008456128
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088

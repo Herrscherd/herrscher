@@ -7,15 +7,15 @@ toolchain go1.27.4
 require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
-	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210050021-913c01a4c147
+	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210193748-a113e801e8cf
 	github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc
 	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210192720-2ba7b1f14f4a
-	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210060928-825d482f67f5
+	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210193740-b30b20a2aa27
 	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210192641-0718ffef030d
-	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210045815-8410de5873f5
+	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210193745-63066184856f
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
 	github.com/Herrscherd/herrscher-github-forge v0.9.1-0.20261209220848-c9982179138e
-	github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261210045652-2b169d299521
+	github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261210193742-2be8867adeb6
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209042901-04e44eb51190
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
 	github.com/Herrscherd/herrscher-mail v0.3.1-0.20261209043116-1c94d76bc199

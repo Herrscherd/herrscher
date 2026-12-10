@@ -131,7 +131,7 @@ func testProber(t *testing.T, shell *fakeShell) setupProber {
 	t.Helper()
 	return setupProber{
 		run:          shell.run,
-		lookPath:     func(string) (string, error) { return "/usr/bin/cursor-agent", nil },
+		lookPath:     func(string) (string, error) { return "/usr/bin/agent", nil },
 		client:       http.DefaultClient,
 		discordURL:   discordServer(t).URL,
 		telegramURL:  telegramServer(t).URL,
@@ -764,7 +764,7 @@ func TestCursorNeedsTheCLIAndAKey(t *testing.T) {
 	if missing.key != clitext.SetupCLIMissing {
 		t.Fatalf("probe = %+v, want the CLI missing", missing)
 	}
-	found := setupProber{lookPath: func(string) (string, error) { return "cursor-agent", nil }}
+	found := setupProber{lookPath: func(string) (string, error) { return "agent", nil }}
 	if got := found.cursor(""); got.key != clitext.SetupKeyEmpty {
 		t.Fatalf("probe = %+v, want an empty key", got)
 	}

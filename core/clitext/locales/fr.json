@@ -5821,12 +5821,12 @@
   {
     "id": "cli.setup.cursor.probe",
     "description": "Action that checks the Cursor setup",
-    "other": "vérifier cursor-agent"
+    "other": "vérifier agent"
   },
   {
     "id": "cli.setup.cursor.ok",
-    "description": "Probe result: cursor-agent is installed and a key is set",
-    "other": "cursor-agent trouvé, clé saisie"
+    "description": "Probe result: agent is installed and a key is set",
+    "other": "agent trouvé, clé saisie"
   },
   {
     "id": "cli.setup.antigravity.intro",

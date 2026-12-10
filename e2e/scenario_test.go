@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 		"claude": func() {
 			os.Exit(vendortest.Claude(os.Args[1:], vendortest.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}, vendortest.FilesFrom(os.Getenv)))
 		},
-		"cursor-agent": func() {
+		"agent": func() {
 			os.Exit(vendortest.Cursor(os.Args[1:], vendortest.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}, vendortest.FilesFrom(os.Getenv)))
 		},
 		"agy": func() {

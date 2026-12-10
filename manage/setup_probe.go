@@ -302,7 +302,7 @@ func firstLine(out []byte) string {
 }
 
 const (
-	cursorCLI      = "cursor-agent"
+	cursorCLI      = "agent"
 	antigravityCLI = "agy"
 )
 

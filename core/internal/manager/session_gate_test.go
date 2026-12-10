@@ -62,12 +62,12 @@ func TestSessionCreateLeavesATrackedSettingsFileAlone(t *testing.T) {
 
 func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "", "cursor-agent exposes no permission hook")
+	h := gateHandler(t, dir, "", "agent exposes no permission hook")
 	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cursor", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
-	if !strings.Contains(out, "cursor-agent exposes no permission hook") {
+	if !strings.Contains(out, "agent exposes no permission hook") {
 		t.Fatalf("the warning must carry the plugin's reason, got %q", out)
 	}
 	if !strings.Contains(out, "ungated") {

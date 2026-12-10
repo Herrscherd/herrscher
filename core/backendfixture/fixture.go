@@ -209,15 +209,16 @@ type Workspace struct {
 
 // WorkspaceServer is one MCP server of a Workspace document.
 type WorkspaceServer struct {
-	Name       string            `json:"name"`
-	URL        string            `json:"url,omitempty"`
-	Command    string            `json:"command,omitempty"`
-	Args       []string          `json:"args,omitempty"`
-	Env        map[string]string `json:"env,omitempty"`
-	EnvForward []string          `json:"envForward,omitempty"`
-	Headers    map[string]string `json:"headers,omitempty"`
-	Disabled   bool              `json:"disabled,omitempty"`
-	OAuth      bool              `json:"oauth,omitempty"`
+	Name        string            `json:"name"`
+	URL         string            `json:"url,omitempty"`
+	Command     string            `json:"command,omitempty"`
+	Args        []string          `json:"args,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+	EnvForward  []string          `json:"envForward,omitempty"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	Disabled    bool              `json:"disabled,omitempty"`
+	OAuth       bool              `json:"oauth,omitempty"`
+	ToolTimeout time.Duration     `json:"toolTimeout,omitempty"`
 }
 
 // WorkspaceHook is one hook of a Workspace document.
@@ -261,10 +262,11 @@ func workspaceDocument(workspace contracts.Workspace) Workspace {
 		User:     workspace.Instructions.User,
 		Settings: string(workspace.Settings),
 	}
-	for _, server := range workspace.Servers {
+	for idx := range workspace.Servers {
+		server := &workspace.Servers[idx]
 		document.Servers = append(document.Servers, WorkspaceServer{
 			Name: server.Name, URL: server.URL, Command: server.Command, Args: server.Args,
-			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled, OAuth: server.OAuth,
+			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled, OAuth: server.OAuth, ToolTimeout: server.ToolTimeout,
 		})
 	}
 	for _, hook := range workspace.Hooks {

@@ -101,9 +101,9 @@ func mcpServerNames(t *testing.T, dir string) []string {
 		t.Fatal(err)
 	}
 	names := make([]string, 0, len(document.Servers))
-	for _, server := range document.Servers {
-		if server.Name != agent.SelfToolsServer {
-			names = append(names, server.Name)
+	for idx := range document.Servers {
+		if name := document.Servers[idx].Name; name != agent.SelfToolsServer {
+			names = append(names, name)
 		}
 	}
 	return names

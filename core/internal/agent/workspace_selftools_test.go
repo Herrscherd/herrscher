@@ -10,8 +10,8 @@ import (
 
 func servedNames(document backendfixture.Workspace) []string {
 	names := make([]string, 0, len(document.Servers))
-	for _, server := range document.Servers {
-		names = append(names, server.Name)
+	for idx := range document.Servers {
+		names = append(names, document.Servers[idx].Name)
 	}
 	return names
 }
@@ -52,5 +52,27 @@ func TestWorkspaceOmitsTheSelfToolsServerWhenTheOperatorSwitchesItOff(t *testing
 	}
 	if !found {
 		t.Fatalf("the workspace misses %s while the self tools are on", SelfToolsServer)
+	}
+}
+
+func TestTheSelfToolsServerReachesItsDaemonAndWaitsForTheOperator(t *testing.T) {
+	ensureFixtureDeclared()
+	wt := t.TempDir()
+	if err := (Workspaces{}).ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
+		t.Fatal(err)
+	}
+	document := readFixtureWorkspace(t, wt)
+	idx := slices.IndexFunc(document.Servers, func(server backendfixture.WorkspaceServer) bool { return server.Name == SelfToolsServer })
+	if idx < 0 {
+		t.Fatalf("the workspace serves no %s", SelfToolsServer)
+	}
+	served := document.Servers[idx]
+	for _, name := range []string{"HERRSCHER_COMMAND_SOCKET", "HERRSCHER_SESSION", "HERRSCHER_SESSION_TOKEN", "HOME", "PATH"} {
+		if !slices.Contains(served.EnvForward, name) {
+			t.Fatalf("%s forwards %v, missing %s", SelfToolsServer, served.EnvForward, name)
+		}
+	}
+	if served.ToolTimeout != SelfToolsCallWait {
+		t.Fatalf("%s tool timeout = %v, want %v", SelfToolsServer, served.ToolTimeout, SelfToolsCallWait)
 	}
 }

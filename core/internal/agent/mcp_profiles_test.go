@@ -67,8 +67,8 @@ func serverNames(t *testing.T, document []byte) []string {
 		t.Fatalf("selected workspace does not parse: %v\n%s", err, document)
 	}
 	names := make([]string, 0, len(workspace.Servers))
-	for _, server := range workspace.Servers {
-		names = append(names, server.Name)
+	for idx := range workspace.Servers {
+		names = append(names, workspace.Servers[idx].Name)
 	}
 	return names
 }

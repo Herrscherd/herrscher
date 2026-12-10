@@ -67,18 +67,18 @@ func (input workspaceInput) workspace(dir string) contracts.Workspace {
 
 func (input workspaceInput) contractServers() []contracts.MCPServer {
 	servers := relayServers(input.servers, input.bin)
-	if input.bin != "" && input.selfTools {
-		servers = append(servers, selfToolsServer(input.bin))
-	}
-	converted := make([]contracts.MCPServer, 0, len(servers))
+	converted := make([]contracts.MCPServer, 0, len(servers)+1)
 	for _, server := range servers {
 		converted = append(converted, contractServer(server, input.worktree))
+	}
+	if input.bin != "" && input.selfTools {
+		converted = append(converted, selfToolsServer(input.bin))
 	}
 	return converted
 }
 
-func selfToolsServer(bin string) MCPServer {
-	return MCPServer{Name: SelfToolsServer, Type: TransportStdio, Command: bin, Args: []string{mcpVerbArg}}
+func selfToolsServer(bin string) contracts.MCPServer {
+	return contracts.MCPServer{Name: SelfToolsServer, Command: bin, Args: []string{mcpVerbArg}, EnvForward: selfToolsForwardedEnv(), ToolTimeout: SelfToolsCallWait}
 }
 
 func contractServer(server MCPServer, worktree string) contracts.MCPServer {

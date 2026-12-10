@@ -23,9 +23,9 @@ func workspaceAgent(t *testing.T, soul string) Agent {
 
 func serverNamed(t *testing.T, document backendfixture.Workspace, name string) backendfixture.WorkspaceServer {
 	t.Helper()
-	for _, server := range document.Servers {
-		if server.Name == name {
-			return server
+	for idx := range document.Servers {
+		if document.Servers[idx].Name == name {
+			return document.Servers[idx]
 		}
 	}
 	t.Fatalf("no server %q in the workspace: %+v", name, document.Servers)

@@ -37,7 +37,7 @@ type fakeTranscriptReader struct {
 }
 
 func (r *fakeTranscriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
-	key, value, found := strings.Cut(string(line), " ")
+	key, value, found := strings.Cut(strings.TrimSpace(string(line)), " ")
 	tokens, err := strconv.ParseInt(value, 10, 64)
 	if !found || err != nil {
 		return

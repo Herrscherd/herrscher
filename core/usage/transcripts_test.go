@@ -240,7 +240,7 @@ func TestTranscriptIndexReadsAgainATruncatedTranscriptFromItsStart(t *testing.T)
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	writeTranscript(t, transcript, "a 1", "z 9")
+	writeTranscript(t, transcript, "- 1", "z 9")
 	stampTranscript(t, transcript, written.Add(time.Minute))
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)

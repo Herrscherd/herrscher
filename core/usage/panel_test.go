@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -54,8 +54,8 @@ func spendSnapshot() Snapshot {
 		Tokens:   Tokens{In: 1000, Out: 2000, CacheRead: 3_000_000},
 		Split:    CostSplit{In: 10, Out: 20, CacheRead: 400, CacheWrite: 5},
 		Saved:    120,
-		Models:   []Share{{Vendor: declaration.Claude, Model: "claude-opus-4-1", Cost: 430}, {Model: "gpt-5", Cost: 5}},
-		Accounts: []Share{{Vendor: declaration.Claude, Cost: 435}},
+		Models:   []Share{{Vendor: backendfixture.Kind, Model: "claude-opus-4-1", Cost: 430}, {Model: "gpt-5", Cost: 5}},
+		Accounts: []Share{{Vendor: backendfixture.Kind, Cost: 435}},
 	}}
 }
 

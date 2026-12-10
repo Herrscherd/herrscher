@@ -245,6 +245,9 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 		file = known
 	}
 	consumed, err := x.readFile(ctx, root, name, path, file)
+	if errors.Is(err, contracts.ErrTranscriptState) {
+		file = &transcriptFile{Vendor: source.Vendor, Account: source.Account}
+	}
 	file.Offset += consumed
 	file.Size, file.ModTime = info.Size(), info.ModTime()
 	if err != nil {

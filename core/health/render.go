@@ -124,7 +124,7 @@ func StateStyle(state contracts.HealthState, pal termpaint.Palette) termpaint.St
 		return pal.Warn
 	case contracts.HealthDown:
 		return pal.Bad
-	case contracts.HealthOff:
+	case contracts.HealthOff, contracts.HealthUnknown:
 		return pal.Dim
 	}
 	return pal.Dim
@@ -161,7 +161,7 @@ func detailStyle(state contracts.HealthState, pal termpaint.Palette) termpaint.S
 		return pal.Warn
 	case contracts.HealthDown:
 		return pal.Bad
-	case contracts.HealthOK, contracts.HealthOff:
+	case contracts.HealthOK, contracts.HealthOff, contracts.HealthUnknown:
 		return pal.Dim
 	}
 	return pal.Dim

@@ -214,7 +214,7 @@ func healthCellNote(row health.Row, pal termpaint.Palette) string {
 	switch row.State {
 	case contracts.HealthOff, contracts.HealthDegraded:
 		return termpaint.Paint(health.StateStyle(row.State, pal), row.StateText.String())
-	case contracts.HealthOK, contracts.HealthDown:
+	case contracts.HealthOK, contracts.HealthDown, contracts.HealthUnknown:
 		return row.Latency.String()
 	}
 	return row.Latency.String()

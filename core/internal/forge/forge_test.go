@@ -445,7 +445,7 @@ func TestCloneZeroTokenIsAnonymous(t *testing.T) {
 
 func TestCloneTokenNeverGoesToAnotherHost(t *testing.T) {
 	cases := map[string]string{
-		"https://ghe.example.com/owner/repo":        "GitHub Enterprise host",
+		"https://selfhosted.example.com/owner/repo": "self-hosted forge host",
 		"https://other.example.test/owner/repo.git": "other forge host",
 		"https://github.com.evil.test/o/r":          "lookalike host",
 	}

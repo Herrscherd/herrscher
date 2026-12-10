@@ -29,14 +29,19 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)(x-api-key:\s*)[^\s"']+`), `${1}` + mask},
 }
 
-// ShapePattern returns the regexp source of the token forms masked everywhere: the built-in third-party shapes plus those every registered plugin declares.
-func ShapePattern() string {
+const gluedMinPrefixLen = 4
+
+func shapePrefixes() []string {
 	prefixes := []string{"xoxb-", "xoxp-", "sk-", "AKIA", "glpat-"}
 	for _, shape := range contracts.Default.SecretShapes() {
 		if shape.Prefix != "" && !slices.Contains(prefixes, shape.Prefix) {
 			prefixes = append(prefixes, shape.Prefix)
 		}
 	}
+	return prefixes
+}
+
+func shapeAlternation(prefixes []string) string {
 	quoted := make([]string, 0, len(prefixes))
 	for _, prefix := range prefixes {
 		quoted = append(quoted, regexp.QuoteMeta(prefix))
@@ -44,19 +49,39 @@ func ShapePattern() string {
 	return "(?:" + strings.Join(quoted, "|") + ")" + shapeBody
 }
 
+func shapeSources() []string {
+	var glued, separated []string
+	for _, prefix := range shapePrefixes() {
+		if len(prefix) >= gluedMinPrefixLen {
+			glued = append(glued, prefix)
+		} else {
+			separated = append(separated, prefix)
+		}
+	}
+	return []string{
+		`(^|(?s:.))(` + shapeAlternation(glued) + `)`,
+		`(^|[^A-Za-z0-9])(` + shapeAlternation(separated) + `)`,
+	}
+}
+
 var shapeMemo struct {
 	mu       sync.Mutex
 	source   string
-	compiled *regexp.Regexp
+	compiled []*regexp.Regexp
 }
 
-// ShapeRegexp returns the matcher of the token forms masked everywhere: group 1 is the character before a token, group 2 the token. It is compiled once per declared set of shapes.
-func ShapeRegexp() *regexp.Regexp {
-	source := `(^|[^A-Za-z0-9_])(` + ShapePattern() + `)`
+// ShapeRegexps returns the matchers of the token forms masked everywhere: group 1 is the character before a token, group 2 the token. They are compiled once per declared set of shapes.
+func ShapeRegexps() []*regexp.Regexp {
+	sources := shapeSources()
+	source := strings.Join(sources, "\n")
 	shapeMemo.mu.Lock()
 	defer shapeMemo.mu.Unlock()
 	if shapeMemo.compiled == nil || shapeMemo.source != source {
-		shapeMemo.compiled = regexp.MustCompile(source)
+		compiled := make([]*regexp.Regexp, 0, len(sources))
+		for _, s := range sources {
+			compiled = append(compiled, regexp.MustCompile(s))
+		}
+		shapeMemo.compiled = compiled
 		shapeMemo.source = source
 	}
 	return shapeMemo.compiled
@@ -68,7 +93,9 @@ func Output(b []byte) string {
 	for _, r := range rules {
 		text = r.re.ReplaceAllString(text, r.repl)
 	}
-	text = ShapeRegexp().ReplaceAllString(text, `${1}`+mask)
+	for _, re := range ShapeRegexps() {
+		text = re.ReplaceAllString(text, `${1}`+mask)
+	}
 	if rs := []rune(text); len(rs) > maxOutputRunes {
 		text = string(rs[:maxOutputRunes]) + "… (truncated)"
 	}

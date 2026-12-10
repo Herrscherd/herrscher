@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ func TestOutputMasksSecrets(t *testing.T) {
 		wantAbsent string
 		wantKeep   string
 	}{
-		{"url userinfo", "fatal: unable to access https://alice:s3cr3t@github.com/x.git", "s3cr3t", "github.com"},
+		{"url userinfo", "fatal: unable to access https://alice:s3cr3t@forge.example.com/x.git", "s3cr3t", "forge.example.com"},
 		{"gh classic token", "error: bad credentials ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "bad credentials"},
 		{"gh fine-grained pat", "token github_pat_11ABCDEFG0abcdefghijklmnop rejected", "github_pat_11ABCDEFG0abcdefghijklmnop", "rejected"},
 		{"bearer header", "Authorization: Bearer eyJhbGciOi.foo.bar", "eyJhbGciOi.foo.bar", "Bearer"},
@@ -65,18 +66,30 @@ func TestOutputKeepsWordsWhoseTailLooksLikeAShape(t *testing.T) {
 }
 
 func TestShapeRegexpIsCompiledOncePerDeclaredSet(t *testing.T) {
-	first := ShapeRegexp()
-	if ShapeRegexp() != first {
-		t.Fatal("ShapeRegexp recompiled although the declared shapes did not change")
+	first := ShapeRegexps()
+	if !sameMatchers(ShapeRegexps(), first) {
+		t.Fatal("ShapeRegexps recompiled although the declared shapes did not change")
 	}
 	registerSecretShapes(t, "zq_")
-	second := ShapeRegexp()
-	if second == first {
-		t.Fatal("ShapeRegexp kept the matcher of the previous declared set")
+	second := ShapeRegexps()
+	if sameMatchers(second, first) {
+		t.Fatal("ShapeRegexps kept the matchers of the previous declared set")
 	}
-	if ShapeRegexp() != second {
-		t.Fatal("ShapeRegexp recompiled again without a change")
+	if !sameMatchers(ShapeRegexps(), second) {
+		t.Fatal("ShapeRegexps recompiled again without a change")
 	}
+}
+
+func sameMatchers(a, b []*regexp.Regexp) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func TestOutputMasksEveryBuiltinShapeWithoutAnyPlugin(t *testing.T) {
@@ -118,5 +131,45 @@ func TestOutputCapsLength(t *testing.T) {
 	}
 	if n := len([]rune(got)); n > maxOutputRunes+len([]rune("… (truncated)")) {
 		t.Fatalf("output not capped: %d runes", n)
+	}
+}
+
+func TestOutputMasksSecretsAfterAnyJoiner(t *testing.T) {
+	registerSecretShapes(t)
+	cases := []struct {
+		name   string
+		in     string
+		secret string
+	}{
+		{"underscore before an AWS key", "APIKEY_AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"},
+		{"underscore before an OpenAI key", "KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"letter before a Slack token", "tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
+		{"digit before a GitLab token", "v2glpat-abcdefghijklmnopqrst", "glpat-abcdefghijklmnopqrst"},
+		{"equal sign before an OpenAI key", "x=sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"colon before an OpenAI key", "host:sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"double quote before an OpenAI key", `"sk-live-ABCDEFGHIJKLMNOPQRST"`, "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"slash before an OpenAI key", "path/sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"hyphen before an OpenAI key", "old-sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"parenthesis before an OpenAI key", "(sk-live-ABCDEFGHIJKLMNOPQRST)", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Output([]byte("rejected " + c.in + " today"))
+			if strings.Contains(got, c.secret) {
+				t.Fatalf("secret leaked after its joiner: %q", got)
+			}
+		})
+	}
+}
+
+func TestOutputKeepsWordsEndingInAShapePrefix(t *testing.T) {
+	registerSecretShapes(t)
+	for _, line := range []string{
+		"risk-management-review-2026 is ready",
+		"desk-top-review-2026 is ready",
+	} {
+		if got := Output([]byte(line)); got != line {
+			t.Fatalf("word altered by the shape matcher: %q", got)
+		}
 	}
 }

@@ -469,3 +469,16 @@ func redactSampleTime(line string) time.Duration {
 		}
 	}
 }
+
+func TestRedactCommandMasksShapesGluedToAnIdentifier(t *testing.T) {
+	registerSecretShapes(t)
+	for _, c := range []struct{ line, secret string }{
+		{"echo APIKEY_AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"},
+		{"echo KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"echo tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
+	} {
+		if got := RedactCommand(c.line); strings.Contains(got, c.secret) {
+			t.Fatalf("RedactCommand(%q) = %q, secret still present", c.line, got)
+		}
+	}
+}

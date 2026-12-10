@@ -110,6 +110,15 @@ func DeclareOwning(registry *contracts.Registry, kind string, owned ...string) {
 	registry.Register(fixture)
 }
 
+// DeclareWritingSettings registers the fixture declaration under kind as a backend that also writes the settings model it is given to the worktree file settings, which it owns.
+func DeclareWritingSettings(registry *contracts.Registry, kind, settings string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.Workspace = workspacePreparer{settingsFile: settings}
+	fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: []string{WorkspaceFile, settings}}
+	registry.Register(fixture)
+}
+
 // DeclareUnenforced registers the fixture declaration under kind as a backend whose CLI exposes no approval hook, so the host passes it none.
 func DeclareUnenforced(registry *contracts.Registry, kind string) {
 	fixture := plugin(nil, nil, nil)
@@ -218,9 +227,11 @@ type WorkspaceHook struct {
 	FailClosed bool     `json:"failClosed"`
 }
 
-type workspacePreparer struct{}
+type workspacePreparer struct {
+	settingsFile string
+}
 
-func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
+func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
 	if workspace.Instructions.Persona == FailPersona {
 		return ErrWorkspaceRefused
 	}
@@ -231,7 +242,17 @@ func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts
 	if err := os.MkdirAll(workspace.Dir, dirPerm); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(workspace.Dir, WorkspaceFile), append(raw, '\n'), filePerm)
+	if err := os.WriteFile(filepath.Join(workspace.Dir, WorkspaceFile), append(raw, '\n'), filePerm); err != nil {
+		return err
+	}
+	if preparer.settingsFile == "" {
+		return nil
+	}
+	settings := filepath.Join(workspace.Dir, filepath.FromSlash(preparer.settingsFile))
+	if err := os.MkdirAll(filepath.Dir(settings), dirPerm); err != nil {
+		return err
+	}
+	return os.WriteFile(settings, workspace.Settings, filePerm)
 }
 
 func workspaceDocument(workspace contracts.Workspace) Workspace {

@@ -1,9 +1,11 @@
 package usage
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -218,11 +220,16 @@ func TestTranscriptIndexRefusesACorruptStateWithATypedError(t *testing.T) {
 	if !errors.Is(readErr, contracts.ErrTranscriptState) {
 		t.Fatalf("readFile = %v, want a typed transcript state error", readErr)
 	}
+	var warnings bytes.Buffer
+	index.Log = slog.New(slog.NewTextHandler(&warnings, nil))
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
 	if view := index.View(written.Add(-24 * time.Hour)); view.Unreadable != 1 {
 		t.Fatalf("unreadable = %d, want the corrupt transcript reported", view.Unreadable)
+	}
+	if !strings.Contains(warnings.String(), "level=WARN") || !strings.Contains(warnings.String(), contracts.ErrTranscriptState.Error()) {
+		t.Fatalf("warnings = %q, want the typed transcript state error logged", warnings.String())
 	}
 }
 

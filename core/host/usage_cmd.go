@@ -124,7 +124,7 @@ func newUsageSource(messages *hostMessages, partDir string, log *slog.Logger) *u
 		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}, Log: log},
 		limits:      newLimitsCache(),
 		accounts:    store,
-		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now},
+		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now, Log: log},
 		prices:      &usage.PriceSource{Path: filepath.Join(usageDir(partDir), pricesFile), URL: usage.PricesURL, Now: time.Now},
 	}
 }

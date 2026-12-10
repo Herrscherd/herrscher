@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -62,6 +63,7 @@ func transcriptFormatOf(vendor string) (contracts.TranscriptFormat, bool) {
 type TranscriptIndex struct {
 	Path string
 	Now  func() time.Time
+	Log  *slog.Logger
 
 	scanMu         sync.Mutex
 	loaded         bool
@@ -246,6 +248,7 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 	}
 	consumed, err := x.readFile(ctx, root, name, path, file)
 	if errors.Is(err, contracts.ErrTranscriptState) {
+		x.logger().Warn("usage transcript: saved state unreadable, the file is read again from its start", "file", path, "err", err)
 		file = &transcriptFile{Vendor: source.Vendor, Account: source.Account}
 	}
 	file.Offset += consumed
@@ -254,6 +257,13 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 		file.Size = -1
 	}
 	x.byResolvedPath[path] = file
+}
+
+func (x *TranscriptIndex) logger() *slog.Logger {
+	if x.Log != nil {
+		return x.Log
+	}
+	return slog.Default()
 }
 
 func continues(known *transcriptFile, size int64) bool {

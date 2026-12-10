@@ -5,9 +5,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+var countPlaceholder = regexp.MustCompile(`\.Count\b`)
 
 type catalogEntry struct {
 	ID    string `json:"id"`
@@ -22,7 +25,7 @@ func TestEveryCountedCatalogMessageHasASingular(t *testing.T) {
 	}
 	for _, path := range catalogs {
 		for _, entry := range readCatalog(t, path) {
-			if strings.Contains(entry.Other, "{{.Count}}") && entry.One == "" {
+			if countPlaceholder.MatchString(entry.Other) && entry.One == "" {
 				t.Errorf("%s: %s counts but has no singular, so it fails to render at 1", path, entry.ID)
 			}
 		}
@@ -32,21 +35,30 @@ func TestEveryCountedCatalogMessageHasASingular(t *testing.T) {
 func catalogFiles(t *testing.T) []string {
 	t.Helper()
 	var catalogs []string
-	for _, root := range []string{"core", "platformtext", "plugins", "tools"} {
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if !d.IsDir() && filepath.Ext(path) == ".json" && filepath.Base(filepath.Dir(path)) == "locales" {
-				catalogs = append(catalogs, path)
-			}
-			return nil
-		})
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			t.Fatal(err)
+			return err
 		}
+		if d.IsDir() && path != "." && isOutsideTheModuleSources(path) {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && filepath.Ext(path) == ".json" && filepath.Base(filepath.Dir(path)) == "locales" {
+			catalogs = append(catalogs, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	return catalogs
+}
+
+func isOutsideTheModuleSources(dir string) bool {
+	if strings.HasPrefix(filepath.Base(dir), ".") {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(dir, ".git"))
+	return err == nil
 }
 
 func readCatalog(t *testing.T, path string) []catalogEntry {

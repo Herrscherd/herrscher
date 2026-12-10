@@ -33,8 +33,9 @@ func TestTheCountedConnectorMessagesSayTheirCountAtZeroAndOne(t *testing.T) {
 
 func countedText(t *testing.T, messages *Messages, lang i18n.Language, key Key, params Params, count int) string {
 	t.Helper()
-	withCount := Params{ParamCount: count}
+	withCount := Params{}
 	maps.Copy(withCount, params)
+	withCount[ParamCount] = count
 	text, err := messages.Text(lang, key, withCount)
 	if err != nil {
 		t.Fatalf("%s %v at %d: %v", key, lang, count, err)

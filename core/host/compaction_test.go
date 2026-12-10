@@ -113,10 +113,17 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy compactionP
 	f.driver.emitTap = f.tap
 	configure(f.driver)
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
+	stopped := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
 	go f.relayRequests(ctx, raw)
 	go f.relayAnswers(ctx, bridgeIn)
-	go f.driver.run(ctx)
+	go func() {
+		defer close(stopped)
+		f.driver.run(ctx)
+	}()
 	return f
 }
 

@@ -87,6 +87,14 @@ func DeclareVendors(registry *contracts.Registry) {
 	}
 }
 
+// DeclareOwning registers the fixture declaration under kind, owning the worktree files owned besides the workspace document it writes.
+func DeclareOwning(registry *contracts.Registry, kind string, owned ...string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned...)}
+	registry.Register(fixture)
+}
+
 // DeclareUnenforced registers the fixture declaration under kind as a backend whose CLI exposes no approval hook, so the host passes it none.
 func DeclareUnenforced(registry *contracts.Registry, kind string) {
 	fixture := plugin(nil, nil, nil)

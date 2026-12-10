@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -40,20 +42,22 @@ func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 }
 
 func TestSessionCreateLeavesATrackedOwnedFileAlone(t *testing.T) {
+	const kind, owned = "ownedprobe", ".ownedprobe/settings.json"
+	backendfixture.DeclareOwning(&contracts.Default, kind, owned)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
 	runGitIn(t, dir, "init", "-q")
-	claude := filepath.Join(dir, ".claude")
-	if err := os.MkdirAll(claude, 0o755); err != nil {
+	folder := filepath.Join(dir, filepath.Dir(owned))
+	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tracked := filepath.Join(claude, "settings.json")
+	tracked := filepath.Join(dir, owned)
 	if err := os.WriteFile(tracked, []byte(`{"model":"repo"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGitIn(t, dir, "add", ".claude/settings.json")
+	runGitIn(t, dir, "add", owned)
 	runGitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "claude", "approvals", "ask")); err != nil {
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", kind, "approvals", "ask")); err != nil {
 		t.Fatalf("create must not refuse a tracked owned file the backend does not write: %v", err)
 	}
 	buf, err := os.ReadFile(tracked)
@@ -73,9 +77,11 @@ func runGitIn(t *testing.T, dir string, args ...string) {
 }
 
 func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
+	const kind = "unenforcedprobe"
+	backendfixture.DeclareUnenforced(&contracts.Default, kind)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "", "agent exposes no permission hook")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cursor", "approvals", "strict")))
+	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", kind, "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}

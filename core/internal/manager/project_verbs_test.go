@@ -112,6 +112,9 @@ func TestSessionCreateRefusesAProjectWithoutRepositoryWithItsRemedy(t *testing.T
 	if !errors.Is(err, ErrProjectNoRepo) {
 		t.Fatalf("err = %v, want ErrProjectNoRepo", err)
 	}
+	if !strings.Contains(err.Error(), "project repo-add") {
+		t.Fatalf("err = %v, want the project repo-add remedy", err)
+	}
 	if shown := cli.Localize(clitext.NewMessages(), err, i18n.French).Error(); !strings.Contains(shown, "project repo-add bare") {
 		t.Fatalf("the refusal must cite the repo-add command of the project, got %q", shown)
 	}

@@ -118,7 +118,7 @@ type ProjectNoRepoError struct {
 }
 
 func (e *ProjectNoRepoError) Error() string {
-	return fmt.Sprintf("project %q has no repository", e.Name)
+	return fmt.Sprintf("project %q has no repository, add one with project repo-add %s <repo>", e.Name, e.Name)
 }
 
 func (e *ProjectNoRepoError) Unwrap() error {

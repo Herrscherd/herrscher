@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -37,8 +39,20 @@ func (config sessionMCPConfig) into(env map[string]string) map[string]string {
 	return withPath
 }
 
-func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session) (sessionMCPConfig, error) {
-	variable, declared := declaration.SessionMCPEnv(sess.Vendor)
+func seedKind(models *ModelDiscovery, sess state.Session) (string, error) {
+	plugins := contracts.Default.Backends()
+	desired, _, err := chooseVendor(sess.Vendor, sess.Cmd, sess.ModelID, plugins, models)
+	if err != nil || desired != "" {
+		return desired, err
+	}
+	if plugin, selectErr := selectBackend("", plugins); selectErr == nil {
+		return plugin.Manifest.Kind, nil
+	}
+	return "", nil
+}
+
+func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session, kind string) (sessionMCPConfig, error) {
+	variable, declared := declaration.SessionMCPEnv(kind)
 	if !declared {
 		return sessionMCPConfig{}, nil
 	}

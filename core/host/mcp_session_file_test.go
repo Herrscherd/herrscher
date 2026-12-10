@@ -17,7 +17,7 @@ func TestSessionNameMustBeASingleSegment(t *testing.T) {
 	useVaultState(t)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a/b", "../x", "..", ".", ""} {
-		config, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendfixture.Kind})
+		config, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendfixture.Kind}, backendfixture.Kind)
 		if !errors.Is(err, errMCPSessionName) {
 			t.Fatalf("session %q: err = %v, want errMCPSessionName", name, err)
 		}
@@ -39,7 +39,7 @@ func TestLeftoverTempFileIsRemovedAtTheNextProvisioning(t *testing.T) {
 	if err := os.WriteFile(leftover, []byte("partial"), mcpSessionMode); err != nil {
 		t.Fatalf("leftover: %v", err)
 	}
-	config, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	config, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess, sess.Vendor)
 	if err != nil {
 		t.Fatalf("sessionMCPConfigFile: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 	sessionDir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
 
 	sess.Vendor = silent
-	config, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	config, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess, sess.Vendor)
 	if err != nil {
 		t.Fatalf("sessionMCPConfigFile for %s: %v", silent, err)
 	}
@@ -122,7 +122,7 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 	}
 
 	sess.Vendor = backendfixture.Kind
-	config, err = sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	config, err = sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess, sess.Vendor)
 	if err != nil {
 		t.Fatalf("sessionMCPConfigFile for %s: %v", backendfixture.Kind, err)
 	}
@@ -134,5 +134,16 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 	}
 	if _, err := os.Stat(config.path); err != nil {
 		t.Fatalf("session MCP config of a backend that declares it: %v", err)
+	}
+}
+
+func TestSeedKindOfASessionWithoutVendorIsTheBackendItsCommandLaunches(t *testing.T) {
+	t.Setenv("HERRSCHER_BACKEND", "")
+	kind, err := seedKind(nil, state.Session{Name: "s1", Cmd: backendfixture.Kind + " -p"})
+	if err != nil {
+		t.Fatalf("seedKind: %v", err)
+	}
+	if kind != backendfixture.Kind {
+		t.Fatalf("kind = %q, want %s, the backend its command launches", kind, backendfixture.Kind)
 	}
 }

@@ -144,3 +144,25 @@ func TestSessionCreateWithNoResolverWarnsRatherThanAssumes(t *testing.T) {
 		t.Fatalf("got %q, want a warning", out)
 	}
 }
+
+func TestSessionCreateGatesASessionWithoutVendorThroughTheBackendItLaunches(t *testing.T) {
+	t.Setenv("HERRSCHER_BACKEND", "")
+	dir := t.TempDir()
+	h := gateHandler(t, dir, "tool", "")
+	h.resolveVendor = func(vendor, _, _ string) (string, error) {
+		if vendor == "" {
+			return "claude", nil
+		}
+		return vendor, nil
+	}
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "strict")); err != nil {
+		t.Fatalf("create a session without vendor: %v", err)
+	}
+	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
+	if err != nil {
+		t.Fatalf("no workspace prepared for the launched backend: %v", err)
+	}
+	if !strings.Contains(string(buf), `"approve"`) {
+		t.Fatalf("the workspace carries no approval hook: %s", buf)
+	}
+}

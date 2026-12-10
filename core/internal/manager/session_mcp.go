@@ -66,6 +66,13 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	if !found {
 		return &UnknownAgentError{Name: sess.Agent}
 	}
+	if spec.Backend == "" {
+		kind, err := h.launchVendor(sessionRuntime(sess))
+		if err != nil {
+			return err
+		}
+		spec.Backend = kind
+	}
 	spec.Role = role
 	spec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, scope)
 	return h.materializeOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, spec, sess.Worktree)
@@ -76,7 +83,15 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 	if err != nil {
 		return err
 	}
-	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, sess.Worktree, sess.Vendor, selection)
+	kind, err := h.launchVendor(sessionRuntime(sess))
+	if err != nil {
+		return err
+	}
+	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, sess.Worktree, kind, selection)
+}
+
+func sessionRuntime(sess state.Session) runtimeChoice {
+	return runtimeChoice{cmd: sess.Cmd, backend: sess.Backend, agent: sess.Agent, vendor: sess.Vendor, model: sess.ModelID}
 }
 
 func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath, kind string, selection agent.MCPSelection) error {

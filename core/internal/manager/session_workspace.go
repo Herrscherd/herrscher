@@ -174,11 +174,9 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, &UnknownAgentError{Name: agentName}
 	}
-	if req.runtime.vendor == "" {
-		req.runtime.vendor = agentSpec.Backend
-	}
-	if !req.runtime.explicit && agentSpec.Cmd != "" {
-		req.runtime.cmd = agentSpec.Cmd
+	if err := h.adoptAgentRuntime(req, &agentSpec); err != nil {
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
+		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
 	agentSpec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent}).Once()
@@ -194,6 +192,24 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	return selection, nil
+}
+
+func (h *Handler) adoptAgentRuntime(req *createRequest, agentSpec *agent.Agent) error {
+	if req.runtime.vendor == "" {
+		req.runtime.vendor = agentSpec.Backend
+	}
+	if !req.runtime.explicit && agentSpec.Cmd != "" {
+		req.runtime.cmd = agentSpec.Cmd
+	}
+	if agentSpec.Backend != "" {
+		return nil
+	}
+	kind, err := h.launchVendor(req.runtime)
+	if err != nil {
+		return err
+	}
+	agentSpec.Backend = kind
+	return nil
 }
 
 func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space workspace) (agent.MCPSelection, error) {
@@ -215,7 +231,11 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 		return selection, nil
 	}
 	h.logMCPSelection(req.name, selection)
-	if err := h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, space.path, req.runtime.vendor, selection); err != nil {
+	kind, err := h.launchVendor(req.runtime)
+	if err != nil {
+		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
+	}
+	if err := h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, space.path, kind, selection); err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	return selection, nil

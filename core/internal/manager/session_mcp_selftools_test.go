@@ -52,3 +52,53 @@ func TestRefreshMCPFollowsTheSelfToolsSwitchTheHandlerWasGiven(t *testing.T) {
 		})
 	}
 }
+
+func TestRefreshMCPPreparesASessionWithoutVendorForTheBackendItsCommandLaunches(t *testing.T) {
+	t.Setenv("HERRSCHER_BACKEND", "")
+	for _, agentName := range []string{"", "roblox"} {
+		h, st := refreshHandler(t)
+		h.agents = noBackendStore(t)
+		h.resolveVendor = func(vendor, _, cmd string) (string, error) {
+			if vendor == "" && cmd == "claude" {
+				return "claude", nil
+			}
+			return vendor, nil
+		}
+		wt := t.TempDir()
+		addRefreshSession(t, st, state.Session{Name: "s1", Agent: agentName, Cmd: "claude", Worktree: wt})
+		if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
+			t.Fatalf("agent %q: RefreshMCP of a session without vendor = %v", agentName, err)
+		}
+		if !servesSelfTools(t, wt) {
+			t.Fatalf("agent %q: the workspace of a session without vendor misses %s", agentName, agent.SelfToolsServer)
+		}
+	}
+}
+
+func noBackendStore(t *testing.T) *agent.Store {
+	t.Helper()
+	store := agent.NewStore(t.TempDir())
+	if _, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA"}); err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func TestProvisionAgentWithoutBackendPreparesTheWorkspaceOfTheBackendItLaunches(t *testing.T) {
+	t.Setenv("HERRSCHER_BACKEND", "")
+	h, wt := profiledSessionHandler(t, "")
+	h.agents = noBackendStore(t)
+	h.resolveVendor = func(vendor, _, _ string) (string, error) {
+		if vendor == "" {
+			return "claude", nil
+		}
+		return vendor, nil
+	}
+	dir, _, err := provisionChild(t, h, wt, "")
+	if err != nil {
+		t.Fatalf("provision an agent without backend: %v", err)
+	}
+	if !servesSelfTools(t, dir) {
+		t.Fatalf("the workspace of an agent without backend misses %s", agent.SelfToolsServer)
+	}
+}

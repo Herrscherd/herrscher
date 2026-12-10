@@ -22,7 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const prGitHubURL = "https://github.com/acme/widget.git"
+const prForgeURL = "https://forge.example.test/acme/widget.git"
 
 const prTestNumber = 42
 
@@ -157,8 +157,8 @@ func prFixtureRepo(t *testing.T) string {
 	}
 	gitIn(ctx, t, dir, "init", "-q", "-b", "master")
 	commitFrame(t, dir, "v1\n")
-	gitIn(ctx, t, dir, "remote", "add", originRemote, prGitHubURL)
-	gitIn(ctx, t, dir, "config", "url."+bare+".insteadOf", prGitHubURL)
+	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
+	gitIn(ctx, t, dir, "config", "url."+bare+".insteadOf", prForgeURL)
 	gitIn(ctx, t, dir, "push", "-q", originRemote, "master")
 	gitIn(ctx, t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
 	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
@@ -188,6 +188,8 @@ func prState(t *testing.T, dir, language string) *state.State {
 
 func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Registry {
 	t.Helper()
+	registerTestForgeHost(t)
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -206,7 +208,7 @@ func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 
 func prRepoRef(t *testing.T) contracts.ForgeRepoRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef(prGitHubURL)
+	repo, err := contracts.ParseRepoRef(prForgeURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +221,7 @@ func prNumbered(t *testing.T) contracts.PullRequest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.PullRequest{Ref: ref, Title: "Titre", URL: "https://github.com/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
+	return contracts.PullRequest{Ref: ref, Title: "Titre", URL: "https://forge.example.test/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
 }
 
 func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
@@ -289,9 +291,9 @@ func TestPROpenRefusesAnUnpushedBranch(t *testing.T) {
 	}
 }
 
-func TestPROpenRefusesAnOriginOffGitHub(t *testing.T) {
+func TestPROpenRefusesAnOriginOffTheForge(t *testing.T) {
 	dir := prFixtureRepo(t)
-	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://gitlab.com/acme/widget.git")
+	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://other.example.test/acme/widget.git")
 	st := prState(t, dir, "")
 	fake := &fakePRForge{pullRequest: prNumbered(t)}
 	reg := prRegistry(t, st, prForgeOpener(fake))
@@ -300,8 +302,8 @@ func TestPROpenRefusesAnOriginOffGitHub(t *testing.T) {
 	if !errors.Is(err, contracts.ErrForgeWrongHost) {
 		t.Fatalf("open on a gitlab origin = %v, want ErrForgeWrongHost", err)
 	}
-	if !strings.Contains(err.Error(), "github.com") {
-		t.Fatalf("error %q does not name github.com", err)
+	if !strings.Contains(err.Error(), "forge.example.test") {
+		t.Fatalf("error %q does not name the forge host", err)
 	}
 	if len(fake.opened) != 0 {
 		t.Fatalf("forge opened a pull request on a foreign host")
@@ -348,7 +350,7 @@ func TestPRForgeNotConnectedNamesTheRemedy(t *testing.T) {
 	if !errors.Is(err, contracts.ErrForgeNotConnected) {
 		t.Fatalf("status = %v, want ErrForgeNotConnected kept matchable", err)
 	}
-	if !strings.Contains(err.Error(), "herrscher connect github") {
+	if !strings.Contains(err.Error(), "herrscher connect ") {
 		t.Fatalf("error %q does not name the remedy", err)
 	}
 }

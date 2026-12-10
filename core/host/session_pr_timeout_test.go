@@ -32,6 +32,8 @@ func (silentPRForge) PullRequest(ctx context.Context, _ contracts.PullRequestRef
 
 func prRegistryWithSilentLimit(t *testing.T, st *state.State, opener sessionOpener) *cli.Registry {
 	t.Helper()
+	registerTestForgeHost(t)
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, prSilentForgeLimit, nil, nil).addTo(reg); err != nil {
 		t.Fatal(err)

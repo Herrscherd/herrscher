@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -24,7 +25,7 @@ import (
 func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
-	who := identity.FromDir(ctx, cwd)
+	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	if asJSON {
 		b, err := json.Marshal(who)
 		return string(b), err
@@ -42,14 +43,15 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 	rows := []struct{ label, value, key string }{
 		{paramName, who.Name, "user.name"},
 		{"email", who.Email, "user.email"},
-		{"github", who.GitHub, "github.user"},
+		{forgeport.Family(), who.Handle, forgeport.IdentityKey()},
 	}
 	const unset = "-"
+	const labelColumn = 7
+	labelWidth := labelColumn
 	width := utf8.RuneCountInString(unset)
-	for _, r := range rows {
-		if n := utf8.RuneCountInString(r.value); n > width {
-			width = n
-		}
+	for _, row := range rows {
+		labelWidth = max(labelWidth, utf8.RuneCountInString(row.label))
+		width = max(width, utf8.RuneCountInString(row.value))
 	}
 	var builder strings.Builder
 	for _, row := range rows {
@@ -58,7 +60,7 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 			value, note = unset, textOrError(messages.Text(lang, clitext.WhoamiUnset, nil))
 		}
 		detail := textOrError(messages.Text(lang, clitext.WhoamiRow, clitext.Params{clitext.ParamKey: row.key, clitext.ParamNote: note}))
-		fmt.Fprintf(&builder, "%-7s %-*s %s\n", row.label, width, value, detail)
+		fmt.Fprintf(&builder, "%-*s %-*s %s\n", labelWidth, row.label, width, value, detail)
 	}
 	return strings.TrimRight(builder.String(), "\n")
 }
@@ -66,7 +68,7 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool, store *state.State) (string, error) {
 	cwd, cwdErr := os.Getwd()
 	logCleanup(cwdErr)
-	who := identity.FromDir(ctx, cwd)
+	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	principal := principalOf(ctx)
 	role := authz.RoleOf(principal, roleNamesOf(store))
 	person, name := whoamiPersonOf(store, principal)

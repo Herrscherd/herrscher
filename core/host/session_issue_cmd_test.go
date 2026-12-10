@@ -47,13 +47,13 @@ func issueNumbered(t *testing.T, number int, title string) contracts.Issue {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.Issue{Ref: ref, Title: title, Body: "steps", URL: "https://github.com/acme/widget/issues/" + title, State: contracts.IssueOpen, Labels: []string{"bug"}}
+	return contracts.Issue{Ref: ref, Title: title, Body: "steps", URL: "https://forge.example.test/acme/widget/issues/" + title, State: contracts.IssueOpen, Labels: []string{"bug"}}
 }
 
 func pullRequestNumbered(t *testing.T, number int) contracts.Issue {
 	t.Helper()
 	issue := issueNumbered(t, number, "Pull request")
-	issue.URL = fmt.Sprintf("https://github.com/acme/widget/pull/%d", number)
+	issue.URL = fmt.Sprintf("https://forge.example.test/acme/widget/pull/%d", number)
 	issue.IsPullRequest = true
 	return issue
 }
@@ -215,7 +215,7 @@ func (f *writingIssueForge) OpenIssue(_ context.Context, draft contracts.IssueDr
 	if err != nil {
 		return contracts.Issue{}, err
 	}
-	return contracts.Issue{Ref: ref, Title: draft.Title, URL: "https://github.com/acme/widget/issues/9", State: contracts.IssueOpen}, nil
+	return contracts.Issue{Ref: ref, Title: draft.Title, URL: "https://forge.example.test/acme/widget/issues/9", State: contracts.IssueOpen}, nil
 }
 
 func (f *writingIssueForge) CommentOnIssue(_ context.Context, ref contracts.IssueRef, body string) error {

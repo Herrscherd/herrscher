@@ -1,6 +1,4 @@
-// Package forgeport opens the forge plugins registered in the contracts
-// registry, so that the host and the terminal UI reach a forge through the
-// contracts port and never through its command line.
+// Package forgeport opens the registered forge plugins through the contracts port, never a command line.
 package forgeport
 
 import (
@@ -11,19 +9,10 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// KindGitHub is the kind of the GitHub forge plugin.
-const KindGitHub = "github"
-
-// GitHubHost is the host of github.com, the only forge host whose token is sent.
-const GitHubHost = "github.com"
-
-// ErrNoPlugin matches the error Open returns when no forge plugin of the
-// requested kind is registered in the build.
+// ErrNoPlugin matches the error Open returns when no forge plugin of the requested kind is built.
 var ErrNoPlugin = errors.New("no forge plugin of this kind is built in")
 
-// Open builds the live forge of kind for host, with creds as the port that
-// supplies its token. It returns an error matching [ErrNoPlugin] when no forge
-// plugin of kind is registered.
+// Open builds the live forge of kind for host with creds, matching [ErrNoPlugin] when none of that kind is registered.
 func Open(ctx context.Context, kind string, host contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error) {
 	plugins := contracts.Default.Forges()
 	for index := range plugins {
@@ -32,4 +21,12 @@ func Open(ctx context.Context, kind string, host contracts.ForgeHost, creds cont
 		}
 	}
 	return nil, fmt.Errorf("%w: %q", ErrNoPlugin, kind)
+}
+
+func soleForge() (contracts.Plugin, bool) {
+	plugins := contracts.Default.Forges()
+	if len(plugins) != 1 {
+		return contracts.Plugin{}, false
+	}
+	return plugins[0], true
 }

@@ -139,7 +139,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPROriginRead:        {ParamPath, ParamErr},
 		SessionPRUnpushed:          {ParamBranch},
 		SessionPRNoBase:            nil,
-		SessionPRWrongHost:         nil,
+		SessionPRWrongHost:         {ParamHost},
 		SessionPRNotConnected:      nil,
 		SessionPRUnauthorized:      nil,
 		SessionPRRateLimited:       {ParamReset},

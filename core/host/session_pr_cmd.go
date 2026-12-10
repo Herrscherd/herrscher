@@ -527,7 +527,7 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 	case errors.As(err, &limited):
 		return p.messages.Failure(language, err, clitext.SessionPRRateLimited, clitext.Params{clitext.ParamReset: resetText(limited.Reset)})
 	case errors.Is(err, contracts.ErrForgeWrongHost):
-		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, nil)
+		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, clitext.Params{clitext.ParamHost: forgeport.DefaultHost()})
 	case errors.Is(err, forgeport.ErrNoPlugin):
 		return p.messages.Failure(language, err, clitext.SessionPRForgeMissing, nil)
 	case errors.Is(err, forge.ErrTooManyPages):

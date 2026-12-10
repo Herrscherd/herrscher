@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -362,24 +361,24 @@ func TestReposOnAnUnsetWorkspaceIsEmpty(t *testing.T) {
 	}
 }
 
-func TestRemoteReposNameEachEntryByItsOwnHost(t *testing.T) {
+func TestRemoteReposNamesEachEntryByItsFullName(t *testing.T) {
 	got := remoteRepos([]forge.Repo{
-		{FullName: "octo/one", CloneURL: "https://github.com/octo/one.git", Desc: "gh", Forge: "github"},
-		{FullName: "group/sub/project", CloneURL: "git@gitlab.com:group/sub/project.git", Desc: "gl", Forge: "gitlab"},
+		{FullName: "octo/one", CloneURL: "https://forge.example.test/octo/one.git", Desc: "gh"},
+		{FullName: "octo/two", CloneURL: "git@forge.example.test:octo/two.git", Desc: "ssh"},
 	})
 	want := []contracts.RepoRef{
 		{Name: "octo/one", Description: "gh"},
-		{Name: "git@gitlab.com:group/sub/project.git", Description: "gl"},
+		{Name: "octo/two", Description: "ssh"},
 	}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("remoteRepos = %+v, want %+v", got, want)
 	}
 }
 
-func TestRemoteReposSkipsAnEntryWithoutAUsableURL(t *testing.T) {
+func TestRemoteReposSkipsAnEntryWithoutAName(t *testing.T) {
 	got := remoteRepos([]forge.Repo{
-		{FullName: "group/project", Desc: "gl", Forge: "gitlab"},
-		{FullName: "octo/one", CloneURL: "https://github.com/octo/one.git", Desc: "gh", Forge: "github"},
+		{FullName: "", CloneURL: "https://forge.example.test/octo/anon.git", Desc: "anon"},
+		{FullName: "octo/one", CloneURL: "https://forge.example.test/octo/one.git", Desc: "gh"},
 	})
 	if len(got) != 1 || got[0].Name != "octo/one" || got[0].Description != "gh" {
 		t.Fatalf("remoteRepos = %+v, want only octo/one", got)
@@ -418,9 +417,9 @@ func (failingForge) Repositories(context.Context, contracts.PageRequest) (contra
 	return contracts.Page[contracts.ForgeRepo]{}, errors.New("forge unreachable")
 }
 
-func githubPlugin(fake contracts.Forge) contracts.Plugin {
+func testForgePlugin(fake contracts.Forge) contracts.Plugin {
 	return contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: forgeport.KindGitHub, Category: contracts.CategoryForge},
+		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
 		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 			return fake, nil
 		},
@@ -455,7 +454,7 @@ func workspaceWithLocalCheckout(t *testing.T) string {
 
 func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	registerOnlyForgePlugin(t, githubPlugin(notConnectedForge{}))
+	registerOnlyForgePlugin(t, testForgePlugin(notConnectedForge{}))
 	logs := recordDefaultLogs(t)
 	h := newTestHub(t)
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
@@ -476,10 +475,10 @@ func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.
 
 func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	registerOnlyForgePlugin(t, githubPlugin(failingForge{}))
+	registerOnlyForgePlugin(t, testForgePlugin(failingForge{}))
 	logs := recordDefaultLogs(t)
 	h := newTestHub(t)
-	h.forges = gitHubConnectorHost(t, "octo", "gh-octo")
+	h.forges = testConnectorHost(t, "octo", "gh-octo")
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -512,16 +511,16 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	}
 }
 
-func gitHubConnectorHost(t *testing.T, name, secret string) *connectorHost {
+func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	t.Helper()
-	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
+	catalog := connectors.Open(t.TempDir(), testForgeKind)
 	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": secret}, "secret"); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
-	fake := connectorstest.New(t, forgeport.KindGitHub)
-	fake.UseKeyedHost("github.com")
+	fake := connectorstest.New(t, testForgeKind)
+	fake.UseKeyedHost("forge.example.test")
 	return &connectorHost{families: map[string]*connectorVerbs{
-		forgeport.KindGitHub: {service: connectors.NewService(catalog, fake.Connector())},
+		testForgeKind: {service: connectors.NewService(catalog, fake.Connector())},
 	}}
 }

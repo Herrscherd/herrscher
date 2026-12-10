@@ -8,14 +8,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
 const (
-	gitHubHostName = "github.com"
-	originRemote   = "origin"
-	gitMissingKey  = 1
+	originRemote  = "origin"
+	gitMissingKey = 1
 )
 
 type prOriginError struct {
@@ -39,7 +39,7 @@ func prOriginRepo(ctx context.Context, dir string) (contracts.ForgeRepoRef, erro
 	if err != nil {
 		return contracts.ForgeRepoRef{}, prOriginError{dir: dir, cause: err}
 	}
-	if repo.Host().String() != gitHubHostName {
+	if repo.Host().String() != forgeport.DefaultHost() {
 		return contracts.ForgeRepoRef{}, contracts.ErrForgeWrongHost
 	}
 	return repo, nil

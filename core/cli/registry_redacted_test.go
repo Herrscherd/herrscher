@@ -64,8 +64,9 @@ func TestRedactedLeavesAPositionalTokenOfAnUnmarkedCommandAsItIs(t *testing.T) {
 }
 
 func TestRedactedMasksAKnownTokenInAPositionalOfAnUnmarkedCommand(t *testing.T) {
+	registerSecretShapes(t, "zqtk_")
 	reg := NewRegistry(nil)
-	input := contracts.Input{Rest: []string{"ghp_abcdefghijklmnopqrstuvwx"}}
+	input := contracts.Input{Rest: []string{"zqtk_abcdefghijklmnopqrstuvwx"}}
 	got := reg.Redacted([]string{"notes", "write"}, input)
 	if !slices.Equal(got, []string{"notes", "write", RedactedValue}) {
 		t.Fatalf("Redacted = %q, want the known token masked", got)

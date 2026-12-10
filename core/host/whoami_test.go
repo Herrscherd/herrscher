@@ -7,15 +7,17 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
 
 func TestWhoamiReportNamesEveryKeyAndItsSource(t *testing.T) {
-	got := whoamiEnglish(identity.Identity{Name: "Jane Doe", Email: "jane@example.com", GitHub: "janedoe"})
+	registerTestForge(t, connectorstest.New(t, testForgeKind))
+	got := whoamiEnglish(identity.Identity{Name: "Jane Doe", Email: "jane@example.com", Handle: "janedoe"})
 	for _, want := range []string{
-		"name    Jane Doe         (git config user.name)",
-		"email   jane@example.com (git config user.email)",
-		"github  janedoe          (git config github.user)",
+		"name      Jane Doe         (git config user.name)",
+		"email     jane@example.com (git config user.email)",
+		"testforge janedoe          (git config testforge.user)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("whoamiReport is missing %q:\n%s", want, got)
@@ -24,11 +26,12 @@ func TestWhoamiReportNamesEveryKeyAndItsSource(t *testing.T) {
 }
 
 func TestWhoamiReportShowsAnUnsetKey(t *testing.T) {
+	registerTestForge(t, connectorstest.New(t, testForgeKind))
 	got := whoamiEnglish(identity.Identity{Name: "Jane Doe"})
-	if !strings.Contains(got, "(git config github.user, unset)") {
-		t.Fatalf("whoamiReport does not mark github unset:\n%s", got)
+	if !strings.Contains(got, "(git config testforge.user, unset)") {
+		t.Fatalf("whoamiReport does not mark testforge unset:\n%s", got)
 	}
-	if !strings.Contains(got, "github  -") {
+	if !strings.Contains(got, "testforge -") {
 		t.Fatalf("whoamiReport does not show a hyphen for the unset value:\n%s", got)
 	}
 }
@@ -44,7 +47,8 @@ func TestWhoamiReportOnSilence(t *testing.T) {
 }
 
 func TestWhoamiReportAlignsAnAccentedName(t *testing.T) {
-	got := whoamiEnglish(identity.Identity{Name: "Léo Sauvage", Email: "leo@example.com", GitHub: "leo"})
+	registerTestForge(t, connectorstest.New(t, testForgeKind))
+	got := whoamiEnglish(identity.Identity{Name: "Léo Sauvage", Email: "leo@example.com", Handle: "leo"})
 	var col int
 	for i, line := range strings.Split(got, "\n") {
 		at := strings.Index(line, "(git config ")

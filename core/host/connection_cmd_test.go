@@ -92,14 +92,14 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"`+configSentinel+`","vault":"anthropic-main"}]}`)
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"github"}
+	catalog.families = []string{"testforge"}
 	keyring.MockInit()
 	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Vault) error {
 		return v.Set("anthropic-main", "provider", vaultSentinel)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := connectors.Open(catalog.partDir, "github").Add(t.Context(), connectors.Instance{Name: "perso", Kind: "github"}, map[string]string{"token": connectorSentinel}, "token"); err != nil {
+	if err := connectors.Open(catalog.partDir, "testforge").Add(t.Context(), connectors.Instance{Name: "perso", Kind: "testforge"}, map[string]string{"token": connectorSentinel}, "token"); err != nil {
 		t.Fatal(err)
 	}
 	st := connectionTestState(t)
@@ -205,7 +205,7 @@ func liveSetOf(t *testing.T, catalog connectionCatalog, st *state.State) map[str
 
 func addTestConnector(t *testing.T, catalog connectionCatalog, instance, token string) {
 	t.Helper()
-	if err := connectors.Open(catalog.partDir, "github").Add(t.Context(), connectors.Instance{Name: instance, Kind: "github"}, map[string]string{"token": token}, "token"); err != nil {
+	if err := connectors.Open(catalog.partDir, "testforge").Add(t.Context(), connectors.Instance{Name: instance, Kind: "testforge"}, map[string]string{"token": token}, "token"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -280,7 +280,7 @@ func TestAddRefusesAnOwnerNoPersonHolds(t *testing.T) {
 func TestAddRefusesATypeThatIsNeitherAVendorNorAFamily(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"github"}
+	catalog.families = []string{"testforge"}
 	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slack:perso"}))
 	if !errors.Is(err, errConnectionType) {
 		t.Fatalf("add of a type that is neither a vendor nor a family gave %v, want the type refusal", err)
@@ -290,17 +290,17 @@ func TestAddRefusesATypeThatIsNeitherAVendorNorAFamily(t *testing.T) {
 func TestAddDeclaresAConnectorOfAKnownFamilyForItsOwner(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"github"}
+	catalog.families = []string{"testforge"}
 	st := connectionTestState(t)
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "github", connOwnerParam: "sam", connDefaultParam: "true"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge", connOwnerParam: "sam", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
-	if len(rows) != 1 || rows[0].ID != "github:sam" || rows[0].Type != "github" || rows[0].Owner != "sam" || !rows[0].Default || rows[0].Source != connectionSourceDeclared {
-		t.Fatalf("rows = %+v, want github:sam declared for sam and default", rows)
+	if len(rows) != 1 || rows[0].ID != "testforge:sam" || rows[0].Type != "testforge" || rows[0].Owner != "sam" || !rows[0].Default || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want testforge:sam declared for sam and default", rows)
 	}
 }
 
@@ -324,9 +324,9 @@ func TestAddDeclaresANamedConnectorOfAKnownFamily(t *testing.T) {
 func TestAddRefusesAConnectorIdentifierAlreadyListed(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"github"}
+	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
-	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "github:perso"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"}))
 	if !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("add over a connector instance gave %v, want ErrConnectionExists", err)
 	}

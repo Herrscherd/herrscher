@@ -9,10 +9,10 @@ import (
 func TestReposListsOnlyTheRepositoriesAConnectionCovers(t *testing.T) {
 	folders := []string{"herrscherd/herrscher", "Herrscherd/Docs"}
 	repos := []forge.Repo{
-		{FullName: "herrscherd/herrscher", Forge: "github"},
-		{FullName: "herrscherd/docs", Forge: "github"},
-		{FullName: "herrscherd/secret", Forge: "github"},
-		{FullName: "someone/else", Forge: "github"},
+		{FullName: "herrscherd/herrscher"},
+		{FullName: "herrscherd/docs"},
+		{FullName: "herrscherd/secret"},
+		{FullName: "someone/else"},
 	}
 	got := coveredRepos(folders, repos)
 	if len(got) != 2 || got[0].FullName != "herrscherd/herrscher" || got[1].FullName != "herrscherd/docs" {
@@ -21,7 +21,7 @@ func TestReposListsOnlyTheRepositoriesAConnectionCovers(t *testing.T) {
 }
 
 func TestReposOfAConnectionWithNoFolderListNothing(t *testing.T) {
-	got := coveredRepos(nil, []forge.Repo{{FullName: "herrscherd/herrscher", Forge: "github"}})
+	got := coveredRepos(nil, []forge.Repo{{FullName: "herrscherd/herrscher"}})
 	if len(got) != 0 {
 		t.Fatalf("coveredRepos with no folders = %v, want none", got)
 	}

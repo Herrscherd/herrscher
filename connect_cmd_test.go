@@ -13,7 +13,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -22,10 +21,10 @@ const (
 	connectTestAccess      = "ghu_connect_test_access"
 	connectTestRefresh     = "ghr_connect_test_refresh"
 	connectTestFolders     = "herrscherd/herrscher"
-	connectTestInstallPage = "https://github.com/apps/herrscher-for-github/installations/new"
-	connectTestRevokePage  = "https://github.com/settings/connections/applications/"
-	connectTestHost        = "github.com"
-	connectTestFamily      = forgeport.KindGitHub
+	connectTestInstallPage = "https://forge.example.test/apps/herrscher-for-github/installations/new"
+	connectTestRevokePage  = "https://forge.example.test/settings/connections/applications/"
+	connectTestHost        = "forge.example.test"
+	connectTestFamily      = "testforge"
 )
 
 func isolateConnectState(t *testing.T) {
@@ -38,10 +37,10 @@ func isolateConnectState(t *testing.T) {
 func connectFixture(t *testing.T, expiry time.Time) host.SignInConnections {
 	t.Helper()
 	isolateConnectState(t)
-	fake := connectorstest.New(t, forgeport.KindGitHub)
+	fake := connectorstest.New(t, connectTestFamily)
 	fake.UseOAuth(contracts.OAuthEndpoint{
-		AuthURL:  "https://github.com/login/device",
-		TokenURL: "https://github.com/login/oauth/access_token",
+		AuthURL:  "https://forge.example.test/login/device",
+		TokenURL: "https://forge.example.test/login/oauth/access_token",
 		ClientID: connectTestClientID,
 	})
 	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
@@ -88,7 +87,7 @@ func TestConnectGitHubStoresOneConnectionNamedGitHub(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Connections: %v", err)
 	}
-	if len(connections) != 1 || connections[0].Name != "github" || connections[0].Host.String() != connectTestHost {
+	if len(connections) != 1 || connections[0].Name != "testforge" || connections[0].Host.String() != connectTestHost {
 		t.Fatalf("connections = %+v, want one connection named github on %s", connections, connectTestHost)
 	}
 }
@@ -103,7 +102,7 @@ func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 	if want := translatedText(clitext.ConnectAccessValid, nil); !strings.Contains(out, want) {
 		t.Fatalf("status = %q, want the access %q", out, want)
 	}
-	if !strings.Contains(out, "connection github") {
+	if !strings.Contains(out, "connection testforge") {
 		t.Fatalf("status = %q, want the connection name", out)
 	}
 	for _, secret := range []string{connectTestAccess, connectTestRefresh} {

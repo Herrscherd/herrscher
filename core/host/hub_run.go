@@ -249,7 +249,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
-	ctx = withSelfToolsPolicy(ctx, envx.Getenv, cfg)
+	applySelfToolsPolicy(envx.Getenv, cfg)
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)

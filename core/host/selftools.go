@@ -145,11 +145,8 @@ func selfToolsProvisioner(getenv func(string) string, configured config.Config, 
 	return refresh
 }
 
-func withSelfToolsPolicy(ctx context.Context, getenv func(string) string, configured config.Config) context.Context {
-	if selfToolsEnabled(getenv, configured) {
-		return ctx
-	}
-	return agent.WithSelfToolsOff(ctx)
+func applySelfToolsPolicy(getenv func(string) string, configured config.Config) {
+	agent.SetSelfToolsOff(!selfToolsEnabled(getenv, configured))
 }
 
 func selfToolsEnabled(getenv func(string) string, configured config.Config) bool {

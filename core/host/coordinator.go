@@ -54,6 +54,7 @@ type coordinator struct {
 	reported map[string]map[string]bool
 	expected map[string]int
 	gates    map[string]chan struct{}
+	orphans  map[string]string
 }
 
 func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string) bool) *coordinator {
@@ -62,6 +63,7 @@ func newCoordinator(messages *hostMessages, creator sessionCreator, agents agent
 		reported: make(map[string]map[string]bool),
 		expected: make(map[string]int),
 		gates:    make(map[string]chan struct{}),
+		orphans:  make(map[string]string),
 	}
 }
 
@@ -128,15 +130,41 @@ func findByName(sessions []state.Session, name string) (state.Session, bool) {
 	return state.Session{}, false
 }
 
-func childCount(sessions []state.Session, parent string) int {
+func (c *coordinator) cohortSize(sessions []state.Session, parent string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	count := 0
 	for idx := range sessions {
-		s := sessions[idx]
-		if s.Parent == parent {
+		s := &sessions[idx]
+		if s.Parent == parent && !c.isOrphanLocked(s) {
 			count++
 		}
 	}
 	return count
+}
+
+func (c *coordinator) markOrphan(name string) {
+	orphan, _ := c.findSession(name)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.orphans[name] = orphan.Incarnation
+}
+
+func (c *coordinator) unmarkOrphan(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.orphans, name)
+}
+
+func (c *coordinator) isOrphan(session *state.Session) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.isOrphanLocked(session)
+}
+
+func (c *coordinator) isOrphanLocked(session *state.Session) bool {
+	incarnation, marked := c.orphans[session.Name]
+	return marked && incarnation == session.Incarnation
 }
 
 type spawnPlan struct {
@@ -182,6 +210,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	if err != nil {
 		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
 	}
+	c.unmarkOrphan(bName)
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
@@ -193,11 +222,19 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		return "", wrapHost(c.messages, err, "coordination.create", map[string]any{nameParam: bName})
 	}
 	if !c.seedWithRetry(ctx, bName, task) {
-		_, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), bName, true)
-		logCleanup(rollbackErr)
-		return "", wrapHost(c.messages, &seedTimedOutError{Session: bName}, "coordination.wrap", nil)
+		return "", c.rollbackSeed(ctx, bName)
 	}
 	return bName, nil
+}
+
+func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
+	seedErr := &seedTimedOutError{messages: c.messages, Session: name}
+	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
+		c.markOrphan(name)
+		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: seedErr, rollback: rollbackErr}
+		return wrapHost(c.messages, orphan, "coordination.wrap", nil)
+	}
+	return wrapHost(c.messages, seedErr, "coordination.wrap", nil)
 }
 
 func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (string, error) {
@@ -302,6 +339,9 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	if !ok {
 		return "", wrapHost(c.messages, &UnknownError{Kind: kindWorker, Name: req.FromSession}, "report.wrap", nil)
 	}
+	if c.isOrphan(&from) {
+		return "", wrapHost(c.messages, &orphanReportError{messages: c.messages, Session: from.Name}, "report.wrap", nil)
+	}
 	if from.Parent == "" {
 		return "", wrapHost(c.messages, &noParentError{Session: req.FromSession}, "report.wrap", nil)
 	}
@@ -342,7 +382,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	if isSealed {
 		total = sealed
 	} else {
-		total = childCount(sessions, from.Parent)
+		total = c.cohortSize(sessions, from.Parent)
 	}
 
 	msg := reportMessage(req.FromSession, branch, req.Summary, done, total, isSealed)
@@ -453,7 +493,7 @@ func (c *coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 	if req.Expected <= 0 {
 		return "", errSealExpectedPositive
 	}
-	cohort := childCount(sessions, req.FromSession)
+	cohort := c.cohortSize(sessions, req.FromSession)
 	if req.Expected < cohort {
 		return "", wrapHost(c.messages, &sealBelowCohortError{Expected: req.Expected, Cohort: cohort}, "seal.refused", nil)
 	}
@@ -488,7 +528,7 @@ func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 		}
 		plan = resolved
 	}
-	preexisting := childCount(sessions, req.FromSession)
+	preexisting := c.cohortSize(sessions, req.FromSession)
 	var spawned []string
 	var spawnErr error
 	for _, task := range req.Tasks {
@@ -576,6 +616,7 @@ func (c *coordinator) forget(name string) {
 	defer c.mu.Unlock()
 	delete(c.reported, name)
 	delete(c.expected, name)
+	delete(c.orphans, name)
 	for parent, workers := range c.reported {
 		delete(workers, name)
 		if len(workers) == 0 {

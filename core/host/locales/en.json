@@ -200,6 +200,26 @@
     "other": "coordination: create \"{{.Name}}\": {{.Detail}}"
   },
   {
+    "id": "coordination.orphaned",
+    "description": "A coordination whose seeding timed out and whose rollback failed, so the session Name is still running; Detail carries the rollback cause",
+    "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed ({{.Detail}}). Close it by hand with herrscher session close {{.Name}}"
+  },
+  {
+    "id": "coordination.orphan_notice",
+    "description": "The status of a coordination left a session running after a failed rollback; Name is that session, its technical causes are kept out of the public status",
+    "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close {{.Name}}"
+  },
+  {
+    "id": "coordination.orphan_report_refused",
+    "description": "A report refused because its session is an orphan left by a failed rollback; Name is that session",
+    "other": "session \"{{.Name}}\" is an orphan left by a failed rollback and cannot report; close it with herrscher session close {{.Name}}"
+  },
+  {
+    "id": "coordination.seed_timed_out",
+    "description": "A session created for a coordination whose seeding timed out and was rolled back; Name is the session",
+    "other": "session \"{{.Name}}\" created but seeding timed out; rolled back"
+  },
+  {
     "id": "handoff.wrap",
     "description": "A session handoff fails, Detail carries the cause",
     "other": "handoff: {{.Detail}}"
@@ -746,7 +766,7 @@
   },
   {
     "id": "coordination.delegate_refused",
-    "description": "A task delegation refused, shown as an event",
+    "description": "A task delegation refused, shown as an event without its technical reason",
     "other": "delegate refused"
   },
   {

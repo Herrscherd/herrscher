@@ -85,8 +85,8 @@ type Hosts interface {
 	Workspace(name string) (string, error)
 	// Materialize provisions an agent into a worktree on a host.
 	Materialize(ctx context.Context, name string, a agent.Agent, worktreePath string) error
-	// MaterializeMCP writes the provider files of a selection into a worktree on a host, clearing the ones Herrscher wrote before when the selection is empty.
-	MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error
+	// MaterializeMCP writes the provider files of a backend kind for a selection into a worktree on a host.
+	MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error
 	// EnsureProject makes sure repo exists on the host, cloning it from origin
 	// when it does not. An empty host name is a no-op: the daemon's own
 	// workspace is already where it is.

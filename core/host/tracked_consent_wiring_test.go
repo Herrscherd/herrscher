@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 )
 
 func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
+	declareWorkspaceBackend(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	dir := t.TempDir()
@@ -27,14 +29,14 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wt := trackedWorktree(t, ".mcp.json", `{"mcpServers":{"committed":{"command":"x"}}}`)
+	wt := trackedWorktree(t, backendfixture.WorkspaceFile, `{"mcpServers":{"committed":{"command":"x"}}}`)
 	if err = st.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	if err = st.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Worktree: wt}); err != nil {
+	if err = st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "claude"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	refreshed := make(chan error, 1)
@@ -48,7 +50,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	if err = <-refreshed; err != nil {
 		t.Fatalf("RefreshMCP after the operator allowed the write = %v", err)
 	}
-	written, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
+	written, err := os.ReadFile(filepath.Join(wt, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatal(err)
 	}

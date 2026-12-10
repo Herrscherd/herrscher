@@ -5,48 +5,47 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestCheckProviderFilesRefusesAForeignFile(t *testing.T) {
 	wt := t.TempDir()
-	if err := os.WriteFile(filepath.Join(wt, claudeMCPFile), []byte(`{"mcpServers":{}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(wt, fixtureFile), []byte(`{"mcpServers":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	foreign, ok := errors.AsType[*ForeignFileError](CheckProviderFiles(t.Context(), wt))
-	if !ok || foreign.Path != claudeMCPFile {
-		t.Fatalf("CheckProviderFiles = %v, want ForeignFileError for %s", foreign, claudeMCPFile)
+	if !ok || foreign.Path != fixtureFile {
+		t.Fatalf("CheckProviderFiles = %v, want ForeignFileError for %s", foreign, fixtureFile)
 	}
 }
 
 func TestCheckProviderFilesRefusesAFileEditedSinceItsGeneration(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(wt, cursorMCPFile), []byte(`{}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(wt, fixtureFile), []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hand, ok := errors.AsType[*HandEditedError](CheckProviderFiles(t.Context(), wt))
-	if !ok || hand.Path != cursorMCPFile {
-		t.Fatalf("CheckProviderFiles = %v, want HandEditedError for %s", hand, cursorMCPFile)
+	if !ok || hand.Path != fixtureFile {
+		t.Fatalf("CheckProviderFiles = %v, want HandEditedError for %s", hand, fixtureFile)
 	}
 }
 
 func TestCheckProviderFilesRefusesATrackedFile(t *testing.T) {
 	wt := t.TempDir()
 	runGit(t, wt, "init", "-q")
-	if err := os.WriteFile(filepath.Join(wt, claudeMCPFile), []byte(`{"mcpServers":{}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(wt, fixtureFile), []byte(`{"mcpServers":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	runGit(t, wt, "add", claudeMCPFile)
+	runGit(t, wt, "add", fixtureFile)
 	runGit(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
 	tracked, ok := errors.AsType[*TrackedFileError](CheckProviderFiles(t.Context(), wt))
-	if !ok || tracked.Path != claudeMCPFile {
-		t.Fatalf("CheckProviderFiles = %v, want TrackedFileError for %s", tracked, claudeMCPFile)
+	if !ok || tracked.Path != fixtureFile {
+		t.Fatalf("CheckProviderFiles = %v, want TrackedFileError for %s", tracked, fixtureFile)
 	}
 }
 
@@ -55,7 +54,7 @@ func TestCheckProviderFilesAcceptsAWorktreeOfTheRegistry(t *testing.T) {
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("a fresh worktree: %v", err)
 	}
-	if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {
+	if err := fixtureAgent(profiledAgent(t, "")).MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
@@ -63,69 +62,12 @@ func TestCheckProviderFilesAcceptsAWorktreeOfTheRegistry(t *testing.T) {
 	}
 }
 
-func TestGenerationRecordsEachFileRightAfterItsWrite(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("a read-only directory is enforced by unix permissions only, and root writes anywhere")
-	}
-	a := profiledAgent(t, "")
-	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
-		t.Fatal(err)
-	}
-	cursorDir := filepath.Join(wt, ".cursor")
-	if err := os.Chmod(cursorDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(cursorDir, 0o755); err != nil {
-			t.Error(err)
-		}
-	})
-	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
-	if err := a.Materialize(t.Context(), wt); err == nil {
-		t.Fatal("a generation into a read-only directory must fail")
-	}
-	if err := os.Chmod(cursorDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.Materialize(t.Context(), wt); err != nil {
-		t.Fatalf("the generation after a failed one declared a file edited by hand: %v", err)
-	}
-}
-
-func TestAFailedGenerationKeepsTheFootprintOfTheFileItKept(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("a read-only directory is enforced by unix permissions only, and root writes anywhere")
-	}
-	a := profiledAgent(t, "")
-	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
-		t.Fatal(err)
-	}
-	cursorDir := filepath.Join(wt, ".cursor")
-	if err := os.Chmod(cursorDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(cursorDir, 0o755); err != nil {
-			t.Error(err)
-		}
-	})
-	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
-	if err := a.Materialize(t.Context(), wt); err == nil {
-		t.Fatal("a generation into a read-only directory must fail")
-	}
-	if err := CheckProviderFiles(t.Context(), wt); err != nil {
-		t.Fatalf("the file the failed generation kept no longer matches its footprint: %v", err)
-	}
-}
-
 func TestWritesLeaveNoTemporaryFileBehind(t *testing.T) {
 	wt := t.TempDir()
-	if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {
+	if err := fixtureAgent(profiledAgent(t, "")).MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{wt, filepath.Join(wt, ".cursor"), filepath.Join(wt, ".herrscher"), filepath.Join(wt, ".claude")} {
+	for _, dir := range []string{wt, filepath.Join(wt, ".herrscher")} {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -168,25 +110,25 @@ func TestIsTrackedFileReportsOnlyTheFilesGitTracks(t *testing.T) {
 func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	cut := errors.New("generation cut before the rename")
 	a.resumeTestBreakpoint = func(rel string) error {
-		if rel == cursorMCPFile {
+		if rel == fixtureFile {
 			return cut
 		}
 		return nil
 	}
 	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
-	if err := a.Materialize(t.Context(), wt); !errors.Is(err, cut) {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); !errors.Is(err, cut) {
 		t.Fatalf("Materialize = %v, want the injected cut", err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("the file the cut generation left behind was taken for edited by hand: %v", err)
 	}
 	a.resumeTestBreakpoint = nil
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatalf("the generation after the cut: %v", err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
@@ -196,7 +138,7 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 
 func TestCheckProviderFilesAcceptsTheFileOfAPendingFootprint(t *testing.T) {
 	wt := t.TempDir()
-	if err := profiledAgent(t, "").Materialize(t.Context(), wt); err != nil {
+	if err := fixtureAgent(profiledAgent(t, "")).MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	recordedRaw, err := os.ReadFile(filepath.Join(wt, footprintFile))
@@ -208,7 +150,7 @@ func TestCheckProviderFilesAcceptsTheFileOfAPendingFootprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := []byte(`{"mcpServers":{"pending":{"command":"pending-bin"}}}`)
-	recorded.Pending[cursorMCPFile] = footprintOf(next)
+	recorded.Pending[fixtureFile] = footprintOf(next)
 	raw, err := json.Marshal(recorded)
 	if err != nil {
 		t.Fatal(err)
@@ -216,16 +158,16 @@ func TestCheckProviderFilesAcceptsTheFileOfAPendingFootprint(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(wt, footprintFile), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(wt, cursorMCPFile), next, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(wt, fixtureFile), next, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("a file that matches the pending footprint was refused: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(wt, cursorMCPFile), []byte(`{}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(wt, fixtureFile), []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if hand, ok := errors.AsType[*HandEditedError](CheckProviderFiles(t.Context(), wt)); !ok || hand.Path != cursorMCPFile {
+	if hand, ok := errors.AsType[*HandEditedError](CheckProviderFiles(t.Context(), wt)); !ok || hand.Path != fixtureFile {
 		t.Fatalf("a file matching neither footprint = %v, want HandEditedError", hand)
 	}
 }

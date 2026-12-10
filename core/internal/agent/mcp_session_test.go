@@ -3,10 +3,11 @@ package agent
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 const oauthTestURL = "https://mcp.example/mcp"
@@ -55,20 +56,22 @@ func TestSessionMCPConfigGivesEachOAuthServerAHeadersHelperAndNoStaticHeader(t *
 	}
 }
 
-func TestProvisionMCPKeepsOAuthServersOutOfTheClaudeFile(t *testing.T) {
+func TestProvisionMCPRelaysAnOAuthServerInTheWorkspace(t *testing.T) {
+	ensureFixtureDeclared()
 	wt := t.TempDir()
 	selection := MCPSelection{Servers: []MCPServer{
 		{Name: "alpha", Command: "alpha-bin"},
 		{Name: "notion", URL: oauthTestURL, OAuth: true},
 	}}
-	if err := ProvisionMCP(t.Context(), wt, selection); err != nil {
+	if err := ProvisionMCP(t.Context(), wt, backendfixture.Kind, selection); err != nil {
 		t.Fatal(err)
 	}
-	document, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
-	if err != nil {
+	var workspace backendfixture.Workspace
+	if err := json.Unmarshal(readFileBytes(t, filepath.Join(wt, fixtureFile)), &workspace); err != nil {
 		t.Fatal(err)
 	}
-	if got := serverNames(t, document); !slices.Equal(got, []string{"alpha"}) {
-		t.Fatalf(".mcp.json serves %v, want only alpha", got)
+	notion := serverNamed(t, workspace, "notion")
+	if notion.URL != "" || !slices.Equal(notion.Args, []string{"mcp", "relay", "notion", oauthTestURL}) {
+		t.Fatalf("notion = %+v, want a relay without the server URL", notion)
 	}
 }

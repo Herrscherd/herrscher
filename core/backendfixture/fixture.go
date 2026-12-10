@@ -4,7 +4,9 @@ package backendfixture
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -33,6 +35,10 @@ const (
 	ModelEnv = envModel
 	// Provider is the upstream key pool the fixture gateway takes its keys from.
 	Provider = provider
+	// WorkspaceFile is the file the fixture writes into a session working directory: the JSON Workspace it was given.
+	WorkspaceFile = "testbackend-workspace.json"
+	// FailPersona is the persona that makes the fixture refuse to prepare a workspace.
+	FailPersona = "testbackend-refuse-workspace"
 
 	envHome        = "TESTBACKEND_HOME"
 	envBaseURL     = "TESTBACKEND_BASE_URL"
@@ -46,11 +52,31 @@ const (
 	quotaMarker    = "testbackend_quota_reached"
 	transcriptsDir = "transcripts"
 	configFile     = "session.json"
+	agentsFile     = "AGENTS.md"
+	dirPerm        = 0o700
+	filePerm       = 0o600
 )
 
 // Declare registers the testbackend fixture declaration into registry.
 func Declare(registry *contracts.Registry) {
 	registry.Register(plugin(nil, nil, nil))
+}
+
+// DeclareVendors registers the fixture declaration under the vendor kinds of the pinned backend modules, each with the files that module owns, so that host and manager tests see the same ownership as a daemon does.
+func DeclareVendors(registry *contracts.Registry) {
+	owned := map[string][]string{
+		"claude":      {".mcp.json", ".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/USER.md"},
+		"codex":       {".codex/config.toml", agentsFile},
+		"grok":        {".grok/hooks/herrscher-approve.json", agentsFile},
+		"cursor":      {".cursor/mcp.json", agentsFile},
+		"antigravity": {agentsFile},
+	}
+	for _, kind := range []string{"antigravity", "claude", "codex", "cursor", "grok"} {
+		fixture := plugin(nil, nil, nil)
+		fixture.Manifest.Kind = kind
+		fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned[kind]...)}
+		registry.Register(fixture)
+	}
 }
 
 // DeclareWithLimits registers the testbackend fixture declaration with the given limit reader into registry.
@@ -92,6 +118,7 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Resumable:     true,
 			StatusEnvDrop: []string{envGatewayKey},
 			Workspace:     workspacePreparer{},
+			Owned:         contracts.OwnedPaths{Worktree: []string{WorkspaceFile}},
 			Route:         gatewayPreparer{},
 			Transcripts:   transcriptFormat{},
 		},
@@ -110,10 +137,69 @@ func (fakeBackend) Compact(context.Context, contracts.CompactRequest, func(contr
 
 func (fakeBackend) Close() error { return nil }
 
+// ErrWorkspaceRefused reports a workspace the fixture refuses to prepare, the persona being FailPersona.
+var ErrWorkspaceRefused = errors.New("testbackend refuses this workspace")
+
+// Workspace is the JSON document the fixture writes into WorkspaceFile.
+type Workspace struct {
+	Persona  string            `json:"persona"`
+	User     *string           `json:"user"`
+	Settings string            `json:"settings"`
+	Servers  []WorkspaceServer `json:"servers"`
+	Hooks    []WorkspaceHook   `json:"hooks"`
+}
+
+// WorkspaceServer is one MCP server of a Workspace document.
+type WorkspaceServer struct {
+	Name       string            `json:"name"`
+	URL        string            `json:"url,omitempty"`
+	Command    string            `json:"command,omitempty"`
+	Args       []string          `json:"args,omitempty"`
+	Env        map[string]string `json:"env,omitempty"`
+	EnvForward []string          `json:"envForward,omitempty"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	Disabled   bool              `json:"disabled,omitempty"`
+}
+
+// WorkspaceHook is one hook of a Workspace document.
+type WorkspaceHook struct {
+	Event      string   `json:"event"`
+	Command    []string `json:"command"`
+	FailClosed bool     `json:"failClosed"`
+}
+
 type workspacePreparer struct{}
 
 func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
-	return nil
+	if workspace.Instructions.Persona == FailPersona {
+		return ErrWorkspaceRefused
+	}
+	raw, err := json.MarshalIndent(workspaceDocument(workspace), "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(workspace.Dir, dirPerm); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(workspace.Dir, WorkspaceFile), append(raw, '\n'), filePerm)
+}
+
+func workspaceDocument(workspace contracts.Workspace) Workspace {
+	document := Workspace{
+		Persona:  workspace.Instructions.Persona,
+		User:     workspace.Instructions.User,
+		Settings: string(workspace.Settings),
+	}
+	for _, server := range workspace.Servers {
+		document.Servers = append(document.Servers, WorkspaceServer{
+			Name: server.Name, URL: server.URL, Command: server.Command, Args: server.Args,
+			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled,
+		})
+	}
+	for _, hook := range workspace.Hooks {
+		document.Hooks = append(document.Hooks, WorkspaceHook{Event: hook.Event, Command: hook.Command, FailClosed: hook.FailClosed})
+	}
+	return document
 }
 
 type gatewayPreparer struct{}

@@ -433,6 +433,7 @@ func TestAPathOutsideTheFoldersIsRefusedBeforeAnyQuestion(t *testing.T) {
 }
 
 func TestAReadNeverReplacesTheApprovalHook(t *testing.T) {
+	declareWorkspaceBackend(t)
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"agent-a": connectors.AccessRead}})
 	rig.fake.Put(t, "bravo", "hook.json", `{"hooks":{}}`)
 	for _, dest := range []string{".claude/settings.local.json", ".git", ".codex/config.toml", ".grok/hooks/x.json", ".cursor/mcp.json", ".mcp.json", ".herrscher/x", "AGENTS.md"} {

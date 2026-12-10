@@ -127,12 +127,8 @@ const (
 	HostErrMCPHandEdited            = "cli.host.err.mcp_hand_edited"
 	HostErrMCPForeign               = "cli.host.err.mcp_foreign"
 	HostErrMCPFootprint             = "cli.host.err.mcp_footprint"
-	HostErrMCPSettingsFormat        = "cli.host.err.mcp_settings_format"
-	HostErrMCPSettingsKey           = "cli.host.err.mcp_settings_key"
-	HostErrMCPSettingsDrift         = "cli.host.err.mcp_settings_drift"
 	HostErrMCPBusy                  = "cli.host.err.mcp_busy"
 	HostErrFileInUse                = "cli.host.err.file_in_use"
-	HostErrMCPTransport             = "cli.host.err.mcp_transport"
 	HostErrAgentMCPRemoved          = "cli.host.err.agent_mcp_removed"
 	HostErrCreateChannel            = "cli.host.err.create_channel"
 	HostErrCreateForumPost          = "cli.host.err.create_forum_post"
@@ -300,12 +296,8 @@ func hostKeys() map[Key][]string {
 		HostErrMCPHandEdited:            {ParamPath},
 		HostErrMCPForeign:               {ParamPath},
 		HostErrMCPFootprint:             {ParamPath},
-		HostErrMCPSettingsFormat:        {ParamPath},
-		HostErrMCPSettingsKey:           {ParamPath, ParamKey},
-		HostErrMCPSettingsDrift:         {ParamPath, ParamKey},
 		HostErrMCPBusy:                  nil,
 		HostErrFileInUse:                {ParamPath},
-		HostErrMCPTransport:             {ParamServer, ParamTransport, ParamProvider},
 		HostErrAgentMCPRemoved:          nil,
 		HostErrMCPRole:                  {ParamRole, ParamAccepted},
 		HostErrCreateChannel:            {ParamErr},

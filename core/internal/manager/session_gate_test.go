@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,35 +29,12 @@ func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 	if strings.Contains(out, "ungated") {
 		t.Fatalf("warned about a session it did gate: %q", out)
 	}
-	buf, err := os.ReadFile(filepath.Join(dir, ".claude", "settings.local.json"))
+	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatalf("no hook materialized: %v", err)
 	}
-	if !strings.Contains(string(buf), "approve hook") {
-		t.Fatalf("settings.local.json carries no hook: %s", buf)
-	}
-}
-
-func TestSessionCreateLeavesATrackedSettingsFileAlone(t *testing.T) {
-	dir := t.TempDir()
-	h := gateHandler(t, dir, "tool", "")
-	claude := filepath.Join(dir, ".claude")
-	if err := os.MkdirAll(claude, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	tracked := filepath.Join(claude, "settings.json")
-	if err := os.WriteFile(tracked, []byte(`{"model":"repo"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "ask")); err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	buf, err := os.ReadFile(tracked)
-	if err != nil {
-		t.Fatalf("the tracked settings.json disappeared: %v", err)
-	}
-	if string(buf) != `{"model":"repo"}` {
-		t.Fatalf("the tracked settings.json was rewritten: %s", buf)
+	if !strings.Contains(string(buf), `"approve"`) || !strings.Contains(string(buf), `"failClosed": true`) {
+		t.Fatalf("the workspace carries no fail-closed approval hook: %s", buf)
 	}
 }
 
@@ -110,7 +88,7 @@ func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	if strings.Contains(out, "ungated") {
 		t.Fatalf("bypass warned about nothing, got %q", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".claude")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, backendfixture.WorkspaceFile)); err != nil {
 		t.Fatalf("bypass must keep the hook so its deny and never rules hold: %v", err)
 	}
 }

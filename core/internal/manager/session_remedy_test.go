@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,7 +32,7 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
 	}
-	mcp := filepath.Join(worktreeDir, ".mcp.json")
+	mcp := filepath.Join(worktreeDir, backendfixture.WorkspaceFile)
 	if err := os.WriteFile(mcp, []byte(`{"mcpServers":{"mine":{"command":"mine-bin"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

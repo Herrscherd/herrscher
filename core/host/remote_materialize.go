@@ -3,6 +3,7 @@ package host
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -14,32 +15,20 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-func stageAgentTar(messages *hostMessages, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, []byte, error) {
-	stage, err := os.MkdirTemp("", "herrscher-agent-")
+func stageAgentTar(ctx context.Context, messages *hostMessages, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
+	providers, err := sessionAgent.StageAgent(ctx, remoteWorktree, remoteBin)
 	if err != nil {
-		return nil, nil, wrapHost(messages, err, "remote.stage_agent", map[string]any{nameParam: sessionAgent.Name})
-	}
-	defer func() { logCleanup(os.RemoveAll(stage)) }()
-	providers, err := sessionAgent.StageAgent(stage, remoteWorktree, remoteBin)
-	if err != nil {
-		return nil, nil, wrapHost(messages, err, "remote.stage_agent", map[string]any{nameParam: sessionAgent.Name})
-	}
-	settings, err := agent.StagedAgentPayload(stage)
-	if err != nil {
-		return nil, nil, wrapHost(messages, err, "remote.stage_agent", map[string]any{nameParam: sessionAgent.Name})
+		return nil, wrapHost(messages, err, "remote.stage_agent", map[string]any{nameParam: sessionAgent.Name})
 	}
 	var buf bytes.Buffer
 	tarWriter := tar.NewWriter(&buf)
-	if err := tarDir(stage, tarWriter, agent.StagedAgentFiles()); err != nil {
-		return nil, nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
-	}
 	if err := writeProviderMembers(tarWriter, providers); err != nil {
-		return nil, nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
+		return nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
 	}
 	if err := tarWriter.Close(); err != nil {
-		return nil, nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
+		return nil, wrapHost(messages, err, "remote.pack_agent", map[string]any{nameParam: sessionAgent.Name})
 	}
-	return &buf, settings, nil
+	return &buf, nil
 }
 
 func writeProviderMembers(tarWriter *tar.Writer, providers map[string][]byte) error {
@@ -53,54 +42,6 @@ func writeProviderMembers(tarWriter *tar.Writer, providers map[string][]byte) er
 		}
 	}
 	return nil
-}
-
-func tarDir(root string, tarWriter *tar.Writer, skip []string) error {
-	stage, err := os.OpenRoot(root)
-	if err != nil {
-		return err
-	}
-	defer closeRead(stage)
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			return nil
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		if slices.Contains(skip, filepath.ToSlash(rel)) {
-			return nil
-		}
-		return writeStagedFile(tarWriter, stage, rel, info)
-	})
-	return err
-}
-
-func writeStagedFile(tarWriter *tar.Writer, stage *os.Root, rel string, info fs.FileInfo) error {
-	hdr := &tar.Header{
-		Name:     filepath.ToSlash(rel),
-		Mode:     int64(info.Mode().Perm()),
-		Size:     info.Size(),
-		Typeflag: tar.TypeReg,
-	}
-	if err := tarWriter.WriteHeader(hdr); err != nil {
-		return err
-	}
-	file, err := stage.Open(rel)
-	if err != nil {
-		return err
-	}
-	defer closeRead(file)
-	_, err = io.Copy(tarWriter, file)
-	return err
 }
 
 func extractTar(messages *hostMessages, src io.Reader, dst string) error {

@@ -211,11 +211,11 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
-	if len(selection.Servers) == 0 {
+	if len(selection.Servers) == 0 && req.mode == "" {
 		return selection, nil
 	}
 	h.logMCPSelection(req.name, selection)
-	if err := h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, space.path, selection); err != nil {
+	if err := h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, space.path, req.runtime.vendor, selection); err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	return selection, nil

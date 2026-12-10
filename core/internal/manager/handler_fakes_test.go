@@ -222,7 +222,7 @@ func newTestHandlerWithUpdater(t *testing.T, homeType string) (*Handler, *fakeUp
 	t.Helper()
 	d := &fakeChannelAdmin{homeType: homeType}
 	sup := &fakeSup{}
-	wt := &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}
+	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 	fg := &fakeForge{}
 	up := &fakeUpdater{version: "abc1234"}
 	st := state.NewState(t.TempDir() + "/s.json")

@@ -21,7 +21,7 @@ type stallingMCPHosts struct {
 	deadlines []time.Time
 }
 
-func (s *stallingMCPHosts) MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+func (s *stallingMCPHosts) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
 	s.mu.Lock()
 	s.calls++
 	call := s.calls
@@ -32,7 +32,7 @@ func (s *stallingMCPHosts) MaterializeMCP(ctx context.Context, name string, sele
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	return s.fakeHosts.MaterializeMCP(ctx, name, selection, worktreePath)
+	return s.fakeHosts.MaterializeMCP(ctx, name, kind, selection, worktreePath)
 }
 
 func TestChangeMCPUseSharesOneOperationDeadlineAndRollsBackWithItsOwnBudget(t *testing.T) {

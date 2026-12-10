@@ -76,14 +76,14 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 	if err != nil {
 		return err
 	}
-	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, sess.Worktree, selection)
+	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, sess.Worktree, sess.Vendor, selection)
 }
 
-func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath string, selection agent.MCPSelection) error {
+func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath, kind string, selection agent.MCPSelection) error {
 	if hostName == "" || h.hs == nil {
-		return agent.ProvisionMCP(ctx, worktreePath, selection)
+		return agent.ProvisionMCP(ctx, worktreePath, kind, selection)
 	}
-	return h.hs.MaterializeMCP(ctx, hostName, selection, worktreePath)
+	return h.hs.MaterializeMCP(ctx, hostName, kind, selection, worktreePath)
 }
 
 // ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and puts the sets back exactly as they were when a regeneration fails.

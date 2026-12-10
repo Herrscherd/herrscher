@@ -2,69 +2,64 @@ package host
 
 import (
 	"archive/tar"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-func TestStagedAgentTarCarriesTheFilesAndTheRemotePath(t *testing.T) {
+func declareWorkspaceBackend(t *testing.T) {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
+	backendfixture.DeclareVendors(&contracts.Default)
+}
+
+func newWorkspaceAgent(t *testing.T) agent.Agent {
+	t.Helper()
 	store := agent.NewStore(t.TempDir())
 	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.Backend = backendfixture.Kind
 	a.MCPSource = noMCPRegistry()
-	r, settings, err := stageAgentTar(newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
+	return a
+}
+
+func TestStagedAgentTarCarriesTheBackendFilesAndTheRemoteWorkspace(t *testing.T) {
+	declareWorkspaceBackend(t)
+	a := newWorkspaceAgent(t)
+	r, err := stageAgentTar(t.Context(), newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
 	seen := readTarMembers(t, r)
-	assertStagedAgentFiles(t, seen)
 	assertNoUnsafeMembers(t, seen)
-	if !strings.Contains(string(settings), "'/far/bin/herrscher' approve hook") {
-		t.Fatalf("the far side's binary did not reach the settings payload: %q", settings)
-	}
-}
-
-func TestStagedAgentRefusesAManagedKeyTheRemoteFileSetsByHand(t *testing.T) {
-	store := agent.NewStore(t.TempDir())
-	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.MCPSource = noMCPRegistry()
-	wt := t.TempDir()
-	if err = os.MkdirAll(filepath.Join(wt, ".claude"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	const handSet = `{"permissions":{"defaultMode":"plan"}}`
-	settingsPath := filepath.Join(wt, ".claude", "settings.json")
-	if err = os.WriteFile(settingsPath, []byte(handSet), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, settings, err := stageAgentTar(newHostMessages(), a, wt, "/far/bin/herrscher")
-	if err != nil {
-		t.Fatal(err)
-	}
-	applyErr := agent.ApplyStagedAgent(t.Context(), wt, settings)
-	keyErr, ok := errors.AsType[*agent.SettingsKeyError](applyErr)
+	raw, ok := seen[backendfixture.WorkspaceFile]
 	if !ok {
-		t.Fatalf("ApplyStagedAgent = %v, want a SettingsKeyError", applyErr)
+		t.Fatalf("the tar is missing %s (has %v)", backendfixture.WorkspaceFile, keysOf(seen))
 	}
-	if keyErr.Key != "permissions.defaultMode" {
-		t.Fatalf("refused key = %q, want permissions.defaultMode", keyErr.Key)
-	}
-	raw, err := os.ReadFile(settingsPath)
-	if err != nil {
+	var document backendfixture.Workspace
+	if err := json.Unmarshal([]byte(raw), &document); err != nil {
 		t.Fatal(err)
 	}
-	if string(raw) != handSet {
-		t.Fatalf("the refused settings file changed to %s", raw)
+	if !strings.Contains(document.Persona, "/srv/work/proj/.herrscher-sessions/inst/s1") {
+		t.Fatalf("the persona keeps the token: %q", document.Persona)
+	}
+	if len(document.Hooks) != 1 || document.Hooks[0].Command[0] != "/far/bin/herrscher" {
+		t.Fatalf("the far side's binary did not reach the approval hook: %+v", document.Hooks)
 	}
 }
 
@@ -91,23 +86,6 @@ func readTarMembers(t *testing.T, r io.Reader) map[string]string {
 	}
 }
 
-func assertStagedAgentFiles(t *testing.T, seen map[string]string) {
-	t.Helper()
-	for _, want := range []string{"AGENTS.md", ".claude/CLAUDE.md", ".mcp.json", ".codex/config.toml"} {
-		if _, ok := seen[want]; !ok {
-			t.Errorf("the tar is missing %s (has %v)", want, keysOf(seen))
-		}
-	}
-	for _, kept := range agent.StagedAgentFiles() {
-		if _, ok := seen[kept]; ok {
-			t.Errorf("the tar carries %s, which the settings payload applies instead", kept)
-		}
-	}
-	if !strings.Contains(seen["AGENTS.md"], "/srv/work/proj/.herrscher-sessions/inst/s1") {
-		t.Fatalf("the remote path did not reach the tar: %q", seen["AGENTS.md"])
-	}
-}
-
 func assertNoUnsafeMembers(t *testing.T, seen map[string]string) {
 	t.Helper()
 	for name := range seen {
@@ -122,6 +100,7 @@ func keysOf(m map[string]string) []string {
 	for k := range m {
 		out = append(out, k)
 	}
+	slices.Sort(out)
 	return out
 }
 

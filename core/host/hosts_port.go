@@ -232,37 +232,39 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 	if err != nil {
 		return err
 	}
-	payload, settings, err := stageAgentTar(p.messages, assigned, worktreePath, host.Bin)
+	payload, err := stageAgentTar(ctx, p.messages, assigned, worktreePath, host.Bin)
 	if err != nil {
-		return err
-	}
-	if err := rem.ApplyAgent(ctx, worktreePath, bytes.NewReader(settings)); err != nil {
 		return err
 	}
 	return rem.Materialize(ctx, worktreePath, payload)
 }
 
-func (p hostPlacer) MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+func (p hostPlacer) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
 	if name == "" {
-		return agent.ProvisionMCP(ctx, worktreePath, selection)
+		return agent.ProvisionMCP(ctx, worktreePath, kind, selection)
 	}
 	_, rem, err := p.resolve(name)
 	if err != nil {
 		return err
 	}
-	payload, err := mcpServersPayload(selection)
+	payload, err := mcpServersPayload(kind, selection)
 	if err != nil {
 		return err
 	}
 	return rem.ProvisionMCP(ctx, worktreePath, payload)
 }
 
-func mcpServersPayload(selection agent.MCPSelection) (io.Reader, error) {
-	servers, err := json.Marshal(selection.Servers)
+type mcpPayload struct {
+	Kind    string            `json:"kind"`
+	Servers []agent.MCPServer `json:"servers"`
+}
+
+func mcpServersPayload(kind string, selection agent.MCPSelection) (io.Reader, error) {
+	payload, err := json.Marshal(mcpPayload{Kind: kind, Servers: selection.Servers})
 	if err != nil {
 		return nil, err
 	}
-	return bytes.NewReader(servers), nil
+	return bytes.NewReader(payload), nil
 }
 
 func (p hostPlacer) CheckProject(name, project string) error {

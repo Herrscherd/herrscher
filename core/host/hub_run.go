@@ -249,6 +249,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
+	ctx = withSelfToolsPolicy(ctx, envx.Getenv, cfg)
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)
@@ -262,7 +263,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	verbClass := verbClasses(deps.connectors, settings.pluginWrites.policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbClass, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
-	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log, drift, func(session, path string) {
+	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), "warn.self_tools_hand_edited", map[string]any{nameParam: session, pathParam: path})
 	}))
 	wireGatewayHandler(deps.handler, gws)

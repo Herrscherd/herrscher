@@ -1,12 +1,9 @@
 package manager
 
 import (
-	"context"
 	"fmt"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -21,7 +18,7 @@ func validateApprovalsMode(mode string) error {
 	return &UnknownApprovalModeError{Mode: mode}
 }
 
-func (h *Handler) approvalsNote(ctx context.Context, req createRequest, space workspace) string {
+func (h *Handler) approvalsNote(req createRequest, space workspace) string {
 	mode := req.mode
 	if mode == "" {
 		return ""
@@ -35,21 +32,8 @@ func (h *Handler) approvalsNote(ctx context.Context, req createRequest, space wo
 		return "\n\n" + h.text(clitext.SessionApprovalsShared, clitext.Params{clitext.ParamName: name})
 	case req.hostName != "" && agentName == "":
 		return "\n\n" + h.text(clitext.SessionApprovalsRemoteNoAgent, clitext.Params{clitext.ParamName: name})
-	case agentName == "":
-		if err := agent.MaterializeHook(ctx, space.path, agent.SelfBin()); err != nil {
-			h.log.Warn("materialize hook failed", "session", name, "err", err)
-			return h.hookFailedNote(h.currentLanguage(), name, err)
-		}
 	}
 	return ""
-}
-
-func (h *Handler) hookFailedNote(lang i18n.Language, name string, err error) string {
-	detail := err.Error()
-	if key, params, ok := MaterializeProblem(err, ""); ok {
-		detail = h.textIn(lang, key, params)
-	}
-	return "\n\n" + h.textIn(lang, clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamErr: detail, clitext.ParamName: name})
 }
 
 func (h *Handler) switchApprovalsNote(sess state.Session) string {

@@ -57,7 +57,7 @@ func (f *fakeHosts) Workspace(name string) (string, error) {
 	return f.workspace, nil
 }
 
-func (f *fakeHosts) MaterializeMCP(_ context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+func (f *fakeHosts) MaterializeMCP(_ context.Context, name, _ string, selection agent.MCPSelection, worktreePath string) error {
 	if err := f.check(name); err != nil {
 		return err
 	}

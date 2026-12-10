@@ -2,8 +2,10 @@ package manager
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,7 +30,7 @@ func profiledSessionHandler(t *testing.T, profiles string) (*Handler, *fakeWT) {
 func profiledStore(t *testing.T, st *state.State, profiles string) *agent.Store {
 	t.Helper()
 	store := agent.NewStore(t.TempDir())
-	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA"})
+	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "claude"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,17 +91,19 @@ func provisionChild(t *testing.T, h *Handler, wt *fakeWT, parent string) (string
 
 func mcpServerNames(t *testing.T, dir string) []string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(dir, ".mcp.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	servers, err := agent.ParseMCPServers(raw)
-	if err != nil {
+	var document backendfixture.Workspace
+	if err := json.Unmarshal(raw, &document); err != nil {
 		t.Fatal(err)
 	}
-	names := make([]string, 0, len(servers))
-	for _, server := range servers {
-		names = append(names, server.Name)
+	names := make([]string, 0, len(document.Servers))
+	for _, server := range document.Servers {
+		if server.Name != agent.SelfToolsServer {
+			names = append(names, server.Name)
+		}
 	}
 	return names
 }
@@ -172,7 +176,7 @@ func TestProvisionUnknownProfileServerRollsBackWithLocalizedError(t *testing.T) 
 				t.Fatal("provisioning must fail on an unknown profile server")
 			}
 			requireLocalizedDetail(t, err, tc.want)
-			if _, statErr := os.Stat(filepath.Join(dir, ".mcp.json")); !os.IsNotExist(statErr) {
+			if _, statErr := os.Stat(filepath.Join(dir, backendfixture.WorkspaceFile)); !os.IsNotExist(statErr) {
 				t.Fatalf(".mcp.json written despite the error: %v", statErr)
 			}
 			if !slices.Contains(wt.removed, dir) {
@@ -246,7 +250,7 @@ func TestProvisionWorkerNamesTheDroppedServerToTheModelInEachLanguage(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, file := range []string{filepath.Join(".claude", "CLAUDE.md"), "AGENTS.md"} {
+			for _, file := range []string{backendfixture.WorkspaceFile} {
 				assertNamesDroppedServer(t, filepath.Join(dir, file), tc.want)
 			}
 		})
@@ -270,7 +274,7 @@ func TestProvisionWithoutDroppedServerWritesNoMCPNotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, ".claude", "CLAUDE.md"))
+	raw, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatal(err)
 	}

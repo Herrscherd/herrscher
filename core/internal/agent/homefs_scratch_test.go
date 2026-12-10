@@ -28,14 +28,14 @@ func TestTemporaryFilesLiveUnderTheHerrscherDir(t *testing.T) {
 func TestGenerationSweepsTemporaryLeftovers(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	leftover := filepath.Join(wt, scratchDir, "0123456789abcdef"+tempExt)
 	if err := os.WriteFile(leftover, []byte("TOKEN"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
@@ -61,30 +61,30 @@ func TestGenerationRemovesAProviderFileWhoseFootprintCannotBeWritten(t *testing.
 			t.Error(err)
 		}
 	})
-	if err := a.Materialize(t.Context(), wt); err == nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err == nil {
 		t.Fatal("a footprint that cannot be written must fail the generation")
 	}
-	if _, err := os.Stat(filepath.Join(wt, claudeMCPFile)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(wt, fixtureFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the provider file without its footprint was left behind: %v", err)
 	}
 	if err := os.Chmod(herrscher, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
 		t.Fatalf("the generation after the failed one: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(wt, claudeMCPFile)); err != nil {
+	if _, err := os.Stat(filepath.Join(wt, fixtureFile)); err != nil {
 		t.Fatalf("the generation after the failed one wrote no provider file: %v", err)
 	}
 }
 
 func TestRenameFailureNamesAFileInUse(t *testing.T) {
 	cause := errors.New("sharing violation")
-	inUse, ok := errors.AsType[*FileInUseError](renameFailure(claudeMCPFile, cause, func(error) bool { return true }))
-	if !ok || inUse.Path != claudeMCPFile {
-		t.Fatalf("a locked rename = %v, want FileInUseError for %s", inUse, claudeMCPFile)
+	inUse, ok := errors.AsType[*FileInUseError](renameFailure(fixtureFile, cause, func(error) bool { return true }))
+	if !ok || inUse.Path != fixtureFile {
+		t.Fatalf("a locked rename = %v, want FileInUseError for %s", inUse, fixtureFile)
 	}
-	if err := renameFailure(claudeMCPFile, cause, func(error) bool { return false }); !errors.Is(err, cause) {
+	if err := renameFailure(fixtureFile, cause, func(error) bool { return false }); !errors.Is(err, cause) {
 		t.Fatalf("an ordinary rename failure = %v, want the cause unchanged", err)
 	}
 }

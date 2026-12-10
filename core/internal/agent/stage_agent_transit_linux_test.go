@@ -22,7 +22,6 @@ import (
 
 const (
 	stagingSentinel = ".observer-sentinel"
-	stagingScratch  = ".herrscher/tmp"
 	stagingMask     = syscall.IN_CREATE | syscall.IN_DELETE | syscall.IN_MOVED_FROM | syscall.IN_MOVED_TO | syscall.IN_CLOSE_WRITE | syscall.IN_MODIFY | syscall.IN_ATTRIB
 	observerTimeout = 10 * time.Second
 	observerPollMs  = 10
@@ -50,7 +49,7 @@ func TestStageAgentWritesNothingOutsideTheTemplateInWatchedDirectories(t *testin
 	dst := t.TempDir()
 	observer := startStagingObserver(t, dst)
 
-	if _, err := a.StageAgent(dst, t.TempDir(), "/bin/herrscher"); err != nil {
+	if _, err := a.StageAgent(t.Context(), t.TempDir(), testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dst, stagingSentinel), nil, 0o600); err != nil {
@@ -196,9 +195,7 @@ func (o *stagingObserver) judge(event inotifyEvent) bool {
 	}
 	rel := path.Join(dir, event.name)
 	o.watchNewDirectory(rel, event.mask)
-	if !stagingEventAllowed(rel, event.mask) {
-		o.violations = append(o.violations, fmt.Sprintf("StageAgent touched %q with event mask %#x, a path the template never writes that way", rel, event.mask))
-	}
+	o.violations = append(o.violations, fmt.Sprintf("StageAgent touched %q with event mask %#x, it must not write into the staging directory", rel, event.mask))
 	return false
 }
 
@@ -251,9 +248,7 @@ func (o *stagingObserver) judgeExisting(rel string) {
 		child := path.Join(rel, entry.Name())
 		mask := existingEntryMask(entry)
 		o.watchNewDirectory(child, mask)
-		if !stagingEventAllowed(child, mask) {
-			o.violations = append(o.violations, fmt.Sprintf("StageAgent left %q in a directory it created, a path the template never writes that way", child))
-		}
+		o.violations = append(o.violations, fmt.Sprintf("StageAgent left %q in the staging directory, it must not write there", child))
 	}
 }
 
@@ -286,16 +281,6 @@ func (o *stagingObserver) finish(t *testing.T) []string {
 		return append(o.violations, "the staging observer ended before the sentinel")
 	}
 	return o.violations
-}
-
-func stagingEventAllowed(rel string, mask uint32) bool {
-	if rel == stagingScratch || strings.HasPrefix(rel, stagingScratch+"/") {
-		return true
-	}
-	if mask&syscall.IN_ISDIR != 0 {
-		return mask&syscall.IN_CREATE != 0 && slices.Contains(stagedTemplateDirs(), rel)
-	}
-	return mask&syscall.IN_MOVED_TO != 0 && slices.Contains(stagedTemplateFiles(), rel)
 }
 
 func newUnitObserver(t *testing.T, root string) *stagingObserver {

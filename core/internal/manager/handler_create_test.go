@@ -42,7 +42,7 @@ func TestSessionCreateText(t *testing.T) {
 		t.Fatalf("expected bridge started: %+v", sup.started)
 	}
 	sess, ok := st.FindSession("demo")
-	if !ok || sess.Worktree != "/wt/x" {
+	if !ok || sess.Worktree != wt.path {
 		t.Fatalf("session not persisted with worktree: %+v", sess)
 	}
 	if sess.Backend != "stream" {

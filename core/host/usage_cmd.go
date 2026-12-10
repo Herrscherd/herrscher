@@ -12,9 +12,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -173,7 +173,7 @@ func (s *usageSource) watch(ctx context.Context) {
 
 func (s *usageSource) transcriptSources() []usage.TranscriptSource {
 	var sources []usage.TranscriptSource
-	for _, vendor := range []string{backendkind.Claude, backendkind.Codex} {
+	for _, vendor := range declaration.Kinds(declaration.HasTranscripts) {
 		if home := nativeHome(vendor); home != "" {
 			sources = append(sources, usage.TranscriptSource{Vendor: vendor, Home: home})
 		}
@@ -189,7 +189,7 @@ func (s *usageSource) transcriptSources() []usage.TranscriptSource {
 }
 
 func nativeHome(vendor string) string {
-	name, err := backendkind.HomeEnv(vendor)
+	name, err := declaration.HomeEnv(vendor)
 	if err != nil {
 		return ""
 	}
@@ -339,7 +339,7 @@ func (s *usageSource) targets(query usageQuery) []usage.Target {
 			if profile.Vendor != kind {
 				continue
 			}
-			env, envErr := backendkind.ProfileEnv(kind, profile.Dir)
+			env, envErr := declaration.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				s.reportProfileEnv(kind, profile.Name, envErr)
 				continue

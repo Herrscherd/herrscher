@@ -16,19 +16,23 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 const (
-	claudeTranscripts = "projects"
-	codexTranscripts  = "sessions"
-	indexVersion      = 2
-	seenKeyBytes      = 8
-	indexSaveEvery    = 30 * time.Second
+	indexVersion   = 2
+	seenKeyBytes   = 8
+	indexSaveEvery = 30 * time.Second
+	fnvOffset      = 14695981039346656037
+	fnvPrime       = 1099511628211
 )
 
-// TranscriptSource is the home of a vendor CLI whose session transcripts are read:
-// CLAUDE_CONFIG_DIR for Claude, CODEX_HOME for Codex.
+var errNoTranscriptFormat = errors.New("usage transcript: the backend declares no transcript format")
+
+// TranscriptSource is the home of a backend whose session transcripts are read: the profile folder the
+// backend declares its transcripts under.
 type TranscriptSource struct {
 	Vendor  string
 	Account string
@@ -36,13 +40,19 @@ type TranscriptSource struct {
 }
 
 func (s TranscriptSource) dir() (string, bool) {
-	switch s.Vendor {
-	case backendkind.Claude:
-		return filepath.Join(s.Home, claudeTranscripts), true
-	case backendkind.Codex:
-		return filepath.Join(s.Home, codexTranscripts), true
+	format, ok := transcriptFormatOf(s.Vendor)
+	if !ok {
+		return "", false
 	}
-	return "", false
+	return format.Dir(s.Home)
+}
+
+func transcriptFormatOf(vendor string) (contracts.TranscriptFormat, bool) {
+	decl, ok := declaration.Of(vendor)
+	if !ok || decl.Transcripts == nil {
+		return nil, false
+	}
+	return decl.Transcripts, true
 }
 
 // TranscriptIndex totals the tokens of the vendor transcripts by hour, session and model,
@@ -82,7 +92,7 @@ type transcriptFile struct {
 	Offset  int64     `json:"offset"`
 	Records []Record  `json:"records,omitempty"`
 
-	Codex *codexReader `json:"codex,omitempty"`
+	State json.RawMessage `json:"state,omitempty"`
 }
 
 type indexFile struct {
@@ -226,7 +236,7 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 		return
 	}
 	x.changed = true
-	appended := ok && resumable(known, info.Size())
+	appended := ok && continues(known, info.Size())
 	if appended && info.Size() < known.Offset {
 		known.Offset = 0
 	}
@@ -234,7 +244,7 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 	if appended {
 		file = known
 	}
-	consumed, err := x.readFile(ctx, root, name, file)
+	consumed, err := x.readFile(ctx, root, name, path, file)
 	file.Offset += consumed
 	file.Size, file.ModTime = info.Size(), info.ModTime()
 	if err != nil {
@@ -243,17 +253,26 @@ func (x *TranscriptIndex) scanFile(ctx context.Context, source TranscriptSource,
 	x.byResolvedPath[path] = file
 }
 
-func resumable(known *transcriptFile, size int64) bool {
-	switch known.Vendor {
-	case backendkind.Claude:
-		return true
-	case backendkind.Codex:
-		return known.Codex != nil && size >= known.Offset
+func continues(known *transcriptFile, size int64) bool {
+	format, ok := transcriptFormatOf(known.Vendor)
+	if !ok {
+		return false
 	}
-	return false
+	if _, stateful := format.NewReader("").(contracts.StatefulTranscriptReader); !stateful {
+		return true
+	}
+	return size >= known.Offset && len(known.State) > 0
 }
 
-func (x *TranscriptIndex) readFile(ctx context.Context, root *os.Root, name string, file *transcriptFile) (int64, error) {
+func (x *TranscriptIndex) readFile(ctx context.Context, root *os.Root, name, path string, file *transcriptFile) (int64, error) {
+	format, ok := transcriptFormatOf(file.Vendor)
+	if !ok {
+		return 0, errNoTranscriptFormat
+	}
+	reader, err := openReader(format, path, file)
+	if err != nil {
+		return 0, err
+	}
 	handle, err := root.Open(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return 0, nil
@@ -265,20 +284,62 @@ func (x *TranscriptIndex) readFile(ctx context.Context, root *os.Root, name stri
 		return 0, errors.Join(fmt.Errorf("usage transcript: %w", err), handle.Close())
 	}
 	totals := newTally(file.Vendor, file.Account, file.Records)
-	read := x.lineReader(file)
-	consumed, scanErr := scanTranscript(ctx, handle, func(line []byte) { read(line, totals.add) })
+	count := x.counter(totals)
+	consumed, scanErr := scanTranscript(ctx, handle, func(line []byte) { reader.Line(line, count) })
 	file.Records = totals.records
-	return consumed, errors.Join(scanErr, handle.Close())
+	return consumed, errors.Join(scanErr, keepState(reader, file), handle.Close())
 }
 
-func (x *TranscriptIndex) lineReader(file *transcriptFile) func([]byte, func(tokenEvent)) {
-	if file.Vendor == backendkind.Codex {
-		if file.Codex == nil {
-			file.Codex = &codexReader{}
-		}
-		return file.Codex.read
+func openReader(format contracts.TranscriptFormat, path string, file *transcriptFile) (contracts.TranscriptReader, error) {
+	reader := format.NewReader(path)
+	stateful, ok := reader.(contracts.StatefulTranscriptReader)
+	if !ok || len(file.State) == 0 {
+		return reader, nil
 	}
-	return claudeReader{seen: x.seen}.read
+	if err := stateful.Restore(file.State); err != nil {
+		return nil, fmt.Errorf("usage transcript %s: %w", path, err)
+	}
+	return reader, nil
+}
+
+func keepState(reader contracts.TranscriptReader, file *transcriptFile) error {
+	stateful, ok := reader.(contracts.StatefulTranscriptReader)
+	if !ok {
+		return nil
+	}
+	state, err := stateful.State()
+	if err != nil {
+		return fmt.Errorf("usage transcript state: %w", err)
+	}
+	file.State = state
+	return nil
+}
+
+func (x *TranscriptIndex) counter(totals *tally) func(contracts.TokenEvent) {
+	return func(event contracts.TokenEvent) {
+		if event.DedupeKey != "" && !x.first(event.DedupeKey, event.At) {
+			return
+		}
+		totals.add(event)
+	}
+}
+
+func (x *TranscriptIndex) first(key string, seenAt time.Time) bool {
+	sum := fnv64(key)
+	if _, ok := x.seen[sum]; ok {
+		return false
+	}
+	x.seen[sum] = seenAt.Unix()
+	return true
+}
+
+func fnv64(text string) uint64 {
+	sum := uint64(fnvOffset)
+	for index := range len(text) {
+		sum ^= uint64(text[index])
+		sum *= fnvPrime
+	}
+	return sum
 }
 
 func (x *TranscriptIndex) prune(cutoff time.Time) {

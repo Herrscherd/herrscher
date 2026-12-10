@@ -4,9 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -52,7 +53,7 @@ func (c connectionCatalog) vendorEntries(messages *hostMessages) ([]connectionEn
 	if err != nil {
 		return nil, err
 	}
-	for _, vendor := range []string{backendkind.Claude, backendkind.Codex, backendkind.Grok} {
+	for _, vendor := range declaredConnectionKinds() {
 		provider, known := providerByVendor(vendor)
 		if !known || !keys.ProxyEnabled() {
 			continue
@@ -62,6 +63,10 @@ func (c connectionCatalog) vendorEntries(messages *hostMessages) ([]connectionEn
 		}
 	}
 	return entries, nil
+}
+
+func declaredConnectionKinds() []string {
+	return declaration.Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Gateway.BaseURLEnv != "" })
 }
 
 func (c connectionCatalog) connectorEntries(messages *hostMessages) ([]connectionEntry, error) {

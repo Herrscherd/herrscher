@@ -11,8 +11,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -52,8 +52,8 @@ func keysWith(t *testing.T, provider string, env map[string]string) *keyproxy.Pr
 }
 
 func TestNativeClaudeSpawnCarriesNoProfileVariable(t *testing.T) {
-	root, _ := profileRoot(t, backendkind.Claude, "perso")
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, backendkind.Claude, modelRoute{})
+	root, _ := profileRoot(t, declaration.Claude, "perso")
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, declaration.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -63,42 +63,42 @@ func TestNativeClaudeSpawnCarriesNoProfileVariable(t *testing.T) {
 }
 
 func TestSessionAccountWinsOverTheVendorDefault(t *testing.T) {
-	root, store := profileRoot(t, backendkind.Claude, "perso", "boulot")
+	root, store := profileRoot(t, declaration.Claude, "perso", "boulot")
 	perso, err := contracts.ParseProfileName("perso")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if setErr := store.SetDefault(backendkind.Claude, perso); setErr != nil {
+	if setErr := store.SetDefault(declaration.Claude, perso); setErr != nil {
 		t.Fatal(setErr)
 	}
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "boulot"}, backendkind.Claude, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "boulot"}, declaration.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
-	want := dirOf(t, store, backendkind.Claude, mustProfile(t, "boulot"))
+	want := dirOf(t, store, declaration.Claude, mustProfile(t, "boulot"))
 	if env["CLAUDE_CONFIG_DIR"] != want {
 		t.Fatalf("CLAUDE_CONFIG_DIR = %q, want the session profile %q", env["CLAUDE_CONFIG_DIR"], want)
 	}
 }
 
 func TestDefaultProfileAppliesWhenTheSessionChoosesNone(t *testing.T) {
-	root, store := profileRoot(t, backendkind.Codex, "perso")
-	if err := store.SetDefault(backendkind.Codex, mustProfile(t, "perso")); err != nil {
+	root, store := profileRoot(t, declaration.Codex, "perso")
+	if err := store.SetDefault(declaration.Codex, mustProfile(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, backendkind.Codex, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, declaration.Codex, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
-	if env["CODEX_HOME"] != dirOf(t, store, backendkind.Codex, mustProfile(t, "perso")) {
+	if env["CODEX_HOME"] != dirOf(t, store, declaration.Codex, mustProfile(t, "perso")) {
 		t.Fatalf("CODEX_HOME = %q, want the vendor default", env["CODEX_HOME"])
 	}
 }
 
 func TestGatewayRouteIgnoresTheProfile(t *testing.T) {
-	root, _ := profileRoot(t, backendkind.Claude, "perso")
+	root, _ := profileRoot(t, declaration.Claude, "perso")
 	gateway := modelRoute{env: map[string]string{"ANTHROPIC_BASE_URL": "https://gw.example"}}
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso"}, backendkind.Claude, gateway)
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso"}, declaration.Claude, gateway)
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -108,13 +108,13 @@ func TestGatewayRouteIgnoresTheProfile(t *testing.T) {
 }
 
 func TestCodexProfileGoesThroughTheProxyInItsOwnHome(t *testing.T) {
-	root, _ := profileRoot(t, backendkind.Codex, "perso")
+	root, _ := profileRoot(t, declaration.Codex, "perso")
 	keys := keysWith(t, "openai", map[string]string{"KEY_MAIN": "sk-real"})
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso", Keys: keys}, backendkind.Codex, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso", Keys: keys}, declaration.Codex, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
-	home := filepath.Join(root, backendkind.Codex, "perso", codexProxyHomeDir)
+	home := filepath.Join(root, declaration.Codex, "perso", codexProxyHomeDir)
 	if env["CODEX_HOME"] != home {
 		t.Fatalf("CODEX_HOME = %q, want %q", env["CODEX_HOME"], home)
 	}
@@ -138,7 +138,7 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 	getenv := func(name string) string {
 		return map[string]string{EnvGatewayURL: "https://gw.example/anthropic", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
-	entry := CatalogEntry{ID: "neublox-claude", Vendor: backendkind.Claude, Route: contracts.RouteGateway}
+	entry := CatalogEntry{ID: "neublox-claude", Vendor: declaration.Claude, Route: contracts.RouteGateway}
 	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, keys)
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
@@ -160,7 +160,7 @@ func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 	getenv := func(name string) string {
 		return map[string]string{EnvGatewayURL: "https://gw.example/anthropic", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
-	entry := CatalogEntry{ID: "neublox-claude", Vendor: backendkind.Claude, Route: contracts.RouteGateway}
+	entry := CatalogEntry{ID: "neublox-claude", Vendor: declaration.Claude, Route: contracts.RouteGateway}
 	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, nil)
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
@@ -192,21 +192,21 @@ func TestAccountChangeIsBlockedOnlyWithAConversationUnderAnotherAccount(t *testi
 
 func TestResumingUnderFollowsOnlySessionsWithoutAnAccount(t *testing.T) {
 	sessions := []state.Session{
-		{Name: "a", Vendor: backendkind.Claude, ResumeToken: "t"},
-		{Name: "b", Vendor: backendkind.Claude, Account: "perso", ResumeToken: "t"},
-		{Name: "c", Vendor: backendkind.Claude},
-		{Name: "d", Vendor: backendkind.Codex, ResumeToken: "t"},
+		{Name: "a", Vendor: declaration.Claude, ResumeToken: "t"},
+		{Name: "b", Vendor: declaration.Claude, Account: "perso", ResumeToken: "t"},
+		{Name: "c", Vendor: declaration.Claude},
+		{Name: "d", Vendor: declaration.Codex, ResumeToken: "t"},
 	}
-	got := resumingUnder(sessions, backendkind.Claude)
+	got := resumingUnder(sessions, declaration.Claude)
 	if len(got) != 1 || got[0] != "a" {
 		t.Fatalf("resumingUnder = %v, want [a]", got)
 	}
 }
 
 func TestClaudeProxySpawnHoldsOnlyTheGrant(t *testing.T) {
-	root, _ := profileRoot(t, backendkind.Claude)
+	root, _ := profileRoot(t, declaration.Claude)
 	keys := keysWith(t, "anthropic", map[string]string{"KEY_MAIN": "sk-ant-real-value"})
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Keys: keys}, backendkind.Claude, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Keys: keys}, declaration.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestClaudeProxySpawnHoldsOnlyTheGrant(t *testing.T) {
 }
 
 func TestCursorWithoutProfileNeedsNoEnv(t *testing.T) {
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: t.TempDir()}, backendkind.Cursor, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: t.TempDir()}, declaration.Cursor, modelRoute{})
 	if err != nil || len(env) != 0 {
 		t.Fatalf("cursor sessionEnv = %v %v, want an empty env and no error", env, err)
 	}
@@ -250,31 +250,31 @@ func dirOf(t *testing.T, store accounts.Store, vendor string, name contracts.Pro
 
 func TestProfileUsersCountsSessionsFollowingTheDefault(t *testing.T) {
 	sessions := []state.Session{
-		{Name: "explicite", Vendor: backendkind.Claude, Account: "perso"},
-		{Name: "defaut", Vendor: backendkind.Claude},
-		{Name: "autre", Vendor: backendkind.Claude, Account: "boulot"},
-		{Name: "codex", Vendor: backendkind.Codex},
+		{Name: "explicite", Vendor: declaration.Claude, Account: "perso"},
+		{Name: "defaut", Vendor: declaration.Claude},
+		{Name: "autre", Vendor: declaration.Claude, Account: "boulot"},
+		{Name: "codex", Vendor: declaration.Codex},
 	}
-	if got := profileUsers(sessions, backendkind.Claude, "perso", false); !slices.Equal(got, []string{"explicite"}) {
+	if got := profileUsers(sessions, declaration.Claude, "perso", false); !slices.Equal(got, []string{"explicite"}) {
 		t.Fatalf("users of a non-default profile = %v, want the session that chose it", got)
 	}
-	if got := profileUsers(sessions, backendkind.Claude, "perso", true); !slices.Equal(got, []string{"explicite", "defaut"}) {
+	if got := profileUsers(sessions, declaration.Claude, "perso", true); !slices.Equal(got, []string{"explicite", "defaut"}) {
 		t.Fatalf("users of the default profile = %v, want the chooser and the follower", got)
 	}
-	if got := profileUsers(sessions, backendkind.Claude, "boulot", false); !slices.Equal(got, []string{"autre"}) {
+	if got := profileUsers(sessions, declaration.Claude, "boulot", false); !slices.Equal(got, []string{"autre"}) {
 		t.Fatalf("users of boulot = %v, want autre only", got)
 	}
 }
 
 func TestGrokProfileGoesThroughTheXAIProxy(t *testing.T) {
-	root, store := profileRoot(t, backendkind.Grok, "perso")
+	root, store := profileRoot(t, declaration.Grok, "perso")
 	keys := keysWith(t, config.ProviderXAI, map[string]string{"KEY_MAIN": "xai-real-value"})
-	env, release, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso", Keys: keys}, backendkind.Grok, modelRoute{})
+	env, release, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso", Keys: keys}, declaration.Grok, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
 	defer release()
-	if env["GROK_HOME"] != dirOf(t, store, backendkind.Grok, mustProfile(t, "perso")) {
+	if env["GROK_HOME"] != dirOf(t, store, declaration.Grok, mustProfile(t, "perso")) {
 		t.Fatalf("GROK_HOME = %q, want the profile directory", env["GROK_HOME"])
 	}
 	if base := env[grokAPIBaseURLEnv]; !strings.HasPrefix(base, "http://127.0.0.1:") || !strings.HasSuffix(base, "/v1") {
@@ -296,7 +296,7 @@ func TestGrokSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	backendfixture.Declare(&contracts.Default)
-	for _, kind := range []string{backendkind.Claude, backendkind.Grok} {
+	for _, kind := range []string{declaration.Claude, declaration.Grok} {
 		contracts.Default.Register(contracts.Plugin{
 			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: kind}}},
 			Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
@@ -305,10 +305,10 @@ func TestGrokSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 			},
 		})
 	}
-	root, store := profileRoot(t, backendkind.Grok, "perso")
+	root, store := profileRoot(t, declaration.Grok, "perso")
 	keys := keysWith(t, config.ProviderXAI, map[string]string{"KEY_MAIN": "xai-real-value"})
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: backendkind.Grok, Cmd: backendkind.Claude, AccountRoot: root, Account: "perso", Keys: keys,
+		Vendor: declaration.Grok, Cmd: declaration.Claude, AccountRoot: root, Account: "perso", Keys: keys,
 	})
 	if err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
@@ -318,11 +318,11 @@ func TestGrokSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 			t.Errorf("close: %v", closeErr)
 		}
 	})
-	if cmd := got.Get("cmd"); cmd != backendkind.Grok {
+	if cmd := got.Get("cmd"); cmd != declaration.Grok {
 		t.Fatalf("cmd = %q, want the grok default instead of the claude command", cmd)
 	}
 	env := contracts.ParseEnvSetting(got.Get("env"))
-	if env["GROK_HOME"] != dirOf(t, store, backendkind.Grok, mustProfile(t, "perso")) {
+	if env["GROK_HOME"] != dirOf(t, store, declaration.Grok, mustProfile(t, "perso")) {
 		t.Fatalf("GROK_HOME = %q, want the profile directory", env["GROK_HOME"])
 	}
 	if !strings.HasPrefix(env[grokKeyVariable], "hsk_") || !strings.HasSuffix(env[grokAPIBaseURLEnv], "/v1") {
@@ -331,12 +331,12 @@ func TestGrokSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 }
 
 func TestACommandOfTheSessionVendorIsKept(t *testing.T) {
-	plugins := []contracts.Plugin{testBackendPlugin(backendkind.Claude), testBackendPlugin(backendkind.Grok)}
+	plugins := []contracts.Plugin{testBackendPlugin(declaration.Claude), testBackendPlugin(declaration.Grok)}
 	cases := []struct{ vendor, cmd, want string }{
-		{backendkind.Grok, "claude --model x", ""},
-		{backendkind.Grok, "grok --debug", "grok --debug"},
-		{backendkind.Grok, "/opt/wrapper.sh", "/opt/wrapper.sh"},
-		{backendkind.Claude, "claude", "claude"},
+		{declaration.Grok, "claude --model x", ""},
+		{declaration.Grok, "grok --debug", "grok --debug"},
+		{declaration.Grok, "/opt/wrapper.sh", "/opt/wrapper.sh"},
+		{declaration.Claude, "claude", "claude"},
 	}
 	for _, c := range cases {
 		if got := commandFor(c.vendor, c.cmd, plugins); got != c.want {

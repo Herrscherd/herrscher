@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -150,7 +150,7 @@ func moveInput(name, host string) contracts.Input {
 }
 
 func claudeOnBox() state.Session {
-	return state.Session{Name: "alpha", Vendor: backendkind.Claude, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
+	return state.Session{Name: "alpha", Vendor: declaration.Claude, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
 }
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
@@ -268,7 +268,7 @@ func TestMoveNeedsASessionAndAHost(t *testing.T) {
 }
 
 func TestMoveRefusesAScratchSessionBeforeTouchingAnyHost(t *testing.T) {
-	scratch := state.Session{Name: "alpha", Vendor: backendkind.Claude}
+	scratch := state.Session{Name: "alpha", Vendor: declaration.Claude}
 	if _, err := (hostPlacer{}).moveTargetFor(scratch, "spare"); !errors.Is(err, errMoveScratch) {
 		t.Fatalf("err = %v, want errMoveScratch", err)
 	}

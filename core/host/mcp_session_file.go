@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -22,7 +22,7 @@ const (
 var errMCPSessionName = errors.New("herrscher: the session name must be one path segment to name its MCP configuration file: rename the session")
 
 func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session) (string, error) {
-	if sess.Vendor != backendkind.Claude {
+	if _, declared := declaration.Workspace(sess.Vendor); !declared {
 		return "", nil
 	}
 	if !isSingleSegment(sess.Name) {

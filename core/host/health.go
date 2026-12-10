@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -226,7 +226,7 @@ func backendProbes(inputs healthInputs) []health.Probe {
 				Account: contracts.ProfileName(profile.Name),
 				Default: profile.Default,
 			}
-			env, envErr := backendkind.ProfileEnv(kind, profile.Dir)
+			env, envErr := declaration.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				slog.Warn("health: profile env unavailable", "vendor", kind, "err", envErr)
 				probes = append(probes, health.Probe{Check: check, Run: reportRun(profileEnvReport(envErr))})

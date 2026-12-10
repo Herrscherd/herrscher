@@ -15,14 +15,11 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
 const (
-	grokSignedIn     = "You are logged in with "
-	grokUsingAPIKey  = "You are using XAI_API_KEY."
-	grokNotSignedIn  = "You are not authenticated."
 	defaultsFileName = "defaults.json"
 	dirMode          = 0o700
 	fileMode         = 0o600
@@ -34,8 +31,7 @@ var (
 	// ErrNotFound reports a profile that has no directory.
 	ErrNotFound = errors.New("account profile does not exist")
 	// ErrInUse reports a profile a live session still references.
-	ErrInUse                   = errors.New("account profile is used by a live session")
-	errUnrecognisedLoginStatus = errors.New("unrecognised login status")
+	ErrInUse = errors.New("account profile is used by a live session")
 )
 
 // Profile is one stored account profile of a vendor.
@@ -280,20 +276,24 @@ func OSRunner(ctx context.Context, vendor string, env map[string]string) ([]byte
 	return answerOf(stdout.Bytes(), stderr.Bytes()), nil
 }
 
-func inheritedEnv(vendor string, environ []string) []string {
-	if vendor != backendkind.Grok {
+func inheritedEnv(backend string, environ []string) []string {
+	drop := StatusEnvDrop(backend)
+	if len(drop) == 0 {
 		return environ
 	}
 	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
-		return slices.Contains(GrokKeyVariables(), name)
+		return slices.Contains(drop, name)
 	})
 }
 
-// GrokKeyVariables names the variables the grok CLI reads an xAI API key from:
-// while one of them is set, even empty, grok reports the key instead of its login.
-func GrokKeyVariables() []string {
-	return []string{"XAI_API_KEY", "GROK_CODE_XAI_API_KEY"}
+// StatusEnvDrop names the variables a backend's status command must not inherit, because while one of them is set the CLI reports it instead of its login.
+func StatusEnvDrop(backend string) []string {
+	decl, ok := declaration.Of(backend)
+	if !ok {
+		return nil
+	}
+	return decl.StatusEnvDrop
 }
 
 func answerOf(stdout, stderr []byte) []byte {
@@ -305,11 +305,11 @@ func answerOf(stdout, stderr []byte) []byte {
 
 // LoginCommand returns the login command of a backend CLI, not started yet.
 func LoginCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
-	declaration, ok := backendkind.Declaration(backend)
-	if !ok || len(declaration.Login.Command) == 0 {
+	decl, ok := declaration.Of(backend)
+	if !ok || len(decl.Login.Command) == 0 {
 		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
 	}
-	return commandOf(ctx, declaration.Login.Command), nil
+	return commandOf(ctx, decl.Login.Command), nil
 }
 
 // AddCommand returns the command line that adds the account name of vendor.
@@ -330,49 +330,28 @@ func Status(ctx context.Context, run Runner, vendor string, env map[string]strin
 }
 
 func statusCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
-	declaration, ok := backendkind.Declaration(backend)
+	decl, ok := declaration.Of(backend)
 	if !ok {
 		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
 	}
-	if len(declaration.Status) == 0 {
+	if len(decl.Status) == 0 {
 		return nil, fmt.Errorf("backend %q: %w", backend, ErrNoStatusCheck)
 	}
-	return commandOf(ctx, declaration.Status), nil
+	return commandOf(ctx, decl.Status), nil
 }
 
 func commandOf(ctx context.Context, argv []string) *exec.Cmd {
 	return exec.CommandContext(ctx, argv[0], argv[1:]...)
 }
 
-func parseLoggedIn(vendor string, out []byte) (bool, error) {
-	if vendor == backendkind.Claude {
-		var status struct {
-			LoggedIn bool `json:"loggedIn"`
-		}
-		if err := json.Unmarshal(out, &status); err != nil {
-			return false, fmt.Errorf("parse claude auth status: %w", err)
-		}
-		return status.LoggedIn, nil
+func parseLoggedIn(backend string, out []byte) (bool, error) {
+	signedIn := contracts.SignedInFromText
+	if decl, ok := declaration.Of(backend); ok && decl.LoginStatus != nil {
+		signedIn = decl.LoginStatus.SignedIn
 	}
-	text := strings.TrimSpace(string(out))
-	if vendor == backendkind.Grok {
-		return parseGrokLoggedIn(text)
+	loggedIn, err := signedIn(out)
+	if err != nil {
+		return false, fmt.Errorf("%s login status: %w", backend, err)
 	}
-	switch {
-	case strings.HasPrefix(text, "Logged in"):
-		return true, nil
-	case strings.HasPrefix(text, "Not logged in"):
-		return false, nil
-	}
-	return false, fmt.Errorf("%s login status: %w", vendor, errUnrecognisedLoginStatus)
-}
-
-func parseGrokLoggedIn(text string) (bool, error) {
-	switch {
-	case strings.HasPrefix(text, grokSignedIn), strings.HasPrefix(text, grokUsingAPIKey):
-		return true, nil
-	case strings.HasPrefix(text, grokNotSignedIn):
-		return false, nil
-	}
-	return false, fmt.Errorf("%s login status: %w", backendkind.Grok, errUnrecognisedLoginStatus)
+	return loggedIn, nil
 }

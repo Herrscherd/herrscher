@@ -14,8 +14,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -56,8 +56,8 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 		t.Fatalf("AddPerson: %v", err)
 	}
 	sessions := []state.Session{
-		{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: backendkind.Claude, Person: state.LocalPersonID},
-		{Name: headerOtherSession, ChannelID: "c-other", Vendor: backendkind.Claude, Person: headerOtherPerson},
+		{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: declaration.Claude, Person: state.LocalPersonID},
+		{Name: headerOtherSession, ChannelID: "c-other", Vendor: declaration.Claude, Person: headerOtherPerson},
 	}
 	for idx := range sessions {
 		if err := store.AddSession(sessions[idx]); err != nil {

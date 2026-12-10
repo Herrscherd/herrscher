@@ -116,7 +116,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	if refusal := req.claudeTokenRefusal(ctx, messages, plugin); refusal != nil {
+	if refusal := req.connectionTokenRefusal(ctx, messages, plugin); refusal != nil {
 		return failWith(refusal)
 	}
 	env, release, err := sessionEnv(ctx, messages, req, desired, route)
@@ -320,30 +320,39 @@ func resolveBackendDir(dir string) string {
 	return filepath.Join(cwd, dir)
 }
 
-// PreferredBackend names the backend kind the host puts first in the registry
-// at startup: HERRSCHER_BACKEND when it is set, claude otherwise. Go
-// initialises the compiled plugins in the order of their import paths, so
-// without it the default backend would change whenever a backend whose path
-// sorts first is compiled in.
 func PreferredBackend(getenv func(string) string) string {
-	if kind := getenv("HERRSCHER_BACKEND"); kind != "" {
-		return kind
-	}
-	return vendorClaude
+	return getenv("HERRSCHER_BACKEND")
 }
 
 func selectBackend(desired string, plugins []contracts.Plugin) (contracts.Plugin, error) {
+	if desired != "" {
+		return selectNamedBackend(desired, plugins)
+	}
+	return soleBackend(plugins)
+}
+
+func selectNamedBackend(desired string, plugins []contracts.Plugin) (contracts.Plugin, error) {
 	for idx := range plugins {
 		plugin := plugins[idx]
-		if plugin.Backend == nil {
-			continue
-		}
-		if desired == "" || plugin.Manifest.Kind == desired {
+		if plugin.Backend != nil && plugin.Manifest.Kind == desired {
 			return plugin, nil
 		}
 	}
-	if desired != "" {
-		return contracts.Plugin{}, &UnknownError{Kind: "backend", Name: desired}
+	return contracts.Plugin{}, &UnknownError{Kind: "backend", Name: desired}
+}
+
+func soleBackend(plugins []contracts.Plugin) (contracts.Plugin, error) {
+	var backends []contracts.Plugin
+	for idx := range plugins {
+		if plugins[idx].Backend != nil {
+			backends = append(backends, plugins[idx])
+		}
 	}
-	return contracts.Plugin{}, errNoBackendPlugin
+	switch len(backends) {
+	case 0:
+		return contracts.Plugin{}, errNoBackendPlugin
+	case 1:
+		return backends[0], nil
+	}
+	return contracts.Plugin{}, errDefaultBackendUnset
 }

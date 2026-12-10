@@ -31,7 +31,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/attach"
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
@@ -118,7 +118,7 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 
 func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
 	refused := refuseRefusedPlugins(messages, lang, stderr)
-	if err := backendkind.ValidateDeclarations(); err != nil {
+	if err := declaration.ValidateDeclarations(); err != nil {
 		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
 		return true
 	}
@@ -126,7 +126,7 @@ func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr 
 }
 
 func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, err error) string {
-	var declaration *backendkind.DeclarationError
+	var declaration *declaration.DeclarationError
 	if !errors.As(err, &declaration) {
 		return err.Error()
 	}

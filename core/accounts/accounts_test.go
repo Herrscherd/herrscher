@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 func newStore(t *testing.T) Store {
@@ -28,7 +28,7 @@ func mustName(t *testing.T, raw string) contracts.ProfileName {
 
 func TestCreateMakesAPrivateDirAndRefusesADuplicate(t *testing.T) {
 	store := newStore(t)
-	dir, err := store.Create(backendkind.Claude, mustName(t, "perso"))
+	dir, err := store.Create(declaration.Claude, mustName(t, "perso"))
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -39,14 +39,14 @@ func TestCreateMakesAPrivateDirAndRefusesADuplicate(t *testing.T) {
 	if info.Mode().Perm() != 0o700 {
 		t.Fatalf("profile dir mode %v, want 0700", info.Mode().Perm())
 	}
-	if _, err := store.Create(backendkind.Claude, mustName(t, "perso")); !errors.Is(err, ErrExists) {
+	if _, err := store.Create(declaration.Claude, mustName(t, "perso")); !errors.Is(err, ErrExists) {
 		t.Fatalf("second Create = %v, want ErrExists", err)
 	}
 }
 
 func TestCursorHasNoProfiles(t *testing.T) {
 	store := newStore(t)
-	if _, err := store.Create(backendkind.Cursor, mustName(t, "perso")); !errors.Is(err, contracts.ErrNoProfileHome) {
+	if _, err := store.Create(declaration.Cursor, mustName(t, "perso")); !errors.Is(err, contracts.ErrNoProfileHome) {
 		t.Fatalf("Create for cursor = %v, want ErrNoProfileHome", err)
 	}
 }
@@ -54,23 +54,23 @@ func TestCursorHasNoProfiles(t *testing.T) {
 func TestResolvePrefersSessionOverDefaultAndFallsBackToNative(t *testing.T) {
 	store := newStore(t)
 	for _, name := range []string{"perso", "boulot"} {
-		if _, err := store.Create(backendkind.Claude, mustName(t, name)); err != nil {
+		if _, err := store.Create(declaration.Claude, mustName(t, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.SetDefault(backendkind.Claude, mustName(t, "perso")); err != nil {
+	if err := store.SetDefault(declaration.Claude, mustName(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
 
-	name, dir, err := store.Resolve("boulot", backendkind.Claude)
-	if err != nil || name != "boulot" || dir != dirOf(t, store, backendkind.Claude, mustName(t, "boulot")) {
+	name, dir, err := store.Resolve("boulot", declaration.Claude)
+	if err != nil || name != "boulot" || dir != dirOf(t, store, declaration.Claude, mustName(t, "boulot")) {
 		t.Fatalf("session choice: got %q %q %v, want boulot", name, dir, err)
 	}
-	name, _, err = store.Resolve("", backendkind.Claude)
+	name, _, err = store.Resolve("", declaration.Claude)
 	if err != nil || name != "perso" {
 		t.Fatalf("default choice: got %q %v, want perso", name, err)
 	}
-	name, dir, err = store.Resolve(contracts.NativeProfile, backendkind.Claude)
+	name, dir, err = store.Resolve(contracts.NativeProfile, declaration.Claude)
 	if err != nil || name != "" || dir != "" {
 		t.Fatalf("native choice: got %q %q %v, want no profile", name, dir, err)
 	}
@@ -78,7 +78,7 @@ func TestResolvePrefersSessionOverDefaultAndFallsBackToNative(t *testing.T) {
 
 func TestResolveRefusesAMissingProfile(t *testing.T) {
 	store := newStore(t)
-	if _, _, err := store.Resolve("fantome", backendkind.Codex); !errors.Is(err, ErrNotFound) {
+	if _, _, err := store.Resolve("fantome", declaration.Codex); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Resolve of a missing profile = %v, want ErrNotFound", err)
 	}
 }
@@ -86,13 +86,13 @@ func TestResolveRefusesAMissingProfile(t *testing.T) {
 func TestRemoveRefusesAProfileInUse(t *testing.T) {
 	store := newStore(t)
 	name := mustName(t, "perso")
-	if _, err := store.Create(backendkind.Claude, name); err != nil {
+	if _, err := store.Create(declaration.Claude, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Remove(backendkind.Claude, name, true); !errors.Is(err, ErrInUse) {
+	if err := store.Remove(declaration.Claude, name, true); !errors.Is(err, ErrInUse) {
 		t.Fatalf("Remove while in use = %v, want ErrInUse", err)
 	}
-	if _, err := os.Stat(dirOf(t, store, backendkind.Claude, name)); err != nil {
+	if _, err := os.Stat(dirOf(t, store, declaration.Claude, name)); err != nil {
 		t.Fatalf("profile dir should survive a refused remove: %v", err)
 	}
 }
@@ -100,16 +100,16 @@ func TestRemoveRefusesAProfileInUse(t *testing.T) {
 func TestRemoveClearsTheDefaultPointingAtIt(t *testing.T) {
 	store := newStore(t)
 	name := mustName(t, "perso")
-	if _, err := store.Create(backendkind.Claude, name); err != nil {
+	if _, err := store.Create(declaration.Claude, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendkind.Claude, name); err != nil {
+	if err := store.SetDefault(declaration.Claude, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Remove(backendkind.Claude, name, false); err != nil {
+	if err := store.Remove(declaration.Claude, name, false); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if def, err := store.Default(backendkind.Claude); err != nil || def != "" {
+	if def, err := store.Default(declaration.Claude); err != nil || def != "" {
 		t.Fatalf("default after remove = %q %v, want empty", def, err)
 	}
 }
@@ -117,11 +117,11 @@ func TestRemoveClearsTheDefaultPointingAtIt(t *testing.T) {
 func TestListMarksTheDefault(t *testing.T) {
 	store := newStore(t)
 	for _, name := range []string{"perso", "boulot"} {
-		if _, err := store.Create(backendkind.Codex, mustName(t, name)); err != nil {
+		if _, err := store.Create(declaration.Codex, mustName(t, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.SetDefault(backendkind.Codex, mustName(t, "boulot")); err != nil {
+	if err := store.SetDefault(declaration.Codex, mustName(t, "boulot")); err != nil {
 		t.Fatal(err)
 	}
 	profiles, err := store.List()
@@ -139,13 +139,13 @@ func TestStatusReadsEachVendorsAnswer(t *testing.T) {
 		out    string
 		want   bool
 	}{
-		{backendkind.Claude, `{"loggedIn": true, "authMethod": "claude.ai"}`, true},
-		{backendkind.Claude, `{"loggedIn": false}`, false},
-		{backendkind.Codex, "Logged in using ChatGPT\n", true},
-		{backendkind.Codex, "Not logged in\n", false},
-		{backendkind.Grok, "You are logged in with grok.com.\n\nDefault model: grok-4.7\n", true},
-		{backendkind.Grok, "You are using XAI_API_KEY.\n", true},
-		{backendkind.Grok, "You are not authenticated.\n\nDefault model: grok-4.6\n", false},
+		{declaration.Claude, `{"loggedIn": true, "authMethod": "claude.ai"}`, true},
+		{declaration.Claude, `{"loggedIn": false}`, false},
+		{declaration.Codex, "Logged in using ChatGPT\n", true},
+		{declaration.Codex, "Not logged in\n", false},
+		{declaration.Grok, "You are logged in with grok.com.\n\nDefault model: grok-4.7\n", true},
+		{declaration.Grok, "You are using XAI_API_KEY.\n", true},
+		{declaration.Grok, "You are not authenticated.\n\nDefault model: grok-4.6\n", false},
 	}
 	for _, tc := range cases {
 		run := func(_ context.Context, _ string, env map[string]string) ([]byte, error) {
@@ -154,7 +154,7 @@ func TestStatusReadsEachVendorsAnswer(t *testing.T) {
 			}
 			return []byte(tc.out), nil
 		}
-		env, err := backendkind.ProfileEnv(tc.vendor, "/tmp/home")
+		env, err := declaration.ProfileEnv(tc.vendor, "/tmp/home")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,16 +197,16 @@ func TestRemoveRefusesAnUnknownVendorAndKeepsItsDirectory(t *testing.T) {
 
 func TestResolveMissingProfileNeverFallsBackToTheDefault(t *testing.T) {
 	store := newStore(t)
-	if _, err := store.Create(backendkind.Claude, mustName(t, "perso")); err != nil {
+	if _, err := store.Create(declaration.Claude, mustName(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendkind.Claude, mustName(t, "perso")); err != nil {
+	if err := store.SetDefault(declaration.Claude, mustName(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(dirOf(t, store, backendkind.Claude, mustName(t, "perso"))); err != nil {
+	if err := os.RemoveAll(dirOf(t, store, declaration.Claude, mustName(t, "perso"))); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Resolve("", backendkind.Claude); !errors.Is(err, ErrNotFound) {
+	if _, _, err := store.Resolve("", declaration.Claude); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Resolve of a removed default = %v, want ErrNotFound and no silent fallback", err)
 	}
 }
@@ -232,7 +232,7 @@ func TestAnswerFallsBackToStderrWhenStdoutIsEmpty(t *testing.T) {
 
 func TestCodexLoggedInOnStderrIsRecognised(t *testing.T) {
 	out := answerOf(nil, []byte("Logged in using ChatGPT\n"))
-	loggedIn, err := parseLoggedIn(backendkind.Codex, out)
+	loggedIn, err := parseLoggedIn(declaration.Codex, out)
 	if err != nil || !loggedIn {
 		t.Fatalf("parseLoggedIn(codex, stderr) = %v, %v, want true, nil", loggedIn, err)
 	}
@@ -242,7 +242,7 @@ func TestCodexErrorAnswerIsNotTakenForLoggedOut(t *testing.T) {
 	run := func(context.Context, string, map[string]string) ([]byte, error) {
 		return answerOf(nil, []byte("error: boom\n")), nil
 	}
-	loggedIn, err := Status(context.Background(), run, backendkind.Codex, nil)
+	loggedIn, err := Status(context.Background(), run, declaration.Codex, nil)
 	if !errors.Is(err, errUnrecognisedLoginStatus) || loggedIn {
 		t.Fatalf("Status(codex, error answer) = %v, %v, want false and errUnrecognisedLoginStatus", loggedIn, err)
 	}
@@ -259,17 +259,17 @@ func TestGrokUnknownAnswerIsNotTakenForLoggedOut(t *testing.T) {
 	run := func(context.Context, string, map[string]string) ([]byte, error) {
 		return []byte("Error: the leader socket is unreachable\n"), nil
 	}
-	if _, err := Status(context.Background(), run, backendkind.Grok, nil); !errors.Is(err, errUnrecognisedLoginStatus) {
+	if _, err := Status(context.Background(), run, declaration.Grok, nil); !errors.Is(err, errUnrecognisedLoginStatus) {
 		t.Fatalf("err = %v, want an unrecognised status", err)
 	}
 }
 
 func TestGrokStatusIgnoresAKeyInheritedFromTheDaemon(t *testing.T) {
-	kept := inheritedEnv(backendkind.Grok, []string{"XAI_API_KEY=xai-daemon", "GROK_CODE_XAI_API_KEY=", "HOME=/home/x"})
+	kept := inheritedEnv(declaration.Grok, []string{"XAI_API_KEY=xai-daemon", "GROK_CODE_XAI_API_KEY=", "HOME=/home/x"})
 	if len(kept) != 1 || kept[0] != "HOME=/home/x" {
 		t.Fatalf("env = %q, want the keys dropped so grok reports the login of the profile", kept)
 	}
-	if got := inheritedEnv(backendkind.Claude, []string{"XAI_API_KEY=k"}); len(got) != 1 {
+	if got := inheritedEnv(declaration.Claude, []string{"XAI_API_KEY=k"}); len(got) != 1 {
 		t.Fatalf("claude env = %q, want it untouched", got)
 	}
 }
@@ -301,10 +301,10 @@ func TestSetDefaultWritesPrivatelyPastAStrayStagingName(t *testing.T) {
 func TestReadsSurviveAReadOnlyAccountsDirectoryWithAStaleStagingFile(t *testing.T) {
 	store := newStore(t)
 	name := mustName(t, "work")
-	if _, err := store.Create(backendkind.Claude, name); err != nil {
+	if _, err := store.Create(declaration.Claude, name); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetDefault(backendkind.Claude, name); err != nil {
+	if err := store.SetDefault(declaration.Claude, name); err != nil {
 		t.Fatal(err)
 	}
 	stale := filepath.Join(store.Root, "."+defaultsFileName+".4242520")
@@ -323,7 +323,7 @@ func TestReadsSurviveAReadOnlyAccountsDirectoryWithAStaleStagingFile(t *testing.
 			t.Error(err)
 		}
 	})
-	if got, err := store.Default(backendkind.Claude); err != nil || got != "work" {
+	if got, err := store.Default(declaration.Claude); err != nil || got != "work" {
 		t.Fatalf("Default on a read-only accounts directory = %q, %v; want work", got, err)
 	}
 	if _, err := store.List(); err != nil {

@@ -4,11 +4,11 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 func requireProfileHome(backend string) error {
-	declaration, ok := backendkind.Declaration(backend)
+	declaration, ok := declaration.Of(backend)
 	if !ok || declaration.Home.Env == "" {
 		return fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
 	}

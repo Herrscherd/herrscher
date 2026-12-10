@@ -3954,6 +3954,11 @@
     "other": "no backend plugin registered"
   },
   {
+    "id": "cli.host.fault.default_backend_unset",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (several backends, none chosen)",
+    "other": "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them"
+  },
+  {
     "id": "cli.host.fault.host_none_registered",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (host none registered)",
     "other": "name a host: none is registered yet, add one with `host add <name> --ssh <target> --workspace <path>`"

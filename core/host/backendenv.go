@@ -4,7 +4,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -70,13 +70,13 @@ func GatewayEnvPairs() []string {
 }
 
 func gatewayEnvFor(backend string, creds contracts.GatewayCreds, modelArg string) map[string]string {
-	gateway, ok := backendkind.Gateway(backend)
+	gateway, ok := declaration.Gateway(backend)
 	if !ok {
 		return nil
 	}
 	env := map[string]string{gateway.BaseURLEnv: creds.BaseURL(), gateway.TokenEnv: creds.Token()}
-	if backend == backendkind.Claude {
-		env["ANTHROPIC_MODEL"] = modelArg
+	if gateway.ModelEnv != "" {
+		env[gateway.ModelEnv] = modelArg
 	}
 	return env
 }

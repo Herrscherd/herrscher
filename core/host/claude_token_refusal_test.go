@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -40,7 +40,7 @@ func refusedByVendor() error {
 
 func claudePlugin(reader contracts.LimitReader) contracts.Plugin {
 	return contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: backendkind.Claude},
+		Manifest: contracts.Manifest{Kind: declaration.Claude},
 		Limits:   reader,
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
 			return nil, errBackendStarted
@@ -156,7 +156,7 @@ func TestOtherVendorsSkipTheTokenRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
-	plugin := contracts.Plugin{Manifest: contracts.Manifest{Kind: backendkind.Codex}, Limits: reader.read}
+	plugin := contracts.Plugin{Manifest: contracts.Manifest{Kind: declaration.Codex}, Limits: reader.read}
 	if err := tokenRefusal(t, BackendRequest{Connection: "codex:work"}, plugin); err != nil {
 		t.Fatalf("err = %v, want no token check for codex", err)
 	}
@@ -172,7 +172,7 @@ func TestBuildBackendRefusesAnExhaustedTokenConnectionBeforeStarting(t *testing.
 	}
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
 	req := BackendRequest{
-		Vendor:     backendkind.Claude,
+		Vendor:     declaration.Claude,
 		Connection: "claude:work",
 		Plugins:    []contracts.Plugin{claudePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
@@ -193,7 +193,7 @@ func TestBuildBackendStartsAToken(t *testing.T) {
 	}
 	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
 	req := BackendRequest{
-		Vendor:     backendkind.Claude,
+		Vendor:     declaration.Claude,
 		Connection: "claude:work",
 		Plugins:    []contracts.Plugin{claudePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
@@ -232,7 +232,7 @@ func TestRefusedTokenDoesNotStartTheBackend(t *testing.T) {
 	}
 	reader := &fakeTokenReader{err: refusedByVendor()}
 	req := BackendRequest{
-		Vendor:     backendkind.Claude,
+		Vendor:     declaration.Claude,
 		Connection: "claude:work",
 		Plugins:    []contracts.Plugin{claudePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},

@@ -12,8 +12,8 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -113,7 +113,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := BackendRequest{Connection: "claude:work", AccountRoot: fx.accounts}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendkind.Claude, modelRoute{})
+	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, declaration.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -133,9 +133,9 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 
 func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	isolateTokenTest(t)
-	root, _ := profileRoot(t, backendkind.Claude, "perso")
+	root, _ := profileRoot(t, declaration.Claude, "perso")
 	req := BackendRequest{Connection: "claude:perso", AccountRoot: root, Account: "perso"}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendkind.Claude, modelRoute{})
+	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, declaration.Claude, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}

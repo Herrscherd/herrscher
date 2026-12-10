@@ -12,8 +12,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/backendkind"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -63,7 +63,7 @@ func registerClaudeWithSettings(t *testing.T, build func() (contracts.Backend, e
 	backendfixture.Declare(&contracts.Default)
 	var captured map[string]string
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: backendkind.Claude, Category: contracts.CategoryBackend},
+		Manifest: contracts.Manifest{Kind: declaration.Claude, Category: contracts.CategoryBackend},
 		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			captured = cfg.Settings
 			return build()
@@ -82,7 +82,7 @@ func TestClosingTheBackendEndsItsKeyGrant(t *testing.T) {
 	settings := registerClaudeWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
 	keys := keysWithUpstream(t, "anthropic", upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendkind.Claude, AccountRoot: t.TempDir(), Keys: keys})
+	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: declaration.Claude, AccountRoot: t.TempDir(), Keys: keys})
 	if err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestFailedBackendConstructionEndsItsKeyGrant(t *testing.T) {
 	settings := registerClaudeWithSettings(t, func() (contracts.Backend, error) { return nil, errors.New("boom") })
 	keys := keysWithUpstream(t, "anthropic", upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
-	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendkind.Claude, AccountRoot: t.TempDir(), Keys: keys}); err == nil {
+	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: declaration.Claude, AccountRoot: t.TempDir(), Keys: keys}); err == nil {
 		t.Fatal("BuildBackendFor error = nil, want the plugin error")
 	}
 	env := contracts.ParseEnvSetting(settings()["env"])

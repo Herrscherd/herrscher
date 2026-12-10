@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
 )
 
 func TestSetDefaultSweepsAStaleStagingFileOfTheDefaults(t *testing.T) {
 	store := newStore(t)
 	name := mustName(t, "perso")
-	if _, err := store.Create(backendkind.Claude, name); err != nil {
+	if _, err := store.Create(declaration.Claude, name); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 	stale := filepath.Join(store.Root, "."+defaultsFileName+".4242570")
@@ -20,7 +20,7 @@ func TestSetDefaultSweepsAStaleStagingFileOfTheDefaults(t *testing.T) {
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
 
-	if err := store.SetDefault(backendkind.Claude, name); err != nil {
+	if err := store.SetDefault(declaration.Claude, name); err != nil {
 		t.Fatalf("SetDefault: %v", err)
 	}
 

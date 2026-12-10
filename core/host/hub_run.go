@@ -265,7 +265,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), "warn.self_tools_hand_edited", map[string]any{nameParam: session, pathParam: path})
 	}))
-	ensureCodexAgent(deps.agents)
 	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -11,32 +10,20 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
-	"github.com/Herrscherd/herrscher/core/backendkind"
-	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
 const (
-	codexProxyHomeDir    = "herrscher-proxy"
-	codexProxyConfigFile = "config.toml"
-	codexProxyGrantEnv   = "HERRSCHER_KEY_PROXY_GRANT"
-	proxyDirMode         = 0o700
-	proxyFileMode        = 0o600
-	grokAPIBaseURLEnv    = "GROK_XAI_API_BASE_URL"
-	grokKeyVariable      = "XAI_API_KEY"
+	codexProxyHomeDir = "herrscher-proxy"
+	proxyDirMode      = 0o700
+	proxyFileMode     = 0o600
 )
 
 func providerByVendor(vendor string) (string, bool) {
-	switch vendor {
-	case backendkind.Claude:
-		return "anthropic", true
-	case backendkind.Codex:
-		return "openai", true
-	case backendkind.Grok:
-		return config.ProviderXAI, true
-	}
-	return "", false
+	gateway, ok := declaration.Gateway(vendor)
+	return gateway.Provider, ok && gateway.Provider != ""
 }
 
 func accountRoot(messages *hostMessages, req BackendRequest) (string, error) {
@@ -65,10 +52,10 @@ func sessionEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if env, found, err := connectionTokenEnv(ctx, messages, req, vendor); found || err != nil {
 		return env, noRelease, err
 	}
-	return accountEnv(messages, req, vendor)
+	return accountEnv(ctx, messages, req, vendor)
 }
 
-func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[string]string, func(), error) {
+func accountEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, func(), error) {
 	env := make(map[string]string)
 	store, err := accountStore(messages, req)
 	if err != nil {
@@ -79,7 +66,7 @@ func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[
 		return nil, noRelease, err
 	}
 	if profileDir != "" {
-		profileVars, profileErr := backendkind.ProfileEnv(vendor, profileDir)
+		profileVars, profileErr := declaration.ProfileEnv(vendor, profileDir)
 		if profileErr != nil {
 			return nil, noRelease, profileErr
 		}
@@ -97,8 +84,8 @@ func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[
 	if err != nil {
 		return nil, noRelease, err
 	}
-	if vendor == backendkind.Codex && profileDir != "" {
-		proxyEnv, proxyErr := codexProfileProxyEnv(messages, profileDir, grant)
+	if preparer, routed := declaration.Route(vendor); routed && profileDir != "" {
+		proxyEnv, proxyErr := gatewayProfileEnv(ctx, messages, preparer, vendor, profileDir, grant)
 		if proxyErr != nil {
 			grant.Release()
 			return nil, noRelease, proxyErr
@@ -112,56 +99,44 @@ func accountEnv(messages *hostMessages, req BackendRequest, vendor string) (map[
 func noRelease() {}
 
 func proxyEnvFor(vendor string, grant keyproxy.Grant) map[string]string {
-	if vendor == backendkind.Grok {
-		return map[string]string{
-			grokAPIBaseURLEnv: grant.BaseURL + "/v1",
-			grokKeyVariable:   grant.Token,
-		}
-	}
-	gateway, _ := backendkind.Gateway(vendor)
-	baseURL := grant.BaseURL
-	if vendor == backendkind.Codex {
-		baseURL += "/v1"
-	}
-	return map[string]string{gateway.BaseURLEnv: baseURL, gateway.TokenEnv: grant.Token}
+	gateway, _ := declaration.Gateway(vendor)
+	return map[string]string{gateway.BaseURLEnv: grant.BaseURL + gateway.BaseURLSuffix, gateway.TokenEnv: grant.Token}
 }
 
-func codexProfileProxyEnv(messages *hostMessages, profileDir string, grant keyproxy.Grant) (map[string]string, error) {
-	homeEnv, err := backendkind.HomeEnv(backendkind.Codex)
-	if err != nil {
+func gatewayProfileEnv(ctx context.Context, messages *hostMessages, preparer contracts.GatewayPreparer, vendor, profileDir string, grant keyproxy.Grant) (map[string]string, error) {
+	gateway, _ := declaration.Gateway(vendor)
+	sessionDir := filepath.Join(profileDir, codexProxyHomeDir)
+	if err := makeProxyHome(messages, profileDir); err != nil {
 		return nil, err
 	}
-	root, err := os.OpenRoot(profileDir)
+	preparation, err := preparer.PrepareGateway(ctx, contracts.GatewayRoute{BaseURL: grant.BaseURL + gateway.BaseURLSuffix, Token: grant.Token, SessionDir: sessionDir})
 	if err != nil {
-		return nil, wrapHost(messages, err, "account.profile_open", nil)
+		return nil, wrapHost(messages, err, "account.gateway_prepare", nil)
 	}
-	writeErr := errors.Join(writeCodexProxyHome(messages, root, codexProxyConfig(grant.BaseURL+"/v1")), root.Close())
-	if writeErr != nil {
-		return nil, wrapHost(messages, writeErr, "account.codex_home", nil)
+	env, err := contracts.ApplyGatewayPreparation(sessionDir, preparation, nil)
+	if err != nil {
+		return nil, wrapHost(messages, err, "account.codex_home", nil)
 	}
-	return map[string]string{
-		homeEnv:            filepath.Join(profileDir, codexProxyHomeDir),
-		codexProxyGrantEnv: grant.Token,
-	}, nil
+	return env, nil
 }
 
-func writeCodexProxyHome(messages *hostMessages, root *os.Root, configText string) error {
+func makeProxyHome(messages *hostMessages, profileDir string) error {
+	root, err := os.OpenRoot(profileDir)
+	if err != nil {
+		return wrapHost(messages, err, "account.profile_open", nil)
+	}
+	defer root.Close()
 	if mkErr := root.Mkdir(codexProxyHomeDir, proxyDirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
 		return wrapHost(messages, mkErr, "account.codex_home_create", nil)
 	}
-	file, err := root.OpenFile(filepath.Join(codexProxyHomeDir, codexProxyConfigFile), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, proxyFileMode)
+	info, err := root.Lstat(codexProxyHomeDir)
 	if err != nil {
-		return wrapHost(messages, err, "account.codex_config_open", nil)
+		return wrapHost(messages, err, "account.codex_home_create", nil)
 	}
-	_, writeErr := file.WriteString(configText)
-	if joined := errors.Join(writeErr, file.Close()); joined != nil {
-		return wrapHost(messages, joined, "account.codex_config_write", nil)
+	if !info.IsDir() {
+		return wrapHost(messages, contracts.ErrGatewayPreparationPath, "account.codex_home_create", nil)
 	}
 	return nil
-}
-
-func codexProxyConfig(baseURL string) string {
-	return fmt.Sprintf("model_provider = \"herrscher\"\n\n[model_providers.herrscher]\nname = \"Herrscher key proxy\"\nbase_url = %q\nenv_key = %q\nwire_api = \"responses\"\n", baseURL, codexProxyGrantEnv)
 }
 
 func mergeInto(dst, src map[string]string) {
@@ -251,14 +226,15 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 }
 
 func gatewayAuthStyle(vendor string) keyproxy.AuthStyle {
-	if vendor == backendCodex {
+	gateway, _ := declaration.Gateway(vendor)
+	if gateway.Auth == contracts.GatewayAuthBearer {
 		return keyproxy.AuthBearer
 	}
 	return keyproxy.AuthXAPIKey
 }
 
 func gatewayEnvThroughProxy(vendor string, env map[string]string, grant keyproxy.Grant) map[string]string {
-	gateway, _ := backendkind.Gateway(vendor)
+	gateway, _ := declaration.Gateway(vendor)
 	env[gateway.BaseURLEnv] = grant.BaseURL
 	env[gateway.TokenEnv] = grant.Token
 	return env

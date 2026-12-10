@@ -102,6 +102,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.seed_timeout":                  nil,
 		"cli.host.fault.seed_archived_session":         nil,
 		"cli.host.fault.no_backend_plugin":             nil,
+		"cli.host.fault.default_backend_unset":         nil,
 		"cli.host.fault.host_none_registered":          nil,
 		"cli.host.fault.gateway_only_no_model":         nil,
 		"cli.host.fault.fanout_no_tasks":               nil,

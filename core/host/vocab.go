@@ -32,8 +32,5 @@ const (
 	keyStatus       = "status"
 	authorSeed      = "seed"
 	valueTrue       = "true"
-	backendCodex    = "codex"
-	vendorClaude    = "claude"
-	codexAgentName  = "codex"
 	homeTerminalID  = "terminal"
 )

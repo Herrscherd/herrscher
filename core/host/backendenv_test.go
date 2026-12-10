@@ -8,7 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/backendkind"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -44,8 +44,8 @@ func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
 }
 
 func TestGatewayEnvNeverHalfSet(t *testing.T) {
-	for _, vendor := range []string{backendkind.Claude, backendkind.Codex} {
-		gateway, ok := backendkind.Gateway(vendor)
+	for _, vendor := range []string{declaration.Claude, declaration.Codex} {
+		gateway, ok := declaration.Gateway(vendor)
 		if !ok {
 			t.Fatalf("%s declares no gateway", vendor)
 		}

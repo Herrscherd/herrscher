@@ -9,9 +9,9 @@ require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210050021-913c01a4c147
 	github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc
-	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210184910-bfb049d18588
+	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210192720-2ba7b1f14f4a
 	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210060928-825d482f67f5
-	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210184804-d9e6b18508f7
+	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210192641-0718ffef030d
 	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210045815-8410de5873f5
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
 	github.com/Herrscherd/herrscher-github-forge v0.9.1-0.20261209220848-c9982179138e

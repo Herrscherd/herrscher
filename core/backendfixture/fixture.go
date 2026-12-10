@@ -31,6 +31,8 @@ const (
 	SessionConfigEnv = envSessionConf
 	// SessionConfigFile is the name of the config file a gateway route writes under its session folder.
 	SessionConfigFile = configFile
+	// SessionMCPEnv is the variable the fixture takes the path of the session MCP configuration from.
+	SessionMCPEnv = envSessionMCP
 	// ModelEnv is the variable the fixture reads the model it runs from.
 	ModelEnv = envModel
 	// Provider is the upstream key pool the fixture gateway takes its keys from.
@@ -48,6 +50,7 @@ const (
 	cursorKind        = "cursor"
 	antigravityKind   = "antigravity"
 	envSessionConf    = "TESTBACKEND_SESSION_CONFIG"
+	envSessionMCP     = "TESTBACKEND_MCP_CONFIG"
 	provider          = config.ProviderOpenAI
 	gatewayModel      = "gpt-gateway"
 	tokenPrefix       = "testbackend-oauth."
@@ -83,8 +86,19 @@ func DeclareVendors(registry *contracts.Registry) {
 			fixture.Manifest.Capabilities.Gate = contracts.GrainNone
 		}
 		fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned[kind]...)}
+		if kind != "claude" {
+			fixture.Declaration.SessionMCPEnv = ""
+		}
 		registry.Register(fixture)
 	}
+}
+
+// DeclareWithoutSessionMCP registers the fixture declaration under kind as a backend whose CLI reads no session MCP configuration, so the host writes it none.
+func DeclareWithoutSessionMCP(registry *contracts.Registry, kind string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.SessionMCPEnv = ""
+	registry.Register(fixture)
 }
 
 // DeclareOwning registers the fixture declaration under kind, owning the worktree files owned besides the workspace document it writes.
@@ -154,6 +168,7 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Owned:         contracts.OwnedPaths{Worktree: []string{WorkspaceFile}},
 			Route:         gatewayPreparer{},
 			Transcripts:   transcriptFormat{},
+			SessionMCPEnv: envSessionMCP,
 		},
 	}
 }

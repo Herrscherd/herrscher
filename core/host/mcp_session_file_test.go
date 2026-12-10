@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -15,12 +17,12 @@ func TestSessionNameMustBeASingleSegment(t *testing.T) {
 	useVaultState(t)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a/b", "../x", "..", ".", ""} {
-		path, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendfixture.Kind})
+		config, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendfixture.Kind})
 		if !errors.Is(err, errMCPSessionName) {
 			t.Fatalf("session %q: err = %v, want errMCPSessionName", name, err)
 		}
-		if path != "" {
-			t.Fatalf("session %q got config %q, want none", name, path)
+		if config.path != "" {
+			t.Fatalf("session %q got config %q, want none", name, config.path)
 		}
 	}
 }
@@ -37,14 +39,14 @@ func TestLeftoverTempFileIsRemovedAtTheNextProvisioning(t *testing.T) {
 	if err := os.WriteFile(leftover, []byte("partial"), mcpSessionMode); err != nil {
 		t.Fatalf("leftover: %v", err)
 	}
-	path, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	config, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
 	if err != nil {
 		t.Fatalf("sessionMCPConfigFile: %v", err)
 	}
 	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("temporary file of a crash survived the next provisioning: %v", err)
 	}
-	if _, err := os.Stat(path); err != nil {
+	if _, err := os.Stat(config.path); err != nil {
 		t.Fatalf("config file: %v", err)
 	}
 }
@@ -79,20 +81,58 @@ func TestSessionConfigWriteDoesNotFollowASymlinkAtItsPath(t *testing.T) {
 	}
 }
 
-func TestWithMCPConfigPathHandsTheSessionFileToTheBackend(t *testing.T) {
-	env := withMCPConfigPath(map[string]string{"A": "1"}, "/state/mcp-sessions/s1/mcp.json")
-	if env[envMCPConfig] != "/state/mcp-sessions/s1/mcp.json" {
-		t.Fatalf("env = %v, want the session file under %s", env, envMCPConfig)
+func TestSessionMCPConfigGoesUnderTheVariableTheBackendDeclares(t *testing.T) {
+	config := sessionMCPConfig{variable: backendfixture.SessionMCPEnv, path: "/state/mcp-sessions/s1/mcp.json"}
+	env := config.into(map[string]string{"A": "1"})
+	if env[backendfixture.SessionMCPEnv] != "/state/mcp-sessions/s1/mcp.json" {
+		t.Fatalf("env = %v, want the session file under %s", env, backendfixture.SessionMCPEnv)
 	}
 	if env["A"] != "1" {
 		t.Fatalf("env = %v, want the other variables kept", env)
 	}
 }
 
-func TestWithMCPConfigPathLeavesTheEnvironmentAloneWithoutAFile(t *testing.T) {
-	base := map[string]string{"A": "1"}
-	env := withMCPConfigPath(base, "")
-	if _, set := env[envMCPConfig]; set {
-		t.Fatalf("env = %v, want no MCP config variable without a file", env)
+func TestNoSessionMCPConfigLeavesTheEnvironmentAlone(t *testing.T) {
+	env := sessionMCPConfig{}.into(map[string]string{"A": "1"})
+	if len(env) != 1 || env["A"] != "1" {
+		t.Fatalf("env = %v, want only the variables it was given", env)
+	}
+}
+
+func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
+	const silent = "testbackend-no-session-mcp"
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	backendfixture.DeclareWithoutSessionMCP(&contracts.Default, silent)
+	provider, _ := oauthProviderServing(t, "AT-owner")
+	fx := newHeaderFixture(t, provider, freshTokens())
+	sess, _ := fx.store.FindSession(headerOwnerSession)
+	sessionDir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
+
+	sess.Vendor = silent
+	config, err := sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	if err != nil {
+		t.Fatalf("sessionMCPConfigFile for %s: %v", silent, err)
+	}
+	if config != (sessionMCPConfig{}) {
+		t.Fatalf("config = %+v for a backend that reads none, want none", config)
+	}
+	if _, err := os.Stat(sessionDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("session MCP folder written for a backend that reads none: %v", err)
+	}
+
+	sess.Vendor = backendfixture.Kind
+	config, err = sessionMCPConfigFile(t.Context(), fx.store, fx.keeper, sess)
+	if err != nil {
+		t.Fatalf("sessionMCPConfigFile for %s: %v", backendfixture.Kind, err)
+	}
+	if config.variable != backendfixture.SessionMCPEnv {
+		t.Fatalf("variable = %q, want the declared %s", config.variable, backendfixture.SessionMCPEnv)
+	}
+	if config.path != filepath.Join(sessionDir, mcpSessionFile) {
+		t.Fatalf("path = %q, want %s", config.path, filepath.Join(sessionDir, mcpSessionFile))
+	}
+	if _, err := os.Stat(config.path); err != nil {
+		t.Fatalf("session MCP config of a backend that declares it: %v", err)
 	}
 }

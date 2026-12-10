@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 
@@ -21,31 +22,47 @@ const (
 
 var errMCPSessionName = errors.New("herrscher: the session name must be one path segment to name its MCP configuration file: rename the session")
 
-func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session) (string, error) {
-	if _, declared := declaration.Workspace(sess.Vendor); !declared {
-		return "", nil
+type sessionMCPConfig struct {
+	variable string
+	path     string
+}
+
+func (config sessionMCPConfig) into(env map[string]string) map[string]string {
+	if config.path == "" {
+		return env
+	}
+	withPath := make(map[string]string, len(env)+1)
+	maps.Copy(withPath, env)
+	withPath[config.variable] = config.path
+	return withPath
+}
+
+func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpregistry.Keeper, sess state.Session) (sessionMCPConfig, error) {
+	variable, declared := declaration.SessionMCPEnv(sess.Vendor)
+	if !declared {
+		return sessionMCPConfig{}, nil
 	}
 	if !isSingleSegment(sess.Name) {
-		return "", errMCPSessionName
+		return sessionMCPConfig{}, errMCPSessionName
 	}
 	dir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
 	if err := os.RemoveAll(dir); err != nil {
-		return "", err
+		return sessionMCPConfig{}, err
 	}
 	servers, err := mcpregistry.Servers(ctx, store, keeper, mcpregistry.Scope{Agent: sess.Agent, Parent: sess.Parent, Session: sess.Name})
 	if err != nil {
-		return "", err
+		return sessionMCPConfig{}, err
 	}
 	body, err := agent.SessionMCPConfig(servers, agent.SelfBin())
 	if err != nil || body == nil {
-		return "", err
+		return sessionMCPConfig{}, err
 	}
 	path, err := writeSessionConfig(dir, body)
 	if err != nil {
-		return "", err
+		return sessionMCPConfig{}, err
 	}
 	context.AfterFunc(ctx, func() { logCleanup(os.RemoveAll(dir)) })
-	return path, nil
+	return sessionMCPConfig{variable: variable, path: path}, nil
 }
 
 func isSingleSegment(name string) bool {

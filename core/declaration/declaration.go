@@ -77,6 +77,15 @@ func Token(kind string) (contracts.TokenDeclaration, bool) {
 	return decl.Token, true
 }
 
+// SessionMCPEnv returns the variable through which the backend of the given kind takes the path of the session's own MCP configuration, when its CLI reads one.
+func SessionMCPEnv(kind string) (string, bool) {
+	decl, ok := Of(kind)
+	if !ok || decl.SessionMCPEnv == "" {
+		return "", false
+	}
+	return decl.SessionMCPEnv, true
+}
+
 // Workspace returns the workspace preparer of the backend of the given kind, when it writes files its CLI reads from a session folder.
 func Workspace(kind string) (contracts.WorkspacePreparer, bool) {
 	decl, ok := Of(kind)

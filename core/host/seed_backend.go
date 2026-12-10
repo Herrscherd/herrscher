@@ -35,9 +35,9 @@ type BackendRequest struct {
 	Session      string
 	SessionToken string
 	SkillRoot    string
-	MCPConfig    string
 
-	resolver remoteBackendResolver
+	mcpConfig sessionMCPConfig
+	resolver  remoteBackendResolver
 }
 
 func (req BackendRequest) remoteResolver(messages *hostMessages) (remoteBackendResolver, error) {
@@ -212,7 +212,7 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, route m
 	setIfPresent(settings, "resume", req.Resume)
 	setIfPresent(settings, "skill-root", req.SkillRoot)
 	setIfPresent(settings, "model", route.arg)
-	if env := withMCPConfigPath(withSessionIdentity(route.env, req.Session, req.SessionToken), req.MCPConfig); len(env) > 0 {
+	if env := req.mcpConfig.into(withSessionIdentity(route.env, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
 	}
 }
@@ -230,18 +230,6 @@ func withSessionIdentity(env map[string]string, session, token string) map[strin
 	return identity
 }
 
-const envMCPConfig = "HERRSCHER_MCP_CONFIG"
-
-func withMCPConfigPath(env map[string]string, path string) map[string]string {
-	if path == "" {
-		return env
-	}
-	withPath := make(map[string]string, len(env)+1)
-	maps.Copy(withPath, env)
-	withPath[envMCPConfig] = path
-	return withPath
-}
-
 func setIfPresent(settings map[string]string, key, value string) {
 	if value != "" {
 		settings[key] = value
@@ -249,10 +237,10 @@ func setIfPresent(settings map[string]string, key, value string) {
 }
 
 func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", "")
+	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{})
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token, mcpConfig string) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
@@ -269,7 +257,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess s
 		Models:       models,
 		Session:      sess.Name,
 		SessionToken: token,
-		MCPConfig:    mcpConfig,
+		mcpConfig:    mcpConfig,
 	})
 }
 

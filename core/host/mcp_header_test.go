@@ -190,10 +190,11 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 	fx := newHeaderFixture(t, provider, freshTokens())
 	sess, _ := fx.store.FindSession(headerOwnerSession)
 	ctx, endSession := context.WithCancel(t.Context())
-	path, err := sessionMCPConfigFile(ctx, fx.store, fx.keeper, sess)
+	config, err := sessionMCPConfigFile(ctx, fx.store, fx.keeper, sess)
 	if err != nil {
 		t.Fatalf("sessionMCPConfigFile: %v", err)
 	}
+	path := config.path
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("config file: %v", err)

@@ -143,7 +143,7 @@ func TestRouteAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	assertOrphanedSession(t, err, "lead-netter")
 }
 
-func TestFanOutOrphanLeavesCohortCounterUntouched(t *testing.T) {
+func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
 		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
@@ -183,7 +183,17 @@ func TestRollbackThatSucceedsReportsOnlyTheSeedTimeout(t *testing.T) {
 	if !errors.Is(err, errSeedTimedOut) {
 		t.Fatalf("seed timeout not reachable through errors.Is: %v", err)
 	}
-	if french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error(); strings.Contains(french, "reste en marche") {
+	const frenchSeedTimeout = `la session "alpha-scripter" a été créée, le semis a expiré : retour en arrière effectué`
+	messages := newHostMessages()
+	seedText := (&seedTimedOutError{messages: messages, Session: "alpha-scripter"}).render(messages, i18n.French)
+	if seedText != frenchSeedTimeout {
+		t.Fatalf("seed timeout rendered %q in French, want %q", seedText, frenchSeedTimeout)
+	}
+	french := localizeHostError(messages, clitext.NewMessages(), i18n.French, err).Error()
+	if !strings.Contains(french, frenchSeedTimeout) {
+		t.Fatalf("a rolled back session was not announced in French: %q", french)
+	}
+	if strings.Contains(french, "reste en marche") {
 		t.Fatalf("a rolled back session was announced as still running: %q", french)
 	}
 }

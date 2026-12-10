@@ -32,7 +32,9 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"gateway.base_url", map[string]any{"Detail": "boom"}, "URL de base de la passerelle : boom", "gateway base URL: boom"},
 		},
 		"coordination": {
-			{"coordination.delegate_refused", map[string]any{"Detail": "boom"}, "délégation refusée : boom", "delegate refused: boom"},
+			{"coordination.delegate_refused", nil, "delegate refusé", "delegate refused"},
+			{"coordination.orphan_notice", map[string]any{"Name": "alpha-beta"}, `la session "alpha-beta" reste en marche : le semis a expiré et son retour en arrière a échoué. Fermez-la à la main avec herrscher session close alpha-beta`, `session "alpha-beta" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close alpha-beta`},
+			{"coordination.orphan_report_refused", map[string]any{"Name": "alpha-beta"}, `la session "alpha-beta" est orpheline d'un retour en arrière échoué et ne peut pas rapporter ; fermez-la avec herrscher session close alpha-beta`, `session "alpha-beta" is an orphan left by a failed rollback and cannot report; close it with herrscher session close alpha-beta`},
 			{"coordination.seed_timed_out", map[string]any{"Name": "alpha"}, `la session "alpha" a été créée, le semis a expiré : retour en arrière effectué`, `session "alpha" created but seeding timed out; rolled back`},
 			{"coordination.report_refused", nil, "report refusé", "report refused"},
 			{"coordination.report_delivered", map[string]any{"Parent": "lead"}, "rapport livré à lead", "report delivered to lead"},

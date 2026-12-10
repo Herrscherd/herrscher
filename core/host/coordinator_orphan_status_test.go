@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -41,6 +42,59 @@ func TestDelegateStatusCarriesTheWholeOrphanNotice(t *testing.T) {
 				t.Fatalf("status %q does not end with the close command, the notice was cut", status)
 			}
 		})
+	}
+}
+
+const (
+	statusLeakPath   = "/home/shan/.work/repo"
+	statusLeakSecret = "token=sk-SECRET-123"
+)
+
+func TestRefusalStatusNeverCarriesRawCauses(t *testing.T) {
+	languages := []struct {
+		name  string
+		lang  i18n.Language
+		label string
+	}{
+		{name: "english", lang: i18n.English, label: "delegate refused"},
+		{name: "french", lang: i18n.French, label: "delegate refusé"},
+	}
+	for _, language := range languages {
+		t.Run(language.name+" ordinary delegation error", func(t *testing.T) {
+			status := delegateStatusWith(language.lang, &erroringCoord{err: errors.New("git " + statusLeakPath + " " + statusLeakSecret)})
+			assertNoRawCause(t, status)
+			if status != language.label {
+				t.Fatalf("public status = %q, want the fixed label %q", status, language.label)
+			}
+		})
+		t.Run(language.name+" orphan with a failing rollback", func(t *testing.T) {
+			closer := &fakeCloser{err: errors.New("close " + statusLeakPath + " " + statusLeakSecret)}
+			status := delegateStatusWith(language.lang, orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
+				[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}))
+			assertNoRawCause(t, status)
+			if !strings.Contains(status, "lead-scripter") || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
+				t.Fatalf("public status %q does not carry the orphan notice", status)
+			}
+		})
+	}
+}
+
+func delegateStatusWith(lang i18n.Language, coordinator contracts.Coordinator) string {
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	d.operator = fixedLanguageSource(lang)
+	d.coordinator = coordinator
+	var emitted []contracts.Event
+	d.emitTap = func(e contracts.Event) { emitted = append(emitted, e) }
+
+	d.delegateTask(cancelledContext(), "scripter", "écris le module")
+
+	return firstStatusText(emitted)
+}
+
+func assertNoRawCause(t *testing.T, status string) {
+	t.Helper()
+	if strings.Contains(status, statusLeakPath) || strings.Contains(status, statusLeakSecret) {
+		t.Fatalf("public status %q carries the raw cause", status)
 	}
 }
 

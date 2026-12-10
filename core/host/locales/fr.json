@@ -205,6 +205,16 @@
     "other": "la session \"{{.Name}}\" reste en marche : le semis a expiré et son retour en arrière a échoué ({{.Detail}}). Fermez-la à la main avec herrscher session close {{.Name}}"
   },
   {
+    "id": "coordination.orphan_notice",
+    "description": "The status of a coordination left a session running after a failed rollback; Name is that session, its technical causes are kept out of the public status",
+    "other": "la session \"{{.Name}}\" reste en marche : le semis a expiré et son retour en arrière a échoué. Fermez-la à la main avec herrscher session close {{.Name}}"
+  },
+  {
+    "id": "coordination.orphan_report_refused",
+    "description": "A report refused because its session is an orphan left by a failed rollback; Name is that session",
+    "other": "la session \"{{.Name}}\" est orpheline d'un retour en arrière échoué et ne peut pas rapporter ; fermez-la avec herrscher session close {{.Name}}"
+  },
+  {
     "id": "coordination.seed_timed_out",
     "description": "A session created for a coordination whose seeding timed out and was rolled back; Name is the session",
     "other": "la session \"{{.Name}}\" a été créée, le semis a expiré : retour en arrière effectué"
@@ -756,8 +766,8 @@
   },
   {
     "id": "coordination.delegate_refused",
-    "description": "A task delegation refused, shown as an event; Detail holds the technical reason",
-    "other": "délégation refusée : {{.Detail}}"
+    "description": "A task delegation refused, shown as an event without its technical reason",
+    "other": "delegate refusé"
   },
   {
     "id": "warn.session_start",

@@ -149,6 +149,18 @@ func (c *coordinator) markOrphan(name string) {
 	c.orphans[name] = true
 }
 
+func (c *coordinator) unmarkOrphan(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.orphans, name)
+}
+
+func (c *coordinator) isOrphan(name string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.orphans[name]
+}
+
 type spawnPlan struct {
 	parent string
 	vendor string
@@ -192,6 +204,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	if err != nil {
 		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
 	}
+	c.unmarkOrphan(bName)
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
@@ -319,6 +332,9 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	from, ok := findByName(sessions, req.FromSession)
 	if !ok {
 		return "", wrapHost(c.messages, &UnknownError{Kind: kindWorker, Name: req.FromSession}, "report.wrap", nil)
+	}
+	if c.isOrphan(from.Name) {
+		return "", wrapHost(c.messages, &orphanReportError{messages: c.messages, Session: from.Name}, "report.wrap", nil)
 	}
 	if from.Parent == "" {
 		return "", wrapHost(c.messages, &noParentError{Session: req.FromSession}, "report.wrap", nil)

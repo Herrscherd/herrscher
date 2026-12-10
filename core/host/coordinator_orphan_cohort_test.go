@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -13,6 +14,16 @@ type growingSessions struct{ list []state.Session }
 
 func (g *growingSessions) SnapshotSessions() []state.Session {
 	return append([]state.Session(nil), g.list...)
+}
+
+func (g *growingSessions) remove(name string) {
+	kept := g.list[:0]
+	for idx := range g.list {
+		if g.list[idx].Name != name {
+			kept = append(kept, g.list[idx])
+		}
+	}
+	g.list = kept
 }
 
 type growingCreator struct {
@@ -29,14 +40,19 @@ func (g growingCreator) CreateCoordinated(_ context.Context, s contracts.CreateS
 type cohortWorld struct {
 	coordinator  *coordinator
 	sessions     *growingSessions
+	wt           *fakeWTC
+	refusedSeed  string
 	leadMessages []string
 }
 
-func newCohortWorld(refusedSeed string) *cohortWorld {
-	world := &cohortWorld{sessions: &growingSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}}}
-	wt := &fakeWTC{clean: true, branches: make(map[string]bool)}
+func newCohortWorld() *cohortWorld {
+	world := &cohortWorld{
+		sessions:    &growingSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}},
+		wt:          &fakeWTC{clean: true, branches: make(map[string]bool)},
+		refusedSeed: "lead-scripter",
+	}
 	seed := func(session, task string) bool {
-		if session == refusedSeed {
+		if session == world.refusedSeed {
 			return false
 		}
 		if session == "lead" {
@@ -44,18 +60,23 @@ func newCohortWorld(refusedSeed string) *cohortWorld {
 		}
 		return true
 	}
-	world.coordinator = newCoordinator(newHostMessages(), growingCreator{sessions: world.sessions, wt: wt},
-		fakeAgents{known: map[string]bool{"scripter": true, "reviewer": true}}, wt, world.sessions, &fakeCloser{err: errCloseRefused}, seed)
+	world.coordinator = newCoordinator(newHostMessages(), growingCreator{sessions: world.sessions, wt: world.wt},
+		fakeAgents{known: map[string]bool{"scripter": true, "reviewer": true}}, world.wt, world.sessions, &fakeCloser{err: errCloseRefused}, seed)
 	return world
 }
 
-func TestCohortIgnoresAnOrphanLeftByADelegation(t *testing.T) {
-	world := newCohortWorld("lead-scripter")
-	if _, err := world.coordinator.Delegate(cancelledContext(), contracts.DelegateRequest{
+func (w *cohortWorld) leaveOrphan(t *testing.T) {
+	t.Helper()
+	if _, err := w.coordinator.Delegate(cancelledContext(), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	}); err == nil {
 		t.Fatal("a delegation whose seed timed out must leave an orphan")
 	}
+}
+
+func TestCohortIgnoresAnOrphanLeftByADelegation(t *testing.T) {
+	world := newCohortWorld()
+	world.leaveOrphan(t)
 
 	workers, err := world.coordinator.FanOut(context.Background(), contracts.FanOutRequest{
 		FromSession: "lead", ToAgent: "reviewer", Tasks: []string{"relis a", "relis b"},
@@ -80,13 +101,43 @@ func TestCohortIgnoresAnOrphanLeftByADelegation(t *testing.T) {
 	}
 }
 
-func TestUnsealedReportTotalExcludesAnOrphan(t *testing.T) {
-	world := newCohortWorld("lead-scripter")
-	if _, err := world.coordinator.Delegate(cancelledContext(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
-	}); err == nil {
-		t.Fatal("a delegation whose seed timed out must leave an orphan")
+func TestOrphanCannotReportIntoASealedCohort(t *testing.T) {
+	world := newCohortWorld()
+	world.leaveOrphan(t)
+
+	workers, err := world.coordinator.FanOut(context.Background(), contracts.FanOutRequest{
+		FromSession: "lead", ToAgent: "reviewer", Tasks: []string{"relis"},
+	})
+	if err != nil || len(workers) != 1 {
+		t.Fatalf("fanout = %v, %v; want one worker", workers, err)
 	}
+	if _, err := world.coordinator.Seal(context.Background(), contracts.SealRequest{FromSession: "lead", Expected: 1}); err != nil {
+		t.Fatalf("seal: %v", err)
+	}
+
+	if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: "lead-scripter", Summary: "fini"}); err == nil {
+		t.Fatal("an orphan must not report into the cohort")
+	} else if _, found := errors.AsType[*orphanReportError](err); !found {
+		t.Fatalf("orphan report error = %v, want the typed orphan refusal", err)
+	}
+	if len(world.leadMessages) != 0 {
+		t.Fatalf("the lead received the orphan report: %v", world.leadMessages)
+	}
+
+	if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: workers[0], Summary: "relu"}); err != nil {
+		t.Fatalf("report of %s: %v", workers[0], err)
+	}
+	if len(world.leadMessages) != 1 {
+		t.Fatalf("lead received %d reports, want 1: %v", len(world.leadMessages), world.leadMessages)
+	}
+	if msg := world.leadMessages[0]; !strings.Contains(msg, "(1/1)") || !strings.Contains(msg, "cohorte complète") {
+		t.Fatalf("report = %q, want the real worker alone at (1/1), complete", msg)
+	}
+}
+
+func TestUnsealedReportTotalExcludesAnOrphan(t *testing.T) {
+	world := newCohortWorld()
+	world.leaveOrphan(t)
 
 	worker, err := world.coordinator.Delegate(context.Background(), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "reviewer", Task: "relis",
@@ -97,11 +148,65 @@ func TestUnsealedReportTotalExcludesAnOrphan(t *testing.T) {
 	if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: worker, Summary: "relu"}); err != nil {
 		t.Fatalf("report of %s: %v", worker, err)
 	}
+	if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: "lead-scripter", Summary: "fini"}); err == nil {
+		t.Fatal("an orphan must not report into an unsealed cohort")
+	}
 
 	if len(world.leadMessages) != 1 {
 		t.Fatalf("lead received %d reports, want 1: %v", len(world.leadMessages), world.leadMessages)
 	}
 	if msg := world.leadMessages[0]; !strings.Contains(msg, "(1/1)") || !strings.Contains(msg, "tous les workers ont livré") {
 		t.Fatalf("report = %q, want the single delivered worker counted as (1/1) and complete", msg)
+	}
+}
+
+func TestRecreatedWorkerUnderAnOrphanedNameIsCounted(t *testing.T) {
+	world := newCohortWorld()
+	world.leaveOrphan(t)
+	world.sessions.remove("lead-scripter")
+	delete(world.wt.branches, world.wt.Branch("lead-scripter"))
+	world.refusedSeed = ""
+
+	worker, err := world.coordinator.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
+	})
+	if err != nil {
+		t.Fatalf("delegate after the orphan was closed: %v", err)
+	}
+	if worker != "lead-scripter" {
+		t.Fatalf("recreated worker = %q, want the freed name lead-scripter", worker)
+	}
+	if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: worker, Summary: "écrit"}); err != nil {
+		t.Fatalf("report of the recreated worker: %v", err)
+	}
+	if len(world.leadMessages) != 1 {
+		t.Fatalf("lead received %d reports, want 1: %v", len(world.leadMessages), world.leadMessages)
+	}
+	if msg := world.leadMessages[0]; !strings.Contains(msg, "(1/1)") || !strings.Contains(msg, "tous les workers ont livré") {
+		t.Fatalf("report = %q, want the recreated worker counted as (1/1) and complete", msg)
+	}
+}
+
+func TestForgottenOrphanLeavesNoMarkBehind(t *testing.T) {
+	world := newCohortWorld()
+	world.leaveOrphan(t)
+	world.sessions.remove("lead-scripter")
+	delete(world.wt.branches, world.wt.Branch("lead-scripter"))
+	world.refusedSeed = ""
+	world.coordinator.forget("lead-scripter")
+
+	workers, err := world.coordinator.FanOut(context.Background(), contracts.FanOutRequest{
+		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b"},
+	})
+	if err != nil || len(workers) != 2 {
+		t.Fatalf("fanout after the orphan was closed = %v, %v; want two workers", workers, err)
+	}
+	for _, worker := range workers {
+		if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: worker, Summary: "fait"}); err != nil {
+			t.Fatalf("report of %s: %v", worker, err)
+		}
+	}
+	if last := world.leadMessages[len(world.leadMessages)-1]; !strings.Contains(last, "(2/2)") || !strings.Contains(last, "cohorte complète") {
+		t.Fatalf("last report = %q, want the sealed cohort complete at (2/2)", last)
 	}
 }

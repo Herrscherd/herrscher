@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
@@ -72,7 +73,7 @@ func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) 
 		FromSession: d.name, ToAgent: toAgent, Task: task,
 	})
 	if err != nil {
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.delegate_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()})})
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.refusedStatus("coordination.delegate_refused", nil, err)})
 		return &contracts.CoordinationEvent{
 			Kind: "delegate_failed", SourceSession: d.name,
 			Agent: toAgent, Summary: sanitizeCoordinationError(localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err)),
@@ -84,6 +85,13 @@ func (d *sessionDriver) delegateTask(ctx context.Context, toAgent, task string) 
 	}
 }
 
+func (d *sessionDriver) refusedStatus(key string, params map[string]any, err error) string {
+	if orphan, found := errors.AsType[*orphanedSessionError](err); found {
+		return d.hostText("coordination.orphan_notice", map[string]any{nameParam: orphan.Session})
+	}
+	return d.hostText(key, params)
+}
+
 func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks []string) {
 	spawned, err := d.coordinator.FanOut(ctx, contracts.FanOutRequest{
 		FromSession: d.name, ToAgent: toAgent, Tasks: tasks,
@@ -91,7 +99,7 @@ func (d *sessionDriver) launchCohort(ctx context.Context, toAgent string, tasks 
 	if err != nil {
 		d.fanOut(ctx, contracts.Event{
 			T:    eventwire.EventStatus,
-			Text: d.hostText("coordination.fanout_partial", map[string]any{"Launched": len(spawned), detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()}),
+			Text: d.refusedStatus("coordination.fanout_partial", map[string]any{"Launched": len(spawned), detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()}, err),
 		})
 		return
 	}
@@ -106,7 +114,7 @@ func (d *sessionDriver) routeTask(ctx context.Context, role, task string) {
 		FromSession: d.name, Role: role, Task: task,
 	})
 	if err != nil {
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.route_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()})})
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.refusedStatus("coordination.route_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()}, err)})
 		return
 	}
 	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.routed", map[string]any{agentParam: toAgent, "Session": session})})
@@ -137,7 +145,7 @@ func (d *sessionDriver) handoffTask(ctx context.Context, toAgent, task string) {
 	if _, err := d.coordinator.Handoff(ctx, contracts.HandoffRequest{
 		FromSession: d.name, ToAgent: toAgent, Task: task,
 	}); err != nil {
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.handoff_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()})})
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.refusedStatus("coordination.handoff_refused", map[string]any{detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()}, err)})
 	}
 }
 

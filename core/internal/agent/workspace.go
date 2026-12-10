@@ -185,8 +185,8 @@ func (a Agent) userNotes(worktree string) (string, bool, error) {
 	return substituteWorktree(string(raw), worktree), true, nil
 }
 
-func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) ([]providerFile, error) {
-	kind, err := resolveKind(kind)
+func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (files []providerFile, err error) {
+	kind, err = resolveKind(kind)
 	if err != nil {
 		return nil, err
 	}
@@ -202,8 +202,10 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) ([
 	if err != nil {
 		return nil, err
 	}
-	files, prepareErr := runPreparer(ctx, decl, scratch, input)
-	return files, errors.Join(prepareErr, os.RemoveAll(scratch))
+	defer func() {
+		err = errors.Join(err, os.RemoveAll(scratch))
+	}()
+	return runPreparer(ctx, decl, scratch, input)
 }
 
 func enforcesApprovals(kind string) bool {

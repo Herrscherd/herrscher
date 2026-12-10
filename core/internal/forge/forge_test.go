@@ -15,7 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/forgetest"
 )
 
-const testToken = "ghp_testsecret123"
+const testToken = "zqtk_testsecret123"
 
 func basicTestHeader() string {
 	return base64.StdEncoding.EncodeToString([]byte("x-access-token:" + testToken))
@@ -276,22 +276,22 @@ func TestCloneOwnerNameTokenOnlyInEnvironment(t *testing.T) {
 
 func TestCloneRefusesBeforeAnyGitCommand(t *testing.T) {
 	cases := map[string]string{
-		"ssh://github.com/owner/repo":            "ssh URL without the git user",
+		"ssh://forge.example.test/owner/repo":    "ssh URL without the git user",
 		"https://forge.example.test/owner/repo?": "query",
 		"https://forge.example.test/owner/..":    "dot-dot name",
 		"owner/-repo":                            "leading dash",
 		"owner/repo.git/..":                      "dot-dot segment after the suffix",
-		"github.com/owner/repo":                  "host-prefixed bare path",
+		"forge.example.test/owner/repo":          "host-prefixed bare path",
 		"owner/repo\n":                           "control character",
 		"":                                       "empty",
 		"git@-oProxyCommand=x:p/q":               "dash-led intranet host, scp form",
 		"https://-x/p":                           "dash-led intranet host, https form",
-		"ssh://-oProxy@gitlab/g/p":               "dash-led user of an intranet host",
-		"https://gitlab/g/..":                    "dot-dot name on an intranet host",
-		"https://gitlab/g/-p":                    "leading dash name on an intranet host",
-		"https://gitlab/g/p.git?x=1":             "query on an intranet host",
-		"https://forge.example.test/owner":       "github.com without a repository name",
-		"git@gitlab.example.com:onlyone":         "dotted host without a repository name",
+		"ssh://-oProxy@intranet/g/p":             "dash-led user of an intranet host",
+		"https://intranet/g/..":                  "dot-dot name on an intranet host",
+		"https://intranet/g/-p":                  "leading dash name on an intranet host",
+		"https://intranet/g/p.git?x=1":           "query on an intranet host",
+		"https://forge.example.test/owner":       "forge host without a repository name",
+		"git@other.example.test:onlyone":         "dotted host without a repository name",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -311,7 +311,7 @@ func TestCloneRefusedIntranetSpecNeverShowsItsUserinfo(t *testing.T) {
 	runner := &fakeRunner{}
 	client := testClient(t, fakeCreds{secret: testToken}, nil, runner)
 
-	_, err := client.Clone(context.Background(), "ssh://git:hunter2@gitlab/g/-p", t.TempDir())
+	_, err := client.Clone(context.Background(), "ssh://git:hunter2@intranet/g/-p", t.TempDir())
 	if !errors.Is(err, ErrRepoSpec) {
 		t.Fatalf("err = %v, want ErrRepoSpec", err)
 	}
@@ -330,12 +330,12 @@ func TestDisplaySpecKeepsHostAndPathButNeverTheSecret(t *testing.T) {
 		want   string
 		secret string
 	}{
-		{"scp with git user", "git@gitlab.example.com:group/project.git", "[redacted]@gitlab.example.com:group/project.git", ""},
-		{"scp with user:secret", "token:hunter2@github.example.com:owner/repo.git", "[redacted]@github.example.com:owner/repo.git", "hunter2"},
+		{"scp with git user", "git@other.example.test:group/project.git", "[redacted]@other.example.test:group/project.git", ""},
+		{"scp with user:secret", "token:hunter2@forge.example.test:owner/repo.git", "[redacted]@forge.example.test:owner/repo.git", "hunter2"},
 		{"scp password containing an at sign", "token:ho@cret@host:p/q", "[redacted]@host:p/q", "cret"},
 		{"scp dash-led host", "git@-oProxyCommand=x:p/q", "[redacted]@-oProxyCommand=x:p/q", ""},
-		{"URL with user:password", "https://deploy:hunter2@gitlab.example.com/group/project.git", "https://gitlab.example.com/group/project.git", "hunter2"},
-		{"URL without userinfo", "https://gitlab.example.com/group/project.git", "https://gitlab.example.com/group/project.git", ""},
+		{"URL with user:password", "https://deploy:hunter2@other.example.test/group/project.git", "https://other.example.test/group/project.git", "hunter2"},
+		{"URL without userinfo", "https://other.example.test/group/project.git", "https://other.example.test/group/project.git", ""},
 		{"owner/name", "owner/name", "owner/name", ""},
 	}
 	for _, tc := range cases {
@@ -353,8 +353,8 @@ func TestDisplaySpecKeepsHostAndPathButNeverTheSecret(t *testing.T) {
 
 func TestCloneAcceptsSSHFormsWithoutToken(t *testing.T) {
 	cases := map[string]string{
-		"git@forge.example.test:owner/repo.git": "scp form",
-		"ssh://git@github.com/owner/repo.git":   "ssh URL",
+		"git@forge.example.test:owner/repo.git":       "scp form",
+		"ssh://git@forge.example.test/owner/repo.git": "ssh URL",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -376,10 +376,10 @@ func TestCloneAcceptsSSHFormsWithoutToken(t *testing.T) {
 
 func TestCloneIntranetHostWithoutDotClonesAnonymously(t *testing.T) {
 	cases := map[string]string{
-		"git@gitlab:group/p.git":        "scp form",
-		"ssh://git@gitlab/group/p.git":  "ssh URL",
-		"https://gitlab/g/p.git":        "https URL",
-		"ssh://git@gitlab:2222/g/p.git": "ssh URL with a port",
+		"git@intranet:group/p.git":        "scp form",
+		"ssh://git@intranet/group/p.git":  "ssh URL",
+		"https://intranet/g/p.git":        "https URL",
+		"ssh://git@intranet:2222/g/p.git": "ssh URL with a port",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -445,9 +445,9 @@ func TestCloneZeroTokenIsAnonymous(t *testing.T) {
 
 func TestCloneTokenNeverGoesToAnotherHost(t *testing.T) {
 	cases := map[string]string{
-		"https://selfhosted.example.com/owner/repo": "self-hosted forge host",
-		"https://other.example.test/owner/repo.git": "other forge host",
-		"https://github.com.evil.test/o/r":          "lookalike host",
+		"https://selfhosted.example.test/owner/repo": "self-hosted forge host",
+		"https://other.example.test/owner/repo.git":  "other forge host",
+		"https://forge.example.test.evil.test/o/r":   "lookalike host",
 	}
 	for spec, why := range cases {
 		t.Run(why, func(t *testing.T) {
@@ -570,11 +570,11 @@ func TestCloneIgnoresAnInheritedConfigCountAndCarriesTheToken(t *testing.T) {
 func TestCloneErrorNeverCarriesUserinfoFromAnInvalidSpec(t *testing.T) {
 	const secret = "SUPERSECRET"
 	cases := []string{
-		"https://x-access-token:" + secret + "@github.com/owner/repo.git/..",
-		"https://x-access-token:" + secret + "@github.com/owner/repo?token=" + secret,
-		"ssh://x-access-token:" + secret + "@github.com/owner/repo\n",
+		"https://x-access-token:" + secret + "@forge.example.test/owner/repo.git/..",
+		"https://x-access-token:" + secret + "@forge.example.test/owner/repo?token=" + secret,
+		"ssh://x-access-token:" + secret + "@forge.example.test/owner/repo\n",
 		"https://x-access-token:" + secret + "@gith\nub.com/owner/repo",
-		"x-access-token:" + secret + "@github.com/owner/repo",
+		"x-access-token:" + secret + "@forge.example.test/owner/repo",
 	}
 	for _, spec := range cases {
 		t.Run(spec, func(t *testing.T) {
@@ -597,9 +597,9 @@ func TestCloneErrorNeverCarriesUserinfoFromAnInvalidSpec(t *testing.T) {
 
 func TestCloneSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
 	cases := map[string]string{
-		"git@gitlab.com:group/project.git":                    "hosted scp form",
-		"git@gitlab.example.com:group/project.git":            "self-hosted scp form",
-		"ssh://git@gitlab.example.com:2222/group/project.git": "self-hosted ssh URL with a port",
+		"git@hosted.example.test:group/project.git":           "hosted scp form",
+		"git@other.example.test:group/project.git":            "self-hosted scp form",
+		"ssh://git@other.example.test:2222/group/project.git": "self-hosted ssh URL with a port",
 		"git@10.0.0.5:group/project.git":                      "self-hosted scp form on an address",
 	}
 	for spec, why := range cases {

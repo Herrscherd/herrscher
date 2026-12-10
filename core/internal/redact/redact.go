@@ -2,6 +2,7 @@
 package redact
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,7 +15,11 @@ const maxOutputRunes = 4096
 
 const mask = "REDACTED"
 
-const shapeBody = `[A-Za-z0-9_-]{16,}`
+const shapeCharacter = `[A-Za-z0-9_-]`
+
+const shapeBody = shapeCharacter + `{16,}`
+
+const shortShapeBodyMinLen = 20
 
 type rule struct {
 	re   *regexp.Regexp
@@ -41,26 +46,40 @@ func shapePrefixes() []string {
 	return prefixes
 }
 
-func shapeAlternation(prefixes []string) string {
+func quotedPrefixes(prefixes []string) string {
 	quoted := make([]string, 0, len(prefixes))
 	for _, prefix := range prefixes {
 		quoted = append(quoted, regexp.QuoteMeta(prefix))
 	}
-	return "(?:" + strings.Join(quoted, "|") + ")" + shapeBody
+	return "(?:" + strings.Join(quoted, "|") + ")"
+}
+
+func shapeAlternation(prefixes []string) string {
+	return quotedPrefixes(prefixes) + shapeBody
+}
+
+func shortShapeBody() string {
+	alternatives := make([]string, 0, shortShapeBodyMinLen)
+	for before := range shortShapeBodyMinLen - 1 {
+		alternatives = append(alternatives, fmt.Sprintf("%s{%d}[A-Z]%s{%d,}", shapeCharacter, before, shapeCharacter, shortShapeBodyMinLen-1-before))
+	}
+	alternatives = append(alternatives, fmt.Sprintf("%s{%d,}[A-Z]%s*", shapeCharacter, shortShapeBodyMinLen-1, shapeCharacter))
+	return "(?:" + strings.Join(alternatives, "|") + ")"
 }
 
 func shapeSources() []string {
-	var glued, separated []string
+	var glued, short []string
 	for _, prefix := range shapePrefixes() {
 		if len(prefix) >= gluedMinPrefixLen {
 			glued = append(glued, prefix)
 		} else {
-			separated = append(separated, prefix)
+			short = append(short, prefix)
 		}
 	}
 	return []string{
 		`(^|(?s:.))(` + shapeAlternation(glued) + `)`,
-		`(^|[^A-Za-z0-9])(` + shapeAlternation(separated) + `)`,
+		`(^|[^A-Za-z0-9])(` + shapeAlternation(short) + `)`,
+		`(^|(?s:.))(` + quotedPrefixes(short) + shortShapeBody() + `)`,
 	}
 }
 

@@ -48,7 +48,7 @@ func TestSessionListShowsTheStateOfThePullRequest(t *testing.T) {
 func TestSessionListJSONCarriesThePullRequestWithStableStates(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{
-		{Name: "alpha", PullRequest: 42, PullRequestState: contracts.PullRequestOpen, PullRequestDraft: true, PullRequestURL: "https://github.com/acme/widget/pull/42"},
+		{Name: "alpha", PullRequest: 42, PullRequestState: contracts.PullRequestOpen, PullRequestDraft: true, PullRequestURL: "https://forge.example.test/acme/widget/pull/42"},
 		{Name: "beta", PullRequest: 7},
 		{Name: "gamma"},
 		{Name: "delta", PullRequest: 5, PullRequestState: contracts.PullRequestClosed},
@@ -65,7 +65,7 @@ func TestSessionListJSONCarriesThePullRequestWithStableStates(t *testing.T) {
 	if !ok {
 		t.Fatalf("alpha has no pullRequest object: %v", got[0])
 	}
-	if alpha["number"] != float64(42) || alpha["state"] != "open" || alpha["draft"] != true || alpha["url"] != "https://github.com/acme/widget/pull/42" {
+	if alpha["number"] != float64(42) || alpha["state"] != "open" || alpha["draft"] != true || alpha["url"] != "https://forge.example.test/acme/widget/pull/42" {
 		t.Fatalf("alpha pullRequest = %v, want number 42, state open, draft, url", alpha)
 	}
 	beta, ok := got[1]["pullRequest"].(map[string]any)

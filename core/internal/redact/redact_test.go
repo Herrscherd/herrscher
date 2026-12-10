@@ -7,16 +7,16 @@ import (
 )
 
 func TestOutputMasksSecrets(t *testing.T) {
-	registerSecretShapes(t, "ghp_", "github_pat_")
+	registerSecretShapes(t, "zqtk_", "zqpat_")
 	cases := []struct {
 		name       string
 		in         string
 		wantAbsent string
 		wantKeep   string
 	}{
-		{"url userinfo", "fatal: unable to access https://alice:s3cr3t@forge.example.com/x.git", "s3cr3t", "forge.example.com"},
-		{"gh classic token", "error: bad credentials ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "bad credentials"},
-		{"gh fine-grained pat", "token github_pat_11ABCDEFG0abcdefghijklmnop rejected", "github_pat_11ABCDEFG0abcdefghijklmnop", "rejected"},
+		{"url userinfo", "fatal: unable to access https://alice:s3cr3t@forge.example.test/x.git", "s3cr3t", "forge.example.test"},
+		{"plugin token form", "error: bad credentials zqtk_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "zqtk_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "bad credentials"},
+		{"plugin fine-grained form", "token zqpat_11ABCDEFG0abcdefghijklmnop rejected", "zqpat_11ABCDEFG0abcdefghijklmnop", "rejected"},
 		{"bearer header", "Authorization: Bearer eyJhbGciOi.foo.bar", "eyJhbGciOi.foo.bar", "Bearer"},
 		{"password field", "url?token=abc123&password=hunter2 nope", "hunter2", "nope"},
 		{"api_key query", "GET https://h.test/v1?api_key=XYZ123&a=1 failed", "XYZ123", "failed"},
@@ -52,8 +52,8 @@ func TestOutputMasksTheSecretShapesAPluginDeclares(t *testing.T) {
 
 func TestOutputKeepsPluginShapeNoPluginDeclares(t *testing.T) {
 	registerSecretShapes(t)
-	got := Output([]byte("upstream rejected ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today"))
-	if got != "upstream rejected ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today" {
+	got := Output([]byte("upstream rejected zqtk_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today"))
+	if got != "upstream rejected zqtk_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 today" {
 		t.Fatalf("undeclared plugin shape altered: %q", got)
 	}
 }
@@ -167,6 +167,41 @@ func TestOutputKeepsWordsEndingInAShapePrefix(t *testing.T) {
 	for _, line := range []string{
 		"risk-management-review-2026 is ready",
 		"desk-top-review-2026 is ready",
+	} {
+		if got := Output([]byte(line)); got != line {
+			t.Fatalf("word altered by the shape matcher: %q", got)
+		}
+	}
+}
+
+func TestOutputMasksShortShapesGluedToAWordWhenTheBodyHasAnUppercase(t *testing.T) {
+	registerSecretShapes(t)
+	cases := []struct {
+		name   string
+		in     string
+		secret string
+	}{
+		{"short prefix glued to a letter", "xsk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"short prefix glued to a word", "tokensk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"realistic project key glued to a word", "tokensk-proj-Xk3vQ9mL2pR7nT4wZ8sB", "proj-Xk3vQ9mL2pR7nT4wZ8sB"},
+		{"uppercase only in the last character", "xsk-live-abcdefghijklmnopqrstU", "live-abcdefghijklmnopqrstU"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Output([]byte("rejected " + c.in + " today"))
+			if strings.Contains(got, c.secret) {
+				t.Fatalf("short shape glued to a word leaked: %q", got)
+			}
+		})
+	}
+}
+
+func TestOutputKeepsShortGluedPrefixWithoutAnUppercaseOrALongEnoughBody(t *testing.T) {
+	registerSecretShapes(t)
+	for _, line := range []string{
+		"xsk-live-abcdefghijklmnopqrst is ready",
+		"tasksk-Oops is ready",
+		"risk-management-review-2026 is ready",
 	} {
 		if got := Output([]byte(line)); got != line {
 			t.Fatalf("word altered by the shape matcher: %q", got)

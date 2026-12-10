@@ -21,7 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const prTestSecret = "ghp_hardeningsecret0123456789"
+const prTestSecret = "zqtk_hardeningsecret0123456789"
 
 type fixedPRCredentials struct {
 	token contracts.ForgeToken

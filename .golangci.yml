@@ -359,6 +359,9 @@ linters:
       - path: ^core/host/webhookkey\.go$
         linters: [gochecknoglobals]
         text: "capturedWebhook"
+      - path: ^core/internal/agent/workspace\.go$
+        linters: [gochecknoglobals]
+        text: "selfToolsSwitch"
       - path: ^core/vault/keystore\.go$
         linters: [gochecknoglobals]
         text: "^osGate is a global"

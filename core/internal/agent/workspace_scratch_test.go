@@ -48,7 +48,8 @@ func TestWorkspaceScratchIsPrivateAndGoneWhenThePreparerPanics(t *testing.T) {
 				t.Fatal("the probe did not panic")
 			}
 		}()
-		_, _ = prepareWorkspace(t.Context(), kind, workspaceInput{worktree: t.TempDir()})
+		files, err := prepareWorkspace(t.Context(), kind, workspaceInput{worktree: t.TempDir()})
+		t.Fatalf("the probe returned %v, %v instead of panicking", files, err)
 	}()
 	if perm != 0o700 {
 		t.Fatalf("the scratch directory is %o, want 0700: it holds the servers' environment values", perm)

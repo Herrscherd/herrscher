@@ -45,6 +45,8 @@ const (
 	envGatewayKey     = "TESTBACKEND_API_KEY"
 	envModel          = "TESTBACKEND_MODEL"
 	envOAuthVar       = "TESTBACKEND_OAUTH_TOKEN"
+	cursorKind        = "cursor"
+	antigravityKind   = "antigravity"
 	envSessionConf    = "TESTBACKEND_SESSION_CONFIG"
 	provider          = config.ProviderOpenAI
 	gatewayModel      = "gpt-gateway"
@@ -67,14 +69,14 @@ func Declare(registry *contracts.Registry) {
 // DeclareVendors registers the fixture declaration under the vendor kinds of the pinned backend modules, each with the files that module owns, so that host and manager tests see the same ownership as a daemon does.
 func DeclareVendors(registry *contracts.Registry) {
 	owned := map[string][]string{
-		"claude":      {".mcp.json", ".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/USER.md"},
-		"codex":       {".codex/config.toml", agentsFile},
-		"grok":        {".grok/hooks/herrscher-approve.json", agentsFile},
-		"cursor":      {".cursor/mcp.json", agentsFile},
-		"antigravity": {agentsFile},
+		"claude":        {".mcp.json", ".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/USER.md"},
+		"codex":         {".codex/config.toml", agentsFile},
+		"grok":          {".grok/hooks/herrscher-approve.json", agentsFile},
+		cursorKind:      {".cursor/mcp.json", agentsFile},
+		antigravityKind: {agentsFile},
 	}
-	unenforced := map[string]bool{"antigravity": true, "cursor": true}
-	for _, kind := range []string{"antigravity", "claude", "codex", "cursor", "grok"} {
+	unenforced := map[string]bool{antigravityKind: true, cursorKind: true}
+	for _, kind := range []string{antigravityKind, "claude", "codex", cursorKind, "grok"} {
 		fixture := plugin(nil, nil, nil)
 		fixture.Manifest.Kind = kind
 		if unenforced[kind] {

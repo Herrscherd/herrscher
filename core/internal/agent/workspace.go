@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync/atomic"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -26,15 +27,22 @@ const (
 	workspaceScratchPrefix = "herrscher-workspace-"
 )
 
-var selfToolsOff atomic.Bool
+var selfToolsSwitch struct {
+	mu  sync.Mutex
+	off bool
+}
 
 // SetSelfToolsOff records the operator's switch for the herrscher MCP server: every workspace this process prepares leaves it out, whichever request prepares it.
 func SetSelfToolsOff(off bool) {
-	selfToolsOff.Store(off)
+	selfToolsSwitch.mu.Lock()
+	defer selfToolsSwitch.mu.Unlock()
+	selfToolsSwitch.off = off
 }
 
 func selfToolsEnabled() bool {
-	return !selfToolsOff.Load()
+	selfToolsSwitch.mu.Lock()
+	defer selfToolsSwitch.mu.Unlock()
+	return !selfToolsSwitch.off
 }
 
 // UnknownBackendError reports a session whose backend declares no workspace, so the host has no files to give it.
@@ -185,8 +193,8 @@ func (a Agent) userNotes(worktree string) (string, bool, error) {
 	return substituteWorktree(string(raw), worktree), true, nil
 }
 
-func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (files []providerFile, err error) {
-	kind, err = resolveKind(kind)
+func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) ([]providerFile, error) {
+	kind, err := resolveKind(kind)
 	if err != nil {
 		return nil, err
 	}
@@ -202,10 +210,21 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (f
 	if err != nil {
 		return nil, err
 	}
+	completed := false
 	defer func() {
-		err = errors.Join(err, os.RemoveAll(scratch))
+		if !completed {
+			removeScratch(scratch)
+		}
 	}()
-	return runPreparer(ctx, decl, scratch, input)
+	files, prepareErr := runPreparer(ctx, decl, scratch, input)
+	completed = true
+	return files, errors.Join(prepareErr, os.RemoveAll(scratch))
+}
+
+func removeScratch(dir string) {
+	if err := os.RemoveAll(dir); err != nil {
+		slog.Warn("remove the workspace scratch directory", "dir", dir, "err", err)
+	}
 }
 
 func enforcesApprovals(kind string) bool {

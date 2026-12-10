@@ -60,18 +60,9 @@ func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelect
 	if err != nil {
 		return nil, err
 	}
-	accepted := make(map[string]string, len(tracked))
-	var regenerated []trackedFile
-	for _, file := range tracked {
-		if !slices.ContainsFunc(files, func(generated providerFile) bool { return generated.rel == file.rel }) {
-			hash, err := currentTrackedHash(worktree, file.rel)
-			if err != nil {
-				return nil, err
-			}
-			accepted[file.rel] = hash
-			continue
-		}
-		regenerated = append(regenerated, file)
+	accepted, regenerated, err := leaveUnregeneratedTracked(worktree, tracked, files)
+	if err != nil {
+		return nil, err
 	}
 	if len(regenerated) == 0 {
 		return accepted, nil
@@ -83,6 +74,27 @@ func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelect
 	if carriesEnvironment(selection) {
 		return nil, &TrackedSecretError{Path: regenerated[0].name}
 	}
+	return acceptRegeneratedTracked(ctx, worktree, gate, regenerated, files, accepted)
+}
+
+func leaveUnregeneratedTracked(worktree string, tracked []trackedFile, files []providerFile) (map[string]string, []trackedFile, error) {
+	accepted := make(map[string]string, len(tracked))
+	var regenerated []trackedFile
+	for _, file := range tracked {
+		if slices.ContainsFunc(files, func(generated providerFile) bool { return generated.rel == file.rel }) {
+			regenerated = append(regenerated, file)
+			continue
+		}
+		hash, err := currentTrackedHash(worktree, file.rel)
+		if err != nil {
+			return nil, nil, err
+		}
+		accepted[file.rel] = hash
+	}
+	return accepted, regenerated, nil
+}
+
+func acceptRegeneratedTracked(ctx context.Context, worktree string, gate TrackedGate, regenerated []trackedFile, files []providerFile, accepted map[string]string) (map[string]string, error) {
 	retained, err := retainedTrackedFiles(worktree, regenerated, files)
 	if err != nil {
 		return nil, err

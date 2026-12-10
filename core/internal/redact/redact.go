@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -43,16 +44,31 @@ func ShapePattern() string {
 	return "(?:" + strings.Join(quoted, "|") + ")" + shapeBody
 }
 
-func activeRules() []rule {
-	return append(slices.Clone(rules), rule{regexp.MustCompile(ShapePattern()), mask})
+var shapeMemo struct {
+	mu       sync.Mutex
+	source   string
+	compiled *regexp.Regexp
+}
+
+// ShapeRegexp returns the matcher of the token forms masked everywhere: group 1 is the character before a token, group 2 the token. It is compiled once per declared set of shapes.
+func ShapeRegexp() *regexp.Regexp {
+	source := `(^|[^A-Za-z0-9_])(` + ShapePattern() + `)`
+	shapeMemo.mu.Lock()
+	defer shapeMemo.mu.Unlock()
+	if shapeMemo.compiled == nil || shapeMemo.source != source {
+		shapeMemo.compiled = regexp.MustCompile(source)
+		shapeMemo.source = source
+	}
+	return shapeMemo.compiled
 }
 
 // Output masks credential-shaped substrings in b and caps the result length, trimming surrounding whitespace.
 func Output(b []byte) string {
 	text := strings.TrimSpace(string(b))
-	for _, r := range activeRules() {
+	for _, r := range rules {
 		text = r.re.ReplaceAllString(text, r.repl)
 	}
+	text = ShapeRegexp().ReplaceAllString(text, `${1}`+mask)
 	if rs := []rune(text); len(rs) > maxOutputRunes {
 		text = string(rs[:maxOutputRunes]) + "… (truncated)"
 	}

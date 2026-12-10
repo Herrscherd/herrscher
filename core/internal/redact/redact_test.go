@@ -57,6 +57,28 @@ func TestOutputKeepsPluginShapeNoPluginDeclares(t *testing.T) {
 	}
 }
 
+func TestOutputKeepsWordsWhoseTailLooksLikeAShape(t *testing.T) {
+	const line = "branch risk-management-review-2026 is ready"
+	if got := Output([]byte(line)); got != line {
+		t.Fatalf("word altered by the shape matcher: %q", got)
+	}
+}
+
+func TestShapeRegexpIsCompiledOncePerDeclaredSet(t *testing.T) {
+	first := ShapeRegexp()
+	if ShapeRegexp() != first {
+		t.Fatal("ShapeRegexp recompiled although the declared shapes did not change")
+	}
+	registerSecretShapes(t, "zq_")
+	second := ShapeRegexp()
+	if second == first {
+		t.Fatal("ShapeRegexp kept the matcher of the previous declared set")
+	}
+	if ShapeRegexp() != second {
+		t.Fatal("ShapeRegexp recompiled again without a change")
+	}
+}
+
 func TestOutputMasksEveryBuiltinShapeWithoutAnyPlugin(t *testing.T) {
 	registerSecretShapes(t)
 	for _, token := range []string{

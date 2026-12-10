@@ -17,10 +17,10 @@ func approvalWords(command string) ([]string, bool) {
 	if !ok || len(words) < 3 || len(words) > 4 {
 		return nil, false
 	}
-	if words[1] != approveWord || words[2] != hookWord {
+	if words[1] != approvalArg || words[2] != hookArg {
 		return nil, false
 	}
-	if len(words) == 4 && words[3] != rtkFlagWord {
+	if len(words) == 4 && words[3] != rtkArg {
 		return nil, false
 	}
 	return words, true

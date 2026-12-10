@@ -15,7 +15,7 @@ import (
 
 func compactModel(t *testing.T, backend *fakeBackend) *model {
 	t.Helper()
-	backend.sessions = []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "claude"}}
+	backend.sessions = []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}
 	m := startedModel(backend)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.ensureTab("c")

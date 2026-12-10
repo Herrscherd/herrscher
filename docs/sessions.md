@@ -322,7 +322,7 @@ The other ways to cut what a session sends to the model are in
 
 Without `--model`, a session's vendor is the first of these that is set:
 `--vendor`, then the vendor whose CLI the `--cmd` binary is (`claude`, `codex`,
-`cursor-agent`, `grok` or `agy`), then `HERRSCHER_BACKEND`. A `--cmd` left unset is the
+`agent`, `grok` or `agy`), then `HERRSCHER_BACKEND`. A `--cmd` left unset is the
 host's default command, and a vendor whose CLI is not that command runs its own
 default instead, so `--vendor grok` runs `grok` without a `--cmd`. With `--model`, the model names its
 vendor: `--vendor` or `HERRSCHER_BACKEND`, when set, must agree with it, and

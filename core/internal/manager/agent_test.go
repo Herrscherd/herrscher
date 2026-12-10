@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -140,7 +142,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mcp, err := os.ReadFile(filepath.Join(worktreeDir, ".mcp.json"))
+	mcp, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatalf("read .mcp.json: %v", err)
 	}
@@ -151,17 +153,16 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 		t.Fatalf(".mcp.json missing neublox:\n%s", mcp)
 	}
 
-	settings, err := os.ReadFile(filepath.Join(worktreeDir, ".claude", "settings.json"))
+	settings, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))
 	if err != nil {
-		t.Fatalf("read settings.json: %v", err)
+		t.Fatalf("read the workspace: %v", err)
 	}
 	if strings.Contains(string(settings), "enableAllProjectMcpServers") {
-		t.Fatalf("settings.json approves every project server:\n%s", settings)
+		t.Fatalf("the workspace approves every project server:\n%s", settings)
 	}
 
-	claude, err := os.ReadFile(filepath.Join(worktreeDir, ".claude", "CLAUDE.md"))
-	if err != nil || string(claude) != "PERSONA" {
-		t.Fatalf("CLAUDE.md = %q err=%v", claude, err)
+	if persona := workspacePersona(t, worktreeDir); persona != "PERSONA" {
+		t.Fatalf("the workspace persona = %q, want PERSONA", persona)
 	}
 
 	sess, _ := st.FindSession("demo")
@@ -227,7 +228,7 @@ func TestSessionCreateAgentRefusesShared(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "claude"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox", "shared", "true")); err == nil {
@@ -241,7 +242,7 @@ func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "claude"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -259,9 +260,8 @@ func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 	if sess.Worktree == "" || sess.Dir != sess.Worktree {
 		t.Fatalf("session should run in its scratch directory: %+v", sess)
 	}
-	soul, err := os.ReadFile(filepath.Join(sess.Worktree, ".claude", "CLAUDE.md"))
-	if err != nil || string(soul) != "PERSONA" {
-		t.Fatalf("persona not materialized: %q err=%v", soul, err)
+	if persona := workspacePersona(t, sess.Worktree); persona != "PERSONA" {
+		t.Fatalf("persona not materialized: %q", persona)
 	}
 
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
@@ -281,7 +281,7 @@ func TestSessionCreateDoesNotRollBackAReusedScratchDirectory(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "claude"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {
@@ -314,7 +314,7 @@ func TestSessionCreateNoAgentUnchanged(t *testing.T) {
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(worktreeDir, ".mcp.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(worktreeDir, backendfixture.WorkspaceFile)); err == nil {
 		t.Fatal("no agent → no provisioning files should be written")
 	}
 	sess, _ := st.FindSession("demo")
@@ -337,4 +337,17 @@ func TestSessionCreateDoesNotRollBackAReusedWorktree(t *testing.T) {
 	if len(wt.removed) != 0 {
 		t.Fatalf("a reused worktree is not the rollback's to remove: %+v", wt.removed)
 	}
+}
+
+func workspacePersona(t *testing.T, dir string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document backendfixture.Workspace
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	return document.Persona
 }

@@ -20,7 +20,7 @@ stdout '^echo: second with codex$'
 exec cat $VENDORTEST_LOG
 stdout 'codex prompt .*second with codex'
 sessionrunning switching codex
-exec herrscher session switch --name switching --vendor cursor --cmd cursor-agent
+exec herrscher session switch --name switching --vendor cursor --cmd agent
 sessionstopped switching codex
 exec herrscher session overview
 cp stdout $WORK/overview-cursor.json

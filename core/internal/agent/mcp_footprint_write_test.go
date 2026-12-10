@@ -29,7 +29,7 @@ func TestAFailedWriteWhoseRetirementFailsReportsBothErrors(t *testing.T) {
 		t.Skip("a read-only directory is enforced by unix permissions only, and root writes anywhere")
 	}
 	wt := t.TempDir()
-	if err := os.Mkdir(filepath.Join(wt, claudeMCPFile), dirMode); err != nil {
+	if err := os.Mkdir(filepath.Join(wt, fixtureFile), dirMode); err != nil {
 		t.Fatal(err)
 	}
 	herrscherDir := filepath.Join(wt, ".herrscher")
@@ -42,7 +42,7 @@ func TestAFailedWriteWhoseRetirementFailsReportsBothErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeErr := writeFootprinted(home, claudeMCPFile, []byte("{}\n"), func(string) error {
+	writeErr := writeFootprinted(home, fixtureFile, []byte("{}\n"), func(string) error {
 		return os.Chmod(herrscherDir, 0o500)
 	})
 	if closeErr := home.close(); closeErr != nil {
@@ -53,7 +53,7 @@ func TestAFailedWriteWhoseRetirementFailsReportsBothErrors(t *testing.T) {
 		t.Fatalf("a failed write whose retirement also failed = %v, want both errors joined", writeErr)
 	}
 	causes := joined.Unwrap()
-	if !strings.Contains(causes[0].Error(), "write .mcp.json") || !strings.Contains(causes[1].Error(), "mcp-footprint.json") {
-		t.Fatalf("the joined errors = %q and %q, want the write of %s then the footprint file", causes[0], causes[1], claudeMCPFile)
+	if !strings.Contains(causes[0].Error(), "write "+fixtureFile) || !strings.Contains(causes[1].Error(), "mcp-footprint.json") {
+		t.Fatalf("the joined errors = %q and %q, want the write of %s then the footprint file", causes[0], causes[1], fixtureFile)
 	}
 }

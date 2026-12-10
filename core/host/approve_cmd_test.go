@@ -25,7 +25,7 @@ func approveReg(t *testing.T, approvalTab *approvalTable, sessionTab *sessionTab
 		t.Fatalf("LoadState: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab); err != nil {
+	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	return reg, st
@@ -264,4 +264,32 @@ func TestReadAgentPolicyMissingFile(t *testing.T) {
 	if p := readAgentPolicy(newHostMessages(), testLanguage(), io.Discard, t.TempDir()); len(p) != 0 {
 		t.Fatal("an agent with no APPROVALS file adds no rule")
 	}
+}
+
+func TestApproveModeHooksTheSessionItSets(t *testing.T) {
+	st := languageStore(t, state.Session{Name: "s1"})
+	var hooked []string
+	verb := approveModeVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English), func(_ context.Context, session string) string {
+		hooked = append(hooked, session+" "+sessionMode(st, session))
+		return " (ungated)"
+	})
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addVerbs(reg, verb); err != nil {
+		t.Fatal(err)
+	}
+	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"approve", "mode", "s1", "strict"}))
+	if err != nil || !strings.HasSuffix(out, " (ungated)") {
+		t.Fatalf("approve mode = %q, %v, want the hook warning appended", out, err)
+	}
+	if len(hooked) != 1 || hooked[0] != "s1 strict" {
+		t.Fatalf("hooked = %v, want s1 once its mode is recorded", hooked)
+	}
+	if _, err := reg.Dispatch(t.Context(), []string{"approve", "mode", "s1", "nonsense"}); err == nil || len(hooked) != 1 {
+		t.Fatalf("a refused mode hooked %v, err = %v", hooked, err)
+	}
+}
+
+func sessionMode(st *state.State, name string) string {
+	sess, _ := st.FindSession(name)
+	return sess.Approvals
 }

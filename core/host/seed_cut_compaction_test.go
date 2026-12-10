@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -122,7 +123,7 @@ func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget 
 	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	policy := compactPolicy(50, "jev")
 	policy.plugins["jev"] = stage
-	policy.historyEditors["claude"] = true
+	policy.historyEditors[backendfixture.Kind] = true
 	policy.limits = contextwindow.NewLimits("1000", nil)
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
@@ -137,7 +138,7 @@ func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget 
 			return backend, nil
 		},
 	}
-	sess := state.Session{Name: "seed-cut", Vendor: "claude", ChannelID: "channel"}
+	sess := state.Session{Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-cut", nil, runtime)
 }
 

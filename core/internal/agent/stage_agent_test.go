@@ -1,61 +1,15 @@
 package agent
 
 import (
-	"io/fs"
-	"maps"
+	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
-func stagedTemplateDirs() []string {
-	return []string{".claude", ".grok", ".grok/hooks", ".herrscher", ".herrscher/tmp"}
-}
-
-func stagedTemplateFiles() []string {
-	return []string{
-		".claude/CLAUDE.md",
-		".claude/settings.json",
-		".grok/hooks/herrscher-approve.json",
-		".herrscher/mcp-footprint.json",
-		"AGENTS.md",
-	}
-}
-
-type stagedEntry struct {
-	dir  bool
-	size int64
-}
-
-func snapshotTree(t *testing.T, root string) map[string]stagedEntry {
-	t.Helper()
-	tree := make(map[string]stagedEntry)
-	err := filepath.WalkDir(root, func(path string, _ fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if path == root {
-			return nil
-		}
-		info, err := os.Lstat(path)
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		tree[filepath.ToSlash(rel)] = stagedEntry{dir: info.IsDir(), size: info.Size()}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tree
-}
-
-func TestStageAgentLeavesOnlyTheTemplateInAnEmptyStagingDirectory(t *testing.T) {
+func TestStageAgentWritesNothingToTheStagingDirectory(t *testing.T) {
 	a := profiledAgent(t, "")
 	dst := t.TempDir()
 	before, err := os.Lstat(dst)
@@ -63,7 +17,7 @@ func TestStageAgentLeavesOnlyTheTemplateInAnEmptyStagingDirectory(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	files, err := a.StageAgent(dst, t.TempDir(), "/bin/herrscher")
+	files, err := (Workspaces{}).Stage(t.Context(), a, t.TempDir(), testHerrscherBin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,38 +29,33 @@ func TestStageAgentLeavesOnlyTheTemplateInAnEmptyStagingDirectory(t *testing.T) 
 	if !os.SameFile(before, after) {
 		t.Fatal("the staging directory was replaced during StageAgent")
 	}
-	tree := snapshotTree(t, dst)
-	assertStagedTemplateTree(t, tree)
-	assertProviderFilesStayInMemory(t, files, tree)
-}
-
-func assertStagedTemplateTree(t *testing.T, tree map[string]stagedEntry) {
-	t.Helper()
-	want := append(stagedTemplateDirs(), stagedTemplateFiles()...)
-	slices.Sort(want)
-	if got := slices.Sorted(maps.Keys(tree)); !slices.Equal(got, want) {
-		t.Fatalf("the staging directory holds %v after StageAgent, want exactly the template %v", got, want)
+	entries, err := os.ReadDir(dst)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, dir := range stagedTemplateDirs() {
-		if !tree[dir].dir {
-			t.Fatalf("%s is not a directory in the staging directory", dir)
-		}
+	if len(entries) != 0 {
+		t.Fatalf("StageAgent left %d entries in the staging directory", len(entries))
 	}
-	for _, rel := range stagedTemplateFiles() {
-		if tree[rel].dir || tree[rel].size == 0 {
-			t.Fatalf("the template file %s is missing or empty", rel)
-		}
+	if _, inMemory := files[fixtureFile]; !inMemory {
+		t.Fatalf("StageAgent returned no in-memory content for %s", fixtureFile)
 	}
 }
 
-func assertProviderFilesStayInMemory(t *testing.T, files map[string][]byte, tree map[string]stagedEntry) {
-	t.Helper()
-	for _, rel := range providerRels() {
-		if _, inMemory := files[rel]; !inMemory {
-			t.Fatalf("StageAgent returned no in-memory content for %s", rel)
-		}
-		if _, onDisk := tree[rel]; onDisk {
-			t.Fatalf("StageAgent wrote the provider file %s into the staging directory", rel)
-		}
+func TestStageAgentReturnsTheWorkspaceOfTheWorktree(t *testing.T) {
+	a := profiledAgent(t, "")
+	worktree := t.TempDir()
+	files, err := (Workspaces{}).Stage(t.Context(), a, worktree, testHerrscherBin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document backendfixture.Workspace
+	if err := json.Unmarshal(files[fixtureFile], &document); err != nil {
+		t.Fatalf("staged %s is not a workspace document: %v", fixtureFile, err)
+	}
+	if document.Persona != "PERSONA" {
+		t.Fatalf("staged persona = %q, want the agent soul", document.Persona)
+	}
+	if _, statErr := os.Stat(filepath.Join(worktree, fixtureFile)); statErr == nil {
+		t.Fatalf("StageAgent wrote %s into the worktree", fixtureFile)
 	}
 }

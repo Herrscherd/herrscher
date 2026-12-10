@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func gateHandler(t *testing.T, dir, grain, why string) *Handler {
@@ -28,28 +32,33 @@ func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 	if strings.Contains(out, "ungated") {
 		t.Fatalf("warned about a session it did gate: %q", out)
 	}
-	buf, err := os.ReadFile(filepath.Join(dir, ".claude", "settings.local.json"))
+	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatalf("no hook materialized: %v", err)
 	}
-	if !strings.Contains(string(buf), "approve hook") {
-		t.Fatalf("settings.local.json carries no hook: %s", buf)
+	if !strings.Contains(string(buf), `"approve"`) || !strings.Contains(string(buf), `"failClosed": true`) {
+		t.Fatalf("the workspace carries no fail-closed approval hook: %s", buf)
 	}
 }
 
-func TestSessionCreateLeavesATrackedSettingsFileAlone(t *testing.T) {
+func TestSessionCreateLeavesATrackedOwnedFileAlone(t *testing.T) {
+	const kind, owned = "ownedprobe", ".ownedprobe/settings.json"
+	backendfixture.DeclareOwning(&contracts.Default, kind, owned)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	claude := filepath.Join(dir, ".claude")
-	if err := os.MkdirAll(claude, 0o755); err != nil {
+	runGitIn(t, dir, "init", "-q")
+	folder := filepath.Join(dir, filepath.Dir(owned))
+	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tracked := filepath.Join(claude, "settings.json")
+	tracked := filepath.Join(dir, owned)
 	if err := os.WriteFile(tracked, []byte(`{"model":"repo"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "ask")); err != nil {
-		t.Fatalf("create: %v", err)
+	runGitIn(t, dir, "add", owned)
+	runGitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", kind, "approvals", "ask")); err != nil {
+		t.Fatalf("create must not refuse a tracked owned file the backend does not write: %v", err)
 	}
 	buf, err := os.ReadFile(tracked)
 	if err != nil {
@@ -60,21 +69,31 @@ func TestSessionCreateLeavesATrackedSettingsFileAlone(t *testing.T) {
 	}
 }
 
+func runGitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
 func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
+	const kind = "unenforcedprobe"
+	backendfixture.DeclareUnenforced(&contracts.Default, kind)
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "", "cursor-agent exposes no permission hook")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cursor", "approvals", "strict")))
+	h := gateHandler(t, dir, "", "agent exposes no permission hook")
+	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", kind, "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
-	if !strings.Contains(out, "cursor-agent exposes no permission hook") {
+	if !strings.Contains(out, "agent exposes no permission hook") {
 		t.Fatalf("the warning must carry the plugin's reason, got %q", out)
 	}
 	if !strings.Contains(out, "ungated") {
 		t.Fatalf("the warning must say the session is ungated, got %q", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".claude")); !os.IsNotExist(err) {
-		t.Fatalf("nothing may be materialized for a vendor that cannot enforce, err = %v", err)
+	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
+	if err == nil && strings.Contains(string(buf), `"approve"`) {
+		t.Fatalf("a vendor that cannot enforce must get no approval hook: %s", buf)
 	}
 }
 
@@ -110,7 +129,7 @@ func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	if strings.Contains(out, "ungated") {
 		t.Fatalf("bypass warned about nothing, got %q", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".claude")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, backendfixture.WorkspaceFile)); err != nil {
 		t.Fatalf("bypass must keep the hook so its deny and never rules hold: %v", err)
 	}
 }
@@ -123,5 +142,27 @@ func TestSessionCreateWithNoResolverWarnsRatherThanAssumes(t *testing.T) {
 	}
 	if !strings.Contains(out, "ungated") {
 		t.Fatalf("got %q, want a warning", out)
+	}
+}
+
+func TestSessionCreateGatesASessionWithoutVendorThroughTheBackendItLaunches(t *testing.T) {
+	t.Setenv("HERRSCHER_BACKEND", "")
+	dir := t.TempDir()
+	h := gateHandler(t, dir, "tool", "")
+	h.resolveVendor = func(vendor, _, _ string) (string, error) {
+		if vendor == "" {
+			return "claude", nil
+		}
+		return vendor, nil
+	}
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "strict")); err != nil {
+		t.Fatalf("create a session without vendor: %v", err)
+	}
+	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
+	if err != nil {
+		t.Fatalf("no workspace prepared for the launched backend: %v", err)
+	}
+	if !strings.Contains(string(buf), `"approve"`) {
+		t.Fatalf("the workspace carries no approval hook: %s", buf)
 	}
 }

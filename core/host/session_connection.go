@@ -45,7 +45,11 @@ func boundSeedBackend(messages *hostMessages, store *state.State, catalog connec
 		if err != nil {
 			return nil, err
 		}
-		mcpConfig, err := sessionMCPConfigFile(seedCtx, store, keeper, bound)
+		kind, err := seedKind(models, bound)
+		if err != nil {
+			return nil, err
+		}
+		mcpConfig, err := sessionMCPConfigFile(seedCtx, store, keeper, bound, kind)
 		if err != nil {
 			return nil, err
 		}

@@ -113,6 +113,26 @@ func TestSummaryCountsEachStateAndNamesTheWorstCheck(t *testing.T) {
 	}
 }
 
+func TestUnknownStateIsShownAsUnknownNotAsOff(t *testing.T) {
+	snapshot := health.Snapshot{
+		Daemon:   health.Daemon{PID: 42, Version: "v1.2.3", Started: time.Unix(0, 0)},
+		ProbedAt: time.Unix(3*3600, 0),
+		Checks: []health.Check{
+			{Group: health.GroupBackends, Name: "grok", Report: contracts.ProbeReport{State: contracts.HealthUnknown}},
+		},
+	}
+	var out bytes.Buffer
+	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.English, termpaint.Palette{}); err != nil {
+		t.Fatalf("Table() error = %v", err)
+	}
+	if !strings.Contains(out.String(), "? unknown") {
+		t.Fatalf("Table() output does not show the unknown state:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "off") {
+		t.Fatalf("Table() output shows an unknown state as off:\n%s", out.String())
+	}
+}
+
 var escapeSequence = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 func TestTableAlignsColumnsTheSameWithAndWithoutColors(t *testing.T) {

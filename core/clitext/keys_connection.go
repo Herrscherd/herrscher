@@ -19,12 +19,13 @@ const (
 	HostFaultConnectionRefMissing   = "cli.host.fault.connection_ref_missing"
 	HostFaultConnectionManaged      = "cli.host.fault.connection_managed"
 	HostFaultConnectionType         = "cli.host.fault.connection_type"
-	HostFaultConnectionClaudeOnly   = "cli.host.fault.connection_token_vendor"
+	HostFaultConnectionAuthVendor   = "cli.host.fault.connection_token_vendor"
 	HostFaultConnectionBlankInput   = "cli.host.fault.connection_token_empty"
 	HostFaultSignInConnectorMissing = "cli.host.fault.sign_in_connector_missing"
 	HostFaultSignInKindMissing      = "cli.host.fault.sign_in_kind_missing"
-	HostFaultClaudeQuotaExhausted   = "cli.host.fault.claude_token_exhausted"
-	HostFaultClaudeAccessRefused    = "cli.host.fault.claude_token_refused"
+	HostFaultConnectionNoAuth       = "cli.host.fault.connection_no_token"
+	HostFaultAuthExhausted          = "cli.host.fault.token_exhausted"
+	HostFaultAuthRefused            = "cli.host.fault.token_refused"
 	ParamType                       = "Type"
 	ParamDefault                    = "Default"
 	ParamLastUsed                   = "LastUsed"
@@ -49,11 +50,12 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionRefMissing:   nil,
 		HostFaultConnectionManaged:      nil,
 		HostFaultConnectionType:         nil,
-		HostFaultConnectionClaudeOnly:   nil,
+		HostFaultConnectionAuthVendor:   nil,
 		HostFaultConnectionBlankInput:   nil,
 		HostFaultSignInConnectorMissing: nil,
 		HostFaultSignInKindMissing:      nil,
-		HostFaultClaudeQuotaExhausted:   nil,
-		HostFaultClaudeAccessRefused:    nil,
+		HostFaultConnectionNoAuth:       nil,
+		HostFaultAuthExhausted:          nil,
+		HostFaultAuthRefused:            nil,
 	}
 }

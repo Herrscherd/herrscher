@@ -22,7 +22,7 @@ func TestBackendNoticeRendersInTheClientLanguage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "claude"}}}
+			f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}}
 			m := startedModel(f)
 			m.localize(tc.lang)
 			m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
@@ -44,7 +44,7 @@ func TestBackendNoticeRendersInTheClientLanguage(t *testing.T) {
 }
 
 func TestBackendNoticeWithANonNumericCodeAddsNoEntry(t *testing.T) {
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "claude"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}}
 	m := startedModel(f)
 	tb := m.ensureTab("c")
 	m.active = "c"
@@ -61,7 +61,7 @@ func TestBackendNoticeWithAnUnknownCodeAddsNoEntry(t *testing.T) {
 	if _, err := contracts.NewRenderer().Render(i18n.English, contracts.Notice{Code: 65535}); !errors.Is(err, contracts.ErrUnknownCode) {
 		t.Fatalf("Render of code 65535 = %v, want ErrUnknownCode", err)
 	}
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "claude"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}}
 	m := startedModel(f)
 	tb := m.ensureTab("c")
 	m.active = "c"

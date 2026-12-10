@@ -74,7 +74,7 @@ func (d *sessionDriver) compactionProgress(ctx context.Context) func(contracts.B
 }
 
 func (d *sessionDriver) sessionInfo() contracts.SessionInfo {
-	return contracts.SessionInfo{Name: d.name, Incarnation: d.incarnation, Vendor: d.modelNow().vendor, AutoCompactPercent: d.compactPercent(), ContextWindow: d.contextLimit(), Language: d.currentLanguage()}
+	return contracts.SessionInfo{Name: d.name, Incarnation: d.incarnation, Backend: d.modelNow().vendor, AutoCompactPercent: d.compactPercent(), ContextWindow: d.contextLimit(), Language: d.currentLanguage()}
 }
 
 func (d *sessionDriver) runCompactNow(ctx context.Context, instruction string) {

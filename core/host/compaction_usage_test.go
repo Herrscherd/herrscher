@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -280,7 +281,7 @@ func TestRecordedStageNamesTheStageAfterItsConfiguredName(t *testing.T) {
 
 func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	var capture usageCapture
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.sink.Usage = capture.add
 	})
 	f.driver.requestCompaction("", contracts.Conversation{})
@@ -322,7 +323,7 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 			policy := compactPolicy(92, "custom", contracts.CompactStageBackend)
 			stats := stageStats("custom", tc.outcome)
 			policy.plugins["custom"] = statsCompactor{stats: &stats, err: tc.err}
-			f := newConfiguredCompactFixture(t, "claude", policy, func(d *sessionDriver) {
+			f := newConfiguredCompactFixture(t, backendfixture.Kind, policy, func(d *sessionDriver) {
 				d.sink.Usage = capture.add
 			})
 			f.driver.requestCompaction("", contracts.Conversation{})

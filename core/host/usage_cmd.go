@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -123,7 +124,7 @@ func newUsageSource(messages *hostMessages, partDir string, log *slog.Logger) *u
 		ledger:      usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}, Log: log},
 		limits:      newLimitsCache(),
 		accounts:    store,
-		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now},
+		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now, Log: log},
 		prices:      &usage.PriceSource{Path: filepath.Join(usageDir(partDir), pricesFile), URL: usage.PricesURL, Now: time.Now},
 	}
 }
@@ -172,7 +173,7 @@ func (s *usageSource) watch(ctx context.Context) {
 
 func (s *usageSource) transcriptSources() []usage.TranscriptSource {
 	var sources []usage.TranscriptSource
-	for _, vendor := range []string{contracts.VendorClaude, contracts.VendorCodex} {
+	for _, vendor := range declaration.Kinds(declaration.HasTranscripts) {
 		if home := nativeHome(vendor); home != "" {
 			sources = append(sources, usage.TranscriptSource{Vendor: vendor, Home: home})
 		}
@@ -188,7 +189,7 @@ func (s *usageSource) transcriptSources() []usage.TranscriptSource {
 }
 
 func nativeHome(vendor string) string {
-	name, err := contracts.ProfileHomeEnv(vendor)
+	name, err := declaration.HomeEnv(vendor)
 	if err != nil {
 		return ""
 	}
@@ -338,7 +339,7 @@ func (s *usageSource) targets(query usageQuery) []usage.Target {
 			if profile.Vendor != kind {
 				continue
 			}
-			env, envErr := contracts.ProfileEnv(kind, profile.Dir)
+			env, envErr := declaration.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				s.reportProfileEnv(kind, profile.Name, envErr)
 				continue

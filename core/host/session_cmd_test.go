@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -36,7 +38,7 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 }
 
 func TestCompactQueuesAManualCompactionWithItsInstruction(t *testing.T) {
-	store, sessions, queue := compactCmdFixture(t, vendorClaude)
+	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
 	input := contracts.Input{Args: map[string]string{paramName: "api", "instruction": "garde les décisions", "origin": "terminal"}}
 
 	if _, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
@@ -55,7 +57,7 @@ func TestCompactQueuesAManualCompactionWithItsInstruction(t *testing.T) {
 }
 
 func TestCompactRefusesBackendWithoutCompactor(t *testing.T) {
-	store, sessions, queue := compactCmdFixture(t, "cursor")
+	store, sessions, queue := compactCmdFixture(t, "thirdkind")
 	input := contracts.Input{Args: map[string]string{paramName: "api"}}
 
 	_, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input)
@@ -68,7 +70,7 @@ func TestCompactRefusesBackendWithoutCompactor(t *testing.T) {
 }
 
 func TestCompactUnknownSession(t *testing.T) {
-	store, sessions, _ := compactCmdFixture(t, vendorClaude)
+	store, sessions, _ := compactCmdFixture(t, backendfixture.Kind)
 	input := contracts.Input{Args: map[string]string{paramName: "ghost"}}
 
 	if _, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input); err == nil {
@@ -77,7 +79,7 @@ func TestCompactUnknownSession(t *testing.T) {
 }
 
 func TestEmptyCompactRequestKeepsTheQueuedInstruction(t *testing.T) {
-	store, sessions, queue := compactCmdFixture(t, vendorClaude)
+	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
 	ctx := context.Background()
 	focus := contracts.Input{Args: map[string]string{paramName: "api", "instruction": "focus sur l'API"}}
 	empty := contracts.Input{Args: map[string]string{paramName: "api"}}
@@ -98,7 +100,7 @@ func TestEmptyCompactRequestKeepsTheQueuedInstruction(t *testing.T) {
 }
 
 func TestCompactRequestsForOneSessionAreMerged(t *testing.T) {
-	store, sessions, queue := compactCmdFixture(t, vendorClaude)
+	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
 	ctx := context.Background()
 	request := func(instruction string) contracts.Input {
 		return contracts.Input{Args: map[string]string{paramName: "api", "instruction": instruction}}
@@ -130,8 +132,8 @@ func TestCompactRequestsForOneSessionAreMerged(t *testing.T) {
 }
 
 func TestCompactAcceptsCodexWhenItDeclaresCompactor(t *testing.T) {
-	store, sessions, queue := compactCmdFixture(t, backendCodex)
-	sessions.lookup("api").compaction.backends[backendCodex] = true
+	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
+	sessions.lookup("api").compaction.backends[backendfixture.Kind] = true
 	input := contracts.Input{Args: map[string]string{paramName: "api"}}
 
 	if _, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {

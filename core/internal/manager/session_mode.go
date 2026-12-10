@@ -21,7 +21,7 @@ func (e *planUnsupportedError) Error() string {
 	return fmt.Sprintf("session %s cannot run in plan mode: %s cannot enforce it (%s), so its writes would run; choose another mode", e.Session, vendorLabel(e.Vendor), e.Why)
 }
 
-func (h *Handler) sessionSetModeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionSetModeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
@@ -45,7 +45,33 @@ func (h *Handler) sessionSetModeRun(_ context.Context, input contracts.Input) (c
 	if err := h.persisted(func() error { return h.st.SetSessionApprovals(name, mode) }); err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.DataResult(h.setModeReply(sess, mode, gate)), nil
+	return contracts.DataResult(h.setModeReply(sess, mode, gate) + h.hookAfterMode(ctx, sess, gate)), nil
+}
+
+// HookApprovals writes the approval hook of the session named name once its approval mode changed, and returns the warning to append to the reply when the session stays ungated.
+func (h *Handler) HookApprovals(ctx context.Context, name string) string {
+	sess, found := h.st.FindSession(name)
+	if !found {
+		return ""
+	}
+	gate := h.gateFor(sess.Vendor)
+	if !gate.enforced {
+		return h.text(clitext.SessionModeUnenforced, clitext.Params{clitext.ParamVendor: vendorLabel(sess.Vendor), clitext.ParamName: sess.Name})
+	}
+	return h.hookAfterMode(ctx, sess, gate)
+}
+
+func (h *Handler) hookAfterMode(ctx context.Context, sess state.Session, gate approvalGate) string {
+	if !gate.enforced || sess.Agent != "" {
+		return ""
+	}
+	if note := h.unhookedNote(sess.Name, sess.Host, sess.Agent, sess.Worktree); note != "" {
+		return note
+	}
+	if err := h.prepareHooked(ctx, sess.Name); err != nil {
+		return h.hookFailedNote(sess.Name, err)
+	}
+	return ""
 }
 
 func (h *Handler) sessionGetModeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

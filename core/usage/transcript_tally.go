@@ -1,25 +1,17 @@
 package usage
 
-import "time"
+import (
+	"time"
 
-type tokenEvent struct {
-	at              time.Time
-	session         string
-	model           string
-	fast            bool
-	in              int64
-	out             int64
-	cacheRead       int64
-	cacheCreate     int64
-	cacheCreateHour int64
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+func emptyEvent(event contracts.TokenEvent) bool {
+	return event.In+event.Out+event.CacheRead+event.CacheCreate == 0
 }
 
-func (e tokenEvent) empty() bool {
-	return e.in+e.out+e.cacheRead+e.cacheCreate == 0
-}
-
-func (e tokenEvent) contextBand() int64 {
-	context := e.in + e.cacheRead + e.cacheCreate
+func contextBand(event contracts.TokenEvent) int64 {
+	context := event.In + event.CacheRead + event.CacheCreate
 	var band int64
 	for _, threshold := range contextThresholds() {
 		if context > threshold {
@@ -56,23 +48,23 @@ func keyOf(record Record) tallyKey {
 	return tallyKey{hour: record.Time.Unix(), session: record.Session, model: record.Model, fast: record.Fast, longTier: record.LongTier}
 }
 
-func (t *tally) add(event tokenEvent) {
-	if event.empty() {
+func (t *tally) add(event contracts.TokenEvent) {
+	if emptyEvent(event) {
 		return
 	}
-	hour := event.at.UTC().Truncate(time.Hour)
-	longTier := event.contextBand()
-	key := tallyKey{hour: hour.Unix(), session: event.session, model: event.model, fast: event.fast, longTier: longTier}
+	hour := event.At.UTC().Truncate(time.Hour)
+	longTier := contextBand(event)
+	key := tallyKey{hour: hour.Unix(), session: event.Session, model: event.Model, fast: event.Fast, longTier: longTier}
 	slot, ok := t.index[key]
 	if !ok {
 		slot = len(t.records)
 		t.index[key] = slot
-		t.records = append(t.records, Record{Time: hour, Session: event.session, Vendor: t.vendor, Account: t.account, Model: event.model, Fast: event.fast, LongTier: longTier})
+		t.records = append(t.records, Record{Time: hour, Session: event.Session, Vendor: t.vendor, Account: t.account, Model: event.Model, Fast: event.Fast, LongTier: longTier})
 	}
 	record := &t.records[slot]
-	record.In += event.in
-	record.Out += event.out
-	record.CacheRead += event.cacheRead
-	record.CacheCreate += event.cacheCreate
-	record.CacheCreateHour += event.cacheCreateHour
+	record.In += event.In
+	record.Out += event.Out
+	record.CacheRead += event.CacheRead
+	record.CacheCreate += event.CacheCreate
+	record.CacheCreateHour += event.CacheWriteLong
 }

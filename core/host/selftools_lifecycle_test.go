@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -73,32 +72,5 @@ func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
 	}
 	if missing := drift.missing(); len(missing) != 2 {
 		t.Fatalf("missing herrscher entries = %q, want both files", missing)
-	}
-}
-
-func TestTheSelfToolsPreparerWarnsOfTheHandEditsOfTheRealProvisionJoin(t *testing.T) {
-	worktree := t.TempDir()
-	provision := func(ctx context.Context, wt string) error {
-		return agent.MaterializeSelfTools(ctx, wt, "/opt/herrscher/bin/herrscher")
-	}
-	if err := provision(t.Context(), worktree); err != nil {
-		t.Fatal(err)
-	}
-	for _, rel := range []string{".mcp.json", filepath.Join(".cursor", "mcp.json")} {
-		if err := os.WriteFile(filepath.Join(worktree, rel), []byte(`{"mcpServers":{"mine":{"command":"mine-bin"}}}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	drift := newSelfToolsDrift(presentAsS1())
-	var warned []string
-	prepare := selfToolsPreparer(provision, discardLogger(), drift, func(_, path string) {
-		warned = append(warned, path)
-	})
-	prepare(t.Context(), state.Session{Name: "s1", Worktree: worktree})
-	if len(warned) != 2 {
-		t.Fatalf("operator warnings from the real provision = %q, want both hand-edited files", warned)
-	}
-	if missing := drift.missing(); len(missing) != 2 {
-		t.Fatalf("missing herrscher entries from the real provision = %q, want both files", missing)
 	}
 }

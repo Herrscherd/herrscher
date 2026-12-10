@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
 )
@@ -61,7 +62,7 @@ func runWith(layout host.RuntimeLayout) int {
 	if refuseBrokenCatalogs(messages, os.Stderr) {
 		return 1
 	}
-	if refuseRefusedPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
+	if refuseBrokenPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
 		return 1
 	}
 
@@ -113,6 +114,30 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 	}
 	errwriter.New(stderr).Println(err)
 	return true
+}
+
+func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
+	refused := refuseRefusedPlugins(messages, lang, stderr)
+	if err := declaration.ValidateDeclarations(); err != nil {
+		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
+		return true
+	}
+	return refused
+}
+
+func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, err error) string {
+	var declErr *declaration.Error
+	if !errors.As(err, &declErr) {
+		return err.Error()
+	}
+	text, textErr := messages.Text(lang, clitext.HostErrDeclaration, clitext.Params{
+		clitext.ParamKind: declErr.Backend,
+		clitext.ParamErr:  declErr.Err.Error(),
+	})
+	if textErr != nil {
+		return err.Error()
+	}
+	return text
 }
 
 func refuseRefusedPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
@@ -260,7 +285,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 }
 
 func runWorktreeCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	return routeWorktree(args,
+	return routeWorktree(
+		args,
 		func() error { return host.RunWorktree(ctx, messages, hostMessages, args) },
 		func() error { return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args) },
 	)

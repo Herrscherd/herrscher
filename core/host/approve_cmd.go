@@ -25,7 +25,9 @@ const approvalsFile = "APPROVALS"
 
 var errScopeConflict = errors.New("--session and --always are two scopes: pick one")
 
-func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) error {
+type hookWriter func(ctx context.Context, session string) string
+
+func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
 	return addVerbs(
 		reg,
@@ -35,7 +37,7 @@ func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *
 		approveRuleVerb(cliMessages, lang, hostState),
 		approveRulesVerb(cliMessages, lang, hostState),
 		approveAskVerb(desk),
-		approveModeVerb(cliMessages, hostState, lang),
+		approveModeVerb(cliMessages, hostState, lang, hook),
 		sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions),
 	)
 }
@@ -304,13 +306,17 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 		})
 }
 
-func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource) contracts.Cmd {
+func approveModeVerb(cliMessages *clitext.Messages, store *state.State, lang languageSource, hook hookWriter) contracts.Cmd {
 	return contracts.New(nsApprove, "mode").
 		Help(clitext.CmdHelpApproveMode).
 		ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 		ValueParam("mode", clitext.CmdParamApproveModeMode, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(setApprovalMode(cliMessages, store, lang(), in))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			reply, err := setApprovalMode(cliMessages, store, lang(), input)
+			if err == nil && hook != nil {
+				reply += hook(ctx, parseModeOperands(input).session)
+			}
+			return cli.Data(reply, err)
 		})
 }
 

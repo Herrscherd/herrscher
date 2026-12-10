@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -54,21 +55,24 @@ func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create("claude", name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude"}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
 	if _, runErr := create.Run(t.Context(), sessionCreateInput("ghost-session", "ghost")); !errors.Is(runErr, accounts.ErrNotFound) {
 		t.Fatalf("session create with an unknown account: err %v, want accounts.ErrNotFound", runErr)
 	}
+	registerBackendKinds(t, backendfixture.Kind, "otherkind")
 	t.Setenv("HERRSCHER_BACKEND", "")
+	bare := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	bareCreate := mustCommand(t, bare.Commands(), "session", "create")
 	noVendor := contracts.Input{Args: map[string]string{"name": "ghost-novendor", "account": "ghost"}}
-	if _, runErr := create.Run(t.Context(), noVendor); !errors.Is(runErr, manager.ErrAccountVendor) {
+	if _, runErr := bareCreate.Run(t.Context(), noVendor); !errors.Is(runErr, manager.ErrAccountVendor) {
 		t.Fatalf("session create with an account and no resolvable vendor: err %v, want manager.ErrAccountVendor", runErr)
 	}
 	if _, runErr := create.Run(t.Context(), sessionCreateInput("perso-session", "perso")); !errors.Is(runErr, errStopAfterGuard) {
@@ -81,10 +85,10 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "budget-fr", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "budget-fr", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude", Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind, Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	setBudget := mustCommand(t, hdl.Commands(), "session", "set-budget")
 	result, err := setBudget.Run(t.Context(), contracts.Input{Args: map[string]string{"name": "budget-fr", "cost_cap": "5"}})
 	if err != nil {
@@ -97,7 +101,7 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 }
 
 func sessionCreateInput(name, account string) contracts.Input {
-	return contracts.Input{Args: map[string]string{"name": name, "vendor": "claude", "account": account}}
+	return contracts.Input{Args: map[string]string{"name": name, "vendor": backendfixture.Kind, "account": account}}
 }
 
 func mustCommand(t *testing.T, cmds []contracts.Cmd, path ...string) contracts.Cmd {
@@ -118,7 +122,7 @@ func TestWiredManagerRefusesAccountWithRemoteBackend(t *testing.T) {
 	}
 	remote := make(map[contracts.Category]bool)
 	remote[contracts.CategoryBackend] = true
-	options := Options{DefaultCmd: "claude", RemoteCategories: remote}
+	options := Options{DefaultCmd: backendfixture.Kind, RemoteCategories: remote}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
 	if _, runErr := create.Run(t.Context(), sessionCreateInput("remote-session", "perso")); !errors.Is(runErr, manager.ErrAccountRemote) {
@@ -129,23 +133,24 @@ func TestWiredManagerRefusesAccountWithRemoteBackend(t *testing.T) {
 func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("HERRSCHER_BACKEND", "codex")
+	registerBackendKinds(t, backendfixture.Kind, "otherkind")
+	t.Setenv("HERRSCHER_BACKEND", backendfixture.Kind)
 	name, err := contracts.ParseProfileName("pro")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create("codex", name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "codex"}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
 	noVendor := contracts.Input{Args: map[string]string{"name": "pro-session", "account": "pro"}}
 	if _, runErr := create.Run(t.Context(), noVendor); !errors.Is(runErr, errStopAfterGuard) {
-		t.Fatalf("session create with account pro and vendor from HERRSCHER_BACKEND=codex: err %v, want the placement to be reached", runErr)
+		t.Fatalf("session create with account pro and vendor from HERRSCHER_BACKEND=%s: err %v, want the placement to be reached", backendfixture.Kind, runErr)
 	}
 }
 
@@ -156,7 +161,7 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create("claude", name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	agents := agent.NewStore(t.TempDir())
@@ -172,9 +177,9 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude"}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
+	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
-	agentInput := contracts.Input{Args: map[string]string{"name": "bot-session", "agent": "bot", "vendor": "claude"}}
+	agentInput := contracts.Input{Args: map[string]string{"name": "bot-session", "agent": "bot", "vendor": backendfixture.Kind}}
 
 	setAgentAccount("ghost")
 	_, runErr := create.Run(t.Context(), agentInput)
@@ -198,9 +203,9 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude"}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
-	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": "claude", "account": "ghost", "memory_project": "a/b"}}
+	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory_project": "a/b"}}
 	_, runErr := create.Run(t.Context(), input)
 	var invalid *manager.InvalidValueError
 	if !errors.As(runErr, &invalid) || invalid.Field != "memory_project" {
@@ -215,7 +220,7 @@ func TestWiredManagerWrapsEveryRefusalOfAnAgentAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create("claude", name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	agents := agent.NewStore(t.TempDir())
@@ -229,9 +234,9 @@ func TestWiredManagerWrapsEveryRefusalOfAnAgentAccount(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude"}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
+	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
-	_, runErr := create.Run(t.Context(), contracts.Input{Args: map[string]string{"name": "far-session", "agent": "far", "vendor": "claude"}})
+	_, runErr := create.Run(t.Context(), contracts.Input{Args: map[string]string{"name": "far-session", "agent": "far", "vendor": backendfixture.Kind}})
 	if !errors.Is(runErr, manager.ErrAccountHost) {
 		t.Fatalf("session create for an agent on another host with its account: err %v, want manager.ErrAccountHost", runErr)
 	}

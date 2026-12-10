@@ -1564,6 +1564,11 @@
     "other": "backend restart: {{.Err}} (session {{.Name}} restored on {{.Vendor}})"
   },
   {
+    "id": "cli.session.switch.prepare_kept",
+    "description": "Error of session switch when the workspace of the new target could not be prepared, so the session was left running on its target",
+    "other": "workspace not prepared: {{.Err}} (session {{.Name}} stays on {{.Vendor}})"
+  },
+  {
     "id": "cli.session.switch.restart_lost",
     "description": "Error of session switch when the backend restart failed and the previous target could not be restored either",
     "other": "backend restart: {{.Err}}; rollback failed, session {{.Name}} out of service: {{.RollbackErr}}"
@@ -3514,6 +3519,26 @@
     "other": "cannot close session {{.Name}}: sessions {{.Name}} and {{.Owner}} record the same folder: {{.Path}} and {{.From}}, and removing it would delete the folder {{.Owner}} works in; nothing was stopped or removed. Keep the folder with one of them: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then start herrscher serve again"
   },
   {
+    "id": "cli.host.err.mcp_transport",
+    "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
+    "other": "MCP server {{.Server}} uses transport {{.Transport}}, which {{.Provider}} does not support"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Reply of a host command, the Claude settings file is not a JSON object so Herrscher does not merge its approval into it",
+    "other": "{{.Path}} is not a JSON object, Herrscher refuses to merge the MCP approval into it: fix or remove this file, then start the session again"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Reply of a host command, the Claude settings file already sets a key Herrscher manages without Herrscher, which is not overwritten",
+    "other": "{{.Path}} already sets {{.Key}} without Herrscher, refusing to overwrite it: remove that key, then start the session again"
+  },
+  {
+    "id": "cli.host.err.declaration",
+    "description": "Reply of the startup check, err a backend declaration that fails validation",
+    "other": "backend {{.Kind}} declaration is invalid, herrscher will not start until it is fixed: {{.Err}}"
+  },
+  {
     "id": "cli.help.param.mcp.weight.role",
     "description": "Help text of the mcp weight --role flag",
     "other": "Role whose MCP profile to measure"
@@ -3947,6 +3972,11 @@
     "id": "cli.host.fault.no_backend_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no backend plugin)",
     "other": "no backend plugin registered"
+  },
+  {
+    "id": "cli.host.fault.default_backend_unset",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (several backends, none chosen)",
+    "other": "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them"
   },
   {
     "id": "cli.host.fault.host_none_registered",
@@ -4526,6 +4556,11 @@
     "id": "cli.health.state.off",
     "description": "State off in health",
     "other": "off"
+  },
+  {
+    "id": "cli.health.state.unknown",
+    "description": "State unknown in health, the backend declares no way to check it",
+    "other": "unknown"
   },
   {
     "id": "cli.health.daemon_down",
@@ -5831,12 +5866,12 @@
   {
     "id": "cli.setup.cursor.probe",
     "description": "Action that checks the Cursor setup",
-    "other": "check cursor-agent"
+    "other": "check agent"
   },
   {
     "id": "cli.setup.cursor.ok",
-    "description": "Probe result: cursor-agent is installed and a key is set",
-    "other": "cursor-agent found, key entered"
+    "description": "Probe result: agent is installed and a key is set",
+    "other": "agent found, key entered"
   },
   {
     "id": "cli.setup.antigravity.intro",
@@ -9478,11 +9513,6 @@
     "other": "{{.Path}} is open in another program, so it cannot be replaced: close the provider that holds it, then start the session again"
   },
   {
-    "id": "cli.host.err.mcp_transport",
-    "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
-    "other": "MCP server {{.Server}} uses transport {{.Transport}}, which {{.Provider}} does not support"
-  },
-  {
     "id": "cli.host.err.agent_mcp_removed",
     "description": "Reply of agent create given the removed --mcp parameter",
     "other": "agent create no longer takes --mcp: register the server with mcp add, the registry is the only source of MCP servers"
@@ -9773,21 +9803,6 @@
     "other": "  default: sessions without agent"
   },
   {
-    "id": "cli.host.err.mcp_settings_format",
-    "description": "Reply of a host command, the Claude settings file is not a JSON object so Herrscher does not merge its approval into it",
-    "other": "{{.Path}} is not a JSON object, Herrscher refuses to merge the MCP approval into it: fix or remove this file, then start the session again"
-  },
-  {
-    "id": "cli.host.err.mcp_settings_key",
-    "description": "Reply of a host command, the Claude settings file already sets a key Herrscher manages without Herrscher, which is not overwritten",
-    "other": "{{.Path}} already sets {{.Key}} without Herrscher, refusing to overwrite it: remove that key, then start the session again"
-  },
-  {
-    "id": "cli.host.err.mcp_settings_drift",
-    "description": "Reply of a host command, a setting Herrscher wrote was edited by hand since, so the MCP change is cancelled and the previous servers are put back",
-    "other": "{{.Path}} changed {{.Key}} since Herrscher wrote it: the change was cancelled and the previous MCP servers were put back. To go on, put back the value Herrscher wrote or remove that key by hand, then run the command again"
-  },
-  {
     "id": "cli.host.err.mcp_busy",
     "description": "Reply of a host command, another MCP change still holds the slot until the operation deadline",
     "other": "another MCP change is still running: wait for it to finish, then run the command again"
@@ -9925,8 +9940,8 @@
   },
   {
     "id": "cli.host.fault.connection_token_vendor",
-    "description": "Error of connection add: --token is given for a connection that is not a claude connection",
-    "other": "herrscher: --token applies only to a claude connection: drop --token"
+    "description": "Error of connection add: --token is given for a connection whose backend takes no token",
+    "other": "herrscher: --token applies only to a connection whose backend takes a token: drop --token"
   },
   {
     "id": "cli.host.fault.sign_in_connector_missing",
@@ -9941,17 +9956,22 @@
   {
     "id": "cli.host.fault.connection_token_empty",
     "description": "Error of connection add: the token read from the prompt is empty",
-    "other": "herrscher: the token is empty; paste the long-lived token printed by `claude setup-token`"
+    "other": "herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend"
   },
   {
-    "id": "cli.host.fault.claude_token_exhausted",
-    "description": "Error of a session start: the Claude token of its connection has no quota left in its current window",
-    "other": "herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
+    "id": "cli.host.fault.connection_no_token",
+    "description": "Error of a session start: the connection holds no token in the vault",
+    "other": "herrscher: this connection holds no token in the vault"
   },
   {
-    "id": "cli.host.fault.claude_token_refused",
-    "description": "Error of a session start: Claude refused the token of its connection, which has expired or was revoked",
-    "other": "herrscher: Claude refused the token of this connection, which has expired or was revoked: recreate it with `claude setup-token`, then add it again with `herrscher connection add <connection> --token`"
+    "id": "cli.host.fault.token_exhausted",
+    "description": "Error of a session start: the token of its connection has no quota left in its current window",
+    "other": "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
+  },
+  {
+    "id": "cli.host.fault.token_refused",
+    "description": "Error of a session start: the backend refused the token of its connection, which has expired or was revoked",
+    "other": "herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`"
   },
   {
     "id": "cli.host.fault.connection_managed",

@@ -138,10 +138,10 @@ The `e2e` build also reads two variables that the production binary ignores:
   `herrscher bridge --backend oneshot`, not with `CLAUDE_KIND`, which the stream backend
   of a session overrides. Every start and every prompt is appended to `$VENDORTEST_LOG`.
 
-The `codex` and `cursor-agent` fakes of the same package read that script and share its
+The `codex` and `agent` fakes of the same package read that script and share its
 turn count, so each turn goes to whichever vendor asks for it next. `codex` answers the
 `login status` probe and serves the JSON-RPC app-server that the codex backend drives in
-stream mode, one turn per `turn/start` request. `cursor-agent` answers the `status` probe
+stream mode, one turn per `turn/start` request. `agent` answers the `status` probe
 and replays one turn per invocation, with the prompt on its standard input. Both record
 their prompts in `$VENDORTEST_LOG` as `codex prompt "<text>"` and `cursor prompt "<text>"`.
 The `grok` fake answers `models` with a signed-in listing, `inspect --json` with the
@@ -166,11 +166,11 @@ up to five seconds for no such process, failing otherwise. Neither can be negate
 
 `session_switch.txtar` covers a vendor switch on one session. It seeds a prompt through
 `claude`, checks the overview, then switches the session to `codex`, then to
-`cursor-agent`, then to `grok`, then to `agy`. Before the switches away from `claude` and
+`agent`, then to `grok`, then to `agy`. Before the switches away from `claude` and
 `codex`, `sessionrunning` checks that the previous vendor process runs, and after them
-`sessionstopped` waits for that process to stop. `cursor-agent` exits after each turn, so
+`sessionstopped` waits for that process to stop. `agent` exits after each turn, so
 the switches to `grok` and then `agy` are checked through the overview and the prompt log
-only. The `codex`, `cursor-agent`, `grok` and `agy` prompts get `echo: <prompt>` back. Its `claude.script` holds one
+only. The `codex`, `agent`, `grok` and `agy` prompts get `echo: <prompt>` back. Its `claude.script` holds one
 turn, so the later turns are past the end of the script and echo.
 
 Every bug found by hand becomes a scenario before it is fixed: the scenario is written

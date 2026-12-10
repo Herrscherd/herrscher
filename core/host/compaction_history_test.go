@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -49,10 +50,10 @@ func historyFixture(t *testing.T, declared bool) (*compactFixture, chan historyR
 	runs := make(chan historyRun, 1)
 	policy := compactPolicy(92, "jev", contracts.CompactStageBackend)
 	policy.plugins["jev"] = pruningCompactor{runs: runs}
-	policy.historyEditors["claude"] = declared
+	policy.historyEditors[backendfixture.Kind] = declared
 	warned := new([]string)
 	policy.warn = func(key string, _ map[string]any) { *warned = append(*warned, key) }
-	return newCompactFixture(t, "claude", policy), runs, warned
+	return newCompactFixture(t, backendfixture.Kind, policy), runs, warned
 }
 
 func nextRun(t *testing.T, runs chan historyRun) historyRun {

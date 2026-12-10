@@ -8,7 +8,7 @@ import (
 
 const (
 	cursorLabel          = "cursor"
-	cursorVersion        = "cursor-agent 0.0.0 (vendortest)"
+	cursorVersion        = "agent 0.0.0 (vendortest)"
 	cursorStatusLine     = `{"status":"authenticated","userInfo":{"email":"vendortest@example.invalid"}}`
 	defaultCursorSession = "vendortest-cursor-session"
 	cursorPrintFlag      = "-p"
@@ -20,7 +20,7 @@ var (
 	errCursorPrint = errors.New("the cursor fake needs -p, which the cursor backend always passes")
 )
 
-// Cursor runs the fake cursor-agent CLI on args and returns its exit status.
+// Cursor runs the fake agent CLI on args and returns its exit status.
 func Cursor(args []string, streams Streams, files Files) int {
 	if slices.Contains(args, flagVersion) {
 		return exitOf(streams.Err, writeLine(streams.Out, cursorVersion))

@@ -113,7 +113,7 @@ func (m *model) notifyTurnEnd(target *tab) tea.Cmd {
 		duration = elapsed(time.Since(target.startedAt))
 	}
 	info := m.sessionInfo(target.channel)
-	subject := joinNonEmpty(name, duration, info.Vendor, strings.Join(info.Gateways, "+"))
+	subject := joinNonEmpty(name, duration, info.Backend, strings.Join(info.Gateways, "+"))
 	return m.announce(kindTurnEnd, m.st.glyphs.success, m.tr.t("tui.notify.turn_done", nil), target.channel, []string{subject})
 }
 

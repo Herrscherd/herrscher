@@ -1434,7 +1434,7 @@
   {
     "id": "connection.type_unknown",
     "description": "connection add nomme un type qui ne peut pas être déclaré ; Name est ce type",
-    "other": "herrscher : {{.Name}} n’est pas un type qu’une connexion déclarée peut avoir : un fournisseur (claude, codex ou grok) ou une famille de connecteur"
+    "other": "herrscher : {{.Name}} n’est pas un type qu’une connexion déclarée peut avoir : un backend ou une famille de connecteur"
   },
   {
     "id": "connection.name_invalid",
@@ -1467,19 +1467,34 @@
     "other": "herrscher : {{.Name}} a été retirée, mais son jeton n’a pas pu être supprimé du coffre et y reste orphelin. Pour le supprimer, lancez `herrscher vault rm {{.Entry}}`."
   },
   {
-    "id": "account.claude_token",
-    "description": "a session could not read the token of its Claude connection from the vault",
-    "other": "herrscher : le jeton Claude de cette session n’a pas pu être lu dans le coffre"
+    "id": "account.token_read",
+    "description": "a session could not read the token of its connection from the vault",
+    "other": "herrscher : le jeton de cette connexion n’a pas pu être lu dans le coffre"
   },
   {
-    "id": "account.claude_token_exhausted",
-    "description": "a session did not start because the Claude account of its connection has no quota left in its current window; Name is that connection",
-    "other": "herrscher : le compte Claude de la connexion {{.Name}} n’a plus de quota dans sa fenêtre en cours, la session n’a donc pas démarré : attendez la réinitialisation de la fenêtre, ou faites d’une autre connexion la valeur par défaut avec `herrscher connection default <connexion>`"
+    "id": "account.token_exhausted",
+    "description": "a session did not start because the account of its connection has no quota left in its current window; Name is that connection",
+    "other": "herrscher : le compte de la connexion {{.Name}} n’a plus de quota dans sa fenêtre en cours, la session n’a donc pas démarré : attendez la réinitialisation de la fenêtre, ou faites d’une autre connexion la valeur par défaut avec `herrscher connection default <connexion>`"
   },
   {
-    "id": "account.claude_token_refused",
-    "description": "a session did not start because Claude refused the token of its connection, which has expired or was revoked; Name is that connection",
-    "other": "herrscher : claude a refusé le jeton de la connexion {{.Name}}, expiré ou révoqué, la session n’a donc pas démarré : recréez le jeton avec `claude setup-token`, puis lancez `herrscher connection add {{.Name}} --token`"
+    "id": "account.token_refused",
+    "description": "a session did not start because the backend refused the token of its connection, which has expired or was revoked; Name is that connection, Command is the setup command of the backend",
+    "other": "herrscher : le backend a refusé le jeton de la connexion {{.Name}}, expiré ou révoqué, la session n’a donc pas démarré : recréez-le avec `{{.Command}}`, puis lancez `herrscher connection add {{.Name}} --token`"
+  },
+  {
+    "id": "account.gateway_prepare",
+    "description": "a session could not prepare its gateway route",
+    "other": "herrscher : la passerelle de cette session n’a pas pu être préparée"
+  },
+  {
+    "id": "account.gateway_apply",
+    "description": "a session could not write its gateway preparation into its profile",
+    "other": "herrscher : la passerelle de cette session n’a pas pu être écrite dans son profil"
+  },
+  {
+    "id": "account.proxy_home_create",
+    "description": "a session could not create the proxy home holding its gateway configuration",
+    "other": "herrscher : le dossier du proxy de cette session n’a pas pu être créé"
   },
   {
     "id": "mcp.header_insecure",

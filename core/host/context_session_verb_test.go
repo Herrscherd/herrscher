@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,7 +25,7 @@ func TestContextVerbNamesAnUnknownSession(t *testing.T) {
 
 func TestContextVerbNamesASessionWithoutALiveDriver(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "api", Vendor: vendorClaude}); err != nil {
+	if err := store.AddSession(state.Session{Name: "api", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	sessions := newSessionTable(newHostMessages(), nil, nil, nil)

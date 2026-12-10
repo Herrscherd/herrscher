@@ -2,20 +2,20 @@ module github.com/Herrscherd/herrscher
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
-	github.com/Herrscherd/herrscher-antigravity-backend v0.2.1
+	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210202644-59f8723b7f78
 	github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc
-	github.com/Herrscherd/herrscher-claude-backend v0.25.1
-	github.com/Herrscherd/herrscher-codex-backend v0.12.2
-	github.com/Herrscherd/herrscher-contracts v0.75.1-0.20261209220805-201354b5b4b9
-	github.com/Herrscherd/herrscher-cursor-backend v0.9.1
+	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210202042-0f3cdc4712b1
+	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210212056-dc4a89e7f42d
+	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210201920-4098a30a78d8
+	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210202641-a86008456128
 	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
 	github.com/Herrscherd/herrscher-github-forge v0.9.1-0.20261209220848-c9982179138e
-	github.com/Herrscherd/herrscher-grok-backend v0.2.1
+	github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261210202638-4863c33861af
 	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209042901-04e44eb51190
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
 	github.com/Herrscherd/herrscher-mail v0.3.1-0.20261209043116-1c94d76bc199
@@ -112,8 +112,8 @@ require (
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect

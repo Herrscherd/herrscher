@@ -259,6 +259,9 @@ linters:
       - path: ^core/gitenv/gitenv\.go$
         linters: [gosec]
         text: "^G204:"
+      - path: ^core/accounts/accounts\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^core/envx/hide\.go$
         linters: [gochecknoglobals]
         text: "^hidden is a global variable"

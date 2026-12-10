@@ -46,7 +46,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	approvalsNote := h.approvalsNote(ctx, req, place.space)
+	approvalsNote := h.approvalsNote(req, place.space)
 	runDir := place.space.path
 	if runDir == "" {
 		runDir = place.repo

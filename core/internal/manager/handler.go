@@ -55,6 +55,7 @@ type Handler struct {
 	defaultModel     string
 	vendorDefault    func(vendor string) string
 	hs               Hosts
+	workspaces       agent.Workspaces
 	remoteBackend    bool
 	langMu           sync.RWMutex
 	lang             i18n.Language
@@ -69,6 +70,9 @@ type Handler struct {
 // SetHosts wires the placement resolver. Without it every session is local,
 // which is exactly what herrscher did before hosts existed.
 func (h *Handler) SetHosts(hs Hosts) { h.hs = hs }
+
+// SetWorkspaces wires how this daemon prepares the workspaces of its local sessions, the operator's self tools switch included.
+func (h *Handler) SetWorkspaces(workspaces agent.Workspaces) { h.workspaces = workspaces }
 
 func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 	if hostName == "" || h.hs == nil {
@@ -174,7 +178,7 @@ func (h *Handler) withTrackedConsent(ctx context.Context, session string) contex
 
 func (h *Handler) materializeOn(ctx context.Context, hostName string, profile agent.Agent, worktreePath string) error {
 	if hostName == "" || h.hs == nil {
-		return profile.MaterializeAs(ctx, worktreePath, agent.SelfBin())
+		return h.workspaces.Materialize(ctx, profile, worktreePath, agent.SelfBin())
 	}
 	return h.hs.Materialize(ctx, hostName, profile, worktreePath)
 }

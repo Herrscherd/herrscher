@@ -56,12 +56,13 @@ type trackedFile struct {
 }
 
 func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelection, files []providerFile) (map[string]string, error) {
-	tracked, err := trackedProviderFiles(ctx, worktree)
+	tracked, err := trackedProviderFiles(ctx, worktree, relsOf(files))
 	if err != nil {
 		return nil, err
 	}
+	accepted := make(map[string]string, len(tracked))
 	if len(tracked) == 0 {
-		return make(map[string]string), nil
+		return accepted, nil
 	}
 	gate, ok := trackedGateFrom(ctx)
 	if !ok {
@@ -74,7 +75,6 @@ func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelect
 	if err != nil {
 		return nil, err
 	}
-	accepted := make(map[string]string, len(tracked))
 	for _, file := range tracked {
 		wanted := footprintOf(providerContent(files, file.rel))
 		if hash, kept := retained[file.rel]; kept && gate.Consent(ctx, file.name, false) {

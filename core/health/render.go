@@ -124,7 +124,7 @@ func StateStyle(state contracts.HealthState, pal termpaint.Palette) termpaint.St
 		return pal.Warn
 	case contracts.HealthDown:
 		return pal.Bad
-	case contracts.HealthOff:
+	case contracts.HealthOff, contracts.HealthUnknown:
 		return pal.Dim
 	}
 	return pal.Dim
@@ -161,7 +161,7 @@ func detailStyle(state contracts.HealthState, pal termpaint.Palette) termpaint.S
 		return pal.Warn
 	case contracts.HealthDown:
 		return pal.Bad
-	case contracts.HealthOK, contracts.HealthOff:
+	case contracts.HealthOK, contracts.HealthOff, contracts.HealthUnknown:
 		return pal.Dim
 	}
 	return pal.Dim
@@ -215,6 +215,8 @@ func stateGlyph(state contracts.HealthState) string {
 		return "✕"
 	case contracts.HealthOff:
 		return "○"
+	case contracts.HealthUnknown:
+		return "?"
 	}
 	return "○"
 }
@@ -229,6 +231,8 @@ func stateKey(state contracts.HealthState) clitext.Key {
 		return clitext.HealthStateDown
 	case contracts.HealthOff:
 		return clitext.HealthStateOff
+	case contracts.HealthUnknown:
+		return clitext.HealthStateUnknown
 	}
 	return clitext.HealthStateOff
 }

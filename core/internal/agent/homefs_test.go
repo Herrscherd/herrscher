@@ -18,18 +18,16 @@ type parentCase struct {
 }
 
 func symlinkedParentCases() []parentCase {
-	materialize := func(ctx context.Context, a Agent, wt string) error {
-		return a.MaterializeAs(ctx, wt, "herrscher-test")
-	}
-	hook := func(ctx context.Context, _ Agent, wt string) error {
-		return MaterializeHook(ctx, wt, "herrscher-test")
+	write := func(parent string) func(context.Context, Agent, string) error {
+		return func(_ context.Context, _ Agent, wt string) error {
+			return withHome(wt, func(home homeFS) error {
+				return writeProviderFiles(home, []providerFile{{rel: filepath.Join(parent, "config.json"), content: []byte("{}\n")}}, nil)
+			})
+		}
 	}
 	return []parentCase{
-		{"claude dir", ".claude", materialize},
-		{"codex dir", ".codex", materialize},
-		{"grok dir", ".grok", materialize},
-		{"grok hooks dir", filepath.Join(".grok", "hooks"), materialize},
-		{"claude dir through the hook", ".claude", hook},
+		{"first level dir", ".claude", write(".claude")},
+		{"nested dir", filepath.Join("nested", "dir"), write(filepath.Join("nested", "dir"))},
 	}
 }
 
@@ -83,30 +81,8 @@ func TestMaterializeRefusesInRootJunctionParents(t *testing.T) {
 	}
 }
 
-func TestMaterializeRefusesSymlinkedParentsWhenTheHomeIsStaged(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("creating symbolic links needs privileges on Windows")
-	}
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	a.Role = RoleWorker
-	writeAgentFile(t, a, userFile, "USER NOTES")
-	dst := t.TempDir()
-	outside := t.TempDir()
-	if err := os.Symlink(outside, filepath.Join(dst, ".codex")); err != nil {
-		t.Fatal(err)
-	}
-	err := a.MaterializeIntoAs(dst, "/work/tree", "herrscher-test")
-	if _, ok := errors.AsType[*SymlinkedFileError](err); !ok {
-		t.Fatalf("want a SymlinkedFileError for the staged .codex, got %v", err)
-	}
-	requireNothingWritten(t, outside)
-}
-
 func materializeOverSymlinkedParent(t *testing.T, parent string, run func(context.Context, Agent, string) error) (string, error) {
 	t.Helper()
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	a.Role = RoleWorker
-	writeAgentFile(t, a, userFile, "USER NOTES")
 	wt := t.TempDir()
 	outside := t.TempDir()
 	link := filepath.Join(wt, parent)
@@ -116,7 +92,7 @@ func materializeOverSymlinkedParent(t *testing.T, parent string, run func(contex
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	return outside, run(t.Context(), a, wt)
+	return outside, run(t.Context(), Agent{}, wt)
 }
 
 func symlinkRelative(inside, path string) error {
@@ -137,9 +113,6 @@ func junctionTo(ctx context.Context, inside, path string) error {
 
 func materializeOverInRootParent(t *testing.T, parent string, link func(inside, path string) error, run func(context.Context, Agent, string) error) (string, error) {
 	t.Helper()
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	a.Role = RoleWorker
-	writeAgentFile(t, a, userFile, "USER NOTES")
 	wt := t.TempDir()
 	path := filepath.Join(wt, parent)
 	inside := filepath.Join(wt, "inside", parent)
@@ -152,7 +125,7 @@ func materializeOverInRootParent(t *testing.T, parent string, link func(inside, 
 	if err := link(inside, path); err != nil {
 		t.Fatal(err)
 	}
-	return inside, run(t.Context(), a, wt)
+	return inside, run(t.Context(), Agent{}, wt)
 }
 
 func requireNothingWritten(t *testing.T, dir string) {

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/declaration"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -224,7 +226,7 @@ func backendProbes(inputs healthInputs) []health.Probe {
 				Account: contracts.ProfileName(profile.Name),
 				Default: profile.Default,
 			}
-			env, envErr := contracts.ProfileEnv(kind, profile.Dir)
+			env, envErr := declaration.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				slog.Warn("health: profile env unavailable", "vendor", kind, "err", envErr)
 				probes = append(probes, health.Probe{Check: check, Run: reportRun(profileEnvReport(envErr))})
@@ -274,6 +276,8 @@ func closedEnvGetter(env map[string]string) func(string) string {
 func loginReport(ctx context.Context, run accounts.Runner, vendor string, account contracts.ProfileName, env map[string]string) contracts.ProbeReport {
 	loggedIn, err := accounts.Status(ctx, run, vendor, env)
 	switch {
+	case errors.Is(err, accounts.ErrNoStatusCheck):
+		return contracts.ProbeReport{State: contracts.HealthUnknown}
 	case errors.Is(err, contracts.ErrNoProfileHome):
 		return contracts.ProbeReport{State: contracts.HealthOff}
 	case err != nil:

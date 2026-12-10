@@ -188,7 +188,7 @@ func (m *model) scriptInput(target *tab) []byte {
 	branch, linked := m.gitHeadOf(info.Dir)
 	payload := statuslinePayload{
 		Session:    target.label,
-		Vendor:     info.Vendor,
+		Vendor:     info.Backend,
 		Model:      modelLabel(info),
 		Mode:       m.tr.t(modeSpec(target.modeID()).labelKey, nil),
 		Gateway:    statuslineGateway,

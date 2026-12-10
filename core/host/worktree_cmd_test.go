@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 
@@ -120,14 +122,16 @@ func TestWorktreeVerbNeedsASubcommand(t *testing.T) {
 }
 
 func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
+	declareWorkspaceBackend(t)
 	store := agent.NewStore(t.TempDir())
 	a, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.MCPSource = noMCPRegistry()
+	a.Backend = "claude"
 	dst := t.TempDir()
-	payload, _, err := stageAgentTar(newHostMessages(), a, dst, "/far/bin/herrscher")
+	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,8 +154,8 @@ func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 	if !strings.Contains(out, `"materialized":true`) {
 		t.Fatalf("output = %q", out)
 	}
-	if _, err := os.Stat(filepath.Join(dst, "AGENTS.md")); err != nil {
-		t.Fatalf("AGENTS.md not extracted: %v", err)
+	if _, err := os.Stat(filepath.Join(dst, backendfixture.WorkspaceFile)); err != nil {
+		t.Fatalf("%s not extracted: %v", backendfixture.WorkspaceFile, err)
 	}
 }
 

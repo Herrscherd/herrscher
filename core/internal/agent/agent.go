@@ -23,7 +23,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
 const (
@@ -49,17 +48,6 @@ const StablePrefixFile = "stable-prefix"
 const worktreeToken = "{{WORKTREE}}"
 
 const (
-	keyHooks        = "hooks"
-	keyCommand      = "command"
-	preToolUse      = "PreToolUse"
-	approveWord     = "approve"
-	hookWord        = "hook"
-	rtkFlagWord     = "--rtk"
-	approveHookVerb = " " + approveWord + " " + hookWord
-	rtkHookFlag     = " " + rtkFlagWord
-)
-
-const (
 	dirMode       = 0o755
 	fileMode      = 0o644
 	ownerFileMode = 0o600
@@ -80,75 +68,6 @@ const hookWaitSeconds = 900
 // the hook itself, and what the vendor does when the hook is gone is run the
 // tool call.
 const HookWait = hookWaitSeconds * time.Second
-
-func injectApprovalHook(settings []byte, herrscherBin string, rtk bool) ([]byte, error) {
-	var doc map[string]any
-	if err := json.Unmarshal(settings, &doc); err != nil {
-		return nil, fmt.Errorf("settings.json: %w", err)
-	}
-	if doc == nil {
-		doc = make(map[string]any)
-	}
-	hooks := make(map[string]any)
-	if raw, ok := doc[keyHooks]; ok && raw != nil {
-		object, ok := raw.(map[string]any)
-		if !ok {
-			return nil, &SettingsShapeError{Path: keyHooks, Want: "an object", Got: raw}
-		}
-		hooks = object
-	}
-	var pre []any
-	if raw, ok := hooks[preToolUse]; ok && raw != nil {
-		list, ok := raw.([]any)
-		if !ok {
-			return nil, &SettingsShapeError{Path: "hooks.PreToolUse", Want: "a list", Got: raw}
-		}
-		pre = list
-	}
-	kept := make([]any, 0, len(pre)+1)
-	for _, entry := range pre {
-		if group, keep := withoutApprovalHooks(entry); keep {
-			kept = append(kept, group)
-		}
-	}
-	hooks[preToolUse] = append(kept, approvalGroup(approvalHandler(herrscherBin, rtk)))
-	doc[keyHooks] = hooks
-	return json.MarshalIndent(doc, "", "  ")
-}
-
-func withoutApprovalHooks(entry any) (any, bool) {
-	section, ok := entry.(map[string]any)
-	if !ok {
-		return entry, true
-	}
-	list, ok := section[keyHooks].([]any)
-	if !ok {
-		return entry, true
-	}
-	kept := make([]any, 0, len(list))
-	for _, hook := range list {
-		if !isApprovalHook(hook) {
-			kept = append(kept, hook)
-		}
-	}
-	switch {
-	case len(kept) == len(list):
-		return entry, true
-	case len(kept) == 0:
-		return nil, false
-	}
-	section[keyHooks] = kept
-	return section, true
-}
-
-func isApprovalHook(hook any) bool {
-	hookMap, ok := hook.(map[string]any)
-	if !ok {
-		return false
-	}
-	cmd, ok := hookMap[keyCommand].(string)
-	return ok && isApprovalHookCommand(cmd)
-}
 
 // SelfBin is the herrscher binary running this process, which is what a hook
 // materialized for THIS machine must invoke. Empty when it cannot be named, and
@@ -181,110 +100,15 @@ func warnSelfBin(stderr io.Writer, lang i18n.Language, cause error) {
 	}
 }
 
-const localSettingsFile = "settings.local.json"
-
-// MaterializeHook writes the PreToolUse approval hook into a worktree that has
-// no agent to materialize. It is what puts an agent-less session's tool calls
-// in front of the approval policy, which before this they never were.
-//
-// It targets settings.local.json rather than settings.json because this
-// worktree is cut from the project tip: .claude/settings.json there may be a
-// tracked file belonging to the repository, and rewriting it would dirty the
-// working tree and risk being committed. settings.local.json is the layer
-// Claude Code already treats as machine-local, and EnsureGitExcludes keeps it
-// out of git status.
-//
-// An empty herrscherBin means no hook at all rather than a hook that fails on
-// every tool call; SelfBin already says out loud when it cannot name itself.
-func MaterializeHook(ctx context.Context, worktree, herrscherBin string) error {
-	if herrscherBin == "" {
-		return nil
-	}
-	if err := EnsureGitExcludes(ctx, worktree); err != nil {
-		return err
-	}
-	return withHome(worktree, func(home homeFS) error {
-		return writeApprovalHooks(home, herrscherBin)
-	})
-}
-
-func writeApprovalHooks(home homeFS, herrscherBin string) error {
-	rel := filepath.Join(".claude", localSettingsFile)
-	cur := []byte("{}")
-	buf, err := home.read(rel)
-	switch {
-	case err == nil:
-		if strings.TrimSpace(string(buf)) != "" {
-			cur = buf
-		}
-	case !os.IsNotExist(err):
-		return fmt.Errorf("read %s: %w", rel, err)
-	}
-	out, err := injectApprovalHook(cur, herrscherBin, false)
-	if err != nil {
-		return err
-	}
-	if err := home.write(rel, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", rel, err)
-	}
-	return writeGrokHook(home, herrscherBin, false)
-}
-
-const grokHookFile = "herrscher-approve.json"
-
-func grokHook(herrscherBin string, rtk bool) ([]byte, error) {
-	handler := approvalHandler(herrscherBin, rtk)
-	handler["failClosed"] = true
-	return json.MarshalIndent(map[string]any{keyHooks: map[string]any{preToolUse: []any{approvalGroup(handler)}}}, "", "  ")
-}
-
-func approvalHandler(herrscherBin string, rtk bool) map[string]any {
-	command := shellquote.Quote(herrscherBin) + approveHookVerb
-	if rtk {
-		command += rtkHookFlag
-	}
-	return map[string]any{
-		"type":     keyCommand,
-		keyCommand: command,
-		"timeout":  hookWaitSeconds,
-	}
-}
-
-func approvalGroup(handler map[string]any) map[string]any {
-	return map[string]any{"matcher": "*", keyHooks: []any{handler}}
-}
-
-func writeGrokHook(home homeFS, herrscherBin string, rtk bool) error {
-	out, err := grokHook(herrscherBin, rtk)
-	if err != nil {
-		return err
-	}
-	rel := filepath.Join(".grok", "hooks", grokHookFile)
-	if err := home.write(rel, out, fileMode); err != nil {
-		return fmt.Errorf("write %s: %w", rel, err)
-	}
-	return nil
-}
-
-func materializedGitExcludes() []string {
-	return []string{
-		"/AGENTS.md",
-		"/.codex/",
-		"/.claude/",
-		"/.mcp.json",
-		"/.cursor/mcp.json",
-		"/.herrscher/",
-		"/.grok/hooks/" + grokHookFile,
-	}
-}
-
 // Agent is a durable companion: a name, backend vendor, and the home directory
 // that stores its persona and provisioning files.
 type Agent struct {
-	Name            string
-	Home            string
-	Tags            []string
-	Backend         string
+	Name    string
+	Home    string
+	Tags    []string
+	Backend string
+	// Launched is the backend kind the session being provisioned launches, empty for the agent's own Backend.
+	Launched        string
 	Cmd             string
 	Model           string
 	WorkerModels    map[string]string
@@ -318,195 +142,11 @@ const (
 	SwitchUnknown
 )
 
-// Materialize provisions the agent into a session worktree by writing the files
-// Claude Code and Codex read from its working directory:
-//
-//	<worktree>/.mcp.json             (from the MCP registry, cut to the role's servers by <home>/mcp-profiles.json)
-//	<worktree>/.claude/settings.json (from <home>/settings.json)
-//	<worktree>/.claude/CLAUDE.md     (from <home>/SOUL.md, the layered persona)
-//	<worktree>/AGENTS.md             (from <home>/SOUL.md)
-//	<worktree>/.claude/USER.md       (from <home>/USER.md, when present)
-//	<worktree>/.codex/config.toml    (converted from the same selected servers as .mcp.json)
-//	<worktree>/.grok/hooks/herrscher-approve.json (the approval hook, for Grok Build)
-//
-// When <home>/USER.md exists, it is also referenced from CLAUDE.md via a
-// Claude Code @import and inlined into AGENTS.md (Codex has no import
-// mechanism). Without a USER.md, CLAUDE.md and AGENTS.md are byte-identical
-// to SOUL.md.
-//
-// The settings file is the one that is not merely copied: a PreToolUse hook
-// calling this binary's `approve hook` is injected into it, which is what puts
-// the session's tool calls in front of the approval policy. The same command
-// goes into <worktree>/.grok/hooks/herrscher-approve.json, failing closed,
-// because Grok Build lets a call run when a hook fails. It goes nowhere else,
-// so it binds Claude Code and Grok Build and not the other vendors materialized
-// beside them. MaterializeAs takes the binary to call and materializes no hook at
-// all when given none.
-//
-// Any worktreeToken in a source file is replaced with the worktree path.
-func (a Agent) Materialize(ctx context.Context, worktree string) error {
-	return a.MaterializeAs(ctx, worktree, SelfBin())
-}
-
-// MaterializeAs is Materialize with the hook's binary, empty for no hook.
-func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string) error {
-	selection, err := a.SelectMCP(a.Role)
-	if err != nil {
-		return err
+func (a Agent) launchedBackend() string {
+	if a.Launched != "" {
+		return a.Launched
 	}
-	files, err := a.providerFiles(selection, worktree)
-	if err != nil {
-		return err
-	}
-	accepted, err := admitTrackedFiles(ctx, worktree, selection, files)
-	if err != nil {
-		return err
-	}
-	if err := EnsureGitExcludes(ctx, worktree); err != nil {
-		return err
-	}
-	return a.materializeSelected(worktree, worktree, herrscherBin, selection, accepted)
-}
-
-// MaterializeInto materializes for this machine, hook included.
-func (a Agent) MaterializeInto(dst, worktreePath string) error {
-	return a.MaterializeIntoAs(dst, worktreePath, SelfBin())
-}
-
-// MaterializeIntoAs writes the agent's provisioning files into dst, substituting
-// worktreePath wherever the worktree token appears. Materialize is the case
-// where the two are the same directory; they differ when the files are staged
-// here to be shipped to a worktree on another machine, where the path written
-// into them must be the one over there.
-//
-// herrscherBin is the herrscher binary the materialized approval hook must
-// invoke, empty for no hook at all. The binary and the worktree are separate
-// parameters because the first belongs to the machine and the second to the
-// session, and the staged case is exactly where the two machines differ.
-//
-// It does not touch git: the local excludes belong with the repository, which
-// in the staged case is not on this machine.
-func (a Agent) MaterializeIntoAs(dst, worktreePath, herrscherBin string) error {
-	selection, err := a.SelectMCP(a.Role)
-	if err != nil {
-		return err
-	}
-	return a.materializeSelected(dst, worktreePath, herrscherBin, selection, nil)
-}
-
-func (a Agent) materializeSelected(dst, worktreePath, herrscherBin string, selection MCPSelection, accepted map[string]string) error {
-	return withHome(dst, func(home homeFS) error {
-		files, err := a.materializeHome(home, worktreePath, herrscherBin, selection, accepted)
-		if err != nil {
-			return err
-		}
-		return writeProviderFiles(home, files, a.resumeTestBreakpoint)
-	})
-}
-
-func (a Agent) materializeHome(home homeFS, worktreePath, herrscherBin string, selection MCPSelection, accepted map[string]string) ([]providerFile, error) {
-	files, err := a.providerFiles(selection, worktreePath)
-	if err != nil {
-		return nil, err
-	}
-	if err := home.sweepScratch(); err != nil {
-		return nil, err
-	}
-	if err := checkFootprints(home, providerRels(), accepted); err != nil {
-		return nil, err
-	}
-	if err := a.writeSettings(home, worktreePath, herrscherBin, sortedServerNames(selection.Servers)); err != nil {
-		return nil, err
-	}
-	if err := a.writeInstructions(home, worktreePath); err != nil {
-		return nil, err
-	}
-	if herrscherBin != "" {
-		if err := writeGrokHook(home, herrscherBin, a.RTK); err != nil {
-			return nil, err
-		}
-	}
-	return files, nil
-}
-
-// StageAgent writes the agent's files for a worktree on another machine into dst, and returns its provider files, which carry the servers' environment values, in memory so that they never reach the disk of this machine.
-func (a Agent) StageAgent(dst, worktreePath, herrscherBin string) (map[string][]byte, error) {
-	selection, err := a.SelectMCP(a.Role)
-	if err != nil {
-		return nil, err
-	}
-	var files []providerFile
-	err = withHome(dst, func(home homeFS) error {
-		staged, materializeErr := a.materializeHome(home, worktreePath, herrscherBin, selection, nil)
-		files = staged
-		return materializeErr
-	})
-	if err != nil {
-		return nil, err
-	}
-	contents := make(map[string][]byte, len(files))
-	for _, file := range files {
-		contents[file.rel] = file.content
-	}
-	return contents, nil
-}
-
-func (a Agent) writeSettings(home homeFS, worktreePath, herrscherBin string, names []string) error {
-	buf, err := os.ReadFile(filepath.Join(a.Home, settingsFile))
-	if err != nil {
-		return fmt.Errorf("read %s: %w", settingsFile, err)
-	}
-	out := []byte(strings.ReplaceAll(string(buf), worktreeToken, jsonStringInner(worktreePath)))
-	if herrscherBin != "" {
-		if out, err = injectApprovalHook(out, herrscherBin, a.RTK); err != nil {
-			return err
-		}
-	}
-	template, err := decodeSettingsObject(out)
-	if err != nil {
-		return err
-	}
-	recorded, err := readFootprints(home)
-	if err != nil {
-		return err
-	}
-	if err := writeSettingsPlan(home, &recorded, names, template); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (a Agent) writeInstructions(home homeFS, worktreePath string) error {
-	soul, err := os.ReadFile(filepath.Join(a.Home, soulFile))
-	if err != nil {
-		return fmt.Errorf("read %s: %w", soulFile, err)
-	}
-	soulOut := strings.ReplaceAll(string(soul), worktreeToken, worktreePath)
-	if a.MCPNotice != "" {
-		soulOut += "\n\n" + a.MCPNotice + "\n"
-	}
-	claudeMd, agentsMd := soulOut, soulOut
-
-	userRaw, err := os.ReadFile(filepath.Join(a.Home, userFile))
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("read %s: %w", userFile, err)
-	}
-	if err == nil {
-		userOut := strings.ReplaceAll(string(userRaw), worktreeToken, worktreePath)
-		if err := home.write(filepath.Join(".claude", "USER.md"), []byte(userOut), fileMode); err != nil {
-			return fmt.Errorf("write .claude/USER.md: %w", err)
-		}
-		claudeMd = soulOut + "\n\n@USER.md\n"
-		agentsMd = soulOut + "\n\n# User\n\n" + userOut
-	}
-
-	if err := home.write(filepath.Join(".claude", "CLAUDE.md"), []byte(claudeMd), fileMode); err != nil {
-		return fmt.Errorf("write .claude/CLAUDE.md: %w", err)
-	}
-	if err := home.write("AGENTS.md", []byte(agentsMd), fileMode); err != nil {
-		return fmt.Errorf("write AGENTS.md: %w", err)
-	}
-	return nil
+	return a.Backend
 }
 
 func writeOwnerOnly(home homeFS, rel string, content []byte) error {

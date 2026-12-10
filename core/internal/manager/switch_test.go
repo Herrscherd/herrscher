@@ -115,10 +115,10 @@ func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 		if vendor == "claude" {
 			return "tool", ""
 		}
-		return "", "cursor-agent exposes no permission hook"
+		return "", "agent exposes no permission hook"
 	})
 	out, err := cli.Plain(h.sessionSwitchRun(context.Background(), args(
-		"name", "gamma", "vendor", "cursor", "cmd", "cursor-agent", "handoff", "none",
+		"name", "gamma", "vendor", "cursor", "cmd", "agent", "handoff", "none",
 	)))
 	if err != nil {
 		t.Fatalf("switch: %v", err)
@@ -130,7 +130,7 @@ func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 
 func TestSessionSwitchIsQuietWhenTheNewBackendGates(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "delta", Vendor: "cursor", Cmd: "cursor-agent", Approvals: "strict"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "delta", Vendor: "cursor", Cmd: "agent", Approvals: "strict", Worktree: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
 	h.SetGateResolver(func(string) (string, string) { return "tool", "" })

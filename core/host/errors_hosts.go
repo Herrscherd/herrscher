@@ -202,7 +202,7 @@ func (e *unsafeTarMemberError) Error() string {
 }
 
 func (e *unsafeTarMemberError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "remote.unsafe_member", map[string]any{"Member": e.Member, "Root": e.Root})
+	return messages.text(lang, "remote.unsafe_member", map[string]any{memberParam: e.Member, "Root": e.Root})
 }
 
 type noRemoteBackendError struct {

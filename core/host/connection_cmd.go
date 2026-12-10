@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -30,8 +31,8 @@ var (
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
 	errConnectionType          = errors.New("herrscher: a declared connection has a type that is neither a vendor nor a connector family")
-	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a claude connection: drop --token")
-	errConnectionTokenEmpty    = errors.New("herrscher: the token is empty; paste the long-lived token printed by `claude setup-token`")
+	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a connection whose backend takes a token: drop --token")
+	errConnectionTokenEmpty    = errors.New("herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
 )
 
 type connectionRow struct {
@@ -45,8 +46,9 @@ type connectionRow struct {
 
 func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) error {
 	secrets := consoleSecrets()
-	tokens := defaultClaudeTokens()
-	return addVerbs(reg,
+	tokens := defaultConnectionTokens()
+	return addVerbs(
+		reg,
 		connectionListVerb(messages, cliMessages, lang, store, catalog),
 		connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens),
 		connectionRemoveVerb(messages, store, catalog, tokens),
@@ -113,7 +115,7 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 	return lastUsed.Format(connTimeLayout)
 }
 
-func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens claudeTokens) contracts.Cmd {
+func connectionAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens) contracts.Cmd {
 	return contracts.New("connection", "add").
 		Help(clitext.CmdHelpConnectionAdd).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
@@ -167,7 +169,7 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	return connID, nil
 }
 
-func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens claudeTokens, input contracts.Input) (string, error) {
+func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
 	if !input.Bool(connTokenParam) {
 		return addConnection(ctx, messages, cliMessages, lang, store, catalog, input)
 	}
@@ -186,7 +188,7 @@ func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMess
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func storeConnectionToken(ctx context.Context, messages *hostMessages, store *state.State, tokens claudeTokens, connID, token string) error {
+func storeConnectionToken(ctx context.Context, messages *hostMessages, store *state.State, tokens connectionTokens, connID, token string) error {
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return err
@@ -202,7 +204,7 @@ func storeConnectionToken(ctx context.Context, messages *hostMessages, store *st
 }
 
 func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
-	if connType != contracts.VendorClaude {
+	if _, declared := declaration.Token(connType); !declared {
 		return "", errConnectionTokenVendor
 	}
 	secret, err := secrets.read(cliMessages, lang)
@@ -229,14 +231,10 @@ func rollbackConnection(ctx context.Context, store *state.State, connID string, 
 }
 
 func declarableType(connType string, families []string) bool {
-	switch connType {
-	case contracts.VendorClaude, contracts.VendorCodex, contracts.VendorGrok:
-		return true
-	}
-	return slices.Contains(families, connType)
+	return slices.Contains(declaredConnectionKinds(), connType) || slices.Contains(families, connType)
 }
 
-func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens claudeTokens) contracts.Cmd {
+func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens) contracts.Cmd {
 	return contracts.New("connection", "remove").
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
@@ -260,7 +258,7 @@ func removeConnection(messages *hostMessages, store *state.State, catalog connec
 	return connectionStoreError(messages, store.RemoveDeclaredConnection(connID), connID)
 }
 
-func removeConnectionWithToken(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, tokens claudeTokens, input contracts.Input) error {
+func removeConnectionWithToken(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, input contracts.Input) error {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return err
@@ -273,9 +271,9 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
 		return removeErr
 	}
-	if strings.HasPrefix(connID, contracts.VendorClaude+":") {
+	if _, declared := connectionTokenOf(connID); declared {
 		if err = tokens.forget(ctx, connID); err != nil {
-			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: claudeTokenVaultName(connID)})
+			return wrapHost(messages, err, "connection.token_forget", map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
 		}
 	}
 	return nil

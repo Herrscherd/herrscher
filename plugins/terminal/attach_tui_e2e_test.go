@@ -51,6 +51,8 @@ func TestE2EAttachedWindowFirstMessage(t *testing.T) {
 	window.Send(tea.KeyMsg{Type: tea.KeyEnter})
 
 	awaitTUIScreen(t, window, "echo: hello daemon")
+	awaitTurnSettled(t, daemon, onlySessionName(t, daemon))
+	quitTUIWindow(t, window)
 }
 
 func TestE2EAttachedWindowRereadsHistory(t *testing.T) {
@@ -277,6 +279,7 @@ func attachTUIWindow(t *testing.T, daemon tuiDaemon) (*teatest.TestModel, contex
 	window := tui.NewWindow(ctx, backend.messages, backend, tui.Language(backend.lang))
 	model := teatest.NewTestModel(t, window, teatest.WithInitialTermSize(120, 40))
 	go tui.Pump(ctx, backend, model.Send)
+	t.Cleanup(func() { model.Send(tea.QuitMsg{}) })
 	return model, cancel
 }
 

@@ -14,8 +14,9 @@ func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	t.Cleanup(end)
 
 	oneShot := shared.child()
+	messages := newHostMessages()
 	started := time.Now()
-	awaitOneShotWrites(newHostMessages(), oneShot, io.Discard, testLanguage())
+	awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
 	if elapsed := time.Since(started); elapsed > time.Second {
 		t.Fatalf("the one-shot waited %v for a daemon write it did not start, want none", elapsed)
 	}
@@ -27,8 +28,9 @@ func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T
 	t.Cleanup(end)
 
 	oneShot := sessions.oneShotPersists()
+	lang := testLanguage()
 	started := time.Now()
-	awaitOneShotWrites(sessions.messages, oneShot, io.Discard, testLanguage())
+	awaitOneShotWrites(sessions.messages, oneShot, io.Discard, lang)
 	if elapsed := time.Since(started); elapsed > time.Second {
 		t.Fatalf("the handoff brief waited %v for a daemon write it did not start, want none", elapsed)
 	}

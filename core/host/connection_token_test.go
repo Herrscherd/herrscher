@@ -2,14 +2,15 @@ package host
 
 import (
 	"errors"
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/zalando/go-keyring"
 

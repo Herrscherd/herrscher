@@ -2,10 +2,11 @@ package host
 
 import (
 	"errors"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )

@@ -1,10 +1,11 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"

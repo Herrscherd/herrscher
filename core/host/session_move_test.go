@@ -3,12 +3,13 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"

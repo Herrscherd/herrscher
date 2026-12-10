@@ -3,10 +3,11 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"

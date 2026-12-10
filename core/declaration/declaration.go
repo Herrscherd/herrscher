@@ -7,17 +7,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// DeclarationError reports a backend declaration that fails Validate at startup.
-type DeclarationError struct {
+// Error reports a backend declaration that fails Validate at startup.
+type Error struct {
 	Backend string
 	Err     error
 }
 
-func (e *DeclarationError) Error() string {
+func (e *Error) Error() string {
 	return fmt.Sprintf("backend %s: declaration: %v", e.Backend, e.Err)
 }
 
-func (e *DeclarationError) Unwrap() error {
+func (e *Error) Unwrap() error {
 	return e.Err
 }
 
@@ -41,7 +41,7 @@ func ValidateDeclarations() error {
 			continue
 		}
 		if err := declaration.Validate(); err != nil {
-			return &DeclarationError{Backend: backends[index].Manifest.Kind, Err: err}
+			return &Error{Backend: backends[index].Manifest.Kind, Err: err}
 		}
 	}
 	return nil
@@ -50,9 +50,10 @@ func ValidateDeclarations() error {
 // Kinds lists the kinds of the registered backends whose declaration keeps keep, in registration order.
 func Kinds(keep func(*contracts.BackendDeclaration) bool) []string {
 	var kinds []string
-	for _, backend := range contracts.Default.Backends() {
-		if backend.Declaration != nil && keep(backend.Declaration) {
-			kinds = append(kinds, backend.Manifest.Kind)
+	backends := contracts.Default.Backends()
+	for index := range backends {
+		if backends[index].Declaration != nil && keep(backends[index].Declaration) {
+			kinds = append(kinds, backends[index].Manifest.Kind)
 		}
 	}
 	return kinds
@@ -123,6 +124,7 @@ func ProfileEnv(kind, dir string) (map[string]string, error) {
 	return decl.ProfileEnv(dir)
 }
 
+// ProfileKinds lists the kinds of the registered backends that keep a profile home.
 func ProfileKinds() []string {
 	return Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Home.Env != "" })
 }

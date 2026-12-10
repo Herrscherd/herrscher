@@ -19,6 +19,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -1145,6 +1147,10 @@ func TestAnXAIKeyInTheSettingsPicksTheGrokModule(t *testing.T) {
 }
 
 func TestGrokLoginStatusRunsWithoutAnInheritedKey(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	backendfixture.DeclareWithStatusEnv(&contracts.Default, kindGrok, []string{"XAI_API_KEY", "GROK_CODE_XAI_API_KEY"})
 	t.Setenv("XAI_API_KEY", "xai-shell")
 	t.Setenv("GROK_CODE_XAI_API_KEY", "")
 	status := grokLoginStatus()

@@ -17,7 +17,9 @@ const (
 	fakeTranscripts = "projects"
 )
 
-var fakeAt = time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
+func fakeAt() time.Time {
+	return time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
+}
 
 type fakeTranscriptFormat struct{}
 
@@ -42,7 +44,7 @@ func (r *fakeTranscriptReader) Line(line []byte, emit func(contracts.TokenEvent)
 	if !found || err != nil {
 		return
 	}
-	event := contracts.TokenEvent{At: fakeAt, Session: "s", Model: "m", In: tokens, Out: r.Lines}
+	event := contracts.TokenEvent{At: fakeAt(), Session: "s", Model: "m", In: tokens, Out: r.Lines}
 	r.Lines++
 	if key != "-" {
 		event.DedupeKey = key

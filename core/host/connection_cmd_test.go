@@ -3,12 +3,13 @@ package host
 import (
 	"encoding/json"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/zalando/go-keyring"
 

@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 func TestDeclarationErrorIsLocalizedAtStartup(t *testing.T) {
 	cause := errors.New("hooks shape refused")
-	err := fmt.Errorf("wrapped: %w", &declaration.DeclarationError{Backend: "claude", Err: cause})
+	err := fmt.Errorf("wrapped: %w", &declaration.Error{Backend: "claude", Err: cause})
 	messages := clitext.NewMessages()
 
 	fr := localizeDeclarationError(messages, i18n.French, err)

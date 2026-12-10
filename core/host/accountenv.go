@@ -125,7 +125,7 @@ func makeProxyHome(messages *hostMessages, profileDir string) error {
 	if err != nil {
 		return wrapHost(messages, err, "account.profile_open", nil)
 	}
-	defer root.Close()
+	defer closeRead(root)
 	if mkErr := root.Mkdir(proxyHomeDir, proxyDirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
 		return wrapHost(messages, mkErr, "account.proxy_home_create", nil)
 	}

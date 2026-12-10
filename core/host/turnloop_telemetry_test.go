@@ -3,7 +3,6 @@ package host
 import (
 	"bytes"
 	"context"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"

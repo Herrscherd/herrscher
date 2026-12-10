@@ -8,8 +8,8 @@ import (
 )
 
 func requireProfileHome(backend string) error {
-	declaration, ok := declaration.Of(backend)
-	if !ok || declaration.Home.Env == "" {
+	decl, ok := declaration.Of(backend)
+	if !ok || decl.Home.Env == "" {
 		return fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
 	}
 	return nil

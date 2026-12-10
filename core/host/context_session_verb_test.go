@@ -3,9 +3,10 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )

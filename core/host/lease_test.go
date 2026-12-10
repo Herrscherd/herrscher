@@ -16,10 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
-func keysWithUpstream(t *testing.T, provider, upstream string, env map[string]string) *keyproxy.Proxy {
+func keysWithUpstream(t *testing.T, upstream string, env map[string]string) *keyproxy.Proxy {
 	t.Helper()
 	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{
-		provider: {BaseURL: upstream, Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
+		backendfixture.Provider: {BaseURL: upstream, Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
 	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger())
@@ -75,7 +75,7 @@ func TestClosingTheBackendEndsItsKeyGrant(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
-	keys := keysWithUpstream(t, backendfixture.Provider, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
+	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys})
 	if err != nil {
@@ -106,7 +106,7 @@ func TestFailedBackendConstructionEndsItsKeyGrant(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return nil, errors.New("boom") })
-	keys := keysWithUpstream(t, backendfixture.Provider, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
+	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys}); err == nil {
 		t.Fatal("BuildBackendFor error = nil, want the plugin error")

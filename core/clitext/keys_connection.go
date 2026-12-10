@@ -19,13 +19,13 @@ const (
 	HostFaultConnectionRefMissing   = "cli.host.fault.connection_ref_missing"
 	HostFaultConnectionManaged      = "cli.host.fault.connection_managed"
 	HostFaultConnectionType         = "cli.host.fault.connection_type"
-	HostFaultConnectionTokenVendor  = "cli.host.fault.connection_token_vendor"
+	HostFaultConnectionAuthVendor   = "cli.host.fault.connection_token_vendor"
 	HostFaultConnectionBlankInput   = "cli.host.fault.connection_token_empty"
 	HostFaultSignInConnectorMissing = "cli.host.fault.sign_in_connector_missing"
 	HostFaultSignInKindMissing      = "cli.host.fault.sign_in_kind_missing"
-	HostFaultConnectionNoToken      = "cli.host.fault.connection_no_token"
-	HostFaultTokenExhausted         = "cli.host.fault.token_exhausted"
-	HostFaultTokenRefused           = "cli.host.fault.token_refused"
+	HostFaultConnectionNoAuth       = "cli.host.fault.connection_no_token"
+	HostFaultAuthExhausted          = "cli.host.fault.token_exhausted"
+	HostFaultAuthRefused            = "cli.host.fault.token_refused"
 	ParamType                       = "Type"
 	ParamDefault                    = "Default"
 	ParamLastUsed                   = "LastUsed"
@@ -50,12 +50,12 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionRefMissing:   nil,
 		HostFaultConnectionManaged:      nil,
 		HostFaultConnectionType:         nil,
-		HostFaultConnectionTokenVendor:  nil,
+		HostFaultConnectionAuthVendor:   nil,
 		HostFaultConnectionBlankInput:   nil,
 		HostFaultSignInConnectorMissing: nil,
 		HostFaultSignInKindMissing:      nil,
-		HostFaultConnectionNoToken:      nil,
-		HostFaultTokenExhausted:         nil,
-		HostFaultTokenRefused:           nil,
+		HostFaultConnectionNoAuth:       nil,
+		HostFaultAuthExhausted:          nil,
+		HostFaultAuthRefused:            nil,
 	}
 }

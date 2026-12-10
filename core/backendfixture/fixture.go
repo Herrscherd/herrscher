@@ -18,7 +18,7 @@ const (
 	// Kind is the backend kind of the fixture.
 	Kind = "testbackend"
 	// TokenEnv is the variable the fixture reads its OAuth token from.
-	TokenEnv = envOAuthToken
+	TokenEnv = envOAuthVar
 	// GatewayKeyEnv is the variable the fixture reads its gateway key from.
 	GatewayKeyEnv = envGatewayKey
 	// TokenVaultPrefix is the vault prefix of the fixture token.
@@ -40,21 +40,23 @@ const (
 	// FailPersona is the persona that makes the fixture refuse to prepare a workspace.
 	FailPersona = "testbackend-refuse-workspace"
 
-	envHome        = "TESTBACKEND_HOME"
-	envBaseURL     = "TESTBACKEND_BASE_URL"
-	envGatewayKey  = "TESTBACKEND_API_KEY"
-	envModel       = "TESTBACKEND_MODEL"
-	envOAuthToken  = "TESTBACKEND_OAUTH_TOKEN"
-	envSessionConf = "TESTBACKEND_SESSION_CONFIG"
-	provider       = config.ProviderOpenAI
-	gatewayModel   = "gpt-gateway"
-	tokenPrefix    = "testbackend-oauth."
-	quotaMarker    = "testbackend_quota_reached"
-	transcriptsDir = "transcripts"
-	configFile     = "session.json"
-	agentsFile     = "AGENTS.md"
-	dirPerm        = 0o700
-	filePerm       = 0o600
+	envHome           = "TESTBACKEND_HOME"
+	envBaseURL        = "TESTBACKEND_BASE_URL"
+	envGatewayKey     = "TESTBACKEND_API_KEY"
+	envModel          = "TESTBACKEND_MODEL"
+	envOAuthVar       = "TESTBACKEND_OAUTH_TOKEN"
+	envSessionConf    = "TESTBACKEND_SESSION_CONFIG"
+	provider          = config.ProviderOpenAI
+	gatewayModel      = "gpt-gateway"
+	tokenPrefix       = "testbackend-oauth."
+	quotaMarker       = "testbackend_quota_reached"
+	transcriptsDir    = "transcripts"
+	configFile        = "session.json"
+	agentsFile        = "AGENTS.md"
+	fixtureTone       = 0x3366cc
+	fixtureUsageOrder = 9
+	dirPerm           = 0o700
+	filePerm          = 0o600
 )
 
 // Declare registers the testbackend fixture declaration into registry.
@@ -77,6 +79,14 @@ func DeclareVendors(registry *contracts.Registry) {
 		fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned[kind]...)}
 		registry.Register(fixture)
 	}
+}
+
+// DeclareWithStatusEnv registers the fixture declaration under kind, with the variables its status command must not inherit.
+func DeclareWithStatusEnv(registry *contracts.Registry, kind string, statusEnvDrop []string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.StatusEnvDrop = statusEnvDrop
+	registry.Register(fixture)
 }
 
 // DeclareWithLimits registers the testbackend fixture declaration with the given limit reader into registry.
@@ -113,8 +123,8 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Home:          contracts.HomeDeclaration{Env: envHome, Dir: ".testbackend"},
 			Gateway:       contracts.GatewayEnv{BaseURLEnv: envBaseURL, TokenEnv: envGatewayKey, ModelEnv: envModel, Provider: provider, Auth: contracts.GatewayAuthBearer},
 			Quota:         contracts.QuotaDeclaration{Markers: []string{quotaMarker}},
-			Token:         contracts.TokenDeclaration{Env: envOAuthToken, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}},
-			Usage:         contracts.UsageDeclaration{Name: "Testbackend", Glyph: "T", Tone: 0x3366cc, Order: 9},
+			Token:         contracts.TokenDeclaration{Env: envOAuthVar, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}},
+			Usage:         contracts.UsageDeclaration{Name: "Testbackend", Glyph: "T", Tone: fixtureTone, Order: fixtureUsageOrder},
 			Resumable:     true,
 			StatusEnvDrop: []string{envGatewayKey},
 			Workspace:     workspacePreparer{},

@@ -31,8 +31,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/attach"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
 )
@@ -126,13 +126,13 @@ func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr 
 }
 
 func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, err error) string {
-	var declaration *declaration.DeclarationError
-	if !errors.As(err, &declaration) {
+	var declErr *declaration.Error
+	if !errors.As(err, &declErr) {
 		return err.Error()
 	}
 	text, textErr := messages.Text(lang, clitext.HostErrDeclaration, clitext.Params{
-		clitext.ParamKind: declaration.Backend,
-		clitext.ParamErr:  declaration.Err.Error(),
+		clitext.ParamKind: declErr.Backend,
+		clitext.ParamErr:  declErr.Err.Error(),
 	})
 	if textErr != nil {
 		return err.Error()

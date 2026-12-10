@@ -2,12 +2,13 @@ package host
 
 import (
 	"context"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"

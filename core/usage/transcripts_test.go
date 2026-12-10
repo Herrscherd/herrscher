@@ -15,10 +15,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func totals(view TranscriptView) (in, out int64) {
-	for _, record := range view.Records {
-		in += record.In
-		out += record.Out
+func totals(view TranscriptView) (int64, int64) {
+	var in, out int64
+	for index := range view.Records {
+		in += view.Records[index].In
+		out += view.Records[index].Out
 	}
 	return in, out
 }
@@ -211,7 +212,11 @@ func TestTranscriptIndexRefusesACorruptStateWithATypedError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = opened.Close() })
+	t.Cleanup(func() {
+		if closeErr := opened.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)

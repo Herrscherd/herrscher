@@ -320,6 +320,7 @@ func resolveBackendDir(dir string) string {
 	return filepath.Join(cwd, dir)
 }
 
+// PreferredBackend names the backend the operator chose through HERRSCHER_BACKEND.
 func PreferredBackend(getenv func(string) string) string {
 	return getenv("HERRSCHER_BACKEND")
 }

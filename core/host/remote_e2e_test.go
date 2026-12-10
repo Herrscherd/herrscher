@@ -5,6 +5,7 @@ package host
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -195,27 +198,28 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.Backend = backendfixture.Kind
 	a.MCPSource = noMCPRegistry()
 	if materializeErr := p.Materialize(ctx, "e2e", a, path); materializeErr != nil {
 		t.Fatalf("materialize on the host: %v", materializeErr)
 	}
-	soul, err := capture(ctx, runnerForTest(t, provisioned), "cat", path+"/.claude/CLAUDE.md")
+	raw, err := capture(ctx, runnerForTest(t, provisioned), "cat", path+"/"+backendfixture.WorkspaceFile)
 	if err != nil {
-		t.Fatalf("read the materialized soul: %v", err)
+		t.Fatalf("read the materialized workspace: %v", err)
 	}
-	if !strings.Contains(soul, "# E2E") {
-		t.Fatalf("the agent's soul must land in the remote worktree, got %q", soul)
+	var document backendfixture.Workspace
+	if err := json.Unmarshal([]byte(raw), &document); err != nil {
+		t.Fatalf("the materialized workspace is not its document: %v", err)
 	}
-	settings, err := capture(ctx, runnerForTest(t, provisioned), "cat", path+"/.claude/settings.json")
-	if err != nil {
-		t.Fatalf("read the materialized settings: %v", err)
+	if !strings.Contains(document.Persona, "# E2E") {
+		t.Fatalf("the agent's soul must land in the remote worktree, got %q", document.Persona)
 	}
 	h, ok := st.FindHost("e2e")
 	if !ok {
 		t.Fatal("the host we just provisioned must be findable")
 	}
-	if !strings.Contains(settings, "'"+h.Bin+"' approve hook") {
-		t.Fatalf("the hook must invoke the host's own herrscher (%s), got %q", h.Bin, settings)
+	if len(document.Hooks) != 1 || document.Hooks[0].Command[0] != h.Bin {
+		t.Fatalf("the hook must invoke the host's own herrscher (%s), got %+v", h.Bin, document.Hooks)
 	}
 }
 

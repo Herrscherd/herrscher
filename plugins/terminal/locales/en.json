@@ -232,7 +232,7 @@
   },
   {
     "description": "Account fallback notice",
-    "other": "no {{.Vendor}} account has quota left, the session keeps {{.Account}}",
+    "other": "no {{.Backend}} account has quota left, the session keeps {{.Account}}",
     "id": "terminal.notice.account.no_quota"
   },
   {

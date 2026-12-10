@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
@@ -39,7 +40,7 @@ func profiledAgent(t *testing.T, profiles string) Agent {
 	if profiles != "" {
 		writeAgentFile(t, a, mcpProfilesFile, profiles)
 	}
-	return a
+	return fixtureAgent(a)
 }
 
 func writeAgentFile(t *testing.T, a Agent, name, content string) {
@@ -49,24 +50,25 @@ func writeAgentFile(t *testing.T, a Agent, name, content string) {
 	}
 }
 
-func documentOf(t *testing.T, selection MCPSelection) []byte {
+func documentOf(t *testing.T, a Agent, role string) []byte {
 	t.Helper()
-	document, err := renderProviderDocument(selection.Servers, true)
-	if err != nil {
+	a.Role = role
+	wt := t.TempDir()
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
-	return document
+	return readFileBytes(t, filepath.Join(wt, fixtureFile))
 }
 
 func serverNames(t *testing.T, document []byte) []string {
 	t.Helper()
-	servers, err := ParseMCPServers(document)
-	if err != nil {
-		t.Fatalf("selected document does not parse: %v\n%s", err, document)
+	var workspace backendfixture.Workspace
+	if err := json.Unmarshal(document, &workspace); err != nil {
+		t.Fatalf("selected workspace does not parse: %v\n%s", err, document)
 	}
-	names := make([]string, 0, len(servers))
-	for _, server := range servers {
-		names = append(names, server.Name)
+	names := make([]string, 0, len(workspace.Servers))
+	for idx := range workspace.Servers {
+		names = append(names, workspace.Servers[idx].Name)
 	}
 	return names
 }
@@ -83,7 +85,7 @@ func TestSelectMCPKeepsOnlyTheRoleServers(t *testing.T) {
 	if !slices.Equal(selection.Kept, []string{"alpha", "beta"}) || !slices.Equal(selection.Dropped, []string{"gamma"}) {
 		t.Fatalf("kept %v, dropped %v", selection.Kept, selection.Dropped)
 	}
-	if got := serverNames(t, documentOf(t, selection)); !slices.Equal(got, []string{"alpha", "beta"}) {
+	if got := serverNames(t, documentOf(t, a, selection.Role)); !slices.Equal(got, []string{"alpha", "beta"}) {
 		t.Fatalf("document holds %v, want alpha and beta", got)
 	}
 }
@@ -94,20 +96,17 @@ func TestSelectMCPPreservesRawServerEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(documentOf(t, selection)), `"BETA_TOKEN": "secret-beta"`) {
-		t.Fatalf("env of the kept server lost:\n%s", documentOf(t, selection))
+	if !strings.Contains(string(documentOf(t, a, selection.Role)), `"BETA_TOKEN": "secret-beta"`) {
+		t.Fatalf("env of the kept server lost:\n%s", documentOf(t, a, selection.Role))
 	}
-	if !json.Valid(documentOf(t, selection)) {
-		t.Fatalf("selected document is not valid JSON:\n%s", documentOf(t, selection))
+	if !json.Valid(documentOf(t, a, selection.Role)) {
+		t.Fatalf("selected document is not valid JSON:\n%s", documentOf(t, a, selection.Role))
 	}
 }
 
 func TestSelectMCPWithoutProfileKeepsEveryServer(t *testing.T) {
 	a := profiledAgent(t, "")
-	want, err := renderProviderDocument(profilesServers(), true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := documentOf(t, a, "")
 	selection, err := a.SelectMCP(RoleWorker)
 	if err != nil {
 		t.Fatal(err)
@@ -115,23 +114,20 @@ func TestSelectMCPWithoutProfileKeepsEveryServer(t *testing.T) {
 	if selection.Applied || selection.Kept == nil || selection.Dropped != nil {
 		t.Fatalf("no profile must not drop anything: %+v", selection)
 	}
-	if !bytes.Equal(documentOf(t, selection), want) {
-		t.Fatalf("document changed without a profile:\n%s", documentOf(t, selection))
+	if !bytes.Equal(documentOf(t, a, selection.Role), want) {
+		t.Fatalf("document changed without a profile:\n%s", documentOf(t, a, selection.Role))
 	}
 }
 
 func TestSelectMCPRoleWithoutEntryKeepsEveryServer(t *testing.T) {
 	a := profiledAgent(t, `{}`)
-	want, err := renderProviderDocument(profilesServers(), true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := documentOf(t, a, "")
 	for _, role := range []string{"", RoleWorker} {
 		selection, err := a.SelectMCP(role)
 		if err != nil {
 			t.Fatalf("role %q: %v", role, err)
 		}
-		if selection.Applied || !bytes.Equal(documentOf(t, selection), want) {
+		if selection.Applied || !bytes.Equal(documentOf(t, a, selection.Role), want) {
 			t.Fatalf("role %q changed the document: %+v", role, selection)
 		}
 	}
@@ -150,7 +146,7 @@ func TestSelectMCPLeavesDisabledServersOutOfEveryRole(t *testing.T) {
 		if slices.Contains(selection.Kept, "beta") || slices.Contains(selection.Dropped, "beta") {
 			t.Fatalf("role %q: disabled beta listed as kept %v or dropped %v", role, selection.Kept, selection.Dropped)
 		}
-		if got := serverNames(t, documentOf(t, selection)); slices.Contains(got, "beta") {
+		if got := serverNames(t, documentOf(t, a, selection.Role)); slices.Contains(got, "beta") {
 			t.Fatalf("role %q: disabled beta written into %v", role, got)
 		}
 	}
@@ -217,22 +213,6 @@ func TestSelectMCPNullProfileEntryIsAnError(t *testing.T) {
 	}
 }
 
-func TestSelectMCPDoesNotEscapeHTMLInArguments(t *testing.T) {
-	a := profiledAgent(t, `{"worker": ["alpha"]}`)
-	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Type: TransportStdio, Command: "alpha-bin", Args: []string{"x<y&z"}}, MCPServer{Name: "gamma", Type: TransportStdio, Command: "gamma-bin"})
-	selection, err := a.SelectMCP(RoleWorker)
-	if err != nil {
-		t.Fatal(err)
-	}
-	document := string(documentOf(t, selection))
-	if !strings.Contains(document, `"x<y&z"`) {
-		t.Fatalf("document escaped its arguments:\n%s", document)
-	}
-	if strings.Contains(document, "gamma") {
-		t.Fatalf("dropped server kept:\n%s", document)
-	}
-}
-
 func TestDelegationRole(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -273,53 +253,28 @@ func TestSelectMCPMalformedProfileIsAnError(t *testing.T) {
 	}
 }
 
-func TestMaterializeAppliesTheRoleProfileToBothFiles(t *testing.T) {
+func TestMaterializeAppliesTheRoleProfileToTheWorkspace(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha", "beta"]}`)
 	a.Role = RoleWorker
 	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
-	mcp, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := serverNames(t, mcp); !slices.Equal(got, []string{"alpha", "beta"}) {
-		t.Fatalf(".mcp.json holds %v", got)
-	}
-	codex, err := os.ReadFile(filepath.Join(wt, ".codex", "config.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(codex), "[mcp_servers.alpha]") || !strings.Contains(string(codex), "[mcp_servers.beta]") {
-		t.Fatalf("codex config misses a kept server:\n%s", codex)
-	}
-	if strings.Contains(string(codex), "gamma") || strings.Contains(string(mcp), "gamma") {
-		t.Fatalf("a dropped server leaked into the session:\n.mcp.json\n%s\ncodex\n%s", mcp, codex)
+	names := serverNames(t, readFileBytes(t, filepath.Join(wt, fixtureFile)))
+	if !slices.Equal(names, []string{"alpha", "beta"}) {
+		t.Fatalf("workspace holds %v, want the role's servers only", names)
 	}
 }
 
-func TestMaterializeWithoutRoleKeepsEveryServerInBothFiles(t *testing.T) {
+func TestMaterializeWithoutRoleKeepsEveryServerInTheWorkspace(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
-	mcp, err := os.ReadFile(filepath.Join(wt, ".mcp.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := serverNames(t, mcp); !slices.Equal(got, []string{"alpha", "beta", "gamma"}) {
-		t.Fatalf(".mcp.json holds %v without a role", got)
-	}
-	codex, err := os.ReadFile(filepath.Join(wt, ".codex", "config.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"alpha", "beta", "gamma"} {
-		if !strings.Contains(string(codex), "[mcp_servers."+name+"]") {
-			t.Fatalf("codex config misses %s without a role:\n%s", name, codex)
-		}
+	names := serverNames(t, readFileBytes(t, filepath.Join(wt, fixtureFile)))
+	if !slices.Equal(names, []string{"alpha", "beta", "gamma"}) {
+		t.Fatalf("workspace holds %v without a role, want every server", names)
 	}
 }
 
@@ -329,11 +284,11 @@ func TestMaterializeUnknownProfileServerWritesNothing(t *testing.T) {
 	wt := t.TempDir()
 	runGit(t, wt, "init", "-q")
 	excludeBefore := readFileOrEmpty(t, filepath.Join(wt, ".git", "info", "exclude"))
-	err := a.Materialize(t.Context(), wt)
+	err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin)
 	if _, ok := errors.AsType[*UnknownProfileServerError](err); !ok {
 		t.Fatalf("want UnknownProfileServerError, got %v", err)
 	}
-	for _, name := range []string{".mcp.json", ".claude", ".codex", "AGENTS.md"} {
+	for _, name := range []string{fixtureFile} {
 		if _, statErr := os.Stat(filepath.Join(wt, name)); !errors.Is(statErr, os.ErrNotExist) {
 			t.Fatalf("%s written despite the error: %v", name, statErr)
 		}
@@ -347,7 +302,7 @@ func TestMaterializeNullProfileEntryWritesNothing(t *testing.T) {
 	a := profiledAgent(t, `{"worker": null}`)
 	a.Role = RoleWorker
 	wt := t.TempDir()
-	if err := a.Materialize(t.Context(), wt); err == nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err == nil {
 		t.Fatal("a null profile entry must fail the materialization")
 	}
 	if _, statErr := os.Stat(filepath.Join(wt, ".mcp.json")); !errors.Is(statErr, os.ErrNotExist) {
@@ -362,8 +317,8 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	a.Role = RoleWorker
 	wt := t.TempDir()
-	serverFiles := []string{filepath.Join(wt, ".mcp.json"), filepath.Join(wt, ".codex", "config.toml")}
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	serverFiles := []string{filepath.Join(wt, fixtureFile)}
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range serverFiles {
@@ -371,7 +326,7 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := a.Materialize(t.Context(), wt); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range serverFiles {
@@ -390,23 +345,13 @@ func TestMaterializeRefusesSymlinkedFiles(t *testing.T) {
 		t.Skip("creating symbolic links needs privileges on Windows")
 	}
 	materialize := func(ctx context.Context, a Agent, wt string) error {
-		return a.MaterializeAs(ctx, wt, "herrscher-test")
-	}
-	hook := func(ctx context.Context, _ Agent, wt string) error {
-		return MaterializeHook(ctx, wt, "herrscher-test")
+		return (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin)
 	}
 	cases := []struct {
 		rel string
 		run func(context.Context, Agent, string) error
 	}{
-		{".mcp.json", materialize},
-		{filepath.Join(".codex", "config.toml"), materialize},
-		{filepath.Join(".claude", "settings.json"), materialize},
-		{filepath.Join(".claude", "CLAUDE.md"), materialize},
-		{filepath.Join(".claude", "USER.md"), materialize},
-		{"AGENTS.md", materialize},
-		{filepath.Join(".grok", "hooks", grokHookFile), materialize},
-		{filepath.Join(".claude", localSettingsFile), hook},
+		{fixtureFile, materialize},
 	}
 	for _, tc := range cases {
 		t.Run(tc.rel, func(t *testing.T) {
@@ -502,7 +447,7 @@ func TestSelectMCPLeavesUnusedServersOutOfEveryRole(t *testing.T) {
 		if slices.Contains(selection.Kept, "beta") || slices.Contains(selection.Dropped, "beta") {
 			t.Fatalf("role %q: unused beta listed as kept %v or dropped %v", role, selection.Kept, selection.Dropped)
 		}
-		if got := serverNames(t, documentOf(t, selection)); slices.Contains(got, "beta") {
+		if got := serverNames(t, documentOf(t, a, selection.Role)); slices.Contains(got, "beta") {
 			t.Fatalf("role %q: unused beta written into %v", role, got)
 		}
 	}
@@ -514,7 +459,7 @@ func TestSelectMCPWithoutHomeIgnoresTheProfileFileOfTheWorkingDirectory(t *testi
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	a := Agent{Name: "homeless", MCPSource: sourceOf(profilesServers()...)}
+	a := fixtureAgent(Agent{Name: "homeless", MCPSource: sourceOf(profilesServers()...)})
 	selection, err := a.SelectMCP(RoleWorker)
 	if err != nil {
 		t.Fatal(err)

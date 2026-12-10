@@ -3,6 +3,7 @@ package host
 import (
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -10,7 +11,7 @@ func noLiveConnections() (map[string]bool, error) {
 	return make(map[string]bool), nil
 }
 
-func TestTokenDefaultHoldsOnlyForAClaudeDefaultWithAStoredToken(t *testing.T) {
+func TestTokenDefaultHoldsOnlyForADefaultWithAStoredToken(t *testing.T) {
 	cases := []struct {
 		name        string
 		connID      string
@@ -19,10 +20,9 @@ func TestTokenDefaultHoldsOnlyForAClaudeDefaultWithAStoredToken(t *testing.T) {
 		makeDefault bool
 		want        bool
 	}{
-		{"a claude default with a stored token", "claude:work", "claude", true, true, true},
-		{"a claude default without a stored token", "claude:work", "claude", false, true, false},
-		{"a claude connection that is not the default", "claude:work", "claude", true, false, false},
-		{"a codex default with a stored token", "codex:work", "codex", true, true, false},
+		{"a default with a stored token", backendfixture.Kind + ":work", backendfixture.Kind, true, true, true},
+		{"a default without a stored token", backendfixture.Kind + ":work", backendfixture.Kind, false, true, false},
+		{"a connection that is not the default", backendfixture.Kind + ":work", backendfixture.Kind, true, false, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,7 +31,7 @@ func TestTokenDefaultHoldsOnlyForAClaudeDefaultWithAStoredToken(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.withToken {
-				if err := fx.tokens.store(t.Context(), tc.connID, claudeTokenSentinel); err != nil {
+				if err := fx.tokens.store(t.Context(), tc.connID, tokenSentinel); err != nil {
 					t.Fatal(err)
 				}
 			}

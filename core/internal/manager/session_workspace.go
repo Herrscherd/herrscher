@@ -25,6 +25,7 @@ type workspace struct {
 	base    string
 	reused  bool
 	scratch bool
+	hookErr error
 }
 
 type placement struct {
@@ -66,7 +67,7 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		}
 		return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, space: space, mcp: selection}, nil
 	}
-	selection, err := h.provisionSessionMCP(ctx, req, space)
+	selection, err := h.provisionSessionMCP(ctx, req, &space)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
 		return placement{}, err
@@ -174,11 +175,9 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
 		return agent.MCPSelection{}, &UnknownAgentError{Name: agentName}
 	}
-	if req.runtime.vendor == "" {
-		req.runtime.vendor = agentSpec.Backend
-	}
-	if !req.runtime.explicit && agentSpec.Cmd != "" {
-		req.runtime.cmd = agentSpec.Cmd
+	if err := h.adoptAgentRuntime(req, &agentSpec); err != nil {
+		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
+		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
 	agentSpec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent}).Once()
@@ -196,7 +195,29 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	return selection, nil
 }
 
-func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space workspace) (agent.MCPSelection, error) {
+func (h *Handler) adoptAgentRuntime(req *createRequest, agentSpec *agent.Agent) error {
+	if req.runtime.vendor == "" {
+		req.runtime.vendor = agentSpec.Backend
+	}
+	if !req.runtime.explicit && agentSpec.Cmd != "" {
+		req.runtime.cmd = agentSpec.Cmd
+	}
+	kind, err := h.launchVendor(req.runtime)
+	if err != nil {
+		return err
+	}
+	agentSpec.Launched = kind
+	nameGatedVendor(req, kind)
+	return nil
+}
+
+func nameGatedVendor(req *createRequest, kind string) {
+	if req.mode != "" && req.runtime.vendor == "" {
+		req.runtime.vendor = kind
+	}
+}
+
+func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, space *workspace) (agent.MCPSelection, error) {
 	ctx, leave, enterErr := h.enterMCP(ctx)
 	if enterErr != nil {
 		return agent.MCPSelection{}, enterErr
@@ -211,14 +232,36 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
-	if len(selection.Servers) == 0 {
+	if len(selection.Servers) == 0 && req.mode == "" {
 		return selection, nil
 	}
 	h.logMCPSelection(req.name, selection)
-	if err := h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, space.path, selection); err != nil {
+	kind, err := h.launchVendor(req.runtime)
+	if err != nil {
+		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
+	}
+	nameGatedVendor(req, kind)
+	err = h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, agent.SessionWorkspace{
+		Worktree: space.path, Kind: kind, Selection: selection, Approvals: h.gatesApprovals(req.mode, req.runtime.vendor),
+	})
+	if len(selection.Servers) == 0 {
+		h.keepHookFailure(req.name, space, err)
+		return selection, nil
+	}
+	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	return selection, nil
+}
+
+func (h *Handler) keepHookFailure(session string, space *workspace, err error) {
+	if err == nil {
+		return
+	}
+	h.log.Warn("workspace not fully prepared", "session", session, "err", err)
+	if !agent.IsFileRefusal(err) {
+		space.hookErr = err
+	}
 }
 
 func (h *Handler) rollbackProvision(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {

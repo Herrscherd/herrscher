@@ -71,7 +71,7 @@ func TestContextLimitFollowsTheVendorAndTheEnv(t *testing.T) {
 }
 
 func TestContextGaugeFollowsTheContextLimitsTable(t *testing.T) {
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "codex"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "codex"}}}
 	m := startedModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})
@@ -207,7 +207,7 @@ func TestFormatDuration(t *testing.T) {
 func TestStatusBarNamesTheModelAndTheEffort(t *testing.T) {
 	be := &countingBackend{}
 	be.sessions = []contracts.SessionInfo{{
-		Name: "a", ChannelID: "c1", Vendor: "claude", Model: "claude-opus-5", Effort: "high",
+		Name: "a", ChannelID: "c1", Backend: "claude", Model: "claude-opus-5", Effort: "high",
 	}}
 	m := startedModel(be)
 	tb := m.ensureTab("c1")
@@ -226,7 +226,7 @@ func TestStatusBarNamesTheModelAndTheEffort(t *testing.T) {
 func TestStatusBarFallsBackOnTheHubReading(t *testing.T) {
 	be := &countingBackend{}
 	be.sessions = []contracts.SessionInfo{{
-		Name: "a", ChannelID: "c1", Vendor: "claude", ContextTokens: 96_000,
+		Name: "a", ChannelID: "c1", Backend: "claude", ContextTokens: 96_000,
 	}}
 	m := startedModel(be)
 	tb := m.ensureTab("c1")
@@ -261,7 +261,7 @@ func barModelAt(t *testing.T, dir string) (*model, *tab) {
 	t.Helper()
 	be := &countingBackend{}
 	be.sessions = []contracts.SessionInfo{{
-		Name: "a", ChannelID: "c1", Vendor: "claude", Model: "claude-opus-5", Effort: "high",
+		Name: "a", ChannelID: "c1", Backend: "claude", Model: "claude-opus-5", Effort: "high",
 		Project: "herrscher", Dir: dir, AutoCompactPercent: 92,
 	}}
 	m := startedModel(be)
@@ -388,7 +388,7 @@ func TestRunModelReadsTheConfigFileIntoTheGauge(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"contextLimits": {"codex": 400000}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "codex"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "codex"}}}
 	m := newRunModel(context.Background(), testMessages(), f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.active = "c"
@@ -404,7 +404,7 @@ func TestRunModelReadsTheConfigFileIntoTheGauge(t *testing.T) {
 }
 
 func TestDaemonContextWindowWinsOverTheLocalTable(t *testing.T) {
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "codex", ContextWindow: 368_000}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "codex", ContextWindow: 368_000}}}
 	m := startedModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})

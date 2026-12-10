@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -49,7 +51,7 @@ func createTestProfile(t *testing.T, catalog connectionCatalog, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: catalog.accounts}).Create(contracts.VendorClaude, profile); err != nil {
+	if _, err := (accounts.Store{Root: catalog.accounts}).Create(backendfixture.Kind, profile); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -65,16 +67,16 @@ func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(text, "claude:max-1") || !strings.Contains(text, connectionSourceAccount) {
-		t.Fatalf("list = %q, want the claude:max-1 account row", text)
+	if !strings.Contains(text, "testbackend:max-1") || !strings.Contains(text, connectionSourceAccount) {
+		t.Fatalf("list = %q, want the testbackend:max-1 account row", text)
 	}
 }
 
 func TestListShowsAProviderKeyOfTheConfiguration(t *testing.T) {
-	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"main","vault":"anthropic-main"}]}`)
+	catalog := connectionTestCatalog(t, `"openai":{"sources":[{"name":"main","vault":"openai-main"}]}`)
 	rows := connectionRowsOf(t, catalog, connectionTestState(t))
-	if len(rows) != 1 || rows[0].ID != "provider:anthropic" || rows[0].Type != contracts.VendorClaude || rows[0].Source != connectionSourceProvider {
-		t.Fatalf("rows = %+v, want the anthropic key shown as the claude connection", rows)
+	if len(rows) != 1 || rows[0].ID != "provider:openai" || rows[0].Type != backendfixture.Kind || rows[0].Source != connectionSourceProvider {
+		t.Fatalf("rows = %+v, want the openai key shown as the testbackend connection", rows)
 	}
 }
 
@@ -90,12 +92,12 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 	const configSentinel = "herrscher-sentinel-config-b02e"
 	const connectorSentinel = "herrscher-sentinel-connector-d934"
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	catalog := connectionTestCatalog(t, `"anthropic":{"sources":[{"name":"`+configSentinel+`","vault":"anthropic-main"}]}`)
+	catalog := connectionTestCatalog(t, `"openai":{"sources":[{"name":"`+configSentinel+`","vault":"openai-main"}]}`)
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
 	keyring.MockInit()
 	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Vault) error {
-		return v.Set("anthropic-main", "provider", vaultSentinel)
+		return v.Set("openai-main", "provider", vaultSentinel)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +105,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := connectionTestState(t)
-	if err := st.AddDeclaredConnection("claude:work", contracts.VendorClaude, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.AddDeclaredConnection("testbackend:work", backendfixture.Kind, state.LocalPersonID, true, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
 	text, err := listConnections(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, true)
@@ -138,17 +140,17 @@ func TestDefaultMarksTheConnectionAndTheListShowsIt(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"})); err != nil {
+	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
 	if len(rows) != 1 || !rows[0].Default {
-		t.Fatalf("rows = %+v, want claude:max-1 marked default", rows)
+		t.Fatalf("rows = %+v, want testbackend:max-1 marked default", rows)
 	}
 }
 
 func TestDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
-	_, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:gone"}))
+	_, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "testbackend:gone"}))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("default on an unknown connection gave %v, want ErrConnectionUnknown", err)
 	}
@@ -157,14 +159,14 @@ func TestDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
 func TestRemoveRefusesAStoredConnectionAndNamesThePath(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
-	err := removeConnection(newHostMessages(), connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
+	err := removeConnection(newHostMessages(), connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
 	if !errors.Is(err, errConnectionManaged) || !strings.Contains(err.Error(), "account remove") {
 		t.Fatalf("remove gave %v, want the managed refusal naming account remove", err)
 	}
 }
 
 func TestRemoveUnknownConnectionIsReported(t *testing.T) {
-	err := removeConnection(newHostMessages(), connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:gone"}))
+	err := removeConnection(newHostMessages(), connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "testbackend:gone"}))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("remove of an unknown connection gave %v, want ErrConnectionUnknown", err)
 	}
@@ -174,10 +176,10 @@ func TestAMarkOfAVanishedAccountNoLongerShowsAsDefault(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"})); err != nil {
+	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Join(catalog.accounts, "claude", "max-1")); err != nil {
+	if err := os.RemoveAll(filepath.Join(catalog.accounts, backendfixture.Kind, "max-1")); err != nil {
 		t.Fatal(err)
 	}
 	if rows := connectionRowsOf(t, catalog, st); len(rows) != 0 {
@@ -216,12 +218,12 @@ func TestAddDeclaresAConnectionForItsOwnerAndTheListShowsIt(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
-	if len(rows) != 1 || rows[0].ID != "claude:work" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
-		t.Fatalf("rows = %+v, want claude:work owned by sam and declared", rows)
+	if len(rows) != 1 || rows[0].ID != "testbackend:work" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want testbackend:work owned by sam and declared", rows)
 	}
 }
 
@@ -231,24 +233,24 @@ func TestAddNamesTheConnectionAfterItsOwnerWhenNoNameIsGiven(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "codex", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: backendfixture.Kind, connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
-	if rows := connectionRowsOf(t, catalog, st); len(rows) != 1 || rows[0].ID != "codex:sam" {
-		t.Fatalf("rows = %+v, want codex:sam", rows)
+	if rows := connectionRowsOf(t, catalog, st); len(rows) != 1 || rows[0].ID != backendfixture.Kind+":sam" {
+		t.Fatalf("rows = %+v, want %s:sam", rows, backendfixture.Kind)
 	}
 }
 
 func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if connectionRowsOf(t, catalog, st)[0].Default {
 		t.Fatal("a connection added without --default must not be the default")
 	}
-	input := contracts.Input{Args: map[string]string{connRefParam: "claude:main", connDefaultParam: "true"}}
+	input := contracts.Input{Args: map[string]string{connRefParam: "testbackend:main", connDefaultParam: "true"}}
 	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
 		t.Fatal(err)
 	}
@@ -256,22 +258,22 @@ func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	for _, row := range connectionRowsOf(t, catalog, st) {
 		defaults[row.ID] = row.Default
 	}
-	if !defaults["claude:main"] || defaults["claude:work"] {
-		t.Fatalf("defaults = %v, want claude:main alone as the default of its owner and type", defaults)
+	if !defaults["testbackend:main"] || defaults["testbackend:work"] {
+		t.Fatalf("defaults = %v, want testbackend:main alone as the default of its owner and type", defaults)
 	}
 }
 
 func TestAddRefusesAnIdentifierAlreadyListed(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
-	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "claude:max-1"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
 	if !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("add over a stored account gave %v, want ErrConnectionExists", err)
 	}
 }
 
 func TestAddRefusesAnOwnerNoPersonHolds(t *testing.T) {
-	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "claude:work", connOwnerParam: "nobody"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "testbackend:work", connOwnerParam: "nobody"}))
 	if !errors.Is(err, state.ErrUnknownPerson) {
 		t.Fatalf("add for an unknown owner gave %v, want ErrUnknownPerson", err)
 	}
@@ -335,31 +337,31 @@ func TestAddRefusesAConnectorIdentifierAlreadyListed(t *testing.T) {
 func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:main", connDefaultParam: "true"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:main", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	defaults := make(map[string]bool)
 	for _, row := range connectionRowsOf(t, catalog, st) {
 		defaults[row.ID] = row.Default
 	}
-	if !defaults["claude:main"] || defaults["claude:work"] {
-		t.Fatalf("defaults = %v, want claude:main alone as the default of its owner and type", defaults)
+	if !defaults["testbackend:main"] || defaults["testbackend:work"] {
+		t.Fatalf("defaults = %v, want testbackend:main alone as the default of its owner and type", defaults)
 	}
-	if got := st.DefaultConnection(state.LocalPersonID, contracts.VendorClaude, liveSetOf(t, catalog, st)); got != "claude:main" {
-		t.Fatalf("default = %q, want claude:main", got)
+	if got := st.DefaultConnection(state.LocalPersonID, backendfixture.Kind, liveSetOf(t, catalog, st)); got != "testbackend:main" {
+		t.Fatalf("default = %q, want testbackend:main", got)
 	}
 }
 
 func TestRemoveDeclaredConnectionRemovesIt(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+	if err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if rows := connectionRowsOf(t, catalog, st); len(rows) != 0 {

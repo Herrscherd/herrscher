@@ -249,6 +249,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}
+	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)
@@ -262,10 +263,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	verbClass := verbClasses(deps.connectors, settings.pluginWrites.policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbClass, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
-	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg), log, drift, func(session, path string) {
+	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), "warn.self_tools_hand_edited", map[string]any{nameParam: session, pathParam: path})
 	}))
-	ensureCodexAgent(deps.agents)
 	wireGatewayHandler(deps.handler, gws)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
@@ -296,7 +296,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
-	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) })
+	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
 	runningHub.models = options.modelDiscovery(messages)
 	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, deps.handler.MCPKeeper())
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)

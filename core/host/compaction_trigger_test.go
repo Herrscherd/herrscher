@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -154,7 +155,7 @@ func TestEarlyStageRunsBeforeTheBackendAndNotAgain(t *testing.T) {
 	policy := compactPolicy(80, triggerNames()...)
 	policy.triggers = map[string]int{"jev": 50}
 	policy.plugins["jev"] = stageCompactor{calls: &calls, after: 110_000}
-	f := newCompactFixture(t, "claude", policy)
+	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	openTurn(t, f, 100_000)
 	expectNoFrame(t, f)
@@ -176,7 +177,7 @@ func TestManualCompactionRunsTheWholeStack(t *testing.T) {
 	policy := compactPolicy(80, triggerNames()...)
 	policy.triggers = map[string]int{"jev": 50}
 	policy.plugins["jev"] = stageCompactor{calls: &calls, after: 10_000}
-	f := newCompactFixture(t, "claude", policy)
+	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	f.driver.requestCompaction("", contracts.Conversation{})
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest {
@@ -204,7 +205,7 @@ func TestEarlyStageRearmsWhenUsageFallsAndRunsAgainWhenItClimbs(t *testing.T) {
 	policy := compactPolicy(80, triggerNames()...)
 	policy.triggers = map[string]int{"jev": 50}
 	policy.plugins["jev"] = stage
-	f := newCompactFixture(t, "claude", policy)
+	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	stage.after.Store(110_000)
 	openTurn(t, f, 100_000)
@@ -233,7 +234,7 @@ func TestEarlyStageThatLeavesUsageAboveTheHostChainsTheHostPass(t *testing.T) {
 	policy := compactPolicy(80, triggerNames()...)
 	policy.triggers = map[string]int{"jev": 50}
 	policy.plugins["jev"] = stage
-	f := newCompactFixture(t, "claude", policy)
+	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	openTurn(t, f, 100_000)
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 20_000)) {
@@ -250,7 +251,7 @@ func TestEarlyStageAloneInTheStackChainsNoEmptyPass(t *testing.T) {
 	policy := compactPolicy(80, "jev")
 	policy.triggers = map[string]int{"jev": 50}
 	policy.plugins["jev"] = stage
-	f := newCompactFixture(t, "claude", policy)
+	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	openTurn(t, f, 100_000)
 	expectNoFrame(t, f)
@@ -266,7 +267,7 @@ func TestEarlyStageAloneInTheStackChainsNoEmptyPass(t *testing.T) {
 }
 
 func TestWithoutAnEarlyStageTheHostPassRunsOnceAsBefore(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(80))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(80))
 
 	openTurn(t, f, 100_000)
 	expectNoFrame(t, f)

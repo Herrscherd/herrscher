@@ -18,10 +18,10 @@ func paneModel(t *testing.T) (*fakeBackend, *model) {
 	f := &fakeBackend{
 		fe: make(chan RoutedEvent),
 		sessions: []contracts.SessionInfo{
-			{Name: "alpha", ChannelID: "ch-alpha", Vendor: "claude"},
-			{Name: "beta", ChannelID: "ch-beta", Vendor: "claude"},
-			{Name: "gamma", ChannelID: "ch-gamma", Vendor: "codex"},
-			{Name: "delta", ChannelID: "ch-delta", Vendor: "claude"},
+			{Name: "alpha", ChannelID: "ch-alpha", Backend: "claude"},
+			{Name: "beta", ChannelID: "ch-beta", Backend: "claude"},
+			{Name: "gamma", ChannelID: "ch-gamma", Backend: "codex"},
+			{Name: "delta", ChannelID: "ch-delta", Backend: "claude"},
 		},
 		overview: `[
 		 {"name":"alpha","state":"working","cost":0.2},

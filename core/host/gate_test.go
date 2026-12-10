@@ -23,7 +23,7 @@ func gateRegistry(t *testing.T) {
 			Kind: "cursor", Category: contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{
 				Gate:    contracts.GrainNone,
-				GateWhy: "cursor-agent exposes no permission hook",
+				GateWhy: "agent exposes no permission hook",
 			},
 		},
 	})

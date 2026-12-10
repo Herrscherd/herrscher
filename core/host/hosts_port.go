@@ -40,6 +40,7 @@ type hostPlacer struct {
 	waitLimit     time.Duration
 	pollInterval  time.Duration
 	queue         *admissionQueue
+	workspaces    agent.Workspaces
 }
 
 type admissionQueue struct {
@@ -78,7 +79,7 @@ func (q *admissionQueue) leave(name string, ticket uint64) {
 	q.waiting[name] = line
 }
 
-func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, instanceID string, local *worktree.Worktreer, sourceVersion func() string) hostPlacer {
+func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
 		cli:           cliMessages,
 		messages:      messages,
@@ -94,6 +95,7 @@ func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		waitLimit:    defaultHostWaitLimit,
 		pollInterval: defaultHostPollInterval,
 		queue:        newAdmissionQueue(),
+		workspaces:   workspaces,
 	}
 }
 
@@ -226,43 +228,46 @@ func (p hostPlacer) Workspace(name string) (string, error) {
 
 func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent.Agent, worktreePath string) error {
 	if name == "" {
-		return assigned.MaterializeAs(ctx, worktreePath, agent.SelfBin())
+		return p.workspaces.Materialize(ctx, assigned, worktreePath, agent.SelfBin())
 	}
 	host, rem, err := p.resolve(name)
 	if err != nil {
 		return err
 	}
-	payload, settings, err := stageAgentTar(p.messages, assigned, worktreePath, host.Bin)
+	payload, err := stageAgentTar(ctx, p.messages, p.workspaces, assigned, worktreePath, host.Bin)
 	if err != nil {
-		return err
-	}
-	if err := rem.ApplyAgent(ctx, worktreePath, bytes.NewReader(settings)); err != nil {
 		return err
 	}
 	return rem.Materialize(ctx, worktreePath, payload)
 }
 
-func (p hostPlacer) MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+func (p hostPlacer) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
 	if name == "" {
-		return agent.ProvisionMCP(ctx, worktreePath, selection)
+		return p.workspaces.ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: kind, Selection: selection})
 	}
 	_, rem, err := p.resolve(name)
 	if err != nil {
 		return err
 	}
-	payload, err := mcpServersPayload(selection)
+	payload, err := mcpServersPayload(kind, selection, p.workspaces.SelfToolsOff)
 	if err != nil {
 		return err
 	}
 	return rem.ProvisionMCP(ctx, worktreePath, payload)
 }
 
-func mcpServersPayload(selection agent.MCPSelection) (io.Reader, error) {
-	servers, err := json.Marshal(selection.Servers)
+type mcpPayload struct {
+	Kind         string            `json:"kind"`
+	Servers      []agent.MCPServer `json:"servers"`
+	SelfToolsOff bool              `json:"selfToolsOff,omitempty"`
+}
+
+func mcpServersPayload(kind string, selection agent.MCPSelection, selfToolsOff bool) (io.Reader, error) {
+	payload, err := json.Marshal(mcpPayload{Kind: kind, Servers: selection.Servers, SelfToolsOff: selfToolsOff})
 	if err != nil {
 		return nil, err
 	}
-	return bytes.NewReader(servers), nil
+	return bytes.NewReader(payload), nil
 }
 
 func (p hostPlacer) CheckProject(name, project string) error {

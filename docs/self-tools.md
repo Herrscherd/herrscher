@@ -295,7 +295,7 @@ included:
   as it is when it already declares this exact server, and the server is
   appended when it declares none, so comments stay; only a different
   `herrscher` table makes the file be rewritten.
-- `.cursor/mcp.json` gets the same server for `cursor-agent`, which may ask
+- `.cursor/mcp.json` gets the same server for `agent`, which may ask
   the operator once to approve a project MCP server.
 
 When the repository tracks `.mcp.json` or `.claude/settings.local.json`,

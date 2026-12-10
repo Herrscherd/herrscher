@@ -10,11 +10,11 @@ func TestAProvisioningPassResolvesTheRegistryOnce(t *testing.T) {
 		resolutions++
 		return []MCPServer{{Name: "alpha", Command: "alpha-bin"}}, nil
 	})
-	provisioned := Agent{Name: "pass", Home: home, MCPSource: registry.Once()}
+	provisioned := fixtureAgent(Agent{Name: "pass", Home: home, MCPSource: registry.Once()})
 	if _, err := provisioned.SelectMCP(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := provisioned.MaterializeAs(t.Context(), t.TempDir(), ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), provisioned, t.TempDir(), ""); err != nil {
 		t.Fatal(err)
 	}
 	if resolutions != 1 {

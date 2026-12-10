@@ -7,6 +7,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/declaration"
 
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -47,13 +48,17 @@ func (d *sessionDriver) exportTurn(ctx context.Context, outcome otelexport.Outco
 }
 
 func genAIProvider(vendor string) string {
-	switch vendor {
-	case vendorClaude:
-		return semconv.GenAIProviderNameAnthropic.Value.AsString()
-	case backendCodex:
-		return semconv.GenAIProviderNameOpenAI.Value.AsString()
-	case contracts.VendorGrok:
-		return semconv.GenAIProviderNameXAI.Value.AsString()
+	gateway, _ := declaration.Gateway(vendor)
+	if name, known := genAIProviderNames()[gateway.Provider]; known {
+		return name
 	}
 	return vendor
+}
+
+func genAIProviderNames() map[string]string {
+	return map[string]string{
+		"anthropic": semconv.GenAIProviderNameAnthropic.Value.AsString(),
+		"openai":    semconv.GenAIProviderNameOpenAI.Value.AsString(),
+		"xai":       semconv.GenAIProviderNameXAI.Value.AsString(),
+	}
 }

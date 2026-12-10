@@ -231,8 +231,8 @@ func TestHookBoundsItsAskBelowTheCLIWait(t *testing.T) {
 	if !hasDeadline {
 		t.Fatal("the hook put no bound on its ask, so the CLI cuts it at its own wait with the tool call run")
 	}
-	if left := time.Until(deadline); left > hookAnswerWait() {
-		t.Fatalf("the hook's bound leaves %s, more than its %s answer wait", left, hookAnswerWait())
+	if left := time.Until(deadline); left > HookAnswerWait() {
+		t.Fatalf("the hook's bound leaves %s, more than its %s answer wait", left, HookAnswerWait())
 	}
 }
 
@@ -298,7 +298,7 @@ func TestHookRefusalIsWrittenInTheOperatorLanguage(t *testing.T) {
 
 func mustRunHook(ctx context.Context, t *testing.T, in io.Reader, out, errOut io.Writer, target func() string, ask hookAsker) {
 	t.Helper()
-	if err := RunPermissionHook(ctx, NewMessages(), in, out, errOut, target, hookAnswerWait(), ask); err != nil {
+	if err := RunPermissionHook(ctx, NewMessages(), in, out, errOut, target, HookAnswerWait(), ask); err != nil {
 		t.Fatalf("the hook could not deliver its decision: %v", err)
 	}
 }
@@ -317,7 +317,7 @@ func TestHookReportsWhenItsDecisionCannotBeWritten(t *testing.T) {
 	}
 	in := strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"ls"}}`)
 	var errOut bytes.Buffer
-	if err := RunPermissionHook(context.Background(), NewMessages(), in, failingWriter{}, &errOut, testTarget, hookAnswerWait(), ask); err == nil {
+	if err := RunPermissionHook(context.Background(), NewMessages(), in, failingWriter{}, &errOut, testTarget, HookAnswerWait(), ask); err == nil {
 		t.Fatal("a decision the host could not write was reported as delivered")
 	}
 	const want = "herrscher: could not write the allow decision"

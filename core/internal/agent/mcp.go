@@ -84,21 +84,6 @@ func (e *MissingMCPEnvError) Error() string {
 	return fmt.Sprintf("the vault holds no value for environment variable %q of MCP server %q, remove the server or add it again", e.Key, e.Server)
 }
 
-// UnsupportedMCPTransportError reports a server whose transport the named provider cannot run.
-type UnsupportedMCPTransportError struct {
-	Provider  string
-	Server    string
-	Transport string
-}
-
-func (e *UnsupportedMCPTransportError) Error() string {
-	return fmt.Sprintf("%s: MCP server %q uses transport %q, which %s does not support", ErrUnsupportedMCPTransport, e.Server, e.Transport, e.Provider)
-}
-
-func (e *UnsupportedMCPTransportError) Unwrap() error {
-	return ErrUnsupportedMCPTransport
-}
-
 // ValidMCPName reports whether name is a server name the registry accepts.
 func ValidMCPName(name string) bool {
 	return mcpNamePattern.MatchString(name)

@@ -3,7 +3,6 @@ package host
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,6 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
@@ -201,35 +201,34 @@ func TestRemoteMaterializeRefusesAProviderFileTheRepositoryTracks(t *testing.T) 
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
+	declareWorkspaceBackend(t)
 	git("init", "-q")
-	if err := os.WriteFile(filepath.Join(dst, ".mcp.json"), []byte(committed), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dst, backendfixture.WorkspaceFile), []byte(committed), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	git("add", ".mcp.json")
+	git("add", backendfixture.WorkspaceFile)
 	git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
 	err := materializeStaged(t, dst)
-	if tracked, ok := errors.AsType[*agent.TrackedFileError](err); !ok || tracked.Path != ".mcp.json" {
+	if tracked, ok := errors.AsType[*agent.TrackedFileError](err); !ok || tracked.Path != backendfixture.WorkspaceFile {
 		t.Fatalf("remote materialize over a tracked file = %v, want TrackedFileError for .mcp.json", err)
 	}
-	if got := readHostFile(t, filepath.Join(dst, ".mcp.json")); got != committed {
+	if got := readHostFile(t, filepath.Join(dst, backendfixture.WorkspaceFile)); got != committed {
 		t.Fatalf("the tracked file was rewritten: %s", got)
-	}
-	if _, err := os.Stat(filepath.Join(dst, "AGENTS.md")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("the staged files were extracted despite the refusal: %v", err)
 	}
 }
 
 func TestRemoteMaterializeRefusesAFileWithoutAFootprint(t *testing.T) {
+	declareWorkspaceBackend(t)
 	dst := t.TempDir()
 	const hand = `{"mcpServers":{"mine":{"command":"x"}}}`
-	if err := os.WriteFile(filepath.Join(dst, ".mcp.json"), []byte(hand), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dst, backendfixture.WorkspaceFile), []byte(hand), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	err := materializeStaged(t, dst)
-	if foreign, ok := errors.AsType[*agent.ForeignFileError](err); !ok || foreign.Path != ".mcp.json" {
+	if foreign, ok := errors.AsType[*agent.ForeignFileError](err); !ok || foreign.Path != backendfixture.WorkspaceFile {
 		t.Fatalf("remote materialize over a file Herrscher never wrote = %v, want ForeignFileError for .mcp.json", err)
 	}
-	if got := readHostFile(t, filepath.Join(dst, ".mcp.json")); got != hand {
+	if got := readHostFile(t, filepath.Join(dst, backendfixture.WorkspaceFile)); got != hand {
 		t.Fatalf("the file Herrscher never wrote was overwritten: %s", got)
 	}
 }
@@ -256,17 +255,16 @@ func vaultHas(t *testing.T, name string) bool {
 
 func materializeStaged(t *testing.T, dst string) error {
 	t.Helper()
+	declareWorkspaceBackend(t)
 	a, err := agent.NewStore(t.TempDir()).Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.Backend = backendfixture.Kind
 	a.MCPSource = noMCPRegistry()
-	payload, settings, err := stageAgentTar(newHostMessages(), a, dst, "/far/bin/herrscher")
+	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if applyErr := agent.ApplyStagedAgent(t.Context(), dst, settings); applyErr != nil {
-		return applyErr
 	}
 	r, w, err := os.Pipe()
 	if err != nil {

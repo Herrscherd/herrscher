@@ -306,8 +306,8 @@ func (m *model) paneBox(index, width, height int) []string {
 	}
 	mark, markStyle := m.sessionMark(&row)
 	titleParts := []string{markStyle.Render(mark) + " " + nameStyle.Render(row.overview.Name)}
-	if row.info.Vendor != "" {
-		titleParts = append(titleParts, m.st.dim.Render(" · "+row.info.Vendor))
+	if row.info.Backend != "" {
+		titleParts = append(titleParts, m.st.dim.Render(" · "+row.info.Backend))
 	}
 	boxes := m.st.boxes(m.caps.Boxes)
 	lines := []string{boxEdge([2]string{boxes.tl, boxes.tr}, titleParts, m.paneStateLabel(&row), width, style, boxes.h)}

@@ -35,9 +35,9 @@ type BackendRequest struct {
 	Session      string
 	SessionToken string
 	SkillRoot    string
-	MCPConfig    string
 
-	resolver remoteBackendResolver
+	mcpConfig sessionMCPConfig
+	resolver  remoteBackendResolver
 }
 
 func (req BackendRequest) remoteResolver(messages *hostMessages) (remoteBackendResolver, error) {
@@ -116,7 +116,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	if refusal := req.claudeTokenRefusal(ctx, messages, plugin); refusal != nil {
+	if refusal := req.connectionTokenRefusal(ctx, messages, plugin); refusal != nil {
 		return failWith(refusal)
 	}
 	env, release, err := sessionEnv(ctx, messages, req, desired, route)
@@ -212,7 +212,7 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, route m
 	setIfPresent(settings, "resume", req.Resume)
 	setIfPresent(settings, "skill-root", req.SkillRoot)
 	setIfPresent(settings, "model", route.arg)
-	if env := withMCPConfigPath(withSessionIdentity(route.env, req.Session, req.SessionToken), req.MCPConfig); len(env) > 0 {
+	if env := req.mcpConfig.into(withSessionIdentity(route.env, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
 	}
 }
@@ -230,16 +230,6 @@ func withSessionIdentity(env map[string]string, session, token string) map[strin
 	return identity
 }
 
-func withMCPConfigPath(env map[string]string, path string) map[string]string {
-	if path == "" {
-		return env
-	}
-	withPath := make(map[string]string, len(env)+1)
-	maps.Copy(withPath, env)
-	withPath[contracts.EnvMCPConfig] = path
-	return withPath
-}
-
 func setIfPresent(settings map[string]string, key, value string) {
 	if value != "" {
 		settings[key] = value
@@ -247,10 +237,10 @@ func setIfPresent(settings map[string]string, key, value string) {
 }
 
 func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", "")
+	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{})
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token, mcpConfig string) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
@@ -267,7 +257,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess s
 		Models:       models,
 		Session:      sess.Name,
 		SessionToken: token,
-		MCPConfig:    mcpConfig,
+		mcpConfig:    mcpConfig,
 	})
 }
 
@@ -318,30 +308,40 @@ func resolveBackendDir(dir string) string {
 	return filepath.Join(cwd, dir)
 }
 
-// PreferredBackend names the backend kind the host puts first in the registry
-// at startup: HERRSCHER_BACKEND when it is set, claude otherwise. Go
-// initialises the compiled plugins in the order of their import paths, so
-// without it the default backend would change whenever a backend whose path
-// sorts first is compiled in.
+// PreferredBackend names the backend the operator chose through HERRSCHER_BACKEND.
 func PreferredBackend(getenv func(string) string) string {
-	if kind := getenv("HERRSCHER_BACKEND"); kind != "" {
-		return kind
-	}
-	return vendorClaude
+	return getenv("HERRSCHER_BACKEND")
 }
 
 func selectBackend(desired string, plugins []contracts.Plugin) (contracts.Plugin, error) {
+	if desired != "" {
+		return selectNamedBackend(desired, plugins)
+	}
+	return soleBackend(plugins)
+}
+
+func selectNamedBackend(desired string, plugins []contracts.Plugin) (contracts.Plugin, error) {
 	for idx := range plugins {
 		plugin := plugins[idx]
-		if plugin.Backend == nil {
-			continue
-		}
-		if desired == "" || plugin.Manifest.Kind == desired {
+		if plugin.Backend != nil && plugin.Manifest.Kind == desired {
 			return plugin, nil
 		}
 	}
-	if desired != "" {
-		return contracts.Plugin{}, &UnknownError{Kind: "backend", Name: desired}
+	return contracts.Plugin{}, &UnknownError{Kind: "backend", Name: desired}
+}
+
+func soleBackend(plugins []contracts.Plugin) (contracts.Plugin, error) {
+	var backends []contracts.Plugin
+	for idx := range plugins {
+		if plugins[idx].Backend != nil {
+			backends = append(backends, plugins[idx])
+		}
 	}
-	return contracts.Plugin{}, errNoBackendPlugin
+	switch len(backends) {
+	case 0:
+		return contracts.Plugin{}, errNoBackendPlugin
+	case 1:
+		return backends[0], nil
+	}
+	return contracts.Plugin{}, errDefaultBackendUnset
 }

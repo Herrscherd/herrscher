@@ -1,0 +1,172 @@
+package host
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"os"
+	"slices"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
+)
+
+const (
+	tokenVaultKind = "secret"
+	commandParam   = "Command"
+)
+
+var errTokenExhausted = errors.New("herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
+
+var errTokenRefused = errors.New("herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
+
+var errConnectionNoToken = errors.New("herrscher: this connection holds no token in the vault")
+
+type connectionTokens struct {
+	dir string
+}
+
+func defaultConnectionTokens() connectionTokens {
+	return connectionTokens{dir: vault.DefaultDir()}
+}
+
+func connectionTokenOf(connID string) (contracts.TokenDeclaration, bool) {
+	kind, _, _ := strings.Cut(connID, ":")
+	return declaration.Token(kind)
+}
+
+func tokenPrefixOf(connID string) string {
+	decl, _ := connectionTokenOf(connID)
+	return decl.VaultPrefix
+}
+
+func tokenVaultName(prefix, connID string) string {
+	_, name, _ := strings.Cut(connID, ":")
+	return prefix + name
+}
+
+func (t connectionTokens) present() bool {
+	_, err := os.Stat(vault.FilePath(t.dir))
+	return !errors.Is(err, os.ErrNotExist)
+}
+
+func (t connectionTokens) read(ctx context.Context, name string) (string, error) {
+	opened, err := vault.Open(ctx, t.dir)
+	if err != nil {
+		return "", err
+	}
+	return opened.Value(name)
+}
+
+func (t connectionTokens) load(ctx context.Context, connID string) (string, bool, error) {
+	decl, declared := connectionTokenOf(connID)
+	if !declared || !t.present() {
+		return "", false, nil
+	}
+	loader := keyproxy.Loader{Vault: t.read}
+	secret, err := loader.Load(ctx, config.KeySource{Name: connID, Vault: tokenVaultName(decl.VaultPrefix, connID)})
+	if errors.Is(err, vault.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return secret.Value(), true, nil
+}
+
+func (t connectionTokens) store(ctx context.Context, connID, token string) error {
+	decl, declared := connectionTokenOf(connID)
+	if !declared {
+		return errConnectionNoToken
+	}
+	return vault.Edit(ctx, t.dir, true, func(opened *vault.Vault) error {
+		return opened.Set(tokenVaultName(decl.VaultPrefix, connID), tokenVaultKind, token)
+	})
+}
+
+func (t connectionTokens) forget(ctx context.Context, connID string) error {
+	decl, declared := connectionTokenOf(connID)
+	if !declared || !t.present() {
+		return nil
+	}
+	err := vault.Edit(ctx, t.dir, false, func(opened *vault.Vault) error {
+		return opened.Remove(tokenVaultName(decl.VaultPrefix, connID))
+	})
+	if errors.Is(err, vault.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func tokenEnv(decl contracts.TokenDeclaration, token string) map[string]string {
+	return map[string]string{decl.Env: token}
+}
+
+func holdsStoredToken(ctx context.Context, connID string) bool {
+	_, found, err := defaultConnectionTokens().load(ctx, connID)
+	return err == nil && found
+}
+
+func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, bool, error) {
+	decl, declared := declaration.Token(vendor)
+	if !declared || req.Account != "" || req.Connection == "" {
+		return nil, false, nil
+	}
+	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
+	if err != nil {
+		return nil, false, wrapHost(messages, err, "account.token_read", nil)
+	}
+	if !found {
+		return nil, false, nil
+	}
+	return tokenEnv(decl, token), true, nil
+}
+
+func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
+	decl, declared := declaration.Token(plugin.Manifest.Kind)
+	if !declared || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
+		return nil
+	}
+	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
+	if err != nil {
+		return wrapHost(messages, err, "account.token_read", nil)
+	}
+	if !found {
+		return nil
+	}
+	profile := contracts.ProfileName(tokenVaultName(decl.VaultPrefix, req.Connection))
+	target := limitTarget(plugin, profile, false, closedEnvGetter(tokenEnv(decl, token)))
+	target.Credential = tokenFingerprint(token)
+	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
+	if entry.Refused() {
+		return wrapHost(messages, errTokenRefused, "account.token_refused", map[string]any{nameParam: req.Connection, commandParam: strings.Join(decl.SetupCommand, " ")})
+	}
+	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
+		return nil
+	}
+	return wrapHost(messages, errTokenExhausted, "account.token_exhausted", map[string]any{nameParam: req.Connection})
+}
+
+func tokenFingerprint(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (req BackendRequest) limitsCache() *usage.LimitsCache {
+	if req.Limits != nil {
+		return req.Limits
+	}
+	return newLimitsCache()
+}
+
+func windowSpent(limits []contracts.Limit) bool {
+	return slices.ContainsFunc(limits, func(limit contracts.Limit) bool {
+		return limit.Scope == "" && usage.Remaining(limit) <= 0
+	})
+}

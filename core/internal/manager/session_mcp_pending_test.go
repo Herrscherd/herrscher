@@ -19,16 +19,16 @@ type recordingMCPHosts struct {
 	pending [][]string
 }
 
-func (r *recordingMCPHosts) MaterializeMCP(ctx context.Context, name string, selection agent.MCPSelection, worktreePath string) error {
+func (r *recordingMCPHosts) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
 	r.pending = append(r.pending, r.st.MCPPendingSessions())
-	return r.fakeHosts.MaterializeMCP(ctx, name, selection, worktreePath)
+	return r.fakeHosts.MaterializeMCP(ctx, name, kind, selection, worktreePath)
 }
 
 type alwaysFailMCPHosts struct {
 	*fakeHosts
 }
 
-func (alwaysFailMCPHosts) MaterializeMCP(context.Context, string, agent.MCPSelection, string) error {
+func (alwaysFailMCPHosts) MaterializeMCP(context.Context, string, string, agent.MCPSelection, string) error {
 	return io.ErrUnexpectedEOF
 }
 

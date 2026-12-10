@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -40,6 +42,7 @@ func archiveOf(t *testing.T, members ...archiveMember) *bytes.Buffer {
 }
 
 func TestMaterializeWorktreeRefusesAProviderFileWithoutAFootprintBeforeExtracting(t *testing.T) {
+	declareWorkspaceBackend(t)
 	dst := t.TempDir()
 	const hand = `{"mcpServers":{"mine":{"command":"x"}}}`
 	if err := os.WriteFile(filepath.Join(dst, ".mcp.json"), []byte(hand), 0o600); err != nil {
@@ -53,12 +56,13 @@ func TestMaterializeWorktreeRefusesAProviderFileWithoutAFootprintBeforeExtractin
 	if got := readHostFile(t, filepath.Join(dst, ".mcp.json")); got != hand {
 		t.Fatalf("the file Herrscher never wrote was overwritten: %s", got)
 	}
-	if _, err := os.Stat(filepath.Join(dst, "AGENTS.md")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(dst, backendfixture.WorkspaceFile)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the archive was extracted despite the refusal: %v", err)
 	}
 }
 
 func TestMaterializeWorktreeRecordsTheProviderFilesItExtracted(t *testing.T) {
+	declareWorkspaceBackend(t)
 	dst := t.TempDir()
 	archive := archiveOf(t, archiveMember{".mcp.json", `{"mcpServers":{"docs":{"command":"docs-bin"}}}`})
 	if err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive); err != nil {
@@ -76,6 +80,7 @@ func TestMaterializeWorktreeRecordsTheProviderFilesItExtracted(t *testing.T) {
 }
 
 func TestMaterializeWorktreeRecordsNothingWhenExtractionFailsMidway(t *testing.T) {
+	declareWorkspaceBackend(t)
 	dst := t.TempDir()
 	archive := archiveOf(t, archiveMember{".mcp.json", `{"mcpServers":{}}`}, archiveMember{"../escape", "bad"})
 	if err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive); err == nil {
@@ -91,6 +96,7 @@ func TestMaterializeWorktreeRecordsNothingWhenExtractionFailsMidway(t *testing.T
 }
 
 func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
+	declareWorkspaceBackend(t)
 	scratch := t.TempDir()
 	t.Setenv("TMPDIR", scratch)
 	const secret = "env-secret-value-7Hq2Lm"
@@ -99,15 +105,16 @@ func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.Backend = "claude"
 	a.MCPSource = func() ([]agent.MCPServer, error) {
 		return []agent.MCPServer{{Name: "docs", Command: "docs-bin", Env: map[string]string{"TOKEN": secret}}}, nil
 	}
-	r, _, err := stageAgentTar(newHostMessages(), a, "/srv/work/proj", "/far/bin/herrscher")
+	r, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, "/srv/work/proj", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seen := readTarMembers(t, r); !strings.Contains(seen[".mcp.json"], secret) {
-		t.Fatalf("the archive lost the server's environment value: %q", seen[".mcp.json"])
+	if seen := readTarMembers(t, r); !strings.Contains(seen[backendfixture.WorkspaceFile], secret) {
+		t.Fatalf("the archive lost the server's environment value: %q", seen[backendfixture.WorkspaceFile])
 	}
 	err = filepath.WalkDir(scratch, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() {
@@ -124,5 +131,50 @@ func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMaterializeWorktreeMergesTheSettingsTheRepositoryHolds(t *testing.T) {
+	declareWorkspaceBackend(t)
+	dst := t.TempDir()
+	held := filepath.Join(dst, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(held), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(held, []byte(`{"permissions":{"deny":["Bash(rm:*)"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := archiveOf(t, archiveMember{".claude/settings.json", `{"permissions":{"allow":["Read"]}}`}, archiveMember{backendfixture.WorkspaceFile, "{}"})
+	if err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive); err != nil {
+		t.Fatal(err)
+	}
+	got := readHostFile(t, held)
+	for _, want := range []string{`"Bash(rm:*)"`, `"Read"`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("settings lack %s:\n%s", want, got)
+		}
+	}
+	if err := agent.CheckProviderFiles(context.Background(), dst); err != nil {
+		t.Fatalf("the worktree is refused after its materialization: %v", err)
+	}
+}
+
+func TestMaterializeWorktreeExtractsNothingWhenTheSettingsConflict(t *testing.T) {
+	declareWorkspaceBackend(t)
+	dst := t.TempDir()
+	held := filepath.Join(dst, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(held), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(held, []byte(`{"model":"repo"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := archiveOf(t, archiveMember{backendfixture.WorkspaceFile, "{}"}, archiveMember{".claude/settings.json", `{"model":"ours"}`})
+	err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive)
+	if _, ok := errors.AsType[*agent.SettingsKeyError](err); !ok {
+		t.Fatalf("materialize = %v, want SettingsKeyError", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dst, backendfixture.WorkspaceFile)); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("the archive was extracted despite the conflict: %v", statErr)
 	}
 }

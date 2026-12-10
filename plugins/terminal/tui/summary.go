@@ -139,8 +139,8 @@ func (m *model) panelFacets() ([]string, []string) {
 	vendorSet, gatewaySet := make(map[string]bool), make(map[string]bool)
 	for name := range m.sessionInfos {
 		info := m.sessionInfos[name]
-		if info.Vendor != "" {
-			vendorSet[info.Vendor] = true
+		if info.Backend != "" {
+			vendorSet[info.Backend] = true
 		}
 		for _, gateway := range info.Gateways {
 			gatewaySet[gateway] = true
@@ -177,7 +177,8 @@ func (m *model) panelLines() []string {
 		}
 		rows = append(rows, m.panelRow(key, m.st.violet.Render(line)))
 	}
-	rows = append(rows,
+	rows = append(
+		rows,
 		m.panelRow(m.tr.t("tui.summary.field_memory", nil), m.st.text.Render(unavailable)),
 		m.panelRow(m.tr.t("tui.summary.field_skills", nil), m.st.green.Render(m.skillsValue())),
 		m.panelNote(m.tr.t("tui.summary.note_agent_written", nil)),

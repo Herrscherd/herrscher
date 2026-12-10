@@ -7,6 +7,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -202,13 +204,22 @@ func TestProfileEnvFailureIsDownWithoutTheEnvValue(t *testing.T) {
 	}
 }
 
-func TestLoginReportTurnsAnUnreadableCodexAnswerIntoDown(t *testing.T) {
+func TestLoginReportTurnsAnUnreadableAnswerIntoDown(t *testing.T) {
+	registerBackendKinds(t, backendfixture.Kind)
 	run := func(context.Context, string, map[string]string) ([]byte, error) {
 		return []byte("error: boom\n"), nil
 	}
-	got := loginReport(context.Background(), run, "codex", "", nil)
+	got := loginReport(context.Background(), run, backendfixture.Kind, "", nil)
 	if got.State != contracts.HealthDown || got.Detail.Code != contracts.CodeHealthUnreachable {
 		t.Fatalf("report = %+v, want down and unreachable", got)
+	}
+}
+
+func TestLoginReportWithoutAStatusCheckIsUnknown(t *testing.T) {
+	registerBackendKinds(t, "otherkind")
+	got := loginReport(context.Background(), accounts.OSRunner, "otherkind", "", nil)
+	if got.State != contracts.HealthUnknown {
+		t.Fatalf("report = %+v, want unknown", got)
 	}
 }
 

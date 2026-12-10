@@ -19,6 +19,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -131,7 +133,7 @@ func testProber(t *testing.T, shell *fakeShell) setupProber {
 	t.Helper()
 	return setupProber{
 		run:          shell.run,
-		lookPath:     func(string) (string, error) { return "/usr/bin/cursor-agent", nil },
+		lookPath:     func(string) (string, error) { return "/usr/bin/agent", nil },
 		client:       http.DefaultClient,
 		discordURL:   discordServer(t).URL,
 		telegramURL:  telegramServer(t).URL,
@@ -764,7 +766,7 @@ func TestCursorNeedsTheCLIAndAKey(t *testing.T) {
 	if missing.key != clitext.SetupCLIMissing {
 		t.Fatalf("probe = %+v, want the CLI missing", missing)
 	}
-	found := setupProber{lookPath: func(string) (string, error) { return "cursor-agent", nil }}
+	found := setupProber{lookPath: func(string) (string, error) { return "agent", nil }}
 	if got := found.cursor(""); got.key != clitext.SetupKeyEmpty {
 		t.Fatalf("probe = %+v, want an empty key", got)
 	}
@@ -1145,6 +1147,10 @@ func TestAnXAIKeyInTheSettingsPicksTheGrokModule(t *testing.T) {
 }
 
 func TestGrokLoginStatusRunsWithoutAnInheritedKey(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	backendfixture.DeclareWithStatusEnv(&contracts.Default, kindGrok, []string{"XAI_API_KEY", "GROK_CODE_XAI_API_KEY"})
 	t.Setenv("XAI_API_KEY", "xai-shell")
 	t.Setenv("GROK_CODE_XAI_API_KEY", "")
 	status := grokLoginStatus()

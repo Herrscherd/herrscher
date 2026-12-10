@@ -8,11 +8,19 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
 
 func TestMain(m *testing.M) {
+	if err := os.Setenv("HERRSCHER_BACKEND", "claude"); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	backendfixture.DeclareVendors(&contracts.Default)
 	code, err := runSandboxed(m)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

@@ -205,7 +205,7 @@ func TestResultWithoutStatsWritesTheOldWireForm(t *testing.T) {
 	}
 }
 
-func TestResultWithStatsWritesTheOldWireForm(t *testing.T) {
+func TestResultWithStatsWritesTheWireForm(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeSettingInvalid, Args: []contracts.Arg{
 		contracts.Text("Setting", "compactAt"),
 		contracts.Count(3),
@@ -225,7 +225,7 @@ func TestResultWithStatsWritesTheOldWireForm(t *testing.T) {
 		RequestTokens: 5_000,
 		Duration:      1500 * time.Millisecond,
 	}
-	const want = `{"code":7,"args":[{"name":"Setting","kind":1,"value":"compactAt"},{"name":"Count","kind":2,"value":3}],"stats":{"Stage":"backend","Outcome":"short","Calls":4,"Kept":1,"Truncated":2,"Pruned":1,"Pinned":3,"CharsBefore":9000,"CharsAfter":2000,"TokensRemoved":1800,"Requests":2,"RequestTokens":5000,"Duration":1500000000}}`
+	const want = `{"code":7,"args":[{"name":"Setting","kind":1,"value":"compactAt"},{"name":"Count","kind":2,"value":3}],"stats":{"Stage":"backend","Outcome":"short","Calls":4,"Kept":1,"Truncated":2,"Pruned":1,"Pinned":3,"CharsBefore":9000,"CharsAfter":2000,"TokensRemoved":1800,"Requests":2,"RequestTokens":5000,"StateTokens":0,"StateReduction":"","Duration":1500000000}}`
 	if got := mustResult(t, contracts.CompactResult{Notice: notice, Stats: &stats}).Value; got != want {
 		t.Fatalf("Result value = %q, want %q", got, want)
 	}

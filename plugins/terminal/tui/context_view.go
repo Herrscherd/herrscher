@@ -150,7 +150,7 @@ func (m *model) contextHeader() string {
 	if name == "" {
 		name = sessionVerb
 	}
-	return m.st.dim.Render(m.tr.t("tui.context.title", nil) + "  " + joinNonEmpty(name, info.Vendor, modelLabel(info)))
+	return m.st.dim.Render(m.tr.t("tui.context.title", nil) + "  " + joinNonEmpty(name, info.Backend, modelLabel(info)))
 }
 
 func (m *model) contextTotalLine(used, limit, percent, width int) string {

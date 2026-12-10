@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -55,8 +57,8 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 		t.Fatalf("AddPerson: %v", err)
 	}
 	sessions := []state.Session{
-		{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: contracts.VendorClaude, Person: state.LocalPersonID},
-		{Name: headerOtherSession, ChannelID: "c-other", Vendor: contracts.VendorClaude, Person: headerOtherPerson},
+		{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: backendfixture.Kind, Person: state.LocalPersonID},
+		{Name: headerOtherSession, ChannelID: "c-other", Vendor: backendfixture.Kind, Person: headerOtherPerson},
 	}
 	for idx := range sessions {
 		if err := store.AddSession(sessions[idx]); err != nil {
@@ -188,10 +190,11 @@ func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T)
 	fx := newHeaderFixture(t, provider, freshTokens())
 	sess, _ := fx.store.FindSession(headerOwnerSession)
 	ctx, endSession := context.WithCancel(t.Context())
-	path, err := sessionMCPConfigFile(ctx, fx.store, fx.keeper, sess)
+	config, err := sessionMCPConfigFile(ctx, fx.store, fx.keeper, sess, sess.Vendor)
 	if err != nil {
 		t.Fatalf("sessionMCPConfigFile: %v", err)
 	}
+	path := config.path
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("config file: %v", err)

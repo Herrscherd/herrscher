@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -116,7 +118,7 @@ func telemetryDriver(exporter otelexport.Exporter, terms func() modelTerms) *ses
 }
 
 func claudeTerms() modelTerms {
-	return modelTerms{vendor: vendorClaude, model: "claude-x"}
+	return modelTerms{vendor: backendfixture.Kind, model: "claude-x"}
 }
 
 func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
@@ -201,9 +203,8 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		vendor string
 		want   string
 	}{
-		{vendorClaude, "anthropic"},
-		{backendCodex, "openai"},
-		{"cursor", "cursor"},
+		{backendfixture.Kind, "openai"},
+		{"undeclaredvendor", "undeclaredvendor"},
 	} {
 		d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: tc.vendor} })
 		d.turnSpan = d.openTurnSpan()
@@ -215,7 +216,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		value := spanAttr(span, "gen_ai.provider.name")
 		got = append(got, value.GetStringValue())
 	}
-	want := []string{"anthropic", "openai", "cursor"}
+	want := []string{"openai", "undeclaredvendor"}
 	if len(got) != len(want) {
 		t.Fatalf("got %d providers %v, want %v", len(got), got, want)
 	}
@@ -229,7 +230,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 func TestModelIsReadWhenTheTurnStarts(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	model := "claude-before"
-	d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: vendorClaude, model: model} })
+	d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: backendfixture.Kind, model: model} })
 	d.turnSpan = d.openTurnSpan()
 	model = "claude-after"
 	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})

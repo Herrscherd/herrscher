@@ -76,7 +76,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTable(io.Discard).withRules(st)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab); err != nil {
+	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	notices := &noticeSlot{}
@@ -433,6 +433,7 @@ func TestAPathOutsideTheFoldersIsRefusedBeforeAnyQuestion(t *testing.T) {
 }
 
 func TestAReadNeverReplacesTheApprovalHook(t *testing.T) {
+	declareWorkspaceBackend(t)
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"agent-a": connectors.AccessRead}})
 	rig.fake.Put(t, "bravo", "hook.json", `{"hooks":{}}`)
 	for _, dest := range []string{".claude/settings.local.json", ".git", ".codex/config.toml", ".grok/hooks/x.json", ".cursor/mcp.json", ".mcp.json", ".herrscher/x", "AGENTS.md"} {

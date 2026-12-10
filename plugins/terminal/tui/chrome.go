@@ -71,7 +71,7 @@ func (m *model) sessionFacts() []string {
 	if info.Name != "" {
 		out = append(out, fact(m.tr.t("tui.chrome.fact_session", nil), info.Name, m.st))
 	}
-	if where := joinNonEmpty(info.Project, info.Vendor); where != "" {
+	if where := joinNonEmpty(info.Project, info.Backend); where != "" {
 		out = append(out, fact(m.tr.t("tui.chrome.fact_repo", nil), where, m.st))
 	}
 	if label := modelLabel(info); label != "" {

@@ -202,7 +202,7 @@ func TestAttachmentChipEscapesItsName(t *testing.T) {
 
 func TestResumePickerEscapesProjectTimeAndVendor(t *testing.T) {
 	m, _ := startModel(&fakeBackend{})
-	m.resumeRows = []contracts.SessionInfo{{Name: "s", Project: "p" + rawOSC, LastTs: "t" + rawOSC, Vendor: "v" + rawOSC}}
+	m.resumeRows = []contracts.SessionInfo{{Name: "s", Project: "p" + rawOSC, LastTs: "t" + rawOSC, Backend: "v" + rawOSC}}
 	m.resumeIdx = 0
 	assertEscapedNotRaw(t, m.resumeView(), rawOSC, escapedOSC)
 }

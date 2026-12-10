@@ -1,11 +1,13 @@
 package usage
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,119 +15,38 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const claudeTurn = `{"type":"assistant","timestamp":"2026-11-08T10:15:00Z","sessionId":"s1","requestId":"r1","message":{"id":"m1","model":"claude-opus-4-1","usage":{"input_tokens":10,"cache_read_input_tokens":100,"cache_creation_input_tokens":20,"output_tokens":5,"iterations":[{"type":"advisor_message","model":"claude-haiku-4-5","input_tokens":3,"output_tokens":2}]}}}`
-
-const (
-	codexMeta    = `{"type":"session_meta","timestamp":"2026-11-08T10:00:00Z","payload":{"id":"c1"}}`
-	codexFork    = `{"type":"session_meta","timestamp":"2026-11-08T10:00:00Z","payload":{"id":"c2","forked_from_id":"c1"}}`
-	codexContext = `{"type":"turn_context","timestamp":"2026-11-08T10:00:00Z","payload":{"model":"gpt-5"}}`
-)
-
-func collect(read func([]byte, func(tokenEvent)), lines ...string) []tokenEvent {
-	var events []tokenEvent
-	for _, line := range lines {
-		read([]byte(line), func(event tokenEvent) { events = append(events, event) })
+func totals(view TranscriptView) (int64, int64) {
+	var in, out int64
+	for index := range view.Records {
+		in += view.Records[index].In
+		out += view.Records[index].Out
 	}
-	return events
-}
-
-func codexCount(at string, last, total int64) string {
-	return `{"type":"event_msg","timestamp":"` + at + `","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":` +
-		strconv.FormatInt(last, 10) + `,"cached_input_tokens":1,"output_tokens":1},"total_token_usage":{"input_tokens":` +
-		strconv.FormatInt(total, 10) + `,"output_tokens":1}}}}`
-}
-
-func TestClaudeReaderCountsATurnOnceWithItsAdvisor(t *testing.T) {
-	reader := claudeReader{seen: make(map[uint64]int64)}
-	events := collect(reader.read, claudeTurn, claudeTurn)
-	if len(events) != 2 {
-		t.Fatalf("events = %d, want the turn and its advisor once", len(events))
-	}
-	if events[0].model != "claude-opus-4-1" || events[0].in != 10 || events[0].cacheRead != 100 || events[0].cacheCreate != 20 {
-		t.Fatalf("turn = %+v", events[0])
-	}
-	if events[1].model != "claude-haiku-4-5" || events[1].in != 3 || events[1].out != 2 {
-		t.Fatalf("advisor = %+v", events[1])
-	}
-}
-
-func TestClaudeReaderSkipsSyntheticAndUserLines(t *testing.T) {
-	reader := claudeReader{seen: make(map[uint64]int64)}
-	synthetic := strings.NewReplacer("claude-opus-4-1", "<synthetic>", `"advisor_message"`, `"message"`).Replace(claudeTurn)
-	if events := collect(reader.read, synthetic, `{"type":"user","message":{"usage":{}}}`); len(events) != 0 {
-		t.Fatalf("events = %+v, want none", events)
-	}
-}
-
-func TestCodexReaderSkipsRepeatedTotals(t *testing.T) {
-	events := collect((&codexReader{}).read, codexMeta, codexContext,
-		codexCount("2026-11-08T10:01:00Z", 10, 10),
-		codexCount("2026-11-08T10:01:01Z", 10, 10),
-		codexCount("2026-11-08T10:02:00Z", 7, 17))
-	if len(events) != 2 {
-		t.Fatalf("events = %d, want 2", len(events))
-	}
-	if events[0].session != "c1" || events[0].model != "gpt-5" || events[0].in != 9 || events[0].cacheRead != 1 {
-		t.Fatalf("first = %+v", events[0])
-	}
-}
-
-func TestCodexReaderSkipsTheTurnsAForkCopies(t *testing.T) {
-	events := collect((&codexReader{}).read, codexFork, codexContext,
-		codexCount("2026-11-08T10:00:00Z", 10, 10),
-		codexCount("2026-11-08T10:00:00.5Z", 5, 15),
-		codexCount("2026-11-08T10:05:00Z", 4, 19))
-	if len(events) != 1 || events[0].in != 3 {
-		t.Fatalf("events = %+v, want only the turn after the copy", events)
-	}
-}
-
-func TestScanTranscriptLeavesAPartialLineForTheNextScan(t *testing.T) {
-	var lines []string
-	consumed, err := scanTranscript(context.Background(), strings.NewReader("one\ntwo\nthr"), func(line []byte) { lines = append(lines, string(line)) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if consumed != int64(len("one\ntwo\n")) || len(lines) != 2 || lines[1] != "two\n" {
-		t.Fatalf("consumed = %d, lines = %q", consumed, lines)
-	}
-}
-
-func TestScanTranscriptJoinsALineLongerThanTheBuffer(t *testing.T) {
-	long := strings.Repeat("x", transcriptBuffer*2) + "\n"
-	var visited int
-	consumed, err := scanTranscript(context.Background(), strings.NewReader(long+"end\n"), func(line []byte) { visited += len(line) })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if consumed != int64(len(long)+len("end\n")) || visited != len(long)+len("end\n") {
-		t.Fatalf("consumed = %d, visited = %d", consumed, visited)
-	}
+	return in, out
 }
 
 func TestTallyAddsTheEventsOfOneHourSessionAndModel(t *testing.T) {
-	totals := newTally("claude", "pro", nil)
+	tallies := newTally(fakeKind, "pro", nil)
 	at := time.Date(2026, 11, 8, 10, 5, 0, 0, time.UTC)
-	totals.add(tokenEvent{at: at, session: "s", model: "m", in: 1})
-	totals.add(tokenEvent{at: at.Add(20 * time.Minute), session: "s", model: "m", out: 2})
-	totals.add(tokenEvent{at: at, session: "s", model: "m"})
-	totals.add(tokenEvent{at: at.Add(time.Hour), session: "s", model: "m", in: 4})
-	if len(totals.records) != 2 || totals.records[0].In != 1 || totals.records[0].Out != 2 || totals.records[0].Account != "pro" {
-		t.Fatalf("records = %+v", totals.records)
+	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 1})
+	tallies.add(contracts.TokenEvent{At: at.Add(20 * time.Minute), Session: "s", Model: "m", Out: 2})
+	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m"})
+	tallies.add(contracts.TokenEvent{At: at.Add(time.Hour), Session: "s", Model: "m", In: 4})
+	if len(tallies.records) != 2 || tallies.records[0].In != 1 || tallies.records[0].Out != 2 || tallies.records[0].Account != "pro" {
+		t.Fatalf("records = %+v", tallies.records)
 	}
 }
 
 func TestTallyKeepsTheRequestsPastALongContextApart(t *testing.T) {
-	totals := newTally("claude", "pro", nil)
+	tallies := newTally(fakeKind, "pro", nil)
 	at := time.Date(2026, 11, 8, 10, 5, 0, 0, time.UTC)
-	totals.add(tokenEvent{at: at, session: "s", model: "m", in: 10, cacheRead: 150_000})
-	totals.add(tokenEvent{at: at, session: "s", model: "m", in: 10, cacheRead: 210_000})
-	totals.add(tokenEvent{at: at, session: "s", model: "m", in: 10, cacheRead: 199_990})
-	if len(totals.records) != 2 || totals.records[0].LongTier != 128_000 || totals.records[1].LongTier != 200_000 {
-		t.Fatalf("records = %+v", totals.records)
+	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 150_000})
+	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 210_000})
+	tallies.add(contracts.TokenEvent{At: at, Session: "s", Model: "m", In: 10, CacheRead: 199_990})
+	if len(tallies.records) != 2 || tallies.records[0].LongTier != 128_000 || tallies.records[1].LongTier != 200_000 {
+		t.Fatalf("records = %+v", tallies.records)
 	}
-	if totals.records[0].CacheRead != 349_990 || totals.records[1].CacheRead != 210_000 {
-		t.Fatalf("records = %+v", totals.records)
+	if tallies.records[0].CacheRead != 349_990 || tallies.records[1].CacheRead != 210_000 {
+		t.Fatalf("records = %+v", tallies.records)
 	}
 }
 
@@ -158,159 +79,198 @@ func stampTranscript(t *testing.T, path string, at time.Time) {
 	}
 }
 
-func TestTranscriptIndexReadsOnlyTheNewLinesAndSkipsALinkedHome(t *testing.T) {
+func TestScanTranscriptLeavesAPartialLineForTheNextScan(t *testing.T) {
+	var lines []string
+	consumed, err := scanTranscript(context.Background(), strings.NewReader("one\ntwo\nthr"), func(line []byte) { lines = append(lines, string(line)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != int64(len("one\ntwo\n")) || len(lines) != 2 || lines[1] != "two\n" {
+		t.Fatalf("consumed = %d, lines = %q", consumed, lines)
+	}
+}
+
+func TestScanTranscriptJoinsALineLongerThanTheBuffer(t *testing.T) {
+	long := strings.Repeat("x", transcriptBuffer*2) + "\n"
+	var visited int
+	consumed, err := scanTranscript(context.Background(), strings.NewReader(long+"end\n"), func(line []byte) { visited += len(line) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if consumed != int64(len(long)+len("end\n")) || visited != len(long)+len("end\n") {
+		t.Fatalf("consumed = %d, visited = %d", consumed, visited)
+	}
+}
+
+func TestTranscriptIndexCountsAKeyOnceAcrossTranscripts(t *testing.T) {
+	registerFakeBackend(t)
 	root := t.TempDir()
-	home := filepath.Join(root, "claude")
-	transcript := filepath.Join(home, claudeTranscripts, "proj", "a"+fileExt)
+	home := filepath.Join(root, "pro")
 	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	writeTranscript(t, transcript, claudeTurn)
+	first := filepath.Join(home, fakeTranscripts, "p", "a"+fileExt)
+	second := filepath.Join(home, fakeTranscripts, "p", "b"+fileExt)
+	writeTranscript(t, first, "k1 4", "k2 2")
+	writeTranscript(t, second, "k1 9", "- 3")
+	stampTranscript(t, first, written)
+	stampTranscript(t, second, written)
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
+	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return written.Add(time.Hour) }}
+	if err := index.Scan(context.Background(), sources); err != nil {
+		t.Fatal(err)
+	}
+	if in, _ := totals(index.View(written.Add(-24 * time.Hour))); in != 4+2+3 {
+		t.Fatalf("input tokens = %d, want the key k1 counted once, from the first transcript", in)
+	}
+}
+
+func TestTranscriptIndexReadsOnlyTheNewLinesAndSkipsALinkedHome(t *testing.T) {
+	registerFakeBackend(t)
+	root := t.TempDir()
+	home := filepath.Join(root, "pro")
+	transcript := filepath.Join(home, fakeTranscripts, "p", "a"+fileExt)
+	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	writeTranscript(t, transcript, "k1 1")
 	stampTranscript(t, transcript, written)
 	if err := os.Symlink(home, filepath.Join(root, "linked")); err != nil {
 		t.Fatal(err)
 	}
 	now := func() time.Time { return written.Add(12 * time.Hour) }
 	sources := []TranscriptSource{
-		{Vendor: contracts.VendorClaude, Account: "pro", Home: home},
-		{Vendor: contracts.VendorClaude, Account: "perso", Home: filepath.Join(root, "linked")},
+		{Vendor: fakeKind, Account: "pro", Home: home},
+		{Vendor: fakeKind, Account: "perso", Home: filepath.Join(root, "linked")},
 	}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	appendTranscript(t, transcript, strings.NewReplacer(`"m1"`, `"m2"`, `"r1"`, `"r2"`).Replace(claudeTurn))
+	appendTranscript(t, transcript, "k2 2")
 	stampTranscript(t, transcript, written.Add(time.Minute))
 	reopened := &TranscriptIndex{Path: index.Path, Now: now}
 	if err := reopened.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	var in int64
 	view := reopened.View(written.Add(-24 * time.Hour))
+	if in, _ := totals(view); in != 3 {
+		t.Fatalf("input tokens = %d, want both lines once", in)
+	}
 	for _, record := range view.Records {
-		in += record.In
 		if record.Account != "pro" {
 			t.Fatalf("record of %q, want the first source only", record.Account)
 		}
 	}
-	if in != 26 {
-		t.Fatalf("input tokens = %d, want two turns and two advisors", in)
-	}
-	if !view.Covered[AccountKey{Vendor: contracts.VendorClaude, Account: "pro"}] || view.Covered[AccountKey{Vendor: contracts.VendorClaude, Account: "perso"}] || !view.Scanned {
+	if !view.Covered[AccountKey{Vendor: fakeKind, Account: "pro"}] || view.Covered[AccountKey{Vendor: fakeKind, Account: "perso"}] || !view.Scanned {
 		t.Fatalf("covered = %v, scanned = %v", view.Covered, view.Scanned)
 	}
 }
 
-func TestTranscriptIndexSkipsAnUnreadableFileAndDropsAnUncoveredAccount(t *testing.T) {
+func TestTranscriptIndexResumesItsStateBetweenScans(t *testing.T) {
+	registerFakeBackend(t)
 	root := t.TempDir()
+	home := filepath.Join(root, "pro")
+	transcript := filepath.Join(home, fakeTranscripts, "p", "a"+fileExt)
 	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	now := func() time.Time { return written.Add(time.Hour) }
-	homes := []string{filepath.Join(root, "a"), filepath.Join(root, "b"), filepath.Join(root, "c")}
-	shut := filepath.Join(homes[2], claudeTranscripts)
-	if err := os.MkdirAll(shut, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(shut, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(shut, 0o700); err != nil {
-			t.Error(err)
-		}
-	})
-	locked := filepath.Join(homes[0], claudeTranscripts, "p", "locked"+fileExt)
-	writeTranscript(t, locked, claudeTurn)
-	writeTranscript(t, filepath.Join(homes[0], claudeTranscripts, "p", "open"+fileExt), strings.NewReplacer(`"m1"`, `"m2"`, `"r1"`, `"r2"`).Replace(claudeTurn))
-	writeTranscript(t, filepath.Join(homes[1], claudeTranscripts, "p", "b"+fileExt), strings.NewReplacer(`"m1"`, `"m3"`, `"r1"`, `"r3"`).Replace(claudeTurn))
-	if err := os.Chmod(locked, 0); err != nil {
-		t.Fatal(err)
-	}
-	sources := []TranscriptSource{
-		{Vendor: contracts.VendorClaude, Account: "a", Home: homes[0]},
-		{Vendor: contracts.VendorClaude, Account: "b", Home: homes[1]},
-		{Vendor: contracts.VendorClaude, Account: "c", Home: homes[2]},
-	}
-	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
-	if err := index.Scan(context.Background(), sources); err != nil {
-		t.Fatal(err)
-	}
-	if view := index.View(written.Add(-24 * time.Hour)); len(view.Records) != 4 || view.Unreadable != 2 || !view.Scanned {
-		t.Fatalf("records = %d, unreadable = %d, scanned = %v", len(view.Records), view.Unreadable, view.Scanned)
-	}
-	if err := index.Scan(context.Background(), sources[1:2]); err != nil {
-		t.Fatal(err)
-	}
-	for _, record := range index.View(written.Add(-24 * time.Hour)).Records {
-		if record.Account != "b" {
-			t.Fatalf("record of %q counted once no source covers it", record.Account)
-		}
-	}
-}
-
-func TestTranscriptIndexReadsAgainATruncatedTranscript(t *testing.T) {
-	root := t.TempDir()
-	home := filepath.Join(root, "claude")
-	transcript := filepath.Join(home, claudeTranscripts, "p", "a"+fileExt)
-	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	now := func() time.Time { return written.Add(time.Hour) }
-	turn := func(id string) string {
-		return strings.NewReplacer(`"m1"`, `"m`+id+`"`, `"r1"`, `"r`+id+`"`).Replace(claudeTurn)
-	}
-	writeTranscript(t, transcript, claudeTurn, turn("2"), turn("3"))
+	writeTranscript(t, transcript, "a 1", "b 2")
 	stampTranscript(t, transcript, written)
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	writeTranscript(t, transcript, claudeTurn, turn("9"))
-	stampTranscript(t, transcript, written.Add(time.Minute))
-	if err := index.Scan(context.Background(), sources); err != nil {
-		t.Fatal(err)
-	}
-	var in int64
-	for _, record := range index.View(written.Add(-24 * time.Hour)).Records {
-		in += record.In
-	}
-	if in != 52 {
-		t.Fatalf("input tokens = %d, want the three turns kept once and the new one read", in)
-	}
-}
-
-func TestTranscriptIndexResumesACodexTranscriptAtItsOffset(t *testing.T) {
-	root := t.TempDir()
-	home := filepath.Join(root, "codex")
-	transcript := filepath.Join(home, codexTranscripts, "2026", "a"+fileExt)
-	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	now := func() time.Time { return written.Add(time.Hour) }
-	writeTranscript(t, transcript, codexMeta, codexContext, codexCount("2026-11-08T10:01:00Z", 5, 5))
-	stampTranscript(t, transcript, written)
-	sources := []TranscriptSource{{Vendor: contracts.VendorCodex, Account: "pro", Home: home}}
-	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
-	if err := index.Scan(context.Background(), sources); err != nil {
-		t.Fatal(err)
-	}
-	appendTranscript(t, transcript, codexCount("2026-11-08T10:02:00Z", 7, 12))
+	appendTranscript(t, transcript, "c 3")
 	stampTranscript(t, transcript, written.Add(time.Minute))
 	reopened := &TranscriptIndex{Path: index.Path, Now: now}
 	if err := reopened.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	var in int64
-	for _, record := range reopened.View(written.Add(-24 * time.Hour)).Records {
-		in += record.In
+	in, out := totals(reopened.View(written.Add(-24 * time.Hour)))
+	if in != 6 || out != 0+1+2 {
+		t.Fatalf("in = %d, out = %d, want the reader state carried over: in 6, out 3", in, out)
 	}
-	if in != 10 {
-		t.Fatalf("input tokens = %d, want both counts once", in)
+}
+
+func TestTranscriptIndexRefusesACorruptStateWithATypedError(t *testing.T) {
+	registerFakeBackend(t)
+	root := t.TempDir()
+	home := filepath.Join(root, "pro")
+	dir := filepath.Join(home, fakeTranscripts, "p")
+	transcript := filepath.Join(dir, "a"+fileExt)
+	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	now := func() time.Time { return written.Add(time.Hour) }
+	writeTranscript(t, transcript, "a 1")
+	stampTranscript(t, transcript, written)
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
+	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
+	if err := index.Scan(context.Background(), sources); err != nil {
+		t.Fatal(err)
+	}
+	file := indexedFile(t, index, dir, "a"+fileExt)
+	file.State = json.RawMessage(`{"lines":`)
+	appendTranscript(t, transcript, "b 2")
+	stampTranscript(t, transcript, written.Add(time.Minute))
+	opened, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := opened.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, readErr := index.readFile(context.Background(), opened, "a"+fileExt, filepath.Join(resolved, "a"+fileExt), file)
+	if !errors.Is(readErr, contracts.ErrTranscriptState) {
+		t.Fatalf("readFile = %v, want a typed transcript state error", readErr)
+	}
+	var warnings bytes.Buffer
+	index.Log = slog.New(slog.NewTextHandler(&warnings, nil))
+	if err := index.Scan(context.Background(), sources); err != nil {
+		t.Fatal(err)
+	}
+	if view := index.View(written.Add(-24 * time.Hour)); view.Unreadable != 1 {
+		t.Fatalf("unreadable = %d, want the corrupt transcript reported", view.Unreadable)
+	}
+	if !strings.Contains(warnings.String(), "level=WARN") || !strings.Contains(warnings.String(), contracts.ErrTranscriptState.Error()) {
+		t.Fatalf("warnings = %q, want the typed transcript state error logged", warnings.String())
+	}
+}
+
+func TestTranscriptIndexReadsAgainATruncatedTranscriptFromItsStart(t *testing.T) {
+	registerFakeBackend(t)
+	root := t.TempDir()
+	home := filepath.Join(root, "pro")
+	transcript := filepath.Join(home, fakeTranscripts, "p", "a"+fileExt)
+	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	now := func() time.Time { return written.Add(time.Hour) }
+	writeTranscript(t, transcript, "a 1", "b 2", "c 4")
+	stampTranscript(t, transcript, written)
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
+	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
+	if err := index.Scan(context.Background(), sources); err != nil {
+		t.Fatal(err)
+	}
+	writeTranscript(t, transcript, "- 1", "z 9")
+	stampTranscript(t, transcript, written.Add(time.Minute))
+	if err := index.Scan(context.Background(), sources); err != nil {
+		t.Fatal(err)
+	}
+	if in, _ := totals(index.View(written.Add(-24 * time.Hour))); in != 1+9 {
+		t.Fatalf("input tokens = %d, want the rewritten transcript read from its start", in)
 	}
 }
 
 func TestTranscriptIndexSavesOnlyWhatChanged(t *testing.T) {
+	registerFakeBackend(t)
 	root := t.TempDir()
-	home := filepath.Join(root, "claude")
-	transcript := filepath.Join(home, claudeTranscripts, "p", "a"+fileExt)
+	home := filepath.Join(root, "pro")
+	transcript := filepath.Join(home, fakeTranscripts, "p", "a"+fileExt)
 	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	writeTranscript(t, transcript, claudeTurn)
+	writeTranscript(t, transcript, "k1 1")
 	stampTranscript(t, transcript, written)
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return written.Add(time.Hour) }}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
@@ -327,10 +287,12 @@ func TestTranscriptIndexSavesOnlyWhatChanged(t *testing.T) {
 }
 
 func TestTranscriptIndexForgetsWhatIsPastTheRetention(t *testing.T) {
+	registerFakeBackend(t)
 	forgetsPastTheRetention(t, t.TempDir())
 }
 
 func TestTranscriptIndexForgetsWhatIsPastTheRetentionBehindASymlink(t *testing.T) {
+	registerFakeBackend(t)
 	target := t.TempDir()
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(target, link); err != nil {
@@ -341,19 +303,66 @@ func TestTranscriptIndexForgetsWhatIsPastTheRetentionBehindASymlink(t *testing.T
 
 func forgetsPastTheRetention(t *testing.T, root string) {
 	t.Helper()
-	home := filepath.Join(root, "claude")
-	transcript := filepath.Join(home, claudeTranscripts, "p", "a"+fileExt)
+	home := filepath.Join(root, "pro")
+	transcript := filepath.Join(home, fakeTranscripts, "p", "a"+fileExt)
 	now := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC).Add(Retention + 24*time.Hour)
-	writeTranscript(t, transcript, claudeTurn)
+	writeTranscript(t, transcript, "k1 1")
 	stampTranscript(t, transcript, now)
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return now }}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	file := indexedFile(t, index, filepath.Join(home, claudeTranscripts), filepath.Join("p", "a"+fileExt))
+	file := indexedFile(t, index, filepath.Join(home, fakeTranscripts), filepath.Join("p", "a"+fileExt))
 	if len(index.seen) != 0 || len(file.Records) != 0 {
 		t.Fatalf("seen = %d keys, records = %d, want both pruned past the retention", len(index.seen), len(file.Records))
+	}
+}
+
+func TestTranscriptIndexSkipsAnUnreadableFileAndDropsAnUncoveredAccount(t *testing.T) {
+	registerFakeBackend(t)
+	root := t.TempDir()
+	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
+	now := func() time.Time { return written.Add(time.Hour) }
+	homes := []string{filepath.Join(root, "a"), filepath.Join(root, "b"), filepath.Join(root, "c")}
+	shut := filepath.Join(homes[2], fakeTranscripts)
+	if err := os.MkdirAll(shut, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(shut, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(shut, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	locked := filepath.Join(homes[0], fakeTranscripts, "p", "locked"+fileExt)
+	writeTranscript(t, locked, "k1 1")
+	writeTranscript(t, filepath.Join(homes[0], fakeTranscripts, "p", "open"+fileExt), "k2 2")
+	writeTranscript(t, filepath.Join(homes[1], fakeTranscripts, "p", "b"+fileExt), "k3 3")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	sources := []TranscriptSource{
+		{Vendor: fakeKind, Account: "a", Home: homes[0]},
+		{Vendor: fakeKind, Account: "b", Home: homes[1]},
+		{Vendor: fakeKind, Account: "c", Home: homes[2]},
+	}
+	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: now}
+	if err := index.Scan(context.Background(), sources); err != nil {
+		t.Fatal(err)
+	}
+	if view := index.View(written.Add(-24 * time.Hour)); len(view.Records) != 2 || view.Unreadable != 2 || !view.Scanned {
+		t.Fatalf("records = %d, unreadable = %d, scanned = %v", len(view.Records), view.Unreadable, view.Scanned)
+	}
+	if err := index.Scan(context.Background(), sources[1:2]); err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range index.View(written.Add(-24 * time.Hour)).Records {
+		if record.Account != "b" {
+			t.Fatalf("record of %q counted once no source covers it", record.Account)
+		}
 	}
 }
 
@@ -372,11 +381,12 @@ func indexedFile(t *testing.T, index *TranscriptIndex, dir, name string) *transc
 }
 
 func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {
+	registerFakeBackend(t)
 	root := t.TempDir()
-	home := filepath.Join(root, "claude")
+	home := filepath.Join(root, "pro")
 	written := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
-	writeTranscript(t, filepath.Join(home, claudeTranscripts, "open", "a"+fileExt), claudeTurn)
-	shut := filepath.Join(home, claudeTranscripts, "shut")
+	writeTranscript(t, filepath.Join(home, fakeTranscripts, "open", "a"+fileExt), "k1 1")
+	shut := filepath.Join(home, fakeTranscripts, "shut")
 	if err := os.MkdirAll(shut, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -388,30 +398,12 @@ func TestTranscriptIndexCountsAnUnreadableSubdirectory(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	sources := []TranscriptSource{{Vendor: contracts.VendorClaude, Account: "pro", Home: home}}
+	sources := []TranscriptSource{{Vendor: fakeKind, Account: "pro", Home: home}}
 	index := &TranscriptIndex{Path: filepath.Join(root, "index.json"), Now: func() time.Time { return written.Add(time.Hour) }}
 	if err := index.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
-	if view := index.View(written.Add(-24 * time.Hour)); len(view.Records) != 2 || view.Unreadable != 1 || !view.Scanned {
+	if view := index.View(written.Add(-24 * time.Hour)); len(view.Records) != 1 || view.Unreadable != 1 || !view.Scanned {
 		t.Fatalf("records = %d, unreadable = %d, scanned = %v", len(view.Records), view.Unreadable, view.Scanned)
-	}
-}
-
-func TestTranscriptIndexKeepsTheSeenKeysOfTheHourItStillCounts(t *testing.T) {
-	cutoff := time.Date(2026, 7, 10, 10, 30, 0, 0, time.UTC)
-	index := &TranscriptIndex{
-		byResolvedPath: make(map[string]*transcriptFile),
-		seen: map[uint64]int64{
-			1: cutoff.Add(-15 * time.Minute).Unix(),
-			2: cutoff.Add(-31 * time.Minute).Unix(),
-		},
-	}
-	index.prune(cutoff)
-	if _, kept := index.seen[1]; !kept {
-		t.Fatal("a key of the hour still counted was dropped, a copy of its message would count twice")
-	}
-	if _, kept := index.seen[2]; kept {
-		t.Fatal("a key of an hour past the retention is kept")
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -22,31 +24,31 @@ func sessionUsageSource(t *testing.T, now time.Time) *usageSource {
 	}
 }
 
-func coverClaudeTranscripts(t *testing.T, source *usageSource, now time.Time) {
+func coverVendorTranscripts(t *testing.T, source *usageSource, now time.Time) {
 	t.Helper()
 	home := t.TempDir()
-	dir := filepath.Join(home, "projects", "project")
+	dir := filepath.Join(home, "transcripts")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	line := fmt.Sprintf(`{"type":"assistant","timestamp":%q,"sessionId":%q,"requestId":"r1","message":{"id":"m1","model":"claude-opus-4-1","usage":{"input_tokens":10,"cache_read_input_tokens":100,"cache_creation_input_tokens":20,"output_tokens":5}}}`, now.UTC().Format(time.RFC3339), vendorTranscriptSession)
+	line := fmt.Sprintf(`{"key":"r1","at":%q,"session":%q,"model":"opus","usage":{"in":10,"out":5,"cache_read":100,"cache_create":20}}`, now.UTC().Format(time.RFC3339), vendorTranscriptSession)
 	if err := os.WriteFile(filepath.Join(dir, "session.jsonl"), []byte(line+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sources := []usage.TranscriptSource{{Vendor: contracts.VendorClaude, Home: home}}
+	sources := []usage.TranscriptSource{{Vendor: backendfixture.Kind, Home: home}}
 	if err := source.transcripts.Scan(context.Background(), sources); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func herrscherTurn(session, account string, at time.Time) usage.Record {
-	return usage.Record{Time: at, Session: session, Vendor: contracts.VendorClaude, Account: account, Model: "opus", In: 7, CacheRead: 300, Cost: 2}
+	return usage.Record{Time: at, Session: session, Vendor: backendfixture.Kind, Account: account, Model: "opus", In: 7, CacheRead: 300, Cost: 2}
 }
 
 func TestSessionRowsKeepTheHerrscherNameWhenVendorTranscriptsCoverTheAccount(t *testing.T) {
 	now := time.Now().UTC()
 	source := sessionUsageSource(t, now)
-	coverClaudeTranscripts(t, source, now)
+	coverVendorTranscripts(t, source, now)
 	turn := herrscherTurn("herrscher-name", "", now.Add(-time.Hour))
 	turn.InjectedMeasured = true
 	turn.InjectedTokens = 400
@@ -71,7 +73,7 @@ func TestSessionRowsKeepTheHerrscherNameWhenVendorTranscriptsCoverTheAccount(t *
 func TestSessionRowsHaveNoRowForAVendorTranscriptSession(t *testing.T) {
 	now := time.Now().UTC()
 	source := sessionUsageSource(t, now)
-	coverClaudeTranscripts(t, source, now)
+	coverVendorTranscripts(t, source, now)
 
 	spend, _ := source.spend(nil, usageQuery{rng: usage.Range7d}, now)
 
@@ -105,8 +107,8 @@ func TestInjectionAverageFollowsTheAccountAndVendorFilters(t *testing.T) {
 		wantTurns int
 		wantTotal int64
 	}{
-		{name: "the account pro", query: usageQuery{rng: usage.Range7d, account: usage.AccountKey{Vendor: contracts.VendorClaude, Account: "pro"}}, wantCost: 2.5, wantTurns: 1, wantTotal: 400},
-		{name: "the vendor", query: usageQuery{rng: usage.Range7d, vendor: contracts.VendorClaude}, wantCost: 5.5, wantTurns: 2, wantTotal: 1300},
+		{name: "the account pro", query: usageQuery{rng: usage.Range7d, account: usage.AccountKey{Vendor: backendfixture.Kind, Account: "pro"}}, wantCost: 2.5, wantTurns: 1, wantTotal: 400},
+		{name: "the vendor", query: usageQuery{rng: usage.Range7d, vendor: backendfixture.Kind}, wantCost: 5.5, wantTurns: 2, wantTotal: 1300},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -129,7 +131,7 @@ func TestInjectionAverageFollowsTheAccountAndVendorFilters(t *testing.T) {
 func TestSpendLeavesTheLedgerItIsGivenUntouched(t *testing.T) {
 	now := time.Now().UTC()
 	source := sessionUsageSource(t, now)
-	coverClaudeTranscripts(t, source, now)
+	coverVendorTranscripts(t, source, now)
 	ledger := []usage.Record{herrscherTurn("herrscher-name", "", now.Add(-time.Hour))}
 
 	source.spend(ledger, usageQuery{rng: usage.Range7d}, now)

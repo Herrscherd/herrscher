@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -55,7 +56,7 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	if strings.Contains(listed, "key pinned") || !strings.Contains(listed, "key changed") {
 		t.Fatalf("host list must show the host blocked, not pinned:\n%s", listed)
 	}
-	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, "inst", nil, func() string { return "" })
+	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, "inst", nil, func() string { return "" }, agent.Workspaces{})
 	p.waitLimit, p.pollInterval = time.Hour, time.Hour
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()

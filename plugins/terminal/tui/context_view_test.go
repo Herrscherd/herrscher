@@ -13,7 +13,7 @@ import (
 
 func contextModel(t *testing.T, used int) *model {
 	t.Helper()
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Vendor: "claude"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}}
 	m := startedModel(f)
 	syncLoaded(m)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})

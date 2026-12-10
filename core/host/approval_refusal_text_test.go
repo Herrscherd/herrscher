@@ -227,7 +227,7 @@ func runHookOnServedSocket(ctx context.Context, path string) hookRun {
 	}
 	var out, errOut bytes.Buffer
 	noCommandSocket := func(context.Context, []string) (string, bool, error) { return "", false, nil }
-	err := RunPermissionHook(ctx, NewMessages(), strings.NewReader(bashPayload), &out, &errOut, testTarget, hookAnswerWait(), noCommandSocket)
+	err := RunPermissionHook(ctx, NewMessages(), strings.NewReader(bashPayload), &out, &errOut, testTarget, HookAnswerWait(), noCommandSocket)
 	return hookRun{out: out.String(), errOut: errOut.String(), err: err}
 }
 

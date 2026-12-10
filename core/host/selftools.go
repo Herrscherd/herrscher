@@ -27,7 +27,7 @@ import (
 // EnvSelfTools switches off the herrscher MCP server a session gets in its worktree when set to a false spelling.
 const EnvSelfTools = "HERRSCHER_SELF_TOOLS"
 
-type selfToolsProvision func(ctx context.Context, worktree string) error
+type selfToolsProvision func(ctx context.Context, session string) error
 
 type selfToolsDrift struct {
 	mu      sync.Mutex
@@ -120,7 +120,7 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 		if provision == nil || sess.Worktree == "" {
 			return
 		}
-		err := provision(ctx, sess.Worktree)
+		err := provision(ctx, sess.Name)
 		edited := handEditedPaths(err)
 		switch {
 		case len(edited) > 0:
@@ -138,17 +138,25 @@ func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *se
 	}
 }
 
-func selfToolsProvisioner(getenv func(string) string, configured config.Config) selfToolsProvision {
+func selfToolsProvisioner(getenv func(string) string, configured config.Config, refresh selfToolsProvision) selfToolsProvision {
+	if !selfToolsEnabled(getenv, configured) {
+		return nil
+	}
+	return refresh
+}
+
+func selfToolsWorkspaces(getenv func(string) string, configured config.Config) agent.Workspaces {
+	return agent.Workspaces{SelfToolsOff: !selfToolsEnabled(getenv, configured)}
+}
+
+func selfToolsEnabled(getenv func(string) string, configured config.Config) bool {
 	switch strings.ToLower(strings.TrimSpace(getenv(EnvSelfTools))) {
 	case "0", "false", "off", "no":
-		return nil
+		return false
 	case "":
-		if configured.SelfToolsOff() {
-			return nil
-		}
-	}
-	return func(ctx context.Context, worktree string) error {
-		return agent.MaterializeSelfTools(ctx, worktree, agent.SelfBin())
+		return !configured.SelfToolsOff()
+	default:
+		return true
 	}
 }
 
@@ -165,7 +173,7 @@ func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(
 			asked = configured.SelfToolsExpose()
 		}
 		exposure, err := selftools.ParseExposure(asked)
-		facts := resolvePluginWrites(getenv, configured).healthFacts(health.SelfTools{Enabled: selfToolsProvisioner(getenv, configured) != nil, Exposure: exposureName(exposure, err), Missing: drift.missing()})
+		facts := resolvePluginWrites(getenv, configured).healthFacts(health.SelfTools{Enabled: selfToolsEnabled(getenv, configured), Exposure: exposureName(exposure, err), Missing: drift.missing()})
 		specs, specsErr := reg.Specs(i18n.English)
 		if specsErr != nil {
 			slog.Warn("self tools: command help texts not fully rendered", "err", specsErr)

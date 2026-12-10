@@ -49,7 +49,7 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	h.teardownGrace = grace
 
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "claude"}, t.TempDir(), st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, "wired", nil, sessions, nil)
+	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, "wired", nil, sessions, nil, agent.Workspaces{})
 
 	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
 	done := make(chan struct{})

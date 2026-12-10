@@ -202,7 +202,7 @@ func healthColumn(section health.Section, pal termpaint.Palette) []string {
 	for index := range section.Rows {
 		row := section.Rows[index]
 		label := health.RowLabel(row, pal)
-		if row.State == contracts.HealthOff {
+		if row.State == contracts.HealthOff || row.State == contracts.HealthUnknown {
 			label = termpaint.Paint(pal.Dim, health.RowLabel(row, termpaint.Palette{}))
 		}
 		cells.Add(termpaint.Paint(health.StateStyle(row.State, pal), row.Glyph.String())+" "+label, healthCellNote(row, pal))
@@ -214,7 +214,7 @@ func healthCellNote(row health.Row, pal termpaint.Palette) string {
 	switch row.State {
 	case contracts.HealthOff, contracts.HealthDegraded:
 		return termpaint.Paint(health.StateStyle(row.State, pal), row.StateText.String())
-	case contracts.HealthOK, contracts.HealthDown:
+	case contracts.HealthOK, contracts.HealthDown, contracts.HealthUnknown:
 		return row.Latency.String()
 	}
 	return row.Latency.String()

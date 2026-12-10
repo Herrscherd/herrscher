@@ -19,7 +19,7 @@ func bridgeDeskBound() time.Duration {
 }
 
 func hookDeskBound() time.Duration {
-	return hookAnswerWait() - approvalDeskMargin
+	return HookAnswerWait() - approvalDeskMargin
 }
 
 type approvalDesk struct {

@@ -5,12 +5,13 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	f.driver.requestCompaction("", contracts.Conversation{})
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
@@ -50,7 +51,7 @@ func drainWithoutInput(t *testing.T, f *compactFixture) {
 }
 
 func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(80))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(80))
 	openTurn(t, f, 160_000)
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the automatic compaction request", req)
@@ -67,7 +68,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 }
 
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	f.driver.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "premier"}}
 	if in := nextFrame(t, f); in.T != eventwire.EventInput || in.Text != "premier" {
 		t.Fatalf("frame = %+v, want the first turn", in)
@@ -98,7 +99,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 }
 
 func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	if _, queuedOK := f.driver.requestCompaction("", contracts.Conversation{}); !queuedOK {
 		t.Fatal("the compaction was not queued")
 	}

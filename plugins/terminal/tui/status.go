@@ -28,7 +28,7 @@ func (m *model) windowOf(info contracts.SessionInfo) int {
 	if info.ContextWindow > 0 {
 		return info.ContextWindow
 	}
-	return m.contextLimit(info.Vendor)
+	return m.contextLimit(info.Backend)
 }
 
 func (m *model) loadContextLimits(path string, env func(string) string) {
@@ -142,8 +142,8 @@ func contextRemainingLabel(trans translator, used, limit, percent int) string {
 
 func modelLabel(info contracts.SessionInfo) string {
 	model := info.Model
-	if info.Vendor != "" {
-		model = strings.TrimPrefix(model, strings.ToLower(info.Vendor)+"-")
+	if info.Backend != "" {
+		model = strings.TrimPrefix(model, strings.ToLower(info.Backend)+"-")
 	}
 	return joinNonEmpty(model, info.Effort)
 }
@@ -166,7 +166,7 @@ func (m *model) usageReport(tab *tab) string {
 	info, known := m.activeInfo()
 	vendor := ""
 	if known {
-		vendor = info.Vendor
+		vendor = info.Backend
 	}
 	limit := m.windowOf(info)
 	lines := []string{m.tr.t("tui.status.usage_title", map[string]any{"Tab": tab.label})}
@@ -186,7 +186,8 @@ func (m *model) usageReport(tab *tab) string {
 		lines = append(lines, m.usageRow("tui.status.label_pull_request", pr))
 	}
 	if used := m.contextTokens(tab); used > 0 {
-		lines = append(lines,
+		lines = append(
+			lines,
 			m.usageRow("tui.status.label_context", formatContext(used, limit)+"  ("+contextPercent(used, limit)+")"),
 			m.usageRow("tui.status.label_left", contextRemainingLabel(m.tr, used, limit, info.AutoCompactPercent)),
 		)

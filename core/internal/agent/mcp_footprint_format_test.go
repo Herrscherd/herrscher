@@ -12,7 +12,7 @@ func TestCheckProviderFilesRefusesAFootprintFileOfAnEarlierFormat(t *testing.T) 
 	if err := os.MkdirAll(filepath.Join(wt, ".herrscher"), dirMode); err != nil {
 		t.Fatal(err)
 	}
-	earlier := `{"` + claudeMCPFile + `":"0123456789abcdef"}`
+	earlier := `{"` + fixtureFile + `":"0123456789abcdef"}`
 	if err := os.WriteFile(filepath.Join(wt, footprintFile), []byte(earlier), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -24,18 +24,18 @@ func TestCheckProviderFilesRefusesAFootprintFileOfAnEarlierFormat(t *testing.T) 
 
 func TestAFailedWriteRetiresItsPendingFootprint(t *testing.T) {
 	wt := t.TempDir()
-	if err := os.Mkdir(filepath.Join(wt, claudeMCPFile), dirMode); err != nil {
+	if err := os.Mkdir(filepath.Join(wt, fixtureFile), dirMode); err != nil {
 		t.Fatal(err)
 	}
 	err := withHome(wt, func(home homeFS) error {
-		if writeErr := writeFootprinted(home, claudeMCPFile, []byte("{}\n"), nil); writeErr == nil {
+		if writeErr := writeFootprinted(home, fixtureFile, []byte("{}\n"), nil); writeErr == nil {
 			return errors.New("the write over a directory succeeded")
 		}
 		recorded, readErr := readFootprints(home)
 		if readErr != nil {
 			return readErr
 		}
-		if _, pending := recorded.Pending[claudeMCPFile]; pending {
+		if _, pending := recorded.Pending[fixtureFile]; pending {
 			return errors.New("the pending footprint of the failed write stayed in the footprint file")
 		}
 		return nil

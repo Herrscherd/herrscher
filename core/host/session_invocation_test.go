@@ -32,7 +32,7 @@ func TestSessionModelAndEffortComeFromTheCatalogThenTheInvocation(t *testing.T) 
 		},
 		{
 			name: "un backend sans ces drapeaux ne rend rien",
-			sess: state.Session{Cmd: "cursor-agent"},
+			sess: state.Session{Cmd: "agent"},
 		},
 		{
 			name: "un drapeau sans valeur ne rend rien",

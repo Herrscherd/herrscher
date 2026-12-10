@@ -12,10 +12,10 @@ github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210022826-6610
 github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210022826-66107731aa65/go.mod h1:hg7qiuNF8wYdbO2xGWAWAXrEWlNnavKE8/iJZlutvrA=
 github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc h1:exQRMz3ze9WirfvangPObCd90IhOy5zoKrHC6Hwuwaw=
 github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc/go.mod h1:S52rnRsbToijXvN2ayQZJGjnUumdFcW6R5JZtoukNjA=
-github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210023227-3507b79caf7b h1:N9stlLki1yY7qQHY0URIdxA19h+GRl2stsQy8VAabdw=
-github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210023227-3507b79caf7b/go.mod h1:kl/WK6mjyuNxiYqvrIDkKmj8dHVpDu6mfq0vQ4dmng0=
-github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210022842-3e8c84b9b258 h1:PMEQdFEz54MEsuf9xnPMyMhP2p0+/0TWH1rROw7Hexg=
-github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210022842-3e8c84b9b258/go.mod h1:4BY86uRKwZDoAp9OuVK8OsA193xUS0c7jmk5pjE4Rwo=
+github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210024007-ef5c5544d27f h1:uBuwLhweJ8JbvemAlPLw+UuE4iHhBR1E2+wHDoxHF18=
+github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210024007-ef5c5544d27f/go.mod h1:QozI0HUxe0K9RGmoXK4lCIn9VkReNF6Abdp5xP44zzg=
+github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210024351-84e84844aa08 h1:7lLR36AOH54nIr9oUIaHf0mw2g3jUa+aNUy9dSmd+Hs=
+github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210024351-84e84844aa08/go.mod h1:pW2UXRhi1LcuJEwEuFVwt4WfmcviThDNewlEpBq1zdw=
 github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210023848-94a88f9bc53d h1:3FyMUyO1zW68JKOP46KBDvtKJLbW0T1MNrt0SotoknI=
 github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210023848-94a88f9bc53d/go.mod h1:au3JKhMh6aR9J9BSL5HFs1yh3wGnqiJlieYC+waYOsg=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210022708-ed6975eedf45 h1:xDpK3RZgCMuuRvtymI1drWsOorLL4KYcXQkYQwHX5yw=

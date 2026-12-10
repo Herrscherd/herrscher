@@ -1,28 +1,40 @@
 [
   {
     "id": "coordination.fanout_partial",
-    "description": "A cohort launch stops after some workers: the host reports how many left and why it stops",
-    "other": "partial fan-out: {{.Launched}} launched, then {{.Detail}}"
+    "description": "A cohort launch stops after some workers: Count counts the workers started; the technical reason goes to the warnings log, not to the public status",
+    "one": "partial fan-out: {{.Count}} launched",
+    "other": "partial fan-out: {{.Count}} launched"
+  },
+  {
+    "id": "coordination.fanout_partial_orphan",
+    "description": "A cohort launch stops after some workers and leaves an orphan session: Count counts the workers started, Notice is the orphan notice",
+    "one": "partial fan-out: {{.Count}} launched, then {{.Notice}}",
+    "other": "partial fan-out: {{.Count}} launched, then {{.Notice}}"
   },
   {
     "id": "coordination.route_refused",
-    "description": "The coordinator refuses to route a task to an agent; Detail holds the technical reason",
-    "other": "route refused: {{.Detail}}"
+    "description": "The coordinator refuses to route a task to an agent; the technical reason goes to the warnings log, not to the public status",
+    "other": "route refused"
   },
   {
     "id": "coordination.seal_refused",
-    "description": "The coordinator refuses to seal a cohort; Detail holds the technical reason",
-    "other": "seal refused: {{.Detail}}"
+    "description": "The coordinator refuses to seal a cohort; the technical reason goes to the warnings log, not to the public status",
+    "other": "seal refused"
   },
   {
     "id": "coordination.merge_refused",
-    "description": "The coordinator refuses to merge a worker's branch; Detail holds the technical reason",
-    "other": "merge refused: {{.Detail}}"
+    "description": "The coordinator refuses to merge a worker's branch; the technical reason goes to the warnings log, not to the public status",
+    "other": "merge refused"
   },
   {
     "id": "coordination.handoff_refused",
-    "description": "The coordinator refuses to hand a task over to an agent; Detail holds the technical reason",
-    "other": "handoff refused: {{.Detail}}"
+    "description": "The coordinator refuses to hand a task over to an agent; the technical reason goes to the warnings log, not to the public status",
+    "other": "handoff refused"
+  },
+  {
+    "id": "warn.coordination_refused",
+    "description": "A coordination refused on a session, logged with its technical cause kept out of the public status; Name is the session, Refusal the public status shown, Detail the cause",
+    "other": "session \"{{.Name}}\": {{.Refusal}}: {{.Detail}}"
   },
   {
     "id": "compaction.no_effect",
@@ -72,6 +84,7 @@
   {
     "id": "coordination.launched",
     "description": "A cohort of workers launches without incident; Count gives their number and Workers their names",
+    "one": "cohort launched: {{.Count}} worker ({{.Workers}})",
     "other": "cohort launched: {{.Count}} workers ({{.Workers}})"
   },
   {

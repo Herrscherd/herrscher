@@ -653,15 +653,15 @@ func TestDriverRefusesAnEmptySlashRoleBeforeCreatingAnything(t *testing.T) {
 	}
 
 	ev := d.maybeCoordinate(context.Background(), "je délègue.\n⟢ delegate: scripter/ "+trailer.Separator+" lis le dépôt")
-	if ev == nil || ev.Kind != "delegate_failed" || !strings.Contains(ev.Summary, "no role follows it") {
-		t.Fatalf("delegate to scripter/ = %+v, want a delegate_failed event that names the empty slash", ev)
+	if ev == nil || ev.Kind != "delegate_failed" || ev.Summary != "delegate refused" {
+		t.Fatalf("delegate to scripter/ = %+v, want a delegate_failed event with the public label", ev)
 	}
 	d.maybeCoordinate(context.Background(), "je lance.\n⟢ fanout: scripter/ "+trailer.Separator+" a ;; b")
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused trailers must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if !statusTextContains(shown, "no role follows it") {
-		t.Fatalf("the refused fanout does not show the empty slash in any status event: %+v", shown)
+	if !statusTextIs(shown, "partial fan-out: 0 launched") {
+		t.Fatalf("the refused fanout does not show its public status: %+v", shown)
 	}
 }
 
@@ -681,15 +681,6 @@ func TestDriverRefusesAMalformedRouteTrailerVisibly(t *testing.T) {
 			t.Fatalf("%q: no visible route_malformed status in %+v", reply, shown)
 		}
 	}
-}
-
-func statusTextContains(events []contracts.Event, fragment string) bool {
-	for i := range events {
-		if strings.Contains(events[i].Text, fragment) {
-			return true
-		}
-	}
-	return false
 }
 
 func statusTextIs(events []contracts.Event, text string) bool {

@@ -61,11 +61,13 @@ func TestEnglishCatalogDescriptionsAreEnglish(t *testing.T) {
 
 func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 	declared := map[string][]string{
-		"coordination.fanout_partial":            {"Detail", "Launched"},
-		"coordination.route_refused":             {"Detail"},
-		"coordination.seal_refused":              {"Detail"},
-		"coordination.merge_refused":             {"Detail"},
-		"coordination.handoff_refused":           {"Detail"},
+		"coordination.fanout_partial":            {"Count"},
+		"coordination.fanout_partial_orphan":     {"Count", "Notice"},
+		"coordination.route_refused":             nil,
+		"coordination.seal_refused":              nil,
+		"coordination.merge_refused":             nil,
+		"coordination.handoff_refused":           nil,
+		"warn.coordination_refused":              {"Detail", "Name", "Refusal"},
 		"compaction.no_effect":                   {"Percent"},
 		"delegate.role":                          {"Name", "Role", "Model", "Detail"},
 		"delegate.unknown_role":                  {"Agent", "Role"},
@@ -393,18 +395,16 @@ func TestHostTextRendersEachLanguage(t *testing.T) {
 		want   string
 	}{
 		{
-			name:   "route refusal in french",
-			lang:   i18n.French,
-			key:    "coordination.route_refused",
-			params: map[string]any{"Detail": "boom"},
-			want:   "routage refusé : boom",
+			name: "route refusal in french",
+			lang: i18n.French,
+			key:  "coordination.route_refused",
+			want: "routage refusé",
 		},
 		{
-			name:   "route refusal in english",
-			lang:   i18n.English,
-			key:    "coordination.route_refused",
-			params: map[string]any{"Detail": "boom"},
-			want:   "route refused: boom",
+			name: "route refusal in english",
+			lang: i18n.English,
+			key:  "coordination.route_refused",
+			want: "route refused",
 		},
 		{
 			name:   "no effect in french",

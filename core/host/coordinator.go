@@ -315,10 +315,16 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		return "", wrapHost(c.messages, &NotFoundError{Kind: "parent", Name: from.Parent}, "report.wrap", nil)
 	}
 
+	branch, err := c.sessionBranch(ctx, from)
+	if err != nil {
+		return "", wrapHost(c.messages, err, "report.wrap", nil)
+	}
+
 	c.mu.Lock()
 	if c.reported[from.Parent] == nil {
 		c.reported[from.Parent] = make(map[string]bool)
 	}
+	wasReported := c.reported[from.Parent][req.FromSession]
 	c.reported[from.Parent][req.FromSession] = true
 	done := len(c.reported[from.Parent])
 	sealed, isSealed := c.expected[from.Parent]
@@ -331,22 +337,31 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		total = childCount(sessions, from.Parent)
 	}
 
-	branch, err := c.sessionBranch(ctx, from)
-	if err != nil {
-		return "", wrapHost(c.messages, err, "report.wrap", nil)
-	}
-	msg := fmt.Sprintf("%s a terminé sur %s (%d/%d): %s", req.FromSession, branch, done, total, req.Summary)
-	if done >= total {
-		if isSealed {
-			msg += ", cohorte complète"
-		} else {
-			msg += ", tous les workers ont livré"
-		}
-	}
+	msg := reportMessage(req.FromSession, branch, req.Summary, done, total, isSealed)
 	if !c.seedWithRetry(ctx, from.Parent, msg) {
+		if !wasReported {
+			c.unmarkReported(from.Parent, req.FromSession)
+		}
 		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: "parent", Name: from.Parent}, "report.wrap", nil)
 	}
 	return from.Parent, nil
+}
+
+func reportMessage(worker, branch, summary string, done, total int, sealed bool) string {
+	msg := fmt.Sprintf("%s a terminé sur %s (%d/%d): %s", worker, branch, done, total, summary)
+	if done < total {
+		return msg
+	}
+	if sealed {
+		return msg + ", cohorte complète"
+	}
+	return msg + ", tous les workers ont livré"
+}
+
+func (c *coordinator) unmarkReported(parent, worker string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.reported[parent], worker)
 }
 
 func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (string, error) {

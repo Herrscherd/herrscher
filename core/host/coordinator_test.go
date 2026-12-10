@@ -1372,6 +1372,62 @@ func TestReportRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
 	}
 }
 
+func TestReportDoesNotCountAWorkerWhoseBranchCannotBeRead(t *testing.T) {
+	var seeded []string
+	c := newTestCoordinator(&fakeCreator{}, nil, true,
+		[]state.Session{
+			{Name: "lead", Worktree: "/wt/lead"},
+			{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+			{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+		}, &seeded)
+	fake := fakeWTCOf(t, c.wt)
+
+	fake.branchErr = errors.New("HEAD detached")
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+		t.Fatal("expected refusal when the worker branch cannot be read")
+	}
+	fake.branchErr = nil
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+		t.Fatalf("report w2: %v", err)
+	}
+	if len(seeded) != 1 || !strings.Contains(seeded[0], "(1/2)") || strings.Contains(seeded[0], "tous les workers ont livré") {
+		t.Fatalf("w1 refusée ne doit pas compter comme livrée: %v", seeded)
+	}
+}
+
+func TestReportRollsBackItsCountWhenDeliveryFails(t *testing.T) {
+	var seeded []string
+	deliver := false
+	sessions := []state.Session{
+		{Name: "lead", Worktree: "/wt/lead"},
+		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+	}
+	seed := func(sess, task string) bool {
+		if !deliver {
+			return false
+		}
+		seeded = append(seeded, sess+"|"+task)
+		return true
+	}
+	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Report(cancelled, contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+		t.Fatal("expected delivery failure")
+	}
+
+	deliver = true
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+		t.Fatalf("report w2: %v", err)
+	}
+	if len(seeded) != 1 || !strings.Contains(seeded[0], "(1/2)") {
+		t.Fatalf("la livraison échouée de w1 reste comptée: %v", seeded)
+	}
+}
+
 func TestMergeRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)

@@ -176,7 +176,7 @@ func TestBranchScopeShowsCommitsAheadOfBase(t *testing.T) {
 	}
 }
 
-func TestBranchScopeIgnoresAnOriginHeadNamedLikeAFlag(t *testing.T) {
+func TestBranchScopeRefusesAnOriginHeadNamedLikeAFlag(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
@@ -184,12 +184,9 @@ func TestBranchScopeIgnoresAnOriginHeadNamedLikeAFlag(t *testing.T) {
 	gitIn(t, dir, "update-ref", "refs/remotes/origin/--output=x", "master")
 	gitIn(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/--output=x")
 
-	report, err := newGitRepo(dir, nil).loadDiff(t.Context(), diffScopeBranch, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if report.Base != "master" || report.Ahead != 1 {
-		t.Fatalf("base = %q ahead = %d, want master and 1", report.Base, report.Ahead)
+	_, err := newGitRepo(dir, nil).loadDiff(t.Context(), diffScopeBranch, "")
+	if !errors.Is(err, errBaseRefused) {
+		t.Fatalf("err = %v, want errBaseRefused: the diff must not fall back to master in silence", err)
 	}
 }
 

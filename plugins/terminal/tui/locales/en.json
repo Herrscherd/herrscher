@@ -2418,6 +2418,10 @@
     "other": "no base branch found (origin/HEAD, master or main)"
   },
   {
+    "id": "tui.diffgit.base_refused",
+    "other": "origin/HEAD names a base the diff refuses (it starts with a dash): fix origin/HEAD, the diff does not guess another base"
+  },
+  {
     "id": "tui.diffgit.on_base",
     "other": "this branch is the base branch: no PR from it"
   },

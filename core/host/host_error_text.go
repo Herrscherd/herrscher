@@ -201,6 +201,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errWebhookUndeclared, "cli.host.fault.issue_webhook_undeclared"},
 		{errOrphanClaimRelease, "cli.host.fault.orphan_claim_release"},
 		{errHubClosed, "cli.host.fault.hub_closed"},
+		{errSeedTimedOut, "cli.host.fault.seed_timed_out"},
 		{supervisor.ErrStillStopping, "cli.host.fault.still_stopping"},
 		{errEmptyShellCommand, "cli.host.fault.empty_shell_command"},
 		{errUnknownShellSession, "cli.host.fault.unknown_shell_session"},

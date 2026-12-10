@@ -4104,6 +4104,11 @@
     "other": "le démon s'arrête et ne démarre plus de session"
   },
   {
+    "id": "cli.host.fault.seed_timed_out",
+    "description": "Le semis d'une session coordonnée n'a pas abouti à temps et la session a été retirée",
+    "other": "le semis de la session a expiré"
+  },
+  {
     "id": "cli.host.fault.still_stopping",
     "description": "L'ancien pont d'une session est encore en arrêt quand un nouveau démarrage le demande dans la grâce",
     "other": "l'ancien pont de cette session est encore en arrêt"

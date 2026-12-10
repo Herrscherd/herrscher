@@ -24,6 +24,7 @@ func TestE2EAttachedWindowShowsTheResumeLostNotice(t *testing.T) {
 	window.Type("premier tour")
 	window.Send(tea.KeyMsg{Type: tea.KeyEnter})
 	awaitTUIScreen(t, window, "premier, réponse")
+	awaitTurnSettled(t, first, onlySessionName(t, first))
 	window.Send(tea.KeyMsg{Type: tea.KeyCtrlD})
 	window.WaitFinished(t, teatest.WithFinalTimeout(tuiScreenWait))
 	stopWindow()

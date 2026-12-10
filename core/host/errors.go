@@ -618,12 +618,67 @@ func (e *freeNameExhaustedError) Error() string {
 	return fmt.Sprintf("no free session name for %q after %d tries", e.Base, e.Tries)
 }
 
+var errSeedTimedOut = errors.New("the session seeding timed out")
+
 type seedTimedOutError struct {
-	Session string
+	messages *hostMessages
+	Session  string
 }
 
 func (e *seedTimedOutError) Error() string {
-	return fmt.Sprintf("session %q created but seeding timed out; rolled back", e.Session)
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *seedTimedOutError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "coordination.seed_timed_out", map[string]any{nameParam: e.Session})
+}
+
+func (e *seedTimedOutError) Unwrap() error {
+	return errSeedTimedOut
+}
+
+type orphanedSessionError struct {
+	messages *hostMessages
+	Session  string
+	seed     error
+	rollback error
+}
+
+func (e *orphanedSessionError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *orphanedSessionError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	return []error{e.seed, e.rollback}
+}
+
+func (e *orphanedSessionError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "coordination.orphaned", map[string]any{nameParam: e.Session, detailParam: errorTextIn(messages, lang, e.rollback)})
+}
+
+type orphanReportError struct {
+	messages *hostMessages
+	Session  string
+}
+
+func (e *orphanReportError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *orphanReportError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "coordination.orphan_report_refused", map[string]any{nameParam: e.Session})
 }
 
 type noParentError struct {

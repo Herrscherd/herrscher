@@ -14,8 +14,9 @@ func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	t.Cleanup(end)
 
 	oneShot := shared.child()
+	messages := newHostMessages()
 	started := time.Now()
-	awaitOneShotWrites(newHostMessages(), oneShot, io.Discard, testLanguage())
+	awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
 	if elapsed := time.Since(started); elapsed > time.Second {
 		t.Fatalf("the one-shot waited %v for a daemon write it did not start, want none", elapsed)
 	}

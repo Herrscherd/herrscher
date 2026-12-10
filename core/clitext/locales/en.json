@@ -1564,6 +1564,11 @@
     "other": "backend restart: {{.Err}} (session {{.Name}} restored on {{.Vendor}})"
   },
   {
+    "id": "cli.session.switch.prepare_kept",
+    "description": "Error of session switch when the workspace of the new target could not be prepared, so the session was left running on its target",
+    "other": "workspace not prepared: {{.Err}} (session {{.Name}} stays on {{.Vendor}})"
+  },
+  {
     "id": "cli.session.switch.restart_lost",
     "description": "Error of session switch when the backend restart failed and the previous target could not be restored either",
     "other": "backend restart: {{.Err}}; rollback failed, session {{.Name}} out of service: {{.RollbackErr}}"

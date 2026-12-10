@@ -39,6 +39,8 @@ const (
 	Provider = provider
 	// WorkspaceFile is the file the fixture writes into a session working directory: the JSON Workspace it was given.
 	WorkspaceFile = "testbackend-workspace.json"
+	// ApprovedServersKey is the key under which the fixture lists the servers it was given in the settings file it shares.
+	ApprovedServersKey = "approvedServers"
 	// FailPersona is the persona that makes the fixture refuse to prepare a workspace.
 	FailPersona = "testbackend-refuse-workspace"
 
@@ -290,10 +292,34 @@ func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace 
 	if err := os.WriteFile(filepath.Join(workspace.Dir, WorkspaceFile), append(raw, '\n'), filePerm); err != nil {
 		return err
 	}
-	if err := writeNamed(workspace.Dir, preparer.settingsFile, workspace.Settings); err != nil {
+	return preparer.writeShared(workspace)
+}
+
+func (preparer workspacePreparer) writeShared(workspace contracts.Workspace) error {
+	settings, err := settingsWithServers(workspace)
+	if err != nil {
+		return err
+	}
+	if err := writeNamed(workspace.Dir, preparer.settingsFile, settings); err != nil {
 		return err
 	}
 	return writeNamed(workspace.Dir, preparer.notesFile, []byte(workspace.Instructions.Persona))
+}
+
+func settingsWithServers(workspace contracts.Workspace) ([]byte, error) {
+	if len(workspace.Settings) == 0 || len(workspace.Servers) == 0 {
+		return workspace.Settings, nil
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(workspace.Settings, &settings); err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(workspace.Servers))
+	for idx := range workspace.Servers {
+		names = append(names, workspace.Servers[idx].Name)
+	}
+	settings[ApprovedServersKey] = names
+	return json.Marshal(settings)
 }
 
 func writeNamed(dir, name string, content []byte) error {

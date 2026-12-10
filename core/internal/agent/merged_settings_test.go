@@ -78,7 +78,7 @@ func TestMaterializeMergesIntoTheSettingsTheRepositoryTracksWithoutAsking(t *tes
 	if len(*asked) != 0 {
 		t.Fatalf("consent asked for %v, want no question for a merged file", *asked)
 	}
-	requireSettings(t, wt, []string{`"Bash(rm:*)"`, `"mine"`, `"ours"`, `"Read"`, `"acceptEdits"`}, nil)
+	requireSettings(t, wt, []string{`"Bash(rm:*)"`, `"mine"`, `"ours"`, `"Read"`, `"acceptEdits"`, backendfixture.ApprovedServersKey}, nil)
 }
 
 func TestMaterializeTakesBackOnlyWhatItAddedBefore(t *testing.T) {
@@ -181,7 +181,7 @@ func TestARefusedFileLeavesTheRestOfTheWorkspaceWithoutItsServers(t *testing.T) 
 	if got := readFile(t, filepath.Join(wt, fixtureFile)); got != trackedDocument {
 		t.Fatalf("the refused file was rewritten: %s", got)
 	}
-	requireSettings(t, wt, []string{`"ours"`}, nil)
+	requireSettings(t, wt, []string{`"ours"`}, []string{backendfixture.ApprovedServersKey})
 	if got := readFile(t, filepath.Join(wt, replacedNotes)); got != "PERSONA" {
 		t.Fatalf("notes = %q, want the persona", got)
 	}

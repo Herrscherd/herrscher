@@ -76,7 +76,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTable(io.Discard).withRules(st)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab); err != nil {
+	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	notices := &noticeSlot{}

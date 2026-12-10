@@ -145,6 +145,9 @@ func planMerge(home homeFS, file contracts.MergedFile, prev mergedFootprint, tem
 	if err := undoMerge(document, prev); err != nil {
 		return settingsPlan{}, err
 	}
+	if err := replaceApprovalHooks(document, template); err != nil {
+		return settingsPlan{}, err
+	}
 	merge := settingsMerge{file: file, next: mergedFootprint{Created: !existed || prev.Created}}
 	if err := merge.object(document, template, nil); err != nil {
 		return settingsPlan{}, err

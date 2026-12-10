@@ -53,8 +53,8 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	}
 	sess, _ := h.st.FindSession(name)
 	switchNote := h.switchApprovalsNote(sess)
-	if err := h.prepareSwitched(ctx, name); err != nil {
-		return contracts.Result{}, h.revertSwitch(name, prior, err)
+	if err := h.prepareSwitched(ctx, sess); err != nil {
+		return contracts.Result{}, h.abandonSwitch(name, prior, err)
 	}
 	if err := h.sup.RestartWithin(sess, supervisorGrace); err != nil {
 		return contracts.Result{}, h.revertSwitch(name, prior, err)
@@ -62,13 +62,36 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
 }
 
-func (h *Handler) prepareSwitched(ctx context.Context, name string) error {
+func (h *Handler) prepareSwitched(ctx context.Context, sess state.Session) error {
+	err := h.prepareHooked(ctx, sess.Name)
+	if err == nil || h.needsItsWorkspace(sess, err) {
+		return err
+	}
+	h.log.Warn("workspace not fully prepared", "session", sess.Name, "err", err)
+	return nil
+}
+
+func (h *Handler) needsItsWorkspace(sess state.Session, err error) bool {
+	if _, undeclared := errors.AsType[*agent.UnknownBackendError](err); undeclared {
+		return true
+	}
+	return (sess.Agent != "" || sess.Approvals != "") && h.gateFor(sess.Vendor).enforced
+}
+
+func (h *Handler) prepareHooked(ctx context.Context, name string) error {
 	err := h.RefreshMCP(ctx, name)
 	if err != nil && agent.IsFileRefusal(err) {
 		h.log.Warn("workspace not fully prepared", "session", name, "err", err)
 		return nil
 	}
 	return err
+}
+
+func (h *Handler) abandonSwitch(name string, prior state.Session, cause error) error {
+	if err := h.restoreTarget(name, prior.Vendor, prior.Cmd, prior.ModelID, prior.ResumeToken); err != nil {
+		return errors.Join(cause, err)
+	}
+	return h.messages.Failure(h.currentLanguage(), cause, clitext.SessionSwitchPrepareKept, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: prior.Vendor, clitext.ParamErr: cause.Error()})
 }
 
 func (h *Handler) revertSwitch(name string, prior state.Session, restartErr error) error {
@@ -124,10 +147,14 @@ func deliverSeed(ctx context.Context, seed func(name, task string) bool, name, t
 }
 
 func (h *Handler) rollbackSwitch(name, oldVendor, oldCmd, oldModelID, oldToken string) error {
-	persistErr := h.persisted(func() error {
-		_, err := h.st.SetBackendTarget(name, oldVendor, oldCmd, oldModelID)
-		return errors.Join(err, h.st.SetResumeToken(name, oldToken))
-	})
+	persistErr := h.restoreTarget(name, oldVendor, oldCmd, oldModelID, oldToken)
 	sess, _ := h.st.FindSession(name)
 	return errors.Join(persistErr, h.sup.RestartWithin(sess, supervisorGrace))
+}
+
+func (h *Handler) restoreTarget(name, vendor, cmd, modelID, token string) error {
+	return h.persisted(func() error {
+		_, err := h.st.SetBackendTarget(name, vendor, cmd, modelID)
+		return errors.Join(err, h.st.SetResumeToken(name, token))
+	})
 }

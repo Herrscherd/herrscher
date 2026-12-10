@@ -74,7 +74,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
 	}
-	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab); approveErr != nil {
+	if approveErr := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("addApproveCommands: %v", approveErr)
 	}
 	if err := addVerbs(reg, contracts.New("session", "send").Param(paramName, "", true).Param("text", "", true).Do(func(context.Context, contracts.Input) (contracts.Result, error) {

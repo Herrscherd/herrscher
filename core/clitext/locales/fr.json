@@ -1564,6 +1564,11 @@
     "other": "redémarrage backend : {{.Err}} (session {{.Name}} restaurée sur {{.Vendor}})"
   },
   {
+    "id": "cli.session.switch.prepare_kept",
+    "description": "Erreur de session switch quand l'espace de travail de la nouvelle cible n'a pas pu être préparé et que la session est restée sur sa cible",
+    "other": "espace de travail non préparé : {{.Err}} (session {{.Name}} reste sur {{.Vendor}})"
+  },
+  {
     "id": "cli.session.switch.restart_lost",
     "description": "Erreur de session switch quand le redémarrage du backend a échoué et que la cible précédente n'a pas pu non plus être restaurée",
     "other": "redémarrage backend : {{.Err}} ; le retour arrière a échoué, session {{.Name}} hors service : {{.RollbackErr}}"

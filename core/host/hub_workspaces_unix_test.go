@@ -90,14 +90,21 @@ func TestTheHubPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testing.T) {
 }
 
 func TestTheOperatorCommandPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testing.T) {
+	for _, command := range []string{"session set-mode --name s1 --mode strict", "approve mode s1 strict"} {
+		t.Run(command, func(t *testing.T) { requireCommandHooks(t, command) })
+	}
+}
+
+func requireCommandHooks(t *testing.T, command string) {
+	t.Helper()
 	t.Setenv(EnvSelfTools, "off")
 	statePath, worktree := archivedSessionState(t)
 	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: IDSetting{Value: "inst"}, OwnsState: true, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Dispatch(t.Context(), strings.Fields("session set-mode --name s1 --mode strict")); err != nil {
-		t.Fatalf("set-mode = %v", err)
+	if _, err := reg.Dispatch(t.Context(), strings.Fields(command)); err != nil {
+		t.Fatalf("%s = %v", command, err)
 	}
 	requireHookedWithoutSelfTools(t, worktree)
 }

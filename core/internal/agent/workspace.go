@@ -144,6 +144,9 @@ func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, he
 	if err != nil {
 		return workspaceInput{}, fmt.Errorf("read %s: %w", settingsFile, err)
 	}
+	if settings, err = modelWithoutApprovalHooks(settings); err != nil {
+		return workspaceInput{}, fmt.Errorf("read %s: %w", settingsFile, err)
+	}
 	soul, err := os.ReadFile(filepath.Join(profile.Home, soulFile))
 	if err != nil {
 		return workspaceInput{}, fmt.Errorf("read %s: %w", soulFile, err)

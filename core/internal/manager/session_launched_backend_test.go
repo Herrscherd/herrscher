@@ -132,6 +132,56 @@ func TestSessionSwitchGoesBackWhenTheNewBackendCannotBePrepared(t *testing.T) {
 	}
 }
 
+func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
+	for _, tc := range []struct {
+		mode, want string
+	}{{mode: "", want: "claude"}, {mode: "strict", want: "cursor"}} {
+		h, _, sup, _, _, st := newTestHandler(t, "")
+		h.SetGateResolver(gateLikeTheFixtures)
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddSession(state.Session{Name: "s1", Vendor: "cursor", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}); err != nil {
+			t.Fatal(err)
+		}
+		_, err := h.sessionSwitchRun(t.Context(), args("name", "s1", "vendor", "claude", "cmd", "claude", "handoff", "none"))
+		sess, _ := st.FindSession("s1")
+		if sess.Vendor != tc.want || (err != nil) != (tc.mode != "") {
+			t.Fatalf("mode %q: vendor = %q, err = %v, want vendor %q", tc.mode, sess.Vendor, err, tc.want)
+		}
+		if tc.mode != "" && (len(sup.started) != 0 || sess.ResumeToken != "tok") {
+			t.Fatalf("the refused switch restarted %v and left the token %q", sup.started, sess.ResumeToken)
+		}
+	}
+}
+
+func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
+	for mode, want := range map[string]string{"strict": "claude", "": ""} {
+		h, _ := twoAgentHandler(t)
+		h.resolveVendor = func(string, string, string) (string, error) { return "claude", nil }
+		req := &createRequest{name: "s1", mode: mode}
+		if _, err := h.provisionSessionMCP(t.Context(), req, &workspace{path: t.TempDir()}); err != nil {
+			t.Fatal(err)
+		}
+		if req.runtime.vendor != want {
+			t.Fatalf("mode %q recorded the vendor %q, want %q", mode, req.runtime.vendor, want)
+		}
+	}
+}
+
+func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
+	h, st := twoAgentHandler(t)
+	dir := t.TempDir()
+	if err := st.AddSession(state.Session{Name: "s1", Vendor: "claude", Worktree: dir, Approvals: "strict"}); err != nil {
+		t.Fatal(err)
+	}
+	if note := h.HookApprovals(t.Context(), "s1"); note != "" {
+		t.Fatalf("HookApprovals = %q, want no warning", note)
+	}
+	requirePreparedFor(t, preparedDocument(t, dir), "claude", true)
+}
+
 func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()

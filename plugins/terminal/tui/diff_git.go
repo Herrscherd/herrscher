@@ -34,6 +34,7 @@ const (
 var (
 	errNotRepo       = errors.New("no git repository in this session's folder")
 	errNoBase        = errors.New("no base branch found (origin/HEAD, master or main)")
+	errBaseRefused   = errors.New("origin/HEAD names a base the diff refuses: it starts with a dash")
 	errOnBase        = errors.New("this branch is the base branch: no PR from it")
 	errNoArguments   = errors.New("command without argument")
 	errUnknownTool   = errors.New("unknown tool")
@@ -284,18 +285,22 @@ func (r gitRepo) writeSnapshotTree(ctx context.Context, scratch string) (string,
 	return strings.TrimSpace(tree), err
 }
 
-func (r gitRepo) baseBranch(ctx context.Context) string {
+func (r gitRepo) baseBranch(ctx context.Context) (string, error) {
 	if out, err := r.git(ctx, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil {
-		if name := strings.TrimPrefix(strings.TrimSpace(out), "origin/"); name != "" {
-			return name
+		name := strings.TrimPrefix(strings.TrimSpace(out), "origin/")
+		if strings.HasPrefix(name, "-") {
+			return "", errBaseRefused
+		}
+		if name != "" {
+			return name, nil
 		}
 	}
 	for _, candidate := range []string{"master", "main"} {
 		if _, err := r.git(ctx, "rev-parse", "--verify", "--quiet", candidate); err == nil {
-			return candidate
+			return candidate, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 func (r gitRepo) headTree(ctx context.Context) (string, error) {
@@ -321,11 +326,27 @@ func (r gitRepo) diffFrom(ctx context.Context, scope diffScope, turnStart string
 	return "", errUnknownScope
 }
 
-func (r gitRepo) branchOrigin(ctx context.Context, report *diffReport) (string, error) {
-	if report.Base == "" {
+func (r gitRepo) prBase(ctx context.Context) (string, error) {
+	base, err := r.baseBranch(ctx)
+	if err != nil {
+		return "", err
+	}
+	if base == "" {
 		return "", errNoBase
 	}
-	mergeBase, err := r.git(ctx, "merge-base", "HEAD", report.Base)
+	return base, nil
+}
+
+func (r gitRepo) branchOrigin(ctx context.Context, report *diffReport) (string, error) {
+	base, err := r.baseBranch(ctx)
+	if err != nil {
+		return "", err
+	}
+	if base == "" {
+		return "", errNoBase
+	}
+	report.Base = base
+	mergeBase, err := r.git(ctx, "merge-base", "HEAD", gitenv.EndOfOptions, report.Base)
 	if err != nil {
 		return "", err
 	}
@@ -351,7 +372,6 @@ func (r gitRepo) loadDiff(ctx context.Context, scope diffScope, turnStart string
 	if report.Author, err = r.optionalValue(ctx, "config", "--get", "user.name"); err != nil {
 		return report, err
 	}
-	report.Base = r.baseBranch(ctx)
 	now, err := r.snapshot(ctx)
 	if err != nil {
 		return report, err
@@ -553,6 +573,9 @@ func (r gitRepo) commit(ctx context.Context, message string) (string, error) {
 }
 
 func (r gitRepo) publishBranch(ctx context.Context, base string) error {
+	if base == "" {
+		return errNoBase
+	}
 	branch, err := r.git(ctx, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return err

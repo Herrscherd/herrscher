@@ -191,7 +191,7 @@ func Receive(ctx context.Context, dir string, stream io.Reader) (string, error) 
 }
 
 func stageSnapshots(ctx context.Context, dir, bundle string) error {
-	heads, err := gitText(ctx, dir, nil, "bundle", "list-heads", bundle)
+	heads, err := gitText(ctx, dir, nil, "bundle", "list-heads", gitenv.EndOfOptions, bundle)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrBundleInvalid, err)
 	}
@@ -201,7 +201,7 @@ func stageSnapshots(ctx context.Context, dir, bundle string) error {
 			continue
 		}
 		staged := incomingRefPrefix + strings.TrimPrefix(ref, snapshotRefPrefix)
-		if _, err := gitText(ctx, dir, nil, "fetch", "--no-write-fetch-head", bundle, ref+":"+staged); err != nil {
+		if _, err := gitText(ctx, dir, nil, "fetch", "--no-write-fetch-head", gitenv.EndOfOptions, bundle, ref+":"+staged); err != nil {
 			return fmt.Errorf("%w: %w", ErrBundleInvalid, err)
 		}
 	}

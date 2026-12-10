@@ -364,7 +364,7 @@ func (m *model) commitCmd(withPR bool) tea.Cmd {
 	}
 	job := commitJob{
 		trans: m.tr, repo: m.diffRepo(panel.channel), backend: m.tm, withPR: withPR,
-		message: message, subject: subject, body: body, base: panel.report.Base, session: session,
+		message: message, subject: subject, body: body, session: session,
 		openWait: openWait,
 	}
 	return func() tea.Msg {
@@ -382,16 +382,21 @@ type commitJob struct {
 	message  string
 	subject  string
 	body     string
-	base     string
 	session  string
 	openWait time.Duration
 }
 
 func (j commitJob) run(ctx context.Context) diffActionMsg {
+	var base string
 	if j.withPR {
+		resolved, err := j.repo.prBase(ctx)
+		if err != nil {
+			return diffActionMsg{notice: j.trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(j.trans, err)}), bad: true}
+		}
 		if err := requireForge(ctx, j.backend, j.trans); err != nil {
 			return diffActionMsg{notice: j.trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(j.trans, err)}), bad: true}
 		}
+		base = resolved
 	}
 	sha, err := j.repo.commit(ctx, j.message)
 	if err != nil {
@@ -400,14 +405,14 @@ func (j commitJob) run(ctx context.Context) diffActionMsg {
 	if !j.withPR {
 		return diffActionMsg{notice: j.trans.t("tui.diffpanel.committed", map[string]any{tplArgSha: sha, "Subject": j.subject})}
 	}
-	return j.openPR(ctx, sha)
+	return j.openPR(ctx, sha, base)
 }
 
-func (j commitJob) openPR(ctx context.Context, sha string) diffActionMsg {
-	if err := j.repo.publishBranch(ctx, j.base); err != nil {
+func (j commitJob) openPR(ctx context.Context, sha, base string) diffActionMsg {
+	if err := j.repo.publishBranch(ctx, base); err != nil {
 		return diffActionMsg{notice: j.trans.t("tui.diffpanel.pr_failed", map[string]any{tplArgSha: sha, tplArgReason: localizedReason(j.trans, err)}), bad: true}
 	}
-	return openPullRequest(ctx, j.backend, j.trans, sha, j.session, j.subject, j.body, j.base, j.openWait)
+	return openPullRequest(ctx, j.backend, j.trans, sha, j.session, j.subject, j.body, base, j.openWait)
 }
 
 func splitMessage(message string) (string, string) {

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
@@ -360,7 +361,7 @@ func startRemotePluginHosts(ctx context.Context, self string, remote map[contrac
 func pluginHostCommand(ctx context.Context, self string, cat contracts.Category) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, self, "plugin-host", "--category", string(cat), "--instance", string(cat)+"-0")
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-	cmd.Env = append(os.Environ(), AnnounceKeyEnvPairs()...)
+	cmd.Env = append(gitenv.Environ(), AnnounceKeyEnvPairs()...)
 	return cmd
 }
 

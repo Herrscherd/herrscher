@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
 
@@ -264,7 +265,7 @@ func OSRunner(ctx context.Context, vendor string, env map[string]string) ([]byte
 	if err != nil {
 		return nil, err
 	}
-	cmd.Env = contracts.MergeEnv(inheritedEnv(vendor, os.Environ()), env)
+	cmd.Env = statusEnv(vendor, env)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -275,6 +276,10 @@ func OSRunner(ctx context.Context, vendor string, env map[string]string) ([]byte
 		}
 	}
 	return answerOf(stdout.Bytes(), stderr.Bytes()), nil
+}
+
+func statusEnv(vendor string, extra map[string]string) []string {
+	return contracts.MergeEnv(inheritedEnv(vendor, gitenv.Environ()), extra)
 }
 
 func inheritedEnv(vendor string, environ []string) []string {

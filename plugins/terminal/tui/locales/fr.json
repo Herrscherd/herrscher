@@ -2418,6 +2418,10 @@
     "other": "aucune branche de base trouvée (origin/HEAD, master ou main)"
   },
   {
+    "id": "tui.diffgit.base_refused",
+    "other": "origin/HEAD désigne une base que le diff refuse (elle commence par un tiret) : corrige origin/HEAD, le diff ne devine pas une autre base"
+  },
+  {
     "id": "tui.diffgit.on_base",
     "other": "cette branche est la branche de base : pas de PR depuis elle"
   },

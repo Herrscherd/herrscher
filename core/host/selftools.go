@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -201,6 +201,10 @@ const selfToolsProbeWait = 10 * time.Second
 
 var errSelfToolsSilent = errors.New("herrscher mcp answered, but listed no tool")
 
+func selfToolsEnv(socket string) []string {
+	return append(gitenv.Environ(), SessionCommandSocketVar+"="+socket)
+}
+
 func askSelfToolsServer(ctx context.Context, socket string) (int, error) {
 	binary := agent.SelfBin()
 	if binary == "" {
@@ -209,7 +213,7 @@ func askSelfToolsServer(ctx context.Context, socket string) (int, error) {
 	bounded, cancel := context.WithTimeout(ctx, selfToolsProbeWait)
 	defer cancel()
 	command := exec.CommandContext(bounded, binary, "mcp")
-	command.Env = append(os.Environ(), SessionCommandSocketVar+"="+socket)
+	command.Env = selfToolsEnv(socket)
 	command.Stdin = strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` + "\n" +
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n")
 	out, err := command.Output()

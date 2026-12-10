@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -59,6 +62,8 @@ type fakeWTC struct {
 	mergeConf    []string
 	mergeErr     error
 	mergedBranch string
+	merged       bool
+	branchErr    error
 }
 
 func (f *fakeWTC) IsCleanAt(_ context.Context, path string) (bool, error) {
@@ -69,7 +74,10 @@ func (f *fakeWTC) IsCleanAt(_ context.Context, path string) (bool, error) {
 }
 func (f *fakeWTC) Branch(name string) string { return "session/" + name }
 func (f *fakeWTC) BranchAt(_ context.Context, path string) (string, error) {
-	return "", errors.New("no git in the fake: " + path)
+	if f.branchErr != nil {
+		return "", f.branchErr
+	}
+	return "session/" + filepath.Base(path), nil
 }
 
 func (f *fakeWTC) BranchExistsAt(_ context.Context, _, branch string) (bool, error) {
@@ -78,6 +86,7 @@ func (f *fakeWTC) BranchExistsAt(_ context.Context, _, branch string) (bool, err
 
 func (f *fakeWTC) MergeInto(_ context.Context, _, branch string) (worktree.MergeOutcome, []string, error) {
 	f.mergedBranch = branch
+	f.merged = true
 	return f.merge, f.mergeConf, f.mergeErr
 }
 
@@ -1323,5 +1332,295 @@ func TestModelErrorsRenderInFrench(t *testing.T) {
 	}
 	if got := errorTextIn(messages, i18n.English, unknown); got != unknown.Error() {
 		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
+	}
+}
+
+func TestDelegateRefusesWhenTheLeadBranchCannotBeRead(t *testing.T) {
+	cr := &fakeCreator{}
+	var seeded []string
+	c := newTestCoordinator(cr, []string{"scripter"}, true,
+		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}, &seeded)
+	fakeWTCOf(t, c.wt).branchErr = errors.New("HEAD detached")
+
+	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
+	}); err == nil {
+		t.Fatal("expected refusal when the lead branch cannot be read")
+	}
+	if cr.spec.Name != "" {
+		t.Fatalf("worker created on a guessed base: %+v", cr.spec)
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want no task delivered", seeded)
+	}
+}
+
+func TestReportRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
+	var seeded []string
+	c := newTestCoordinator(&fakeCreator{}, nil, true,
+		[]state.Session{
+			{Name: "lead", Worktree: "/wt/lead"},
+			{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
+		}, &seeded)
+	fakeWTCOf(t, c.wt).branchErr = errors.New("HEAD detached")
+
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{
+		FromSession: "worker", Summary: "module commité",
+	}); err == nil {
+		t.Fatal("expected refusal when the worker branch cannot be read")
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want no delivery to the parent", seeded)
+	}
+}
+
+func TestReportDoesNotCountAWorkerWhoseBranchCannotBeRead(t *testing.T) {
+	var seeded []string
+	c := newTestCoordinator(&fakeCreator{}, nil, true,
+		[]state.Session{
+			{Name: "lead", Worktree: "/wt/lead"},
+			{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+			{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+		}, &seeded)
+	fake := fakeWTCOf(t, c.wt)
+
+	fake.branchErr = errors.New("HEAD detached")
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+		t.Fatal("expected refusal when the worker branch cannot be read")
+	}
+	fake.branchErr = nil
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+		t.Fatalf("report w2: %v", err)
+	}
+	if len(seeded) != 1 || !strings.Contains(seeded[0], "(1/2)") || strings.Contains(seeded[0], "tous les workers ont livré") {
+		t.Fatalf("w1 refusée ne doit pas compter comme livrée: %v", seeded)
+	}
+}
+
+func TestReportRollsBackItsCountWhenDeliveryFails(t *testing.T) {
+	var seeded []string
+	deliver := false
+	sessions := []state.Session{
+		{Name: "lead", Worktree: "/wt/lead"},
+		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+	}
+	seed := func(sess, task string) bool {
+		if !deliver {
+			return false
+		}
+		seeded = append(seeded, sess+"|"+task)
+		return true
+	}
+	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Report(cancelled, contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+		t.Fatal("expected delivery failure")
+	}
+
+	deliver = true
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+		t.Fatalf("report w2: %v", err)
+	}
+	if len(seeded) != 1 || !strings.Contains(seeded[0], "(1/2)") {
+		t.Fatalf("la livraison échouée de w1 reste comptée: %v", seeded)
+	}
+}
+
+func TestReportFailedRepeatKeepsEarlierDelivery(t *testing.T) {
+	sessions := []state.Session{
+		{Name: "lead", Worktree: "/wt/lead"},
+		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+	}
+	var delivered []string
+	calls := 0
+	repeatCtx, cancelRepeat := context.WithCancel(context.Background())
+	defer cancelRepeat()
+	seed := func(_, task string) bool {
+		calls++
+		if calls == 2 {
+			cancelRepeat()
+			return false
+		}
+		delivered = append(delivered, task)
+		return true
+	}
+	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
+		t.Fatalf("report w1: %v", err)
+	}
+	if _, err := c.Report(repeatCtx, contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err == nil {
+		t.Fatal("expected the repeated delivery of w1 to fail")
+	}
+	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w2", Summary: "ok"}); err != nil {
+		t.Fatalf("report w2: %v", err)
+	}
+	last := delivered[len(delivered)-1]
+	if !strings.Contains(last, "(2/2)") || !strings.Contains(last, "tous les workers ont livré") {
+		t.Fatalf("la livraison réussie de w1 doit rester comptée: %v", delivered)
+	}
+}
+
+const concurrentReportWindow = 300 * time.Millisecond
+
+func reportWhileFirstDeliveryBlocked(t *testing.T, first, second, then string) []string {
+	t.Helper()
+	sessions := []state.Session{
+		{Name: "lead", Worktree: "/wt/lead"},
+		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+	}
+	firstCtx, cancelFirst := context.WithCancel(context.Background())
+	defer cancelFirst()
+	firstSeen := make(chan struct{})
+	secondSeen := make(chan struct{})
+	var mu sync.Mutex
+	var delivered []string
+	calls := 0
+	seed := func(_, task string) bool {
+		mu.Lock()
+		calls++
+		n := calls
+		mu.Unlock()
+		switch n {
+		case 1:
+			close(firstSeen)
+			select {
+			case <-secondSeen:
+			case <-time.After(concurrentReportWindow):
+			}
+			cancelFirst()
+			return false
+		case 2:
+			close(secondSeen)
+		}
+		mu.Lock()
+		delivered = append(delivered, task)
+		mu.Unlock()
+		return true
+	}
+	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if _, err := c.Report(firstCtx, contracts.ReportRequest{FromSession: first, Summary: "ok"}); err == nil {
+			t.Error("expected the first delivery to fail")
+		}
+	}()
+	<-firstSeen
+	go func() {
+		defer wg.Done()
+		if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: second, Summary: "ok"}); err != nil {
+			t.Errorf("report %s: %v", second, err)
+		}
+	}()
+	wg.Wait()
+
+	if then != "" {
+		if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: then, Summary: "ok"}); err != nil {
+			t.Fatalf("report %s: %v", then, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	return delivered
+}
+
+func TestReportSecondDeliveryOfWorkerSurvivesFailedFirst(t *testing.T) {
+	delivered := reportWhileFirstDeliveryBlocked(t, "w1", "w1", "w2")
+	last := delivered[len(delivered)-1]
+	if !strings.Contains(last, "(2/2)") || !strings.Contains(last, "tous les workers ont livré") {
+		t.Fatalf("la seconde livraison de w1 doit compter après l'échec de la première: %v", delivered)
+	}
+}
+
+func TestReportFailedDeliveryNeverLeaksACompletedCohort(t *testing.T) {
+	delivered := reportWhileFirstDeliveryBlocked(t, "w1", "w2", "")
+	for _, msg := range delivered {
+		if strings.Contains(msg, "tous les workers ont livré") {
+			t.Fatalf("« tous » annoncé alors que la livraison de w1 a échoué: %v", delivered)
+		}
+	}
+}
+
+func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
+	sessions := []state.Session{
+		{Name: "lead", Worktree: "/wt/lead"},
+		{Name: "w1", Worktree: "/wt/w1", Parent: "lead"},
+		{Name: "w2", Worktree: "/wt/w2", Parent: "lead"},
+	}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var enteredOnce, releaseOnce sync.Once
+	releaseSeed := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseSeed()
+	seed := func(_, _ string) bool {
+		enteredOnce.Do(func() { close(entered) })
+		<-release
+		return true
+	}
+	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"})
+		firstDone <- err
+	}()
+	<-entered
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	secondDone := make(chan error, 1)
+	go func() {
+		_, err := c.Report(cancelled, contracts.ReportRequest{FromSession: "w2", Summary: "ok"})
+		secondDone <- err
+	}()
+
+	select {
+	case err := <-secondDone:
+		var timeout *deliveryTimeoutError
+		if !errors.As(err, &timeout) {
+			t.Fatalf("err = %v, want deliveryTimeoutError: an annulled report must not wait for the gate", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled report waited for the gate instead of giving up")
+	}
+
+	c.mu.Lock()
+	marked := c.reported["lead"]["w2"]
+	c.mu.Unlock()
+	if marked {
+		t.Fatal("w2 is marked as delivered although its report was cancelled")
+	}
+	releaseSeed()
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first report: %v", err)
+	}
+}
+
+func TestMergeRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
+	var seeded []string
+	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)
+	fake := fakeWTCOf(t, c.wt)
+	fake.branchErr = errors.New("HEAD detached")
+
+	if _, err := c.Merge(context.Background(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+		t.Fatal("expected refusal when the worker branch cannot be read")
+	}
+	if fake.merged {
+		t.Fatal("MergeInto must not run without the worker branch")
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want no message to the lead", seeded)
 	}
 }

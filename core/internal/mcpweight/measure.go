@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -140,7 +141,7 @@ func settingsOf(opts []Option) settings {
 
 func (cfg settings) base() []string {
 	if !cfg.restricted {
-		return os.Environ()
+		return gitenv.Environ()
 	}
 	var env []string
 	for _, name := range cfg.inherit {

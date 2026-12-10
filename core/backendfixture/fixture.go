@@ -182,6 +182,7 @@ type WorkspaceServer struct {
 	EnvForward []string          `json:"envForward,omitempty"`
 	Headers    map[string]string `json:"headers,omitempty"`
 	Disabled   bool              `json:"disabled,omitempty"`
+	OAuth      bool              `json:"oauth,omitempty"`
 }
 
 // WorkspaceHook is one hook of a Workspace document.
@@ -216,7 +217,7 @@ func workspaceDocument(workspace contracts.Workspace) Workspace {
 	for _, server := range workspace.Servers {
 		document.Servers = append(document.Servers, WorkspaceServer{
 			Name: server.Name, URL: server.URL, Command: server.Command, Args: server.Args,
-			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled,
+			Env: server.Env, EnvForward: server.EnvForward, Headers: server.Headers, Disabled: server.Disabled, OAuth: server.OAuth,
 		})
 	}
 	for _, hook := range workspace.Hooks {

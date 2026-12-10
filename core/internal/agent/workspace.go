@@ -102,6 +102,7 @@ func contractServer(server MCPServer, worktree string) contracts.MCPServer {
 	}
 	if server.Relayed {
 		converted.EnvForward = relayForwardedEnv()
+		converted.OAuth = true
 	}
 	return converted
 }

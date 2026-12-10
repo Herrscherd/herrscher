@@ -12,12 +12,12 @@ github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210050021-913c
 github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210050021-913c01a4c147/go.mod h1:eVJYTfcNGf02bzsasqW+CQgsv3oqflEMLQnmfXRrWy4=
 github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc h1:exQRMz3ze9WirfvangPObCd90IhOy5zoKrHC6Hwuwaw=
 github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc/go.mod h1:S52rnRsbToijXvN2ayQZJGjnUumdFcW6R5JZtoukNjA=
-github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210044615-fd71ae43e03a h1:5qK5t/3PINZYuCuGazGOVXORs7by57pbJFjrcsOk3Tw=
-github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210044615-fd71ae43e03a/go.mod h1:jfBG8gd3lDX2A+D7Mp6bh1G0zpGGuaaE9FlMVpmpLyc=
+github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210184910-bfb049d18588 h1:TosdjLlhtqN/eKApjPXydLDe2qauOWhvGWMcmvPdfyE=
+github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210184910-bfb049d18588/go.mod h1:HQXXCLcLgyfS9ZE0TfjccpycbsvwYYkTg1zCNogU17A=
 github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210060928-825d482f67f5 h1:7EO/MC++hqXkL9BW1KlTAvY9o3abcrsNn4m/juprNXk=
 github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210060928-825d482f67f5/go.mod h1:FptXFOajLtB/50SCKyj1g+wAFEfjKNg0dFUNO4kJNdY=
-github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210051335-aedaf95a8c74 h1:A/CJLlcMHeMHxmksgVr9foMxnZVWoyRT8qCCv+k+k1s=
-github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210051335-aedaf95a8c74/go.mod h1:au3JKhMh6aR9J9BSL5HFs1yh3wGnqiJlieYC+waYOsg=
+github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210184804-d9e6b18508f7 h1:+qP4dsXB+6fqpjvRAX7jRHP3j3cAGe4Fq8jo7eEm0gw=
+github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210184804-d9e6b18508f7/go.mod h1:au3JKhMh6aR9J9BSL5HFs1yh3wGnqiJlieYC+waYOsg=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210045815-8410de5873f5 h1:+EnTfbAlE3fwz/jWk8yq29q9GU4RyN+eJ6D35Ac/5WM=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210045815-8410de5873f5/go.mod h1:6jHqz5e/oaq/4nV0i6NGnuEFmParFq3h3TnXaLvFbaM=
 github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088 h1:ZE74P4RLPSqTuvFQhe8kUYx2OaihBBp/ipTdyUXLU/w=

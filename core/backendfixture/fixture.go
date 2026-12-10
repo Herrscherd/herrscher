@@ -6,15 +6,16 @@ import (
 )
 
 const (
-	envClaudeHome   = "CLAUDE_CONFIG_DIR"
-	envAnthropicURL = "ANTHROPIC_BASE_URL"
-	anthropicKeyVar = "ANTHROPIC_API_KEY"
-	envCodexHome    = "CODEX_HOME"
-	envCodexURL     = "OPENAI_BASE_URL"
-	codexGatewayVar = "CODEX_GATEWAY_TOKEN"
-	envGrokHome     = "GROK_HOME"
-	loginVerb       = "login"
-	statusVerb      = "status"
+	envClaudeHome     = "CLAUDE_CONFIG_DIR"
+	envAnthropicURL   = "ANTHROPIC_BASE_URL"
+	anthropicKeyVar   = "ANTHROPIC_API_KEY"
+	envCodexHome      = "CODEX_HOME"
+	envCodexURL       = "OPENAI_BASE_URL"
+	codexGatewayVar   = "CODEX_GATEWAY_TOKEN"
+	envGrokHome       = "GROK_HOME"
+	loginVerb         = "login"
+	statusVerb        = "status"
+	usageLimitReached = "usage_limit_reached"
 )
 
 // Declare registers the fixture declarations of the five backends into registry.
@@ -32,6 +33,7 @@ func plugins() []contracts.Plugin {
 			Status:  []string{"claude", "auth", statusVerb},
 			Home:    contracts.HomeDeclaration{Env: envClaudeHome, Dir: ".claude"},
 			Gateway: contracts.GatewayEnv{BaseURLEnv: envAnthropicURL, TokenEnv: anthropicKeyVar},
+			Quota:   contracts.QuotaDeclaration{Markers: []string{usageLimitReached}},
 		}),
 		backend("codex", &contracts.BackendDeclaration{
 			Login:   contracts.LoginDeclaration{Command: []string{"codex", loginVerb}, Form: contracts.LoginBrowser},

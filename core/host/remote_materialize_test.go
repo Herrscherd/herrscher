@@ -41,7 +41,7 @@ func newWorkspaceAgent(t *testing.T) agent.Agent {
 func TestStagedAgentTarCarriesTheBackendFilesAndTheRemoteWorkspace(t *testing.T) {
 	declareWorkspaceBackend(t)
 	a := newWorkspaceAgent(t)
-	r, err := stageAgentTar(t.Context(), newHostMessages(), a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
+	r, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}

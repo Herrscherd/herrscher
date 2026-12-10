@@ -117,8 +117,8 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 	if config != (sessionMCPConfig{}) {
 		t.Fatalf("config = %+v for a backend that reads none, want none", config)
 	}
-	if _, err := os.Stat(sessionDir); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("session MCP folder written for a backend that reads none: %v", err)
+	if _, statErr := os.Stat(sessionDir); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("session MCP folder written for a backend that reads none: %v", statErr)
 	}
 
 	sess.Vendor = backendfixture.Kind

@@ -35,7 +35,7 @@ func serverNamed(t *testing.T, document backendfixture.Workspace, name string) b
 func TestWorkspacePersonaHasTheWorktreeSubstituted(t *testing.T) {
 	a := workspaceAgent(t, "I work in {{WORKTREE}}")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	persona := readFixtureWorkspace(t, wt).Persona
@@ -48,7 +48,7 @@ func TestWorkspaceUserIsTheUserNotesWithTheWorktreeSubstituted(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	writeAgentFile(t, a, userFile, "user works at {{WORKTREE}}")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	user := readFixtureWorkspace(t, wt).User
@@ -63,7 +63,7 @@ func TestWorkspaceUserIsTheUserNotesWithTheWorktreeSubstituted(t *testing.T) {
 func TestWorkspaceUserIsNilWithoutAUserFile(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if user := readFixtureWorkspace(t, wt).User; user != nil {
@@ -74,7 +74,7 @@ func TestWorkspaceUserIsNilWithoutAUserFile(t *testing.T) {
 func TestWorkspaceServesTheHerrscherServerWithTheBinaryAndMCPArguments(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	self := serverNamed(t, readFixtureWorkspace(t, wt), SelfToolsServer)
@@ -86,7 +86,7 @@ func TestWorkspaceServesTheHerrscherServerWithTheBinaryAndMCPArguments(t *testin
 func TestWorkspaceOmitsTheHerrscherServerWithoutABinary(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, server := range readFixtureWorkspace(t, wt).Servers {
@@ -100,7 +100,7 @@ func TestWorkspaceOAuthServerBecomesARelayWithoutTheToken(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	a.MCPSource = sourceOf(oauthRelayServers()...)
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(wt, fixtureFile))
@@ -126,7 +126,7 @@ func TestWorkspaceOAuthServerBecomesARelayWithoutTheToken(t *testing.T) {
 func TestWorkspaceApprovalHookFailsClosedOnTheHerrscherBinary(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	hooks := readFixtureWorkspace(t, wt).Hooks
@@ -143,7 +143,7 @@ func TestWorkspaceApprovalHookCarriesTheRTKFlagWhenOn(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	a.RTK = true
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	hook := readFixtureWorkspace(t, wt).Hooks[0]
@@ -155,7 +155,7 @@ func TestWorkspaceApprovalHookCarriesTheRTKFlagWhenOn(t *testing.T) {
 func TestWorkspaceHasNoApprovalHookWithoutABinary(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
 	if hooks := readFixtureWorkspace(t, wt).Hooks; len(hooks) != 0 {
@@ -166,7 +166,7 @@ func TestWorkspaceHasNoApprovalHookWithoutABinary(t *testing.T) {
 func TestMaterializeRefusedByTheBackendWritesNothing(t *testing.T) {
 	a := workspaceAgent(t, backendfixture.FailPersona)
 	wt := t.TempDir()
-	err := a.MaterializeAs(t.Context(), wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin)
 	if !errors.Is(err, backendfixture.ErrWorkspaceRefused) {
 		t.Fatalf("MaterializeAs = %v, want the backend refusal", err)
 	}
@@ -182,7 +182,7 @@ func TestMaterializeRefusedByTheBackendWritesNothing(t *testing.T) {
 func TestMaterializeOfAnUndeclaredBackendIsATypedError(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	a.Backend = "undeclared-backend"
-	err := a.MaterializeAs(t.Context(), t.TempDir(), testHerrscherBin)
+	err := (Workspaces{}).Materialize(t.Context(), a, t.TempDir(), testHerrscherBin)
 	if _, ok := errors.AsType[*UnknownBackendError](err); !ok {
 		t.Fatalf("MaterializeAs = %v, want UnknownBackendError", err)
 	}

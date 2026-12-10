@@ -54,7 +54,7 @@ func documentOf(t *testing.T, a Agent, role string) []byte {
 	t.Helper()
 	a.Role = role
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
 	return readFileBytes(t, filepath.Join(wt, fixtureFile))
@@ -257,7 +257,7 @@ func TestMaterializeAppliesTheRoleProfileToTheWorkspace(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha", "beta"]}`)
 	a.Role = RoleWorker
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
 	names := serverNames(t, readFileBytes(t, filepath.Join(wt, fixtureFile)))
@@ -269,7 +269,7 @@ func TestMaterializeAppliesTheRoleProfileToTheWorkspace(t *testing.T) {
 func TestMaterializeWithoutRoleKeepsEveryServerInTheWorkspace(t *testing.T) {
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, ""); err != nil {
 		t.Fatal(err)
 	}
 	names := serverNames(t, readFileBytes(t, filepath.Join(wt, fixtureFile)))
@@ -284,7 +284,7 @@ func TestMaterializeUnknownProfileServerWritesNothing(t *testing.T) {
 	wt := t.TempDir()
 	runGit(t, wt, "init", "-q")
 	excludeBefore := readFileOrEmpty(t, filepath.Join(wt, ".git", "info", "exclude"))
-	err := a.MaterializeAs(t.Context(), wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin)
 	if _, ok := errors.AsType[*UnknownProfileServerError](err); !ok {
 		t.Fatalf("want UnknownProfileServerError, got %v", err)
 	}
@@ -302,7 +302,7 @@ func TestMaterializeNullProfileEntryWritesNothing(t *testing.T) {
 	a := profiledAgent(t, `{"worker": null}`)
 	a.Role = RoleWorker
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err == nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err == nil {
 		t.Fatal("a null profile entry must fail the materialization")
 	}
 	if _, statErr := os.Stat(filepath.Join(wt, ".mcp.json")); !errors.Is(statErr, os.ErrNotExist) {
@@ -318,7 +318,7 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 	a.Role = RoleWorker
 	wt := t.TempDir()
 	serverFiles := []string{filepath.Join(wt, fixtureFile)}
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range serverFiles {
@@ -326,7 +326,7 @@ func TestMaterializeWritesServerFilesOwnerOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range serverFiles {
@@ -345,7 +345,7 @@ func TestMaterializeRefusesSymlinkedFiles(t *testing.T) {
 		t.Skip("creating symbolic links needs privileges on Windows")
 	}
 	materialize := func(ctx context.Context, a Agent, wt string) error {
-		return a.MaterializeAs(ctx, wt, testHerrscherBin)
+		return (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin)
 	}
 	cases := []struct {
 		rel string

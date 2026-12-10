@@ -81,7 +81,7 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 
 func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath, kind string, selection agent.MCPSelection) error {
 	if hostName == "" || h.hs == nil {
-		return agent.ProvisionMCP(ctx, worktreePath, kind, selection)
+		return h.workspaces.ProvisionMCP(ctx, worktreePath, kind, selection)
 	}
 	return h.hs.MaterializeMCP(ctx, hostName, kind, selection, worktreePath)
 }

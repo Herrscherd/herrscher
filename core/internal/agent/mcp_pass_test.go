@@ -14,7 +14,7 @@ func TestAProvisioningPassResolvesTheRegistryOnce(t *testing.T) {
 	if _, err := provisioned.SelectMCP(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := provisioned.MaterializeAs(t.Context(), t.TempDir(), ""); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), provisioned, t.TempDir(), ""); err != nil {
 		t.Fatal(err)
 	}
 	if resolutions != 1 {

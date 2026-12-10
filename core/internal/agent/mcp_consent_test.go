@@ -48,7 +48,7 @@ func TestMaterializeWritesATrackedProviderFileTheOperatorAccepted(t *testing.T) 
 	wt := t.TempDir()
 	trackProviderFile(t, wt, fixtureFile, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	ctx, asked := recordingConsent(func(rel string) bool { return rel == fixtureFile })
-	if err := a.MaterializeAs(ctx, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("Materialize with consent = %v", err)
 	}
 	if !slices.Equal(*asked, []string{fixtureFile}) {
@@ -66,7 +66,7 @@ func TestMaterializeKeepsATrackedProviderFileTheOperatorRefused(t *testing.T) {
 	tracked := []byte(`{"mcpServers":{"committed":{"command":"x"}}}`)
 	trackProviderFile(t, wt, fixtureFile, tracked)
 	ctx, _ := recordingConsent(func(string) bool { return false })
-	err := a.MaterializeAs(ctx, wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin)
 	refused, ok := errors.AsType[*TrackedFileError](err)
 	if !ok || refused.Path != fixtureFile {
 		t.Fatalf("Materialize = %v, want TrackedFileError for the tracked provider file", err)
@@ -83,7 +83,7 @@ func TestMaterializeRefusesTheTrackedFileTheOperatorDenies(t *testing.T) {
 	tracked := []byte(`{"mcpServers":{"committed":{"command":"x"}}}`)
 	trackProviderFile(t, wt, fixtureFile, tracked)
 	ctx, asked := recordingConsent(func(string) bool { return false })
-	if err := a.MaterializeAs(ctx, wt, testHerrscherBin); err == nil {
+	if err := (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin); err == nil {
 		t.Fatal("Materialize with a deny answer succeeded")
 	}
 	if !slices.Equal(*asked, []string{fixtureFile}) {
@@ -101,7 +101,7 @@ func TestMaterializeNeverWritesEnvironmentValuesIntoATrackedFile(t *testing.T) {
 	tracked := []byte(`{"mcpServers":{"committed":{"command":"x"}}}`)
 	trackProviderFile(t, wt, fixtureFile, tracked)
 	ctx, asked := recordingConsent(func(string) bool { return true })
-	err := a.MaterializeAs(ctx, wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin)
 	secret, ok := errors.AsType[*TrackedSecretError](err)
 	if !ok || secret.Path != fixtureFile {
 		t.Fatalf("Materialize = %v, want TrackedSecretError for the tracked provider file", err)
@@ -132,7 +132,7 @@ func TestMaterializeAsksAgainWhenTheTrackedFileChangedDuringTheQuestion(t *testi
 		}
 		return true
 	})
-	if err := a.MaterializeAs(ctx, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("Materialize = %v", err)
 	}
 	if asked != 2 {
@@ -149,11 +149,11 @@ func TestMaterializeDoesNotAskAgainForATrackedFileHerrscherWrote(t *testing.T) {
 	wt := t.TempDir()
 	trackProviderFile(t, wt, fixtureFile, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	accept, _ := recordingConsent(func(string) bool { return true })
-	if err := a.MaterializeAs(accept, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(accept, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("first Materialize = %v", err)
 	}
 	refuse, asked := recordingConsent(func(string) bool { return false })
-	if err := a.MaterializeAs(refuse, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(refuse, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("second Materialize = %v, want no question for a file Herrscher wrote", err)
 	}
 	if len(*asked) != 0 {
@@ -168,7 +168,7 @@ func TestMaterializeFindsATrackedProviderFileWhateverItsCase(t *testing.T) {
 	wt := t.TempDir()
 	trackProviderFile(t, wt, upperCased, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	ctx, asked := recordingConsent(func(string) bool { return false })
-	err := a.MaterializeAs(ctx, wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(ctx, a, wt, testHerrscherBin)
 	refused, ok := errors.AsType[*TrackedFileError](err)
 	if !ok || refused.Path != upperCased {
 		t.Fatalf("Materialize = %v, want TrackedFileError naming the index path %s", err, upperCased)
@@ -183,7 +183,7 @@ func TestProvisionMCPWritesATrackedProviderFileTheOperatorAccepted(t *testing.T)
 	wt := t.TempDir()
 	trackProviderFile(t, wt, fixtureFile, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	ctx, _ := recordingConsent(func(rel string) bool { return rel == fixtureFile })
-	if err := ProvisionMCP(ctx, wt, backendfixture.Kind, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(ctx, wt, backendfixture.Kind, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err != nil {
 		t.Fatalf("ProvisionMCP with consent = %v", err)
 	}
 	document := readFile(t, filepath.Join(wt, fixtureFile))
@@ -233,7 +233,7 @@ func TestProvisionMCPRefusesWhenGitCannotTellWhatIsTracked(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, asked := recordingConsent(func(string) bool { return true })
-	if err := ProvisionMCP(ctx, wt, backendfixture.Kind, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err == nil {
+	if err := (Workspaces{}).ProvisionMCP(ctx, wt, backendfixture.Kind, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err == nil {
 		t.Fatal("ProvisionMCP wrote provider files while git could not tell what is tracked")
 	}
 	if len(*asked) != 0 {
@@ -250,13 +250,13 @@ func TestMaterializeKeepsARetainedTrackedFileAfterTheOperatorDeniesIt(t *testing
 	wt := t.TempDir()
 	trackProviderFile(t, wt, fixtureFile, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	accept, _ := recordingConsent(func(string) bool { return true })
-	if err := a.MaterializeAs(accept, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(accept, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("first Materialize = %v", err)
 	}
 	refuse := trackedContext(func(_ context.Context, _ string, _ bool) bool {
 		return false
 	})
-	err := a.MaterializeAs(refuse, wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(refuse, a, wt, testHerrscherBin)
 	if _, ok := errors.AsType[*TrackedFileError](err); !ok {
 		t.Fatalf("Materialize after a deny = %v, want TrackedFileError", err)
 	}
@@ -271,12 +271,12 @@ func TestMaterializeAsksAgainWhenTheRegeneratedContentChanged(t *testing.T) {
 	wt := t.TempDir()
 	trackProviderFile(t, wt, fixtureFile, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	accept, _ := recordingConsent(func(string) bool { return true })
-	if err := a.MaterializeAs(accept, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(accept, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("first Materialize = %v", err)
 	}
 	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"}, MCPServer{Name: "beta", Command: "beta-bin"})
 	again, asked := recordingConsent(func(string) bool { return true })
-	if err := a.MaterializeAs(again, wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(again, a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("second Materialize = %v", err)
 	}
 	if !slices.Equal(*asked, []string{fixtureFile}) {

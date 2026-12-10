@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -27,22 +26,9 @@ const (
 	workspaceScratchPrefix = "herrscher-workspace-"
 )
 
-var selfToolsSwitch struct {
-	mu  sync.Mutex
-	off bool
-}
-
-// SetSelfToolsOff records the operator's switch for the herrscher MCP server: every workspace this process prepares leaves it out, whichever request prepares it.
-func SetSelfToolsOff(off bool) {
-	selfToolsSwitch.mu.Lock()
-	defer selfToolsSwitch.mu.Unlock()
-	selfToolsSwitch.off = off
-}
-
-func selfToolsEnabled() bool {
-	selfToolsSwitch.mu.Lock()
-	defer selfToolsSwitch.mu.Unlock()
-	return !selfToolsSwitch.off
+// Workspaces prepares the session workspaces of this process; SelfToolsOff is the operator's switch that leaves the herrscher MCP server out of every one of them.
+type Workspaces struct {
+	SelfToolsOff bool
 }
 
 // UnknownBackendError reports a session whose backend declares no workspace, so the host has no files to give it.
@@ -149,20 +135,20 @@ func approvalHook(bin string, rtk bool) contracts.Hook {
 	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true}
 }
 
-func (a Agent) workspaceFor(selection MCPSelection, worktree, herrscherBin string) (workspaceInput, error) {
-	settings, err := os.ReadFile(filepath.Join(a.Home, settingsFile))
+func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, herrscherBin string) (workspaceInput, error) {
+	settings, err := os.ReadFile(filepath.Join(profile.Home, settingsFile))
 	if err != nil {
 		return workspaceInput{}, fmt.Errorf("read %s: %w", settingsFile, err)
 	}
-	soul, err := os.ReadFile(filepath.Join(a.Home, soulFile))
+	soul, err := os.ReadFile(filepath.Join(profile.Home, soulFile))
 	if err != nil {
 		return workspaceInput{}, fmt.Errorf("read %s: %w", soulFile, err)
 	}
 	persona := substituteWorktree(string(soul), worktree)
-	if a.MCPNotice != "" {
-		persona += "\n\n" + a.MCPNotice + "\n"
+	if profile.MCPNotice != "" {
+		persona += "\n\n" + profile.MCPNotice + "\n"
 	}
-	notes, present, err := a.userNotes(worktree)
+	notes, present, err := profile.userNotes(worktree)
 	if err != nil {
 		return workspaceInput{}, err
 	}
@@ -173,8 +159,8 @@ func (a Agent) workspaceFor(selection MCPSelection, worktree, herrscherBin strin
 	return workspaceInput{
 		worktree:  worktree,
 		bin:       herrscherBin,
-		rtk:       a.RTK,
-		selfTools: selfToolsEnabled(),
+		rtk:       profile.RTK,
+		selfTools: !w.SelfToolsOff,
 		servers:   selection.Servers,
 		persona:   persona,
 		user:      user,
@@ -308,17 +294,17 @@ func commitWorkspace(home homeFS, files []providerFile, accepted map[string]stri
 	return writeProviderFiles(home, files, beforeRename)
 }
 
-// MaterializeAs provisions the agent into a session worktree: the backend of the agent writes its files there, and the host records and guards them.
-func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string) error {
-	selection, err := a.SelectMCP(a.Role)
+// Materialize provisions the agent into a session worktree: the backend of the agent writes its files there, and the host records and guards them.
+func (w Workspaces) Materialize(ctx context.Context, profile Agent, worktree, herrscherBin string) error {
+	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {
 		return err
 	}
-	input, err := a.workspaceFor(selection, worktree, herrscherBin)
+	input, err := w.inputFor(profile, selection, worktree, herrscherBin)
 	if err != nil {
 		return err
 	}
-	files, err := prepareWorkspace(ctx, a.Backend, input)
+	files, err := prepareWorkspace(ctx, profile.Backend, input)
 	if err != nil {
 		return err
 	}
@@ -330,21 +316,21 @@ func (a Agent) MaterializeAs(ctx context.Context, worktree, herrscherBin string)
 		return err
 	}
 	return withHome(worktree, func(home homeFS) error {
-		return commitWorkspace(home, files, accepted, a.resumeTestBreakpoint)
+		return commitWorkspace(home, files, accepted, profile.resumeTestBreakpoint)
 	})
 }
 
-// StageAgent prepares the agent's files for a worktree on another machine and returns them in memory, so that the archive carries them and they never persist here.
-func (a Agent) StageAgent(ctx context.Context, worktreePath, herrscherBin string) (map[string][]byte, error) {
-	selection, err := a.SelectMCP(a.Role)
+// Stage prepares the agent's files for a worktree on another machine and returns them in memory, so that the archive carries them and they never persist here.
+func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herrscherBin string) (map[string][]byte, error) {
+	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {
 		return nil, err
 	}
-	input, err := a.workspaceFor(selection, worktreePath, herrscherBin)
+	input, err := w.inputFor(profile, selection, worktreePath, herrscherBin)
 	if err != nil {
 		return nil, err
 	}
-	files, err := prepareWorkspace(ctx, a.Backend, input)
+	files, err := prepareWorkspace(ctx, profile.Backend, input)
 	if err != nil {
 		return nil, err
 	}
@@ -356,8 +342,8 @@ func (a Agent) StageAgent(ctx context.Context, worktreePath, herrscherBin string
 }
 
 // ProvisionMCP refreshes the MCP servers of a session without an agent: the backend of the session writes its files for the selected servers.
-func ProvisionMCP(ctx context.Context, worktree, kind string, selection MCPSelection) error {
-	files, err := prepareWorkspace(ctx, kind, workspaceInput{worktree: worktree, bin: SelfBin(), selfTools: selfToolsEnabled(), servers: selection.Servers})
+func (w Workspaces) ProvisionMCP(ctx context.Context, worktree, kind string, selection MCPSelection) error {
+	files, err := prepareWorkspace(ctx, kind, workspaceInput{worktree: worktree, bin: SelfBin(), selfTools: !w.SelfToolsOff, servers: selection.Servers})
 	if err != nil {
 		return err
 	}

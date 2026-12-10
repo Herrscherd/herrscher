@@ -17,7 +17,7 @@ func TestStageAgentWritesNothingToTheStagingDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	files, err := a.StageAgent(t.Context(), t.TempDir(), testHerrscherBin)
+	files, err := (Workspaces{}).Stage(t.Context(), a, t.TempDir(), testHerrscherBin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestStageAgentWritesNothingToTheStagingDirectory(t *testing.T) {
 func TestStageAgentReturnsTheWorkspaceOfTheWorktree(t *testing.T) {
 	a := profiledAgent(t, "")
 	worktree := t.TempDir()
-	files, err := a.StageAgent(t.Context(), worktree, testHerrscherBin)
+	files, err := (Workspaces{}).Stage(t.Context(), a, worktree, testHerrscherBin)
 	if err != nil {
 		t.Fatal(err)
 	}

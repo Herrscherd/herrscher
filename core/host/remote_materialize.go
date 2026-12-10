@@ -15,8 +15,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
-func stageAgentTar(ctx context.Context, messages *hostMessages, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
-	providers, err := sessionAgent.StageAgent(ctx, remoteWorktree, remoteBin)
+func stageAgentTar(ctx context.Context, messages *hostMessages, workspaces agent.Workspaces, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
+	providers, err := workspaces.Stage(ctx, sessionAgent, remoteWorktree, remoteBin)
 	if err != nil {
 		return nil, wrapHost(messages, err, "remote.stage_agent", map[string]any{nameParam: sessionAgent.Name})
 	}

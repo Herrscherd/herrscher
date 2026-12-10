@@ -262,7 +262,7 @@ func materializeStaged(t *testing.T, dst string) error {
 	}
 	a.Backend = backendfixture.Kind
 	a.MCPSource = noMCPRegistry()
-	payload, err := stageAgentTar(t.Context(), newHostMessages(), a, dst, "/far/bin/herrscher")
+	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}

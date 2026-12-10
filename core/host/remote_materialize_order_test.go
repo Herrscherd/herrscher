@@ -109,7 +109,7 @@ func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
 	a.MCPSource = func() ([]agent.MCPServer, error) {
 		return []agent.MCPServer{{Name: "docs", Command: "docs-bin", Env: map[string]string{"TOKEN": secret}}}, nil
 	}
-	r, err := stageAgentTar(t.Context(), newHostMessages(), a, "/srv/work/proj", "/far/bin/herrscher")
+	r, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, "/srv/work/proj", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}

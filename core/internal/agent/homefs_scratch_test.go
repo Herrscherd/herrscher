@@ -28,14 +28,14 @@ func TestTemporaryFilesLiveUnderTheHerrscherDir(t *testing.T) {
 func TestGenerationSweepsTemporaryLeftovers(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	leftover := filepath.Join(wt, scratchDir, "0123456789abcdef"+tempExt)
 	if err := os.WriteFile(leftover, []byte("TOKEN"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
@@ -61,7 +61,7 @@ func TestGenerationRemovesAProviderFileWhoseFootprintCannotBeWritten(t *testing.
 			t.Error(err)
 		}
 	})
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err == nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err == nil {
 		t.Fatal("a footprint that cannot be written must fail the generation")
 	}
 	if _, err := os.Stat(filepath.Join(wt, fixtureFile)); !errors.Is(err, os.ErrNotExist) {
@@ -70,7 +70,7 @@ func TestGenerationRemovesAProviderFileWhoseFootprintCannotBeWritten(t *testing.
 	if err := os.Chmod(herrscher, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("the generation after the failed one: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(wt, fixtureFile)); err != nil {

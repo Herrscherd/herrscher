@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
@@ -59,7 +60,7 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	}
 	host := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, workspace)
-	placer := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), func() string { return service.SourceVersion(ctx, src) })
+	placer := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
 	repo := host.Workspace + "/" + moveProject
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)

@@ -11,7 +11,7 @@ import (
 func TestWorkspaceCarriesTheApprovalHookForABackendThatEnforces(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if hooks := readFixtureWorkspace(t, wt).Hooks; len(hooks) != 1 || hooks[0].Event != approvalEvent {
@@ -25,7 +25,7 @@ func TestWorkspaceCarriesNoApprovalHookForABackendThatDoesNotEnforce(t *testing.
 	a := workspaceAgent(t, "PERSONA")
 	a.Backend = kind
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if hooks := readFixtureWorkspace(t, wt).Hooks; len(hooks) != 0 {

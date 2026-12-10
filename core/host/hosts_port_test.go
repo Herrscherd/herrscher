@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,7 +21,7 @@ func placerWithLayout(t *testing.T, h state.Host, sourceVersion string, layout R
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	return newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, "inst", nil, func() string { return sourceVersion })
+	return newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
 }
 
 func TestPlacerLocalNeedsNoRecord(t *testing.T) {

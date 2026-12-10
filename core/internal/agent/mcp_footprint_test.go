@@ -23,7 +23,7 @@ func TestCheckProviderFilesRefusesAForeignFile(t *testing.T) {
 func TestCheckProviderFilesRefusesAFileEditedSinceItsGeneration(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(wt, fixtureFile), []byte(`{}`), 0o600); err != nil {
@@ -54,7 +54,7 @@ func TestCheckProviderFilesAcceptsAWorktreeOfTheRegistry(t *testing.T) {
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("a fresh worktree: %v", err)
 	}
-	if err := fixtureAgent(profiledAgent(t, "")).MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), fixtureAgent(profiledAgent(t, "")), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
@@ -64,7 +64,7 @@ func TestCheckProviderFilesAcceptsAWorktreeOfTheRegistry(t *testing.T) {
 
 func TestWritesLeaveNoTemporaryFileBehind(t *testing.T) {
 	wt := t.TempDir()
-	if err := fixtureAgent(profiledAgent(t, "")).MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), fixtureAgent(profiledAgent(t, "")), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{wt, filepath.Join(wt, ".herrscher")} {
@@ -110,7 +110,7 @@ func TestIsTrackedFileReportsOnlyTheFilesGitTracks(t *testing.T) {
 func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	cut := errors.New("generation cut before the rename")
@@ -121,14 +121,14 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 		return nil
 	}
 	a.MCPSource = sourceOf(MCPServer{Name: "alpha", Command: "alpha-bin"})
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); !errors.Is(err, cut) {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); !errors.Is(err, cut) {
 		t.Fatalf("Materialize = %v, want the injected cut", err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
 		t.Fatalf("the file the cut generation left behind was taken for edited by hand: %v", err)
 	}
 	a.resumeTestBreakpoint = nil
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("the generation after the cut: %v", err)
 	}
 	if err := CheckProviderFiles(t.Context(), wt); err != nil {
@@ -138,7 +138,7 @@ func TestAGenerationCutBeforeTheRenameDoesNotMakeTheFileLookEditedByHand(t *test
 
 func TestCheckProviderFilesAcceptsTheFileOfAPendingFootprint(t *testing.T) {
 	wt := t.TempDir()
-	if err := fixtureAgent(profiledAgent(t, "")).MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), fixtureAgent(profiledAgent(t, "")), wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	recordedRaw, err := os.ReadFile(filepath.Join(wt, footprintFile))

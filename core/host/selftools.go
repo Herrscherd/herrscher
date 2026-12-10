@@ -145,8 +145,8 @@ func selfToolsProvisioner(getenv func(string) string, configured config.Config, 
 	return refresh
 }
 
-func applySelfToolsPolicy(getenv func(string) string, configured config.Config) {
-	agent.SetSelfToolsOff(!selfToolsEnabled(getenv, configured))
+func selfToolsWorkspaces(getenv func(string) string, configured config.Config) agent.Workspaces {
+	return agent.Workspaces{SelfToolsOff: !selfToolsEnabled(getenv, configured)}
 }
 
 func selfToolsEnabled(getenv func(string) string, configured config.Config) bool {

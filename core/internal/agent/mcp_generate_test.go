@@ -21,7 +21,7 @@ func TestMaterializeRefusesAProviderFileTrackedByGit(t *testing.T) {
 	}
 	runGit(t, wt, "add", fixtureFile)
 	runGit(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
-	err := a.MaterializeAs(t.Context(), wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin)
 	tracked404, ok := errors.AsType[*TrackedFileError](err)
 	if !ok || tracked404.Path != fixtureFile {
 		t.Fatalf("Materialize = %v, want TrackedFileError for the tracked provider file", err)
@@ -34,14 +34,14 @@ func TestMaterializeRefusesAProviderFileTrackedByGit(t *testing.T) {
 func TestMaterializeRefusesAFileEditedByHandSinceTheLastGeneration(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 	edited := filepath.Join(wt, fixtureFile)
 	if err := os.WriteFile(edited, []byte(`{"mcpServers":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := a.MaterializeAs(t.Context(), wt, testHerrscherBin)
+	err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin)
 	hand, ok := errors.AsType[*HandEditedError](err)
 	if !ok || hand.Path != fixtureFile {
 		t.Fatalf("Materialize = %v, want HandEditedError for the provider file", err)
@@ -54,10 +54,10 @@ func TestMaterializeRefusesAFileEditedByHandSinceTheLastGeneration(t *testing.T)
 func TestMaterializeRegeneratesAFileNoOneEdited(t *testing.T) {
 	a := profiledAgent(t, "")
 	wt := t.TempDir()
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.MaterializeAs(t.Context(), wt, testHerrscherBin); err != nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("a second generation of untouched files must succeed: %v", err)
 	}
 }
@@ -137,7 +137,7 @@ func TestProvisionMCPWritesTheProviderFilesOfAnAgentlessWorktree(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
 	selection := MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}
-	if err := ProvisionMCP(t.Context(), wt, backendfixture.Kind, selection); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(t.Context(), wt, backendfixture.Kind, selection); err != nil {
 		t.Fatal(err)
 	}
 	document, err := os.ReadFile(filepath.Join(wt, fixtureFile))

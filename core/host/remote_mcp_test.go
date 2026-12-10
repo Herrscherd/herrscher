@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func mcpSelection() agent.MCPSelection {
 
 func provisionFromPayload(t *testing.T, dir string, selection agent.MCPSelection) error {
 	t.Helper()
-	payload, err := mcpServersPayload(backendfixture.Kind, selection)
+	payload, err := mcpServersPayload(backendfixture.Kind, selection, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestRemoteMCPPayloadRoundTripsTheServersToTheBackend(t *testing.T) {
 func TestRemoteMCPPayloadBuildsNoLocalFile(t *testing.T) {
 	scratch := t.TempDir()
 	t.Setenv("TMPDIR", scratch)
-	if _, err := mcpServersPayload(backendfixture.Kind, mcpSelection()); err != nil {
+	if _, err := mcpServersPayload(backendfixture.Kind, mcpSelection(), false); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(scratch)
@@ -78,5 +79,31 @@ func TestRemoteMCPRefusesAHandEditedFile(t *testing.T) {
 func TestRemoteMCPNeedsAWorktree(t *testing.T) {
 	if err := provisionFromPayload(t, "", mcpSelection()); err == nil {
 		t.Fatal("a remote MCP payload without a worktree must fail")
+	}
+}
+
+func TestRemoteMCPPayloadCarriesTheSelfToolsSwitchToTheRemoteDaemon(t *testing.T) {
+	declareWorkspaceBackend(t)
+	for _, off := range []bool{true, false} {
+		dir := t.TempDir()
+		payload, err := mcpServersPayload(backendfixture.Kind, mcpSelection(), off)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = provisionWorktreeMCP(t.Context(), clitext.NewMessages(), i18n.English, dir, payload); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var document backendfixture.Workspace
+		if err := json.Unmarshal(raw, &document); err != nil {
+			t.Fatal(err)
+		}
+		served := slices.ContainsFunc(document.Servers, func(server backendfixture.WorkspaceServer) bool { return server.Name == agent.SelfToolsServer })
+		if served == off {
+			t.Fatalf("the remote workspace serves %s = %v with the switch off = %v", agent.SelfToolsServer, served, off)
+		}
 	}
 }

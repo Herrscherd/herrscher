@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
@@ -82,6 +83,7 @@ type Options struct {
 	announcer       pairingAnnouncer
 	health          *healthSource
 	usage           *usageSource
+	workspaces      agent.Workspaces
 	Models          *ModelDiscovery
 	DefaultCmd      string
 	HealthAddr      string

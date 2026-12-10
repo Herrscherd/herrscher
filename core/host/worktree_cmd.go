@@ -162,7 +162,7 @@ func provisionWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, la
 	if err := json.NewDecoder(src).Decode(&payload); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", agent.RedactJSONError(err))
 	}
-	if err := agent.ProvisionMCP(ctx, worktreePath, payload.Kind, agent.MCPSelection{Servers: payload.Servers}); err != nil {
+	if err := (agent.Workspaces{SelfToolsOff: payload.SelfToolsOff}).ProvisionMCP(ctx, worktreePath, payload.Kind, agent.MCPSelection{Servers: payload.Servers}); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
 	return emitJSON(map[string]bool{"provisioned": true})

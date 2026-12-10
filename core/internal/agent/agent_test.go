@@ -30,7 +30,7 @@ func TestJSONStringInnerEscapes(t *testing.T) {
 
 func TestMaterializeMissingHomeErrors(t *testing.T) {
 	a := fixtureAgent(Agent{Name: "ghost", Home: filepath.Join(t.TempDir(), "ghost")})
-	if err := a.MaterializeAs(t.Context(), t.TempDir(), testHerrscherBin); err == nil {
+	if err := (Workspaces{}).Materialize(t.Context(), a, t.TempDir(), testHerrscherBin); err == nil {
 		t.Fatal("expected error materializing an agent with no home files")
 	}
 }
@@ -44,7 +44,7 @@ func TestMaterializeKeepsFreshSessionWorktreeClean(t *testing.T) {
 	}
 	a.MCPSource = neubloxSource()
 	a = fixtureAgent(a)
-	if err = a.MaterializeAs(t.Context(), worktree, testHerrscherBin); err != nil {
+	if err = (Workspaces{}).Materialize(t.Context(), a, worktree, testHerrscherBin); err != nil {
 		t.Fatal(err)
 	}
 

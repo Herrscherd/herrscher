@@ -107,7 +107,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	provisioned := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, local)
 
-	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), "e2e", nil, func() string { return service.SourceVersion(ctx, src) })
+	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), "e2e", nil, func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
 	repo := provisioned.Workspace + "/app"
 	t.Cleanup(func() {
 		_, rmErr := capture(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)

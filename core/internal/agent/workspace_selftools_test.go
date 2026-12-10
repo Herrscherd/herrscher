@@ -8,12 +8,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
-func switchSelfToolsOff(t *testing.T) {
-	t.Helper()
-	SetSelfToolsOff(true)
-	t.Cleanup(func() { SetSelfToolsOff(false) })
-}
-
 func servedNames(document backendfixture.Workspace) []string {
 	names := make([]string, 0, len(document.Servers))
 	for _, server := range document.Servers {
@@ -22,17 +16,10 @@ func servedNames(document backendfixture.Workspace) []string {
 	return names
 }
 
-func TestSelfToolsAreOnByDefault(t *testing.T) {
-	if !selfToolsEnabled() {
-		t.Fatal("self tools must be on by default")
-	}
-}
-
 func TestProvisionMCPLeavesTheSelfToolsServerOutWhenTheSwitchIsOff(t *testing.T) {
 	ensureFixtureDeclared()
-	switchSelfToolsOff(t)
 	wt := t.TempDir()
-	if err := ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
+	if err := (Workspaces{SelfToolsOff: true}).ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
 		t.Fatal(err)
 	}
 	if names := servedNames(readFixtureWorkspace(t, wt)); slices.Contains(names, SelfToolsServer) {
@@ -43,7 +30,7 @@ func TestProvisionMCPLeavesTheSelfToolsServerOutWhenTheSwitchIsOff(t *testing.T)
 func TestProvisionMCPCarriesTheSelfToolsServerWhenTheSwitchIsOn(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
-	if err := ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
 		t.Fatal(err)
 	}
 	if names := servedNames(readFixtureWorkspace(t, wt)); !slices.Contains(names, SelfToolsServer) {

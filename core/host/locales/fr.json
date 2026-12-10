@@ -1,28 +1,38 @@
 [
   {
     "id": "coordination.fanout_partial",
-    "description": "Un lancement de cohorte s'arrête après quelques workers, l'hôte signale combien sont partis et pourquoi il s'arrête",
-    "other": "lancement partiel : {{.Launched}} lancés, puis {{.Detail}}"
+    "description": "Un lancement de cohorte s'arrête après quelques workers : Launched compte les workers partis, la raison technique part dans le journal d'avertissements, pas dans le statut public",
+    "other": "lancement incomplet : {{.Launched}} lancés"
+  },
+  {
+    "id": "coordination.fanout_partial_orphan",
+    "description": "Un lancement de cohorte s'arrête après quelques workers et laisse une session orpheline : Launched compte les workers partis, Notice porte la ligne d'orpheline",
+    "other": "lancement incomplet : {{.Launched}} lancés, puis {{.Notice}}"
   },
   {
     "id": "coordination.route_refused",
-    "description": "Le coordinateur refuse de router une tâche vers un agent, Detail porte la raison technique",
-    "other": "routage refusé : {{.Detail}}"
+    "description": "Le coordinateur refuse de router une tâche vers un agent ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
+    "other": "routage refusé"
   },
   {
     "id": "coordination.seal_refused",
-    "description": "Le coordinateur refuse de sceller une cohorte, Detail porte la raison technique",
-    "other": "scellement refusé : {{.Detail}}"
+    "description": "Le coordinateur refuse de sceller une cohorte ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
+    "other": "scellement refusé"
   },
   {
     "id": "coordination.merge_refused",
-    "description": "Le coordinateur refuse de fusionner la branche d'un worker, Detail porte la raison technique",
-    "other": "fusion refusée : {{.Detail}}"
+    "description": "Le coordinateur refuse de fusionner la branche d'un worker ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
+    "other": "fusion refusée"
   },
   {
     "id": "coordination.handoff_refused",
-    "description": "Le coordinateur refuse une passation de tâche à un agent, Detail porte la raison technique",
-    "other": "passation refusée : {{.Detail}}"
+    "description": "Le coordinateur refuse une passation de tâche à un agent ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
+    "other": "passation refusée"
+  },
+  {
+    "id": "warn.coordination_refused",
+    "description": "Une coordination refusée sur une session, journalisée avec sa cause technique hors du statut public ; Name est la session, Refusal le statut public affiché, Detail la cause",
+    "other": "session \"{{.Name}}\" ({{.Refusal}}) : {{.Detail}}"
   },
   {
     "id": "compaction.no_effect",

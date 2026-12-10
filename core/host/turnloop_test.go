@@ -12,7 +12,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -855,7 +854,7 @@ func TestTerminalReplyCarriesCoordinationOutcomesBeforeSeedRelease(t *testing.T)
 			reply:       "Je délègue.\n⟢ delegate: roblox-scripter \u2014 modifier les nametags",
 			want: contracts.CoordinationEvent{
 				Kind: "delegate_failed", SourceSession: "lead",
-				Agent: "roblox-scripter", Summary: "boom",
+				Agent: "roblox-scripter", Summary: "delegate refused",
 			},
 		},
 		{
@@ -875,7 +874,7 @@ func TestTerminalReplyCarriesCoordinationOutcomesBeforeSeedRelease(t *testing.T)
 			reply:       "Terminé.\n⟢ done: nametags corrigés",
 			want: contracts.CoordinationEvent{
 				Kind: "report_failed", SourceSession: "roblox-scripter-w",
-				Summary: "report refused by lead",
+				Summary: "report refused",
 			},
 		},
 	}
@@ -946,32 +945,6 @@ func assertTerminalCoordination(t *testing.T, terminal contracts.Event, want con
 	}
 }
 
-func TestSanitizeCoordinationErrorTruncatesTo160Bytes(t *testing.T) {
-	got := sanitizeCoordinationError(errors.New(strings.Repeat("x", 161)))
-	want := strings.Repeat("x", 160)
-	if got != want {
-		t.Fatalf("sanitizeCoordinationError() length = %d, want 160", len(got))
-	}
-}
-
-func TestSanitizeCoordinationErrorNeverCutsBeforeTheFirstByte(t *testing.T) {
-	got := sanitizeCoordinationError(errors.New(strings.Repeat("\x80", 200)))
-	if got != "" {
-		t.Fatalf("sanitizeCoordinationError() = %q, want empty: no rune start exists to cut on", got)
-	}
-}
-
-func TestSanitizeCoordinationErrorCutsOnARuneBoundary(t *testing.T) {
-	got := sanitizeCoordinationError(errors.New(strings.Repeat("x", 159) + "é" + "y"))
-	want := strings.Repeat("x", 159)
-	if got != want {
-		t.Fatalf("sanitizeCoordinationError() = %q, want %q: a cut inside the accented rune must step back", got, want)
-	}
-	if !utf8.ValidString(got) {
-		t.Fatalf("sanitizeCoordinationError() returned invalid UTF-8 %q", got)
-	}
-}
-
 func TestCoordinationRefusalStatusUsesStablePublicLabel(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -1007,9 +980,8 @@ func TestCoordinationRefusalStatusUsesStablePublicLabel(t *testing.T) {
 			if len(emitted) != 1 || emitted[0].T != eventwire.EventStatus || emitted[0].Text != tc.wantStatus {
 				t.Fatalf("public status = %+v, want %q", emitted, tc.wantStatus)
 			}
-			wantSummary := "sensitive " + strings.Repeat("x", 150)
-			if outcome == nil || outcome.Kind != tc.wantKind || outcome.Summary != wantSummary {
-				t.Fatalf("typed outcome = %+v, want kind %q and bounded diagnostic", outcome, tc.wantKind)
+			if outcome == nil || outcome.Kind != tc.wantKind || outcome.Summary != tc.wantStatus {
+				t.Fatalf("typed outcome = %+v, want kind %q and the public label %q", outcome, tc.wantKind, tc.wantStatus)
 			}
 		})
 	}
@@ -1021,10 +993,10 @@ func TestDriverSurfacesCoordinatorErrorAsStatus(t *testing.T) {
 		trailer string
 		want    string
 	}{
-		{name: "handoff", trailer: "⟢ handoff: scripter \u2014 finir le module", want: "passation refusée : boom"},
-		{name: "seal", trailer: "⟢ seal: 4", want: "scellement refusé : boom"},
-		{name: "merge", trailer: "⟢ merge: worker-1", want: "fusion refusée : boom"},
-		{name: "route", trailer: "⟢ route: relire le module", want: "routage refusé : boom"},
+		{name: "handoff", trailer: "⟢ handoff: scripter \u2014 finir le module", want: "passation refusée"},
+		{name: "seal", trailer: "⟢ seal: 4", want: "scellement refusé"},
+		{name: "merge", trailer: "⟢ merge: worker-1", want: "fusion refusée"},
+		{name: "route", trailer: "⟢ route: relire le module", want: "routage refusé"},
 	}
 	for index := range tests {
 		t.Run(tests[index].name, func(t *testing.T) {

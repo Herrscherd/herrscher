@@ -38,7 +38,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"coordination.seed_timed_out", map[string]any{"Name": "alpha"}, `la session "alpha" a été créée, le semis a expiré : retour en arrière effectué`, `session "alpha" created but seeding timed out; rolled back`},
 			{"coordination.report_refused", nil, "report refusé", "report refused"},
 			{"coordination.report_delivered", map[string]any{"Parent": "lead"}, "rapport livré à lead", "report delivered to lead"},
-			{"coordination.merge_refused", map[string]any{"Detail": "boom"}, "fusion refusée : boom", "merge refused: boom"},
+			{"coordination.merge_refused", nil, "fusion refusée", "merge refused"},
 			{"coordination.refused", map[string]any{"Detail": "boom"}, "coordination refusée : boom", "coordination refused: boom"},
 		},
 		"handoff": {

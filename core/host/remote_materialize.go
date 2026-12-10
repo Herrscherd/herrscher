@@ -44,6 +44,56 @@ func writeProviderMembers(tarWriter *tar.Writer, providers map[string][]byte) er
 	return nil
 }
 
+const memberParam = "Member"
+
+type stagedArchive struct {
+	settings map[string][]byte
+	files    []byte
+}
+
+func readArchive(messages *hostMessages, src io.Reader, dst string) (stagedArchive, error) {
+	staged := stagedArchive{settings: make(map[string][]byte)}
+	var rest bytes.Buffer
+	writer := tar.NewWriter(&rest)
+	tarReader := tar.NewReader(src)
+	for {
+		hdr, err := tarReader.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return staged, wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+		}
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		if err := staged.add(writer, tarReader, hdr); err != nil {
+			return staged, wrapHost(messages, err, "remote.extract_member", map[string]any{memberParam: hdr.Name})
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return staged, wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
+	}
+	staged.files = rest.Bytes()
+	return staged, nil
+}
+
+func (s *stagedArchive) add(writer *tar.Writer, reader *tar.Reader, hdr *tar.Header) error {
+	var content bytes.Buffer
+	if _, err := io.CopyN(&content, reader, hdr.Size); err != nil {
+		return err
+	}
+	if agent.IsSharedSettings(hdr.Name) {
+		s.settings[hdr.Name] = content.Bytes()
+		return nil
+	}
+	if err := writer.WriteHeader(hdr); err != nil {
+		return err
+	}
+	_, err := writer.Write(content.Bytes())
+	return err
+}
+
 func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 	if err := os.MkdirAll(dst, privateDirMode); err != nil {
 		return wrapHost(messages, err, "remote.extract_archive", map[string]any{pathParam: dst})
@@ -66,7 +116,7 @@ func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 			continue
 		}
 		if err := extractRegularMember(messages, tarReader, hdr, root); err != nil {
-			return wrapHost(messages, err, "remote.extract_member", map[string]any{"Member": hdr.Name})
+			return wrapHost(messages, err, "remote.extract_member", map[string]any{memberParam: hdr.Name})
 		}
 	}
 }

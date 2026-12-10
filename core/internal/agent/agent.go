@@ -103,10 +103,12 @@ func warnSelfBin(stderr io.Writer, lang i18n.Language, cause error) {
 // Agent is a durable companion: a name, backend vendor, and the home directory
 // that stores its persona and provisioning files.
 type Agent struct {
-	Name            string
-	Home            string
-	Tags            []string
-	Backend         string
+	Name    string
+	Home    string
+	Tags    []string
+	Backend string
+	// Launched is the backend kind the session being provisioned launches, empty for the agent's own Backend.
+	Launched        string
 	Cmd             string
 	Model           string
 	WorkerModels    map[string]string
@@ -139,6 +141,13 @@ const (
 	SwitchOff
 	SwitchUnknown
 )
+
+func (a Agent) launchedBackend() string {
+	if a.Launched != "" {
+		return a.Launched
+	}
+	return a.Backend
+}
 
 func writeOwnerOnly(home homeFS, rel string, content []byte) error {
 	if err := home.write(rel, content, ownerFileMode); err != nil {

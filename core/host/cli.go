@@ -343,6 +343,11 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
+	cfg, err := loadHubConfig(messages, options.ConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home)}, options, hostState, sup, instID, nil, newApprovalTable(options.Warnings).withMessages(messages, options.languageSource()), newSessionTable(messages, cliMessages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err

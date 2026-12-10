@@ -48,6 +48,7 @@ const (
 	envModel          = "TESTBACKEND_MODEL"
 	envOAuthVar       = "TESTBACKEND_OAUTH_TOKEN"
 	claudeKind        = "claude"
+	codexKind         = "codex"
 	cursorKind        = "cursor"
 	antigravityKind   = "antigravity"
 	envSessionConf    = "TESTBACKEND_SESSION_CONFIG"
@@ -74,24 +75,63 @@ func Declare(registry *contracts.Registry) {
 func DeclareVendors(registry *contracts.Registry) {
 	owned := map[string][]string{
 		claudeKind:      {".mcp.json", ".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/USER.md"},
-		"codex":         {".codex/config.toml", agentsFile},
+		codexKind:       {".codex/config.toml", agentsFile},
 		"grok":          {".grok/hooks/herrscher-approve.json", agentsFile},
 		cursorKind:      {".cursor/mcp.json", agentsFile},
 		antigravityKind: {agentsFile},
 	}
 	unenforced := map[string]bool{antigravityKind: true, cursorKind: true}
-	for _, kind := range []string{antigravityKind, claudeKind, "codex", cursorKind, "grok"} {
+	for _, kind := range []string{antigravityKind, claudeKind, codexKind, cursorKind, "grok"} {
 		fixture := plugin(nil, nil, nil)
 		fixture.Manifest.Kind = kind
 		if unenforced[kind] {
 			fixture.Manifest.Capabilities.Gate = contracts.GrainNone
 		}
-		fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned[kind]...)}
+		fixture.Declaration.Owned = vendorOwned(kind, owned[kind])
+		fixture.Declaration.Workspace = workspacePreparer{kind: kind}
 		if kind != claudeKind {
 			fixture.Declaration.SessionMCPEnv = ""
 		}
 		registry.Register(fixture)
 	}
+}
+
+func vendorOwned(kind string, files []string) contracts.OwnedPaths {
+	owned := contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, files...)}
+	for _, file := range files {
+		switch filepath.Base(file) {
+		case "settings.json", "settings.local.json":
+			owned.Merged = append(owned.Merged, contracts.MergedFile{Path: file, Lists: []string{"permissions.allow", "hooks"}})
+		case agentsFile, "CLAUDE.md", "USER.md":
+			owned.Overwritten = append(owned.Overwritten, file)
+		}
+	}
+	if kind == claudeKind || kind == codexKind {
+		owned.IgnoredDirs = []string{"." + kind}
+	}
+	return owned
+}
+
+// DeclareCommandOnly registers the fixture declaration under kind as a backend whose CLI reaches MCP servers by command only.
+func DeclareCommandOnly(registry *contracts.Registry, kind string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.Workspace = workspacePreparer{kind: kind, commandOnly: true}
+	registry.Register(fixture)
+}
+
+// DeclareSharing registers the fixture declaration under kind as a backend that writes the settings model it is given to settings, which it shares with the repository, and its persona to notes, which it replaces.
+func DeclareSharing(registry *contracts.Registry, kind, settings, notes string) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.Workspace = workspacePreparer{kind: kind, settingsFile: settings, notesFile: notes}
+	fixture.Declaration.Owned = contracts.OwnedPaths{
+		Worktree:    []string{WorkspaceFile, settings, notes},
+		Merged:      []contracts.MergedFile{{Path: settings, Lists: []string{"permissions.allow", "hooks"}}},
+		Overwritten: []string{notes},
+		IgnoredDirs: []string{filepath.Dir(settings)},
+	}
+	registry.Register(fixture)
 }
 
 // DeclareWithoutSessionMCP registers the fixture declaration under kind as a backend whose CLI reads no session MCP configuration, so the host writes it none.
@@ -107,15 +147,6 @@ func DeclareOwning(registry *contracts.Registry, kind string, owned ...string) {
 	fixture := plugin(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned...)}
-	registry.Register(fixture)
-}
-
-// DeclareWritingSettings registers the fixture declaration under kind as a backend that also writes the settings model it is given to the worktree file settings, which it owns.
-func DeclareWritingSettings(registry *contracts.Registry, kind, settings string) {
-	fixture := plugin(nil, nil, nil)
-	fixture.Manifest.Kind = kind
-	fixture.Declaration.Workspace = workspacePreparer{settingsFile: settings}
-	fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: []string{WorkspaceFile, settings}}
 	registry.Register(fixture)
 }
 
@@ -200,6 +231,9 @@ var ErrWorkspaceRefused = errors.New("testbackend refuses this workspace")
 
 // Workspace is the JSON document the fixture writes into WorkspaceFile.
 type Workspace struct {
+	Kind     string            `json:"kind,omitempty"`
+	Agent    string            `json:"agent,omitempty"`
+	Required bool              `json:"required,omitempty"`
 	Persona  string            `json:"persona"`
 	User     *string           `json:"user"`
 	Settings string            `json:"settings"`
@@ -226,9 +260,14 @@ type WorkspaceHook struct {
 	Event      string   `json:"event"`
 	Command    []string `json:"command"`
 	FailClosed bool     `json:"failClosed"`
+
+	Timeout time.Duration `json:"timeout,omitempty"`
 }
 
 type workspacePreparer struct {
+	kind         string
+	commandOnly  bool
+	notesFile    string
 	settingsFile string
 }
 
@@ -236,7 +275,12 @@ func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace 
 	if workspace.Instructions.Persona == FailPersona {
 		return ErrWorkspaceRefused
 	}
-	raw, err := json.MarshalIndent(workspaceDocument(workspace), "", "  ")
+	if err := preparer.refuseUnreachable(workspace); err != nil {
+		return err
+	}
+	document := workspaceDocument(workspace)
+	document.Kind = preparer.kind
+	raw, err := json.MarshalIndent(document, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -246,18 +290,39 @@ func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace 
 	if err := os.WriteFile(filepath.Join(workspace.Dir, WorkspaceFile), append(raw, '\n'), filePerm); err != nil {
 		return err
 	}
-	if preparer.settingsFile == "" {
-		return nil
-	}
-	settings := filepath.Join(workspace.Dir, filepath.FromSlash(preparer.settingsFile))
-	if err := os.MkdirAll(filepath.Dir(settings), dirPerm); err != nil {
+	if err := writeNamed(workspace.Dir, preparer.settingsFile, workspace.Settings); err != nil {
 		return err
 	}
-	return os.WriteFile(settings, workspace.Settings, filePerm)
+	return writeNamed(workspace.Dir, preparer.notesFile, []byte(workspace.Instructions.Persona))
+}
+
+func writeNamed(dir, name string, content []byte) error {
+	if name == "" || len(content) == 0 {
+		return nil
+	}
+	path := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(path), dirPerm); err != nil {
+		return err
+	}
+	return os.WriteFile(path, content, filePerm)
+}
+
+func (preparer workspacePreparer) refuseUnreachable(workspace contracts.Workspace) error {
+	if !preparer.commandOnly || !workspace.RequireServers {
+		return nil
+	}
+	for idx := range workspace.Servers {
+		if workspace.Servers[idx].Command == "" {
+			return &contracts.UnsupportedServerError{Backend: preparer.kind, Server: workspace.Servers[idx].Name, Transport: "http"}
+		}
+	}
+	return nil
 }
 
 func workspaceDocument(workspace contracts.Workspace) Workspace {
 	document := Workspace{
+		Agent:    workspace.Agent,
+		Required: workspace.RequireServers,
 		Persona:  workspace.Instructions.Persona,
 		User:     workspace.Instructions.User,
 		Settings: string(workspace.Settings),
@@ -270,7 +335,7 @@ func workspaceDocument(workspace contracts.Workspace) Workspace {
 		})
 	}
 	for _, hook := range workspace.Hooks {
-		document.Hooks = append(document.Hooks, WorkspaceHook{Event: hook.Event, Command: hook.Command, FailClosed: hook.FailClosed})
+		document.Hooks = append(document.Hooks, WorkspaceHook{Event: hook.Event, Command: hook.Command, FailClosed: hook.FailClosed, Timeout: hook.Timeout})
 	}
 	return document
 }

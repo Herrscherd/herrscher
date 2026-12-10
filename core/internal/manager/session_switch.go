@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -52,10 +53,22 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	}
 	sess, _ := h.st.FindSession(name)
 	switchNote := h.switchApprovalsNote(sess)
+	if err := h.prepareSwitched(ctx, name); err != nil {
+		return contracts.Result{}, h.revertSwitch(name, prior, err)
+	}
 	if err := h.sup.RestartWithin(sess, supervisorGrace); err != nil {
 		return contracts.Result{}, h.revertSwitch(name, prior, err)
 	}
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
+}
+
+func (h *Handler) prepareSwitched(ctx context.Context, name string) error {
+	err := h.RefreshMCP(ctx, name)
+	if err != nil && agent.IsFileRefusal(err) {
+		h.log.Warn("workspace not fully prepared", "session", name, "err", err)
+		return nil
+	}
+	return err
 }
 
 func (h *Handler) revertSwitch(name string, prior state.Session, restartErr error) error {

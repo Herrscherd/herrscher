@@ -3514,6 +3514,21 @@
     "other": "impossible de fermer la session {{.Name}} : les sessions {{.Name}} et {{.Owner}} enregistrent le même dossier : {{.Path}} et {{.From}}, et le supprimer effacerait le dossier où {{.Owner}} travaille ; rien n'a été arrêté ni supprimé. Gardez le dossier à l'une des deux : arrêtez herrscher, copiez {{.File}} de côté, retirez l'entrée de l'autre session de sa liste sessions, puis relancez herrscher serve"
   },
   {
+    "id": "cli.host.err.mcp_transport",
+    "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
+    "other": "le serveur MCP {{.Server}} utilise le transport {{.Transport}}, que {{.Provider}} ne prend pas en charge"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude n'est pas un objet JSON, Herrscher n'y fusionne donc pas l'approbation",
+    "other": "{{.Path}} n'est pas un objet JSON, Herrscher refuse d'y fusionner l'approbation des serveurs MCP : corrigez ou retirez ce fichier, puis relancez la session"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà une clé qu'Herrscher gère sans Herrscher, cette clé n'est pas écrasée",
+    "other": "{{.Path}} définit déjà {{.Key}} sans Herrscher, refus de l'écraser : retirez cette clé, puis relancez la session"
+  },
+  {
     "id": "cli.host.err.declaration",
     "description": "Réponse de la vérification au démarrage, erreur d'une déclaration de backend invalide",
     "other": "la déclaration du backend {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"

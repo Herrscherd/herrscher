@@ -14,14 +14,14 @@ import (
 )
 
 func TestApprovalWaitsKeepTheBridgeBelowTheHookBelowTheCLIWait(t *testing.T) {
-	bridge, hook, cli := BridgeApprovalWait(), hookAnswerWait(), agent.HookWait
+	bridge, hook, cli := BridgeApprovalWait(), HookAnswerWait(), agent.HookWait
 	if bridge >= hook || hook >= cli {
 		t.Fatalf("bridge %s, hook %s, CLI %s: want them in that order so the operator sees the bridge's refusal", bridge, hook, cli)
 	}
 }
 
 func TestEachDeskAnswersBeforeItsConsumerGivesUp(t *testing.T) {
-	bridgeDesk, bridge, hookDesk, hook, cli := bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), hookAnswerWait(), agent.HookWait
+	bridgeDesk, bridge, hookDesk, hook, cli := bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), HookAnswerWait(), agent.HookWait
 	if approvalDeskMargin <= 0 || bridgeDesk >= bridge || bridge >= hook || hookDesk >= hook || hook >= cli {
 		t.Fatalf("bridge desk %s, bridge %s, hook desk %s, hook %s, CLI %s: want each desk under its consumer, and the consumers in order", bridgeDesk, bridge, hookDesk, hook, cli)
 	}

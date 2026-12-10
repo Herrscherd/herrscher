@@ -64,7 +64,8 @@ const (
 	bridgeAnswerMargin = 60 * time.Second
 )
 
-func hookAnswerWait() time.Duration {
+// HookAnswerWait is the longest an approval hook waits for its answer, so a CLI must let the hook run longer.
+func HookAnswerWait() time.Duration {
 	return agent.HookWait - hookAnswerMargin
 }
 
@@ -190,7 +191,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	target := func() string {
 		return commandSocketTargetFrom(layout, func() string { return served })
 	}
-	return runPermissionHook(ctx, owner, stdin, out, errOut, target, hookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
+	return runPermissionHook(ctx, owner, stdin, out, errOut, target, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
 		return dispatchToOperatorDaemon(c, owner.owner, layout, target(), argv)
 	}, rtkRewriter(options.RTK))
 }

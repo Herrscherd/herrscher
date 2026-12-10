@@ -19,7 +19,7 @@ func servedNames(document backendfixture.Workspace) []string {
 func TestProvisionMCPLeavesTheSelfToolsServerOutWhenTheSwitchIsOff(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
-	if err := (Workspaces{SelfToolsOff: true}).ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
+	if err := (Workspaces{SelfToolsOff: true}).ProvisionMCP(context.Background(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{}}); err != nil {
 		t.Fatal(err)
 	}
 	if names := servedNames(readFixtureWorkspace(t, wt)); slices.Contains(names, SelfToolsServer) {
@@ -30,7 +30,7 @@ func TestProvisionMCPLeavesTheSelfToolsServerOutWhenTheSwitchIsOff(t *testing.T)
 func TestProvisionMCPCarriesTheSelfToolsServerWhenTheSwitchIsOn(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
-	if err := (Workspaces{}).ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(context.Background(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{}}); err != nil {
 		t.Fatal(err)
 	}
 	if names := servedNames(readFixtureWorkspace(t, wt)); !slices.Contains(names, SelfToolsServer) {
@@ -58,7 +58,7 @@ func TestWorkspaceOmitsTheSelfToolsServerWhenTheOperatorSwitchesItOff(t *testing
 func TestTheSelfToolsServerReachesItsDaemonAndWaitsForTheOperator(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
-	if err := (Workspaces{}).ProvisionMCP(context.Background(), wt, backendfixture.Kind, MCPSelection{}); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(context.Background(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{}}); err != nil {
 		t.Fatal(err)
 	}
 	document := readFixtureWorkspace(t, wt)

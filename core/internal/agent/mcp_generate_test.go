@@ -137,7 +137,7 @@ func TestProvisionMCPWritesTheProviderFilesOfAnAgentlessWorktree(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
 	selection := MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}
-	if err := (Workspaces{}).ProvisionMCP(t.Context(), wt, backendfixture.Kind, selection); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(t.Context(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: selection}); err != nil {
 		t.Fatal(err)
 	}
 	document, err := os.ReadFile(filepath.Join(wt, fixtureFile))

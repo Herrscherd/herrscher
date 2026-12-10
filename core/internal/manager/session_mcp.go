@@ -66,15 +66,18 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	if !found {
 		return &UnknownAgentError{Name: sess.Agent}
 	}
-	if spec.Backend == "" {
-		kind, err := h.launchVendor(sessionRuntime(sess))
-		if err != nil {
-			return err
-		}
-		spec.Backend = kind
+	kind, err := h.launchVendor(sessionRuntime(sess))
+	if err != nil {
+		return err
 	}
+	spec.Launched = kind
 	spec.Role = role
-	spec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, scope)
+	spec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, scope).Once()
+	selection, err := spec.SelectMCP(role)
+	if err != nil {
+		return err
+	}
+	spec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(sess.Language), selection)
 	return h.materializeOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, spec, sess.Worktree)
 }
 
@@ -87,18 +90,20 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 	if err != nil {
 		return err
 	}
-	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, sess.Worktree, kind, selection)
+	return h.materializeMCPOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, agent.SessionWorkspace{
+		Worktree: sess.Worktree, Kind: kind, Selection: selection, Approvals: h.gatesApprovals(sess.Approvals, sess.Vendor),
+	})
 }
 
 func sessionRuntime(sess state.Session) runtimeChoice {
 	return runtimeChoice{cmd: sess.Cmd, backend: sess.Backend, agent: sess.Agent, vendor: sess.Vendor, model: sess.ModelID}
 }
 
-func (h *Handler) materializeMCPOn(ctx context.Context, hostName, worktreePath, kind string, selection agent.MCPSelection) error {
+func (h *Handler) materializeMCPOn(ctx context.Context, hostName string, session agent.SessionWorkspace) error {
 	if hostName == "" || h.hs == nil {
-		return h.workspaces.ProvisionMCP(ctx, worktreePath, kind, selection)
+		return h.workspaces.ProvisionMCP(ctx, session)
 	}
-	return h.hs.MaterializeMCP(ctx, hostName, kind, selection, worktreePath)
+	return h.hs.MaterializeMCP(ctx, hostName, session.Kind, session.Selection, session.Worktree)
 }
 
 // ChangeMCPUse applies change to the MCP sets, regenerates every session whose kept servers it changes, and puts the sets back exactly as they were when a regeneration fails.

@@ -42,9 +42,11 @@ func (e *UnknownBackendError) Error() string {
 
 type workspaceInput struct {
 	worktree  string
+	agent     string
 	bin       string
 	rtk       bool
 	hooks     bool
+	required  bool
 	selfTools bool
 	servers   []MCPServer
 	persona   string
@@ -54,10 +56,12 @@ type workspaceInput struct {
 
 func (input workspaceInput) workspace(dir string) contracts.Workspace {
 	prepared := contracts.Workspace{
-		Dir:          dir,
-		Servers:      input.contractServers(),
-		Instructions: contracts.Instructions{Persona: input.persona, User: input.user},
-		Settings:     []byte(strings.ReplaceAll(string(input.settings), worktreeToken, jsonStringInner(input.worktree))),
+		Dir:            dir,
+		Agent:          input.agent,
+		Servers:        input.contractServers(),
+		RequireServers: input.required,
+		Instructions:   contracts.Instructions{Persona: input.persona, User: input.user},
+		Settings:       []byte(strings.ReplaceAll(string(input.settings), worktreeToken, jsonStringInner(input.worktree))),
 	}
 	if input.bin != "" && input.hooks {
 		prepared.Hooks = []contracts.Hook{approvalHook(input.bin, input.rtk)}
@@ -132,7 +136,7 @@ func approvalHook(bin string, rtk bool) contracts.Hook {
 	if rtk {
 		command = append(command, rtkArg)
 	}
-	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true}
+	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true, Timeout: HookWait}
 }
 
 func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, herrscherBin string) (workspaceInput, error) {
@@ -158,8 +162,11 @@ func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, he
 	}
 	return workspaceInput{
 		worktree:  worktree,
+		agent:     profile.Name,
 		bin:       herrscherBin,
 		rtk:       profile.RTK,
+		hooks:     true,
+		required:  profile.Backend != "" && profile.Backend == profile.launchedBackend(),
 		selfTools: !w.SelfToolsOff,
 		servers:   selection.Servers,
 		persona:   persona,
@@ -179,22 +186,34 @@ func (a Agent) userNotes(worktree string) (string, bool, error) {
 	return substituteWorktree(string(raw), worktree), true, nil
 }
 
-func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) ([]providerFile, error) {
+type preparedWorkspace struct {
+	files  []providerFile
+	merged []contracts.MergedFile
+}
+
+func (p preparedWorkspace) withRole(role fileRole) []providerFile {
+	return slices.DeleteFunc(slices.Clone(p.files), func(file providerFile) bool { return file.role != role })
+}
+
+func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (preparedWorkspace, error) {
 	kind, err := resolveKind(kind)
 	if err != nil {
-		return nil, err
+		return preparedWorkspace{}, err
 	}
 	decl, ok := declaration.Of(kind)
 	if !ok {
-		return nil, &UnknownBackendError{Kind: kind}
+		return preparedWorkspace{}, &UnknownBackendError{Kind: kind}
 	}
 	if decl.Workspace == nil {
-		return nil, nil
+		return preparedWorkspace{}, nil
 	}
-	input.hooks = enforcesApprovals(kind)
+	input.hooks = input.hooks && enforcesApprovals(kind)
+	if input.hooks && input.bin == "" && input.agent == "" {
+		return preparedWorkspace{}, ErrNoSelfBinary
+	}
 	scratch, err := os.MkdirTemp("", workspaceScratchPrefix)
 	if err != nil {
-		return nil, err
+		return preparedWorkspace{}, err
 	}
 	completed := false
 	defer func() {
@@ -204,7 +223,7 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) ([
 	}()
 	files, prepareErr := runPreparer(ctx, decl, scratch, input)
 	completed = true
-	return files, errors.Join(prepareErr, os.RemoveAll(scratch))
+	return preparedWorkspace{files: files, merged: decl.Owned.Merged}, errors.Join(prepareErr, os.RemoveAll(scratch))
 }
 
 func removeScratch(dir string) {
@@ -241,16 +260,16 @@ func runPreparer(ctx context.Context, decl *contracts.BackendDeclaration, scratc
 	if err := decl.Workspace.PrepareWorkspace(ctx, input.workspace(scratch)); err != nil {
 		return nil, fmt.Errorf("prepare workspace: %w", err)
 	}
-	return readOwned(scratch, decl.Owned.Worktree)
+	return readOwned(scratch, decl.Owned)
 }
 
-func readOwned(dir string, rels []string) ([]providerFile, error) {
+func readOwned(dir string, owned contracts.OwnedPaths) ([]providerFile, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	var files []providerFile
-	for _, rel := range rels {
+	for _, rel := range owned.Worktree {
 		content, readErr := root.ReadFile(filepath.FromSlash(rel))
 		if errors.Is(readErr, fs.ErrNotExist) {
 			continue
@@ -258,40 +277,192 @@ func readOwned(dir string, rels []string) ([]providerFile, error) {
 		if readErr != nil {
 			return nil, errors.Join(fmt.Errorf("read %s: %w", rel, readErr), root.Close())
 		}
-		files = append(files, providerFile{rel: rel, content: content})
+		files = append(files, providerFile{rel: rel, content: content, role: roleOf(owned, rel)})
 	}
 	return files, root.Close()
 }
 
-func ownedRels() []string {
-	var rels []string
+func roleOf(owned contracts.OwnedPaths, rel string) fileRole {
+	switch {
+	case slices.Contains(owned.Overwritten, rel):
+		return fileOverwritten
+	case slices.ContainsFunc(owned.Merged, func(file contracts.MergedFile) bool { return file.Path == rel }):
+		return fileMerged
+	default:
+		return fileGuarded
+	}
+}
+
+func eachOwned(visit func(owned contracts.OwnedPaths)) {
 	for _, kind := range declaration.Kinds(func(*contracts.BackendDeclaration) bool { return true }) {
 		if decl, ok := declaration.Of(kind); ok {
-			rels = append(rels, decl.Owned.Worktree...)
+			visit(decl.Owned)
 		}
 	}
+}
+
+func guardedRels() []string {
+	var rels []string
+	eachOwned(func(owned contracts.OwnedPaths) {
+		for _, rel := range owned.Worktree {
+			if roleOf(owned, rel) == fileGuarded {
+				rels = append(rels, rel)
+			}
+		}
+	})
 	slices.Sort(rels)
 	return slices.Compact(rels)
 }
 
+func mergedFiles() []contracts.MergedFile {
+	var merged []contracts.MergedFile
+	eachOwned(func(owned contracts.OwnedPaths) { merged = append(merged, owned.Merged...) })
+	return merged
+}
+
 func materializedGitExcludes() []string {
 	excludes := []string{"/" + footprintDir + "/"}
-	for _, rel := range ownedRels() {
-		excludes = append(excludes, "/"+rel)
+	var rels []string
+	eachOwned(func(owned contracts.OwnedPaths) {
+		for _, dir := range owned.IgnoredDirs {
+			excludes = append(excludes, "/"+dir+"/")
+		}
+		rels = append(rels, owned.Worktree...)
+	})
+	slices.Sort(excludes)
+	excludes = slices.Compact(excludes)
+	slices.Sort(rels)
+	ignoredDirs := slices.Clone(excludes)
+	for _, rel := range slices.Compact(rels) {
+		path := "/" + rel
+		if !slices.ContainsFunc(ignoredDirs, func(dir string) bool { return strings.HasPrefix(path, dir) }) {
+			excludes = append(excludes, path)
+		}
 	}
 	return excludes
 }
 
 const footprintDir = ".herrscher"
 
-func commitWorkspace(home homeFS, files []providerFile, accepted map[string]string, beforeRename func(rel string) error) error {
+// IsFileRefusal reports whether err only says that a file was left alone because the repository or the operator holds it, the rest of the workspace being prepared.
+func IsFileRefusal(err error) bool {
+	_, tracked := errors.AsType[*TrackedFileError](err)
+	_, secret := errors.AsType[*TrackedSecretError](err)
+	_, edited := errors.AsType[*HandEditedError](err)
+	_, foreign := errors.AsType[*ForeignFileError](err)
+	return tracked || secret || edited || foreign
+}
+
+func installWorkspace(ctx context.Context, kind string, selection MCPSelection, input workspaceInput, beforeRename func(rel string) error) error {
+	prepared, err := prepareWorkspace(ctx, kind, input)
+	if err != nil {
+		return err
+	}
+	accepted, refusal := admitGuarded(ctx, input, selection, prepared)
+	if refusal != nil && !IsFileRefusal(refusal) {
+		return refusal
+	}
+	if refusal != nil {
+		input.servers, input.selfTools = nil, false
+		if prepared, err = prepareWorkspace(ctx, kind, input); err != nil {
+			return err
+		}
+		prepared.files = slices.DeleteFunc(prepared.files, func(file providerFile) bool { return file.role == fileGuarded })
+	}
+	if err := EnsureGitExcludes(ctx, input.worktree); err != nil {
+		return err
+	}
+	if err := withHome(input.worktree, func(home homeFS) error {
+		return commitWorkspace(home, prepared, accepted, beforeRename)
+	}); err != nil {
+		return err
+	}
+	return refusalToReport(input, selection, refusal)
+}
+
+func refusalToReport(input workspaceInput, selection MCPSelection, refusal error) error {
+	_, tracked := errors.AsType[*TrackedFileError](refusal)
+	if tracked && offersSelfToolsOnly(input, selection) {
+		slog.Info("the repository tracks the MCP configuration, so the self tools stay out of it", "worktree", input.worktree, "err", refusal)
+		return nil
+	}
+	return refusal
+}
+
+func offersSelfToolsOnly(input workspaceInput, selection MCPSelection) bool {
+	return input.agent == "" && len(selection.Servers) == 0
+}
+
+func admitGuarded(ctx context.Context, input workspaceInput, selection MCPSelection, prepared preparedWorkspace) (map[string]string, error) {
+	guarded := prepared.withRole(fileGuarded)
+	var accepted map[string]string
+	var err error
+	if offersSelfToolsOnly(input, selection) {
+		err = refuseUnwrittenTracked(ctx, input.worktree, guarded)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if accepted, err = admitTrackedFiles(ctx, input.worktree, selection, guarded); err != nil {
+		return nil, err
+	}
+	return accepted, withHome(input.worktree, func(home homeFS) error {
+		return checkFootprints(home, relsOf(guarded), accepted)
+	})
+}
+
+func refuseUnwrittenTracked(ctx context.Context, worktree string, guarded []providerFile) error {
+	tracked, err := trackedProviderFiles(ctx, worktree, relsOf(guarded))
+	if err != nil || len(tracked) == 0 {
+		return err
+	}
+	return withHome(worktree, func(home homeFS) error {
+		recorded, err := readFootprints(home)
+		if err != nil {
+			return err
+		}
+		for _, file := range tracked {
+			if _, written := recorded.Validated[file.rel]; !written {
+				return &TrackedFileError{Path: file.name}
+			}
+		}
+		return nil
+	})
+}
+
+func relsOf(files []providerFile) []string {
+	rels := make([]string, 0, len(files))
+	for idx := range files {
+		rels = append(rels, files[idx].rel)
+	}
+	return rels
+}
+
+func commitWorkspace(home homeFS, prepared preparedWorkspace, accepted map[string]string, beforeRename func(rel string) error) error {
 	if err := home.sweepScratch(); err != nil {
 		return err
 	}
-	if err := checkFootprints(home, ownedRels(), accepted); err != nil {
+	guarded := prepared.withRole(fileGuarded)
+	if err := checkFootprints(home, relsOf(guarded), accepted); err != nil {
 		return err
 	}
-	return writeProviderFiles(home, files, beforeRename)
+	recorded, err := readMergeFootprints(home, prepared.merged)
+	if err != nil {
+		return err
+	}
+	plans, err := planMerges(home, recorded, prepared.merged, prepared.files)
+	if err != nil {
+		return err
+	}
+	if err := applyMerges(home, plans); err != nil {
+		return err
+	}
+	for _, file := range prepared.withRole(fileOverwritten) {
+		if err := home.write(file.rel, file.content, fileMode); err != nil {
+			return fmt.Errorf("write %s: %w", file.rel, err)
+		}
+	}
+	return writeProviderFiles(home, guarded, beforeRename)
 }
 
 // Materialize provisions the agent into a session worktree: the backend of the agent writes its files there, and the host records and guards them.
@@ -304,20 +475,7 @@ func (w Workspaces) Materialize(ctx context.Context, profile Agent, worktree, he
 	if err != nil {
 		return err
 	}
-	files, err := prepareWorkspace(ctx, profile.Backend, input)
-	if err != nil {
-		return err
-	}
-	accepted, err := admitTrackedFiles(ctx, worktree, selection, files)
-	if err != nil {
-		return err
-	}
-	if err := EnsureGitExcludes(ctx, worktree); err != nil {
-		return err
-	}
-	return withHome(worktree, func(home homeFS) error {
-		return commitWorkspace(home, files, accepted, profile.resumeTestBreakpoint)
-	})
+	return installWorkspace(ctx, profile.launchedBackend(), selection, input, profile.resumeTestBreakpoint)
 }
 
 // Stage prepares the agent's files for a worktree on another machine and returns them in memory, so that the archive carries them and they never persist here.
@@ -330,38 +488,34 @@ func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herr
 	if err != nil {
 		return nil, err
 	}
-	files, err := prepareWorkspace(ctx, profile.Backend, input)
+	prepared, err := prepareWorkspace(ctx, profile.launchedBackend(), input)
 	if err != nil {
 		return nil, err
 	}
-	contents := make(map[string][]byte, len(files))
-	for _, file := range files {
+	contents := make(map[string][]byte, len(prepared.files))
+	for _, file := range prepared.files {
 		contents[file.rel] = file.content
 	}
 	return contents, nil
 }
 
+// SessionWorkspace is the workspace of a session without an agent: its worktree, the backend kind it launches, the MCP servers selected for it, and whether it asked for approvals.
+type SessionWorkspace struct {
+	Worktree  string
+	Kind      string
+	Selection MCPSelection
+	Approvals bool
+}
+
 // ProvisionMCP refreshes the MCP servers of a session without an agent: the backend of the session writes its files for the selected servers.
-func (w Workspaces) ProvisionMCP(ctx context.Context, worktree, kind string, selection MCPSelection) error {
-	files, err := prepareWorkspace(ctx, kind, workspaceInput{worktree: worktree, bin: SelfBin(), selfTools: !w.SelfToolsOff, servers: selection.Servers})
-	if err != nil {
-		return err
-	}
-	accepted, err := admitTrackedFiles(ctx, worktree, selection, files)
-	if err != nil {
-		return err
-	}
-	if err := EnsureGitExcludes(ctx, worktree); err != nil {
-		return err
-	}
-	return withHome(worktree, func(home homeFS) error {
-		return commitWorkspace(home, files, accepted, nil)
-	})
+func (w Workspaces) ProvisionMCP(ctx context.Context, session SessionWorkspace) error {
+	input := workspaceInput{worktree: session.Worktree, bin: SelfBin(), hooks: session.Approvals, selfTools: !w.SelfToolsOff, servers: session.Selection.Servers}
+	return installWorkspace(ctx, session.Kind, session.Selection, input, nil)
 }
 
 // CheckProviderFiles refuses a worktree whose provider files git tracks, or that holds one the backends did not write or that was edited since its last generation.
 func CheckProviderFiles(ctx context.Context, worktree string) error {
-	tracked, err := trackedProviderFiles(ctx, worktree)
+	tracked, err := trackedProviderFiles(ctx, worktree, guardedRels())
 	if err != nil {
 		return err
 	}
@@ -369,7 +523,7 @@ func CheckProviderFiles(ctx context.Context, worktree string) error {
 		return &TrackedFileError{Path: tracked[0].name}
 	}
 	return withHome(worktree, func(home homeFS) error {
-		return checkFootprints(home, ownedRels(), nil)
+		return checkFootprints(home, guardedRels(), nil)
 	})
 }
 
@@ -380,7 +534,7 @@ func RecordProviderFiles(worktree string) error {
 		if err != nil {
 			return err
 		}
-		for _, rel := range ownedRels() {
+		for _, rel := range guardedRels() {
 			content, err := home.read(rel)
 			if errors.Is(err, fs.ErrNotExist) {
 				delete(recorded.Validated, rel)
@@ -392,22 +546,21 @@ func RecordProviderFiles(worktree string) error {
 			recorded.Validated[rel] = footprintOf(content)
 			delete(recorded.Pending, rel)
 		}
-		if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 {
+		if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 && len(recorded.Merged) == 0 && recorded.Settings == nil {
 			return home.remove(footprintFile)
 		}
 		return writeFootprints(home, recorded)
 	})
 }
 
-func trackedProviderFiles(ctx context.Context, worktree string) ([]trackedFile, error) {
+func trackedProviderFiles(ctx context.Context, worktree string, rels []string) ([]trackedFile, error) {
 	inside, err := isWorkTree(ctx, worktree)
 	if err != nil {
 		return nil, err
 	}
-	if !inside {
+	if !inside || len(rels) == 0 {
 		return nil, nil
 	}
-	rels := ownedRels()
 	args := []string{"ls-files", "--"}
 	for _, rel := range rels {
 		args = append(args, ":(icase)"+rel)

@@ -3514,6 +3514,21 @@
     "other": "cannot close session {{.Name}}: sessions {{.Name}} and {{.Owner}} record the same folder: {{.Path}} and {{.From}}, and removing it would delete the folder {{.Owner}} works in; nothing was stopped or removed. Keep the folder with one of them: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then start herrscher serve again"
   },
   {
+    "id": "cli.host.err.mcp_transport",
+    "description": "Reply of a host command, a provider cannot run the transport of an MCP server",
+    "other": "MCP server {{.Server}} uses transport {{.Transport}}, which {{.Provider}} does not support"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_format",
+    "description": "Reply of a host command, the Claude settings file is not a JSON object so Herrscher does not merge its approval into it",
+    "other": "{{.Path}} is not a JSON object, Herrscher refuses to merge the MCP approval into it: fix or remove this file, then start the session again"
+  },
+  {
+    "id": "cli.host.err.mcp_settings_key",
+    "description": "Reply of a host command, the Claude settings file already sets a key Herrscher manages without Herrscher, which is not overwritten",
+    "other": "{{.Path}} already sets {{.Key}} without Herrscher, refusing to overwrite it: remove that key, then start the session again"
+  },
+  {
     "id": "cli.host.err.declaration",
     "description": "Reply of the startup check, err a backend declaration that fails validation",
     "other": "backend {{.Kind}} declaration is invalid, herrscher will not start until it is fixed: {{.Err}}"

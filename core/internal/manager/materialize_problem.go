@@ -84,11 +84,20 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if footprintErr, ok := errors.AsType[*agent.FootprintFormatError](err); ok {
 		return clitext.HostErrMCPFootprint, clitext.Params{clitext.ParamPath: footprintErr.Path}, true
 	}
+	if formatErr, ok := errors.AsType[*agent.SettingsFormatError](err); ok {
+		return clitext.HostErrMCPSettingsFormat, clitext.Params{clitext.ParamPath: formatErr.Path}, true
+	}
+	if keyErr, ok := errors.AsType[*agent.SettingsKeyError](err); ok {
+		return clitext.HostErrMCPSettingsKey, clitext.Params{clitext.ParamPath: keyErr.Path, clitext.ParamKey: keyErr.Key}, true
+	}
 	if inUseErr, ok := errors.AsType[*agent.FileInUseError](err); ok {
 		return clitext.HostErrFileInUse, clitext.Params{clitext.ParamPath: inUseErr.Path}, true
 	}
 	if missingErr, ok := errors.AsType[*agent.MissingMCPEnvError](err); ok {
 		return clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missingErr.Server, clitext.ParamKey: missingErr.Key}, true
+	}
+	if serverErr, ok := errors.AsType[*contracts.UnsupportedServerError](err); ok {
+		return clitext.HostErrMCPTransport, clitext.Params{clitext.ParamServer: serverErr.Server, clitext.ParamTransport: serverErr.Transport, clitext.ParamProvider: serverErr.Backend}, true
 	}
 	return "", nil, false
 }

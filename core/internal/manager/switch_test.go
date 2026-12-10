@@ -130,7 +130,7 @@ func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 
 func TestSessionSwitchIsQuietWhenTheNewBackendGates(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "delta", Vendor: "cursor", Cmd: "agent", Approvals: "strict"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "delta", Vendor: "cursor", Cmd: "agent", Approvals: "strict", Worktree: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
 	h.SetGateResolver(func(string) (string, string) { return "tool", "" })

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -142,8 +143,19 @@ func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *c
 	if err := agent.CheckProviderFiles(ctx, worktreePath); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
-	if err := extractTar(messages.owner, src, worktreePath); err != nil {
+	archive, err := readArchive(messages.owner, src, worktreePath)
+	if err != nil {
 		return messages.Localize(cliMessages, lang, err)
+	}
+	settings, err := agent.PlanStagedSettings(worktreePath, archive.settings)
+	if err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
+	}
+	if err := extractTar(messages.owner, bytes.NewReader(archive.files), worktreePath); err != nil {
+		return messages.Localize(cliMessages, lang, err)
+	}
+	if err := settings.Apply(); err != nil {
+		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
 	if err := agent.RecordProviderFiles(worktreePath); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
@@ -162,7 +174,7 @@ func provisionWorktreeMCP(ctx context.Context, cliMessages *clitext.Messages, la
 	if err := json.NewDecoder(src).Decode(&payload); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", agent.RedactJSONError(err))
 	}
-	if err := (agent.Workspaces{SelfToolsOff: payload.SelfToolsOff}).ProvisionMCP(ctx, worktreePath, payload.Kind, agent.MCPSelection{Servers: payload.Servers}); err != nil {
+	if err := (agent.Workspaces{SelfToolsOff: payload.SelfToolsOff}).ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: payload.Kind, Selection: agent.MCPSelection{Servers: payload.Servers}}); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
 	return emitJSON(map[string]bool{"provisioned": true})

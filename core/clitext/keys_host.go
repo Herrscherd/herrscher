@@ -108,6 +108,9 @@ const (
 	HostErrWorktree                 = "cli.host.err.worktree"
 	HostErrWorkspaceTaken           = "cli.host.err.workspace_taken"
 	HostErrWorkspaceShared          = "cli.host.err.workspace_shared"
+	HostErrMCPSettingsFormat        = "cli.host.err.mcp_settings_format"
+	HostErrMCPSettingsKey           = "cli.host.err.mcp_settings_key"
+	HostErrMCPTransport             = "cli.host.err.mcp_transport"
 	HostErrDeclaration              = "cli.host.err.declaration"
 	HostErrProvisionAgent           = "cli.host.err.provision_agent"
 	HostErrProvisionSession         = "cli.host.err.provision_session"
@@ -278,6 +281,9 @@ func hostKeys() map[Key][]string {
 		HostErrWorktree:                 {ParamErr},
 		HostErrWorkspaceTaken:           {ParamName, ParamOwner, ParamPath},
 		HostErrWorkspaceShared:          {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},
+		HostErrMCPSettingsFormat:        {ParamPath},
+		HostErrMCPSettingsKey:           {ParamPath, ParamKey},
+		HostErrMCPTransport:             {ParamServer, ParamTransport, ParamProvider},
 		HostErrDeclaration:              {ParamKind, ParamErr},
 		HostErrProvisionAgent:           {ParamAgent, ParamErr},
 		HostErrProvisionSession:         {ParamSession, ParamErr},

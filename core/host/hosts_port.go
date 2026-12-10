@@ -243,7 +243,7 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 
 func (p hostPlacer) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
 	if name == "" {
-		return p.workspaces.ProvisionMCP(ctx, worktreePath, kind, selection)
+		return p.workspaces.ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: kind, Selection: selection})
 	}
 	_, rem, err := p.resolve(name)
 	if err != nil {

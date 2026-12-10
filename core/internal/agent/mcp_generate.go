@@ -58,7 +58,16 @@ func (e *FootprintFormatError) Error() string {
 type providerFile struct {
 	rel     string
 	content []byte
+	role    fileRole
 }
+
+type fileRole int
+
+const (
+	fileGuarded fileRole = iota
+	fileMerged
+	fileOverwritten
+)
 
 // IsTrackedFile reports whether git tracks the file at path, a file outside any git worktree not being tracked.
 func IsTrackedFile(ctx context.Context, path string) (bool, error) {
@@ -89,12 +98,14 @@ func listTracked(ctx context.Context, dir string) ([]byte, error) {
 }
 
 type footprints struct {
-	Validated map[string]string `json:"validated"`
-	Pending   map[string]string `json:"pending"`
+	Validated map[string]string          `json:"validated"`
+	Pending   map[string]string          `json:"pending"`
+	Merged    map[string]mergedFootprint `json:"merged,omitempty"`
+	Settings  *legacySettings            `json:"settings,omitempty"`
 }
 
 func newFootprints() footprints {
-	return footprints{Validated: make(map[string]string), Pending: make(map[string]string)}
+	return footprints{Validated: make(map[string]string), Pending: make(map[string]string), Merged: make(map[string]mergedFootprint)}
 }
 
 func (f footprints) pendingMatches(rel, hash string) bool {
@@ -162,6 +173,9 @@ func readFootprints(home homeFS) (footprints, error) {
 	}
 	if recorded.Pending == nil {
 		recorded.Pending = make(map[string]string)
+	}
+	if recorded.Merged == nil {
+		recorded.Merged = make(map[string]mergedFootprint)
 	}
 	return recorded, nil
 }

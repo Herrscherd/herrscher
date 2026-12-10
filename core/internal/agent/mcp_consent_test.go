@@ -183,7 +183,7 @@ func TestProvisionMCPWritesATrackedProviderFileTheOperatorAccepted(t *testing.T)
 	wt := t.TempDir()
 	trackProviderFile(t, wt, fixtureFile, []byte(`{"mcpServers":{"committed":{"command":"x"}}}`))
 	ctx, _ := recordingConsent(func(rel string) bool { return rel == fixtureFile })
-	if err := (Workspaces{}).ProvisionMCP(ctx, wt, backendfixture.Kind, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(ctx, SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}}); err != nil {
 		t.Fatalf("ProvisionMCP with consent = %v", err)
 	}
 	document := readFile(t, filepath.Join(wt, fixtureFile))
@@ -233,7 +233,7 @@ func TestProvisionMCPRefusesWhenGitCannotTellWhatIsTracked(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, asked := recordingConsent(func(string) bool { return true })
-	if err := (Workspaces{}).ProvisionMCP(ctx, wt, backendfixture.Kind, MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}); err == nil {
+	if err := (Workspaces{}).ProvisionMCP(ctx, SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{Servers: []MCPServer{{Name: "alpha", Command: "alpha-bin"}}}}); err == nil {
 		t.Fatal("ProvisionMCP wrote provider files while git could not tell what is tracked")
 	}
 	if len(*asked) != 0 {
@@ -293,13 +293,13 @@ func TestCheckFootprintsRefusesAFileOtherThanTheOneAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := withHome(wt, func(home homeFS) error {
-		return checkFootprints(home, ownedRels(), map[string]string{fixtureFile: footprintOf([]byte("answered"))})
+		return checkFootprints(home, guardedRels(), map[string]string{fixtureFile: footprintOf([]byte("answered"))})
 	})
 	if _, ok := errors.AsType[*HandEditedError](err); !ok {
 		t.Fatalf("checkFootprints with a file other than the answered one = %v, want HandEditedError", err)
 	}
 	err = withHome(wt, func(home homeFS) error {
-		return checkFootprints(home, ownedRels(), map[string]string{fixtureFile: footprintOf([]byte("edited after the answer"))})
+		return checkFootprints(home, guardedRels(), map[string]string{fixtureFile: footprintOf([]byte("edited after the answer"))})
 	})
 	if err != nil {
 		t.Fatalf("checkFootprints with the answered file = %v", err)

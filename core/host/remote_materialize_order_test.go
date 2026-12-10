@@ -133,3 +133,48 @@ func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMaterializeWorktreeMergesTheSettingsTheRepositoryHolds(t *testing.T) {
+	declareWorkspaceBackend(t)
+	dst := t.TempDir()
+	held := filepath.Join(dst, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(held), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(held, []byte(`{"permissions":{"deny":["Bash(rm:*)"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := archiveOf(t, archiveMember{".claude/settings.json", `{"permissions":{"allow":["Read"]}}`}, archiveMember{backendfixture.WorkspaceFile, "{}"})
+	if err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive); err != nil {
+		t.Fatal(err)
+	}
+	got := readHostFile(t, held)
+	for _, want := range []string{`"Bash(rm:*)"`, `"Read"`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("settings lack %s:\n%s", want, got)
+		}
+	}
+	if err := agent.CheckProviderFiles(context.Background(), dst); err != nil {
+		t.Fatalf("the worktree is refused after its materialization: %v", err)
+	}
+}
+
+func TestMaterializeWorktreeExtractsNothingWhenTheSettingsConflict(t *testing.T) {
+	declareWorkspaceBackend(t)
+	dst := t.TempDir()
+	held := filepath.Join(dst, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(held), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(held, []byte(`{"model":"repo"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := archiveOf(t, archiveMember{backendfixture.WorkspaceFile, "{}"}, archiveMember{".claude/settings.json", `{"model":"ours"}`})
+	err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive)
+	if _, ok := errors.AsType[*agent.SettingsKeyError](err); !ok {
+		t.Fatalf("materialize = %v, want SettingsKeyError", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dst, backendfixture.WorkspaceFile)); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("the archive was extracted despite the conflict: %v", statErr)
+	}
+}

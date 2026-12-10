@@ -63,7 +63,7 @@ func TestProvisionMCPRelaysAnOAuthServerInTheWorkspace(t *testing.T) {
 		{Name: "alpha", Command: "alpha-bin"},
 		{Name: "notion", URL: oauthTestURL, OAuth: true},
 	}}
-	if err := (Workspaces{}).ProvisionMCP(t.Context(), wt, backendfixture.Kind, selection); err != nil {
+	if err := (Workspaces{}).ProvisionMCP(t.Context(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: selection}); err != nil {
 		t.Fatal(err)
 	}
 	var workspace backendfixture.Workspace

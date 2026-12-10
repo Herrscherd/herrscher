@@ -56,50 +56,26 @@ type trackedFile struct {
 }
 
 func admitTrackedFiles(ctx context.Context, worktree string, selection MCPSelection, files []providerFile) (map[string]string, error) {
-	tracked, err := trackedProviderFiles(ctx, worktree)
+	tracked, err := trackedProviderFiles(ctx, worktree, relsOf(files))
 	if err != nil {
 		return nil, err
 	}
-	accepted, regenerated, err := leaveUnregeneratedTracked(worktree, tracked, files)
-	if err != nil {
-		return nil, err
-	}
-	if len(regenerated) == 0 {
+	accepted := make(map[string]string, len(tracked))
+	if len(tracked) == 0 {
 		return accepted, nil
 	}
 	gate, ok := trackedGateFrom(ctx)
 	if !ok {
-		return nil, &TrackedFileError{Path: regenerated[0].name}
+		return nil, &TrackedFileError{Path: tracked[0].name}
 	}
 	if carriesEnvironment(selection) {
-		return nil, &TrackedSecretError{Path: regenerated[0].name}
+		return nil, &TrackedSecretError{Path: tracked[0].name}
 	}
-	return acceptRegeneratedTracked(ctx, worktree, gate, regenerated, files, accepted)
-}
-
-func leaveUnregeneratedTracked(worktree string, tracked []trackedFile, files []providerFile) (map[string]string, []trackedFile, error) {
-	accepted := make(map[string]string, len(tracked))
-	var regenerated []trackedFile
-	for _, file := range tracked {
-		if slices.ContainsFunc(files, func(generated providerFile) bool { return generated.rel == file.rel }) {
-			regenerated = append(regenerated, file)
-			continue
-		}
-		hash, err := currentTrackedHash(worktree, file.rel)
-		if err != nil {
-			return nil, nil, err
-		}
-		accepted[file.rel] = hash
-	}
-	return accepted, regenerated, nil
-}
-
-func acceptRegeneratedTracked(ctx context.Context, worktree string, gate TrackedGate, regenerated []trackedFile, files []providerFile, accepted map[string]string) (map[string]string, error) {
-	retained, err := retainedTrackedFiles(worktree, regenerated, files)
+	retained, err := retainedTrackedFiles(worktree, tracked, files)
 	if err != nil {
 		return nil, err
 	}
-	for _, file := range regenerated {
+	for _, file := range tracked {
 		wanted := footprintOf(providerContent(files, file.rel))
 		if hash, kept := retained[file.rel]; kept && gate.Consent(ctx, file.name, false) {
 			accepted[file.rel] = hash

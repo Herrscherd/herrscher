@@ -9920,8 +9920,8 @@
   },
   {
     "id": "cli.host.fault.connection_token_vendor",
-    "description": "Error of connection add: --token is given for a connection that is not a claude connection",
-    "other": "herrscher: --token applies only to a claude connection: drop --token"
+    "description": "Error of connection add: --token is given for a connection whose backend takes no token",
+    "other": "herrscher: --token applies only to a connection whose backend takes a token: drop --token"
   },
   {
     "id": "cli.host.fault.sign_in_connector_missing",
@@ -9936,17 +9936,22 @@
   {
     "id": "cli.host.fault.connection_token_empty",
     "description": "Error of connection add: the token read from the prompt is empty",
-    "other": "herrscher: the token is empty; paste the long-lived token printed by `claude setup-token`"
+    "other": "herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend"
   },
   {
-    "id": "cli.host.fault.claude_token_exhausted",
-    "description": "Error of a session start: the Claude token of its connection has no quota left in its current window",
-    "other": "herrscher: the Claude token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
+    "id": "cli.host.fault.connection_no_token",
+    "description": "Error of a session start: the connection holds no token in the vault",
+    "other": "herrscher: this connection holds no token in the vault"
   },
   {
-    "id": "cli.host.fault.claude_token_refused",
-    "description": "Error of a session start: Claude refused the token of its connection, which has expired or was revoked",
-    "other": "herrscher: Claude refused the token of this connection, which has expired or was revoked: recreate it with `claude setup-token`, then add it again with `herrscher connection add <connection> --token`"
+    "id": "cli.host.fault.token_exhausted",
+    "description": "Error of a session start: the token of its connection has no quota left in its current window",
+    "other": "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"
+  },
+  {
+    "id": "cli.host.fault.token_refused",
+    "description": "Error of a session start: the backend refused the token of its connection, which has expired or was revoked",
+    "other": "herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`"
   },
   {
     "id": "cli.host.fault.connection_managed",

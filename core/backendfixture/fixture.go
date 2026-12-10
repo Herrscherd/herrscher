@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 const (
@@ -36,7 +37,7 @@ const (
 	envModel       = "TESTBACKEND_MODEL"
 	envOAuthToken  = "TESTBACKEND_OAUTH_TOKEN"
 	envSessionConf = "TESTBACKEND_SESSION_CONFIG"
-	provider       = "testprovider"
+	provider       = config.ProviderOpenAI
 	tokenPrefix    = "testbackend-oauth."
 	quotaMarker    = "testbackend_quota_reached"
 	transcriptsDir = "transcripts"

@@ -9905,23 +9905,28 @@
   },
   {
     "id": "cli.host.fault.connection_token_vendor",
-    "description": "Erreur de connection add : --token est donné pour une connexion qui n’est pas une connexion claude",
-    "other": "herrscher : --token ne s’applique qu’à une connexion claude : retirez --token"
+    "description": "Erreur de connection add : --token est donné pour une connexion dont le backend ne prend pas de jeton",
+    "other": "herrscher : --token ne s’applique qu’à une connexion dont le backend prend un jeton : retirez --token"
   },
   {
     "id": "cli.host.fault.connection_token_empty",
     "description": "Erreur de connection add : le jeton lu à l’invite est vide",
-    "other": "herrscher : le jeton est vide ; collez le jeton long affiché par `claude setup-token`"
+    "other": "herrscher : le jeton est vide ; collez le jeton long affiché par la commande de configuration du backend"
   },
   {
-    "id": "cli.host.fault.claude_token_exhausted",
-    "description": "Erreur de démarrage de session : le jeton claude de sa connexion n’a plus de quota dans sa fenêtre en cours",
-    "other": "herrscher : le jeton claude de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
+    "id": "cli.host.fault.connection_no_token",
+    "description": "Erreur de démarrage de session : la connexion ne détient aucun jeton dans le coffre",
+    "other": "herrscher : cette connexion ne détient aucun jeton dans le coffre"
   },
   {
-    "id": "cli.host.fault.claude_token_refused",
-    "description": "Erreur de démarrage de session : claude a refusé le jeton de sa connexion, expiré ou révoqué",
-    "other": "herrscher : claude a refusé le jeton de cette connexion, expiré ou révoqué : recréez-le avec `claude setup-token`, puis ajoutez-le de nouveau avec `herrscher connection add <connexion> --token`"
+    "id": "cli.host.fault.token_exhausted",
+    "description": "Erreur de démarrage de session : le jeton de sa connexion n’a plus de quota dans sa fenêtre en cours",
+    "other": "herrscher : le jeton de cette connexion n’a plus de quota dans sa fenêtre en cours : attendez la réinitialisation ou faites d’une autre connexion la connexion par défaut"
+  },
+  {
+    "id": "cli.host.fault.token_refused",
+    "description": "Erreur de démarrage de session : le backend a refusé le jeton de sa connexion, expiré ou révoqué",
+    "other": "herrscher : le backend a refusé le jeton de cette connexion, expiré ou révoqué : recréez-le avec la commande de configuration du backend, puis ajoutez-le de nouveau avec `herrscher connection add <connexion> --token`"
   },
   {
     "id": "cli.host.fault.connection_managed",

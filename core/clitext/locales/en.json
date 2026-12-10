@@ -3514,6 +3514,11 @@
     "other": "cannot close session {{.Name}}: sessions {{.Name}} and {{.Owner}} record the same folder: {{.Path}} and {{.From}}, and removing it would delete the folder {{.Owner}} works in; nothing was stopped or removed. Keep the folder with one of them: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then start herrscher serve again"
   },
   {
+    "id": "cli.host.err.declaration",
+    "description": "Reply of the startup check, err a backend declaration that fails validation",
+    "other": "backend {{.Kind}} declaration is invalid, herrscher will not start until it is fixed: {{.Err}}"
+  },
+  {
     "id": "cli.help.param.mcp.weight.role",
     "description": "Help text of the mcp weight --role flag",
     "other": "Role whose MCP profile to measure"

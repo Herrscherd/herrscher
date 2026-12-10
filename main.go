@@ -119,10 +119,25 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
 	refused := refuseRefusedPlugins(messages, lang, stderr)
 	if err := backendkind.ValidateDeclarations(); err != nil {
-		errwriter.New(stderr).Println(err)
+		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
 		return true
 	}
 	return refused
+}
+
+func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, err error) string {
+	var declaration *backendkind.DeclarationError
+	if !errors.As(err, &declaration) {
+		return err.Error()
+	}
+	text, textErr := messages.Text(lang, clitext.HostErrDeclaration, clitext.Params{
+		clitext.ParamKind: declaration.Backend,
+		clitext.ParamErr:  declaration.Err.Error(),
+	})
+	if textErr != nil {
+		return err.Error()
+	}
+	return text
 }
 
 func refuseRefusedPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {

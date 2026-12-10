@@ -3514,6 +3514,11 @@
     "other": "impossible de fermer la session {{.Name}} : les sessions {{.Name}} et {{.Owner}} enregistrent le même dossier : {{.Path}} et {{.From}}, et le supprimer effacerait le dossier où {{.Owner}} travaille ; rien n'a été arrêté ni supprimé. Gardez le dossier à l'une des deux : arrêtez herrscher, copiez {{.File}} de côté, retirez l'entrée de l'autre session de sa liste sessions, puis relancez herrscher serve"
   },
   {
+    "id": "cli.host.err.declaration",
+    "description": "Réponse de la vérification au démarrage, erreur d'une déclaration de backend invalide",
+    "other": "la déclaration du backend {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
+  },
+  {
     "id": "cli.help.param.mcp.weight.role",
     "description": "Texte d'aide de l'option --role de mcp weight",
     "other": "Rôle dont mesurer le profil MCP"

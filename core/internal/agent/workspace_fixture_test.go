@@ -23,6 +23,11 @@ func fixtureAgent(a Agent) Agent {
 	return a
 }
 
+func TestMain(m *testing.M) {
+	ensureFixtureDeclared()
+	os.Exit(m.Run())
+}
+
 func ensureFixtureDeclared() {
 	if _, declared := declaration.Of(backendfixture.Kind); !declared {
 		backendfixture.Declare(&contracts.Default)

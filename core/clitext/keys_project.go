@@ -24,7 +24,6 @@ const (
 	ProjectRepoAdded   = "cli.project.repo_added"
 	ProjectRepoRemoved = "cli.project.repo_removed"
 	ProjectRepoAlready = "cli.project.repo_already"
-	ProjectNoRepo      = "cli.project.no_repo"
 	SessionProjectSet  = "cli.session.project_set"
 )
 
@@ -48,7 +47,6 @@ func projectKeys() map[Key][]string {
 		ProjectRepoAdded:                 {ParamName, ParamRepo},
 		ProjectRepoRemoved:               {ParamName, ParamRepo},
 		ProjectRepoAlready:               {ParamRepo, ParamProject},
-		ProjectNoRepo:                    {ParamProject},
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
 }

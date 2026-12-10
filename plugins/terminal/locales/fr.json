@@ -256,6 +256,11 @@
     "id": "terminal.notice.project.exists"
   },
   {
+    "description": "Session creation: the project holds no repository yet, with the command that adds one",
+    "other": "le projet {{.Name}} n'a aucun dépôt, ajoutez-en un avec project repo-add {{.Name}} <dépôt>",
+    "id": "terminal.notice.project.no_repo"
+  },
+  {
     "description": "Session project change: the repository is not part of the target project, with the command that adds it",
     "other": "le dépôt {{.Repo}} n'appartient pas au projet {{.Project}}, ajoutez-le avec project repo-add {{.Project}} {{.Repo}}",
     "id": "terminal.notice.repo.not_in_project"

@@ -34,13 +34,9 @@ func (h *Handler) resolveRepo(project, repo string) (string, error) {
 		return "", &RepoNotInProjectError{Repo: repo, Project: project}
 	}
 	if len(registered.Repos) == 0 {
-		return "", h.projectWithoutRepo(project)
+		return "", &ProjectNoRepoError{Name: project}
 	}
 	return pickRepo(registered, repo)
-}
-
-func (h *Handler) projectWithoutRepo(project string) error {
-	return localize(h.messages, h.currentLanguage(), fmt.Sprintf("project %q has no repository", project), clitext.ProjectNoRepo, clitext.Params{clitext.ParamProject: project}, ErrProjectNoRepo)
 }
 
 func pickRepo(project state.Project, repo string) (string, error) {
@@ -71,7 +67,7 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
 	}
 	if len(target.Repos) == 0 {
-		return contracts.Result{}, h.projectWithoutRepo(project)
+		return contracts.Result{}, &ProjectNoRepoError{Name: project}
 	}
 	repo := sess.RepoName()
 	if !slices.Contains(target.Repos, repo) {

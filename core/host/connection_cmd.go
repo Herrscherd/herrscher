@@ -31,7 +31,7 @@ var (
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
 	errConnectionType          = errors.New("herrscher: a declared connection has a type that is neither a vendor nor a connector family")
-	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a claude connection: drop --token")
+	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a connection whose backend takes a token: drop --token")
 	errConnectionTokenEmpty    = errors.New("herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
 )
 

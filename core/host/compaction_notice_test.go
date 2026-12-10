@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -88,7 +89,7 @@ func reasonText(t *testing.T, notice contracts.Notice) string {
 
 func TestCompactionNoticeReachesTheGatewayTyped(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})
@@ -125,7 +126,7 @@ func TestCompactionNoticeReachesTheGatewayTyped(t *testing.T) {
 }
 
 func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	f.driver.requestCompaction("", contracts.Conversation{})
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacté"})
@@ -136,7 +137,7 @@ func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
 
 func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 	})
 	f.driver.requestCompaction("", contracts.Conversation{})
@@ -155,7 +156,7 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 
 func TestMalformedNoticeKeepsTheNoteAndTheFigures(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 	})
 	f.driver.requestCompaction("", contracts.Conversation{})
@@ -177,7 +178,7 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 	gateway := newNoticeGateway()
 	gateway.release = make(chan struct{})
 	t.Cleanup(func() { close(gateway.release) })
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})
@@ -196,7 +197,7 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 
 func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "codex", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, "otherkind", compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})
@@ -207,13 +208,13 @@ func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 		t.Fatalf("notice = %+v, want compact.unavailable", got.notice)
 	}
 	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
-	if reason := reasonText(t, got.notice); !strings.Contains(reason, `"s1"`) || !strings.Contains(reason, `"codex"`) {
+	if reason := reasonText(t, got.notice); !strings.Contains(reason, `"s1"`) || !strings.Contains(reason, `"otherkind"`) {
 		t.Fatalf("reason = %q, want the session and its vendor", reason)
 	}
 }
 
 func TestCompactUnavailableNoticeNamesItsReason(t *testing.T) {
-	f := newCompactFixture(t, "codex", compactPolicy(92))
+	f := newCompactFixture(t, "otherkind", compactPolicy(92))
 	_, err := f.driver.compactStages(f.driver.compaction.names, stageNotes{})
 	notice := contracts.NoticeOf(err)
 	if notice.Code != contracts.CodeCompactUnavailable || len(notice.Args) != 1 {
@@ -222,7 +223,7 @@ func TestCompactUnavailableNoticeNamesItsReason(t *testing.T) {
 	if notice.Args[0].Name() != "Reason" || notice.Args[0].Kind() != contracts.ArgText {
 		t.Fatalf("argument = %s %d, want the Reason text", notice.Args[0].Name(), notice.Args[0].Kind())
 	}
-	if reason := reasonText(t, notice); !strings.Contains(reason, `"s1"`) || !strings.Contains(reason, `"codex"`) {
+	if reason := reasonText(t, notice); !strings.Contains(reason, `"s1"`) || !strings.Contains(reason, `"otherkind"`) {
 		t.Fatalf("reason = %q, want the session and its vendor", reason)
 	}
 }
@@ -288,7 +289,7 @@ func openTurnFromElsewhere(t *testing.T, f *compactFixture, tokensIn int) {
 
 func TestAutomaticCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(50), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(50), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})
@@ -303,7 +304,7 @@ func TestAutomaticCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *te
 
 func TestManualCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})
@@ -402,7 +403,7 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 	gateway.release = make(chan struct{})
 	t.Cleanup(func() { close(gateway.release) })
 	logs := &lockedBuffer{}
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 		d.noticeLog = slog.New(slog.NewTextHandler(logs, nil))
@@ -510,7 +511,7 @@ func decodeFailure(t *testing.T, failed contracts.Event) eventwire.CompactionFai
 func TestNoticeDeliveryFailureRelaysTheSuccessAsDoneNeverAsAFailure(t *testing.T) {
 	first := newFailingNoticeGateway()
 	second := newFailingNoticeGateway()
-	f := newConfiguredCompactFixture(t, "claude", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: first}, {Gateway: second}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})

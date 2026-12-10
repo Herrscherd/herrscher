@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
@@ -129,7 +130,7 @@ func compactPolicy(percent int, names ...string) compactionPolicy {
 		percent:        percent,
 		names:          names,
 		plugins:        make(map[string]contracts.Compactor),
-		backends:       map[string]bool{"claude": true},
+		backends:       map[string]bool{backendfixture.Kind: true},
 		historyEditors: make(map[string]bool),
 		warnOnce:       &sync.Once{},
 		historyOnce:    &sync.Once{},
@@ -216,7 +217,7 @@ func mustAnswer(t *testing.T, result contracts.CompactResult) contracts.Event {
 }
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	f.driver.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}}
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
@@ -234,7 +235,7 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 }
 
 func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(50))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(50))
 	openTurn(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 20_000)) {
 		t.Fatal("no automatic compaction after a turn at 75 percent of the window, threshold 50")
@@ -245,7 +246,7 @@ func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
 }
 
 func TestAutomaticCompactionDoesNotLoopOnAnUnmeasuredResult(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(50))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(50))
 	openTurn(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, unmeasuredAnswer(t)) {
 		t.Fatal("first automatic compaction did not run")
@@ -262,7 +263,7 @@ func TestAutomaticCompactionDoesNotLoopOnAnUnmeasuredResult(t *testing.T) {
 }
 
 func TestZeroPercentDisablesAutomaticCompaction(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(0))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(0))
 	openTurn(t, f, 190_000)
 	if compactFrameOrQuiet(t, f, measuredAnswer(t, 1)) {
 		t.Fatal("automatic compaction ran with AutoCompactPercent 0")
@@ -309,8 +310,8 @@ func requireFailure(t *testing.T, failed contracts.Event, code contracts.Code, r
 
 func TestCodexWithCompactorIsCompacted(t *testing.T) {
 	policy := compactPolicy(92)
-	policy.backends["codex"] = true
-	f := newCompactFixture(t, "codex", policy)
+	policy.backends["otherkind"] = true
+	f := newCompactFixture(t, "otherkind", policy)
 	f.driver.requestCompaction("", contracts.Conversation{})
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want a compaction request", got)
@@ -322,7 +323,7 @@ func TestCodexWithCompactorIsCompacted(t *testing.T) {
 }
 
 func TestNoPortAnswerFailsTheCompaction(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	f.driver.requestCompaction("", contracts.Conversation{})
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want a compaction request", got)
@@ -346,7 +347,7 @@ func TestCustomStagesRunInConfiguredOrderBeforeTheBackend(t *testing.T) {
 	var order []string
 	policy := compactPolicy(92, "custom", contracts.CompactStageBackend)
 	policy.plugins["custom"] = recordingCompactor{name: "custom", order: &order, result: contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true}}
-	f := newCompactFixture(t, "claude", policy)
+	f := newCompactFixture(t, backendfixture.Kind, policy)
 	f.driver.requestCompaction("garde les décisions", contracts.Conversation{})
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest || got.Text != "garde les décisions" {
 		t.Fatalf("frame = %+v, want the backend stage with the instruction", got)
@@ -361,7 +362,7 @@ func TestCustomStagesRunInConfiguredOrderBeforeTheBackend(t *testing.T) {
 }
 
 func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(92))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(92))
 	f.driver.requestCompaction("", contracts.Conversation{})
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", got)
@@ -404,7 +405,7 @@ func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 }
 
 func TestMeasuredCompactionStillAboveThresholdDoesNotLoop(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(50))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(50))
 	openTurn(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 150_000)) {
 		t.Fatal("first automatic compaction did not run")
@@ -421,7 +422,7 @@ func TestMeasuredCompactionStillAboveThresholdDoesNotLoop(t *testing.T) {
 }
 
 func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(50))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(50))
 	var percent atomic.Int32
 	f.driver.percentOf = func() int { return int(percent.Load()) }
 	openTurn(t, f, 150_000)
@@ -442,8 +443,8 @@ func TestNoPortWarningIsWrittenOnce(t *testing.T) {
 	policy := compactPolicy(92)
 	var warned []string
 	policy.warn = func(key string, _ map[string]any) { warned = append(warned, key) }
-	policy.warnNoPort("claude")
-	policy.warnNoPort("claude")
+	policy.warnNoPort(backendfixture.Kind)
+	policy.warnNoPort(backendfixture.Kind)
 	if len(warned) != 1 {
 		t.Fatalf("the no-port warning was written %d times, want once", len(warned))
 	}
@@ -476,7 +477,7 @@ func TestCompactionPolicyTakesCodexFromItsManifest(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "codex", Category: contracts.CategoryBackend, Capabilities: contracts.Capabilities{Compactor: true}},
+		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend, Capabilities: contracts.Capabilities{Compactor: true}},
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
 			return seedBackend{}, nil
 		},
@@ -491,7 +492,7 @@ func TestCompactionPolicyTakesCodexFromItsManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
-	if !policy.supports("codex") {
+	if !policy.supports("otherkind") {
 		t.Fatal("codex declares Capabilities.Compactor in its manifest but the policy refuses it")
 	}
 	if policy.supports("cursor") {
@@ -502,9 +503,9 @@ func TestCompactionPolicyTakesCodexFromItsManifest(t *testing.T) {
 func TestContextLimitTableMovesTheAutomaticThreshold(t *testing.T) {
 	t.Setenv(contextwindow.EnvVar(), "")
 	policy := compactPolicy(50)
-	policy.backends["codex"] = true
-	policy.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})
-	f := newCompactFixture(t, "codex", policy)
+	policy.backends["otherkind"] = true
+	policy.limits = contextwindow.NewLimits("", map[string]int{"otherkind": 400_000})
+	f := newCompactFixture(t, "otherkind", policy)
 	openTurn(t, f, 150_000)
 	if compactFrameOrQuiet(t, f, measuredAnswer(t, 20_000)) {
 		t.Fatal("automatic compaction ran at 37 percent of the 400000 window, threshold 50")
@@ -513,19 +514,19 @@ func TestContextLimitTableMovesTheAutomaticThreshold(t *testing.T) {
 
 func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 	t.Setenv(contextwindow.EnvVar(), "")
-	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"codex": 400_000})
+	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
-	if got := policy.limits.Limit("codex"); got != 400_000 {
+	if got := policy.limits.Limit("otherkind"); got != 400_000 {
 		t.Fatalf("Limit(codex) = %d, want the table's 400000", got)
 	}
 	t.Setenv(contextwindow.EnvVar(), "12345")
-	policy, err = newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"codex": 400_000})
+	policy, err = newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
-	if got := policy.limits.Limit("codex"); got != 12345 {
+	if got := policy.limits.Limit("otherkind"); got != 12345 {
 		t.Fatalf("Limit(codex) = %d, want the env's 12345", got)
 	}
 }
@@ -533,7 +534,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 func TestUnknownContextLimitVendorIsWarnedAboutOnce(t *testing.T) {
 	var warned []string
 	warn := func(_ string, params map[string]any) { warned = append(warned, fmt.Sprint(params[nameParam])) }
-	warnUnknownContextLimits(warn, map[string]int{"codex": 400_000, "Claude": 300_000, "ghost": 1}, []string{"codex", "claude"})
+	warnUnknownContextLimits(warn, map[string]int{"otherkind": 400_000, "Testbackend": 300_000, "ghost": 1}, []string{"otherkind", backendfixture.Kind})
 	if len(warned) != 1 || warned[0] != "ghost" {
 		t.Fatalf("warnings = %q, want one line naming the unknown vendor ghost", warned)
 	}
@@ -544,26 +545,26 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "codexA", ChannelID: "c1", Vendor: "codex"}); err != nil {
+	if err = st.AddSession(state.Session{Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "claudeA", ChannelID: "c2", Vendor: "claude"}); err != nil {
+	if err = st.AddSession(state.Session{Name: "claudeA", ChannelID: "c2", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(50)
-	policy.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})
+	policy.limits = contextwindow.NewLimits("", map[string]int{"otherkind": 400_000})
 	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(discardLogger()), policy, modelTermsFor(nil))
 	byName := make(map[string]contracts.SessionInfo, len(infos))
 	for _, info := range infos {
 		byName[info.Name] = info
 	}
-	if got := byName["codexA"].ContextWindow; got != 400_000 {
+	if got := byName["otherkindA"].ContextWindow; got != 400_000 {
 		t.Fatalf("codex session ContextWindow = %d, want the table's 400000", got)
 	}
 	if got := byName["claudeA"].ContextWindow; got != 200_000 {
 		t.Fatalf("claude session ContextWindow = %d, want the built-in 200000", got)
 	}
-	if got := byName["codexA"].AutoCompactPercent; got != 50 {
+	if got := byName["otherkindA"].AutoCompactPercent; got != 50 {
 		t.Fatalf("codex session AutoCompactPercent = %d, want 50", got)
 	}
 	raw, err := json.Marshal(infos)
@@ -580,7 +581,7 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "claudeLong", ChannelID: "c3", Vendor: "claude", ModelID: "claude-long"}); err != nil {
+	if err = st.AddSession(state.Session{Name: "claudeLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "claude-long"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	terms := func(session state.Session) modelTerms {
@@ -596,7 +597,7 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 }
 
 func TestAutomaticCompactionStillAboveThresholdSaysSoInFrench(t *testing.T) {
-	f := newCompactFixture(t, "claude", compactPolicy(50))
+	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(50))
 	f.driver.operator = fixedLanguageSource(i18n.French)
 	openTurn(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 150_000)) {

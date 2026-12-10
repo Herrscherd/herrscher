@@ -25,9 +25,9 @@ import (
 
 func TestSelectBackendVendorPrecedence(t *testing.T) {
 	plugins := []contracts.Plugin{
-		{Manifest: contracts.Manifest{Kind: "claude"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
-		{Manifest: contracts.Manifest{Kind: "codex"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
-		{Manifest: contracts.Manifest{Kind: "cursor"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
+		{Manifest: contracts.Manifest{Kind: backendfixture.Kind}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
+		{Manifest: contracts.Manifest{Kind: "otherkind"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
+		{Manifest: contracts.Manifest{Kind: "thirdkind"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
 	}
 	tests := []struct {
 		name        string
@@ -35,11 +35,12 @@ func TestSelectBackendVendorPrecedence(t *testing.T) {
 		env         string
 		want        string
 		wantUnknown bool
+		wantErr     error
 	}{
-		{name: "explicit beats env", session: "cursor", env: "codex", want: "cursor"},
-		{name: "env beats fallback", env: "codex", want: "codex"},
-		{name: "fallback is first", want: "claude"},
-		{name: "unknown is an error", session: "gemini", env: "codex", wantUnknown: true},
+		{name: "explicit beats env", session: "thirdkind", env: "otherkind", want: "thirdkind"},
+		{name: "env beats fallback", env: "otherkind", want: "otherkind"},
+		{name: "no choice among several is refused", wantErr: errDefaultBackendUnset},
+		{name: "unknown is an error", session: "fourthkind", env: "otherkind", wantUnknown: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -49,6 +50,12 @@ func TestSelectBackendVendorPrecedence(t *testing.T) {
 				desired = os.Getenv("HERRSCHER_BACKEND")
 			}
 			plugin, err := selectBackend(desired, plugins)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("selectBackend(%q) err = %v, want %v", desired, err, tt.wantErr)
+				}
+				return
+			}
 			if tt.wantUnknown {
 				assertUnknownBackend(t, err, desired)
 				return
@@ -96,14 +103,14 @@ func TestBuildBackendForSelectsByVendor(t *testing.T) {
 			},
 		}
 	}
-	contracts.Default.Register(makePlugin("claude"))
-	contracts.Default.Register(makePlugin("codex"))
+	contracts.Default.Register(makePlugin(backendfixture.Kind))
+	contracts.Default.Register(makePlugin("otherkind"))
 
-	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "codex", Cmd: "codex --model gpt-5.6"}); err != nil {
+	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "otherkind", Cmd: "otherkind --model gpt-5.6"}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
-	if built != "codex" {
-		t.Fatalf("built %q, want codex", built)
+	if built != "otherkind" {
+		t.Fatalf("built %q, want otherkind", built)
 	}
 }
 
@@ -111,27 +118,26 @@ func TestBuildBackendForInfersVendorFromCmd(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
 	setBackendEnv(t, "")
 
 	var built string
-	makePlugin := func(kind string) contracts.Plugin {
-		return contracts.Plugin{
-			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: kind}}},
-			Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-				built = kind
-				return seedBackend{}, nil
-			},
-		}
-	}
-	contracts.Default.Register(makePlugin("codex"))
-	contracts.Default.Register(makePlugin("claude"))
+	backendfixture.DeclareWith(&contracts.Default, nil, func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+		built = backendfixture.Kind
+		return seedBackend{}, nil
+	})
+	contracts.Default.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: "otherkind"}}},
+		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+			built = "otherkind"
+			return seedBackend{}, nil
+		},
+	})
 
-	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: "/usr/bin/claude --model claude-opus-5-5 --effort medium"}); err != nil {
+	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: "/usr/bin/" + backendfixture.Kind + " --model test-model --effort medium"}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
-	if built != "claude" {
-		t.Fatalf("built %q, want claude: a vendorless session must run the backend its cmd names, not the first registered one", built)
+	if built != backendfixture.Kind {
+		t.Fatalf("built %q, want %s: a vendorless session must run the backend its cmd names, not the first registered one", built, backendfixture.Kind)
 	}
 }
 
@@ -150,14 +156,14 @@ func TestNewSeedBackendResolvesRelativeWorktreeOnce(t *testing.T) {
 
 	var gotDir string
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "codex", Category: contracts.CategoryBackend},
+		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend},
 		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			gotDir = cfg.Settings["dir"]
 			return seedBackend{}, nil
 		},
 	})
 
-	sess := state.Session{Vendor: "codex", Worktree: relative}
+	sess := state.Session{Vendor: "otherkind", Worktree: relative}
 	if _, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
@@ -264,23 +270,11 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	backendfixture.Declare(&contracts.Default)
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{
-			Kind:     "codex",
-			Category: contracts.CategoryBackend,
-			Models: []contracts.ModelSpec{
-				{ID: "gpt-gateway", Label: "GPT Gateway", Arg: "gpt-gateway", Route: contracts.RouteGateway},
-			},
-		},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-			return seedBackend{}, nil
-		},
-	})
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
 	t.Setenv("NEUBLOX_GATEWAY_URL", "")
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "")
 
-	sess := state.Session{Vendor: "codex", ModelID: "gpt-gateway"}
+	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gpt-gateway"}
 	_, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil)
 	if err == nil {
 		t.Fatal("newSeedBackend succeeded with a gateway-route model and no gateway credentials; want fail-closed error")
@@ -289,7 +283,7 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 		t.Fatalf("error does not indicate the gateway credential path was reached: %v", err)
 	}
 
-	legacy := state.Session{Vendor: "codex"}
+	legacy := state.Session{Vendor: backendfixture.Kind}
 	if _, err := newSeedBackend(context.Background(), newHostMessages(), legacy, nil, nil); err != nil {
 		t.Fatalf("legacy path (no ModelID) failed: %v", err)
 	}
@@ -439,66 +433,56 @@ func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
 
 	var seenKey atomic.Value
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		seenKey.Store(request.Header.Get("X-Api-Key"))
+		seenKey.Store(request.Header.Get("Authorization"))
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(upstream.Close)
-	keys := keysWithUpstream(t, "anthropic", upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
+	keys := keysWithUpstream(t, backendfixture.Provider, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
-	settings := registerClaudeWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
+	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
 	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, Account: "perso"}, keys, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	env := contracts.ParseEnvSetting(settings()["env"])
-	if got := env["CLAUDE_CONFIG_DIR"]; got != profileDir {
-		t.Fatalf("seed profile dir = %q, want the stored account %q", got, profileDir)
+	if got, want := env[backendfixture.SessionConfigEnv], filepath.Join(profileDir, proxyHomeDir, backendfixture.SessionConfigFile); got != want {
+		t.Fatalf("%s = %q, want the config file in the stored account's proxy home %q", backendfixture.SessionConfigEnv, got, want)
 	}
-	token := env["ANTHROPIC_API_KEY"]
+	token := env["TESTBACKEND_API_KEY"]
 	if token == "" || token == "sk-main" {
 		t.Fatalf("seed carries %q, want a grant token and never the real key", token)
 	}
-	if status := askProxy(t, env["ANTHROPIC_BASE_URL"], token); status != http.StatusOK {
+	if status := askProxy(t, env["TESTBACKEND_BASE_URL"], token); status != http.StatusOK {
 		t.Fatalf("grant token status %d, want 200 through the proxy", status)
 	}
-	if got := seenKey.Load(); got != "sk-main" {
+	if got := seenKey.Load(); got != "Bearer sk-main" {
 		t.Fatalf("upstream got key %v, want the real key injected by the proxy", got)
 	}
 }
 
 func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
 	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gateway.example")
-	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "neublox-secret")
+	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "gateway-secret")
 	keys := keysWithUpstream(t, "openai", "https://api.openai.example", map[string]string{"KEY_MAIN": "sk-openai"})
 
 	var settings map[string]string
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{
-			Kind:     "codex",
-			Category: contracts.CategoryBackend,
-			Models: []contracts.ModelSpec{
-				{ID: "gpt-gateway", Label: "GPT Gateway", Arg: "gpt-gateway", Route: contracts.RouteGateway},
-			},
-		},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			settings = cfg.Settings
-			return seedBackend{}, nil
-		},
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		settings = cfg.Settings
+		return seedBackend{}, nil
 	})
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: "codex", ModelID: "gpt-gateway"}, keys, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gpt-gateway"}, keys, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	for name, value := range contracts.ParseEnvSetting(settings["env"]) {
-		if strings.Contains(value, "neublox-secret") {
-			t.Fatalf("seed env %s carries the projet-a token", name)
+		if strings.Contains(value, "gateway-secret") {
+			t.Fatalf("seed env %s carries the gateway token", name)
 		}
 	}
-	if base := contracts.ParseEnvSetting(settings["env"])["OPENAI_BASE_URL"]; !strings.HasPrefix(base, "http://127.0.0.1") {
+	if base := contracts.ParseEnvSetting(settings["env"])[backendfixture.BaseURLEnv]; !strings.HasPrefix(base, "http://127.0.0.1") {
 		t.Fatalf("gateway base = %q, want the local key proxy", base)
 	}
 }
@@ -519,28 +503,23 @@ func TestConsolidationFailureIsWarnedInTheSessionLanguage(t *testing.T) {
 	}
 }
 
-func TestPreferredBackendIsClaudeUnlessTheEnvironmentNamesOne(t *testing.T) {
-	for env, want := range map[string]string{"": "claude", "codex": "codex", "antigravity": "antigravity"} {
+func TestPreferredBackendIsTheEnvironmentChoice(t *testing.T) {
+	for env, want := range map[string]string{"": "", "otherkind": "otherkind", "thirdkind": "thirdkind"} {
 		if got := PreferredBackend(func(string) string { return env }); got != want {
 			t.Fatalf("PreferredBackend with HERRSCHER_BACKEND=%q = %q, want %q", env, got, want)
 		}
 	}
 }
 
-func TestPreferredBackendStaysTheFallbackWhateverTheImportOrder(t *testing.T) {
+func TestSeveralBackendsWithoutAChoiceAreRefusedWhateverTheImportOrder(t *testing.T) {
 	var registry contracts.Registry
-	for _, kind := range []string{"antigravity", "claude", "codex"} {
+	for _, kind := range []string{"thirdkind", backendfixture.Kind, "otherkind"} {
 		registry.Register(contracts.Plugin{
 			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
 			Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil },
 		})
 	}
-	registry.PreferBackend(PreferredBackend(func(string) string { return "" }))
-	plugin, err := selectBackend("", registry.Backends())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if plugin.Manifest.Kind != "claude" {
-		t.Fatalf("fallback backend = %q, want claude even when antigravity registers first", plugin.Manifest.Kind)
+	if _, err := selectBackend(PreferredBackend(func(string) string { return "" }), registry.Backends()); !errors.Is(err, errDefaultBackendUnset) {
+		t.Fatalf("selectBackend without a choice: err = %v, want errDefaultBackendUnset", err)
 	}
 }

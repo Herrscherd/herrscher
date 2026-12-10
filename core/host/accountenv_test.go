@@ -89,8 +89,8 @@ func TestDefaultProfileAppliesWhenTheSessionChoosesNone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
-	if env["CODEX_HOME"] != dirOf(t, store, backendfixture.Kind, mustProfile(t, "perso")) {
-		t.Fatalf("CODEX_HOME = %q, want the vendor default", env["CODEX_HOME"])
+	if env["TESTBACKEND_HOME"] != dirOf(t, store, backendfixture.Kind, mustProfile(t, "perso")) {
+		t.Fatalf("TESTBACKEND_HOME = %q, want the vendor default", env["TESTBACKEND_HOME"])
 	}
 }
 
@@ -168,7 +168,7 @@ func TestResumingUnderFollowsOnlySessionsWithoutAnAccount(t *testing.T) {
 		{Name: "a", Vendor: backendfixture.Kind, ResumeToken: "t"},
 		{Name: "b", Vendor: backendfixture.Kind, Account: "perso", ResumeToken: "t"},
 		{Name: "c", Vendor: backendfixture.Kind},
-		{Name: "d", Vendor: backendfixture.Kind, ResumeToken: "t"},
+		{Name: "d", Vendor: "otherkind", ResumeToken: "t"},
 	}
 	got := resumingUnder(sessions, backendfixture.Kind)
 	if len(got) != 1 || got[0] != "a" {
@@ -226,7 +226,7 @@ func TestProfileUsersCountsSessionsFollowingTheDefault(t *testing.T) {
 		{Name: "explicite", Vendor: backendfixture.Kind, Account: "perso"},
 		{Name: "defaut", Vendor: backendfixture.Kind},
 		{Name: "autre", Vendor: backendfixture.Kind, Account: "boulot"},
-		{Name: "codex", Vendor: backendfixture.Kind},
+		{Name: "autre-vendeur", Vendor: "otherkind"},
 	}
 	if got := profileUsers(sessions, backendfixture.Kind, "perso", false); !slices.Equal(got, []string{"explicite"}) {
 		t.Fatalf("users of a non-default profile = %v, want the session that chose it", got)
@@ -270,13 +270,9 @@ func TestSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: backendfixture.Kind, Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: backendfixture.Kind}}},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			got = cfg
-			return seedBackend{}, nil
-		},
+	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		got = cfg
+		return seedBackend{}, nil
 	})
 	root, store := profileRoot(t, backendfixture.Kind, "perso")
 	keys := keysWith(t, backendfixture.Provider, map[string]string{"KEY_MAIN": "real-value"})

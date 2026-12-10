@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -16,10 +17,10 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	createTestProfile(t, catalog, "max-1")
 	createTestProfile(t, catalog, "max-2")
 	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("claude:max-1", "claude", catalog.liveness(newHostMessages())); err != nil {
+	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -27,10 +28,10 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bound.Connection != "claude:max-1" {
+	if bound.Connection != "testbackend:max-1" {
 		t.Fatalf("session connection = %q, want the default claude:max-1", bound.Connection)
 	}
-	if err = st.SetDefaultConnection("claude:max-2", "claude", catalog.liveness(newHostMessages())); err != nil {
+	if err = st.SetDefaultConnection("testbackend:max-2", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")
@@ -38,10 +39,10 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again.Connection != "claude:max-1" {
+	if again.Connection != "testbackend:max-1" {
 		t.Fatalf("session connection = %q after the default moved, want the bound claude:max-1 kept", again.Connection)
 	}
-	if persisted, _ := st.FindSession("revue"); persisted.Connection != "claude:max-1" {
+	if persisted, _ := st.FindSession("revue"); persisted.Connection != "testbackend:max-1" {
 		t.Fatalf("persisted connection = %q, want claude:max-1", persisted.Connection)
 	}
 }
@@ -49,7 +50,7 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 func TestASessionBoundToAVanishedConnectionIsReported(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude", Connection: "claude:gone"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind, Connection: "testbackend:gone"}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -63,10 +64,10 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("claude:max-1", "claude", catalog.liveness(newHostMessages())); err != nil {
+	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -77,13 +78,13 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, first.Add(20*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if got := lastUsedOf(t, st, "claude:max-1"); !got.Equal(first) {
+	if got := lastUsedOf(t, st, "testbackend:max-1"); !got.Equal(first) {
 		t.Fatalf("lastUsed = %v, want %v: a second resolution within the minute must not write", got, first)
 	}
 	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, first.Add(90*time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if got := lastUsedOf(t, st, "claude:max-1"); !got.Equal(first.Add(90 * time.Second)) {
+	if got := lastUsedOf(t, st, "testbackend:max-1"); !got.Equal(first.Add(90 * time.Second)) {
 		t.Fatalf("lastUsed = %v, want the resolution after a minute", got)
 	}
 }
@@ -91,7 +92,7 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 func TestASessionWithNoDefaultOfItsTypeRunsWithoutAConnection(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "codex"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: "otherkind"}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -115,20 +116,20 @@ func lastUsedOf(t *testing.T, st *state.State, connID string) time.Time {
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetDefaultConnection("claude:work", "claude", catalog.liveness(newHostMessages())); err != nil {
+	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
 	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "claude:work"}))
+	err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if !errors.Is(err, state.ErrConnectionInUse) || !strings.Contains(err.Error(), "revue") {
 		t.Fatalf("remove of a bound declared connection gave %v, want ErrConnectionInUse naming the session revue", err)
 	}
@@ -148,10 +149,10 @@ func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 	if err := st.SetDefaultConnection("github:perso", "github", live); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetDefaultConnection("claude:max-1", "claude", live); err != nil {
+	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, live); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -172,7 +173,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "github:perso"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -183,7 +184,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	if bound.Connection != "" {
 		t.Fatalf("session connection = %q with only a connector default, want none: no session binds a connector connection", bound.Connection)
 	}
-	if _, err = addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "claude:work", connDefaultParam: "true"})); err != nil {
+	if _, err = addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")
@@ -191,7 +192,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bound.Connection != "claude:work" {
+	if bound.Connection != "testbackend:work" {
 		t.Fatalf("session connection = %q, want the claude default: the vendor lookup must still work beside a connector default", bound.Connection)
 	}
 }

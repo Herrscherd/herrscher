@@ -29,6 +29,8 @@ const (
 	SessionConfigEnv = envSessionConf
 	// SessionConfigFile is the name of the config file a gateway route writes under its session folder.
 	SessionConfigFile = configFile
+	// ModelEnv is the variable the fixture reads the model it runs from.
+	ModelEnv = envModel
 	// Provider is the upstream key pool the fixture gateway takes its keys from.
 	Provider = provider
 
@@ -39,6 +41,7 @@ const (
 	envOAuthToken  = "TESTBACKEND_OAUTH_TOKEN"
 	envSessionConf = "TESTBACKEND_SESSION_CONFIG"
 	provider       = config.ProviderOpenAI
+	gatewayModel   = "gpt-gateway"
 	tokenPrefix    = "testbackend-oauth."
 	quotaMarker    = "testbackend_quota_reached"
 	transcriptsDir = "transcripts"
@@ -47,21 +50,37 @@ const (
 
 // Declare registers the testbackend fixture declaration into registry.
 func Declare(registry *contracts.Registry) {
-	registry.Register(plugin(nil))
+	registry.Register(plugin(nil, nil, nil))
 }
 
 // DeclareWithLimits registers the testbackend fixture declaration with the given limit reader into registry.
 func DeclareWithLimits(registry *contracts.Registry, limits contracts.LimitReader) {
-	registry.Register(plugin(limits))
+	registry.Register(plugin(limits, nil, nil))
 }
 
-func plugin(limits contracts.LimitReader) contracts.Plugin {
-	return contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: Kind, Category: contracts.CategoryBackend},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+// DeclareWith registers the testbackend fixture declaration with the given models, its backend built by build.
+func DeclareWith(registry *contracts.Registry, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (contracts.Backend, error)) {
+	registry.Register(plugin(nil, models, build))
+}
+
+func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (contracts.Backend, error)) contracts.Plugin {
+	if models == nil {
+		models = []contracts.ModelSpec{{ID: gatewayModel, Label: "Gateway model", Arg: gatewayModel, Route: contracts.RouteGateway}}
+	}
+	if build == nil {
+		build = func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
 			return fakeBackend{}, nil
+		}
+	}
+	return contracts.Plugin{
+		Manifest: contracts.Manifest{
+			Kind:     Kind,
+			Category: contracts.CategoryBackend,
+			Models:   models,
+			Config:   []contracts.Setting{{Key: "cmd", Default: Kind}},
 		},
-		Limits: limits,
+		Backend: build,
+		Limits:  limits,
 		Declaration: &contracts.BackendDeclaration{
 			Login:         contracts.LoginDeclaration{Command: []string{Kind, "login"}, Form: contracts.LoginBrowser},
 			Status:        []string{Kind, "status"},
@@ -85,6 +104,10 @@ func (fakeBackend) Respond(context.Context, contracts.Prompt, func(contracts.Bac
 	return "", nil
 }
 
+func (fakeBackend) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+	return contracts.CompactResult{Done: true}, nil
+}
+
 func (fakeBackend) Close() error { return nil }
 
 type workspacePreparer struct{}
@@ -97,7 +120,7 @@ type gatewayPreparer struct{}
 
 func (gatewayPreparer) PrepareGateway(_ context.Context, route contracts.GatewayRoute) (contracts.GatewayPreparation, error) {
 	return contracts.GatewayPreparation{
-		Env:   map[string]string{envSessionConf: filepath.Join(route.SessionDir, configFile), envGatewayKey: route.Token},
+		Env:   map[string]string{envSessionConf: filepath.Join(route.SessionDir, configFile), envGatewayKey: route.Token, envBaseURL: route.BaseURL},
 		Files: map[string]string{configFile: fmt.Sprintf(`{"base_url":%q}`, route.BaseURL)},
 	}, nil
 }

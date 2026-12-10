@@ -24,7 +24,7 @@ const (
 
 var errTokenExhausted = errors.New("herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
 
-var errTokenRefused = errors.New("herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again")
+var errTokenRefused = errors.New("herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
 
 var errConnectionNoToken = errors.New("herrscher: this connection holds no token in the vault")
 

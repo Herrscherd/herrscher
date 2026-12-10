@@ -23,20 +23,20 @@ func creds(t *testing.T) contracts.GatewayCreds {
 }
 
 func TestGatewayEnvClaudeSetsBothHalves(t *testing.T) {
-	env := gatewayEnvFor("claude", creds(t), "glm-4.7")
-	if env["ANTHROPIC_BASE_URL"] != "https://gw.neublox.xyz" {
-		t.Errorf("ANTHROPIC_BASE_URL = %q", env["ANTHROPIC_BASE_URL"])
+	env := gatewayEnvFor(backendfixture.Kind, creds(t), "glm-4.7")
+	if env["TESTBACKEND_BASE_URL"] != "https://gw.neublox.xyz" {
+		t.Errorf("TESTBACKEND_BASE_URL = %q", env["TESTBACKEND_BASE_URL"])
 	}
-	if env["ANTHROPIC_API_KEY"] != "tok-123" {
-		t.Errorf("ANTHROPIC_API_KEY = %q", env["ANTHROPIC_API_KEY"])
+	if env["TESTBACKEND_API_KEY"] != "tok-123" {
+		t.Errorf("TESTBACKEND_API_KEY = %q", env["TESTBACKEND_API_KEY"])
 	}
 }
 
 func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
-	env := gatewayEnvFor("claude", creds(t), "claude-opus-5")
+	env := gatewayEnvFor(backendfixture.Kind, creds(t), "claude-opus-5")
 
-	if strings.TrimSpace(env["ANTHROPIC_API_KEY"]) == "" {
-		t.Error("ANTHROPIC_API_KEY doit être posé avec une valeur non vide")
+	if strings.TrimSpace(env["TESTBACKEND_API_KEY"]) == "" {
+		t.Error("TESTBACKEND_API_KEY doit être posé avec une valeur non vide")
 	}
 	if _, hasOld := env["ANTHROPIC_AUTH_TOKEN"]; hasOld {
 		t.Error("ANTHROPIC_AUTH_TOKEN ne doit plus être posé : les deux ensemble donnent un 401")
@@ -62,7 +62,7 @@ func TestGatewayEnvNeverHalfSet(t *testing.T) {
 }
 
 func TestGatewayEnvUnknownVendorIsEmpty(t *testing.T) {
-	if env := gatewayEnvFor("cursor", creds(t), "m"); len(env) != 0 {
+	if env := gatewayEnvFor("thirdkind", creds(t), "m"); len(env) != 0 {
 		t.Fatalf("gatewayEnvFor(cursor) = %+v, want empty", env)
 	}
 }
@@ -128,7 +128,7 @@ func TestNativeSpawnEnvironmentCarriesNoGatewayVariables(t *testing.T) {
 	CaptureGatewayCreds()
 
 	spawnEnv, err := spawnEnvFor(newHostMessages(), CatalogEntry{
-		Vendor:    "claude",
+		Vendor:    backendfixture.Kind,
 		ModelSpec: contracts.ModelSpec{ID: "m", Label: "M", Arg: "m", Route: contracts.RouteNative},
 	}, os.Getenv)
 	if err != nil {
@@ -176,7 +176,7 @@ func TestLoadGatewayCredsAcceptsFullConfig(t *testing.T) {
 
 func TestBackendRequestNativeInjectsNothing(t *testing.T) {
 	env, err := spawnEnvFor(newHostMessages(), CatalogEntry{
-		Vendor:    "claude",
+		Vendor:    backendfixture.Kind,
 		ModelSpec: contracts.ModelSpec{ID: "m", Label: "M", Arg: "m", Route: contracts.RouteNative},
 	}, func(string) string { return "" })
 	if err != nil {
@@ -189,7 +189,7 @@ func TestBackendRequestNativeInjectsNothing(t *testing.T) {
 
 func TestBackendRequestGatewayWithoutCredsFails(t *testing.T) {
 	_, err := spawnEnvFor(newHostMessages(), CatalogEntry{
-		Vendor:    "claude",
+		Vendor:    backendfixture.Kind,
 		ModelSpec: contracts.ModelSpec{ID: "g", Label: "G", Arg: "g", Route: contracts.RouteGateway},
 	}, func(string) string { return "" })
 	if err == nil {
@@ -199,7 +199,7 @@ func TestBackendRequestGatewayWithoutCredsFails(t *testing.T) {
 
 func TestBuildBackendForRejectsUnknownModel(t *testing.T) {
 	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: "claude", Cmd: "claude", ModelID: "no-such-model",
+		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "no-such-model",
 	})
 	if err == nil {
 		t.Fatal("BuildBackendFor accepted an unknown model ID")
@@ -211,7 +211,7 @@ func TestBuildBackendForRejectsUnknownModel(t *testing.T) {
 
 func TestBuildBackendForRefusesAModellessSpawnUnderGatewayOnly(t *testing.T) {
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "gateway-only")
-	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "claude", Cmd: "claude"})
+	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind})
 	if err == nil {
 		t.Fatal("BuildBackendFor spawned with no model under gateway-only. It would run on the local login")
 	}
@@ -226,14 +226,14 @@ func TestBuildBackendForWithoutModelIDKeepsLegacyPath(t *testing.T) {
 	contracts.Default = contracts.Registry{}
 	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},
+		Manifest: contracts.Manifest{Kind: backendfixture.Kind, Category: contracts.CategoryBackend},
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
 			return seedBackend{}, nil
 		},
 	})
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: "claude", Cmd: "claude", Kind: "oneshot",
+		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Kind: "oneshot",
 	}); err != nil {
 		t.Fatalf("legacy path (no ModelID) failed: %v", err)
 	}
@@ -244,18 +244,11 @@ func gatewayPlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{
-			Kind: "claude", Category: contracts.CategoryBackend,
-			Models: []contracts.ModelSpec{{
-				ID: "gw-opus", Label: "GW Opus", Arg: "opus", Route: contracts.RouteGateway,
-			}},
-		},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			*gotCfg = cfg
-			return seedBackend{}, nil
-		},
+	backendfixture.DeclareWith(&contracts.Default, []contracts.ModelSpec{{
+		ID: "gw-opus", Label: "GW Opus", Arg: "opus", Route: contracts.RouteGateway,
+	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		*gotCfg = cfg
+		return seedBackend{}, nil
 	})
 	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gw.neublox.xyz")
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "tok-123")
@@ -266,7 +259,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: "claude", ModelID: "gw-opus",
+		Cmd: backendfixture.Kind, ModelID: "gw-opus",
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -275,14 +268,14 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 		t.Fatal(`no "env" setting handed to the plugin: the gateway credentials never reached the backend`)
 	}
 	env := contracts.ParseEnvSetting(raw)
-	if env["ANTHROPIC_BASE_URL"] != "https://gw.neublox.xyz" {
-		t.Errorf("ANTHROPIC_BASE_URL = %q", env["ANTHROPIC_BASE_URL"])
+	if env["TESTBACKEND_BASE_URL"] != "https://gw.neublox.xyz" {
+		t.Errorf("TESTBACKEND_BASE_URL = %q", env["TESTBACKEND_BASE_URL"])
 	}
-	if env["ANTHROPIC_API_KEY"] != "tok-123" {
-		t.Errorf("ANTHROPIC_API_KEY = %q", env["ANTHROPIC_API_KEY"])
+	if env["TESTBACKEND_API_KEY"] != "tok-123" {
+		t.Errorf("TESTBACKEND_API_KEY = %q", env["TESTBACKEND_API_KEY"])
 	}
-	if env["ANTHROPIC_MODEL"] != "opus" {
-		t.Errorf("ANTHROPIC_MODEL = %q", env["ANTHROPIC_MODEL"])
+	if env[backendfixture.ModelEnv] != "opus" {
+		t.Errorf("%s = %q", backendfixture.ModelEnv, env[backendfixture.ModelEnv])
 	}
 }
 
@@ -291,18 +284,11 @@ func nativePlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{
-			Kind: "claude", Category: contracts.CategoryBackend,
-			Models: []contracts.ModelSpec{{
-				ID: "native-opus", Label: "Opus", Arg: "opus", Route: contracts.RouteNative,
-			}},
-		},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			*gotCfg = cfg
-			return seedBackend{}, nil
-		},
+	backendfixture.DeclareWith(&contracts.Default, []contracts.ModelSpec{{
+		ID: "native-opus", Label: "Opus", Arg: "opus", Route: contracts.RouteNative,
+	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		*gotCfg = cfg
+		return seedBackend{}, nil
 	})
 }
 
@@ -311,7 +297,7 @@ func TestBuildBackendForSetsModelSettingOnNativeRoute(t *testing.T) {
 	nativePlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: "claude", ModelID: "native-opus",
+		Cmd: backendfixture.Kind, ModelID: "native-opus",
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -325,7 +311,7 @@ func TestBuildBackendForSetsModelSettingOnGatewayRoute(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: "claude", ModelID: "gw-opus",
+		Cmd: backendfixture.Kind, ModelID: "gw-opus",
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -338,7 +324,7 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 	var cfg contracts.PluginConfig
 	gatewayPlugin(t, &cfg)
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "codex", Category: contracts.CategoryBackend},
+		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend},
 		Backend: func(_ context.Context, c contracts.PluginConfig) (contracts.Backend, error) {
 			cfg = c
 			return seedBackend{}, nil
@@ -346,12 +332,12 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 	})
 
 	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: "codex", Cmd: "codex", ModelID: "gw-opus",
+		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opus",
 	})
 	if err == nil {
 		t.Fatal("a codex spawn carrying a claude model was accepted; it would run on the machine's own login")
 	}
-	if !strings.Contains(err.Error(), "codex") || !strings.Contains(err.Error(), "gw-opus") {
+	if !strings.Contains(err.Error(), "otherkind") || !strings.Contains(err.Error(), "gw-opus") {
 		t.Fatalf("error names neither the vendor nor the model: %v", err)
 	}
 }
@@ -360,7 +346,7 @@ func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 	var cfg contracts.PluginConfig
 	nativePlugin(t, &cfg)
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: "claude", Cmd: "claude", ModelID: "native-opus",
+		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opus",
 	}); err != nil {
 		t.Fatalf("matching vendor+model rejected: %v", err)
 	}
@@ -378,7 +364,7 @@ func TestBuildBackendForRefusesGatewayModelWithRemoteBackend(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 	fake := &fakeRemoteResolver{}
 
-	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: "claude", ModelID: "gw-opus", resolver: fake})
+	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: backendfixture.Kind, ModelID: "gw-opus", resolver: fake})
 	if err == nil {
 		t.Fatal("a gateway model resolved through the remote backend resolver must be refused, not silently stripped of its credentials")
 	}
@@ -391,7 +377,7 @@ func TestBuildBackendForRefusesGatewayModelWithRemoteBackend(t *testing.T) {
 }
 
 func TestBuildBackendForKeepsRemoteBackendWithoutModel(t *testing.T) {
-	be, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "claude", Cmd: "claude", resolver: &fakeRemoteResolver{}})
+	be, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, resolver: &fakeRemoteResolver{}})
 	if err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -403,7 +389,7 @@ func TestBuildBackendForKeepsRemoteBackendWithoutModel(t *testing.T) {
 func TestBuildBackendForRefusesAccountWithRemoteBackend(t *testing.T) {
 	fake := &fakeRemoteResolver{}
 
-	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "claude", Cmd: "claude", Account: "perso", resolver: fake})
+	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Account: "perso", resolver: fake})
 	if err == nil {
 		t.Fatal("an account on a remote backend must be refused, not silently ignored")
 	}
@@ -450,14 +436,10 @@ func seedBackendSettings(t *testing.T, sess state.Session) contracts.PluginConfi
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
 	var got contracts.PluginConfig
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			got = cfg
-			return seedBackend{}, nil
-		},
+	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		got = cfg
+		return seedBackend{}, nil
 	})
 	if _, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
@@ -467,7 +449,7 @@ func seedBackendSettings(t *testing.T, sess state.Session) contracts.PluginConfi
 
 func TestASeedBackendIsHandedTheLearnedSkillHomeOfItsWorktree(t *testing.T) {
 	worktree := t.TempDir()
-	got := seedBackendSettings(t, state.Session{Vendor: "claude", Cmd: "claude", Worktree: worktree})
+	got := seedBackendSettings(t, state.Session{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Worktree: worktree})
 	if want := skills.LearnedHome(worktree); got.Get("skill-root") != want {
 		t.Fatalf("skill-root %q reached the backend, want %q", got.Get("skill-root"), want)
 	}
@@ -476,7 +458,7 @@ func TestASeedBackendIsHandedTheLearnedSkillHomeOfItsWorktree(t *testing.T) {
 func TestASeedBackendWithoutADirectoryIsHandedTheSkillHomeOfTheWorkingDirectory(t *testing.T) {
 	cwd := t.TempDir()
 	t.Chdir(cwd)
-	got := seedBackendSettings(t, state.Session{Vendor: "claude", Cmd: "claude"})
+	got := seedBackendSettings(t, state.Session{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind})
 	if want := skills.LearnedHome(cwd); got.Get("skill-root") != want {
 		t.Fatalf("skill-root %q, want %q where a session with no directory projects its skills", got.Get("skill-root"), want)
 	}
@@ -487,7 +469,7 @@ func TestASeedBackendIsHandedNoSkillRootThroughALinkedHome(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), skills.LearnedHome(worktree)); err != nil {
 		t.Fatal(err)
 	}
-	got := seedBackendSettings(t, state.Session{Vendor: "claude", Cmd: "claude", Worktree: worktree})
+	got := seedBackendSettings(t, state.Session{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Worktree: worktree})
 	if root, ok := got.Settings["skill-root"]; ok {
 		t.Fatalf("skill-root %q through a linked .herrscher would open a directory outside the worktree to the vendor", root)
 	}

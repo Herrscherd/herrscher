@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -58,7 +59,7 @@ func seedWithAutomaticCompactionAndPublish(backend contracts.Backend, timeout ti
 			return backend, nil
 		},
 	}
-	sess := state.Session{Name: "seed-a", Vendor: "claude", ChannelID: "channel"}
+	sess := state.Session{Name: "seed-a", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-1", nil, runtime)
 }
 

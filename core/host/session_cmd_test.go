@@ -56,7 +56,7 @@ func TestCompactQueuesAManualCompactionWithItsInstruction(t *testing.T) {
 }
 
 func TestCompactRefusesBackendWithoutCompactor(t *testing.T) {
-	store, sessions, queue := compactCmdFixture(t, "cursor")
+	store, sessions, queue := compactCmdFixture(t, "thirdkind")
 	input := contracts.Input{Args: map[string]string{paramName: "api"}}
 
 	_, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input)

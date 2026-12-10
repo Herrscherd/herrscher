@@ -144,7 +144,7 @@ func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	if _, ok := env[backendfixture.TokenEnv]; ok {
 		t.Fatal("no token is stored: the session must not carry one")
 	}
-	if env["CLAUDE_CONFIG_DIR"] == "" {
+	if env[backendfixture.HomeEnv] == "" {
 		t.Fatalf("env = %v, want the local profile when no token is stored", env)
 	}
 }
@@ -241,6 +241,11 @@ func TestStoreFailureRollsTheDeclaredConnectionBack(t *testing.T) {
 }
 
 func TestTokenIsRefusedForAConnectionOfAKindWithoutOne(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	plain := testBackendPlugin("plainkind")
+	plain.Declaration.Gateway = contracts.GatewayEnv{BaseURLEnv: "PLAINKIND_BASE_URL"}
+	contracts.Default.Register(plain)
 	fx := isolateTokenTest(t)
 	_, err := addWithToken(t, fx, "plainkind:work", tokenSentinel+"\n")
 	if !errors.Is(err, errConnectionTokenVendor) {

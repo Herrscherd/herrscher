@@ -1404,7 +1404,7 @@
   {
     "id": "connection.type_unknown",
     "description": "connection add names a type that cannot be declared; Name is that type",
-    "other": "herrscher: {{.Name}} is not a type a declared connection can have: a vendor (claude, codex or grok) or a connector family"
+    "other": "herrscher: {{.Name}} is not a type a declared connection can have: a backend or a connector family"
   },
   {
     "id": "connection.name_invalid",

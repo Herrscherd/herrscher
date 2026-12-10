@@ -190,6 +190,24 @@ func TestBranchScopeRefusesAnOriginHeadNamedLikeAFlag(t *testing.T) {
 	}
 }
 
+func TestTurnScopeLoadsWhenOriginHeadNamesAFlag(t *testing.T) {
+	dir := initRepo(t)
+	gitIn(t, dir, "update-ref", "refs/remotes/origin/--output=x", "master")
+	gitIn(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/--output=x")
+	writeRepoFile(t, dir, "a.txt", "one\nTWO\n")
+
+	report, err := newGitRepo(dir, nil).loadDiff(t.Context(), diffScopeTurn, "")
+	if err != nil {
+		t.Fatalf("turn scope must load while the branch scope refuses: %v", err)
+	}
+	if _, ok := findDiffFile(report.Files, "a.txt"); !ok {
+		t.Fatalf("turn files = %+v, want a.txt", report.Files)
+	}
+	if report.Base != "" {
+		t.Fatalf("base = %q, want none: the refused origin/HEAD is not replaced by another base", report.Base)
+	}
+}
+
 func TestCommitStagesEverythingWithTheGivenMessage(t *testing.T) {
 	dir := initRepo(t)
 	writeRepoFile(t, dir, "b.txt", "new\n")

@@ -53,6 +53,7 @@ type coordinator struct {
 	mu       sync.Mutex
 	reported map[string]map[string]bool
 	expected map[string]int
+	gates    map[string]chan struct{}
 }
 
 func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string) bool) *coordinator {
@@ -60,6 +61,7 @@ func newCoordinator(messages *hostMessages, creator sessionCreator, agents agent
 		messages: messages, creator: creator, agents: agents, wt: worktrees, sessions: sessions, closer: closer, seed: seed,
 		reported: make(map[string]map[string]bool),
 		expected: make(map[string]int),
+		gates:    make(map[string]chan struct{}),
 	}
 }
 
@@ -320,6 +322,12 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		return "", wrapHost(c.messages, err, "report.wrap", nil)
 	}
 
+	leave, entered := c.enterDelivery(ctx, from.Parent)
+	if !entered {
+		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, "report.wrap", nil)
+	}
+	defer leave()
+
 	c.mu.Lock()
 	if c.reported[from.Parent] == nil {
 		c.reported[from.Parent] = make(map[string]bool)
@@ -342,7 +350,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: "parent", Name: from.Parent}, "report.wrap", nil)
+		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, "report.wrap", nil)
 	}
 	return from.Parent, nil
 }
@@ -362,6 +370,27 @@ func (c *coordinator) unmarkReported(parent, worker string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.reported[parent], worker)
+}
+
+func (c *coordinator) enterDelivery(ctx context.Context, parent string) (func(), bool) {
+	gate := c.deliveryGate(parent)
+	select {
+	case gate <- struct{}{}:
+		return func() { <-gate }, true
+	case <-ctx.Done():
+		return nil, false
+	}
+}
+
+func (c *coordinator) deliveryGate(parent string) chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	gate, ok := c.gates[parent]
+	if !ok {
+		gate = make(chan struct{}, 1)
+		c.gates[parent] = gate
+	}
+	return gate
 }
 
 func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (string, error) {

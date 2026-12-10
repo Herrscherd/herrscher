@@ -318,6 +318,7 @@ func (r gitRepo) diffFrom(ctx context.Context, scope diffScope, turnStart string
 	case diffScopeBranch:
 		return r.branchOrigin(ctx, report)
 	case diffScopeTurn:
+		report.Base = r.turnBase(ctx)
 		if turnStart != "" {
 			return turnStart, nil
 		}
@@ -326,10 +327,23 @@ func (r gitRepo) diffFrom(ctx context.Context, scope diffScope, turnStart string
 	return "", errUnknownScope
 }
 
+func (r gitRepo) turnBase(ctx context.Context) string {
+	base, err := r.baseBranch(ctx)
+	if errors.Is(err, errBaseRefused) {
+		return ""
+	}
+	return base
+}
+
 func (r gitRepo) branchOrigin(ctx context.Context, report *diffReport) (string, error) {
-	if report.Base == "" {
+	base, err := r.baseBranch(ctx)
+	if err != nil {
+		return "", err
+	}
+	if base == "" {
 		return "", errNoBase
 	}
+	report.Base = base
 	mergeBase, err := r.git(ctx, "merge-base", "HEAD", gitenv.EndOfOptions, report.Base)
 	if err != nil {
 		return "", err
@@ -356,11 +370,6 @@ func (r gitRepo) loadDiff(ctx context.Context, scope diffScope, turnStart string
 	if report.Author, err = r.optionalValue(ctx, "config", "--get", "user.name"); err != nil {
 		return report, err
 	}
-	base, err := r.baseBranch(ctx)
-	if err != nil {
-		return report, err
-	}
-	report.Base = base
 	now, err := r.snapshot(ctx)
 	if err != nil {
 		return report, err

@@ -97,7 +97,7 @@ func withoutVariables(environ, names []string) []string {
 }
 
 func grokLoginStatus() setupCommand {
-	return setupCommand{name: grokCLI, args: []string{"models"}, unset: accounts.GrokKeyVariables()}
+	return setupCommand{name: grokCLI, args: []string{"models"}, unset: accounts.StatusEnvDrop(kindGrok)}
 }
 
 func execRunner(ctx context.Context, cmd setupCommand) ([]byte, error) {

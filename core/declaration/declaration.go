@@ -122,3 +122,7 @@ func ProfileEnv(kind, dir string) (map[string]string, error) {
 	}
 	return decl.ProfileEnv(dir)
 }
+
+func ProfileKinds() []string {
+	return Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Home.Env != "" })
+}

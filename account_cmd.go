@@ -12,8 +12,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -101,7 +101,7 @@ func listAccounts(ctx context.Context, messages *clitext.Messages, store account
 		return err
 	}
 	native := translator.Text(clitext.AccountNativeLabel, nil)
-	for _, vendor := range []string{declaration.Claude, declaration.Codex, declaration.Grok} {
+	for _, vendor := range declaration.ProfileKinds() {
 		if err := emitf(output, "%-8s %-10s %s\n", vendor, native, loginState(ctx, translator, vendor, nil)); err != nil {
 			return err
 		}

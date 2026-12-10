@@ -190,23 +190,33 @@ func TestRecreatedWorkerUnderAnOrphanedNameIsCounted(t *testing.T) {
 func TestForgottenOrphanLeavesNoMarkBehind(t *testing.T) {
 	world := newCohortWorld()
 	world.leaveOrphan(t)
-	world.sessions.remove("lead-scripter")
-	delete(world.wt.branches, world.wt.Branch("lead-scripter"))
-	world.refusedSeed = ""
 	world.coordinator.forget("lead-scripter")
+	world.recreateByHand("lead-scripter", "")
 
-	workers, err := world.coordinator.FanOut(context.Background(), contracts.FanOutRequest{
-		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b"},
+	world.assertSoleWorkerDelivers(t, "lead-scripter")
+}
+
+func TestSessionRecreatedUnderAnOrphanedNameIsNotAnOrphan(t *testing.T) {
+	world := newCohortWorld()
+	world.leaveOrphan(t)
+	world.recreateByHand("lead-scripter", "incarnation-neuve")
+
+	world.assertSoleWorkerDelivers(t, "lead-scripter")
+}
+
+func (w *cohortWorld) recreateByHand(name, incarnation string) {
+	w.sessions.remove(name)
+	w.sessions.list = append(w.sessions.list, state.Session{
+		Name: name, Incarnation: incarnation, Project: "proj", Parent: "lead", Worktree: "/wt/" + name,
 	})
-	if err != nil || len(workers) != 2 {
-		t.Fatalf("fanout after the orphan was closed = %v, %v; want two workers", workers, err)
+}
+
+func (w *cohortWorld) assertSoleWorkerDelivers(t *testing.T, worker string) {
+	t.Helper()
+	if _, err := w.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: worker, Summary: "fait"}); err != nil {
+		t.Fatalf("report of %s: %v", worker, err)
 	}
-	for _, worker := range workers {
-		if _, err := world.coordinator.Report(context.Background(), contracts.ReportRequest{FromSession: worker, Summary: "fait"}); err != nil {
-			t.Fatalf("report of %s: %v", worker, err)
-		}
-	}
-	if last := world.leadMessages[len(world.leadMessages)-1]; !strings.Contains(last, "(2/2)") || !strings.Contains(last, "cohorte complète") {
-		t.Fatalf("last report = %q, want the sealed cohort complete at (2/2)", last)
+	if len(w.leadMessages) != 1 || !strings.Contains(w.leadMessages[0], "(1/1)") {
+		t.Fatalf("lead messages = %v, want one report counted as (1/1)", w.leadMessages)
 	}
 }

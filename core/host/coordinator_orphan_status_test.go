@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"io"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -46,7 +48,7 @@ func TestDelegateStatusCarriesTheWholeOrphanNotice(t *testing.T) {
 }
 
 const (
-	statusLeakPath   = "/home/shan/.work/repo"
+	statusLeakPath   = "/srv/private/repo"
 	statusLeakSecret = "token=sk-SECRET-123"
 )
 
@@ -79,14 +81,59 @@ func TestRefusalStatusNeverCarriesRawCauses(t *testing.T) {
 	}
 }
 
+func TestEveryCoordinationStatusNamesTheOrphan(t *testing.T) {
+	launches := []struct {
+		name   string
+		launch func(context.Context, *sessionDriver)
+	}{
+		{name: "handoff", launch: func(ctx context.Context, d *sessionDriver) { d.handoffTask(ctx, "scripter", "écris le module") }},
+		{name: "route", launch: func(ctx context.Context, d *sessionDriver) { d.routeTask(ctx, "", "écris le module") }},
+		{name: "fanout", launch: func(ctx context.Context, d *sessionDriver) {
+			d.launchCohort(ctx, "scripter", []string{"écris le module"})
+		}},
+	}
+	languages := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{name: "english", lang: i18n.English, want: `session "lead-scripter" is still running`},
+		{name: "french", lang: i18n.French, want: `la session "lead-scripter" reste en marche`},
+	}
+	for _, launch := range launches {
+		for _, language := range languages {
+			t.Run(launch.name+" "+language.name, func(t *testing.T) {
+				closer := &fakeCloser{err: errors.New("close " + statusLeakPath + " " + statusLeakSecret)}
+				agents := fakeAgents{
+					known:  map[string]bool{"scripter": true},
+					roster: []agent.Agent{{Name: "scripter", Tags: []string{"module"}}},
+				}
+				status := statusAfter(language.lang, orphanCoordinator(closer, agents,
+					[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}), launch.launch)
+
+				assertNoRawCause(t, status)
+				if !strings.Contains(status, language.want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
+					t.Fatalf("public status %q does not carry the whole orphan notice", status)
+				}
+			})
+		}
+	}
+}
+
 func delegateStatusWith(lang i18n.Language, coordinator contracts.Coordinator) string {
+	return statusAfter(lang, coordinator, func(ctx context.Context, d *sessionDriver) {
+		d.delegateTask(ctx, "scripter", "écris le module")
+	})
+}
+
+func statusAfter(lang i18n.Language, coordinator contracts.Coordinator, launch func(context.Context, *sessionDriver)) string {
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
 	d.operator = fixedLanguageSource(lang)
 	d.coordinator = coordinator
 	var emitted []contracts.Event
 	d.emitTap = func(e contracts.Event) { emitted = append(emitted, e) }
 
-	d.delegateTask(cancelledContext(), "scripter", "écris le module")
+	launch(cancelledContext(), d)
 
 	return firstStatusText(emitted)
 }

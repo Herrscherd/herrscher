@@ -54,7 +54,7 @@ type coordinator struct {
 	reported map[string]map[string]bool
 	expected map[string]int
 	gates    map[string]chan struct{}
-	orphans  map[string]bool
+	orphans  map[string]string
 }
 
 func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string) bool) *coordinator {
@@ -63,7 +63,7 @@ func newCoordinator(messages *hostMessages, creator sessionCreator, agents agent
 		reported: make(map[string]map[string]bool),
 		expected: make(map[string]int),
 		gates:    make(map[string]chan struct{}),
-		orphans:  make(map[string]bool),
+		orphans:  make(map[string]string),
 	}
 }
 
@@ -135,8 +135,8 @@ func (c *coordinator) cohortSize(sessions []state.Session, parent string) int {
 	defer c.mu.Unlock()
 	count := 0
 	for idx := range sessions {
-		s := sessions[idx]
-		if s.Parent == parent && !c.orphans[s.Name] {
+		s := &sessions[idx]
+		if s.Parent == parent && !c.isOrphanLocked(s) {
 			count++
 		}
 	}
@@ -144,9 +144,10 @@ func (c *coordinator) cohortSize(sessions []state.Session, parent string) int {
 }
 
 func (c *coordinator) markOrphan(name string) {
+	orphan, _ := c.findSession(name)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.orphans[name] = true
+	c.orphans[name] = orphan.Incarnation
 }
 
 func (c *coordinator) unmarkOrphan(name string) {
@@ -155,10 +156,15 @@ func (c *coordinator) unmarkOrphan(name string) {
 	delete(c.orphans, name)
 }
 
-func (c *coordinator) isOrphan(name string) bool {
+func (c *coordinator) isOrphan(session *state.Session) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.orphans[name]
+	return c.isOrphanLocked(session)
+}
+
+func (c *coordinator) isOrphanLocked(session *state.Session) bool {
+	incarnation, marked := c.orphans[session.Name]
+	return marked && incarnation == session.Incarnation
 }
 
 type spawnPlan struct {
@@ -333,7 +339,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	if !ok {
 		return "", wrapHost(c.messages, &UnknownError{Kind: kindWorker, Name: req.FromSession}, "report.wrap", nil)
 	}
-	if c.isOrphan(from.Name) {
+	if c.isOrphan(&from) {
 		return "", wrapHost(c.messages, &orphanReportError{messages: c.messages, Session: from.Name}, "report.wrap", nil)
 	}
 	if from.Parent == "" {

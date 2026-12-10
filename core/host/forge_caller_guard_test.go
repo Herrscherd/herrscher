@@ -40,7 +40,7 @@ func TestAViewerGetsNoTokenForACoveredRepository(t *testing.T) {
 }
 
 func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
-	registerOnlyForgePlugin(t, githubPlugin(nil))
+	registerOnlyForgePlugin(t, testForgePlugin(nil))
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
 		t.Fatal(err)

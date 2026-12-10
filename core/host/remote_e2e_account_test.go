@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	githubActionsVar      = "GITHUB_ACTIONS"
+	ciRunnerVar           = "GITHUB_ACTIONS"
 	linuxMachineIDFile    = "/etc/machine-id"
 	remoteMachineIDScript = `case $(uname -s) in Darwin) sysctl -n kern.uuid ;; *) cat /etc/machine-id ;; esac`
 )
@@ -53,7 +53,7 @@ func trimmedFile(name string) string {
 }
 
 func dedicatedEscape(getenv func(string) string) bool {
-	return getenv(dedicatedTargetVar) == "1" && getenv(githubActionsVar) == "true"
+	return getenv(dedicatedTargetVar) == "1" && getenv(ciRunnerVar) == "true"
 }
 
 type accountRefusal string
@@ -151,7 +151,7 @@ func TestE2ETargetOfThisAccountIsRefused(t *testing.T) {
 	}
 }
 
-func TestE2EDedicatedEscapeNeedsGitHubActions(t *testing.T) {
+func TestE2EDedicatedEscapeNeedsTheCIRunner(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
@@ -159,10 +159,10 @@ func TestE2EDedicatedEscapeNeedsGitHubActions(t *testing.T) {
 	}{
 		{"nothing set", nil, false},
 		{"dedicated alone on a developer machine", map[string]string{dedicatedTargetVar: "1"}, false},
-		{"GitHub Actions alone", map[string]string{githubActionsVar: "true"}, false},
-		{"dedicated and GitHub Actions", map[string]string{dedicatedTargetVar: "1", githubActionsVar: "true"}, true},
-		{"dedicated is not 1", map[string]string{dedicatedTargetVar: "yes", githubActionsVar: "true"}, false},
-		{"GitHub Actions is not true", map[string]string{dedicatedTargetVar: "1", githubActionsVar: "false"}, false},
+		{"CI runner alone", map[string]string{ciRunnerVar: "true"}, false},
+		{"dedicated and CI runner", map[string]string{dedicatedTargetVar: "1", ciRunnerVar: "true"}, true},
+		{"dedicated is not 1", map[string]string{dedicatedTargetVar: "yes", ciRunnerVar: "true"}, false},
+		{"CI runner is not true", map[string]string{dedicatedTargetVar: "1", ciRunnerVar: "false"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

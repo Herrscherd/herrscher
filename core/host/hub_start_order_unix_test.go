@@ -33,7 +33,7 @@ func TestAMissingVaultKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.
 }
 
 func TestAConfigFileThatIsNotJSONRefusesTheStartBeforeItWritesAnything(t *testing.T) {
-	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"github.com/owner/repo": {"labels": ["ready"]}}`)
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"issueTriggers": {"forge.example.test/owner/repo": {"labels": ["ready"]}}`)
 }
 
 func requireRefusedBeforeAnyWrite(t *testing.T, options Options, configJSON string) {

@@ -22,7 +22,7 @@ func forgeSnapshot(forge *health.Forge) health.Snapshot {
 func forgeSnapshotWith(report contracts.ProbeReport, forge *health.Forge) health.Snapshot {
 	return health.Snapshot{Checks: []health.Check{{
 		Group:  health.GroupForge,
-		Name:   "github",
+		Name:   "testforge",
 		Report: report,
 		Facts:  health.Facts{Forge: forge},
 	}}}
@@ -200,7 +200,7 @@ func TestRunnerKeepsTheFactsAProbeReturns(t *testing.T) {
 	run := func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
 		return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Forge: &health.Forge{Source: contracts.TokenSourceEnv}}
 	}
-	checks, _ := health.Runner{}.Run(context.Background(), []health.Probe{{Check: health.Check{Group: health.GroupForge, Name: "github"}, Run: run}}, false)
+	checks, _ := health.Runner{}.Run(context.Background(), []health.Probe{{Check: health.Check{Group: health.GroupForge, Name: "testforge"}, Run: run}}, false)
 	if checks[0].Facts.Forge == nil || checks[0].Facts.Forge.Source != contracts.TokenSourceEnv {
 		t.Fatalf("check facts = %+v, want the forge facts the probe returned", checks[0].Facts)
 	}

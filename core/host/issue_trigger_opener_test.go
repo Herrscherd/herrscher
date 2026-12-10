@@ -13,14 +13,14 @@ import (
 
 func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *connectorHost {
 	t.Helper()
-	registerOnlyForgePlugin(t, githubPlugin(nil))
+	registerOnlyForgePlugin(t, testForgePlugin(nil))
 	catalog := connectors.Open(t.TempDir(), testForgeKind)
 	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: []string{"herrscherd/herrscher"}, Agents: agents}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-forge"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	fake := connectorstest.New(t, testForgeKind)
-	fake.UseKeyedHost("github.com")
+	fake.UseKeyedHost("forge.example.test")
 	return &connectorHost{families: map[string]*connectorVerbs{
 		testForgeKind: {service: connectors.NewService(catalog, fake.Connector())},
 	}}
@@ -28,7 +28,7 @@ func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *conn
 
 func issueTriggerTarget(t *testing.T, agent string) issuetrigger.Target {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("github.com/herrscherd/herrscher")
+	repo, err := contracts.ParseRepoRef("forge.example.test/herrscherd/herrscher")
 	if err != nil {
 		t.Fatalf("ParseRepoRef: %v", err)
 	}

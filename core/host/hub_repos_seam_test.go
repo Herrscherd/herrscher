@@ -22,11 +22,11 @@ func (f listingForge) Repositories(context.Context, contracts.PageRequest) (cont
 
 func listedForgeRepo(t *testing.T, repoText string) contracts.ForgeRepo {
 	t.Helper()
-	ref, err := contracts.ParseRepoRef("github.com/" + repoText)
+	ref, err := contracts.ParseRepoRef("forge.example.test/" + repoText)
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo, err := contracts.NewForgeRepo(ref.Host(), contracts.ForgeRepoFields{Repo: ref, CloneURL: "https://github.com/" + repoText + ".git", Description: repoText})
+	repo, err := contracts.NewForgeRepo(ref.Host(), contracts.ForgeRepoFields{Repo: ref, CloneURL: "https://forge.example.test/" + repoText + ".git", Description: repoText})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func listedForgeRepo(t *testing.T, repoText string) contracts.ForgeRepo {
 func connectedHubWithForge(t *testing.T, listed []contracts.ForgeRepo, folders ...string) *hub {
 	t.Helper()
 	t.Setenv("PATH", t.TempDir())
-	registerOnlyForgePlugin(t, githubPlugin(listingForge{repos: listed}))
+	registerOnlyForgePlugin(t, testForgePlugin(listingForge{repos: listed}))
 	h := newTestHub(t)
 	if err := h.st.SetWorkspace(t.TempDir()); err != nil {
 		t.Fatal(err)

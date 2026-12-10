@@ -18,7 +18,7 @@ func keyedConnection(name string, repos []string, agents map[string]Access) Inst
 func serviceWithSecrets(t *testing.T, secrets map[string]string, instances ...Instance) Service {
 	t.Helper()
 	fake := connectorstest.New(t, testFamily)
-	fake.UseKeyedHost("github.com")
+	fake.UseKeyedHost("forge.example.test")
 	catalog := Open(t.TempDir(), testFamily)
 	for _, instance := range instances {
 		var stored map[string]string
@@ -41,9 +41,9 @@ func forgeRepo(t *testing.T, text string) contracts.ForgeRepoRef {
 	return repo
 }
 
-func githubHost(t *testing.T) contracts.ForgeHost {
+func testForgeHost(t *testing.T) contracts.ForgeHost {
 	t.Helper()
-	host, err := contracts.ParseForgeHost("github.com")
+	host, err := contracts.ParseForgeHost("forge.example.test")
 	if err != nil {
 		t.Fatalf("ParseForgeHost: %v", err)
 	}
@@ -52,26 +52,26 @@ func githubHost(t *testing.T) contracts.ForgeHost {
 
 func TestAnAdmittedAgentGetsTheTokenOfTheInstanceCoveringTheRepository(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		keyedConnection("forge", []string{"Herrscherd/Herrscher"}, map[string]Access{"karamon": AccessWrite}))
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectWrite)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectWrite)
 	if err != nil {
 		t.Fatalf("ForgeCredentials: %v", err)
 	}
-	token, err := creds.Token(t.Context(), githubHost(t))
+	token, err := creds.Token(t.Context(), testForgeHost(t))
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
-	if token.Secret() != "gh-forge" {
+	if token.Secret() != "forge-secret" {
 		t.Fatalf("token = %q, want the secret of the admitted instance", token.Secret())
 	}
 }
 
 func TestAnInstanceNotAdmittedForTheLevelGivesNoCredentials(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		keyedConnection("forge", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectWrite)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectWrite)
 	if !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused", err)
 	}
@@ -82,17 +82,17 @@ func TestAnInstanceNotAdmittedForTheLevelGivesNoCredentials(t *testing.T) {
 
 func TestARepositoryOutsideTheFoldersGivesNoCredentials(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		keyedConnection("forge", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessSend}))
-	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/other"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
+	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/other"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused for a repository outside Folders", err)
 	}
 }
 
 func TestAnOperatorWithoutACoveringConnectionGetsNoCredentials(t *testing.T) {
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		keyedConnection("forge", []string{"herrscherd/herrscher"}, nil))
-	if _, err := service.ForgeCredentials(t.Context(), Operator(), forgeRepo(t, "github.com/herrscherd/other"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
+	if _, err := service.ForgeCredentials(t.Context(), Operator(), forgeRepo(t, "forge.example.test/herrscherd/other"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused for the operator with no covering connection", err)
 	}
 }
@@ -100,16 +100,16 @@ func TestAnOperatorWithoutACoveringConnectionGetsNoCredentials(t *testing.T) {
 func TestAnInstanceWithoutItsSecretGivesNoCredentials(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	fake := connectorstest.New(t, testFamily)
-	fake.UseKeyedHost("github.com")
+	fake.UseKeyedHost("forge.example.test")
 	catalog := Open(t.TempDir(), testFamily)
 	instance := Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: []string{"herrscherd/herrscher"}, Agents: map[string]Access{"karamon": AccessRead}}
 	if err := catalog.Add(t.Context(), instance, nil, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	service := NewService(catalog, fake.Connector())
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectRead)
 	if err == nil {
-		_, err = creds.Token(t.Context(), githubHost(t))
+		_, err = creds.Token(t.Context(), testForgeHost(t))
 	}
 	if !errors.Is(err, contracts.ErrForgeNotConnected) {
 		t.Fatalf("err = %v, want ErrForgeNotConnected for an instance holding no secret", err)
@@ -118,9 +118,9 @@ func TestAnInstanceWithoutItsSecretGivesNoCredentials(t *testing.T) {
 
 func TestTheTokenIsNeverGivenForAnotherForgeHost(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		keyedConnection("forge", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
 		t.Fatalf("ForgeCredentials: %v", err)
 	}
@@ -142,11 +142,11 @@ func TestAnAgentNeverReceivesAnotherInstancesToken(t *testing.T) {
 	service := serviceWithSecrets(t, map[string]string{"alpha": "gh-alpha", "omega": "gh-omega"},
 		keyedConnection("alpha", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessNone}),
 		keyedConnection("omega", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
 		t.Fatalf("ForgeCredentials: %v", err)
 	}
-	token, err := creds.Token(t.Context(), githubHost(t))
+	token, err := creds.Token(t.Context(), testForgeHost(t))
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
@@ -157,10 +157,10 @@ func TestAnAgentNeverReceivesAnotherInstancesToken(t *testing.T) {
 
 func TestARefusalCarriesNoSecret(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		keyedConnection("forge", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	_, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectSend)
-	if err == nil || strings.Contains(err.Error(), "gh-forge") {
+	_, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectSend)
+	if err == nil || strings.Contains(err.Error(), "forge-secret") {
 		t.Fatalf("err = %v, want a refusal that carries no secret", err)
 	}
 }
@@ -177,16 +177,16 @@ func TestARepositoryOnAnotherHostIsRefusedWithoutAnyToken(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	refused := []string{
 		"gitlab.example.org/herrscherd/herrscher",
-		"api.github.com/herrscherd/herrscher",
-		"github.com.evil.example/herrscherd/herrscher",
-		"evilgithub.com/herrscherd/herrscher",
-		"github.com:8443/herrscherd/herrscher",
+		"api.forge.example.test/herrscherd/herrscher",
+		"forge.example.test.evil.example/herrscherd/herrscher",
+		"evilforge.example.test/herrscherd/herrscher",
+		"forge.example.test:8443/herrscherd/herrscher",
 		"g1thub.com/herrscherd/herrscher",
-		"githubb.com/herrscherd/herrscher",
+		"forgeb.example.test/herrscherd/herrscher",
 	}
 	for _, raw := range refused {
 		t.Run(raw, func(t *testing.T) {
-			service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+			service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 				hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessWrite}))
 			repo, err := contracts.ParseRepoRef(raw)
 			if err != nil {
@@ -211,23 +211,23 @@ func TestANonAsciiHomographOfTheHostNeverReachesTheConnection(t *testing.T) {
 
 func TestTheSameHostWrittenInAnotherCaseIsTheSameConnection(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "GitHub.com/herrscherd/herrscher"), contracts.EffectRead)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "Forge.example.test/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
 		t.Fatalf("ForgeCredentials: %v", err)
 	}
-	if _, err := creds.Token(t.Context(), githubHost(t)); err != nil {
+	if _, err := creds.Token(t.Context(), testForgeHost(t)); err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 }
 
 func TestAConnectionOnAnEnterpriseHostServesOnlyThatHost(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		hostedConnection("forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
-		t.Fatalf("github.com repository on an Enterprise connection: err = %v, want ErrRepositoryRefused", err)
+	if _, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectRead); !errors.Is(err, ErrRepositoryRefused) {
+		t.Fatalf("forge.example.test repository on an Enterprise connection: err = %v, want ErrRepositoryRefused", err)
 	}
 	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.com:8443/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
@@ -243,33 +243,33 @@ func TestAConnectionOnAnEnterpriseHostServesOnlyThatHost(t *testing.T) {
 }
 
 func TestAHostWithATrailingDotIsRefusedAtParsing(t *testing.T) {
-	if _, err := contracts.ParseRepoRef("github.com./herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
+	if _, err := contracts.ParseRepoRef("forge.example.test./herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
 		t.Fatalf("ParseRepoRef(trailing dot) err = %v, want ErrInvalidRepoRef", err)
 	}
 }
 
 func TestAHostWithUserinfoIsRefusedAtParsing(t *testing.T) {
-	if _, err := contracts.ParseRepoRef("karamon@github.com/herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
+	if _, err := contracts.ParseRepoRef("karamon@forge.example.test/herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
 		t.Fatalf("ParseRepoRef(userinfo) err = %v, want ErrInvalidRepoRef", err)
 	}
 }
 
-func TestAnExplicitDefaultPortIsTheSameGitHubHost(t *testing.T) {
+func TestAnExplicitDefaultPortIsTheSameForgeHost(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "github.com:443/herrscherd/herrscher"), contracts.EffectRead)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.test:443/herrscherd/herrscher"), contracts.EffectRead)
 	if err != nil {
-		t.Fatalf("ForgeCredentials on github.com:443: %v", err)
+		t.Fatalf("ForgeCredentials on forge.example.test:443: %v", err)
 	}
-	if _, err := creds.Token(t.Context(), githubHost(t)); err != nil {
-		t.Fatalf("Token on github.com:443: %v", err)
+	if _, err := creds.Token(t.Context(), testForgeHost(t)); err != nil {
+		t.Fatalf("Token on forge.example.test:443: %v", err)
 	}
 }
 
 func TestAnExplicitPortNotRegisteredOnTheConnectionIsRefused(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		hostedConnection("forge.example.com:8443", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
 	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "forge.example.com:9443/herrscherd/herrscher"), contracts.EffectRead)
 	if !errors.Is(err, ErrRepositoryRefused) {
@@ -282,9 +282,9 @@ func TestAnExplicitPortNotRegisteredOnTheConnectionIsRefused(t *testing.T) {
 
 func TestTheIssueTriggerIdentityGetsNoRightOfItsOwn(t *testing.T) {
 	trigger := Caller{Session: "issue-trigger", Incarnation: "issue-trigger", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"reviewer": AccessWrite}))
-	creds, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead)
+	creds, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectRead)
 	if !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("err = %v, want ErrRepositoryRefused: the target agent has no right on the repository", err)
 	}
@@ -295,12 +295,12 @@ func TestTheIssueTriggerIdentityGetsNoRightOfItsOwn(t *testing.T) {
 
 func TestTheIssueTriggerIdentityActsWithTheRightOfTheTargetAgentOnly(t *testing.T) {
 	trigger := Caller{Session: "issue-trigger", Incarnation: "issue-trigger", Agent: "karamon"}
-	service := serviceWithSecrets(t, map[string]string{"forge": "gh-forge"},
+	service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 		hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}))
-	if _, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectRead); err != nil {
+	if _, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectRead); err != nil {
 		t.Fatalf("read by the target agent: %v", err)
 	}
-	if _, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "github.com/herrscherd/herrscher"), contracts.EffectWrite); !errors.Is(err, ErrRepositoryRefused) {
+	if _, err := service.ForgeCredentials(t.Context(), trigger, forgeRepo(t, "forge.example.test/herrscherd/herrscher"), contracts.EffectWrite); !errors.Is(err, ErrRepositoryRefused) {
 		t.Fatalf("write by the target agent with a read right: err = %v, want ErrRepositoryRefused", err)
 	}
 }
@@ -310,8 +310,8 @@ func TestTwoHostsCoveringOneFolderGiveEachHostItsOwnToken(t *testing.T) {
 	agents := map[string]Access{"karamon": AccessWrite}
 	gitlab := keyedConnection("gitlab", []string{"herrscherd/herrscher"}, agents)
 	gitlab.Settings = map[string]string{settingHost: "gitlab.example.org"}
-	github := keyedConnection("github", []string{"herrscherd/herrscher"}, agents)
-	service := serviceWithSecrets(t, map[string]string{"gitlab": "gl-token", "github": "gh-token"}, gitlab, github)
+	forgeConn := keyedConnection("testforge", []string{"herrscherd/herrscher"}, agents)
+	service := serviceWithSecrets(t, map[string]string{"gitlab": "gl-token", "testforge": "gh-token"}, gitlab, forgeConn)
 
 	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "gitlab.example.org/herrscherd/herrscher"), contracts.EffectWrite)
 	if err != nil {

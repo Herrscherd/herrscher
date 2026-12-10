@@ -417,7 +417,7 @@ func (failingForge) Repositories(context.Context, contracts.PageRequest) (contra
 	return contracts.Page[contracts.ForgeRepo]{}, errors.New("forge unreachable")
 }
 
-func githubPlugin(fake contracts.Forge) contracts.Plugin {
+func testForgePlugin(fake contracts.Forge) contracts.Plugin {
 	return contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
 		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
@@ -454,7 +454,7 @@ func workspaceWithLocalCheckout(t *testing.T) string {
 
 func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	registerOnlyForgePlugin(t, githubPlugin(notConnectedForge{}))
+	registerOnlyForgePlugin(t, testForgePlugin(notConnectedForge{}))
 	logs := recordDefaultLogs(t)
 	h := newTestHub(t)
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
@@ -475,10 +475,10 @@ func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.
 
 func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	registerOnlyForgePlugin(t, githubPlugin(failingForge{}))
+	registerOnlyForgePlugin(t, testForgePlugin(failingForge{}))
 	logs := recordDefaultLogs(t)
 	h := newTestHub(t)
-	h.forges = gitHubConnectorHost(t, "octo", "gh-octo")
+	h.forges = testConnectorHost(t, "octo", "gh-octo")
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -511,7 +511,7 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	}
 }
 
-func gitHubConnectorHost(t *testing.T, name, secret string) *connectorHost {
+func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	t.Helper()
 	catalog := connectors.Open(t.TempDir(), testForgeKind)
 	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}

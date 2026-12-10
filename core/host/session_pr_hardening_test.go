@@ -391,7 +391,7 @@ func TestPRForgeNotConnectedInFrenchNamesTheRemedy(t *testing.T) {
 	if !errors.Is(err, contracts.ErrForgeNotConnected) {
 		t.Fatalf("status = %v, want the forge error kept in the chain", err)
 	}
-	if !strings.Contains(err.Error(), "herrscher connect github") || !strings.Contains(err.Error(), "aucun identifiant") {
+	if !strings.Contains(err.Error(), "herrscher connect ") || !strings.Contains(err.Error(), "aucun identifiant") {
 		t.Fatalf("error %q is not the French remedy", err)
 	}
 }

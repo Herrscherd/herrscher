@@ -97,15 +97,15 @@ func TestAWriteDropsMarksOfConnectionsThatNoLongerExist(t *testing.T) {
 
 func TestAResolutionOfAnotherConnectionKeepsAConnectorMark(t *testing.T) {
 	s := newConnectionState(t)
-	withConnector := liveSet("github:perso", "claude:max-1")
-	if err := s.SetDefaultConnection("github:perso", "github", computed("github:perso", "claude:max-1")); err != nil {
+	withConnector := liveSet("forgeConn:perso", "claude:max-1")
+	if err := s.SetDefaultConnection("forgeConn:perso", "testforge", computed("forgeConn:perso", "claude:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.TouchConnection("claude:max-1", "claude", liveSet("claude:max-1"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.DefaultConnection(LocalPersonID, "github", withConnector); got != "github:perso" {
-		t.Fatalf("default github = %q after a claude resolution, want github:perso kept", got)
+	if got := s.DefaultConnection(LocalPersonID, "testforge", withConnector); got != "forgeConn:perso" {
+		t.Fatalf("default forgeConn = %q after a claude resolution, want forgeConn:perso kept", got)
 	}
 }
 

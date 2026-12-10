@@ -55,7 +55,7 @@ func webhookEvent(t *testing.T, repo string) issuewebhook.Event {
 
 func TestWebhookRoutesIgnoreRepositoriesNotInIssueTriggers(t *testing.T) {
 	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
-		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+		"forge.example.test/Herrscherd/herrscher": {Labels: []string{"ready"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -63,31 +63,31 @@ func TestWebhookRoutesIgnoreRepositoriesNotInIssueTriggers(t *testing.T) {
 	offer := &fakeOffer{}
 	routes := newRoutes(targets, offer)
 
-	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/other")); err != nil {
+	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://forge.example.test/Herrscherd/other")); err != nil {
 		t.Fatal(err)
 	}
 	if len(offer.repos) != 0 {
 		t.Fatalf("an unlisted repository reached the poller: %v", offer.repos)
 	}
 
-	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/herrscherd/HERRSCHER")); err != nil {
+	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://forge.example.test/herrscherd/HERRSCHER")); err != nil {
 		t.Fatal(err)
 	}
-	if len(offer.repos) != 1 || offer.repos[0] != "github.com/Herrscherd/herrscher" {
+	if len(offer.repos) != 1 || offer.repos[0] != "forge.example.test/Herrscherd/herrscher" {
 		t.Fatalf("listed repository offers = %v", offer.repos)
 	}
 }
 
 func TestWebhookRunsTheOpeningOfAListedRepositoryAndWaitsForIt(t *testing.T) {
 	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
-		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+		"forge.example.test/Herrscherd/herrscher": {Labels: []string{"ready"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	offer := &fakeOffer{}
 	routes := newRoutes(targets, offer)
-	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/herrscher")); err != nil {
+	if err := routes.dispatch(context.Background(), webhookEvent(t, "https://forge.example.test/Herrscherd/herrscher")); err != nil {
 		t.Fatal(err)
 	}
 	routes.opening.close()
@@ -98,7 +98,7 @@ func TestWebhookRunsTheOpeningOfAListedRepositoryAndWaitsForIt(t *testing.T) {
 
 func TestWebhookDispatchAfterCloseLaunchesNothing(t *testing.T) {
 	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
-		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+		"forge.example.test/Herrscherd/herrscher": {Labels: []string{"ready"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestWebhookDispatchAfterCloseLaunchesNothing(t *testing.T) {
 	routes := newRoutes(targets, offer)
 	routes.opening.close()
 
-	err = routes.dispatch(context.Background(), webhookEvent(t, "https://github.com/Herrscherd/herrscher"))
+	err = routes.dispatch(context.Background(), webhookEvent(t, "https://forge.example.test/Herrscherd/herrscher"))
 	if !errors.Is(err, issuewebhook.ErrUnavailable) {
 		t.Fatalf("dispatch error = %v, want ErrUnavailable", err)
 	}
@@ -164,12 +164,12 @@ func TestRemoteCategoryWarningReachesTheWarningsWriter(t *testing.T) {
 
 func TestCloseRacingDispatchLeavesNoOrphanClaim(t *testing.T) {
 	targets, err := issueTriggerTargets(map[string]config.IssueTriggerConfig{
-		"github.com/Herrscherd/herrscher": {Labels: []string{"ready"}},
+		"forge.example.test/Herrscherd/herrscher": {Labels: []string{"ready"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	event := webhookEvent(t, "https://github.com/Herrscherd/herrscher")
+	event := webhookEvent(t, "https://forge.example.test/Herrscherd/herrscher")
 	for range 200 {
 		offer := &fakeOffer{}
 		routes := newRoutes(targets, offer)
@@ -194,10 +194,10 @@ func TestCloseRacingDispatchLeavesNoOrphanClaim(t *testing.T) {
 
 func TestStartupReleasesClaimsWhoseSessionNeverOpened(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if _, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil {
+	if _, err := store.ClaimIssue("forge.example.test/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil {
+	if _, err := store.ClaimIssue("forge.example.test/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.AddSession(state.Session{Name: "issue-kept-2"}); err != nil {
@@ -206,10 +206,10 @@ func TestStartupReleasesClaimsWhoseSessionNeverOpened(t *testing.T) {
 	if err := releaseOrphanClaims(store, discardLogger()); err != nil {
 		t.Fatal(err)
 	}
-	if claimed, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil || !claimed {
+	if claimed, err := store.ClaimIssue("forge.example.test/Herrscherd/herrscher", 1, "issue-lost-1"); err != nil || !claimed {
 		t.Fatalf("claimed = %v, err = %v; the orphan claim must be released", claimed, err)
 	}
-	if claimed, err := store.ClaimIssue("github.com/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil || claimed {
+	if claimed, err := store.ClaimIssue("forge.example.test/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil || claimed {
 		t.Fatalf("claimed = %v, err = %v; a claim with a live session must stay", claimed, err)
 	}
 }

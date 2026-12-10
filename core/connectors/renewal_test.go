@@ -128,7 +128,7 @@ func TestRenewingHostSettingRefusedAtBuild(t *testing.T) {
 	provider := newFakeOAuthProvider(t)
 	_, service, store := oauthService(t, provider)
 	instance := renewingInstance(testInstance)
-	instance.Settings = map[string]string{connectorstest.RenewingHost: "user@github.com"}
+	instance.Settings = map[string]string{connectorstest.RenewingHost: "user@forge.example.test"}
 	if err := service.Catalog().Add(t.Context(), instance, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}

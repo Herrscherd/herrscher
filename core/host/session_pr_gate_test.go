@@ -225,6 +225,6 @@ func originedRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	gitIn(t.Context(), t, dir, "init", "-q", "-b", "master")
-	gitIn(t.Context(), t, dir, "remote", "add", originRemote, prGitHubURL)
+	gitIn(t.Context(), t, dir, "remote", "add", originRemote, prForgeURL)
 	return dir
 }

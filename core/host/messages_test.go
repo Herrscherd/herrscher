@@ -91,6 +91,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"coordination.sealed":                    {"Node"},
 		"coordination.merged":                    {"Lead"},
 		"coordination.launched":                  {"Count", "Workers"},
+		"coordination.orphaned":                  {"Name", "Detail"},
 
 		"outbound.refused":   {"Names"},
 		"outbound.unsent":    {"Names"},
@@ -608,6 +609,7 @@ func typedNilLocalizables() []error {
 		(*unsafeTarMemberError)(nil),
 		(*instanceIDMismatchError)(nil),
 		(*remoteAccountError)(nil),
+		(*orphanedSessionError)(nil),
 	}
 }
 

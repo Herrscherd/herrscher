@@ -190,6 +190,8 @@ func isNilLocalizable(localizable localizableError) bool {
 		return typed == nil
 	case *remoteAccountError:
 		return typed == nil
+	case *orphanedSessionError:
+		return typed == nil
 	}
 	return false
 }

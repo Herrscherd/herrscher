@@ -94,11 +94,14 @@ type fakeSessions struct{ list []state.Session }
 
 func (f fakeSessions) SnapshotSessions() []state.Session { return f.list }
 
-type fakeCloser struct{ closed []string }
+type fakeCloser struct {
+	closed []string
+	err    error
+}
 
 func (f *fakeCloser) Close(_ context.Context, name string, _ bool) (contracts.Result, error) {
 	f.closed = append(f.closed, name)
-	return contracts.Result{}, nil
+	return contracts.Result{}, f.err
 }
 
 func newTestCoordinator(cr *fakeCreator, known []string, clean bool, sessions []state.Session, seeded *[]string) *coordinator {

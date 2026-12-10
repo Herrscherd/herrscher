@@ -4074,6 +4074,11 @@
     "other": "the daemon is shutting down and starts no session"
   },
   {
+    "id": "cli.host.fault.seed_timed_out",
+    "description": "The seed of a coordinated session did not take in time and the session was rolled back",
+    "other": "the session seeding timed out"
+  },
+  {
     "id": "cli.host.fault.still_stopping",
     "description": "The previous bridge of a session is still stopping when a new start asks for it within the grace",
     "other": "the previous bridge of this session is still stopping"

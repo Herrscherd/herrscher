@@ -617,12 +617,43 @@ func (e *freeNameExhaustedError) Error() string {
 	return fmt.Sprintf("no free session name for %q after %d tries", e.Base, e.Tries)
 }
 
+var errSeedTimedOut = errors.New("the session seeding timed out")
+
 type seedTimedOutError struct {
 	Session string
 }
 
 func (e *seedTimedOutError) Error() string {
 	return fmt.Sprintf("session %q created but seeding timed out; rolled back", e.Session)
+}
+
+func (e *seedTimedOutError) Unwrap() error {
+	return errSeedTimedOut
+}
+
+type orphanedSessionError struct {
+	messages *hostMessages
+	Session  string
+	seed     error
+	rollback error
+}
+
+func (e *orphanedSessionError) Error() string {
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(e.messages, i18n.English)
+}
+
+func (e *orphanedSessionError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	return []error{e.seed, e.rollback}
+}
+
+func (e *orphanedSessionError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "coordination.orphaned", map[string]any{nameParam: e.Session, detailParam: errorTextIn(messages, lang, e.rollback)})
 }
 
 type noParentError struct {

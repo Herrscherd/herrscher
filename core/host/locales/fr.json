@@ -200,6 +200,11 @@
     "other": "coordination : création de \"{{.Name}}\" impossible : {{.Detail}}"
   },
   {
+    "id": "coordination.orphaned",
+    "description": "A coordination whose seeding timed out and whose rollback failed, so the session Name is still running; Detail carries the rollback cause",
+    "other": "la session \"{{.Name}}\" reste en marche : le semis a expiré et son retour en arrière a échoué ({{.Detail}}). Fermez-la à la main avec herrscher session close {{.Name}}"
+  },
+  {
     "id": "handoff.wrap",
     "description": "A session handoff fails, Detail carries the cause",
     "other": "transfert : {{.Detail}}"

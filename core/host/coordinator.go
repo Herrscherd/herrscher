@@ -193,11 +193,18 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		return "", wrapHost(c.messages, err, "coordination.create", map[string]any{nameParam: bName})
 	}
 	if !c.seedWithRetry(ctx, bName, task) {
-		_, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), bName, true)
-		logCleanup(rollbackErr)
-		return "", wrapHost(c.messages, &seedTimedOutError{Session: bName}, "coordination.wrap", nil)
+		return "", c.rollbackSeed(ctx, bName)
 	}
 	return bName, nil
+}
+
+func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
+	seedErr := &seedTimedOutError{Session: name}
+	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
+		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: seedErr, rollback: rollbackErr}
+		return wrapHost(c.messages, orphan, "coordination.wrap", nil)
+	}
+	return wrapHost(c.messages, seedErr, "coordination.wrap", nil)
 }
 
 func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (string, error) {

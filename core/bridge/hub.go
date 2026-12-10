@@ -15,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -155,7 +156,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	}
 	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, skillMessages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}

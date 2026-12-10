@@ -23,7 +23,7 @@ func TestRunReturnsTheAnswerAndKillsTheGrandchild(t *testing.T) {
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "pid")
 	binary := writeGroupScript(t, dir, "#!/bin/sh\nsleep 30 &\necho $! > '"+pidFile+"'\necho answer\nexit 0\n")
-	r := runner{binary: binary, model: defaultModel}
+	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 	answer, err := r.invoke(context.Background(), groupTestBox(t), step{agent: agentAlpha, prompt: "x"}, nil)
 	if err != nil {
 		t.Fatalf("invoke returned %v for a run that exited 0", err)
@@ -43,7 +43,7 @@ func TestCancelKillsTheGroupHoldingTheOutputPipe(t *testing.T) {
 	box := groupTestBox(t)
 	done := make(chan error, 1)
 	go func() {
-		r := runner{binary: binary, model: defaultModel}
+		r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 		_, err := r.invoke(ctx, box, step{agent: agentAlpha, prompt: "x"}, nil)
 		done <- err
 	}()
@@ -71,7 +71,7 @@ func TestCancelSendsSIGINTToTheLeader(t *testing.T) {
 	box := groupTestBox(t)
 	done := make(chan error, 1)
 	go func() {
-		r := runner{binary: binary, model: defaultModel}
+		r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 		_, err := r.invoke(ctx, box, step{agent: agentAlpha, prompt: "x"}, nil)
 		done <- err
 	}()
@@ -103,7 +103,7 @@ func TestCancelKillsTheGrandchildBeforeRunReturns(t *testing.T) {
 	box := groupTestBox(t)
 	done := make(chan error, 1)
 	go func() {
-		r := runner{binary: binary, model: defaultModel}
+		r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 		_, err := r.invoke(ctx, box, step{agent: agentAlpha, prompt: "x"}, nil)
 		done <- err
 	}()
@@ -127,7 +127,7 @@ func TestNonZeroExitWithHeldPipeIsAnError(t *testing.T) {
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "pid")
 	binary := writeGroupScript(t, dir, "#!/bin/sh\nsleep 30 &\necho $! > '"+pidFile+"'\necho answer\nexit 3\n")
-	r := runner{binary: binary, model: defaultModel}
+	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 	answer, err := r.invoke(context.Background(), groupTestBox(t), step{agent: agentAlpha, prompt: "x"}, nil)
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) {
@@ -138,7 +138,7 @@ func TestNonZeroExitWithHeldPipeIsAnError(t *testing.T) {
 
 func TestOutputBeyondTheCapIsAnError(t *testing.T) {
 	binary := writeGroupScript(t, t.TempDir(), fmt.Sprintf("#!/bin/sh\nhead -c %d /dev/zero\n", maxOutputBytes+1))
-	r := runner{binary: binary, model: defaultModel}
+	r := runner{binary: binary, model: testModel, vaultEnv: testVaultEnv}
 	_, err := r.invoke(context.Background(), groupTestBox(t), step{agent: agentAlpha, prompt: "x"}, nil)
 	if !errors.Is(err, errOutputTooLong) {
 		t.Errorf("invoke returned %v, want the output-cap error", err)

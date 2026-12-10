@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -19,13 +20,18 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const testSecret = "0123456789abcdef-test"
-
-const testDelivery = "72d3162e-cc78-11e3-81ab-4c9d0e5ecb3d"
+const (
+	testSecret     = "0123456789abcdef-test"
+	testDelivery   = "72d3162e-cc78-11e3-81ab-4c9d0e5ecb3d"
+	testRoute      = "/hooks/test"
+	testEvent      = "announce"
+	eventHeader    = "X-Test-Event"
+	deliveryHeader = "X-Test-Delivery"
+	signatureHdr   = "X-Test-Signature"
+	announcedIssue = `{"repo":"https://forge.example.test/Herrscherd/herrscher","number":7,"stamp":"2026-11-01T09:00:00Z"}`
+)
 
 func testNow() time.Time { return time.Date(2026, 11, 1, 9, 10, 0, 0, time.UTC) }
-
-const openedIssue = `{"action":"opened","issue":{"number":7,"title":"t","body":"hello @alice","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open","user":{"login":"bob","id":3,"type":"User"},"author_association":"MEMBER","labels":[{"name":"ready"}],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
 
 type recorder struct {
 	events []Event
@@ -48,6 +54,51 @@ func (b *blockingDispatcher) Dispatch(Event) error {
 	return nil
 }
 
+type fakeDelivery struct {
+	Repo    string    `json:"repo"`
+	Number  int       `json:"number"`
+	Stamp   time.Time `json:"stamp"`
+	Ignored bool      `json:"ignored"`
+}
+
+func fakeParse(event string, body []byte) (contracts.IssueAnnouncement, bool, error) {
+	if event != testEvent {
+		return contracts.IssueAnnouncement{}, false, nil
+	}
+	var received fakeDelivery
+	if err := json.Unmarshal(body, &received); err != nil {
+		return contracts.IssueAnnouncement{}, false, err
+	}
+	if received.Ignored {
+		return contracts.IssueAnnouncement{}, false, nil
+	}
+	repo, err := contracts.ParseRepoRef(received.Repo)
+	if err != nil {
+		return contracts.IssueAnnouncement{}, false, err
+	}
+	ref, err := contracts.NewIssueRef(repo, received.Number)
+	if err != nil {
+		return contracts.IssueAnnouncement{}, false, err
+	}
+	return contracts.IssueAnnouncement{
+		Repo:  repo,
+		Issue: contracts.Issue{Ref: ref, Title: "t", Body: "hello @alice", Labels: []string{"ready"}},
+		Texts: []string{"hello @alice"},
+		Stamp: received.Stamp,
+	}, true, nil
+}
+
+func testWebhook() *contracts.IssueWebhook {
+	return &contracts.IssueWebhook{
+		Route:           testRoute,
+		EventHeader:     eventHeader,
+		DeliveryHeader:  deliveryHeader,
+		SignatureHeader: signatureHdr,
+		SignaturePrefix: "sha256=",
+		Parse:           fakeParse,
+	}
+}
+
 func newTestHandler(t *testing.T, dispatcher Dispatcher) http.Handler {
 	t.Helper()
 	return newTestHandlerAt(t, dispatcher, testNow)
@@ -59,7 +110,11 @@ func newTestHandlerAt(t *testing.T, dispatcher Dispatcher, now func() time.Time)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(cfg, dispatcher, slog.New(slog.DiscardHandler), now)
+	h, err := NewHandler(testWebhook(), cfg, dispatcher, slog.New(slog.DiscardHandler), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
 
 func sign(t *testing.T, secret string, body []byte) string {
@@ -78,7 +133,7 @@ func deliver(t *testing.T, h http.Handler, method, event string, body []byte, si
 
 func deliverAs(t *testing.T, h http.Handler, method, event, deliveryID string, body []byte, signature string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequestWithContext(context.Background(), method, Path, bytes.NewReader(body))
+	req := httptest.NewRequestWithContext(context.Background(), method, testRoute, bytes.NewReader(body))
 	if event != "" {
 		req.Header.Set(eventHeader, event)
 	}
@@ -86,7 +141,7 @@ func deliverAs(t *testing.T, h http.Handler, method, event, deliveryID string, b
 		req.Header.Set(deliveryHeader, deliveryID)
 	}
 	if signature != "" {
-		req.Header.Set(signatureHeader, signature)
+		req.Header.Set(signatureHdr, signature)
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -98,9 +153,9 @@ func signedDelivery(t *testing.T, h http.Handler, event, body string) *httptest.
 	return deliver(t, h, http.MethodPost, event, []byte(body), sign(t, testSecret, []byte(body)))
 }
 
-func TestSignedIssueIsDispatched(t *testing.T) {
+func TestSignedAnnouncementIsDispatched(t *testing.T) {
 	rec := &recorder{}
-	res := signedDelivery(t, newTestHandler(t, rec), "issues", openedIssue)
+	res := signedDelivery(t, newTestHandler(t, rec), testEvent, announcedIssue)
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -108,14 +163,11 @@ func TestSignedIssueIsDispatched(t *testing.T) {
 		t.Fatalf("events = %d, want 1", len(rec.events))
 	}
 	event := rec.events[0]
-	if event.Repo.String() != "github.com/Herrscherd/herrscher" || event.Issue.Ref.Number() != 7 {
+	if event.Repo.String() != "forge.example.test/Herrscherd/herrscher" || event.Issue.Ref.Number() != 7 {
 		t.Fatalf("event repo %q number %d", event.Repo.String(), event.Issue.Ref.Number())
 	}
 	if len(event.Issue.Labels) != 1 || event.Issue.Labels[0] != "ready" {
 		t.Fatalf("labels = %v", event.Issue.Labels)
-	}
-	if event.Issue.Author.Association != contracts.AssociationMember || event.Issue.Author.Login != "bob" {
-		t.Fatalf("author = %+v", event.Issue.Author)
 	}
 	if len(event.Texts) != 1 || event.Texts[0] != "hello @alice" {
 		t.Fatalf("texts = %q", event.Texts)
@@ -123,17 +175,17 @@ func TestSignedIssueIsDispatched(t *testing.T) {
 }
 
 func TestBadSignatureIsRefusedWithoutDispatch(t *testing.T) {
-	wrongDigest := sign(t, "another-secret-value", []byte(openedIssue))
+	wrongDigest := sign(t, "another-secret-value", []byte(announcedIssue))
 	tests := map[string]string{
 		"missing":         "",
 		"wrong secret":    wrongDigest,
-		"no sha256 tag":   strings.TrimPrefix(sign(t, testSecret, []byte(openedIssue)), "sha256="),
+		"no sha256 tag":   strings.TrimPrefix(sign(t, testSecret, []byte(announcedIssue)), "sha256="),
 		"not hexadecimal": "sha256=zz",
 	}
 	for name, signature := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", []byte(openedIssue), signature)
+			res := deliver(t, newTestHandler(t, rec), http.MethodPost, testEvent, []byte(announcedIssue), signature)
 			if res.Code != http.StatusUnauthorized {
 				t.Fatalf("status = %d, want 401", res.Code)
 			}
@@ -150,7 +202,7 @@ func TestBadSignatureIsRefusedWithoutDispatch(t *testing.T) {
 func TestOversizedBodyIsRefused(t *testing.T) {
 	body := []byte(strings.Repeat(" ", 1<<20+1))
 	rec := &recorder{}
-	res := deliver(t, newTestHandler(t, rec), http.MethodPost, "issues", body, sign(t, testSecret, body))
+	res := deliver(t, newTestHandler(t, rec), http.MethodPost, testEvent, body, sign(t, testSecret, body))
 	if res.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want 413", res.Code)
 	}
@@ -161,7 +213,7 @@ func TestOversizedBodyIsRefused(t *testing.T) {
 
 func TestDeliveryWithoutIDIsRefused(t *testing.T) {
 	rec := &recorder{}
-	res := deliverAs(t, newTestHandler(t, rec), http.MethodPost, "issues", "", []byte(openedIssue), sign(t, testSecret, []byte(openedIssue)))
+	res := deliverAs(t, newTestHandler(t, rec), http.MethodPost, testEvent, "", []byte(announcedIssue), sign(t, testSecret, []byte(announcedIssue)))
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", res.Code)
 	}
@@ -170,29 +222,17 @@ func TestDeliveryWithoutIDIsRefused(t *testing.T) {
 	}
 }
 
-func TestPingAndUnknownEventsAreAcknowledgedWithoutDispatch(t *testing.T) {
-	for _, event := range []string{"ping", "push", ""} {
-		rec := &recorder{}
-		body := `{"zen":"keep it logically awesome"}`
-		res := signedDelivery(t, newTestHandler(t, rec), event, body)
-		if res.Code != http.StatusNoContent {
-			t.Fatalf("event %q: status = %d, want 204", event, res.Code)
-		}
-		if len(rec.events) != 0 {
-			t.Fatalf("event %q dispatched %d events", event, len(rec.events))
-		}
+func TestUnannouncedDeliveriesAreAcknowledgedWithoutDispatch(t *testing.T) {
+	ignored := `{"repo":"https://forge.example.test/Herrscherd/herrscher","number":7,"stamp":"2026-11-01T09:00:00Z","ignored":true}`
+	tests := map[string]struct{ event, body string }{
+		"other event":   {"ping", announcedIssue},
+		"no event":      {"", announcedIssue},
+		"ignored shape": {testEvent, ignored},
 	}
-}
-
-func TestIgnoredIssueShapesAreNotDispatched(t *testing.T) {
-	closed := strings.Replace(openedIssue, `"state":"open"`, `"state":"closed"`, 1)
-	pullRequest := strings.Replace(openedIssue, `"labels"`, `"pull_request":{"url":"x"},"labels"`, 1)
-	unlisted := strings.Replace(openedIssue, `"action":"opened"`, `"action":"closed"`, 1)
-	tests := map[string]string{"closed issue": closed, "pull request": pullRequest, "closing action": unlisted}
-	for name, body := range tests {
+	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := signedDelivery(t, newTestHandler(t, rec), "issues", body)
+			res := signedDelivery(t, newTestHandler(t, rec), tc.event, tc.body)
 			if res.Code != http.StatusNoContent {
 				t.Fatalf("status = %d, want 204", res.Code)
 			}
@@ -203,78 +243,36 @@ func TestIgnoredIssueShapesAreNotDispatched(t *testing.T) {
 	}
 }
 
-func commentDelivery(association, issueExtra string) string {
-	return `{"action":"created","issue":{"number":7,"title":"t","body":"issue body","html_url":"https://github.com/Herrscherd/herrscher/issues/7","state":"open",` + issueExtra + `"user":{"login":"bob","id":3,"type":"User"},"author_association":"COLLABORATOR","labels":[],"created_at":"2026-11-01T09:00:00Z","updated_at":"2026-11-01T09:00:00Z"},"comment":{"body":"ping @alice","user":{"login":"carol","id":4,"type":"User"},"author_association":"` + association + `","created_at":"2026-11-01T09:05:00Z"},"repository":{"html_url":"https://github.com/Herrscherd/herrscher"}}`
-}
-
-func TestCreatedCommentCarriesItsTextAndTheIssueBody(t *testing.T) {
+func TestUnparsableAnnouncementIsRefused(t *testing.T) {
 	rec := &recorder{}
-	res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery("MEMBER", ""))
-	if res.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want 202", res.Code)
-	}
-	if len(rec.events) != 1 || len(rec.events[0].Texts) != 2 || rec.events[0].Texts[0] != "ping @alice" || rec.events[0].Texts[1] != "issue body" {
-		t.Fatalf("events = %+v", rec.events)
-	}
-}
-
-func TestCommentFromAnUntrustedAuthorIsNotDispatched(t *testing.T) {
-	for _, association := range []string{"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "OTHER", ""} {
-		t.Run(association, func(t *testing.T) {
-			rec := &recorder{}
-			res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery(association, ""))
-			if res.Code != http.StatusNoContent {
-				t.Fatalf("status = %d, want 204", res.Code)
-			}
-			if len(rec.events) != 0 {
-				t.Fatalf("an untrusted commenter dispatched %d events", len(rec.events))
-			}
-		})
-	}
-}
-
-func TestCommentOnAPullRequestIsNotDispatched(t *testing.T) {
-	rec := &recorder{}
-	res := signedDelivery(t, newTestHandler(t, rec), "issue_comment", commentDelivery("MEMBER", `"pull_request":{"url":"x"},`))
-	if res.Code != http.StatusNoContent {
-		t.Fatalf("status = %d, want 204", res.Code)
+	res := signedDelivery(t, newTestHandler(t, rec), testEvent, `{"repo":`)
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", res.Code)
 	}
 	if len(rec.events) != 0 {
-		t.Fatal("a comment on a pull request dispatched")
+		t.Fatal("an unparsable announcement dispatched")
 	}
 }
 
-func TestStaleIssueIsAcknowledgedWithoutEffect(t *testing.T) {
+func TestStaleAnnouncementIsAcknowledgedWithoutEffect(t *testing.T) {
 	rec := &recorder{}
 	late := func() time.Time { return testNow().Add(time.Hour + time.Second) }
-	res := signedDelivery(t, newTestHandlerAt(t, rec, late), "issues", openedIssue)
+	res := signedDelivery(t, newTestHandlerAt(t, rec, late), testEvent, announcedIssue)
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
 	if len(rec.events) != 0 {
-		t.Fatal("a stale issue dispatched")
-	}
-}
-
-func TestStaleCommentIsAcknowledgedWithoutEffect(t *testing.T) {
-	rec := &recorder{}
-	late := func() time.Time { return testNow().Add(time.Hour + time.Minute) }
-	res := signedDelivery(t, newTestHandlerAt(t, rec, late), "issue_comment", commentDelivery("MEMBER", ""))
-	if res.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want 202", res.Code)
-	}
-	if len(rec.events) != 0 {
-		t.Fatal("a stale comment dispatched")
+		t.Fatal("a stale announcement dispatched")
 	}
 }
 
 func TestRepeatedDeliveryIsDispatchedOnce(t *testing.T) {
 	rec := &recorder{}
 	h := newTestHandler(t, rec)
-	body := []byte(openedIssue)
+	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
-	first := deliverAs(t, h, http.MethodPost, "issues", "same-id", body, signature)
-	second := deliverAs(t, h, http.MethodPost, "issues", "same-id", body, signature)
+	first := deliverAs(t, h, http.MethodPost, testEvent, "same-id", body, signature)
+	second := deliverAs(t, h, http.MethodPost, testEvent, "same-id", body, signature)
 	if first.Code != http.StatusAccepted || second.Code != http.StatusAccepted {
 		t.Fatalf("statuses = %d, %d, want 202, 202", first.Code, second.Code)
 	}
@@ -286,13 +284,13 @@ func TestRepeatedDeliveryIsDispatchedOnce(t *testing.T) {
 func TestFailedDispatchReleasesTheDeliveryForRetry(t *testing.T) {
 	rec := &recorder{fail: errors.New("refused")}
 	h := newTestHandler(t, rec)
-	body := []byte(openedIssue)
+	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
-	if res := deliverAs(t, h, http.MethodPost, "issues", "retry-id", body, signature); res.Code != http.StatusInternalServerError {
+	if res := deliverAs(t, h, http.MethodPost, testEvent, "retry-id", body, signature); res.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", res.Code)
 	}
 	rec.fail = nil
-	if res := deliverAs(t, h, http.MethodPost, "issues", "retry-id", body, signature); res.Code != http.StatusAccepted {
+	if res := deliverAs(t, h, http.MethodPost, testEvent, "retry-id", body, signature); res.Code != http.StatusAccepted {
 		t.Fatalf("retry status = %d, want 202", res.Code)
 	}
 	if len(rec.events) != 2 {
@@ -324,18 +322,18 @@ func TestDeliveryLogForgetsEntriesPastTheirAgeAndRefusesWhenFull(t *testing.T) {
 func TestInFlightLimitAnswersServiceUnavailable(t *testing.T) {
 	dispatcher := &blockingDispatcher{entered: make(chan struct{}, maxInFlight), release: make(chan struct{})}
 	h := newTestHandler(t, dispatcher)
-	body := []byte(openedIssue)
+	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	var wg sync.WaitGroup
 	for index := range maxInFlight {
 		wg.Go(func() {
-			deliverAs(t, h, http.MethodPost, "issues", "busy-"+strconv.Itoa(index), body, signature)
+			deliverAs(t, h, http.MethodPost, testEvent, "busy-"+strconv.Itoa(index), body, signature)
 		})
 	}
 	for range maxInFlight {
 		<-dispatcher.entered
 	}
-	res := deliverAs(t, h, http.MethodPost, "issues", "overflow", body, signature)
+	res := deliverAs(t, h, http.MethodPost, testEvent, "overflow", body, signature)
 	close(dispatcher.release)
 	wg.Wait()
 	if res.Code != http.StatusServiceUnavailable {
@@ -343,8 +341,8 @@ func TestInFlightLimitAnswersServiceUnavailable(t *testing.T) {
 	}
 }
 
-func TestOnlyPostOnThePathIsServed(t *testing.T) {
-	res := deliver(t, newTestHandler(t, &recorder{}), http.MethodGet, "issues", nil, "")
+func TestOnlyPostOnTheRouteIsServed(t *testing.T) {
+	res := deliver(t, newTestHandler(t, &recorder{}), http.MethodGet, testEvent, nil, "")
 	if res.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET status = %d, want 405", res.Code)
 	}
@@ -353,12 +351,12 @@ func TestOnlyPostOnThePathIsServed(t *testing.T) {
 func TestMalformedOrMissingSignatureNeverTakesAnInFlightSlot(t *testing.T) {
 	dispatcher := &blockingDispatcher{entered: make(chan struct{}, maxInFlight), release: make(chan struct{})}
 	h := newTestHandler(t, dispatcher)
-	body := []byte(openedIssue)
+	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	var wg sync.WaitGroup
 	for index := range maxInFlight {
 		wg.Go(func() {
-			deliverAs(t, h, http.MethodPost, "issues", "busy-"+strconv.Itoa(index), body, signature)
+			deliverAs(t, h, http.MethodPost, testEvent, "busy-"+strconv.Itoa(index), body, signature)
 		})
 	}
 	for range maxInFlight {
@@ -367,7 +365,7 @@ func TestMalformedOrMissingSignatureNeverTakesAnInFlightSlot(t *testing.T) {
 	defer wg.Wait()
 	defer close(dispatcher.release)
 	for _, header := range []string{"", "sha256=", "sha1=" + strings.Repeat("a", 64), "sha256=" + strings.Repeat("a", 63), "sha256=" + strings.Repeat("z", 64)} {
-		res := deliverAs(t, h, http.MethodPost, "issues", "unsigned", body, header)
+		res := deliverAs(t, h, http.MethodPost, testEvent, "unsigned", body, header)
 		if res.Code != http.StatusUnauthorized {
 			t.Fatalf("signature %q: status = %d, want 401 even with every slot busy", header, res.Code)
 		}
@@ -377,13 +375,40 @@ func TestMalformedOrMissingSignatureNeverTakesAnInFlightSlot(t *testing.T) {
 func TestUnavailableDispatchAnswers503AndReleasesTheDelivery(t *testing.T) {
 	rec := &recorder{fail: ErrUnavailable}
 	h := newTestHandler(t, rec)
-	body := []byte(openedIssue)
+	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
-	if res := deliverAs(t, h, http.MethodPost, "issues", "closed-id", body, signature); res.Code != http.StatusServiceUnavailable {
+	if res := deliverAs(t, h, http.MethodPost, testEvent, "closed-id", body, signature); res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", res.Code)
 	}
 	rec.fail = nil
-	if res := deliverAs(t, h, http.MethodPost, "issues", "closed-id", body, signature); res.Code != http.StatusAccepted {
+	if res := deliverAs(t, h, http.MethodPost, testEvent, "closed-id", body, signature); res.Code != http.StatusAccepted {
 		t.Fatalf("retry status = %d, want 202 once the delivery is released", res.Code)
+	}
+}
+
+func TestUndeclaredWebhookIsRefused(t *testing.T) {
+	cfg, err := ParseConfig("127.0.0.1:8787", testSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, webhook := range map[string]*contracts.IssueWebhook{
+		"nil":       nil,
+		"no route":  {EventHeader: eventHeader, DeliveryHeader: deliveryHeader, SignatureHeader: signatureHdr, SignaturePrefix: "sha256=", Parse: fakeParse},
+		"no parser": {Route: testRoute, EventHeader: eventHeader, DeliveryHeader: deliveryHeader, SignatureHeader: signatureHdr, SignaturePrefix: "sha256="},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := NewHandler(webhook, cfg, &recorder{}, slog.New(slog.DiscardHandler), testNow)
+			if !errors.Is(err, contracts.ErrInvalidIssueWebhook) {
+				t.Fatalf("NewHandler error = %v, want ErrInvalidIssueWebhook", err)
+			}
+		})
+	}
+}
+
+func TestOnlyTheDeclaredRouteIsServed(t *testing.T) {
+	res := httptest.NewRecorder()
+	newTestHandler(t, &recorder{}).ServeHTTP(res, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhooks/testforge", nil))
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("status = %d on an undeclared route, want 404", res.Code)
 	}
 }

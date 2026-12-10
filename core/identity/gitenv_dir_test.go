@@ -14,7 +14,7 @@ func TestFromDirReadsTheTargetRepoConfigDespiteInheritedGitDir(t *testing.T) {
 	gitenvtest.Git(t, other, "config", "user.name", "Other Dev")
 	gitenvtest.PointInheritedGitDirAt(t, other)
 
-	if got := FromDir(context.Background(), target).Name; got != "Target Dev" {
+	if got := FromDir(context.Background(), target, "").Name; got != "Target Dev" {
 		t.Fatalf("Name = %q, want %q", got, "Target Dev")
 	}
 }

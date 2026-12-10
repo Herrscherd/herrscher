@@ -20,6 +20,8 @@ import (
 
 func showState(t *testing.T, dir string) (*state.State, string) {
 	t.Helper()
+	registerTestForgeHost(t)
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st, err := state.LoadState(path)
 	if err != nil {
@@ -32,6 +34,8 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 }
 
 func showRegistry(t *testing.T, st *state.State, opener sessionOpener, notices *sessionNotices) *cli.Registry {
+	t.Helper()
+	registerTestForgeHost(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), opener, notices, nil, nil); err != nil {
@@ -53,7 +57,7 @@ func recordedPullRequest() state.PullRequestRecord {
 		Number:       prTestNumber,
 		State:        contracts.PullRequestOpen,
 		Draft:        true,
-		URL:          "https://github.com/acme/widget/pull/42",
+		URL:          "https://forge.example.test/acme/widget/pull/42",
 		Revision:     "rev-7",
 		HeadSHA:      "0123456789abcdef0123456789abcdef01234567",
 		Merge:        contracts.MergeStateClean,
@@ -80,7 +84,7 @@ func TestPRShowReportsTheRecordedPullRequestWithoutTheForge(t *testing.T) {
 	want := map[string]any{
 		"recorded":     true,
 		"number":       float64(prTestNumber),
-		"url":          "https://github.com/acme/widget/pull/42",
+		"url":          "https://forge.example.test/acme/widget/pull/42",
 		"state":        clitext.PullRequestStateID(contracts.PullRequestOpen),
 		"draft":        true,
 		"merge":        contracts.MergeStateClean.String(),
@@ -107,7 +111,7 @@ func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}
-	if !strings.Contains(out, "#42") || !strings.Contains(out, "https://github.com/acme/widget/pull/42") {
+	if !strings.Contains(out, "#42") || !strings.Contains(out, "https://forge.example.test/acme/widget/pull/42") {
 		t.Fatalf("show output %q does not name pull request #42 and its URL", out)
 	}
 }

@@ -393,7 +393,7 @@ func (j commitJob) run(ctx context.Context) diffActionMsg {
 		if err != nil {
 			return diffActionMsg{notice: j.trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(j.trans, err)}), bad: true}
 		}
-		if err := requireGitHub(ctx, j.backend, j.trans); err != nil {
+		if err := requireForge(ctx, j.backend, j.trans); err != nil {
 			return diffActionMsg{notice: j.trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(j.trans, err)}), bad: true}
 		}
 		base = resolved

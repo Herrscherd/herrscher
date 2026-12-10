@@ -88,6 +88,14 @@ role, as the connector effect `admin` says. A declared level always matches the
 effect of its connector operation, and a test in the root package fails when they
 differ.
 
+The host declares its own verbs the same way: `session create` reaches its session
+at the `write` level, and `session send`, `session pr reply` and `session issue
+comment` reach theirs at the `send` level. The level a role reaches is fixed in
+the table of `core/internal/authz`: a role that does not reach the declared level
+is refused, with the level and the role it holds named. That table only refuses.
+It never grants a verb that the role lists refuse, a declared resource never
+opens another resource, and a role missing from it is refused.
+
 A verb outside this table is undeclared. An undeclared verb of a gateway runs for
 the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
 it, and a session cannot put it to the operator either. The refusal says the verb

@@ -22,7 +22,7 @@ func TestNoProcessWideForgeCredentialsRemain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	banned := map[string]bool{"forgeCredentials": true, "GitHubOpener": true}
+	banned := map[string]bool{"forgeCredentials": true}
 	fset := token.NewFileSet()
 	for _, entry := range entries {
 		name := entry.Name()
@@ -44,7 +44,7 @@ func TestNoProcessWideForgeCredentialsRemain(t *testing.T) {
 
 func TestNoFileImportsTheForgecredsPackage(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(repositoryRoot, "core", "forgecreds")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("core/forgecreds still exists (stat err %v): the GitHub credentials live in connections", err)
+		t.Fatalf("core/forgecreds still exists (stat err %v): the forge credentials live in connections", err)
 	}
 	err := filepath.WalkDir(repositoryRoot, func(path string, entry fs.DirEntry, err error) error {
 		return checkRepositoryEntry(t, path, entry, err)

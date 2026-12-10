@@ -4059,6 +4059,11 @@
     "other": "issue webhook stopped"
   },
   {
+    "id": "cli.host.fault.issue_webhook_undeclared",
+    "description": "Le webhook des issues est activé mais aucun plugin forge n'en déclare un",
+    "other": "issue webhook enabled but no forge plugin declares one"
+  },
+  {
     "id": "cli.host.fault.orphan_claim_release",
     "description": "Le démon n'a pas pu libérer la réservation d'une issue dont la session n'a jamais ouvert",
     "other": "issue trigger could not release a claim"
@@ -6636,8 +6641,8 @@
   },
   {
     "id": "cli.session.pr.wrong_host",
-    "description": "Error: origin is not on github.com",
-    "other": "origin is not on github.com: pull requests open only there"
+    "description": "Error: origin is not on {{.Host}}",
+    "other": "origin is not on {{.Host}}: pull requests open only there"
   },
   {
     "id": "cli.session.pr.not_connected",
@@ -9601,6 +9606,11 @@
     "id": "cli.host.fault.refusal_no_role",
     "description": "Error of a host command: no role at all may run the verb; names the verb",
     "other": "herrscher: `{{.Verb}}` is not something any role may run."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_level",
+    "description": "Error of a host command: the role of the caller does not reach the level the verb declares on its resource; names the verb, the level, the identity and the role it holds",
+    "other": "herrscher: `{{.Verb}}` needs the `{{.Level}}` level, which the `{{.Held}}` role of {{.Principal}} does not reach."
   },
   {
     "id": "cli.host.fault.refusal_never_for_session",

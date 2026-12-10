@@ -4059,6 +4059,11 @@
     "other": "webhook des issues arrêté"
   },
   {
+    "id": "cli.host.fault.issue_webhook_undeclared",
+    "description": "Le webhook des issues est activé mais aucun plugin forge n'en déclare un",
+    "other": "webhook des issues activé sans plugin forge qui en déclare un"
+  },
+  {
     "id": "cli.host.fault.orphan_claim_release",
     "description": "Le démon n'a pas pu libérer la réservation d'une issue dont la session n'a jamais ouvert",
     "other": "le déclencheur d'issues n'a pas pu libérer une réservation"
@@ -6621,8 +6626,8 @@
   },
   {
     "id": "cli.session.pr.wrong_host",
-    "description": "Error: origin is not on github.com",
-    "other": "origin n'est pas sur github.com : les pull requests ne s'ouvrent que là-bas"
+    "description": "Error: origin is not on {{.Host}}",
+    "other": "origin n'est pas sur {{.Host}} : les pull requests ne s'ouvrent que là-bas"
   },
   {
     "id": "cli.session.pr.not_connected",
@@ -9586,6 +9591,11 @@
     "id": "cli.host.fault.refusal_no_role",
     "description": "Erreur d'une commande de l'hôte : aucun rôle ne peut lancer le verbe ; nomme le verbe",
     "other": "herrscher : aucun rôle ne peut lancer `{{.Verb}}`."
+  },
+  {
+    "id": "cli.host.fault.refusal_no_level",
+    "description": "Erreur d'une commande de l'hôte : le rôle de l'appelant n'atteint pas le niveau que le verbe déclare sur sa ressource ; nomme le verbe, le niveau, l'identité et le rôle qu'elle détient",
+    "other": "herrscher : `{{.Verb}}` demande le niveau `{{.Level}}`, que le rôle `{{.Held}}` de {{.Principal}} n'atteint pas."
   },
   {
     "id": "cli.host.fault.refusal_never_for_session",

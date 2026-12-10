@@ -1,14 +1,9 @@
-// Package forge lists the repositories of the forge hosts a herrscher host is
-// connected to and clones them. GitHub goes through the contracts forge port.
-// Its token reaches git only through the environment, and only for github.com
-// over https; every other clone runs without it. GitLab listing stays on the
-// glab command line.
+// Package forge lists and clones the repositories of a forge host through the contracts forge port.
 package forge
 
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -27,11 +22,7 @@ import (
 )
 
 const (
-	githubLabel  = "github"
-	gitlabLabel  = "gitlab"
 	tokenUser    = "x-access-token"
-	subRepo      = "repo"
-	subList      = "list"
 	subClone     = "clone"
 	redactedMark = "[redacted]"
 )
@@ -47,33 +38,23 @@ var ErrTooManyPages = errors.New("listing has more pages than the bound")
 
 var specRe = regexp.MustCompile(`^[\w.\-]+/[\w.\-]+$`)
 
-// Repo is one remote repository discovered on a forge host.
+// Repo is one remote repository discovered on the forge host of a Client.
 type Repo struct {
 	FullName string
 	CloneURL string
 	Desc     string
-	Forge    string
 }
 
-// Spec is the clone spec that reaches the repository on its own host. A GitHub
-// repository is named owner/name, which the clone resolves to github.com; any
-// other forge is named by the clone URL it lists, which is empty when it lists
-// none.
+// Spec returns the owner/name that clones the repository on the forge host that listed it.
 func (r Repo) Spec() string {
-	if r.Forge == githubLabel {
-		return r.FullName
-	}
-	return r.CloneURL
+	return r.FullName
 }
 
 type runner interface {
-	look(name string) error
 	run(ctx context.Context, dir string, env []string, name string, args ...string) ([]byte, error)
 }
 
 type execRunner struct{}
-
-func (execRunner) look(name string) error { _, err := exec.LookPath(name); return err }
 
 func (execRunner) run(ctx context.Context, dir string, env []string, name string, args ...string) ([]byte, error) {
 	var cmd *exec.Cmd
@@ -90,24 +71,23 @@ func (execRunner) run(ctx context.Context, dir string, env []string, name string
 
 type openForge func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error)
 
-// Client lists and clones repositories for the host.
+// Client lists and clones the repositories of one forge host.
 type Client struct {
 	creds contracts.ForgeCredentials
+	host  contracts.ForgeHost
 	open  openForge
 	r     runner
 }
 
-// New returns a Client that reaches GitHub through the forge plugin, with
-// creds as the port that supplies its token. A nil creds holds no token: the
-// client lists no GitHub repository and clones anonymously.
-func New(creds contracts.ForgeCredentials) *Client {
+// New returns a Client for host, reached through the forge plugin with creds, anonymous when creds is nil.
+func New(creds contracts.ForgeCredentials, host contracts.ForgeHost) *Client {
 	if creds == nil {
 		creds = unconnected{}
 	}
 	open := func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error) {
-		return forgeport.Open(ctx, forgeport.KindGitHub, host, creds)
+		return forgeport.Open(ctx, forgeport.Family(), host, creds)
 	}
-	return newClient(creds, open, execRunner{})
+	return newClient(creds, host, open, execRunner{})
 }
 
 type unconnected struct{}
@@ -118,47 +98,24 @@ func (unconnected) Token(context.Context, contracts.ForgeHost) (contracts.ForgeT
 
 func (unconnected) Invalidate(context.Context, contracts.ForgeHost) {}
 
-func newClient(creds contracts.ForgeCredentials, open openForge, r runner) *Client {
-	return &Client{creds: creds, open: open, r: r}
+func newClient(creds contracts.ForgeCredentials, host contracts.ForgeHost, open openForge, r runner) *Client {
+	return &Client{creds: creds, host: host, open: open, r: r}
 }
 
-// List returns the repositories of GitHub, when the host holds a credential for
-// it, and of GitLab, when glab is installed. A host without a GitHub credential
-// lists no GitHub repository and no error.
+// List returns the repositories of the forge host, or none without a credential for it.
 func (c *Client) List(ctx context.Context) ([]Repo, error) {
-	out, err := c.listGitHub(ctx)
+	forge, err := c.open(ctx, c.host)
 	if err != nil {
-		return nil, err
-	}
-	if c.r.look("glab") == nil {
-		gitlab, err := c.listGitLab(ctx)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, gitlab...)
-	}
-	return out, nil
-}
-
-func (c *Client) listGitHub(ctx context.Context) ([]Repo, error) {
-	host, err := contracts.ParseForgeHost(forgeport.GitHubHost)
-	if err != nil {
-		return nil, err
-	}
-	forge, err := c.open(ctx, host)
-	if err != nil {
-		return nil, notConnectedAsEmpty(err, "github open")
+		return nil, notConnectedAsEmpty(err, "forge open")
 	}
 	items, err := CollectPages(ctx, forge.Repositories)
 	if err != nil {
-		return nil, notConnectedAsEmpty(err, "github repositories")
+		return nil, notConnectedAsEmpty(err, "forge repositories")
 	}
-	return githubRepos(items), nil
+	return forgeRepos(items), nil
 }
 
-// CollectPages fetches every page of a listing, following each cursor from the
-// first page, and returns the items in order. It stops with an error wrapping
-// ErrTooManyPages when a MaxPages-th page still names a next one.
+// CollectPages fetches every page of a listing in order, failing with ErrTooManyPages past MaxPages.
 func CollectPages[T any](ctx context.Context, fetch func(context.Context, contracts.PageRequest) (contracts.Page[T], error)) ([]T, error) {
 	var items []T
 	var cursor contracts.PageCursor
@@ -178,8 +135,7 @@ func CollectPages[T any](ctx context.Context, fetch func(context.Context, contra
 	}
 }
 
-// CollectUpTo fetches pages until limit items pass keep or the listing ends, and
-// reports whether items were left out. It reads at most MaxPages pages.
+// CollectUpTo fetches up to limit kept items within MaxPages and reports whether some were left out.
 func CollectUpTo[T any](ctx context.Context, limit int, keep func(T) bool, fetch func(context.Context, contracts.PageRequest) (contracts.Page[T], error)) ([]T, bool, error) {
 	var items []T
 	var cursor contracts.PageCursor
@@ -214,7 +170,7 @@ func notConnectedAsEmpty(err error, label string) error {
 	return fmt.Errorf("%s: %w", label, err)
 }
 
-func githubRepos(items []contracts.ForgeRepo) []Repo {
+func forgeRepos(items []contracts.ForgeRepo) []Repo {
 	out := make([]Repo, 0, len(items))
 	for _, item := range items {
 		ref := item.Repo()
@@ -222,50 +178,14 @@ func githubRepos(items []contracts.ForgeRepo) []Repo {
 			FullName: ref.Namespace() + "/" + ref.Name(),
 			CloneURL: item.CloneURL(),
 			Desc:     item.Description(),
-			Forge:    githubLabel,
 		})
 	}
 	return out
 }
 
-func (c *Client) listGitLab(ctx context.Context) ([]Repo, error) {
-	raw, err := c.r.run(ctx, "", nil, "glab", subRepo, subList, "--output", "json")
-	if err != nil {
-		return nil, fmt.Errorf("glab repo list: %s: %w", redact.Output(raw), err)
-	}
-	var items []struct {
-		PathWithNamespace string `json:"path_with_namespace"`
-		SSHURLToRepo      string `json:"ssh_url_to_repo"`
-		HTTPURLToRepo     string `json:"http_url_to_repo"`
-		Description       string `json:"description"`
-	}
-	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("glab repo list: parse: %w", err)
-	}
-	out := make([]Repo, 0, len(items))
-	for _, it := range items {
-		out = append(out, Repo{FullName: it.PathWithNamespace, CloneURL: gitlabCloneURL(it.SSHURLToRepo, it.HTTPURLToRepo), Desc: it.Description, Forge: gitlabLabel})
-	}
-	return out, nil
-}
-
-func gitlabCloneURL(sshURL, httpsURL string) string {
-	if sshURL != "" {
-		return sshURL
-	}
-	if strings.HasPrefix(httpsURL, "https://") {
-		return httpsURL
-	}
-	return ""
-}
-
-// Clone clones spec into workspace and returns the project dir. spec is
-// owner/name (github.com), or a clone URL over https or ssh. An existing target
-// is returned as-is, before any credential is read. The GitHub token goes to git
-// only for github.com over https and only when the host holds a valid one; any
-// other clone runs anonymously.
+// Clone clones spec into workspace and returns the project dir, reusing an existing one without reading a credential.
 func (c *Client) Clone(ctx context.Context, spec, workspace string) (string, error) {
-	target, err := parseCloneTarget(spec)
+	target, err := parseCloneTarget(spec, c.host)
 	if err != nil {
 		return "", err
 	}
@@ -273,7 +193,7 @@ func (c *Client) Clone(ctx context.Context, spec, workspace string) (string, err
 	if _, statErr := os.Stat(dir); statErr == nil {
 		return dir, nil
 	}
-	token, tokenErr := gitHubToken(ctx, c.creds, target)
+	token, tokenErr := forgeToken(ctx, c.creds, target)
 	if tokenErr != nil {
 		return "", fmt.Errorf("clone %s: %w", target.label, tokenErr)
 	}
@@ -286,18 +206,18 @@ func (c *Client) Clone(ctx context.Context, spec, workspace string) (string, err
 }
 
 type cloneTarget struct {
-	name        string
-	label       string
-	host        contracts.ForgeHost
-	cloneURL    string
-	githubHTTPS bool
+	name      string
+	label     string
+	host      contracts.ForgeHost
+	cloneURL  string
+	forgeHTTP bool
 }
 
 var intranetHostRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*(:\d+)?$`)
 
-func parseCloneTarget(spec string) (cloneTarget, error) {
+func parseCloneTarget(spec string, forgeHost contracts.ForgeHost) (cloneTarget, error) {
 	if specRe.MatchString(spec) {
-		return ownerNameTarget(spec)
+		return ownerNameTarget(spec, forgeHost)
 	}
 	if !hasCloneScheme(spec) {
 		return cloneTarget{}, invalidSpec(spec)
@@ -308,11 +228,11 @@ func parseCloneTarget(spec string) (cloneTarget, error) {
 	}
 	https := strings.HasPrefix(spec, "https://")
 	return cloneTarget{
-		name:        ref.Name(),
-		label:       ref.String(),
-		host:        ref.Host(),
-		cloneURL:    spec,
-		githubHTTPS: https && ref.Host().String() == forgeport.GitHubHost,
+		name:      ref.Name(),
+		label:     ref.String(),
+		host:      ref.Host(),
+		cloneURL:  spec,
+		forgeHTTP: https && ref.Host() == forgeHost,
 	}, nil
 }
 
@@ -328,17 +248,17 @@ func intranetTarget(spec string) (cloneTarget, error) {
 	return cloneTarget{name: name, label: displaySpec(spec), cloneURL: spec}, nil
 }
 
-func ownerNameTarget(spec string) (cloneTarget, error) {
-	ref, err := contracts.ParseRepoRef(forgeport.GitHubHost + "/" + spec)
+func ownerNameTarget(spec string, forgeHost contracts.ForgeHost) (cloneTarget, error) {
+	ref, err := contracts.ParseRepoRef(forgeHost.String() + "/" + spec)
 	if err != nil {
 		return cloneTarget{}, invalidSpec(spec)
 	}
 	return cloneTarget{
-		name:        ref.Name(),
-		label:       ref.String(),
-		host:        ref.Host(),
-		cloneURL:    "https://" + forgeport.GitHubHost + "/" + ref.Namespace() + "/" + ref.Name() + ".git",
-		githubHTTPS: true,
+		name:      ref.Name(),
+		label:     ref.String(),
+		host:      ref.Host(),
+		cloneURL:  "https://" + forgeHost.String() + "/" + ref.Namespace() + "/" + ref.Name() + ".git",
+		forgeHTTP: true,
 	}, nil
 }
 
@@ -406,8 +326,8 @@ func urlLocation(rest string) (string, string, bool) {
 	return host, repoPath, !strings.HasPrefix(userinfo, "-")
 }
 
-func gitHubToken(ctx context.Context, creds contracts.ForgeCredentials, target cloneTarget) (contracts.ForgeToken, error) {
-	if !target.githubHTTPS {
+func forgeToken(ctx context.Context, creds contracts.ForgeCredentials, target cloneTarget) (contracts.ForgeToken, error) {
+	if !target.forgeHTTP {
 		return contracts.ForgeToken{}, nil
 	}
 	return hostToken(ctx, creds, target.host)

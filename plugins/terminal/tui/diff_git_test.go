@@ -227,11 +227,15 @@ func TestPRFromTurnScopeRefusesARefusedBaseBeforeCommitting(t *testing.T) {
 	remoteBefore := gitIn(t, remote, "rev-parse", "master")
 
 	trans := testTranslator()
-	msg := commitJob{trans: trans, repo: newGitRepo(dir, nil), withPR: true, message: "feat: change a", subject: "feat: change a"}.run(t.Context())
+	backend := newPROpenBackend(t, "PR #42 opened")
+	msg := commitJob{trans: trans, backend: backend, repo: newGitRepo(dir, nil), withPR: true, message: "feat: change a", subject: "feat: change a"}.run(t.Context())
 
 	want := trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(trans, errBaseRefused)})
 	if !msg.bad || msg.notice != want {
 		t.Fatalf("notice = %q bad = %v, want refusal %q", msg.notice, msg.bad, want)
+	}
+	if len(backend.dispatched) != 0 {
+		t.Fatalf("dispatched = %v, want no session pr open after a refused base", backend.dispatched)
 	}
 	if got := gitIn(t, dir, "rev-parse", "HEAD"); got != headBefore {
 		t.Fatalf("HEAD moved to %s: a refused PR must not leave a commit behind", got)
@@ -248,11 +252,15 @@ func TestPRRefusesWhenNoBaseBranchExists(t *testing.T) {
 	headBefore := gitIn(t, dir, "rev-parse", "HEAD")
 
 	trans := testTranslator()
-	msg := commitJob{trans: trans, repo: newGitRepo(dir, nil), withPR: true, message: "feat: change a", subject: "feat: change a"}.run(t.Context())
+	backend := newPROpenBackend(t, "PR #42 opened")
+	msg := commitJob{trans: trans, backend: backend, repo: newGitRepo(dir, nil), withPR: true, message: "feat: change a", subject: "feat: change a"}.run(t.Context())
 
 	want := trans.t("tui.diffpanel.pr_refused", map[string]any{tplArgReason: localizedReason(trans, errNoBase)})
 	if !msg.bad || msg.notice != want {
 		t.Fatalf("notice = %q bad = %v, want refusal %q", msg.notice, msg.bad, want)
+	}
+	if len(backend.dispatched) != 0 {
+		t.Fatalf("dispatched = %v, want no session pr open without a base", backend.dispatched)
 	}
 	if got := gitIn(t, dir, "rev-parse", "HEAD"); got != headBefore {
 		t.Fatalf("HEAD moved to %s: a PR without base must not leave a commit behind", got)
@@ -296,7 +304,7 @@ func TestCommitStagesEverythingWithTheGivenMessage(t *testing.T) {
 func TestPublishBranchPushesTheFeatureBranch(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 
 	if err := newGitRepo(dir, runner.run).publishBranch(t.Context(), "master"); err != nil {
 		t.Fatal(err)
@@ -308,7 +316,7 @@ func TestPublishBranchPushesTheFeatureBranch(t *testing.T) {
 
 func TestPublishBranchRefusesTheBaseBranch(t *testing.T) {
 	dir := initRepo(t)
-	runner := &recordingRunner{remote: "git@github.com:o/r.git\n"}
+	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 
 	err := newGitRepo(dir, runner.run).publishBranch(t.Context(), "master")
 	if !errors.Is(err, errOnBase) {

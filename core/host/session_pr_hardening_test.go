@@ -21,7 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const prTestSecret = "ghp_hardeningsecret0123456789"
+const prTestSecret = "zqtk_hardeningsecret0123456789"
 
 type fixedPRCredentials struct {
 	token contracts.ForgeToken
@@ -70,6 +70,8 @@ func (g credentialsGate) ForgeCredentials(context.Context, connectors.Caller, co
 }
 
 func prRegistryWithCredentials(t *testing.T, st *state.State, opener sessionOpener, credentials contracts.ForgeCredentials) *cli.Registry {
+	t.Helper()
+	registerTestForgeHost(t)
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, credentialsGate{credentials: credentials}, opener, nil, nil, nil); err != nil {
@@ -132,7 +134,7 @@ func TestPROpenReportsAPullRequestThatCouldNotBeRecorded(t *testing.T) {
 	if len(forge.opened) != 1 {
 		t.Fatalf("forge opened %d pull requests, want 1", len(forge.opened))
 	}
-	for _, want := range []string{"#42", "https://github.com/acme/widget/pull/42", "alpha"} {
+	for _, want := range []string{"#42", "https://forge.example.test/acme/widget/pull/42", "alpha"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("error %q does not name %q: the pull request exists and the user must find it", err, want)
 		}
@@ -316,7 +318,7 @@ func TestPRStatusJSONCarriesEveryField(t *testing.T) {
 	want := prStatusView{
 		Number: prTestNumber,
 		Title:  "Titre",
-		URL:    "https://github.com/acme/widget/pull/42",
+		URL:    "https://forge.example.test/acme/widget/pull/42",
 		State:  contracts.PullRequestOpen.String(),
 		Merge:  contracts.MergeStateUnknown.String(),
 		Head:   "feat",
@@ -389,7 +391,7 @@ func TestPRForgeNotConnectedInFrenchNamesTheRemedy(t *testing.T) {
 	if !errors.Is(err, contracts.ErrForgeNotConnected) {
 		t.Fatalf("status = %v, want the forge error kept in the chain", err)
 	}
-	if !strings.Contains(err.Error(), "herrscher connect github") || !strings.Contains(err.Error(), "aucun identifiant") {
+	if !strings.Contains(err.Error(), "herrscher connect ") || !strings.Contains(err.Error(), "aucun identifiant") {
 		t.Fatalf("error %q is not the French remedy", err)
 	}
 }

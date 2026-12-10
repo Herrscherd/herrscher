@@ -27,6 +27,11 @@ const (
 	msgFlagReserveUSD     msgKey = "membench.flag.reserve_usd"
 	msgFlagAuthFile       msgKey = "membench.flag.credentials"
 	msgFlagKeyEnv         msgKey = "membench.flag.api_key_env"
+	msgFlagVaultEnv       msgKey = "membench.flag.vault_env"
+	msgFlagConfigEnv      msgKey = "membench.flag.config_env"
+	msgFlagConsolidateEnv msgKey = "membench.flag.consolidate_env"
+	msgFlagMemoryAgentEnv msgKey = "membench.flag.memory_agent_env"
+	msgFlagEnv            msgKey = "membench.flag.env"
 	msgFlagDataset        msgKey = "membench.flag.dataset"
 	msgFlagSamples        msgKey = "membench.flag.samples"
 	msgFlagSeed           msgKey = "membench.flag.seed"
@@ -37,6 +42,7 @@ const (
 	msgErrBudgetMissing   msgKey = "membench.error.budget_missing"
 	msgErrReserveCeiling  msgKey = "membench.error.reserve_ceiling"
 	msgErrFlagValue       msgKey = "membench.error.flag_value"
+	msgErrFlagMissing     msgKey = "membench.error.flag_missing"
 	msgErrDatasetRead     msgKey = "membench.error.dataset_read"
 	msgErrDatasetMissing  msgKey = "membench.error.dataset_missing"
 	msgErrDatasetDenied   msgKey = "membench.error.dataset_denied"
@@ -124,6 +130,7 @@ func paramTable() []keyParams {
 	return []keyParams{
 		{key: msgErrReserveCeiling, params: []string{paramReserve, paramLimit}},
 		{key: msgErrFlagValue, params: []string{paramName, paramDetail}},
+		{key: msgErrFlagMissing, params: []string{paramName}},
 		{key: msgErrDatasetRead, params: []string{paramPath}},
 		{key: msgErrDatasetMissing, params: []string{paramPath}},
 		{key: msgErrDatasetDenied, params: []string{paramPath}},

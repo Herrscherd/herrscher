@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const prTestURL = "https://github.com/acme/widget/pull/42"
+const prTestURL = "https://forge.example.test/acme/widget/pull/42"
 
 func TestPROpenRecordsTheWholePullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
@@ -34,7 +34,7 @@ func TestPROpenRecordsTheWholePullRequest(t *testing.T) {
 func TestPRStatusRefreshesTheRecordedState(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: "https://github.com/acme/widget/pull/1"}); err != nil {
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: "https://forge.example.test/acme/widget/pull/1"}); err != nil {
 		t.Fatal(err)
 	}
 	merged := prNumbered(t)

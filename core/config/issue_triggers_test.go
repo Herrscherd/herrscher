@@ -25,18 +25,18 @@ func TestOnlyTheRefusedIssueTriggersAreDropped(t *testing.T) {
 		want     error
 	}{
 		"no repository form":   {map[string]IssueTriggerConfig{"herrscher": {Labels: []string{"ready"}}}, ErrIssueTriggerRepo},
-		"no label or mention":  {map[string]IssueTriggerConfig{"github.com/a/b": {}}, ErrIssueTriggerEmpty},
-		"blank label":          {map[string]IssueTriggerConfig{"github.com/a/b": {Labels: []string{"  "}}}, ErrIssueTriggerLabel},
-		"bad mention":          {map[string]IssueTriggerConfig{"github.com/a/b": {Mentions: []string{"not a login"}}}, ErrIssueTriggerMention},
-		"short period":         {map[string]IssueTriggerConfig{"github.com/a/b": {Labels: []string{"ready"}, Period: "5s"}}, ErrIssueTriggerPeriod},
-		"valid":                {map[string]IssueTriggerConfig{"github.com/a/b": {Labels: []string{"ready"}, Mentions: []string{"alice"}}}, nil},
+		"no label or mention":  {map[string]IssueTriggerConfig{"forge.example.test/a/b": {}}, ErrIssueTriggerEmpty},
+		"blank label":          {map[string]IssueTriggerConfig{"forge.example.test/a/b": {Labels: []string{"  "}}}, ErrIssueTriggerLabel},
+		"bad mention":          {map[string]IssueTriggerConfig{"forge.example.test/a/b": {Mentions: []string{"not a login"}}}, ErrIssueTriggerMention},
+		"short period":         {map[string]IssueTriggerConfig{"forge.example.test/a/b": {Labels: []string{"ready"}, Period: "5s"}}, ErrIssueTriggerPeriod},
+		"valid":                {map[string]IssueTriggerConfig{"forge.example.test/a/b": {Labels: []string{"ready"}, Mentions: []string{"alice"}}}, nil},
 		"absent means nothing": {nil, nil},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			cfg := Config{IssueTriggers: withAValidTrigger(tc.triggers)}
 			ignored := repairIssueTriggers(&cfg)
-			if _, stays := cfg.IssueTriggers["github.com/kept/repo"]; !stays {
+			if _, stays := cfg.IssueTriggers["forge.example.test/kept/repo"]; !stays {
 				t.Fatalf("the valid trigger was dropped: %+v", cfg.IssueTriggers)
 			}
 			if tc.want == nil && len(ignored) != 0 {
@@ -50,7 +50,7 @@ func TestOnlyTheRefusedIssueTriggersAreDropped(t *testing.T) {
 }
 
 func withAValidTrigger(triggers map[string]IssueTriggerConfig) map[string]IssueTriggerConfig {
-	all := map[string]IssueTriggerConfig{"github.com/kept/repo": {Labels: []string{"ready"}}}
+	all := map[string]IssueTriggerConfig{"forge.example.test/kept/repo": {Labels: []string{"ready"}}}
 	for repo, trigger := range triggers {
 		all[repo] = trigger
 	}

@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -35,9 +34,9 @@ func (g *recordingGate) ForgeCredentials(ctx context.Context, caller connectors.
 
 func coveringGate(t *testing.T, folders ...string) repositoryGate {
 	t.Helper()
-	fake := connectorstest.New(t, forgeport.KindGitHub)
-	fake.UseKeyedHost("github.com")
-	catalog := connectors.Open(t.TempDir(), forgeport.KindGitHub)
+	fake := connectorstest.New(t, testForgeKind)
+	fake.UseKeyedHost("forge.example.test")
+	catalog := connectors.Open(t.TempDir(), testForgeKind)
 	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: folders}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-test-token"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
@@ -162,7 +161,7 @@ func TestPRVerbsRefuseAnotherRepository(t *testing.T) {
 
 func TestPRVerbsMatchTheRepositoryCaseInsensitively(t *testing.T) {
 	dir := prFixtureRepo(t)
-	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://github.com/ACME/Widget.git")
+	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://forge.example.test/ACME/Widget.git")
 	st := prState(t, dir, "")
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
@@ -213,6 +212,8 @@ func (f *fakePRForge) CommentOnIssue(context.Context, contracts.IssueRef, string
 
 func newPRRegistryWithGate(t *testing.T, st *state.State, gate repositoryGate, opener sessionOpener) *cli.Registry {
 	t.Helper()
+	registerTestForgeHost(t)
+	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, opener, nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -224,6 +225,6 @@ func originedRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	gitIn(t.Context(), t, dir, "init", "-q", "-b", "master")
-	gitIn(t.Context(), t, dir, "remote", "add", originRemote, prGitHubURL)
+	gitIn(t.Context(), t, dir, "remote", "add", originRemote, prForgeURL)
 	return dir
 }

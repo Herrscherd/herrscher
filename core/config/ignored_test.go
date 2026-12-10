@@ -54,8 +54,8 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 		{"deviceListen without a usable port", `{"deviceListen": "host:0", "deviceTailscale": {"port": 8443}}`, deviceListenKey, "host:0", FallbackOff, func(c Config) bool { return c.DeviceListen == "" && c.DeviceTailscale.Port == 8443 }},
 		{"deviceTailscale port out of range", `{"deviceTailscale": {"port": 70000}}`, deviceTailscalePortKey, "70000", FallbackOff, func(c Config) bool { return c.DeviceTailscale.Port == 0 }},
 		{"outboundFileMaxMB out of range", `{"outboundFileMaxMB": 2048}`, outboundFileMaxMBKey, "2048", FallbackUnset, func(c Config) bool { return c.OutboundFileMaxMB == 0 }},
-		{"issueTriggers with a refused trigger", `{"issueTriggers": {"github.com/a/b": {"labels": ["ready"]}, "github.com/a/c": {}}}`, "issueTriggers.github.com/a/c", "{}", FallbackUnset, func(c Config) bool {
-			_, kept := c.IssueTriggers["github.com/a/b"]
+		{"issueTriggers with a refused trigger", `{"issueTriggers": {"forge.example.test/a/b": {"labels": ["ready"]}, "forge.example.test/a/c": {}}}`, "issueTriggers.forge.example.test/a/c", "{}", FallbackUnset, func(c Config) bool {
+			_, kept := c.IssueTriggers["forge.example.test/a/b"]
 			return kept && len(c.IssueTriggers) == 1
 		}},
 		{"approvals.pluginWrites typo", `{"approvals": {"pluginWrites": "alow"}}`, PluginWritesKey, "alow", FallbackAsk, func(c Config) bool { return c.PluginWrites() == "ask" }},
@@ -242,9 +242,9 @@ func TestAWronglyTypedEntryDropsOnlyThatEntry(t *testing.T) {
 	if _, anthropic := keys.Keys.Providers[ProviderAnthropic]; !anthropic || len(keys.Keys.Providers) != 1 || !keys.Keys.ProxyEnabled() || strings.Join(ignoredKeys(keys), ",") != "keys.providers.openai" {
 		t.Fatalf("keys %+v, ignored %v, want only openai dropped and the proxy on", keys.Keys, ignoredKeys(keys))
 	}
-	triggers := loadBody(t, `{"issueTriggers": {"github.com/a/b": {"labels": ["ready"]}, "github.com/a/c": {"labels": "ready"}}}`)
-	if _, kept := triggers.IssueTriggers["github.com/a/b"]; !kept || len(triggers.IssueTriggers) != 1 || strings.Join(ignoredKeys(triggers), ",") != "issueTriggers.github.com/a/c" {
-		t.Fatalf("triggers %v, ignored %v, want only github.com/a/c dropped", triggers.IssueTriggers, ignoredKeys(triggers))
+	triggers := loadBody(t, `{"issueTriggers": {"forge.example.test/a/b": {"labels": ["ready"]}, "forge.example.test/a/c": {"labels": "ready"}}}`)
+	if _, kept := triggers.IssueTriggers["forge.example.test/a/b"]; !kept || len(triggers.IssueTriggers) != 1 || strings.Join(ignoredKeys(triggers), ",") != "issueTriggers.forge.example.test/a/c" {
+		t.Fatalf("triggers %v, ignored %v, want only forge.example.test/a/c dropped", triggers.IssueTriggers, ignoredKeys(triggers))
 	}
 }
 
@@ -361,7 +361,7 @@ func TestADuplicatedEntryIsReadOnceFromItsLastValue(t *testing.T) {
 	if limits.ContextLimits["openai"] != 5 || limits.ContextLimits["claude"] != 3 || len(limits.Ignored) != 0 {
 		t.Fatalf("limits %v, ignored %+v, want the last openai and claude kept", limits.ContextLimits, limits.Ignored)
 	}
-	triggers := loadBody(t, `{"issueTriggers": {"github.com/a/b": {"labels": "x"}, "github.com/a/b": {"labels": ["ready"]}, "github.com/a/c": {"labels": ["ready"]}}}`)
+	triggers := loadBody(t, `{"issueTriggers": {"forge.example.test/a/b": {"labels": "x"}, "forge.example.test/a/b": {"labels": ["ready"]}, "forge.example.test/a/c": {"labels": ["ready"]}}}`)
 	if len(triggers.IssueTriggers) != 2 || len(triggers.Ignored) != 0 {
 		t.Fatalf("triggers %v, ignored %+v, want both repositories kept", triggers.IssueTriggers, triggers.Ignored)
 	}
@@ -407,7 +407,7 @@ func TestConfigSetRefusesAStructFieldWrittenTwiceInAnotherCase(t *testing.T) {
 func TestConfigSetKeepsExactNamesInsideTheEntryMaps(t *testing.T) {
 	for _, file := range []string{
 		`{"contextLimits": {"Codex": 1, "codex": 2}}`,
-		`{"issueTriggers": {"github.com/a/B": {"labels": ["x"]}, "github.com/a/b": {"labels": ["x"]}}}`,
+		`{"issueTriggers": {"forge.example.test/a/B": {"labels": ["x"]}, "forge.example.test/a/b": {"labels": ["x"]}}}`,
 		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "Anthropic": {"sources": [{"name": "b", "vault": "b-entry"}]}}}}`,
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
@@ -460,8 +460,8 @@ func TestEverySpellingOfAVendorIsDroppedEvenOneOfTheWrongType(t *testing.T) {
 }
 
 func TestADottedEntryNameIsShownWhole(t *testing.T) {
-	triggers := loadBody(t, `{"issueTriggers": {"github.com/a/b.c": {"labels": "ready"}}}`)
-	if len(triggers.Ignored) != 1 || triggers.Ignored[0].Key != "issueTriggers.github.com/a/b.c" || triggers.Ignored[0].Value != "ready" || !strings.Contains(triggers.Ignored[0].Reason.Error(), "issueTriggers.github.com/a/b.c.labels holds string") {
+	triggers := loadBody(t, `{"issueTriggers": {"forge.example.test/a/b.c": {"labels": "ready"}}}`)
+	if len(triggers.Ignored) != 1 || triggers.Ignored[0].Key != "issueTriggers.forge.example.test/a/b.c" || triggers.Ignored[0].Value != "ready" || !strings.Contains(triggers.Ignored[0].Reason.Error(), "issueTriggers.forge.example.test/a/b.c.labels holds string") {
 		t.Fatalf("ignored = %+v, want the dotted repository, its labels value and an unescaped field", triggers.Ignored)
 	}
 	limits := loadBody(t, `{"contextLimits": {"vendor.v2": "big"}}`)

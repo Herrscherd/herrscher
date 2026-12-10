@@ -1,6 +1,6 @@
 package clitext
 
-// Keys of the connect command: the lines of connect github, connect status and connect logout.
+// Message keys of the connect command.
 const (
 	ConnectUsage         = "cli.connect.usage"
 	ConnectHostInvalid   = "cli.connect.host_invalid"

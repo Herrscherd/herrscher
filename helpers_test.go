@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"io"
 	"log/slog"
 	"os"
@@ -23,14 +22,6 @@ func closeQuietly(c io.Closer) {
 	if err := c.Close(); err != nil {
 		slog.Debug("close", "err", err)
 	}
-}
-
-func mustMarshal(v any) []byte {
-	b, err := json.Marshal(v)
-	if err != nil {
-		panic(err)
-	}
-	return b
 }
 
 func mustReadFile(tb testing.TB, name string) []byte {

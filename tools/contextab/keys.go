@@ -19,6 +19,8 @@ const (
 	msgFlagRoot        msgKey = "contextab.flag.root"
 	msgFlagInstance    msgKey = "contextab.flag.instance"
 	msgFlagModel       msgKey = "contextab.flag.model"
+	msgFlagBackend     msgKey = "contextab.flag.backend"
+	msgFlagBackendCLI  msgKey = "contextab.flag.backend_cli"
 	msgFlagMaxUSD      msgKey = "contextab.flag.max_usd"
 	msgFlagJSON        msgKey = "contextab.flag.json"
 	msgErrFlags        msgKey = "contextab.error.flags"

@@ -264,9 +264,14 @@ linters:
         text: "^hidden is a global variable"
       - path: ^core/internal/redact/redact\.go$
         linters: [gochecknoglobals]
-        text: "^rules is a global variable"
+        text: "^(rules|shapeMemo) is a global variable"
       - path: ^plugins/terminal/register\.go$
         linters: [gochecknoinits]
+      - path: ^plugins/terminal/attach\.go$
+        linters: [gochecknoinits]
+      - path: ^core/attach/attach\.go$
+        linters: [gochecknoglobals]
+        text: "^frontend is a global"
       - path: ^plugins/terminal/tui/image_decode\.go$
         linters: [revive]
         text: "blank-imports"

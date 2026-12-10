@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -31,6 +32,7 @@ const (
 var (
 	errIssueWebhookStopped = errors.New("issue webhook stopped")
 	errOrphanClaimRelease  = errors.New("issue trigger could not release a claim")
+	errWebhookUndeclared   = errors.New("issue webhook enabled but no forge plugin declares one")
 )
 
 type issueOffer interface {
@@ -169,12 +171,19 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	if !cfg.Enabled() {
 		return nil
 	}
+	declaration := forgeport.Declaration()
+	if declaration == nil || declaration.Webhook == nil {
+		return errWebhookUndeclared
+	}
+	srv, err := newWebhookServer(ctx, cfg, declaration.Webhook, dispatch, log)
+	if err != nil {
+		return err
+	}
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", cfg.Addr())
 	if err != nil {
 		return wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
 	}
-	srv := newWebhookServer(ctx, cfg, dispatch, log)
 	log.Info("issue webhook listening", "addr", cfg.Addr())
 	intake.background.Add(1)
 	go func() {
@@ -184,15 +193,19 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	return nil
 }
 
-func newWebhookServer(ctx context.Context, cfg issuewebhook.Config, dispatch issuewebhook.Dispatcher, log *slog.Logger) *http.Server {
+func newWebhookServer(ctx context.Context, cfg issuewebhook.Config, webhook *contracts.IssueWebhook, dispatch issuewebhook.Dispatcher, log *slog.Logger) (*http.Server, error) {
+	handler, err := issuewebhook.NewHandler(webhook, cfg, dispatch, log, time.Now)
+	if err != nil {
+		return nil, err
+	}
 	return &http.Server{
-		Handler:           issuewebhook.NewHandler(cfg, dispatch, log, time.Now),
+		Handler:           handler,
 		ReadHeaderTimeout: webhookReadHeaderTimeout,
 		ReadTimeout:       webhookReadTimeout,
 		WriteTimeout:      webhookWriteTimeout,
 		IdleTimeout:       webhookIdleTimeout,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
-	}
+	}, nil
 }
 
 func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Listener, opening *webhookOpenings, fail func(error), log *slog.Logger) {

@@ -27,7 +27,17 @@
   {
     "id": "contextab.flag.model",
     "description": "Message of the context A/B tool: flag.model",
-    "other": "modèle de chaque session"
+    "other": "modèle de chaque session (obligatoire)"
+  },
+  {
+    "id": "contextab.flag.backend",
+    "description": "Message of the context A/B tool: flag.backend",
+    "other": "backend sur lequel tournent les sessions, tel que herrscher le nomme (obligatoire)"
+  },
+  {
+    "id": "contextab.flag.backend_cli",
+    "description": "Message of the context A/B tool: flag.backend_cli",
+    "other": "binaire dont la version est inscrite dans le rapport (facultatif)"
   },
   {
     "id": "contextab.flag.max_usd",

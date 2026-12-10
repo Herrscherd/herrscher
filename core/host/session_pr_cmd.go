@@ -170,6 +170,7 @@ func (p sessionPRs) commentsVerb() contracts.Cmd {
 func (p sessionPRs) replyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReply).
 		Help(clitext.CmdHelpSessionPRReply).
+		Access(nsSession, contracts.LevelSend).
 		Param(paramName, clitext.CmdParamSessionPRName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
 		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true).
@@ -526,7 +527,7 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 	case errors.As(err, &limited):
 		return p.messages.Failure(language, err, clitext.SessionPRRateLimited, clitext.Params{clitext.ParamReset: resetText(limited.Reset)})
 	case errors.Is(err, contracts.ErrForgeWrongHost):
-		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, nil)
+		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, clitext.Params{clitext.ParamHost: forgeport.DefaultHost()})
 	case errors.Is(err, forgeport.ErrNoPlugin):
 		return p.messages.Failure(language, err, clitext.SessionPRForgeMissing, nil)
 	case errors.Is(err, forge.ErrTooManyPages):

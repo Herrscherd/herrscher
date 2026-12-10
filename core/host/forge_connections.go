@@ -77,12 +77,12 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	return c.cloneWith(ctx, creds, spec, workspace)
+	return c.cloneWith(ctx, creds, forgeHost, spec, workspace)
 }
 
-func (c forgeCloner) cloneWith(ctx context.Context, creds contracts.ForgeCredentials, spec, workspace string) (string, error) {
+func (c forgeCloner) cloneWith(ctx context.Context, creds contracts.ForgeCredentials, forgeHost contracts.ForgeHost, spec, workspace string) (string, error) {
 	if c.clone != nil {
 		return c.clone(ctx, creds, spec, workspace)
 	}
-	return forge.New(creds).Clone(ctx, spec, workspace)
+	return forge.New(creds, forgeHost).Clone(ctx, spec, workspace)
 }

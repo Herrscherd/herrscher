@@ -222,7 +222,9 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	installRemoteScript(ctx, t, bare, backend, holdingBackendScript(pidFile))
 	holdLocalHub(ctx, t, layout, instID)
 	sup := e2eSupervisor(ctx, t, layout, instID, target, bin)
-	sup.Start(e2eSession(work, backend))
+	sess := e2eSession(work, backend)
+	sess.Vendor = "claude"
+	sup.Start(sess)
 	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
 
 	var pid string

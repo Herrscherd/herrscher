@@ -200,11 +200,35 @@ func TestOutputKeepsShortGluedPrefixWithoutAnUppercaseOrALongEnoughBody(t *testi
 	registerSecretShapes(t)
 	for _, line := range []string{
 		"xsk-live-abcdefghijklmnopqrst is ready",
+		"xsk-abcdefghijklmnopqrst is ready",
 		"tasksk-Oops is ready",
 		"risk-management-review-2026 is ready",
+		"xsk-management-review-2026 is ready",
 	} {
 		if got := Output([]byte(line)); got != line {
 			t.Fatalf("word altered by the shape matcher: %q", got)
 		}
+	}
+}
+
+func TestOutputMasksShortShapesGluedToAWordWhenTheBodyHasADigit(t *testing.T) {
+	registerSecretShapes(t, "zq_")
+	cases := []struct {
+		name   string
+		in     string
+		secret string
+	}{
+		{"short prefix glued to a letter", "xsk-abcdef1234567890abcd", "abcdef1234567890abcd"},
+		{"short prefix glued to a hex key", "xsk-0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef"},
+		{"digit before a short prefix", "1sk-abcdef1234567890abcd", "abcdef1234567890abcd"},
+		{"plugin short prefix glued to a letter", "xzq_abcdef1234567890abcd", "abcdef1234567890abcd"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Output([]byte("rejected " + c.in + " today"))
+			if strings.Contains(got, c.secret) {
+				t.Fatalf("short shape glued to a word leaked: %q", got)
+			}
+		})
 	}
 }

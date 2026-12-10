@@ -471,13 +471,17 @@ func redactSampleTime(line string) time.Duration {
 }
 
 func TestRedactCommandMasksShapesGluedToAnIdentifier(t *testing.T) {
-	registerSecretShapes(t)
+	registerSecretShapes(t, "zq_")
 	for _, c := range []struct{ line, secret string }{
 		{"echo APIKEY_AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"},
 		{"echo KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
 		{"echo tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
 		{"echo xsk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
 		{"echo tokensk-proj-Xk3vQ9mL2pR7nT4wZ8sB", "proj-Xk3vQ9mL2pR7nT4wZ8sB"},
+		{"echo xsk-abcdef1234567890abcd", "abcdef1234567890abcd"},
+		{"echo xsk-0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef"},
+		{"echo 1sk-abcdef1234567890abcd", "abcdef1234567890abcd"},
+		{"echo xzq_abcdef1234567890abcd", "abcdef1234567890abcd"},
 	} {
 		if got := RedactCommand(c.line); strings.Contains(got, c.secret) {
 			t.Fatalf("RedactCommand(%q) = %q, secret still present", c.line, got)
@@ -491,6 +495,7 @@ func TestRedactCommandKeepsShortGluedPrefixWithoutAnUppercaseBody(t *testing.T) 
 		"echo xsk-live-abcdefghijklmnopqrst",
 		"echo risk-management-review-2026",
 		"echo desk-top-review-2026",
+		"echo xsk-management-review-2026",
 	} {
 		if got := RedactCommand(line); got != line {
 			t.Fatalf("RedactCommand(%q) = %q, word altered", line, got)

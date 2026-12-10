@@ -19,6 +19,12 @@ const shapeCharacter = `[A-Za-z0-9_-]`
 
 const shapeBody = shapeCharacter + `{16,}`
 
+const shapeAlphanumeric = `[A-Za-z0-9]`
+
+const shapeUpper = `[A-Z]`
+
+const shapeDigit = `[0-9]`
+
 const shortShapeBodyMinLen = 20
 
 type rule struct {
@@ -58,12 +64,16 @@ func shapeAlternation(prefixes []string) string {
 	return quotedPrefixes(prefixes) + shapeBody
 }
 
-func shortShapeBody() string {
+func shortShapeRun(run, marker string) []string {
 	alternatives := make([]string, 0, shortShapeBodyMinLen)
 	for before := range shortShapeBodyMinLen - 1 {
-		alternatives = append(alternatives, fmt.Sprintf("%s{%d}[A-Z]%s{%d,}", shapeCharacter, before, shapeCharacter, shortShapeBodyMinLen-1-before))
+		alternatives = append(alternatives, fmt.Sprintf("%s{%d}%s%s{%d,}%s*", run, before, marker, run, shortShapeBodyMinLen-1-before, shapeCharacter))
 	}
-	alternatives = append(alternatives, fmt.Sprintf("%s{%d,}[A-Z]%s*", shapeCharacter, shortShapeBodyMinLen-1, shapeCharacter))
+	return append(alternatives, fmt.Sprintf("%s{%d,}%s%s*%s*", run, shortShapeBodyMinLen-1, marker, run, shapeCharacter))
+}
+
+func shortShapeBody() string {
+	alternatives := append(shortShapeRun(shapeCharacter, shapeUpper), shortShapeRun(shapeAlphanumeric, shapeDigit)...)
 	return "(?:" + strings.Join(alternatives, "|") + ")"
 }
 

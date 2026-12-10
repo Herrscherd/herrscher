@@ -124,7 +124,7 @@ func TestTheTokenIsNeverGivenForAnotherForgeHost(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ForgeCredentials: %v", err)
 	}
-	other, err := contracts.ParseForgeHost("gitlab.example.org")
+	other, err := contracts.ParseForgeHost("second.example.test")
 	if err != nil {
 		t.Fatalf("ParseForgeHost: %v", err)
 	}
@@ -176,7 +176,7 @@ func hostedConnection(host string, repos []string, agents map[string]Access) Ins
 func TestARepositoryOnAnotherHostIsRefusedWithoutAnyToken(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	refused := []string{
-		"gitlab.example.org/herrscherd/herrscher",
+		"second.example.test/herrscherd/herrscher",
 		"api.forge.example.test/herrscherd/herrscher",
 		"forge.example.test.evil.example/herrscherd/herrscher",
 		"evilforge.example.test/herrscherd/herrscher",
@@ -308,21 +308,21 @@ func TestTheIssueTriggerIdentityActsWithTheRightOfTheTargetAgentOnly(t *testing.
 func TestTwoHostsCoveringOneFolderGiveEachHostItsOwnToken(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
 	agents := map[string]Access{"karamon": AccessWrite}
-	gitlab := keyedConnection("gitlab", []string{"herrscherd/herrscher"}, agents)
-	gitlab.Settings = map[string]string{settingHost: "gitlab.example.org"}
+	second := keyedConnection("second", []string{"herrscherd/herrscher"}, agents)
+	second.Settings = map[string]string{settingHost: "second.example.test"}
 	forgeConn := keyedConnection("testforge", []string{"herrscherd/herrscher"}, agents)
-	service := serviceWithSecrets(t, map[string]string{"gitlab": "gl-token", "testforge": "gh-token"}, gitlab, forgeConn)
+	service := serviceWithSecrets(t, map[string]string{"second": "gl-token", "testforge": "gh-token"}, second, forgeConn)
 
-	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "gitlab.example.org/herrscherd/herrscher"), contracts.EffectWrite)
+	creds, err := service.ForgeCredentials(t.Context(), caller, forgeRepo(t, "second.example.test/herrscherd/herrscher"), contracts.EffectWrite)
 	if err != nil {
 		t.Fatalf("ForgeCredentials for the second host: %v", err)
 	}
-	token, err := creds.Token(t.Context(), forgeHost(t, "gitlab.example.org"))
+	token, err := creds.Token(t.Context(), forgeHost(t, "second.example.test"))
 	if err != nil {
 		t.Fatalf("Token: %v", err)
 	}
 	if token.Secret() != "gl-token" {
-		t.Fatalf("token = %q, want the gitlab connection's secret", token.Secret())
+		t.Fatalf("token = %q, want the second connection's secret", token.Secret())
 	}
 }
 

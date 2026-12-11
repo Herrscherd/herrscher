@@ -29,6 +29,7 @@ type Handler struct {
 	gatewayAdmins    map[string]contracts.ChannelAdmin
 	fallback         accountFallback
 	notices          noticeRouter
+	projects         projectChanges
 	sup              supervisor
 	wt               Worktrees
 	fg               forges
@@ -470,6 +471,9 @@ func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 // SetBotTokens wires the source that tells whether an agent has its own bot
 // token on a gateway. Without it no agent is reported as having one.
 func (h *Handler) SetBotTokens(tokens botTokens) { h.botTokens = tokens }
+
+// SetProjectChanges wires the announcement of a session that changes its project, to its gateways and to the events socket.
+func (h *Handler) SetProjectChanges(changes projectChanges) { h.projects = changes }
 
 // SetForges gives the handler the forge connections that serve the forge commands.
 func (h *Handler) SetForges(fg forges) { h.fg = fg }

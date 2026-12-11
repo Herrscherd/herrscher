@@ -16,6 +16,7 @@ const (
 	EventAbandoned         = protocol.EventAbandoned
 	EventClosed            = protocol.EventClosed
 	EventNotice            = protocol.EventNotice
+	EventProject           = protocol.EventProject
 	EventBackendNotice     = protocol.EventBackendNotice
 	EventInput             = protocol.EventInput
 	EventHuman             = protocol.EventHuman

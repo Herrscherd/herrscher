@@ -100,6 +100,8 @@ What is checked where:
 
 The `value` of each event type is described per type in the schema: an approval id for `approval`, `approval_risk`, `approval_subject` and `approval_answered`, a trigger for `compaction_started`, a decimal code for `backend_notice`, a fixed set for `gap`, `caught_up`, `closed` and `error`, and a JSON object for the payloads listed above. The `text` field is free text for a person and is never parsed, except for `approval_answered`, whose `text` is the outcome and is read as one of `allow`, `deny`, `expired` or `ended`.
 
+The `project` event says that the project of a session changed: `project` carries the new project and `notice` the `session.project_set` notice that a gateway or a terminal renders in its language. Its `value` is empty. The daemon writes it only after the change is saved, and never when the project stays the same, the move is refused or the save fails.
+
 The history and compaction exchanges between the daemon and its bridge (`history_*`, `compact`, `compact_now`, `compact_progress`, `compact_result` and `compact_error`) never reach the events socket: a client does not see them, and the schema does not describe them.
 
 `outbound_files` carries the files a turn produced for a gateway to send. Its `value` lists each file by `name` and `content_type`, and the names of the files the daemon refused. It never carries a path, neither the directory of the turn nor the path of a file, so a client of the socket cannot read the files from it.

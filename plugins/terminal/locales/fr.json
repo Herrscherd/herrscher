@@ -25,6 +25,11 @@
     "id": "terminal.notice.session.closed"
   },
   {
+    "id": "terminal.notice.session.project_set",
+    "description": "Une session a changé de projet, affichée dans le terminal",
+    "other": "la session « {{.Name}} » est maintenant dans le projet « {{.Project}} »"
+  },
+  {
     "description": "Un échec sans code propre, avec son texte technique",
     "other": "erreur inattendue : {{.Detail}}",
     "id": "terminal.notice.internal.unexpected"

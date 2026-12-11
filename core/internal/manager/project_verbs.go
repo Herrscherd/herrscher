@@ -76,6 +76,7 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
 		return contracts.Result{}, err
 	}
+	changed := sess.Project != project
 	err := h.persisted(func() error { return h.st.SetSessionProject(name, project, repo) })
 	switch {
 	case errors.Is(err, state.ErrRepoNotInProject):
@@ -85,10 +86,21 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	case err != nil:
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
+	if changed {
+		h.announceProject(name, project)
+	}
 	if input.JSON {
 		return jsonResult(sessionProjectView{Session: name, Project: project, Repo: repo})
 	}
 	return contracts.DataResult(h.text(clitext.SessionProjectSet, clitext.Params{clitext.ParamName: name, clitext.ParamProject: project})), nil
+}
+
+func (h *Handler) announceProject(session, project string) {
+	if h.projects == nil {
+		return
+	}
+	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text(noticeNameParam, session), contracts.Text("Project", project)}}
+	h.projects.ProjectChanged(session, project, notice)
 }
 
 func (h *Handler) projectListRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

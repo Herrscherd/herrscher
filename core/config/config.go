@@ -395,7 +395,7 @@ func stripComments(data []byte) []byte {
 
 // Template returns a commented config.json scaffold. cmd pre-fills the "cmd"
 // value (from `herrscher service install --cmd …`); empty leaves it "" so the daemon
-// falls back to the command of the first installed backend. healthAddr pre-fills the
+// falls back to the command of the default backend. healthAddr pre-fills the
 // "healthAddr" value (the install --health-addr default).
 func Template(cmd, healthAddr string) string {
 	cmdJSON := quoteJSON(cmd)

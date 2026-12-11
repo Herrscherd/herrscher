@@ -134,7 +134,6 @@ func isolate(env *testscript.Env, binDir string) error {
 		"LANG=C.UTF-8",
 		instanceEnv + "=" + instance,
 		"HERRSCHER_MODELS_DISCOVER=none",
-		"HERRSCHER_BACKEND=claude",
 		"GIT_AUTHOR_NAME=e2e", "GIT_AUTHOR_EMAIL=e2e@example.invalid",
 		"GIT_COMMITTER_NAME=e2e", "GIT_COMMITTER_EMAIL=e2e@example.invalid",
 		"INSTANCE=" + instance,

@@ -121,6 +121,16 @@ func TestDefaultCommandIsTheConfiguredOneThenThePreferredOneThenTheFirstInstalle
 			t.Errorf("DefaultCommand(%q, %q) = %q, %v; want %q", tc.configured, tc.preferred, got, err, tc.want)
 		}
 	}
+	for idx, order := range map[int]int{1: 2, 2: 1} {
+		installed[idx].Declaration = &contracts.BackendDeclaration{Usage: contracts.UsageDeclaration{Name: "shown", Order: order}}
+	}
+	if got, err := DefaultCommand("", "", installed); err != nil || got != "second-cli" {
+		t.Errorf("DefaultCommand with declared places = %q, %v; want the backend shown first", got, err)
+	}
+	installed[2].Declaration.Usage.Name = ""
+	if got, err := DefaultCommand("", "", installed); err != nil || got != "first-cli" {
+		t.Errorf("DefaultCommand with one backend out of the panels = %q, %v; want the one shown", got, err)
+	}
 	if got, err := DefaultCommand("", "", installed[:1]); !errors.Is(err, errNoBackendPlugin) {
 		t.Fatalf("DefaultCommand without a backend = %q, %v; want errNoBackendPlugin", got, err)
 	}

@@ -37,11 +37,11 @@ func TestSessionCreatePersistsVendor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cursor")); err != nil {
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cypress")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("demo")
-	if !ok || sess.Vendor != "cursor" {
+	if !ok || sess.Vendor != "cypress" {
 		t.Fatalf("session Vendor = %q, ok=%v; want cursor", sess.Vendor, ok)
 	}
 }

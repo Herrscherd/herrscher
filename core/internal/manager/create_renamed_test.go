@@ -55,7 +55,7 @@ func TestANewSessionDoesNotTakeTheScratchARenamedSessionKept(t *testing.T) {
 	if err := h.st.SetWorkspace(plain); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "coder", Backend: "claude"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "coder", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "notes", "agent", "coder")); err != nil {

@@ -98,26 +98,6 @@
     "other": "open account profile: {{.Detail}}"
   },
   {
-    "id": "account.codex_home",
-    "description": "A failure on the codex proxy home directory, Detail carries the cause",
-    "other": "codex proxy home: {{.Detail}}"
-  },
-  {
-    "id": "account.codex_home_create",
-    "description": "A failure to create the codex proxy home directory, Detail carries the cause",
-    "other": "create codex proxy home: {{.Detail}}"
-  },
-  {
-    "id": "account.codex_config_open",
-    "description": "A failure to open the codex proxy configuration, Detail carries the cause",
-    "other": "open codex proxy config: {{.Detail}}"
-  },
-  {
-    "id": "account.codex_config_write",
-    "description": "A failure to write the codex proxy configuration, Detail carries the cause",
-    "other": "write codex proxy config: {{.Detail}}"
-  },
-  {
     "id": "session.read",
     "description": "A failure to read the persisted sessions, Detail carries the cause",
     "other": "read sessions: {{.Detail}}"

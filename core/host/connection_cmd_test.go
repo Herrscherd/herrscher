@@ -73,10 +73,10 @@ func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 }
 
 func TestListShowsAProviderKeyOfTheConfiguration(t *testing.T) {
-	catalog := connectionTestCatalog(t, `"openai":{"sources":[{"name":"main","vault":"openai-main"}]}`)
+	catalog := connectionTestCatalog(t, `"testpool":{"sources":[{"name":"main","vault":"testpool-main"}]}`)
 	rows := connectionRowsOf(t, catalog, connectionTestState(t))
-	if len(rows) != 1 || rows[0].ID != "provider:openai" || rows[0].Type != backendfixture.Kind || rows[0].Source != connectionSourceProvider {
-		t.Fatalf("rows = %+v, want the openai key shown as the testbackend connection", rows)
+	if len(rows) != 1 || rows[0].ID != "provider:testpool" || rows[0].Type != backendfixture.Kind || rows[0].Source != connectionSourceProvider {
+		t.Fatalf("rows = %+v, want the testpool key shown as the testbackend connection", rows)
 	}
 }
 
@@ -92,12 +92,12 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 	const configSentinel = "herrscher-sentinel-config-b02e"
 	const connectorSentinel = "herrscher-sentinel-connector-d934"
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	catalog := connectionTestCatalog(t, `"openai":{"sources":[{"name":"`+configSentinel+`","vault":"openai-main"}]}`)
+	catalog := connectionTestCatalog(t, `"testpool":{"sources":[{"name":"`+configSentinel+`","vault":"testpool-main"}]}`)
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
 	keyring.MockInit()
 	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Vault) error {
-		return v.Set("openai-main", "provider", vaultSentinel)
+		return v.Set("testpool-main", "provider", vaultSentinel)
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func buildRegistryWithConnectors(t *testing.T, lang i18n.Language, warnings io.W
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "claude", Language: lang, Warnings: warnings, Connectors: connectors}
+	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: lang, Warnings: warnings, Connectors: connectors}
 	return buildRegistry(ctx, Deps{}, options, store, sup, "", extra, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 }
 

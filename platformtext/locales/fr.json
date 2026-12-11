@@ -2,7 +2,7 @@
   {
     "id": "cli.usage.tagline",
     "description": "La devise d'une ligne sous la bannière de l'aide",
-    "other": "hôte modulaire de harnais d'agents Discord ⇄ Claude"
+    "other": "hôte modulaire de harnais d'agents Discord"
   },
   {
     "id": "cli.usage.env.bot",

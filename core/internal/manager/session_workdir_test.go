@@ -186,7 +186,7 @@ func failedRenameStarts(t *testing.T, unrecorded bool) int {
 	st.Home = state.HomeRef{ID: "cat1", Type: "category"}
 	sup := &fakeSup{}
 	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{homeType: "category"}, sup, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{homeType: "category"}, sup, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}

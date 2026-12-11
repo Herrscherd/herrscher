@@ -279,7 +279,7 @@ func TestZeroPercentDisablesAutomaticCompaction(t *testing.T) {
 
 func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "cursor", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(92), func(d *sessionDriver) {
 		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
 		d.operator = fixedLanguageSource(i18n.French)
 	})
@@ -294,7 +294,7 @@ func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 }
 
 func TestCompactFailureCodeIsKeptWhenNoGatewayIsLinked(t *testing.T) {
-	f := newConfiguredCompactFixture(t, "cursor", compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(92), func(d *sessionDriver) {
 		d.operator = fixedLanguageSource(i18n.French)
 	})
 	f.driver.requestCompaction("", contracts.Conversation{})
@@ -315,7 +315,7 @@ func requireFailure(t *testing.T, failed contracts.Event, code contracts.Code, r
 	}
 }
 
-func TestCodexWithCompactorIsCompacted(t *testing.T) {
+func TestCedarWithCompactorIsCompacted(t *testing.T) {
 	policy := compactPolicy(92)
 	policy.backends["otherkind"] = true
 	f := newCompactFixture(t, "otherkind", policy)
@@ -479,7 +479,7 @@ func TestInvalidContextLimitIsWarnedAboutOnce(t *testing.T) {
 	}
 }
 
-func TestCompactionPolicyTakesCodexFromItsManifest(t *testing.T) {
+func TestCompactionPolicyTakesCedarFromItsManifest(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -490,7 +490,7 @@ func TestCompactionPolicyTakesCodexFromItsManifest(t *testing.T) {
 		},
 	})
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "cursor", Category: contracts.CategoryBackend},
+		Manifest: contracts.Manifest{Kind: "cypress", Category: contracts.CategoryBackend},
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
 			return seedBackend{}, nil
 		},
@@ -500,9 +500,9 @@ func TestCompactionPolicyTakesCodexFromItsManifest(t *testing.T) {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
 	if !policy.supports("otherkind") {
-		t.Fatal("codex declares Capabilities.Compactor in its manifest but the policy refuses it")
+		t.Fatal("cedar declares Capabilities.Compactor in its manifest but the policy refuses it")
 	}
-	if policy.supports("cursor") {
+	if policy.supports("cypress") {
 		t.Fatal("cursor declares no Compactor but the policy accepts it")
 	}
 }
@@ -526,7 +526,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
 	if got := policy.limits.Limit("otherkind"); got != 400_000 {
-		t.Fatalf("Limit(codex) = %d, want the table's 400000", got)
+		t.Fatalf("Limit(cedar) = %d, want the table's 400000", got)
 	}
 	t.Setenv(contextwindow.EnvVar(), "12345")
 	policy, err = newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
@@ -534,7 +534,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
 	if got := policy.limits.Limit("otherkind"); got != 12345 {
-		t.Fatalf("Limit(codex) = %d, want the env's 12345", got)
+		t.Fatalf("Limit(cedar) = %d, want the env's 12345", got)
 	}
 }
 
@@ -555,7 +555,7 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	if err = st.AddSession(state.Session{Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "claudeA", ChannelID: "c2", Vendor: backendfixture.Kind}); err != nil {
+	if err = st.AddSession(state.Session{Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(50)
@@ -566,13 +566,13 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 		byName[info.Name] = info
 	}
 	if got := byName["otherkindA"].ContextWindow; got != 400_000 {
-		t.Fatalf("codex session ContextWindow = %d, want the table's 400000", got)
+		t.Fatalf("cedar session ContextWindow = %d, want the table's 400000", got)
 	}
-	if got := byName["claudeA"].ContextWindow; got != 200_000 {
-		t.Fatalf("claude session ContextWindow = %d, want the built-in 200000", got)
+	if got := byName["banyanA"].ContextWindow; got != 200_000 {
+		t.Fatalf("banyan session ContextWindow = %d, want the built-in 200000", got)
 	}
 	if got := byName["otherkindA"].AutoCompactPercent; got != 50 {
-		t.Fatalf("codex session AutoCompactPercent = %d, want 50", got)
+		t.Fatalf("cedar session AutoCompactPercent = %d, want 50", got)
 	}
 	raw, err := json.Marshal(infos)
 	if err != nil {
@@ -588,11 +588,11 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Name: "claudeLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "claude-long"}); err != nil {
+	if err = st.AddSession(state.Session{Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	terms := func(session state.Session) modelTerms {
-		if session.ModelID == "claude-long" {
+		if session.ModelID == "banyan-long" {
 			return modelTerms{window: 1_000_000}
 		}
 		return modelTerms{}

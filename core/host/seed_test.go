@@ -335,7 +335,7 @@ func (l *learnedSkillSpy) LearnedSkills(context.Context) ([]contracts.Node, erro
 
 func TestASeedProjectsItsLearnedSkillsBeforeTheBackendStarts(t *testing.T) {
 	worktree := t.TempDir()
-	projected := filepath.Join(skills.LearnedRoot(worktree), "brask-release", "SKILL.md")
+	projected := filepath.Join(skills.LearnedRoots(worktree)[0], "brask-release", "SKILL.md")
 	var seenAtSpawn bool
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		_, err := os.Stat(projected)
@@ -471,7 +471,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
 	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gateway.example")
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "gateway-secret")
-	keys := keysWithUpstream(t, "https://api.openai.example", map[string]string{"KEY_MAIN": "sk-openai"})
+	keys := keysWithUpstream(t, "https://api.orchard.example", map[string]string{"KEY_MAIN": "sk-orchard"})
 
 	var settings map[string]string
 	saved := contracts.Default

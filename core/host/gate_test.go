@@ -14,13 +14,13 @@ func gateRegistry(t *testing.T) {
 	contracts.Default = contracts.Registry{}
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind: "claude", Category: contracts.CategoryBackend,
+			Kind: "banyan", Category: contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool},
 		},
 	})
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind: "cursor", Category: contracts.CategoryBackend,
+			Kind: "cypress", Category: contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{
 				Gate:    contracts.GrainNone,
 				GateWhy: "agent exposes no permission hook",
@@ -32,10 +32,10 @@ func gateRegistry(t *testing.T) {
 func TestGateForReadsTheManifest(t *testing.T) {
 	gateRegistry(t)
 
-	if grain, _ := GateFor("claude"); grain != string(contracts.GrainTool) {
-		t.Fatalf("claude grain = %q, want tool", grain)
+	if grain, _ := GateFor("banyan"); grain != string(contracts.GrainTool) {
+		t.Fatalf("banyan grain = %q, want tool", grain)
 	}
-	grain, why := GateFor("cursor")
+	grain, why := GateFor("cypress")
 	if grain != "" {
 		t.Fatalf("cursor grain = %q, want nothing", grain)
 	}

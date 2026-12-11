@@ -6,24 +6,14 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 const (
-	standard = 200_000
-	grok     = 256_000
 	fallback = 200_000
 	envLimit = "HERRSCHER_CONTEXT_LIMIT"
 )
-
-func vendorLimit(vendor string) (int, bool) {
-	switch strings.ToLower(vendor) {
-	case "claude", "codex", "cursor", "antigravity":
-		return standard, true
-	case "grok":
-		return grok, true
-	}
-	return 0, false
-}
 
 var errInvalidOverride = errors.New("not a positive integer")
 
@@ -47,8 +37,8 @@ func CheckOverride(raw string) error {
 }
 
 // Limits is the set of window sizes one process answers with: the environment
-// override, then the per-vendor table of config.json, then the built-in sizes.
-// The zero value answers with the built-in sizes alone.
+// override, then the per-vendor table of config.json, then the declared sizes.
+// The zero value answers with the declared sizes alone.
 type Limits struct {
 	override  int
 	perVendor map[string]int
@@ -77,7 +67,7 @@ func (l Limits) Limit(vendor string) int {
 
 // LimitFor returns the context window size of a session: the environment override
 // and the per-vendor table win, then the resolved model's own window when it
-// declares one, then the built-in vendor size.
+// declares one, then the size the vendor declares.
 func (l Limits) LimitFor(vendor string, modelWindow int) int {
 	if l.override > 0 {
 		return l.override
@@ -88,13 +78,13 @@ func (l Limits) LimitFor(vendor string, modelWindow int) int {
 	if modelWindow > 0 {
 		return modelWindow
 	}
-	if size, ok := vendorLimit(vendor); ok {
+	if size, ok := declaration.ContextWindow(vendor); ok {
 		return size
 	}
 	return fallback
 }
 
-// Fallback is the window size assumed for a vendor the table does not know.
+// Fallback is the window size assumed for a vendor that declares none.
 func Fallback() int { return fallback }
 
 // EnvVar names the environment variable that overrides the window size.

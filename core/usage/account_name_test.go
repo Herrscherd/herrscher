@@ -18,7 +18,7 @@ func TestLimitCardsNeutraliseTheDefaultProfileName(t *testing.T) {
 	snapshot := Snapshot{
 		At: time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC),
 		Limits: []AccountLimits{
-			{Vendor: "claude", Account: "work\x1b]0;pwn\a\u202e", Default: true, Status: LimitsFailed},
+			{Vendor: "banyan", Account: "work\x1b]0;pwn\a\u202e", Default: true, Status: LimitsFailed},
 		},
 	}
 	lines, err := LimitCards(snapshot, clitext.NewMessages(), i18n.English, termpaint.Palette{}, UnicodeEdges(), 140)
@@ -38,7 +38,7 @@ func TestLimitCardsNeutraliseTheDefaultProfileName(t *testing.T) {
 
 func TestShareLabelsNeutraliseAccountAndModel(t *testing.T) {
 	text := &renderer{messages: clitext.NewMessages(), lang: i18n.English}
-	share := Share{Vendor: "claude", Account: "work\u2066\x1b]0;pwn\a", Model: "opus\x1b[2J"}
+	share := Share{Vendor: "banyan", Account: "work\u2066\x1b]0;pwn\a", Model: "opus\x1b[2J"}
 	account := accountLabel(share, text).String()
 	model := modelLabel(share, text).String()
 	if want := `work\u2066\x1b]0;pwn\a`; !strings.Contains(account, want) {

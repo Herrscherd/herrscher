@@ -72,7 +72,7 @@ func errorTypeOf(t *testing.T, span tracetest.SpanStub) string {
 func TestExportTurnWithTwoCallsCarriesGenAIAttributes(t *testing.T) {
 	exporter, memory := recordingExporter(t)
 	mustExport(t, exporter, Turn{
-		Session: "alpha", Provider: "anthropic", Model: "claude-x", Started: at(0), Ended: at(10 * time.Second), Outcome: OutcomeCompleted,
+		Session: "alpha", Provider: "arbor", Model: "banyan-x", Started: at(0), Ended: at(10 * time.Second), Outcome: OutcomeCompleted,
 		InputTokens: 120, OutputTokens: 45, CacheReadTokens: 900, CacheCreationTokens: 30,
 		Calls: []timeline.Call{
 			{ID: "c1", Tool: "read", State: contracts.ToolCallSucceeded, StartedAt: at(0).Add(time.Second), EndedAt: ptrTime(at(0).Add(2 * time.Second))},
@@ -86,9 +86,9 @@ func TestExportTurnWithTwoCallsCarriesGenAIAttributes(t *testing.T) {
 	parent := spanNamed(t, spans, "invoke_agent alpha")
 	for key, want := range map[attribute.Key]string{
 		semconv.GenAIOperationNameKey: "invoke_agent",
-		semconv.GenAIProviderNameKey:  "anthropic",
+		semconv.GenAIProviderNameKey:  "arbor",
 		semconv.GenAIAgentNameKey:     "alpha",
-		semconv.GenAIRequestModelKey:  "claude-x",
+		semconv.GenAIRequestModelKey:  "banyan-x",
 	} {
 		if got, ok := attrValue(parent, key); !ok || got.AsString() != want {
 			t.Errorf("%s = %q (present %v), want %q", key, got.AsString(), ok, want)

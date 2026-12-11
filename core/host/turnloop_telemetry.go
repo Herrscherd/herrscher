@@ -1,10 +1,9 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"time"
-
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -49,16 +48,9 @@ func (d *sessionDriver) exportTurn(ctx context.Context, outcome otelexport.Outco
 
 func genAIProvider(vendor string) string {
 	gateway, _ := declaration.Gateway(vendor)
-	if name, known := genAIProviderNames()[gateway.Provider]; known {
-		return name
+	upstream, declared := declaration.Upstream(gateway.Provider)
+	if !declared {
+		return vendor
 	}
-	return vendor
-}
-
-func genAIProviderNames() map[string]string {
-	return map[string]string{
-		"anthropic": semconv.GenAIProviderNameAnthropic.Value.AsString(),
-		"openai":    semconv.GenAIProviderNameOpenAI.Value.AsString(),
-		"xai":       semconv.GenAIProviderNameXAI.Value.AsString(),
-	}
+	return cmp.Or(upstream.Telemetry, gateway.Provider)
 }

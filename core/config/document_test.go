@@ -14,7 +14,7 @@ func TestADocumentEditIsReadBackByLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"compactAt": "70", "telemetry.enabled": "false", "cmd": "claude --verbose", PluginWritesKey: "ask"} {
+	for key, value := range map[string]string{"compactAt": "70", "telemetry.enabled": "false", "cmd": "banyan --verbose", PluginWritesKey: "ask"} {
 		if setErr := doc.Set(key, value); setErr != nil {
 			t.Fatalf("Set(%s): %v", key, setErr)
 		}
@@ -26,7 +26,7 @@ func TestADocumentEditIsReadBackByLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.CompactAt == nil || *cfg.CompactAt != 70 || !cfg.TelemetryOff() || cfg.Cmd != "claude --verbose" || cfg.PluginWrites() != "ask" {
+	if cfg.CompactAt == nil || *cfg.CompactAt != 70 || !cfg.TelemetryOff() || cfg.Cmd != "banyan --verbose" || cfg.PluginWrites() != "ask" {
 		t.Fatalf("Load = %+v, want the four edits", cfg)
 	}
 	if got, getErr := doc.Get(PluginWritesKey); getErr != nil || !strings.Contains(got, "ask") {
@@ -56,7 +56,7 @@ func TestAWriteTheDaemonWouldRefuseLeavesTheFileAsItWas(t *testing.T) {
 	}
 	for name, edit := range cases {
 		path := filepath.Join(t.TempDir(), "config.json")
-		const before = "{\n  \"cmd\": \"claude\"\n}\n"
+		const before = "{\n  \"cmd\": \"banyan\"\n}\n"
 		if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func TestAWriteTheDaemonWouldRefuseLeavesTheFileAsItWas(t *testing.T) {
 
 func TestAKeyTheFileAlreadyHeldDoesNotBlockAnEdit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"$schema": "https://example.invalid/config.json", "cmd": "claude"}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"$schema": "https://example.invalid/config.json", "cmd": "banyan"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	doc, err := ReadDocument(path)
@@ -116,7 +116,7 @@ func TestARewriteKeepsTheCommentedFileBesideIt(t *testing.T) {
 }
 
 func TestAKeyThatCrossesAValueOrMissesIsNamed(t *testing.T) {
-	doc := Document{root: map[string]any{"cmd": "claude"}}
+	doc := Document{root: map[string]any{"cmd": "banyan"}}
 	if err := doc.Set("cmd.inner", "x"); !errors.Is(err, ErrNotAnObject) {
 		t.Errorf("Set across a string: %v, want ErrNotAnObject", err)
 	}
@@ -134,7 +134,7 @@ func TestWriteReplacesTheFilePrivatelyPastAStrayStagingName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = doc.Set("cmd", "claude --verbose"); err != nil {
+	if err = doc.Set("cmd", "banyan --verbose"); err != nil {
 		t.Fatal(err)
 	}
 	if err = os.Mkdir(path+".tmp", 0o700); err != nil {
@@ -150,7 +150,7 @@ func TestWriteReplacesTheFilePrivatelyPastAStrayStagingName(t *testing.T) {
 	if info.Mode().Perm() != documentMode {
 		t.Fatalf("config mode = %v; want %v", info.Mode().Perm(), documentMode)
 	}
-	if cfg, err := Load(path); err != nil || cfg.Cmd != "claude --verbose" {
+	if cfg, err := Load(path); err != nil || cfg.Cmd != "banyan --verbose" {
 		t.Fatalf("Load = %+v, %v; want the edit", cfg, err)
 	}
 }

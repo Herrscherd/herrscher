@@ -19,7 +19,7 @@ import (
 )
 
 func leadForRoles() state.Session {
-	return state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude"}
+	return state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}
 }
 
 func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *testing.T) {
@@ -38,7 +38,7 @@ func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *te
 		var seeded []string
 		target := agent.Agent{
 			Name:            "scripter",
-			Backend:         "codex",
+			Backend:         "cedar",
 			WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 2, Reason: tc.reason},
 		}
 		c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
@@ -66,7 +66,7 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	var seeded []string
 	target := agent.Agent{
 		Name:            "scripter",
-		Backend:         "codex",
+		Backend:         "cedar",
 		WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Err: &fs.PathError{Op: "open", Path: "worker-models", Err: fs.ErrPermission}},
 	}
 	c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
@@ -91,7 +91,7 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 func refusedWorkerModelsCause(t *testing.T, seed func(t *testing.T, home string)) error {
 	t.Helper()
 	store := agent.NewStore(t.TempDir())
-	created, err := store.Create(agent.CreateSpec{Name: "scripter", Backend: "codex"})
+	created, err := store.Create(agent.CreateSpec{Name: "scripter", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
@@ -270,12 +270,12 @@ func TestRoleModelReachesSessionCreationThroughTheHub(t *testing.T) {
 	var got contracts.Input
 	h := hubWith(t, []string{nsSession, "create"}, &got)
 
-	_, err := h.CreateCoordinated(context.Background(), contracts.CreateSession{Name: "lead-scripter", Agent: "scripter", Parent: "lead"}, "codex", "gpt-mini")
+	_, err := h.CreateCoordinated(context.Background(), contracts.CreateSession{Name: "lead-scripter", Agent: "scripter", Parent: "lead"}, "cedar", "gpt-mini")
 	if err != nil {
 		t.Fatalf("create coordinated: %v", err)
 	}
-	if got.Args["vendor"] != "codex" || got.Args["model"] != "gpt-mini" {
-		t.Fatalf("session creation args vendor/model = %q/%q, want codex/gpt-mini", got.Args["vendor"], got.Args["model"])
+	if got.Args["vendor"] != "cedar" || got.Args["model"] != "gpt-mini" {
+		t.Fatalf("session creation args vendor/model = %q/%q, want cedar/gpt-mini", got.Args["vendor"], got.Args["model"])
 	}
 }
 
@@ -284,7 +284,7 @@ func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
 	h := hubWith(t, []string{nsSession, "create"}, &got)
 	var seeded []string
 	c := newRoleCoordinator(h,
-		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
 		leadForRoles(), &seeded)
 
 	worker, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -293,8 +293,8 @@ func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
 	if err != nil {
 		t.Fatalf("delegate as role through the hub: %v", err)
 	}
-	if got.Args["name"] != worker || got.Args["vendor"] != "codex" || got.Args["model"] != "gpt-mini" {
-		t.Fatalf("hub received name/vendor/model = %q/%q/%q, want %q/codex/gpt-mini", got.Args["name"], got.Args["vendor"], got.Args["model"], worker)
+	if got.Args["name"] != worker || got.Args["vendor"] != "cedar" || got.Args["model"] != "gpt-mini" {
+		t.Fatalf("hub received name/vendor/model = %q/%q/%q, want %q/cedar/gpt-mini", got.Args["name"], got.Args["vendor"], got.Args["model"], worker)
 	}
 	if got.Args[paramAgent] != "scripter" {
 		t.Fatalf("hub received agent %q, want scripter", got.Args[paramAgent])
@@ -304,14 +304,14 @@ func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
 func TestRosterLocalizesWhyAnAgentsWorkerRolesAreRefused(t *testing.T) {
 	root := t.TempDir()
 	store := agent.NewStore(root)
-	malformed, err := store.Create(agent.CreateSpec{Name: "malformed", Backend: "codex"})
+	malformed, err := store.Create(agent.CreateSpec{Name: "malformed", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed malformed agent: %v", err)
 	}
 	if err = os.WriteFile(filepath.Join(malformed.Home, "worker-models"), []byte("research gpt-mini\n"), 0o644); err != nil {
 		t.Fatalf("write worker-models: %v", err)
 	}
-	unreadable, err := store.Create(agent.CreateSpec{Name: "unreadable", Backend: "codex"})
+	unreadable, err := store.Create(agent.CreateSpec{Name: "unreadable", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed unreadable agent: %v", err)
 	}
@@ -398,14 +398,14 @@ func TestRosterJournalsAnUnreadableAgentsRoot(t *testing.T) {
 func seedBrokenAndHealthyRoles(t *testing.T, root string) {
 	t.Helper()
 	store := agent.NewStore(root)
-	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "codex"})
+	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed broken agent: %v", err)
 	}
 	if err = os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
 		t.Fatalf("make unreadable worker-models: %v", err)
 	}
-	healthy, err := store.Create(agent.CreateSpec{Name: "healthy", Backend: "codex"})
+	healthy, err := store.Create(agent.CreateSpec{Name: "healthy", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed healthy agent: %v", err)
 	}

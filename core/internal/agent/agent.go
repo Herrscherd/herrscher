@@ -1,9 +1,8 @@
 // Package agent models a durable companion agent: a persistent home directory
 // holding the agent's persona (SOUL.md), its MCP profiles (mcp-profiles.json),
-// and its Claude settings (settings.json). The agent is materialized into a
+// and its settings (settings.json). The agent is materialized into a
 // disposable session worktree by Agent.Materialize, which copies those files
-// into the worktree as the files Claude Code auto-reads when its cwd is the
-// worktree (.claude/CLAUDE.md, .mcp.json, .claude/settings.json). The model is
+// into the worktree as the files the backend's CLI reads there. The model is
 // domain-neutral: callers (e.g. Neublox's Roblox profile) supply the persona and
 // MCP server; the package only stores and materializes them.
 package agent

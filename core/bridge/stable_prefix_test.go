@@ -88,7 +88,7 @@ func TestStablePrefixReachesTheBackendInputThroughATurn(t *testing.T) {
 }
 
 func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *testing.T) {
-	roster := stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}}}
+	roster := stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}}}
 	aff := affordances{log: testLogger(), roster: roster, caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, stable: true}
 	prefixOf := func(a affordances) string {
 		return delegationBlock(testLogger(), a.roster, i18n.English) + blockSeparator + capabilitiesBlock(a.caps) + blockSeparator + identityBlock(a.user) + blockSeparator
@@ -107,7 +107,7 @@ func TestStablePrefixKeepsTheRosterBlockIdenticalWhileTheRosterIsUnchanged(t *te
 	}
 
 	changed := aff
-	changed.roster = stubRoster{agents: []contracts.AgentInfo{{Name: "codex", Backend: "codex"}, {Name: "scout", Backend: "claude"}}}
+	changed.roster = stubRoster{agents: []contracts.AgentInfo{{Name: "cedar", Backend: "cedar"}, {Name: "scout", Backend: "banyan"}}}
 	runTurnWith(t, backend, changed, "inc-1", "MEM TWO")
 	if got := backend.prompts[2].Context; strings.HasPrefix(got, prefix) {
 		t.Fatalf("turn after a roster change kept the old prefix: %q", got)

@@ -158,8 +158,8 @@ func TestOtherVendorsSkipTheTokenRefusal(t *testing.T) {
 	}
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
 	plugin := contracts.Plugin{Manifest: contracts.Manifest{Kind: backendfixture.Kind}, Limits: reader.read}
-	if err := tokenRefusal(t, BackendRequest{Connection: "codex:work"}, plugin); err != nil {
-		t.Fatalf("err = %v, want no token check for codex", err)
+	if err := tokenRefusal(t, BackendRequest{Connection: "cedar:work"}, plugin); err != nil {
+		t.Fatalf("err = %v, want no token check for cedar", err)
 	}
 	if reader.calls != 0 {
 		t.Fatalf("limit reads = %d, want none", reader.calls)

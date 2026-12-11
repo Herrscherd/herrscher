@@ -49,11 +49,11 @@ func TestADeclaredGatewayKeyLeavesNothingInTheEnvironmentABridgeInherits(t *test
 
 func TestAKeyNoManifestDeclaresSurvivesTheCapture(t *testing.T) {
 	t.Setenv("TEST_UNDECLARED_TOKEN", "s3cret")
-	t.Setenv("ANTHROPIC_API_KEY", "operator-key")
+	t.Setenv("ARBOR_API_KEY", "operator-key")
 
 	CaptureGatewayConfig([]contracts.Plugin{gatewayDeclaring("TEST_UNDECLARED_TOKEN")})
 
-	if !envHas("ANTHROPIC_API_KEY") {
+	if !envHas("ARBOR_API_KEY") {
 		t.Fatal("the capture took a key no gateway manifest declares")
 	}
 }
@@ -95,7 +95,7 @@ func TestABackendPluginsSettingsAreNotTheCapturesBusiness(t *testing.T) {
 	t.Setenv("TEST_BACKEND_KEY", "operator-key")
 	backend := contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     "claude",
+			Kind:     "banyan",
 			Category: contracts.CategoryBackend,
 			Config:   []contracts.Setting{{Key: "key", Env: "TEST_BACKEND_KEY"}},
 		},

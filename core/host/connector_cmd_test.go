@@ -436,7 +436,7 @@ func TestAReadNeverReplacesTheApprovalHook(t *testing.T) {
 	declareWorkspaceBackend(t)
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"agent-a": connectors.AccessRead}})
 	rig.fake.Put(t, "bravo", "hook.json", `{"hooks":{}}`)
-	for _, dest := range []string{".claude/settings.local.json", ".git", ".codex/config.toml", ".grok/hooks/x.json", ".cursor/mcp.json", ".mcp.json", ".herrscher/x", "AGENTS.md"} {
+	for _, dest := range []string{".banyan/settings.local.json", ".git", ".cedar/config.toml", ".pine/hooks/x.json", ".cypress/mcp.json", ".mcp.json", ".herrscher/x", "AGENTS.md"} {
 		rig.refusedWithoutAQuestion(t, "alpha", "read", "bravo", "hook.json", "--to", dest)
 	}
 	entries, err := os.ReadDir(rig.worktree)

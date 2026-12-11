@@ -79,6 +79,9 @@ func TestRunRefusesACatalogCollisionBeforeAnyCommand(t *testing.T) {
 	if want := refusal.Error() + "\n"; stderr != want {
 		t.Fatalf("stderr = %q, want exactly the refusal line %q", stderr, want)
 	}
+	if code, _, _ := runCaptured(t, "approve", "hook"); code != exitToolCallBlocked {
+		t.Fatalf("approval hook exit = %d on a catalog collision, want %d: any other status lets the call run", code, exitToolCallBlocked)
+	}
 }
 
 func runCaptured(t *testing.T, args ...string) (int, string, string) {

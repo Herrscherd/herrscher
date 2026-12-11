@@ -42,7 +42,7 @@ func TestRefreshMCPFollowsTheSelfToolsSwitchTheHandlerWasGiven(t *testing.T) {
 			h, st := refreshHandler(t)
 			h.SetWorkspaces(agent.Workspaces{SelfToolsOff: tc.off})
 			wt := t.TempDir()
-			addRefreshSession(t, st, state.Session{Name: "s1", Agent: tc.agent, Vendor: "claude", Worktree: wt})
+			addRefreshSession(t, st, state.Session{Name: "s1", Agent: tc.agent, Vendor: "banyan", Worktree: wt})
 			if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 				t.Fatal(err)
 			}
@@ -59,13 +59,13 @@ func TestRefreshMCPPreparesASessionWithoutVendorForTheBackendItsCommandLaunches(
 		h, st := refreshHandler(t)
 		h.agents = noBackendStore(t)
 		h.resolveVendor = func(vendor, _, cmd string) (string, error) {
-			if vendor == "" && cmd == "claude" {
-				return "claude", nil
+			if vendor == "" && cmd == "banyan" {
+				return "banyan", nil
 			}
 			return vendor, nil
 		}
 		wt := t.TempDir()
-		addRefreshSession(t, st, state.Session{Name: "s1", Agent: agentName, Cmd: "claude", Worktree: wt})
+		addRefreshSession(t, st, state.Session{Name: "s1", Agent: agentName, Cmd: "banyan", Worktree: wt})
 		if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 			t.Fatalf("agent %q: RefreshMCP of a session without vendor = %v", agentName, err)
 		}
@@ -90,7 +90,7 @@ func TestProvisionAgentWithoutBackendPreparesTheWorkspaceOfTheBackendItLaunches(
 	h.agents = noBackendStore(t)
 	h.resolveVendor = func(vendor, _, _ string) (string, error) {
 		if vendor == "" {
-			return "claude", nil
+			return "banyan", nil
 		}
 		return vendor, nil
 	}

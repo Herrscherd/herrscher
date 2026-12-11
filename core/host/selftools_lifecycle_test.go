@@ -61,13 +61,13 @@ func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
 		return errors.Join(
 			fmt.Errorf("write .mcp.json: %w", &agent.HandEditedError{Path: ".mcp.json"}),
 			nil,
-			errors.Join(&agent.HandEditedError{Path: ".cursor/mcp.json"}, errors.New("unrelated")),
+			errors.Join(&agent.HandEditedError{Path: ".cypress/mcp.json"}, errors.New("unrelated")),
 		)
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), state.Session{Name: "s1", Worktree: "/wt/s1"})
-	if len(warned) != 2 || warned[0] != "s1 .mcp.json" || warned[1] != "s1 .cursor/mcp.json" {
+	if len(warned) != 2 || warned[0] != "s1 .mcp.json" || warned[1] != "s1 .cypress/mcp.json" {
 		t.Fatalf("operator warnings = %q, want the two hand-edited files of the joined error", warned)
 	}
 	if missing := drift.missing(); len(missing) != 2 {

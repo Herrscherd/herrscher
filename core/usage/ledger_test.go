@@ -97,10 +97,10 @@ func TestLedgerRecordsMissingDirIsEmpty(t *testing.T) {
 
 func TestLedgerRecordsSkipsBadLinesAndOutsideWindow(t *testing.T) {
 	dir := t.TempDir()
-	body := `{"time":"2026-11-08T10:00:00Z","vendor":"claude","model":"opus","in":3}
+	body := `{"time":"2026-11-08T10:00:00Z","vendor":"banyan","model":"opus","in":3}
 not json
-{"time":"2026-11-08T11:00:00Z","vendor":"codex","model":"gpt","in":4}
-{"time":"2026-11-07T08:00:00Z","vendor":"claude","model":"opus","in":5}
+{"time":"2026-11-08T11:00:00Z","vendor":"cedar","model":"gpt","in":4}
+{"time":"2026-11-07T08:00:00Z","vendor":"banyan","model":"opus","in":5}
 `
 	if err := os.WriteFile(filepath.Join(dir, "2026-11-08.jsonl"), []byte(body), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)

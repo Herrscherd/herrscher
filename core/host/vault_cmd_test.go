@@ -61,18 +61,18 @@ func useVaultState(t *testing.T) {
 
 func TestVaultSetTakesTheSecretFromStdin(t *testing.T) {
 	useVaultState(t)
-	reply, err := runVaultVerb(t, verbSentinel+"\n", "set", map[string]string{paramName: "anthropic-main"})
+	reply, err := runVaultVerb(t, verbSentinel+"\n", "set", map[string]string{paramName: "arbor-main"})
 	if err != nil {
 		t.Fatalf("vault set: %v", err)
 	}
-	if !strings.Contains(reply, "anthropic-main") {
+	if !strings.Contains(reply, "arbor-main") {
 		t.Fatalf("reply %q does not name the entry", reply)
 	}
 	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := opened.Value("anthropic-main")
+	got, err := opened.Value("arbor-main")
 	if err != nil || got != verbSentinel {
 		t.Fatalf("stored value = %q, %v; want the stdin secret without its newline", got, err)
 	}
@@ -80,7 +80,7 @@ func TestVaultSetTakesTheSecretFromStdin(t *testing.T) {
 
 func TestVaultSetRefusesABlankStdin(t *testing.T) {
 	useVaultState(t)
-	_, err := runVaultVerb(t, " \n", "set", map[string]string{paramName: "anthropic-main"})
+	_, err := runVaultVerb(t, " \n", "set", map[string]string{paramName: "arbor-main"})
 	if !errors.Is(err, vault.ErrEmptySecret) {
 		t.Fatalf("vault set with a blank stdin: %v, want ErrEmptySecret", err)
 	}
@@ -131,21 +131,21 @@ func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
 			t.Fatalf("vault %s emitted %d event(s), want none: a new event on a vault verb must first be proven to hold no secret before this assertion changes", args[1], len(*events))
 		}
 	}
-	run("vault", "set", "--name", "anthropic-main")
+	run("vault", "set", "--name", "arbor-main")
 	run("vault", "list")
 	run("vault", "rotate")
 	run("vault", "list")
-	run("vault", "rm", "--name", "anthropic-main")
+	run("vault", "rm", "--name", "arbor-main")
 	run("vault", "list")
-	run("vault", "set", "--name", "anthropic-main")
+	run("vault", "set", "--name", "arbor-main")
 	run("vault", "export", "--to", postQuantumRecipient(t))
-	run("vault", "rm", "--name", "anthropic-main")
+	run("vault", "rm", "--name", "arbor-main")
 	for index, output := range outputs {
 		if strings.Contains(output, verbSentinel) {
 			t.Fatalf("vault output %d holds the secret: %s", index, output)
 		}
 	}
-	if outputs[0] == "" || !strings.Contains(outputs[0], "anthropic-main") {
+	if outputs[0] == "" || !strings.Contains(outputs[0], "arbor-main") {
 		t.Fatalf("vault set through the dispatcher replied %q, want the entry name", outputs[0])
 	}
 }
@@ -161,7 +161,7 @@ func postQuantumRecipient(t *testing.T) string {
 
 func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -184,7 +184,7 @@ func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 
 func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	keyring.MockInit()
@@ -196,7 +196,7 @@ func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 
 func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	opened, err := vault.Open(t.Context(), vault.DefaultDir())
@@ -218,7 +218,7 @@ func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 
 func TestVaultListNamesWhereTheKeyIs(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	account := vaultKeyAccount(t)
@@ -244,7 +244,7 @@ func TestVaultListNamesWhereTheKeyIs(t *testing.T) {
 func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	listing, err := runVaultVerb(t, "", "list", nil)
@@ -263,10 +263,10 @@ func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
 func TestVaultRemoveSaysWhereTheKeyIs(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := runVaultVerb(t, "", "rm", map[string]string{paramName: "anthropic-main"})
+	reply, err := runVaultVerb(t, "", "rm", map[string]string{paramName: "arbor-main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,14 +318,14 @@ func TestReadBoundedLineStopsAtTheLimit(t *testing.T) {
 
 func TestVaultSetStopsAtTheFirstLineBreak(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, "a\nb", "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, "a\nb", "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatalf("vault set from a piped multi-line value: %v", err)
 	}
 	opened, err := vault.Open(t.Context(), vault.DefaultDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := opened.Value("anthropic-main"); err != nil || got != "a" {
+	if got, err := opened.Value("arbor-main"); err != nil || got != "a" {
 		t.Fatalf("stored value = %q, %v; want the first line only", got, err)
 	}
 }
@@ -366,12 +366,12 @@ func TestReadBoundedLineStopsOnCtrlC(t *testing.T) {
 }
 
 func TestVaultKeysRenderInFrench(t *testing.T) {
-	err := fmt.Errorf("keys.providers.anthropic: %w", config.ErrKeysVaultName)
+	err := fmt.Errorf("keys.providers.arbor: %w", config.ErrKeysVaultName)
 	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
 	if !strings.Contains(french.Error(), "lettre ou un chiffre") || !errors.Is(french, config.ErrKeysVaultName) {
 		t.Fatalf("french = %q, want the localized vault name rule with its sentinel", french.Error())
 	}
-	missing := fmt.Errorf("keys.providers.anthropic: %w", keyproxy.ErrKeyVault)
+	missing := fmt.Errorf("keys.providers.arbor: %w", keyproxy.ErrKeyVault)
 	if got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, missing).Error(); !strings.Contains(got, "aucun coffre n'est ouvert") {
 		t.Fatalf("french = %q, want the localized missing vault", got)
 	}
@@ -382,7 +382,7 @@ func TestVaultKeysRenderInFrench(t *testing.T) {
 
 func TestVaultKeyAbsentAdvisesRestoringTheKey(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	account := vaultKeyAccount(t)
@@ -412,7 +412,7 @@ func vaultKeyAccount(t *testing.T) string {
 
 func TestVaultSetRefusesAnOversizedSecret(t *testing.T) {
 	useVaultState(t)
-	_, err := runVaultVerb(t, strings.Repeat("a", maxSecretBytes+1), "set", map[string]string{paramName: "anthropic-main"})
+	_, err := runVaultVerb(t, strings.Repeat("a", maxSecretBytes+1), "set", map[string]string{paramName: "arbor-main"})
 	if err == nil {
 		t.Fatal("vault set accepted a secret larger than the limit")
 	}

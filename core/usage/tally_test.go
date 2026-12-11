@@ -9,18 +9,18 @@ import (
 
 func TestAttachTalliesCountsOnlyTheAccountsWithoutReadableLimits(t *testing.T) {
 	limits := []AccountLimits{
-		{Vendor: "claude", Status: LimitsReady, Limits: []contracts.Limit{{UsedPercent: 10}}},
-		{Vendor: "codex", Status: LimitsReady},
-		{Vendor: "grok", Account: "alt", Status: LimitsFailed},
-		{Vendor: "antigravity", Status: LimitsUnavailable},
+		{Vendor: "banyan", Status: LimitsReady, Limits: []contracts.Limit{{UsedPercent: 10}}},
+		{Vendor: "cedar", Status: LimitsReady},
+		{Vendor: "pine", Account: "alt", Status: LimitsFailed},
+		{Vendor: "acacia", Status: LimitsUnavailable},
 	}
 	week := []Record{
-		{Vendor: "codex", In: 100, Out: 20, CacheRead: 5, CacheCreate: 5},
-		{Vendor: "codex", In: 1},
-		{Vendor: "codex", Compaction: &Compaction{}, In: 999},
-		{Vendor: "grok", Account: "alt", In: 50},
-		{Vendor: "antigravity", In: 7},
-		{Vendor: "claude", In: 3},
+		{Vendor: "cedar", In: 100, Out: 20, CacheRead: 5, CacheCreate: 5},
+		{Vendor: "cedar", In: 1},
+		{Vendor: "cedar", Compaction: &Compaction{}, In: 999},
+		{Vendor: "pine", Account: "alt", In: 50},
+		{Vendor: "acacia", In: 7},
+		{Vendor: "banyan", In: 3},
 	}
 
 	if !AttachTallies(limits, week) {
@@ -30,16 +30,16 @@ func TestAttachTalliesCountsOnlyTheAccountsWithoutReadableLimits(t *testing.T) {
 		t.Fatalf("readable or failed accounts got a tally: %+v %+v", limits[0].Tally, limits[2].Tally)
 	}
 	if got := limits[1].Tally; got == nil || *got != (LocalTally{Tokens: 131, Turns: 2}) {
-		t.Errorf("codex tally = %+v, want 131 tokens over 2 turns", got)
+		t.Errorf("cedar tally = %+v, want 131 tokens over 2 turns", got)
 	}
 	if got := limits[3].Tally; got == nil || *got != (LocalTally{Tokens: 7, Turns: 1}) {
-		t.Errorf("antigravity tally = %+v, want 7 tokens over 1 turn", got)
+		t.Errorf("acacia tally = %+v, want 7 tokens over 1 turn", got)
 	}
 }
 
 func TestAttachTalliesReportsNothingWhenEveryAccountReadsItsLimits(t *testing.T) {
-	limits := []AccountLimits{{Vendor: "claude", Status: LimitsReady, Limits: []contracts.Limit{{UsedPercent: 10}}}}
-	if AttachTallies(limits, []Record{{Vendor: "claude", In: 3}}) {
+	limits := []AccountLimits{{Vendor: "banyan", Status: LimitsReady, Limits: []contracts.Limit{{UsedPercent: 10}}}}
+	if AttachTallies(limits, []Record{{Vendor: "banyan", In: 3}}) {
 		t.Error("AttachTallies = true, want false since no account counts locally")
 	}
 }
@@ -47,7 +47,7 @@ func TestAttachTalliesReportsNothingWhenEveryAccountReadsItsLimits(t *testing.T)
 func TestNextTurnOfStartsOnTheDefaultAccountOrSwitches(t *testing.T) {
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	ready := func(account string, used float64, isDefault bool) AccountLimits {
-		return AccountLimits{Vendor: "claude", Account: account, Default: isDefault, Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{
+		return AccountLimits{Vendor: "banyan", Account: account, Default: isDefault, Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{
 			{Window: contracts.LimitWeekly, UsedPercent: used, Span: 7 * hoursPerDay * time.Hour, ResetsAt: now.Add(time.Hour)},
 		}}
 	}
@@ -83,8 +83,8 @@ func TestNextTurnOfStartsOnTheDefaultAccountOrSwitches(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			next := NextTurnOf(tc.limits, "claude")
-			if next.Vendor != "claude" || next.Account != tc.account || next.Outcome != tc.outcome {
+			next := NextTurnOf(tc.limits, "banyan")
+			if next.Vendor != "banyan" || next.Account != tc.account || next.Outcome != tc.outcome {
 				t.Fatalf("next turn = %+v, want account %q with outcome %v", next, tc.account, tc.outcome)
 			}
 		})
@@ -92,7 +92,7 @@ func TestNextTurnOfStartsOnTheDefaultAccountOrSwitches(t *testing.T) {
 }
 
 func TestNextTurnOfNamesNothingWithoutAVendor(t *testing.T) {
-	if next := NextTurnOf([]AccountLimits{{Vendor: "claude", Default: true, Status: LimitsReady}}, ""); next != nil {
+	if next := NextTurnOf([]AccountLimits{{Vendor: "banyan", Default: true, Status: LimitsReady}}, ""); next != nil {
 		t.Fatalf("next turn without a vendor = %+v, want nil", next)
 	}
 }

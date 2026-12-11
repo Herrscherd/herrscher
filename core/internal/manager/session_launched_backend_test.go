@@ -41,7 +41,7 @@ func requirePreparedFor(t *testing.T, document backendfixture.Workspace, kind st
 }
 
 func gateLikeTheFixtures(vendor string) (string, string) {
-	if vendor == "cursor" || vendor == "antigravity" || vendor == "" {
+	if vendor == "cypress" || vendor == "acacia" || vendor == "" {
 		return "", "agent exposes no permission hook"
 	}
 	return string(contracts.GrainTool), ""
@@ -51,7 +51,7 @@ func twoAgentHandler(t *testing.T) (*Handler, *state.State) {
 	t.Helper()
 	h, st := refreshHandler(t)
 	store := agent.NewStore(t.TempDir())
-	for _, kind := range []string{"claude", "cursor"} {
+	for _, kind := range []string{"banyan", "cypress"} {
 		if _, err := store.Create(agent.CreateSpec{Name: "of-" + kind, Soul: "SOUL OF " + kind, Backend: kind}); err != nil {
 			t.Fatal(err)
 		}
@@ -69,9 +69,9 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		agent, vendor string
 		hooked        bool
 	}{
-		{agent: "of-cursor", vendor: "claude", hooked: true},
-		{agent: "of-claude", vendor: "cursor"},
-		{agent: "of-claude", vendor: "", hooked: true},
+		{agent: "of-cypress", vendor: "banyan", hooked: true},
+		{agent: "of-banyan", vendor: "cypress"},
+		{agent: "of-banyan", vendor: "", hooked: true},
 	} {
 		h, _ := twoAgentHandler(t)
 		dir := t.TempDir()
@@ -82,7 +82,7 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		document := preparedDocument(t, dir)
 		want := tc.vendor
 		if want == "" {
-			want = "claude"
+			want = "banyan"
 		}
 		requirePreparedFor(t, document, want, tc.hooked)
 		if !strings.HasPrefix(document.Persona, "SOUL OF ") || !servesSelfTools(t, dir) || len(mcpServerNames(t, dir)) != 1 {
@@ -96,16 +96,16 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 }
 
 func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
-	for _, agentName := range []string{"of-claude", "of-cursor", ""} {
+	for _, agentName := range []string{"of-banyan", "of-cypress", ""} {
 		h, st := twoAgentHandler(t)
 		dir := t.TempDir()
-		if err := st.AddSession(state.Session{Name: "s1", Agent: agentName, Vendor: "cursor", Cmd: "agent", Approvals: "strict", Worktree: dir}); err != nil {
+		if err := st.AddSession(state.Session{Name: "s1", Agent: agentName, Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: dir}); err != nil {
 			t.Fatal(err)
 		}
 		for _, step := range []struct {
 			vendor, cmd string
 			hooked      bool
-		}{{"claude", "claude", true}, {"cursor", "agent", false}} {
+		}{{"banyan", "banyan", true}, {"cypress", "agent", false}} {
 			out, err := cli.Plain(h.sessionSwitchRun(context.Background(), args("name", "s1", "vendor", step.vendor, "cmd", step.cmd, "handoff", "none")))
 			if err != nil {
 				t.Fatal(err)
@@ -121,31 +121,31 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 func TestSessionSwitchGoesBackWhenTheNewBackendCannotBePrepared(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "claude", Cmd: "claude", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Cmd: "banyan", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionSwitchRun(context.Background(), args("name", "s1", "vendor", "undeclared", "cmd", "x", "handoff", "none")); err == nil {
 		t.Fatal("a switch to a backend that cannot be prepared succeeded")
 	}
-	if sess, _ := st.FindSession("s1"); sess.Vendor != "claude" {
-		t.Fatalf("vendor = %q after the failed switch, want claude", sess.Vendor)
+	if sess, _ := st.FindSession("s1"); sess.Vendor != "banyan" {
+		t.Fatalf("vendor = %q after the failed switch, want banyan", sess.Vendor)
 	}
 }
 
 func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 	for _, tc := range []struct {
 		mode, want string
-	}{{mode: "", want: "claude"}, {mode: "strict", want: "cursor"}} {
+	}{{mode: "", want: "banyan"}, {mode: "strict", want: "cypress"}} {
 		h, _, sup, _, _, st := newTestHandler(t, "")
 		h.SetGateResolver(gateLikeTheFixtures)
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddSession(state.Session{Name: "s1", Vendor: "cursor", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}); err != nil {
+		if err := st.AddSession(state.Session{Name: "s1", Vendor: "cypress", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := h.sessionSwitchRun(t.Context(), args("name", "s1", "vendor", "claude", "cmd", "claude", "handoff", "none"))
+		_, err := h.sessionSwitchRun(t.Context(), args("name", "s1", "vendor", "banyan", "cmd", "banyan", "handoff", "none"))
 		sess, _ := st.FindSession("s1")
 		if sess.Vendor != tc.want || (err != nil) != (tc.mode != "") {
 			t.Fatalf("mode %q: vendor = %q, err = %v, want vendor %q", tc.mode, sess.Vendor, err, tc.want)
@@ -157,9 +157,9 @@ func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 }
 
 func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
-	for mode, want := range map[string]string{"strict": "claude", "": ""} {
+	for mode, want := range map[string]string{"strict": "banyan", "": ""} {
 		h, _ := twoAgentHandler(t)
-		h.resolveVendor = func(string, string, string) (string, error) { return "claude", nil }
+		h.resolveVendor = func(string, string, string) (string, error) { return "banyan", nil }
 		req := &createRequest{name: "s1", mode: mode}
 		if _, err := h.provisionSessionMCP(t.Context(), req, &workspace{path: t.TempDir()}); err != nil {
 			t.Fatal(err)
@@ -173,30 +173,30 @@ func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "claude", Worktree: dir, Approvals: "strict"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Worktree: dir, Approvals: "strict"}); err != nil {
 		t.Fatal(err)
 	}
 	if note := h.HookApprovals(t.Context(), "s1"); note != "" {
 		t.Fatalf("HookApprovals = %q, want no warning", note)
 	}
-	requirePreparedFor(t, preparedDocument(t, dir), "claude", true)
+	requirePreparedFor(t, preparedDocument(t, dir), "banyan", true)
 }
 
 func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "claude", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 		t.Fatal(err)
 	}
-	requirePreparedFor(t, preparedDocument(t, dir), "claude", false)
+	requirePreparedFor(t, preparedDocument(t, dir), "banyan", false)
 	out, err := cli.Plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	requirePreparedFor(t, preparedDocument(t, dir), "claude", true)
+	requirePreparedFor(t, preparedDocument(t, dir), "banyan", true)
 	if strings.Contains(out, "ungated") {
 		t.Fatalf("set-mode replied %q for a session it gated", out)
 	}
@@ -208,7 +208,7 @@ func TestSetModeSaysWhenTheHookCannotBeWritten(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "claude", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
@@ -242,7 +242,7 @@ func TestRefreshMCPKeepsTheNoticeOfTheServersLeftOut(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "lead"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "child", Parent: "lead", Agent: "roblox", Vendor: "claude", Language: "fr", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Name: "child", Parent: "lead", Agent: "roblox", Vendor: "banyan", Language: "fr", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.RefreshMCP(t.Context(), "child"); err != nil {
@@ -256,7 +256,7 @@ func TestRefreshMCPKeepsTheNoticeOfTheServersLeftOut(t *testing.T) {
 func storeWithProfiles(t *testing.T, profiles string) *agent.Store {
 	t.Helper()
 	store := agent.NewStore(t.TempDir())
-	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "claude"})
+	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,9 +267,9 @@ func storeWithProfiles(t *testing.T, profiles string) *agent.Store {
 }
 
 func TestAnUnsupportedServerIsNamedInTheOperatorsLanguage(t *testing.T) {
-	err := &contracts.UnsupportedServerError{Backend: "Codex", Server: "docs", Transport: "http"}
+	err := &contracts.UnsupportedServerError{Backend: "Cedar", Server: "docs", Transport: "http"}
 	key, params, ok := MaterializeProblem(err, "")
-	if !ok || key != clitext.HostErrMCPTransport || params[clitext.ParamServer] != "docs" || params[clitext.ParamProvider] != "Codex" {
+	if !ok || key != clitext.HostErrMCPTransport || params[clitext.ParamServer] != "docs" || params[clitext.ParamProvider] != "Cedar" {
 		t.Fatalf("MaterializeProblem = %q, %v, %v", key, params, ok)
 	}
 }

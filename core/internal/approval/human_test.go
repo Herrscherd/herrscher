@@ -468,12 +468,12 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 
 func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 	for _, subject := range []string{
-		"herrscher connection add claude:work --owner sam",
+		"herrscher connection add banyan:work --owner sam",
 		"herrscher connection add github --owner sam --default",
 		"herrscher connection add gmail:perso",
-		"herrscher connection remove codex:work",
-		"herrscher connection default claude:work",
-		"/usr/bin/herrscher connection default claude:work",
+		"herrscher connection remove cedar:work",
+		"herrscher connection default banyan:work",
+		"/usr/bin/herrscher connection default banyan:work",
 	} {
 		if !RequiresHuman(Request{Tool: "Bash", Subject: subject}) {
 			t.Fatalf("%q writes a connection and must need a person", subject)

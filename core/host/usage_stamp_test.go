@@ -50,26 +50,26 @@ func TestStampUsageFallsBackToTheStoredSessionWhenNotLive(t *testing.T) {
 
 func TestStampUsageLabelsTokenSpendByItsConnection(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "claude:work"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}); err != nil {
 		t.Fatal(err)
 	}
-	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "claude:work"}
+	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}
 
 	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opus", Cost: 3}}, st, stored, func(connID string) bool {
-		return connID == "claude:work"
+		return connID == "banyan:work"
 	})
 
-	if stamped[0].Account != "connection:claude:work" {
+	if stamped[0].Account != "connection:banyan:work" {
 		t.Fatalf("account = %q, want the spend under its token connection", stamped[0].Account)
 	}
 }
 
 func TestStampUsageKeepsAConnectionWithoutAStoredTokenUnlabelled(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "claude:plain"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:plain"}); err != nil {
 		t.Fatal(err)
 	}
-	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "claude:plain"}
+	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:plain"}
 
 	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opus", Cost: 3}}, st, stored, noTokenHeld)
 

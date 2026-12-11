@@ -98,15 +98,15 @@ func TestStoreCreateDefaultSoulAndNoMCP(t *testing.T) {
 
 func TestCreateStoresAndReadsCmd(t *testing.T) {
 	s := NewStore(t.TempDir())
-	if _, err := s.Create(CreateSpec{Name: "b", Backend: "codex", Cmd: "codex --model gpt-5.6"}); err != nil {
+	if _, err := s.Create(CreateSpec{Name: "b", Backend: "cedar", Cmd: "cedar --model gpt-5.6"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	got, ok := s.Get("b")
 	if !ok {
 		t.Fatal("agent not found")
 	}
-	if got.Cmd != "codex --model gpt-5.6" {
-		t.Fatalf("Cmd = %q, want codex --model gpt-5.6", got.Cmd)
+	if got.Cmd != "cedar --model gpt-5.6" {
+		t.Fatalf("Cmd = %q, want cedar --model gpt-5.6", got.Cmd)
 	}
 	if _, err := s.Create(CreateSpec{Name: "n"}); err != nil {
 		t.Fatalf("create n: %v", err)
@@ -119,17 +119,17 @@ func TestCreateStoresAndReadsCmd(t *testing.T) {
 
 func TestStoreCreateBackendRoundTrip(t *testing.T) {
 	s := NewStore(t.TempDir())
-	a, err := s.Create(CreateSpec{Name: "codex-agent", Backend: "codex"})
+	a, err := s.Create(CreateSpec{Name: "cedar-agent", Backend: "cedar"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	backend, err := os.ReadFile(filepath.Join(a.Home, "backend"))
-	if err != nil || string(backend) != "codex" {
+	if err != nil || string(backend) != "cedar" {
 		t.Fatalf("backend file = %q, err=%v", backend, err)
 	}
-	got, ok := s.Get("codex-agent")
-	if !ok || got.Backend != "codex" {
-		t.Fatalf("Get Backend = %q, ok=%v; want codex", got.Backend, ok)
+	got, ok := s.Get("cedar-agent")
+	if !ok || got.Backend != "cedar" {
+		t.Fatalf("Get Backend = %q, ok=%v; want cedar", got.Backend, ok)
 	}
 }
 
@@ -295,7 +295,7 @@ func TestGetReadsWorkerModels(t *testing.T) {
 	if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	content := "research = claude-haiku-5-5\n\nsummary=gpt-mini\n"
+	content := "research = banyan-haiku-5-5\n\nsummary=gpt-mini\n"
 	if err := os.WriteFile(filepath.Join(root, "lead", "worker-models"), []byte(content), 0o644); err != nil {
 		t.Fatalf("write worker-models: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestGetReadsWorkerModels(t *testing.T) {
 	if a.WorkerModelsErr != nil {
 		t.Fatalf("WorkerModelsErr = %v, want none", a.WorkerModelsErr)
 	}
-	want := map[string]string{"research": "claude-haiku-5-5", "summary": "gpt-mini"}
+	want := map[string]string{"research": "banyan-haiku-5-5", "summary": "gpt-mini"}
 	if len(a.WorkerModels) != len(want) {
 		t.Fatalf("WorkerModels = %v, want %v", a.WorkerModels, want)
 	}
@@ -324,7 +324,7 @@ func TestWorkerModelsRefusesEachMalformedLineWithItsLine(t *testing.T) {
 		line   int
 		reason WorkerModelsReason
 	}{
-		{name: "no equal sign", body: "research claude\n", line: 1, reason: WorkerModelsMissingSeparator},
+		{name: "no equal sign", body: "research banyan\n", line: 1, reason: WorkerModelsMissingSeparator},
 		{name: "empty role", body: "ok=gpt-mini\n=gpt-mini\n", line: 2, reason: WorkerModelsInvalidRole},
 		{name: "role with uppercase", body: "Prune=gpt-mini\n", line: 1, reason: WorkerModelsInvalidRole},
 		{name: "role with underscore", body: "bad_underscore=gpt-mini\n", line: 1, reason: WorkerModelsInvalidRole},
@@ -332,7 +332,7 @@ func TestWorkerModelsRefusesEachMalformedLineWithItsLine(t *testing.T) {
 		{name: "empty model", body: "research=\n", line: 1, reason: WorkerModelsInvalidModel},
 		{name: "model with an equal sign", body: "research=a=b\n", line: 1, reason: WorkerModelsInvalidModel},
 		{name: "model with a space", body: "research=gpt mini\n", line: 1, reason: WorkerModelsInvalidModel},
-		{name: "duplicate role", body: "research=gpt-mini\nsummary=gpt-mini\nresearch=claude-haiku-5-5\n", line: 3, reason: WorkerModelsDuplicateRole},
+		{name: "duplicate role", body: "research=gpt-mini\nsummary=gpt-mini\nresearch=banyan-haiku-5-5\n", line: 3, reason: WorkerModelsDuplicateRole},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -456,7 +456,7 @@ func TestUserBudgetFromEnv(t *testing.T) {
 
 func TestWorkerModelsDirectoryIsRefusedWithTheDirectorySentinel(t *testing.T) {
 	store := NewStore(t.TempDir())
-	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "codex"})
+	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
@@ -474,7 +474,7 @@ func TestWorkerModelsDirectoryIsRefusedWithTheDirectorySentinel(t *testing.T) {
 
 func TestWorkerModelsDanglingSymlinkIsRefusedWithTheDanglingLinkSentinel(t *testing.T) {
 	store := NewStore(t.TempDir())
-	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "codex"})
+	created, err := store.Create(CreateSpec{Name: "scripter", Backend: "cedar"})
 	if err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}

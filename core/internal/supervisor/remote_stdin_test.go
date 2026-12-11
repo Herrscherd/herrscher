@@ -31,7 +31,7 @@ func TestRemoteBridgeStdinStaysOpenUntilTheRunEnds(t *testing.T) {
 	s := remoteSupervisor(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
+	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}

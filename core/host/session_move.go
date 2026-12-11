@@ -332,7 +332,8 @@ func (p hostPlacer) moveTargetFor(sess state.Session, destination string) (moveT
 	if err != nil {
 		return moveTarget{}, err
 	}
-	origin, err := p.moveEndAt(sess.Host, sess.RepoName(), sess.Name, sess.Worktree, home, false)
+	side := moveSide{project: sess.RepoName(), name: sess.Name, dir: sess.Worktree, home: home, backend: sess.Vendor}
+	origin, err := p.moveEndAt(sess.Host, side)
 	if err != nil {
 		return moveTarget{}, err
 	}
@@ -340,7 +341,8 @@ func (p hostPlacer) moveTargetFor(sess state.Session, destination string) (moveT
 	if err != nil {
 		return moveTarget{}, err
 	}
-	target, err := p.moveEndAt(destination, sess.RepoName(), sess.Name, destinationDir, home, true)
+	side.dir, side.create = destinationDir, true
+	target, err := p.moveEndAt(destination, side)
 	if err != nil {
 		return moveTarget{}, err
 	}
@@ -352,9 +354,18 @@ type moveEnd interface {
 	sessionmove.Target
 }
 
-func (p hostPlacer) moveEndAt(hostName, project, name, dir, home string, create bool) (moveEnd, error) {
+type moveSide struct {
+	project string
+	name    string
+	dir     string
+	home    string
+	backend string
+	create  bool
+}
+
+func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if hostName == "" {
-		return p.localMoveEnd(project, name, dir, home, create), nil
+		return p.localMoveEnd(side), nil
 	}
 	host, remote, err := p.resolve(hostName)
 	if err != nil {
@@ -364,40 +375,42 @@ func (p hostPlacer) moveEndAt(hostName, project, name, dir, home string, create 
 	if err != nil {
 		return nil, err
 	}
-	repo := manager.RepoFor(host.Workspace, project)
+	repo := manager.RepoFor(host.Workspace, side.project)
 	end := sessionmove.RemoteWorktree{
 		Run:      transport,
 		Bin:      host.Bin,
 		Repo:     repo,
 		Instance: p.local.InstanceID(),
-		Dir:      dir,
+		Dir:      side.dir,
+		Backend:  side.backend,
 		Remove: func(ctx context.Context) error {
-			return remote.RemoveAt(ctx, repo, dir, true)
+			return remote.RemoveAt(ctx, repo, side.dir, true)
 		},
 	}
-	if create {
+	if side.create {
 		end.Create = func(ctx context.Context) error {
-			return createAt(ctx, dir, func(ctx context.Context) (string, error) {
-				return remote.Create(ctx, repo, name, "")
+			return createAt(ctx, side.dir, func(ctx context.Context) (string, error) {
+				return remote.Create(ctx, repo, side.name, "")
 			})
 		}
 	}
 	return end, nil
 }
 
-func (p hostPlacer) localMoveEnd(project, name, dir, home string, create bool) sessionmove.LocalWorktree {
-	repo := manager.RepoFor(p.st.WorkspaceRoot(), project)
+func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
+	repo := manager.RepoFor(p.st.WorkspaceRoot(), side.project)
 	end := sessionmove.LocalWorktree{
-		Dir:  dir,
-		Home: home,
+		Dir:     side.dir,
+		Home:    side.home,
+		Backend: side.backend,
 		Remove: func(ctx context.Context, path string) error {
 			return p.local.RemoveAt(ctx, repo, path, true)
 		},
 	}
-	if create {
+	if side.create {
 		end.Create = func(ctx context.Context) error {
-			return createAt(ctx, dir, func(ctx context.Context) (string, error) {
-				return p.local.Create(ctx, repo, name, "")
+			return createAt(ctx, side.dir, func(ctx context.Context) (string, error) {
+				return p.local.Create(ctx, repo, side.name, "")
 			})
 		}
 	}

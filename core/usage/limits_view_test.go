@@ -41,7 +41,7 @@ func weeklyLimit(now time.Time, used float64, resetIn time.Duration) contracts.L
 }
 
 func soloSnapshot(now time.Time, limits ...contracts.Limit) Snapshot {
-	return Snapshot{At: now, Limits: []AccountLimits{{Vendor: "claude", Status: LimitsReady, ReadAt: now.Add(-time.Second), Limits: limits}}}
+	return Snapshot{At: now, Limits: []AccountLimits{{Vendor: "banyan", Status: LimitsReady, ReadAt: now.Add(-time.Second), Limits: limits}}}
 }
 
 func TestLimitLinesEmptySnapshotSaysSo(t *testing.T) {
@@ -118,8 +118,8 @@ func TestLimitLinesRhythmBranches(t *testing.T) {
 func TestLimitLinesSwitchesAnExhaustedAccountToAReadyOne(t *testing.T) {
 	now := viewNow()
 	snapshot := Snapshot{At: now, Limits: []AccountLimits{
-		{Vendor: "claude", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{weeklyLimit(now, 100, 84*time.Hour)}},
-		{Vendor: "claude", Account: "pro", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{weeklyLimit(now, 10, 84*time.Hour)}},
+		{Vendor: "banyan", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{weeklyLimit(now, 100, 84*time.Hour)}},
+		{Vendor: "banyan", Account: "pro", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{weeklyLimit(now, 10, 84*time.Hour)}},
 	}}
 	row := rowContaining(t, viewLines(t, snapshot), "natif · hebdo")
 	if !strings.HasSuffix(strings.TrimRight(row, " "), "bascule sur pro") {
@@ -136,16 +136,16 @@ func TestLimitLinesChipShowsPlansThatAreNotAccountNames(t *testing.T) {
 	}{
 		{
 			name:     "a plan is chipped",
-			accounts: []AccountLimits{{Vendor: "claude", Plan: "Ultra", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}}},
-			want:     "✳ CLAUDE  [Ultra]  ● ok",
+			accounts: []AccountLimits{{Vendor: "banyan", Plan: "Ultra", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}}},
+			want:     "✳ BANYAN  [Ultra]  ● ok",
 		},
 		{
 			name: "a plan named like an account is not chipped",
 			accounts: []AccountLimits{
-				{Vendor: "claude", Plan: "Plus", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}},
-				{Vendor: "claude", Account: "Plus", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}},
+				{Vendor: "banyan", Plan: "Plus", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}},
+				{Vendor: "banyan", Account: "Plus", Status: LimitsReady, Limits: []contracts.Limit{weeklyLimit(now, 10, time.Hour)}},
 			},
-			want: "✳ CLAUDE  ● ok",
+			want: "✳ BANYAN  ● ok",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,8 +169,8 @@ func containsLine(lines []string, want string) bool {
 func TestLimitLinesOverflowsTheTallyAndTheFailureWithoutWideningColumns(t *testing.T) {
 	now := viewNow()
 	snapshot := Snapshot{At: now, Limits: []AccountLimits{
-		{Vendor: "grok", Plan: "SuperGrok", Status: LimitsReady, ReadAt: now, Tally: &LocalTally{Tokens: 412000, Turns: 38}},
-		{Vendor: "grok", Account: "alt", Status: LimitsFailed, ReadAt: now},
+		{Vendor: "pine", Plan: "SuperPine", Status: LimitsReady, ReadAt: now, Tally: &LocalTally{Tokens: 412000, Turns: 38}},
+		{Vendor: "pine", Account: "alt", Status: LimitsFailed, ReadAt: now},
 	}}
 	lines := viewLines(t, snapshot)
 	if row := rowContaining(t, lines, "natif · 7 j"); !strings.Contains(row, "412 k tokens · 38 tours") || !strings.Contains(row, "sans fenêtre") {
@@ -191,7 +191,7 @@ func TestLimitLinesSummaryOnlyWritesNonZeroParts(t *testing.T) {
 
 func TestLimitLinesFooterKeepsOnlyTheLegendWithoutAnyReset(t *testing.T) {
 	now := viewNow()
-	lines := viewLines(t, Snapshot{At: now, Limits: []AccountLimits{{Vendor: "grok", Status: LimitsReady, ReadAt: now}}})
+	lines := viewLines(t, Snapshot{At: now, Limits: []AccountLimits{{Vendor: "pine", Status: LimitsReady, ReadAt: now}}})
 	tail := lines[len(lines)-3:]
 	if tail[0] != "" || !strings.HasPrefix(tail[1], "╌") || !strings.HasPrefix(tail[2], "barre = quota restant") {
 		t.Fatalf("footer = %q", tail)
@@ -206,9 +206,9 @@ func TestLimitLinesFooterKeepsOnlyTheLegendWithoutAnyReset(t *testing.T) {
 func TestPlanChipWritesControlsAsEscapes(t *testing.T) {
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	lines := viewLines(t, Snapshot{At: now, Limits: []AccountLimits{
-		{Vendor: "codex", Plan: "Pro\x1b]0;title\a", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{{Window: contracts.LimitWeekly, UsedPercent: 10}}},
+		{Vendor: "cedar", Plan: "Pro\x1b]0;title\a", Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{{Window: contracts.LimitWeekly, UsedPercent: 10}}},
 	}})
-	vendor := rowContaining(t, lines, "CODEX")
+	vendor := rowContaining(t, lines, "CEDAR")
 	if strings.ContainsAny(vendor, "\x1b\a") {
 		t.Fatalf("plan chip kept raw controls: %q", vendor)
 	}
@@ -216,7 +216,7 @@ func TestPlanChipWritesControlsAsEscapes(t *testing.T) {
 
 func TestVendorScopeAndNextTurnWriteControlsAsEscapes(t *testing.T) {
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
-	vendor := "codex\x1b]0;v\a"
+	vendor := "cedar\x1b]0;v\a"
 	lines := viewLines(t, Snapshot{At: now, NextTurn: &NextTurn{Vendor: vendor, Outcome: ChoiceKept}, Limits: []AccountLimits{
 		{Vendor: vendor, Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{
 			{Window: contracts.LimitWeekly, Scope: "opus\x1b]0;s\a", UsedPercent: 10, Span: time.Hour, ResetsAt: now.Add(time.Minute)},

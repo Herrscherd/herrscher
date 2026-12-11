@@ -65,7 +65,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		}
 	}
 	envFile := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(envFile, []byte("# kept\nHERRSCHER_BACKEND=claude\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
+	if err := os.WriteFile(envFile, []byte("# kept\nHERRSCHER_BACKEND=banyan\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
@@ -214,7 +214,7 @@ func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
 
 func TestAnAllowedVerbIsAnnouncedToTheSession(t *testing.T) {
 	rig := newEscalationRig(t)
-	done := rig.dispatchAsync(t, []string{"env", "set", "--key", "HERRSCHER_BACKEND", "--value", "codex"})
+	done := rig.dispatchAsync(t, []string{"env", "set", "--key", "HERRSCHER_BACKEND", "--value", "cedar"})
 	pending := onlyPending(t, rig.approvals)
 	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
@@ -227,7 +227,7 @@ func TestAnAllowedVerbIsAnnouncedToTheSession(t *testing.T) {
 		t.Fatalf("notices = %q, want one telling s1 the operator allowed env set", notices)
 	}
 	raw, err := os.ReadFile(rig.envFile)
-	if err != nil || !strings.Contains(string(raw), "HERRSCHER_BACKEND=codex") || !strings.Contains(string(raw), "# kept") {
+	if err != nil || !strings.Contains(string(raw), "HERRSCHER_BACKEND=cedar") || !strings.Contains(string(raw), "# kept") {
 		t.Fatalf("env file = %q, %v, want the new value and the comment kept", raw, err)
 	}
 }
@@ -244,7 +244,7 @@ func TestASecretIsRefusedBeforeTheOperatorIsAskedAndHiddenOnRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(out, "s3cret") || !strings.Contains(out, "GATEWAY_BOT_TOKEN=(set, hidden)") || !strings.Contains(out, "HERRSCHER_BACKEND=claude") {
+	if strings.Contains(out, "s3cret") || !strings.Contains(out, "GATEWAY_BOT_TOKEN=(set, hidden)") || !strings.Contains(out, "HERRSCHER_BACKEND=banyan") {
 		t.Fatalf("env get = %q, want the secret hidden and the rest shown", out)
 	}
 }

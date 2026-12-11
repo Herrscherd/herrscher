@@ -2,16 +2,18 @@
 package backendfixture
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/config"
 )
 
 const (
@@ -19,6 +21,16 @@ const (
 	Kind = "testbackend"
 	// TokenEnv is the variable the fixture reads its OAuth token from.
 	TokenEnv = envOAuthVar
+	// Telemetry is the name telemetry gives the upstream key pool of the fixture.
+	Telemetry = telemetryName
+	// SkillsDir is the directory the fixture loads skills from.
+	SkillsDir = skillsDir
+	// SettingsFile is the settings file the fixture reads the shell hooks and rules of a project or a home from, a JSON ShellRules.
+	SettingsFile = settingsFile
+	// MCPConfigExtension is the extension of the MCP configuration files of the fixture, the JSON the host reads after a first line that is not.
+	MCPConfigExtension = ".testbackend"
+	// ShellTool is the name the fixture CLI gives its shell tool, an alias of Bash.
+	ShellTool = "run_shell"
 	// GatewayKeyEnv is the variable the fixture reads its gateway key from.
 	GatewayKeyEnv = envGatewayKey
 	// TokenVaultPrefix is the vault prefix of the fixture token.
@@ -49,17 +61,23 @@ const (
 	envGatewayKey     = "TESTBACKEND_API_KEY"
 	envModel          = "TESTBACKEND_MODEL"
 	envOAuthVar       = "TESTBACKEND_OAUTH_TOKEN"
-	claudeKind        = "claude"
-	codexKind         = "codex"
-	cursorKind        = "cursor"
-	antigravityKind   = "antigravity"
+	banyanKind        = "banyan"
+	cedarKind         = "cedar"
+	cypressKind       = "cypress"
+	pineKind          = "pine"
+	acaciaKind        = "acacia"
 	envSessionConf    = "TESTBACKEND_SESSION_CONFIG"
 	envSessionMCP     = "TESTBACKEND_MCP_CONFIG"
-	provider          = config.ProviderOpenAI
+	provider          = "testpool"
+	upstreamURL       = "https://api.testpool.example"
+	telemetryName     = "test_pool"
 	gatewayModel      = "gpt-gateway"
 	tokenPrefix       = "testbackend-oauth."
 	quotaMarker       = "testbackend_quota_reached"
 	transcriptsDir    = "transcripts"
+	homeDir           = ".testbackend"
+	skillsDir         = homeDir + "/skills"
+	settingsFile      = homeDir + "/settings.json"
 	configFile        = "session.json"
 	agentsFile        = "AGENTS.md"
 	fixtureTone       = 0x3366cc
@@ -73,17 +91,25 @@ func Declare(registry *contracts.Registry) {
 	registry.Register(plugin(nil, nil, nil))
 }
 
-// DeclareVendors registers the fixture declaration under the vendor kinds of the pinned backend modules, each with the files that module owns, so that host and manager tests see the same ownership as a daemon does.
+// DeclarePool registers a backend of the kind provider that takes its keys from the key pool of the same name, which reaches upstream.
+func DeclarePool(registry *contracts.Registry, provider string, upstream contracts.UpstreamDeclaration) {
+	registry.Register(contracts.Plugin{
+		Manifest:    contracts.Manifest{Kind: provider, Category: contracts.CategoryBackend},
+		Declaration: &contracts.BackendDeclaration{Gateway: contracts.GatewayEnv{Provider: provider}, Upstream: upstream},
+	})
+}
+
+// DeclareVendors registers the fixture declaration under several kinds, each with files of its own and some without an approval hook, so that host and manager tests see a daemon with several backends.
 func DeclareVendors(registry *contracts.Registry) {
 	owned := map[string][]string{
-		claudeKind:      {".mcp.json", ".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/USER.md"},
-		codexKind:       {".codex/config.toml", agentsFile},
-		"grok":          {".grok/hooks/herrscher-approve.json", agentsFile},
-		cursorKind:      {".cursor/mcp.json", agentsFile},
-		antigravityKind: {agentsFile},
+		banyanKind:  {".mcp.json", ".banyan/settings.json", ".banyan/settings.local.json", ".banyan/BANYAN.md", ".banyan/USER.md"},
+		cedarKind:   {".cedar/config.toml", agentsFile},
+		pineKind:    {".pine/hooks/herrscher-approve.json", agentsFile},
+		cypressKind: {".cypress/mcp.json", agentsFile},
+		acaciaKind:  {agentsFile},
 	}
-	unenforced := map[string]bool{antigravityKind: true, cursorKind: true}
-	for _, kind := range []string{antigravityKind, claudeKind, codexKind, cursorKind, "grok"} {
+	unenforced := map[string]bool{acaciaKind: true, cypressKind: true}
+	for _, kind := range []string{acaciaKind, banyanKind, cedarKind, cypressKind, pineKind} {
 		fixture := plugin(nil, nil, nil)
 		fixture.Manifest.Kind = kind
 		if unenforced[kind] {
@@ -91,7 +117,7 @@ func DeclareVendors(registry *contracts.Registry) {
 		}
 		fixture.Declaration.Owned = vendorOwned(kind, owned[kind])
 		fixture.Declaration.Workspace = workspacePreparer{kind: kind}
-		if kind != claudeKind {
+		if kind != banyanKind {
 			fixture.Declaration.SessionMCPEnv = ""
 		}
 		registry.Register(fixture)
@@ -104,11 +130,11 @@ func vendorOwned(kind string, files []string) contracts.OwnedPaths {
 		switch filepath.Base(file) {
 		case "settings.json", "settings.local.json":
 			owned.Merged = append(owned.Merged, contracts.MergedFile{Path: file, Lists: []string{"permissions.allow", "hooks"}})
-		case agentsFile, "CLAUDE.md", "USER.md":
+		case agentsFile, "BANYAN.md", "USER.md":
 			owned.Overwritten = append(owned.Overwritten, file)
 		}
 	}
-	if kind == claudeKind || kind == codexKind {
+	if kind == banyanKind || kind == cedarKind {
 		owned.IgnoredDirs = []string{"." + kind}
 	}
 	return owned
@@ -200,7 +226,7 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 		Declaration: &contracts.BackendDeclaration{
 			Login:         contracts.LoginDeclaration{Command: []string{Kind, "login"}, Form: contracts.LoginBrowser},
 			Status:        []string{Kind, "status"},
-			Home:          contracts.HomeDeclaration{Env: envHome, Dir: ".testbackend"},
+			Home:          contracts.HomeDeclaration{Env: envHome, Dir: homeDir},
 			Gateway:       contracts.GatewayEnv{BaseURLEnv: envBaseURL, TokenEnv: envGatewayKey, ModelEnv: envModel, Provider: provider, Auth: contracts.GatewayAuthBearer},
 			Quota:         contracts.QuotaDeclaration{Markers: []string{quotaMarker}},
 			Token:         contracts.TokenDeclaration{Env: envOAuthVar, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}},
@@ -212,6 +238,12 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Route:         gatewayPreparer{},
 			Transcripts:   transcriptFormat{},
 			SessionMCPEnv: envSessionMCP,
+			Approval:      map[string]string{ShellTool: "Bash"},
+			Upstream:      contracts.UpstreamDeclaration{BaseURL: upstreamURL, Auth: contracts.GatewayAuthBearer, Telemetry: telemetryName},
+			Conversations: conversationFormat{},
+			MCPConfig:     mcpConfigFormat{},
+			ShellSettings: shellSettings{},
+			SkillsDir:     skillsDir,
 		},
 	}
 }
@@ -436,4 +468,76 @@ func (r *transcriptReader) Restore(state []byte) error {
 	}
 	*r = restored
 	return nil
+}
+
+type conversationFormat struct{}
+
+func (conversationFormat) File(dir, token string) string {
+	return filepath.Join(strings.ReplaceAll(dir, string(filepath.Separator), "-"), token+".jsonl")
+}
+
+func (conversationFormat) MessageID(line []byte) string {
+	return conversationFields(line)["uuid"]
+}
+
+func (conversationFormat) Rename(line []byte, token string) ([]byte, error) {
+	fields := conversationFields(line)
+	if fields["sessionId"] == "" {
+		return line, nil
+	}
+	fields["sessionId"] = token
+	return json.Marshal(fields)
+}
+
+func conversationFields(line []byte) map[string]string {
+	var fields map[string]string
+	if json.Unmarshal(line, &fields) != nil {
+		return nil
+	}
+	return fields
+}
+
+type mcpConfigFormat struct{}
+
+func (mcpConfigFormat) Extension() string { return MCPConfigExtension }
+
+var errNoMCPConfigHeader = errors.New("testbackend MCP configuration has no first line")
+
+func (mcpConfigFormat) Decode(content []byte) ([]byte, error) {
+	_, document, found := bytes.Cut(content, []byte{'\n'})
+	if !found {
+		return nil, errNoMCPConfigHeader
+	}
+	return document, nil
+}
+
+// ShellRules is the JSON document of SettingsFile: the commands run before a shell command, and the shell commands held back.
+type ShellRules struct {
+	Hooks []string `json:"hooks,omitempty"`
+	Held  []string `json:"held,omitempty"`
+}
+
+type shellSettings struct{}
+
+func (shellSettings) Files(projectDir, home string) []string {
+	var files []string
+	for _, dir := range []string{projectDir, home} {
+		if dir != "" {
+			files = append(files, filepath.Join(dir, filepath.FromSlash(settingsFile)))
+		}
+	}
+	return files
+}
+
+func (shellSettings) Hooks(settings []byte) []string {
+	var rules ShellRules
+	if json.Unmarshal(settings, &rules) != nil {
+		return nil
+	}
+	return rules.Hooks
+}
+
+func (shellSettings) Governs(settings []byte, command string) bool {
+	var rules ShellRules
+	return json.Unmarshal(settings, &rules) != nil || slices.Contains(rules.Held, command)
 }

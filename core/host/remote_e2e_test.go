@@ -17,8 +17,10 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -43,6 +45,18 @@ func e2eTarget(t *testing.T) string {
 	}
 	refuseThisAccount(t, target)
 	return target
+}
+
+func e2eBackend(t *testing.T) string {
+	t.Helper()
+	kind := os.Getenv("HERRSCHER_E2E_BACKEND")
+	if kind == "" {
+		t.Fatal("set HERRSCHER_E2E_BACKEND to the kind of a backend installed in herrscher that keeps conversations")
+	}
+	if _, declared := declaration.Of(kind); !declared {
+		backendfixture.DeclareOwning(&contracts.Default, kind)
+	}
+	return kind
 }
 
 func refuseThisAccount(t *testing.T, target string) {

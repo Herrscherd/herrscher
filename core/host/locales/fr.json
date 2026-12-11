@@ -98,26 +98,6 @@
     "other": "ouverture du profil de compte impossible : {{.Detail}}"
   },
   {
-    "id": "account.codex_home",
-    "description": "A failure on the codex proxy home directory, Detail carries the cause",
-    "other": "dossier du proxy codex : {{.Detail}}"
-  },
-  {
-    "id": "account.codex_home_create",
-    "description": "A failure to create the codex proxy home directory, Detail carries the cause",
-    "other": "création du dossier du proxy codex impossible : {{.Detail}}"
-  },
-  {
-    "id": "account.codex_config_open",
-    "description": "A failure to open the codex proxy configuration, Detail carries the cause",
-    "other": "ouverture de la configuration du proxy codex impossible : {{.Detail}}"
-  },
-  {
-    "id": "account.codex_config_write",
-    "description": "A failure to write the codex proxy configuration, Detail carries the cause",
-    "other": "écriture de la configuration du proxy codex impossible : {{.Detail}}"
-  },
-  {
     "id": "session.read",
     "description": "A failure to read the persisted sessions, Detail carries the cause",
     "other": "lecture des sessions impossible : {{.Detail}}"

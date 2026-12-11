@@ -21,7 +21,7 @@ import (
 func TestAgentListJSON(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	if _, err := h.agentCreateRun(context.Background(),
-		args("name", "Roblox Dev", "soul", "PERSONA", "backend", "codex", "tags", "role:scripter luau")); err != nil {
+		args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "tags", "role:scripter luau")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	out, err := cli.Plain(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
@@ -36,7 +36,7 @@ func TestAgentListJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("unmarshal %q: %v", out, err)
 	}
-	if len(got) != 1 || got[0].Name != "roblox-dev" || got[0].Backend != "codex" {
+	if len(got) != 1 || got[0].Name != "roblox-dev" || got[0].Backend != "cedar" {
 		t.Fatalf("unexpected: %+v", got)
 	}
 	found := false
@@ -83,10 +83,10 @@ func TestAgentCreateAndList(t *testing.T) {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
 
-	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "backend", "codex", "cmd", "codex --model gpt-5.6")); err != nil {
+	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "cmd", "cedar --model gpt-5.6")); err != nil {
 		t.Fatal(err)
 	}
-	if a, ok := h.agents.Get("roblox-dev"); !ok || a.Backend != "codex" || a.Cmd != "codex --model gpt-5.6" {
+	if a, ok := h.agents.Get("roblox-dev"); !ok || a.Backend != "cedar" || a.Cmd != "cedar --model gpt-5.6" {
 		t.Fatalf("agent should exist under slug roblox-dev")
 	}
 
@@ -128,7 +128,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "codex"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: state.MCPPending}}); err != nil {
@@ -169,8 +169,8 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if sess.Agent != "roblox" {
 		t.Fatalf("session.Agent = %q, want roblox", sess.Agent)
 	}
-	if sess.Vendor != "codex" {
-		t.Fatalf("session.Vendor = %q, want codex inherited from agent", sess.Vendor)
+	if sess.Vendor != "cedar" {
+		t.Fatalf("session.Vendor = %q, want cedar inherited from agent", sess.Vendor)
 	}
 }
 
@@ -180,7 +180,7 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "codex", Cmd: "codex --model gpt-5.6"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "cedar", Cmd: "cedar --model gpt-5.6"}); err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
 
@@ -188,15 +188,15 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 		t.Fatalf("create s1: %v", err)
 	}
 	s1, _ := st.FindSession("s1")
-	if s1.Cmd != "codex --model gpt-5.6" {
+	if s1.Cmd != "cedar --model gpt-5.6" {
 		t.Fatalf("s1.Cmd = %q, want inherited agent cmd", s1.Cmd)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "s2", "agent", "bob", "cmd", "claude")); err != nil {
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "s2", "agent", "bob", "cmd", "banyan")); err != nil {
 		t.Fatalf("create s2: %v", err)
 	}
 	s2, _ := st.FindSession("s2")
-	if s2.Cmd != "claude" {
+	if s2.Cmd != "banyan" {
 		t.Fatalf("s2.Cmd = %q, want explicit override", s2.Cmd)
 	}
 }
@@ -228,7 +228,7 @@ func TestSessionCreateAgentRefusesShared(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "claude"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox", "shared", "true")); err == nil {
@@ -242,7 +242,7 @@ func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "claude"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -281,7 +281,7 @@ func TestSessionCreateDoesNotRollBackAReusedScratchDirectory(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "claude"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {

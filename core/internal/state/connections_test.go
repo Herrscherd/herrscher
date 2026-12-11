@@ -32,15 +32,15 @@ func computed(ids ...string) func() (map[string]bool, error) {
 
 func TestSetDefaultMarksOneConnectionPerType(t *testing.T) {
 	s := newConnectionState(t)
-	ids := computed("claude:max-1", "claude:max-2")
-	if err := s.SetDefaultConnection("claude:max-1", "claude", ids); err != nil {
+	ids := computed("banyan:max-1", "banyan:max-2")
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", ids); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetDefaultConnection("claude:max-2", "claude", ids); err != nil {
+	if err := s.SetDefaultConnection("banyan:max-2", "banyan", ids); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.DefaultConnection(LocalPersonID, "claude", liveSet("claude:max-1", "claude:max-2")); got != "claude:max-2" {
-		t.Fatalf("default = %q, want claude:max-2 after the default moved", got)
+	if got := s.DefaultConnection(LocalPersonID, "banyan", liveSet("banyan:max-1", "banyan:max-2")); got != "banyan:max-2" {
+		t.Fatalf("default = %q, want banyan:max-2 after the default moved", got)
 	}
 }
 
@@ -49,80 +49,80 @@ func TestADefaultBelongsToItsOwner(t *testing.T) {
 	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("claude:sam", "claude", "sam", true, computed("claude:max-1")); err != nil {
+	if err := s.AddDeclaredConnection("banyan:sam", "banyan", "sam", true, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	live := liveSet("claude:max-1", "claude:sam")
-	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "claude:max-1" {
-		t.Fatalf("local default = %q, want claude:max-1: another owner's default must not replace it", got)
+	live := liveSet("banyan:max-1", "banyan:sam")
+	if got := s.DefaultConnection(LocalPersonID, "banyan", live); got != "banyan:max-1" {
+		t.Fatalf("local default = %q, want banyan:max-1: another owner's default must not replace it", got)
 	}
-	if got := s.DefaultConnection("sam", "claude", live); got != "claude:sam" {
-		t.Fatalf("sam's default = %q, want claude:sam", got)
+	if got := s.DefaultConnection("sam", "banyan", live); got != "banyan:sam" {
+		t.Fatalf("sam's default = %q, want banyan:sam", got)
 	}
 }
 
 func TestSetDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("claude:gone", "claude", computed("claude:max-1")); !errors.Is(err, ErrConnectionUnknown) {
+	if err := s.SetDefaultConnection("banyan:gone", "banyan", computed("banyan:max-1")); !errors.Is(err, ErrConnectionUnknown) {
 		t.Fatalf("a default on an unknown connection must be refused, got %v", err)
 	}
 }
 
 func TestDefaultIgnoresMarksOfConnectionsThatNoLongerExist(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.DefaultConnection(LocalPersonID, "claude", liveSet()); got != "" {
+	if got := s.DefaultConnection(LocalPersonID, "banyan", liveSet()); got != "" {
 		t.Fatalf("default = %q, want none once the account is gone", got)
 	}
 }
 
 func TestAWriteDropsMarksOfConnectionsThatNoLongerExist(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("claude:old", "claude", computed("claude:old")); err != nil {
+	if err := s.SetDefaultConnection("banyan:old", "banyan", computed("banyan:old")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetDefaultConnection("claude:new", "claude", computed("claude:new")); err != nil {
+	if err := s.SetDefaultConnection("banyan:new", "banyan", computed("banyan:new")); err != nil {
 		t.Fatal(err)
 	}
 	marks := s.SnapshotConnectionMarks()
-	if len(marks) != 1 || marks[0].ID != "claude:new" {
-		t.Fatalf("marks = %+v, want only claude:new after the next write", marks)
+	if len(marks) != 1 || marks[0].ID != "banyan:new" {
+		t.Fatalf("marks = %+v, want only banyan:new after the next write", marks)
 	}
 }
 
 func TestAResolutionOfAnotherConnectionKeepsAConnectorMark(t *testing.T) {
 	s := newConnectionState(t)
-	withConnector := liveSet("forgeConn:perso", "claude:max-1")
-	if err := s.SetDefaultConnection("forgeConn:perso", "testforge", computed("forgeConn:perso", "claude:max-1")); err != nil {
+	withConnector := liveSet("forgeConn:perso", "banyan:max-1")
+	if err := s.SetDefaultConnection("forgeConn:perso", "testforge", computed("forgeConn:perso", "banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TouchConnection("claude:max-1", "claude", liveSet("claude:max-1"), time.Now()); err != nil {
+	if err := s.TouchConnection("banyan:max-1", "banyan", liveSet("banyan:max-1"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.DefaultConnection(LocalPersonID, "testforge", withConnector); got != "forgeConn:perso" {
-		t.Fatalf("default forgeConn = %q after a claude resolution, want forgeConn:perso kept", got)
+		t.Fatalf("default forgeConn = %q after a banyan resolution, want forgeConn:perso kept", got)
 	}
 }
 
 func TestTouchWritesAtMostOncePerMinute(t *testing.T) {
 	s := newConnectionState(t)
-	live := liveSet("claude:max-1")
+	live := liveSet("banyan:max-1")
 	start := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	if err := s.TouchConnection("claude:max-1", "claude", live, start); err != nil {
+	if err := s.TouchConnection("banyan:max-1", "banyan", live, start); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TouchConnection("claude:max-1", "claude", live, start.Add(59*time.Second)); err != nil {
+	if err := s.TouchConnection("banyan:max-1", "banyan", live, start.Add(59*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.SnapshotConnectionMarks()[0].LastUsed; !got.Equal(start) {
 		t.Fatalf("lastUsed = %v, want %v: a touch within the minute must not move it", got, start)
 	}
-	if err := s.TouchConnection("claude:max-1", "claude", live, start.Add(time.Minute)); err != nil {
+	if err := s.TouchConnection("banyan:max-1", "banyan", live, start.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.SnapshotConnectionMarks()[0].LastUsed; !got.Equal(start.Add(time.Minute)) {
@@ -132,38 +132,38 @@ func TestTouchWritesAtMostOncePerMinute(t *testing.T) {
 
 func TestTouchRefusesAConnectionNoStoreHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.TouchConnection("claude:gone", "claude", liveSet(), time.Now()); !errors.Is(err, ErrConnectionUnknown) {
+	if err := s.TouchConnection("banyan:gone", "banyan", liveSet(), time.Now()); !errors.Is(err, ErrConnectionUnknown) {
 		t.Fatalf("a touch on an unknown connection must be refused, got %v", err)
 	}
 }
 
 func TestAddDeclaredRefusesAnIdentifierAlreadyListed(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("claude:max-1", "claude", LocalPersonID, false, computed("claude:max-1")); !errors.Is(err, ErrConnectionExists) {
+	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed("banyan:max-1")); !errors.Is(err, ErrConnectionExists) {
 		t.Fatalf("add over a computed connection gave %v, want ErrConnectionExists", err)
 	}
-	if err := s.AddDeclaredConnection("claude:work", "claude", LocalPersonID, false, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("claude:work", "claude", LocalPersonID, false, computed("claude:max-1")); !errors.Is(err, ErrConnectionExists) {
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, false, computed("banyan:max-1")); !errors.Is(err, ErrConnectionExists) {
 		t.Fatalf("add over a declared connection gave %v, want ErrConnectionExists", err)
 	}
 }
 
 func TestAddDeclaredWithDefaultDropsTheDefaultItReplaces(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("claude:a", "claude", LocalPersonID, true, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:a", "banyan", LocalPersonID, true, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("claude:b", "claude", LocalPersonID, true, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:b", "banyan", LocalPersonID, true, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.DefaultConnection(LocalPersonID, "claude", liveSet("claude:a", "claude:b")); got != "claude:b" {
-		t.Fatalf("default = %q, want claude:b: a new default must drop the one it replaces", got)
+	if got := s.DefaultConnection(LocalPersonID, "banyan", liveSet("banyan:a", "banyan:b")); got != "banyan:b" {
+		t.Fatalf("default = %q, want banyan:b: a new default must drop the one it replaces", got)
 	}
 	for _, mark := range s.SnapshotConnectionMarks() {
-		if mark.ID == "claude:a" && mark.Default {
-			t.Fatal("claude:a keeps its default mark after claude:b replaced it")
+		if mark.ID == "banyan:a" && mark.Default {
+			t.Fatal("banyan:a keeps its default mark after banyan:b replaced it")
 		}
 	}
 }
@@ -176,12 +176,12 @@ func TestLivenessIsReadUnderTheStateLock(t *testing.T) {
 			s.mu.Unlock()
 			readOutsideLock = true
 		}
-		return liveSet("claude:old"), nil
+		return liveSet("banyan:old"), nil
 	}
-	if err := s.AddDeclaredConnection("claude:new", "claude", LocalPersonID, false, watched); err != nil {
+	if err := s.AddDeclaredConnection("banyan:new", "banyan", LocalPersonID, false, watched); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetDefaultConnection("claude:old", "claude", watched); err != nil {
+	if err := s.SetDefaultConnection("banyan:old", "banyan", watched); err != nil {
 		t.Fatal(err)
 	}
 	if readOutsideLock {
@@ -194,78 +194,78 @@ func TestAttachMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AttachConnection("claude:sam", "claude", "sam", true); err != nil {
+	if err := s.AttachConnection("banyan:sam", "banyan", "sam", true); err != nil {
 		t.Fatal(err)
 	}
-	live := liveSet("claude:sam")
-	if got := s.DefaultConnection("sam", "claude", live); got != "claude:sam" {
-		t.Fatalf("sam's default = %q, want claude:sam", got)
+	live := liveSet("banyan:sam")
+	if got := s.DefaultConnection("sam", "banyan", live); got != "banyan:sam" {
+		t.Fatalf("sam's default = %q, want banyan:sam", got)
 	}
-	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "" {
+	if got := s.DefaultConnection(LocalPersonID, "banyan", live); got != "" {
 		t.Fatalf("local default = %q, want none: an attached connection must not become the local default", got)
 	}
 }
 
 func TestAttachWithoutDefaultKeepsTheCurrentDefault(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AttachConnection("claude:max-2", "claude", LocalPersonID, false); err != nil {
+	if err := s.AttachConnection("banyan:max-2", "banyan", LocalPersonID, false); err != nil {
 		t.Fatal(err)
 	}
-	live := liveSet("claude:max-1", "claude:max-2")
-	if got := s.DefaultConnection(LocalPersonID, "claude", live); got != "claude:max-1" {
-		t.Fatalf("default = %q, want claude:max-1 kept: attaching without --default must not move it", got)
+	live := liveSet("banyan:max-1", "banyan:max-2")
+	if got := s.DefaultConnection(LocalPersonID, "banyan", live); got != "banyan:max-1" {
+		t.Fatalf("default = %q, want banyan:max-1 kept: attaching without --default must not move it", got)
 	}
 	for _, mark := range s.SnapshotConnectionMarks() {
-		if mark.ID == "claude:max-2" && mark.Default {
-			t.Fatal("claude:max-2 became the default although it was attached without --default")
+		if mark.ID == "banyan:max-2" && mark.Default {
+			t.Fatal("banyan:max-2 became the default although it was attached without --default")
 		}
 	}
 }
 
 func TestAttachWithDefaultDropsTheDefaultItReplaces(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AttachConnection("claude:max-2", "claude", LocalPersonID, true); err != nil {
+	if err := s.AttachConnection("banyan:max-2", "banyan", LocalPersonID, true); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.DefaultConnection(LocalPersonID, "claude", liveSet("claude:max-1", "claude:max-2")); got != "claude:max-2" {
-		t.Fatalf("default = %q, want claude:max-2 after an attach with --default", got)
+	if got := s.DefaultConnection(LocalPersonID, "banyan", liveSet("banyan:max-1", "banyan:max-2")); got != "banyan:max-2" {
+		t.Fatalf("default = %q, want banyan:max-2 after an attach with --default", got)
 	}
 	for _, mark := range s.SnapshotConnectionMarks() {
-		if mark.ID == "claude:max-1" && mark.Default {
-			t.Fatal("claude:max-1 keeps its default mark after claude:max-2 was attached as the default")
+		if mark.ID == "banyan:max-1" && mark.Default {
+			t.Fatal("banyan:max-1 keeps its default mark after banyan:max-2 was attached as the default")
 		}
 	}
 }
 
 func TestAttachRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AttachConnection("claude:work", "claude", "nobody", false); !errors.Is(err, ErrUnknownPerson) {
+	if err := s.AttachConnection("banyan:work", "banyan", "nobody", false); !errors.Is(err, ErrUnknownPerson) {
 		t.Fatalf("attach for an unknown owner gave %v, want ErrUnknownPerson", err)
 	}
 }
 
 func TestAddDeclaredRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("claude:work", "claude", "nobody", false, computed()); !errors.Is(err, ErrUnknownPerson) {
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", "nobody", false, computed()); !errors.Is(err, ErrUnknownPerson) {
 		t.Fatalf("add for an unknown owner gave %v, want ErrUnknownPerson", err)
 	}
 }
 
 func TestRemoveDeclaredIsRefusedWhileASessionUsesIt(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("claude:work", "claude", LocalPersonID, true, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, true, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddSession(Session{Name: "alpha", Vendor: "claude", Connection: "claude:work"}); err != nil {
+	if err := s.AddSession(Session{Name: "alpha", Vendor: "banyan", Connection: "banyan:work"}); err != nil {
 		t.Fatal(err)
 	}
-	err := s.RemoveDeclaredConnection("claude:work")
+	err := s.RemoveDeclaredConnection("banyan:work")
 	if !errors.Is(err, ErrConnectionInUse) {
 		t.Fatalf("remove gave %v, want ErrConnectionInUse", err)
 	}
@@ -280,10 +280,10 @@ func TestRemoveDeclaredIsRefusedWhileASessionUsesIt(t *testing.T) {
 
 func TestRemoveDeclaredDropsItsMarks(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("claude:work", "claude", LocalPersonID, true, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, true, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveDeclaredConnection("claude:work"); err != nil {
+	if err := s.RemoveDeclaredConnection("banyan:work"); err != nil {
 		t.Fatal(err)
 	}
 	if marks := s.SnapshotConnectionMarks(); len(marks) != 0 {
@@ -293,10 +293,10 @@ func TestRemoveDeclaredDropsItsMarks(t *testing.T) {
 
 func TestRemoveDeclaredRefusesAConnectionNotDeclared(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("claude:max-1", "claude", computed("claude:max-1")); err != nil {
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveDeclaredConnection("claude:max-1"); !errors.Is(err, ErrConnectionUnknown) {
+	if err := s.RemoveDeclaredConnection("banyan:max-1"); !errors.Is(err, ErrConnectionUnknown) {
 		t.Fatalf("remove of a computed connection gave %v, want ErrConnectionUnknown", err)
 	}
 }

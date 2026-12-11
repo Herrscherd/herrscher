@@ -59,11 +59,8 @@ func runWith(layout host.RuntimeLayout) int {
 
 	messages := clitext.NewMessages()
 	hostMessages := host.NewMessages()
-	if refuseBrokenCatalogs(messages, os.Stderr) {
-		return 1
-	}
-	if refuseBrokenPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
-		return 1
+	if refuseBrokenCatalogs(messages, os.Stderr) || refuseBrokenPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
+		return refusalExit(os.Args[1:])
 	}
 
 	if err := host.HardenProcess(); err != nil {
@@ -105,6 +102,15 @@ func runWith(layout host.RuntimeLayout) int {
 	}
 
 	return outcomeReporterFor(messages, cmd)(ctx, runCommand(ctx, layout, messages, hostMessages, cmd, args))
+}
+
+const exitToolCallBlocked = 2
+
+func refusalExit(args []string) int {
+	if len(args) > 1 && args[0] == "approve" && args[1] == "hook" {
+		return exitToolCallBlocked
+	}
+	return 1
 }
 
 func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {

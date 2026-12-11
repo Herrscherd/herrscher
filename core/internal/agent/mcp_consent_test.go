@@ -87,7 +87,7 @@ func TestMaterializeRefusesTheTrackedFileTheOperatorDenies(t *testing.T) {
 		t.Fatal("Materialize with a deny answer succeeded")
 	}
 	if !slices.Equal(*asked, []string{fixtureFile}) {
-		t.Fatalf("consent asked for %v, want the tracked claude file", *asked)
+		t.Fatalf("consent asked for %v, want the tracked banyan file", *asked)
 	}
 	if got := readFile(t, filepath.Join(wt, fixtureFile)); got != string(tracked) {
 		t.Fatalf("a denied tracked file was rewritten: %s", got)

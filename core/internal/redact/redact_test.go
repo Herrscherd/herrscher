@@ -22,7 +22,7 @@ func TestOutputMasksSecrets(t *testing.T) {
 		{"api_key query", "GET https://h.test/v1?api_key=XYZ123&a=1 failed", "XYZ123", "failed"},
 		{"apikey query, any case", "url ?APIKEY=ZZZ9 failed", "ZZZ9", "failed"},
 		{"key query", "https://h.test/x?key=KKK99 bad", "KKK99", "bad"},
-		{"env variable", "OPENAI_API_KEY=sk-live-ABC123 rejected", "sk-live-ABC123", "OPENAI_API_KEY="},
+		{"env variable", "ORCHARD_API_KEY=sk-live-ABC123 rejected", "sk-live-ABC123", "ORCHARD_API_KEY="},
 		{"snake case key", "x_api_key=ZZ1 rejected", "ZZ1", "rejected"},
 		{"x-api-key header", "request headers: X-Api-Key: HDR123 refused", "HDR123", "refused"},
 	}
@@ -142,15 +142,15 @@ func TestOutputMasksSecretsAfterAnyJoiner(t *testing.T) {
 		secret string
 	}{
 		{"underscore before an AWS key", "APIKEY_AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"},
-		{"underscore before an OpenAI key", "KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"underscore before an Orchard key", "KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
 		{"letter before a Slack token", "tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
 		{"digit before a GitLab token", "v2glpat-abcdefghijklmnopqrst", "glpat-abcdefghijklmnopqrst"},
-		{"equal sign before an OpenAI key", "x=sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
-		{"colon before an OpenAI key", "host:sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
-		{"double quote before an OpenAI key", `"sk-live-ABCDEFGHIJKLMNOPQRST"`, "sk-live-ABCDEFGHIJKLMNOPQRST"},
-		{"slash before an OpenAI key", "path/sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
-		{"hyphen before an OpenAI key", "old-sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
-		{"parenthesis before an OpenAI key", "(sk-live-ABCDEFGHIJKLMNOPQRST)", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"equal sign before an Orchard key", "x=sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"colon before an Orchard key", "host:sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"double quote before an Orchard key", `"sk-live-ABCDEFGHIJKLMNOPQRST"`, "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"slash before an Orchard key", "path/sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"hyphen before an Orchard key", "old-sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
+		{"parenthesis before an Orchard key", "(sk-live-ABCDEFGHIJKLMNOPQRST)", "sk-live-ABCDEFGHIJKLMNOPQRST"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

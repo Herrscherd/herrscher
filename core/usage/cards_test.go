@@ -44,7 +44,7 @@ func TestLimitCardsGroupAccountsByWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := strings.Join(lines, "\n")
-	for _, want := range []string{"✳ Claude", "Hebdo", "51 % restant", "▐ pro ★", "5 h", "▐ perso", "Hebdo · Fable", "◎ Codex  natif · non disponible"} {
+	for _, want := range []string{"✳ Banyan", "Hebdo", "51 % restant", "▐ pro ★", "5 h", "▐ perso", "Hebdo · Fable", "◎ Cedar  natif · non disponible"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("cards miss %q:\n%s", want, report)
 		}

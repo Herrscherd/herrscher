@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -92,7 +93,7 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	writeSeedAgentBudget(t, stateDir, `{"menuTokens":1}`)
 	workspace := t.TempDir()
-	skillDir := filepath.Join(workspace, ".claude", "skills", "demo")
+	skillDir := filepath.Join(workspace, filepath.FromSlash(backendfixture.SkillsDir), "demo")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -67,6 +67,7 @@ type worktreeFlags struct {
 	force        bool
 	worktreePath string
 	op           string
+	backend      string
 	token        string
 	manifest     string
 	mcp          bool
@@ -81,6 +82,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 	force := flags.Bool("force", false, "remove even with local changes (remove only)")
 	worktreePath := flags.String("worktree", "", "worktree to extract into (materialize only), or the session worktree to move")
 	step := flags.String("op", "", "session move step (move only)")
+	backend := flags.String("backend", "", "backend the conversation of the session belongs to (move only)")
 	token := flags.String("token", "", "conversation token of the session (move only)")
 	manifest := flags.String("manifest", "", "captured manifest as JSON (move apply only)")
 	mcp := flags.Bool("mcp", false, "regenerate the provider files of the MCP servers read as JSON on stdin (materialize only)")
@@ -96,6 +98,7 @@ func parseWorktreeFlags(sub string, rest []string) (worktreeFlags, error) {
 		force:        *force,
 		worktreePath: *worktreePath,
 		op:           *step,
+		backend:      *backend,
 		token:        *token,
 		manifest:     *manifest,
 		mcp:          *mcp,

@@ -183,7 +183,7 @@ func (c Config) TelemetryOff() bool {
 
 // SkillsConfig configures cross-backend skill injection. A nil pointer, or a nil
 // Enabled, means the feature is on. Roots are extra skill roots appended after
-// the built-in workspace and global (~/.claude/skills) defaults.
+// the workspace and global directories the backends load skills from.
 type SkillsConfig struct {
 	Enabled *bool    `json:"enabled,omitempty"`
 	Roots   []string `json:"roots,omitempty"`
@@ -395,7 +395,7 @@ func stripComments(data []byte) []byte {
 
 // Template returns a commented config.json scaffold. cmd pre-fills the "cmd"
 // value (from `herrscher service install --cmd …`); empty leaves it "" so the daemon
-// falls back to the built-in "claude" default. healthAddr pre-fills the
+// falls back to the command of the default backend. healthAddr pre-fills the
 // "healthAddr" value (the install --health-addr default).
 func Template(cmd, healthAddr string) string {
 	cmdJSON := quoteJSON(cmd)
@@ -410,7 +410,7 @@ func Template(cmd, healthAddr string) string {
 {
   // Base bridged command for new sessions (sets model/effort/etc.).
   // A per-session "cmd:" option still overrides this. Example:
-  //   "claude --model claude-opus-4-8 --effort low"   (Opus 4.8, low, 200k ctx)
+  //   "<command> --model <model> --effort low"
   "cmd": ` + cmdJSON + `,
 
   // Health endpoint address; "" disables it.
@@ -443,8 +443,8 @@ func Template(cmd, healthAddr string) string {
 
   // Context window size in tokens, per vendor, for the compaction threshold and
   // the TUI gauge. HERRSCHER_CONTEXT_LIMIT overrides every entry. Omit to use the
-  // built-in sizes.
-  // "contextLimits": { "codex": 400000 },
+  // size each backend declares.
+  // "contextLimits": { "<backend>": 400000 },
 
   // Context delta, off by default: a backend that keeps its history then gets only
   // the context blocks that changed since the previous turn, once it has reported

@@ -103,20 +103,20 @@ func (s *State) EnsureMonoProject(name string) (bool, error) {
 	return true, nil
 }
 
-// SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone.
-func (s *State) SetSessionProject(name, project, repo string) error {
+// SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone. It reports whether the project changed.
+func (s *State) SetSessionProject(name, project, repo string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
 	if !ok {
-		return fmt.Errorf("%w: %q", errNoSession, name)
+		return false, fmt.Errorf("%w: %q", errNoSession, name)
 	}
 	pidx, ok := s.projectIndexLocked(project)
 	if !ok {
-		return fmt.Errorf("%w: %q", ErrNoProject, project)
+		return false, fmt.Errorf("%w: %q", ErrNoProject, project)
 	}
 	if !slices.Contains(s.Projects[pidx].Repos, repo) {
-		return fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
+		return false, fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
 	}
 	previous := s.Sessions[idx]
 	next := previous
@@ -124,9 +124,9 @@ func (s *State) SetSessionProject(name, project, repo string) error {
 	s.Sessions[idx] = next
 	if err := s.saveLocked(); err != nil {
 		s.Sessions[idx] = previous
-		return fmt.Errorf("record the project of %q: %w", name, err)
+		return false, fmt.Errorf("record the project of %q: %w", name, err)
 	}
-	return nil
+	return previous.Project != project, nil
 }
 
 func (s *State) cloneProjectsLocked() []Project {

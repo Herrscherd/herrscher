@@ -76,8 +76,12 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
 		return contracts.Result{}, err
 	}
-	changed := sess.Project != project
-	err := h.persisted(func() error { return h.st.SetSessionProject(name, project, repo) })
+	changed := false
+	err := h.persisted(func() error {
+		moved, err := h.st.SetSessionProject(name, project, repo)
+		changed = moved
+		return err
+	})
 	switch {
 	case errors.Is(err, state.ErrRepoNotInProject):
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}

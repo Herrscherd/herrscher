@@ -227,10 +227,7 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 
 func gatewayAuthStyle(vendor string) keyproxy.AuthStyle {
 	gateway, _ := declaration.Gateway(vendor)
-	if gateway.Auth == contracts.GatewayAuthBearer {
-		return keyproxy.AuthBearer
-	}
-	return keyproxy.AuthXAPIKey
+	return keyproxy.AuthStyleOf(gateway.Auth)
 }
 
 func gatewayEnvThroughProxy(vendor string, env map[string]string, grant keyproxy.Grant) map[string]string {

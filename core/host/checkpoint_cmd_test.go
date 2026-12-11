@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
@@ -83,7 +84,7 @@ func alphaCheckpointKey(t *testing.T, st *state.State) string {
 
 func checkpointRegistry(st *state.State, sessions *sessionTable) *cli.Registry {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addCheckpointCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, sessions); err != nil {
+	if err := addCheckpointCommands(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, sessions, nil); err != nil {
 		panic(err)
 	}
 	return reg
@@ -221,7 +222,7 @@ func TestForkCreatesOwnWorktreeAtCheckpointAndLeavesOriginal(t *testing.T) {
 	writeFrame(t, repo, "v2\n")
 	host := &fakeForkHost{t: t, repo: repo, st: st}
 
-	out, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
+	out, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +247,7 @@ func writeTranscript(t *testing.T, home, dir, token string, uuids ...string) {
 	for _, id := range uuids {
 		fmt.Fprintf(&b, `{"uuid":%q,"sessionId":%q,"type":"user"}`+"\n", id, token)
 	}
-	path, err := conversation.TranscriptPath(home, dir, token)
+	path, err := testConversations(home).TranscriptPath(dir, token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +283,7 @@ func TestRewindConversationResumesAtTheCheckpointPosition(t *testing.T) {
 		t.Fatalf("rewind must restart alpha on a forked conversation, restarts = %+v", restarter.restarts)
 	}
 	forked := restarter.restarts[0].token
-	forkedPath, err := conversation.TranscriptPath(home, repo, forked)
+	forkedPath, err := testConversations(home).TranscriptPath(repo, forked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,7 @@ func TestForkCarriesTheConversationToTheCheckpoint(t *testing.T) {
 	}
 	host := &fakeForkHost{t: t, repo: repo, st: st}
 
-	if _, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}}); err != nil {
+	if _, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}}); err != nil {
 		t.Fatal(err)
 	}
 	fork, _ := st.FindSession("alpha-fork")
@@ -344,7 +345,7 @@ func TestForkRefusedWhenTheCheckpointHasNoConversationPosition(t *testing.T) {
 	}
 	host := &fakeForkHost{t: t, repo: repo, st: st}
 
-	_, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
+	_, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
 	if err == nil || !strings.Contains(err.Error(), "nothing was created") {
 		t.Fatalf("fork without a conversation position must be refused, err = %v", err)
 	}
@@ -364,9 +365,13 @@ func TestFormatCheckpointsFollowsTheLanguage(t *testing.T) {
 
 func mustTranscript(t *testing.T, home, dir, token string) string {
 	t.Helper()
-	path, err := conversation.TranscriptPath(home, dir, token)
+	path, err := testConversations(home).TranscriptPath(dir, token)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func testConversations(home string) conversation.Store {
+	return conversation.Store{Backend: backendfixture.Kind, Home: home}
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -26,5 +27,16 @@ func TestMCPImportLocalizesAPayloadParseErrorWithoutEchoingIt(t *testing.T) {
 	}
 	if strings.Contains(failure, "invalid JSON payload") {
 		t.Fatalf("the import error is the developer text, not the catalog message: %v", failure)
+	}
+}
+
+func TestMCPImportReadsAFileInTheFormatABackendDeclares(t *testing.T) {
+	const document = `{"mcpServers":{"docs":{"command":"docs-mcp"}}}`
+	servers, err := parseMCPImport("servers"+backendfixture.MCPConfigExtension, []byte("header\n"+document))
+	if err != nil || len(servers) != 1 || servers[0].Name != "docs" || servers[0].Command != "docs-mcp" {
+		t.Fatalf("parseMCPImport = %+v, %v; want the docs server", servers, err)
+	}
+	if _, err := parseMCPImport("servers.json", []byte("header\n"+document)); err == nil {
+		t.Fatal("a file outside the declared format was decoded as one")
 	}
 }

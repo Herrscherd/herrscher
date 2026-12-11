@@ -4,15 +4,17 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestRootsPutRepoLearnedGlobalThenExtra(t *testing.T) {
 	cwd := filepath.Join(string(filepath.Separator), "work", "repo")
 	roots := Roots(cwd, []string{"/opt/x"})
-	if roots[0] != filepath.Join(cwd, ".claude", "skills") {
+	if roots[0] != filepath.Join(cwd, ".testbackend", "skills") {
 		t.Fatalf("the repository skills must come first, got %v", roots)
 	}
-	if roots[1] != LearnedRoot(cwd) {
+	if roots[1] != LearnedRoots(cwd)[0] {
 		t.Fatalf("the learned root must come second, got %v", roots)
 	}
 	if roots[len(roots)-1] != "/opt/x" {
@@ -28,5 +30,15 @@ func TestRootsWithoutHomeOmitTheGlobalRoot(t *testing.T) {
 	roots := Roots("/work/repo", nil)
 	if len(roots) != 2 {
 		t.Fatalf("without a home directory the roots are the repository and the learned root only, got %v", roots)
+	}
+}
+
+func TestLearnedRootsFallBackToTheHostsOwnDirectory(t *testing.T) {
+	registered := contracts.Default
+	t.Cleanup(func() { contracts.Default = registered })
+	contracts.Default = contracts.Registry{}
+	want := filepath.Join(LearnedHome("/work/repo"), "skills")
+	if got := LearnedRoots("/work/repo"); len(got) != 1 || got[0] != want {
+		t.Fatalf("LearnedRoots without a declared skills directory = %v, want %s alone", got, want)
 	}
 }

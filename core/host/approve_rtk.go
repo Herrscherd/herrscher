@@ -41,8 +41,8 @@ func rtkRewriter(enabled bool) commandRewriter {
 		if !ok {
 			return "", false
 		}
-		paths := claudeSettingsPaths()
-		if rtk.HasUserHook(paths...) || rtk.GovernedByRule(command, paths...) {
+		cwd, home := settingsDirs()
+		if rtk.HasUserHook(cwd, home) || rtk.GovernedByRule(command, cwd, home) {
 			return "", false
 		}
 		if _, err := exec.LookPath(rtk.Binary); err != nil {
@@ -64,7 +64,7 @@ func condenseCommand(self string, plan rtk.Plan) string {
 	return strings.Join(words, " ")
 }
 
-func claudeSettingsPaths() []string {
+func settingsDirs() (string, string) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		cwd = ""
@@ -73,7 +73,7 @@ func claudeSettingsPaths() []string {
 	if err != nil {
 		home = ""
 	}
-	return rtk.SettingsPaths(cwd, home)
+	return cwd, home
 }
 
 func measuredRTK() health.RTK {
@@ -81,7 +81,7 @@ func measuredRTK() health.RTK {
 	if err != nil {
 		home = ""
 	}
-	status := rtk.Probe(context.Background(), exec.LookPath, rtk.SettingsPaths("", home)...)
+	status := rtk.Probe(context.Background(), exec.LookPath, home)
 	return health.RTK{Present: status.Present, Version: status.Version, UserHook: status.UserHook}
 }
 

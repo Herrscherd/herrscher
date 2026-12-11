@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -46,19 +48,15 @@ func summaryOrder() []rowClass {
 type tone uint32
 
 const (
-	toneClaude      tone = 0xe08a6a
-	toneCodex       tone = 0x8fb4ff
-	toneAntigravity tone = 0xb48cff
-	toneGrok        tone = 0xe6e6e6
-	toneGood        tone = 0x7bc86c
-	toneWarn        tone = 0xe5b454
-	toneBad         tone = 0xe5645a
-	toneDim         tone = 0x6f6f6f
-	toneText        tone = 0xd6d6d6
-	toneTrack       tone = 0x2a2a2a
-	greenShift           = 8
-	redShift             = 16
-	byteMask             = 0xff
+	toneGood   tone = 0x7bc86c
+	toneWarn   tone = 0xe5b454
+	toneBad    tone = 0xe5645a
+	toneDim    tone = 0x6f6f6f
+	toneText   tone = 0xd6d6d6
+	toneTrack  tone = 0x2a2a2a
+	greenShift      = 8
+	redShift        = 16
+	byteMask        = 0xff
 )
 
 func (t tone) paint(pal termpaint.Palette, bold bool) termpaint.Style {
@@ -71,16 +69,28 @@ type vendorLook struct {
 }
 
 func vendorOrder() []string {
-	return []string{"claude", "codex", "antigravity", "grok"}
+	kinds := declaration.Kinds(hasLook)
+	slices.SortStableFunc(kinds, func(a, b string) int {
+		return cmp.Compare(usageOf(a).Order, usageOf(b).Order)
+	})
+	return kinds
 }
 
-func vendorLooks() map[string]vendorLook {
-	return map[string]vendorLook{
-		"claude":      {glyph: "✳", tone: toneClaude},
-		"codex":       {glyph: "◎", tone: toneCodex},
-		"antigravity": {glyph: "▲", tone: toneAntigravity},
-		"grok":        {glyph: "𝕏", tone: toneGrok},
+func hasLook(decl *contracts.BackendDeclaration) bool {
+	return decl.Usage.Name != ""
+}
+
+func usageOf(vendor string) contracts.UsageDeclaration {
+	decl, ok := declaration.Of(vendor)
+	if !ok {
+		return contracts.UsageDeclaration{}
 	}
+	return decl.Usage
+}
+
+func vendorLookOf(vendor string) (vendorLook, bool) {
+	declared := usageOf(vendor)
+	return vendorLook{glyph: declared.Glyph, tone: tone(declared.Tone)}, declared.Name != ""
 }
 
 func limitsPalette(pal termpaint.Palette) termpaint.Palette {
@@ -98,7 +108,7 @@ func limitsPalette(pal termpaint.Palette) termpaint.Palette {
 }
 
 func vendorGlyph(vendor string) string {
-	if look, known := vendorLooks()[vendor]; known {
+	if look, known := vendorLookOf(vendor); known {
 		return look.glyph
 	}
 	return "●"
@@ -159,7 +169,7 @@ func durationText(left time.Duration, text *renderer) string {
 }
 
 func (r *renderer) vendorStyle(vendor string, bold bool) termpaint.Style {
-	look, known := vendorLooks()[vendor]
+	look, known := vendorLookOf(vendor)
 	if !known || r.pal.Tint == nil {
 		return r.pal.Accent
 	}

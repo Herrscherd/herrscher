@@ -96,10 +96,10 @@ type checkpointView struct {
 	Files        []checkpointFile `json:"files"`
 }
 
-func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) []contracts.Cmd {
+func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) []contracts.Cmd {
 	return []contracts.Cmd{
 		checkpointsVerb(sessions.messages, cliMessages, lang, sessionStore, &sessions.checkpoints),
-		rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions),
+		rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions, models),
 		undoVerb(sessions.messages, cliMessages, lang, sessionStore, sessions),
 		forkVerb(),
 	}
@@ -130,18 +130,18 @@ func marshalJSON[T any](value T) (string, error) {
 	return string(payload), err
 }
 
-func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.Cmd {
+func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
 	return contracts.New(nsSession, verbRewind).
 		Help(clitext.CmdHelpSessionRewind).
 		Param(paramName, clitext.CmdParamSessionRewindName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
 		ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, input))
+			return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, models, input))
 		})
 }
 
-func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
+func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery, input contracts.Input) (string, error) {
 	sess, position, err := checkpointTarget(messages, sessionStore, input)
 	if err != nil {
 		return "", err
@@ -161,7 +161,7 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	}
 	resumeToken := ""
 	if what != whatCode {
-		if resumeToken, err = forkConversation(sess, entry, sess); err != nil {
+		if resumeToken, err = forkConversation(models, sess, entry, sess); err != nil {
 			return "", err
 		}
 	}
@@ -241,10 +241,10 @@ type forkHost interface {
 }
 
 func (h *hub) forkSession(ctx context.Context, input contracts.Input) (string, error) {
-	return forkCheckpoint(ctx, h.messages, h, h.st, &h.sessions.checkpoints, input)
+	return forkCheckpoint(ctx, h.messages, h, h.st, &h.sessions.checkpoints, h.models, input)
 }
 
-func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, input contracts.Input) (string, error) {
+func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *ModelDiscovery, input contracts.Input) (string, error) {
 	source, err := checkpointSession(messages, sessionStore, input.Get(paramName))
 	if err != nil {
 		return "", err
@@ -288,7 +288,7 @@ func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, 
 		rollbackFork(ctx, host, forkName)
 		return "", wrapHost(messages, err, "fork.checkpoint_not_applied", map[string]any{nameParam: forkName, "Position": index})
 	}
-	token, err := forkConversation(source, entry, fork)
+	token, err := forkConversation(models, source, entry, fork)
 	if err != nil {
 		rollbackFork(ctx, host, forkName)
 		return "", wrapHost(messages, err, "fork.not_taken", map[string]any{nameParam: forkName, "Position": index})
@@ -319,7 +319,7 @@ func (h *hub) takeCheckpoint(ctx context.Context, sess state.Session, turnID, te
 	}
 	end := h.persists.begin()
 	defer end()
-	meta := checkpoint.Meta{Turn: turnID, Text: text, Conversation: conversationPosition(current)}
+	meta := checkpoint.Meta{Turn: turnID, Text: text, Conversation: conversationPosition(h.models, current)}
 	if _, err := h.checkpoints.Take(context.WithoutCancel(ctx), sess.Worktree, sess.Incarnation, meta); err != nil {
 		warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), "warn.session_checkpoint", map[string]any{nameParam: sess.Name, detailParam: err})
 	}
@@ -334,23 +334,36 @@ func conversationRestorable(entry checkpoint.Entry) bool {
 	return entry.Conversation != "" && entry.Conversation != noConversation
 }
 
-func conversationPosition(sess state.Session) string {
+func conversationStore(models *ModelDiscovery, sess state.Session) (conversation.Store, error) {
+	kind := sess.Vendor
+	if kind == "" {
+		launched, err := launchVendor(models, "", sess.ModelID, sess.Cmd)
+		if err != nil {
+			return conversation.Store{}, err
+		}
+		kind = launched
+	}
 	home, err := os.UserHomeDir()
+	return conversation.Store{Backend: kind, Home: home}, err
+}
+
+func conversationPosition(models *ModelDiscovery, sess state.Session) string {
+	store, err := conversationStore(models, sess)
 	if err != nil {
 		return noConversation
 	}
-	position, err := conversation.Position(home, backendDir(sess), sess.ResumeToken)
+	position, err := store.Position(backendDir(sess), sess.ResumeToken)
 	if err != nil {
 		return noConversation
 	}
 	return position
 }
 
-func forkConversation(source state.Session, entry checkpoint.Entry, target state.Session) (string, error) {
+func forkConversation(models *ModelDiscovery, source state.Session, entry checkpoint.Entry, target state.Session) (string, error) {
 	if !conversationRestorable(entry) {
 		return "", errConversationRestore
 	}
-	home, err := os.UserHomeDir()
+	store, err := conversationStore(models, source)
 	if err != nil {
 		return "", err
 	}
@@ -358,7 +371,7 @@ func forkConversation(source state.Session, entry checkpoint.Entry, target state
 	if err != nil {
 		return "", err
 	}
-	return conversation.Fork(home, backendDir(source), source.ResumeToken, entry.Conversation, backendDir(target), token)
+	return store.Fork(backendDir(source), source.ResumeToken, entry.Conversation, backendDir(target), token)
 }
 
 func backendDir(sess state.Session) string {

@@ -17,7 +17,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -105,7 +104,7 @@ func isolateMoveHome(t *testing.T) {
 
 func mustTranscriptPath(t *testing.T, home, dir, token string) string {
 	t.Helper()
-	path, err := conversation.TranscriptPath(home, dir, token)
+	path, err := testConversations(home).TranscriptPath(dir, token)
 	if err != nil {
 		t.Fatal(err)
 	}

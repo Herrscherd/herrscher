@@ -9,11 +9,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func TestProjectionSweepsAStaleStagingFileBesideASkill(t *testing.T) {
 	cwd := t.TempDir()
-	skillDir := filepath.Join(learnedRoot(cwd), "retry-http")
+	skillDir := filepath.Join(skills.LearnedRoots(cwd)[0], "retry-http")
 	if err := os.MkdirAll(skillDir, 0o700); err != nil {
 		t.Fatal(err)
 	}

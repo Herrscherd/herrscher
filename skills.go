@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -21,8 +22,14 @@ func installShippedSkills(ctx context.Context, messages *clitext.Messages, lang 
 		slog.Warn("shipped skills not installed, no home directory", "err", err)
 		return nil
 	}
-	dst := filepath.Join(home, ".claude", "skills")
 	translator := messages.For(lang)
+	for _, dir := range declaration.SkillsDirs() {
+		installSkillsInto(ctx, translator, filepath.Join(home, filepath.FromSlash(dir)))
+	}
+	return translator.Err()
+}
+
+func installSkillsInto(ctx context.Context, translator *clitext.Translator, dst string) {
 	plug, notes := installPluginSkills(ctx, translator, contracts.Default.Plugins(), os.Getenv, dst)
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, termpaint.Escape(n).String())
@@ -33,7 +40,6 @@ func installShippedSkills(ctx context.Context, messages *clitext.Messages, lang 
 		fmt.Fprintln(os.Stderr, translator.Text(clitext.SkillsRetireFailed, clitext.Printable(clitext.Params{clitext.ParamErr: err.Error()})))
 	}
 	reportRetired(translator, dst, retired)
-	return translator.Err()
 }
 
 func retireSkills(dst string, plug skills.Outcome) (skills.Outcome, error) {

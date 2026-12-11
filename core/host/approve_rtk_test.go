@@ -10,10 +10,9 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 )
-
-const testSettingsName = "settings.json"
 
 func rtkCounterDir(t *testing.T) (string, string) {
 	t.Helper()
@@ -41,13 +40,13 @@ func isolateHome(t *testing.T) string {
 	return home
 }
 
-func writeClaudeSettings(t *testing.T, dir, name, body string) {
+func writeShellSettings(t *testing.T, dir, body string) {
 	t.Helper()
-	claude := filepath.Join(dir, ".claude")
-	if err := os.MkdirAll(claude, 0o755); err != nil {
+	path := filepath.Join(dir, filepath.FromSlash(backendfixture.SettingsFile))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(claude, name), []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -147,42 +146,31 @@ func TestSwitchOffNeverRewrites(t *testing.T) {
 	}
 }
 
-func TestAnAskRuleBlocksTheRewrite(t *testing.T) {
+func TestARuleOfTheBackendBlocksTheRewrite(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
-	writeClaudeSettings(t, dir, "settings.json", `{"permissions":{"ask":["Bash(rg:*)"]}}`)
+	writeShellSettings(t, dir, `{"held":["rg foo"]}`)
 	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
-		t.Fatalf("an ask rule did not stop the rewrite: %v", updated)
+		t.Fatalf("a rule did not stop the rewrite: %v", updated)
 	}
 	noRTKCalls(t, counter)
 }
 
-func TestADenyRuleBlocksTheRewrite(t *testing.T) {
-	isolateHome(t)
-	dir, counter := rtkCounterDir(t)
-	writeClaudeSettings(t, dir, "settings.local.json", `{"permissions":{"deny":["Bash(rg *)"]}}`)
-	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
-	if updated != nil {
-		t.Fatalf("a deny rule did not stop the rewrite: %v", updated)
-	}
-	noRTKCalls(t, counter)
-}
-
-func TestAnAskRuleInTheOperatorHomeBlocksTheRewrite(t *testing.T) {
+func TestARuleInTheOperatorHomeBlocksTheRewrite(t *testing.T) {
 	home := isolateHome(t)
 	dir, _ := rtkCounterDir(t)
-	writeClaudeSettings(t, home, testSettingsName, `{"permissions":{"ask":["Bash"]}}`)
+	writeShellSettings(t, home, `{"held":["rg foo"]}`)
 	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
-		t.Fatalf("an operator ask rule did not stop the rewrite: %v", updated)
+		t.Fatalf("an operator rule did not stop the rewrite: %v", updated)
 	}
 }
 
 func TestAUserRTKHookBlocksTheRewrite(t *testing.T) {
 	isolateHome(t)
 	dir, _ := rtkCounterDir(t)
-	writeClaudeSettings(t, dir, "settings.json", `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"command":"rtk hook claude"}]}]}}`)
+	writeShellSettings(t, dir, `{"hooks":["rtk hook run"]}`)
 	updated, _ := runHookWithDecision(t, dir, "rg foo", verbAllow, true)
 	if updated != nil {
 		t.Fatalf("a user rtk hook did not stop the rewrite: %v", updated)
@@ -218,12 +206,12 @@ func TestCondenseCommandQuotesEachWord(t *testing.T) {
 func TestMeasuredRTKReadsTheOperatorSettingsNotTheDaemonDirectory(t *testing.T) {
 	home := isolateHome(t)
 	dir, _ := rtkCounterDir(t)
-	writeClaudeSettings(t, dir, "settings.json", `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"command":"rtk hook claude"}]}]}}`)
+	writeShellSettings(t, dir, `{"hooks":["rtk hook run"]}`)
 	t.Chdir(dir)
 	if measuredRTK().UserHook {
 		t.Fatal("health read the project settings of the daemon directory")
 	}
-	writeClaudeSettings(t, home, "settings.json", `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"command":"rtk hook claude"}]}]}}`)
+	writeShellSettings(t, home, `{"hooks":["rtk hook run"]}`)
 	if !measuredRTK().UserHook {
 		t.Fatal("health missed the operator's own rtk hook")
 	}

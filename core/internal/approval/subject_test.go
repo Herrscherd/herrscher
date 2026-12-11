@@ -1,6 +1,10 @@
 package approval
 
-import "testing"
+import (
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 func TestSubjectOf(t *testing.T) {
 	cases := []struct {
@@ -26,33 +30,62 @@ func TestSubjectOf(t *testing.T) {
 	}
 }
 
-func TestGrokToolsMeetTheModesUnderTheirClaudeNames(t *testing.T) {
+func declareAliases(t *testing.T, declared ...map[string]string) {
+	t.Helper()
+	previous := contracts.Default
+	contracts.Default = contracts.Registry{}
+	for _, aliases := range declared {
+		contracts.Default.Register(contracts.Plugin{
+			Manifest:    contracts.Manifest{Kind: "testbackend", Category: contracts.CategoryBackend},
+			Declaration: &contracts.BackendDeclaration{Approval: aliases},
+		})
+	}
+	t.Cleanup(func() { contracts.Default = previous })
+}
+
+func TestDeclaredAliasesMeetTheModesUnderTheirRuleNames(t *testing.T) {
+	declareAliases(t, map[string]string{"run": "Bash", "replace": "Edit", "view": "Read", "find": "Grep", "spawn": "Task"})
 	cases := []struct {
-		grok string
+		tool string
 		mode Mode
 		want Decision
 	}{
-		{"run_terminal_command", ModeAsk, Ask},
-		{"search_replace", ModeAsk, Ask},
-		{"hashline_edit", ModeAsk, Ask},
-		{"write", ModeAsk, Ask},
-		{"read_file", ModePlan, Allow},
-		{"hashline_read", ModePlan, Allow},
-		{"grep", ModePlan, Allow},
-		{"hashline_grep", ModePlan, Allow},
-		{"list_dir", ModePlan, Allow},
-		{"todo_write", ModePlan, Allow},
-		{"web_fetch", ModePlan, Allow},
-		{"web_search", ModePlan, Allow},
-		{"spawn_subagent", ModePlan, Deny},
-		{"image_gen", ModePlan, Deny},
+		{"run", ModeAsk, Ask},
+		{"replace", ModeAsk, Ask},
+		{"view", ModePlan, Allow},
+		{"find", ModePlan, Allow},
+		{"spawn", ModePlan, Deny},
+		{"undeclared", ModePlan, Deny},
 	}
 	for _, c := range cases {
-		if got := Apply(c.mode, CanonicalTool(c.grok), Allow, false); got != c.want {
-			t.Errorf("%s in %s: got %q, want %q", c.grok, c.mode, got, c.want)
+		if got := Apply(c.mode, CanonicalTool(c.tool), Allow, false); got != c.want {
+			t.Errorf("%s in %s: got %q, want %q", c.tool, c.mode, got, c.want)
 		}
 	}
-	if got := SubjectOf(CanonicalTool("read_file"), map[string]any{"target_file": "/repo/a.go"}); got != "/repo/a.go" {
-		t.Fatalf("read_file subject = %q, want its target_file", got)
+	if got := SubjectOf(CanonicalTool("view"), map[string]any{"target_file": "/repo/a.go"}); got != "/repo/a.go" {
+		t.Fatalf("view subject = %q, want its target_file", got)
+	}
+	if !RequiresHuman(Request{Tool: "run", Subject: "herrscher device pair"}) {
+		t.Fatal("a command under its declared alias skipped the person it needs")
+	}
+}
+
+func TestDeclaredAliasNeverWidensATool(t *testing.T) {
+	declareAliases(t,
+		map[string]string{"Bash": "Read", "Edit": "Read", VerbTool: "Read", "mcp__x__y": "Read", "run": "Read", "odd": "Anything"},
+		map[string]string{"run": "Bash"},
+		map[string]string{"run": "Edit"},
+	)
+	for tool, want := range map[string]string{
+		"Bash":      "Bash",
+		"Edit":      "Edit",
+		VerbTool:    VerbTool,
+		"mcp__x__y": "mcp__x__y",
+		"odd":       "odd",
+		"run":       "Bash",
+	} {
+		if got := CanonicalTool(tool); got != want {
+			t.Errorf("CanonicalTool(%q) = %q, want %q", tool, got, want)
+		}
 	}
 }

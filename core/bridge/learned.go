@@ -14,10 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func learnedRoot(cwd string) string {
-	return skills.LearnedRoot(cwd)
-}
-
 type skillSource interface {
 	LearnedSkills(ctx context.Context) ([]contracts.Node, error)
 }
@@ -26,7 +22,7 @@ type skillUser interface {
 	SkillUsed(ctx context.Context, names []string)
 }
 
-// ProjectLearnedSkills writes the active learned skills under the learned root of cwd.
+// ProjectLearnedSkills writes the active learned skills under the learned roots of cwd.
 func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, cwd string) {
 	src, ok := orch.(skillSource)
 	if !ok {
@@ -41,12 +37,16 @@ func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.
 		log.Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
 		return
 	}
-	removeLegacyProjection(log, cwd)
+	for _, root := range skills.LearnedRoots(cwd) {
+		projectSkills(log, root, nodes)
+	}
+}
+
+func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 	if len(nodes) == 0 {
-		pruneProjection(log, cwd, nil)
+		pruneProjection(log, root, nil)
 		return
 	}
-	root := learnedRoot(cwd)
 	if err := os.MkdirAll(root, dirShared); err != nil {
 		log.Warn("cannot create the learned-skill root", "root", root, "err", err)
 		return
@@ -64,7 +64,7 @@ func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.
 		}
 		kept[name] = true
 	}
-	pruneProjection(log, cwd, kept)
+	pruneProjection(log, root, kept)
 }
 
 var errLinkedSkillDir = errors.New("the skill directory is a symbolic link")
@@ -81,15 +81,7 @@ func writeSkillFile(dir, body string) error {
 	return atomicfile.Write(skillPath, []byte(body), fileSecret)
 }
 
-func removeLegacyProjection(log *slog.Logger, cwd string) {
-	legacy := skills.LegacyLearnedRoot(cwd)
-	if err := os.RemoveAll(legacy); err != nil {
-		log.Warn("cannot remove the learned skills projected under the former root", "root", legacy, "err", err)
-	}
-}
-
-func pruneProjection(log *slog.Logger, cwd string, kept map[string]bool) {
-	root := learnedRoot(cwd)
+func pruneProjection(log *slog.Logger, root string, kept map[string]bool) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return

@@ -3,6 +3,8 @@ package skills
 import (
 	"os"
 	"path/filepath"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 // Roots is the search path of a session whose working directory is cwd: its
@@ -10,12 +12,18 @@ import (
 // of the config. The engine and the /skills panel both read this list, so the
 // panel lists every skill the menu can hide.
 func Roots(cwd string, extra []string) []string {
-	roots := []string{
-		filepath.Join(cwd, ".claude", "skills"),
-		LearnedRoot(cwd),
-	}
+	dirs := declaration.SkillsDirs()
+	roots := append(under(cwd, dirs), LearnedRoots(cwd)...)
 	if home, err := os.UserHomeDir(); err == nil {
-		roots = append(roots, filepath.Join(home, ".claude", "skills"))
+		roots = append(roots, under(home, dirs)...)
 	}
 	return append(roots, extra...)
+}
+
+func under(base string, dirs []string) []string {
+	joined := make([]string, 0, len(dirs))
+	for _, dir := range dirs {
+		joined = append(joined, filepath.Join(base, filepath.FromSlash(dir)))
+	}
+	return joined
 }

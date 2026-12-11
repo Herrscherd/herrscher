@@ -32,7 +32,8 @@ const (
 )
 
 // RemoteWorktree is a worktree on another machine, reached through the ssh runner. Every step is one call of the
-// herrscher binary over there, which reads and writes the bundle as a stream on the same connection. Create makes
+// herrscher binary over there, which reads and writes the bundle as a stream on the same connection. Backend is the
+// kind of the backend the conversation belongs to. Create makes
 // the worktree of a destination and Remove deletes it; either may be nil when the side does not need it.
 type RemoteWorktree struct {
 	Run      runner.Runner
@@ -40,6 +41,7 @@ type RemoteWorktree struct {
 	Repo     string
 	Instance string
 	Dir      string
+	Backend  string
 	Create   func(ctx context.Context) error
 	Remove   func(ctx context.Context) error
 }
@@ -66,7 +68,7 @@ func (r RemoteWorktree) Capture(ctx context.Context, out io.Writer) (Manifest, e
 
 // Transcript streams the transcript of token from the remote worktree until the stream is closed.
 func (r RemoteWorktree) Transcript(ctx context.Context, token string) (io.ReadCloser, error) {
-	cmd := r.command(ctx, OpTranscript, "--token", token)
+	cmd := r.command(ctx, OpTranscript, "--backend", r.Backend, "--token", token)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -123,7 +125,7 @@ func (r RemoteWorktree) Apply(ctx context.Context, want Manifest) error {
 
 // Deposit stores the transcript read from stream on the remote worktree under token.
 func (r RemoteWorktree) Deposit(ctx context.Context, token string, stream io.Reader) error {
-	cmd := r.command(ctx, OpDeposit, "--token", token)
+	cmd := r.command(ctx, OpDeposit, "--backend", r.Backend, "--token", token)
 	cmd.Stdin = stream
 	return r.runCmd(cmd, OpDeposit)
 }

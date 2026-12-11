@@ -1,30 +1,31 @@
-// Package conversation reads and forks the transcripts that a Claude backend
-// keeps for each conversation, so a session can return to an earlier message
-// and continue from there under a new conversation id. Only the Claude
-// transcript layout is known; any other backend is reported as unsupported.
+// Package conversation reads and forks the transcripts that a backend keeps
+// for each conversation, so a session can return to an earlier message and
+// continue from there under a new conversation id. A backend that declares no
+// conversation format is reported as unsupported.
 package conversation
 
 import (
 	"bufio"
 	"bytes"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 const (
 	// Start is the position of a conversation before its first message.
 	Start = "start"
 
-	projectsDirName      = "projects"
-	claudeDirName        = ".claude"
-	transcriptExtension  = ".jsonl"
 	dirMode              = 0o750
 	fileMode             = 0o600
 	scannerInitialBuffer = 1 << 20
@@ -37,7 +38,6 @@ const (
 	uuidVersion4         = 0x40
 	uuidVariantBits      = 0x3f
 	uuidVariant10        = 0x80
-	sessionIDKey         = "sessionId"
 )
 
 var (
@@ -49,20 +49,51 @@ var (
 	ErrInvalidToken = errors.New("conversation token must be a single file name")
 )
 
-type record struct {
-	UUID string `json:"uuid"`
+// Store is where the backend of the kind Backend keeps the conversations of the user whose home directory is Home.
+type Store struct {
+	Backend string
+	Home    string
+}
+
+type transcripts struct {
+	format contracts.ConversationFormat
+	dir    string
+}
+
+func (s Store) transcripts() (transcripts, error) {
+	decl, ok := declaration.Of(s.Backend)
+	if !ok || decl.Conversations == nil || decl.Transcripts == nil {
+		return transcripts{}, ErrUnsupported
+	}
+	dir, kept := decl.Transcripts.Dir(filepath.Join(s.Home, decl.Home.Dir))
+	if !kept {
+		return transcripts{}, ErrUnsupported
+	}
+	return transcripts{format: decl.Conversations, dir: dir}, nil
+}
+
+func (t transcripts) file(dir, token string) (string, error) {
+	if err := checkToken(token); err != nil {
+		return "", err
+	}
+	name := t.format.File(dir, token)
+	if !filepath.IsLocal(name) {
+		return "", fmt.Errorf("%w: its file is outside the transcripts of the backend", ErrUnsupported)
+	}
+	return name, nil
 }
 
 // Position returns the id of the last message of the transcript that token
 // names in dir, or [Start] when there is no token or no message yet.
-func Position(home, dir, token string) (string, error) {
+func (s Store) Position(dir, token string) (string, error) {
 	if token == "" {
 		return Start, nil
 	}
-	if err := checkToken(token); err != nil {
+	kept, err := s.transcripts()
+	if err != nil {
 		return "", err
 	}
-	last, err := lastMessageID(home, dir, token)
+	last, err := kept.lastMessageID(dir, token)
 	if err != nil {
 		return "", err
 	}
@@ -72,33 +103,37 @@ func Position(home, dir, token string) (string, error) {
 	return last, nil
 }
 
-func lastMessageID(home, dir, token string) (string, error) {
-	file, err := openTranscript(home, transcriptName(dir, token))
+func (t transcripts) lastMessageID(dir, token string) (string, error) {
+	name, err := t.file(dir, token)
+	if err != nil {
+		return "", err
+	}
+	file, err := t.open(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("%w: no transcript for %s", ErrUnsupported, token)
 	}
 	if err != nil {
 		return "", err
 	}
-	last, err := tailMessageID(file)
+	last, err := t.tailMessageID(file)
 	return last, errors.Join(err, file.Close())
 }
 
-func tailMessageID(file *os.File) (string, error) {
+func (t transcripts) tailMessageID(file *os.File) (string, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return "", err
 	}
 	for window := int64(tailWindow); ; window *= 2 {
 		start := max(info.Size()-window, 0)
-		messageID, err := messageIDFrom(file, start, info.Size())
+		messageID, err := t.messageIDFrom(file, start, info.Size())
 		if err != nil || messageID != "" || start == 0 {
 			return messageID, err
 		}
 	}
 }
 
-func messageIDFrom(file *os.File, start, size int64) (string, error) {
+func (t transcripts) messageIDFrom(file *os.File, start, size int64) (string, error) {
 	raw := make([]byte, size-start)
 	if _, err := file.ReadAt(raw, start); err != nil && !errors.Is(err, io.EOF) {
 		return "", err
@@ -108,7 +143,7 @@ func messageIDFrom(file *os.File, start, size int64) (string, error) {
 		lines = lines[1:]
 	}
 	for index := len(lines) - 1; index >= 0; index-- {
-		if id := uuidOf(bytes.TrimSpace(lines[index])); id != "" {
+		if id := t.format.MessageID(bytes.TrimSpace(lines[index])); id != "" {
 			return id, nil
 		}
 	}
@@ -116,40 +151,42 @@ func messageIDFrom(file *os.File, start, size int64) (string, error) {
 }
 
 // Fork copies the transcript of token in srcDir up to and including message
-// position, rewrites its session id to newToken, and stores it for dstDir. It
-// returns newToken, or an empty token when position is [Start], which has no
+// position, gives it the id newToken, and stores it for dstDir. It returns
+// newToken, or an empty token when position is [Start], which has no
 // transcript to copy. It returns an error wrapping [ErrMessageNotFound] when
 // position is not in the transcript.
-func Fork(home, srcDir, token, position, dstDir, newToken string) (string, error) {
+func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, error) {
 	if position == Start {
 		return "", nil
 	}
-	if err := checkToken(token); err != nil {
-		return "", err
-	}
-	if err := checkToken(newToken); err != nil {
-		return "", err
-	}
-	lines, err := readLines(home, srcDir, token)
+	kept, err := s.transcripts()
 	if err != nil {
 		return "", err
 	}
-	cut := lineOf(lines, position)
+	source, err := kept.file(srcDir, token)
+	if err != nil {
+		return "", err
+	}
+	target, err := s.TranscriptPath(dstDir, newToken)
+	if err != nil {
+		return "", err
+	}
+	lines, err := kept.readLines(source, token)
+	if err != nil {
+		return "", err
+	}
+	cut := kept.lineOf(lines, position)
 	if cut < 0 {
 		return "", fmt.Errorf("%w: %s in %s", ErrMessageNotFound, position, token)
 	}
 	var out bytes.Buffer
 	for _, line := range lines[:cut+1] {
-		rewritten, rewriteErr := withSessionID(line, newToken)
-		if rewriteErr != nil {
-			return "", rewriteErr
+		renamed, renameErr := kept.format.Rename(line, newToken)
+		if renameErr != nil {
+			return "", renameErr
 		}
-		out.Write(rewritten)
+		out.Write(renamed)
 		out.WriteByte('\n')
-	}
-	target, err := TranscriptPath(home, dstDir, newToken)
-	if err != nil {
-		return "", err
 	}
 	if err := os.MkdirAll(filepath.Dir(target), dirMode); err != nil {
 		return "", err
@@ -171,15 +208,20 @@ func NewToken() (string, error) {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", randomBytes[0:4], randomBytes[4:6], randomBytes[6:8], randomBytes[8:10], randomBytes[10:16]), nil
 }
 
-// TranscriptPath returns where Claude keeps the transcript of token for the
-// working directory dir, under home. It returns [ErrInvalidToken] when token
-// is not a single file name, so no token can name a file outside the projects
-// directory.
-func TranscriptPath(home, dir, token string) (string, error) {
-	if err := checkToken(token); err != nil {
+// TranscriptPath returns where the backend keeps the transcript of token for
+// the working directory dir. It returns [ErrInvalidToken] when token is not a
+// single file name, and [ErrUnsupported] when the backend keeps no transcript
+// or names a file outside their directory.
+func (s Store) TranscriptPath(dir, token string) (string, error) {
+	kept, err := s.transcripts()
+	if err != nil {
 		return "", err
 	}
-	return filepath.Join(projectsDir(home), transcriptName(dir, token)), nil
+	name, err := kept.file(dir, token)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(kept.dir, name), nil
 }
 
 func checkToken(token string) error {
@@ -189,45 +231,23 @@ func checkToken(token string) error {
 	return nil
 }
 
-func projectsDir(home string) string {
-	return filepath.Join(home, claudeDirName, projectsDirName)
-}
-
-func transcriptName(dir, token string) string {
-	return filepath.Join(encodeDir(dir), token+transcriptExtension)
-}
-
-func encodeDir(dir string) string {
-	return strings.Map(func(char rune) rune {
-		if (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9') {
-			return char
-		}
-		return '-'
-	}, dir)
-}
-
-func readLines(home, dir, token string) ([][]byte, error) {
-	raw, err := readTranscript(home, transcriptName(dir, token))
+func (t transcripts) readLines(name, token string) ([][]byte, error) {
+	file, err := t.open(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("%w: no transcript for %s", ErrUnsupported, token)
 	}
 	if err != nil {
 		return nil, err
 	}
+	raw, readErr := io.ReadAll(file)
+	if err := errors.Join(readErr, file.Close()); err != nil {
+		return nil, err
+	}
 	return splitLines(raw)
 }
 
-func readTranscript(home, name string) ([]byte, error) {
-	root, err := os.OpenRoot(projectsDir(home))
-	if err != nil {
-		return nil, err
-	}
-	raw, readErr := root.ReadFile(name)
-	return raw, errors.Join(readErr, root.Close())
-}
-
-func openTranscript(home, name string) (*os.File, error) {
-	root, err := os.OpenRoot(projectsDir(home))
+func (t transcripts) open(name string) (*os.File, error) {
+	root, err := os.OpenRoot(t.dir)
 	if err != nil {
 		return nil, err
 	}
@@ -247,43 +267,8 @@ func splitLines(raw []byte) ([][]byte, error) {
 	return lines, scanner.Err()
 }
 
-func lineOf(lines [][]byte, position string) int {
-	for index, line := range lines {
-		if uuidOf(line) == position {
-			return index
-		}
-	}
-	return -1
-}
-
-func uuidOf(line []byte) string {
-	var entry record
-	if json.Unmarshal(line, &entry) != nil {
-		return ""
-	}
-	return entry.UUID
-}
-
-func withSessionID(line []byte, sessionID string) ([]byte, error) {
-	fields, isObject := jsonObject(line)
-	if !isObject {
-		return line, nil
-	}
-	if _, ok := fields[sessionIDKey]; !ok {
-		return line, nil
-	}
-	encoded, err := json.Marshal(sessionID)
-	if err != nil {
-		return nil, err
-	}
-	fields[sessionIDKey] = encoded
-	return json.Marshal(fields)
-}
-
-func jsonObject(line []byte) (map[string]json.RawMessage, bool) {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(line, &fields) != nil {
-		return nil, false
-	}
-	return fields, true
+func (t transcripts) lineOf(lines [][]byte, position string) int {
+	return slices.IndexFunc(lines, func(line []byte) bool {
+		return t.format.MessageID(line) == position
+	})
 }

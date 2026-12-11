@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 const (
@@ -14,15 +16,6 @@ const (
 	StrategyFailover = "failover"
 	// StrategyRoundRobin rotates through the keys in turn.
 	StrategyRoundRobin = "round_robin"
-)
-
-const (
-	// ProviderAnthropic names the Anthropic API key pool.
-	ProviderAnthropic = "anthropic"
-	// ProviderOpenAI names the OpenAI API key pool.
-	ProviderOpenAI = "openai"
-	// ProviderXAI names the xAI API key pool, served to Grok Build.
-	ProviderXAI = "xai"
 )
 
 const (
@@ -36,7 +29,7 @@ func defaultFailoverStatuses() []int {
 }
 
 var (
-	// ErrKeysProvider reports a provider name the proxy does not serve.
+	// ErrKeysProvider reports a provider name no installed backend declares.
 	ErrKeysProvider = errors.New("unknown key provider")
 	// ErrKeysStrategy reports a strategy other than failover or round_robin.
 	ErrKeysStrategy = errors.New("unknown key strategy")
@@ -131,7 +124,7 @@ func sortedProviders(providers map[string]ProviderKeys) []string {
 }
 
 func validateProvider(provider string, pool ProviderKeys) error {
-	if provider != ProviderAnthropic && provider != ProviderOpenAI && provider != ProviderXAI {
+	if _, declared := declaration.Upstream(provider); !declared {
 		return fmt.Errorf("%q: %w", provider, ErrKeysProvider)
 	}
 	if err := validateBaseURL(pool.BaseURL); err != nil {

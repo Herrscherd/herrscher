@@ -4,11 +4,9 @@ package rtk
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -27,7 +25,6 @@ const (
 	maxPipeOutput     = 1 << 20
 	userHookMarker    = "rtk hook"
 	userRewriteMarker = "rtk-rewrite"
-	preToolUse        = "PreToolUse"
 )
 
 // LookPath resolves a binary name to a path, as exec.LookPath does.
@@ -40,9 +37,9 @@ type Status struct {
 	UserHook bool
 }
 
-// Probe reports rtk's state, reading the settings files for an rtk hook that already runs it.
-func Probe(ctx context.Context, look LookPath, settings ...string) Status {
-	status := Status{UserHook: HasUserHook(settings...)}
+// Probe reports rtk's state, reading the settings files that govern the operator's home for an rtk hook that already runs it.
+func Probe(ctx context.Context, look LookPath, home string) Status {
+	status := Status{UserHook: HasUserHook("", home)}
 	path, err := look(Binary)
 	if err != nil {
 		return status
@@ -69,43 +66,6 @@ func ParseVersion(out string) string {
 		return fields[1]
 	}
 	return ""
-}
-
-type settingsFile struct {
-	Hooks map[string][]struct {
-		Hooks []struct {
-			Command string `json:"command"`
-		} `json:"hooks"`
-	} `json:"hooks"`
-}
-
-// HasUserHook reports whether one of the settings files declares a PreToolUse hook that runs rtk.
-func HasUserHook(paths ...string) bool {
-	for _, path := range paths {
-		if fileHasUserHook(path) {
-			return true
-		}
-	}
-	return false
-}
-
-func fileHasUserHook(path string) bool {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	var doc settingsFile
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return false
-	}
-	for _, group := range doc.Hooks[preToolUse] {
-		for _, hook := range group.Hooks {
-			if strings.Contains(hook.Command, userHookMarker) || strings.Contains(hook.Command, userRewriteMarker) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // Pipe filters input through `rtk pipe -f filter` and returns the filtered bytes, false when rtk does not answer within pipeWait, answers more than maxPipeOutput bytes, or fails. On Unix rtk runs in its own process group, killed as a whole when the wait expires. On Windows its processes are put in a job object right after start, and a process created by rtk before that assignment is outside the job; rtk pipe does not fork, so that window is theoretical, and the job is terminated when the wait expires and again when the call returns. A process started by rtk before the job assignment may survive on Windows.

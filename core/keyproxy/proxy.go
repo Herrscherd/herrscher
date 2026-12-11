@@ -18,7 +18,9 @@ import (
 	"sync"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
@@ -42,12 +44,6 @@ const (
 	idleConnTimeout   = 90 * time.Second
 	tlsHandshakeLimit = 10 * time.Second
 	maxIdleConns      = 8
-)
-
-const (
-	defaultAnthropicBaseURL = "https://api.anthropic.com"
-	defaultOpenAIBaseURL    = "https://api.openai.com"
-	defaultXAIBaseURL       = "https://api.x.ai"
 )
 
 var (
@@ -226,18 +222,20 @@ func loadProvider(ctx context.Context, name string, provider config.ProviderKeys
 }
 
 func providerDefaults(name, baseURL string) (*url.URL, AuthStyle, error) {
-	switch name {
-	case config.ProviderAnthropic:
-		upstream, err := parseBase(baseURL, defaultAnthropicBaseURL)
-		return upstream, AuthXAPIKey, err
-	case config.ProviderOpenAI:
-		upstream, err := parseBase(baseURL, defaultOpenAIBaseURL)
-		return upstream, AuthBearer, err
-	case config.ProviderXAI:
-		upstream, err := parseBase(baseURL, defaultXAIBaseURL)
-		return upstream, AuthBearer, err
+	declared, known := declaration.Upstream(name)
+	if !known {
+		return nil, "", fmt.Errorf("%q: %w", name, config.ErrKeysProvider)
 	}
-	return nil, "", fmt.Errorf("%q: %w", name, config.ErrKeysProvider)
+	upstream, err := parseBase(baseURL, declared.BaseURL)
+	return upstream, AuthStyleOf(declared.Auth), err
+}
+
+// AuthStyleOf returns the header a declared authentication sends the key in.
+func AuthStyleOf(auth contracts.GatewayAuth) AuthStyle {
+	if auth == contracts.GatewayAuthBearer {
+		return AuthBearer
+	}
+	return AuthXAPIKey
 }
 
 func parseBase(configured, fallback string) (*url.URL, error) {

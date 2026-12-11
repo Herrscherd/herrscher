@@ -181,7 +181,7 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	keyring.MockInit()
 	state := filepath.Join(t.TempDir(), "state")
 	if err := vault.Edit(t.Context(), state, true, func(opened *vault.Vault) error {
-		return opened.Set("anthropic-main", "api_key", secret)
+		return opened.Set("arbor-main", "api_key", secret)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -200,9 +200,9 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	loader := Loader{Vault: func(_ context.Context, name string) (string, error) { return store.Value(name) }}
-	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{config.ProviderAnthropic: {
+	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{testPool: {
 		BaseURL: server.URL,
-		Sources: []config.KeySource{{Name: "main", Vault: "anthropic-main"}},
+		Sources: []config.KeySource{{Name: "main", Vault: "arbor-main"}},
 	}}}
 	proxy, err := Open(t.Context(), keys, loader, log)
 	if err != nil {

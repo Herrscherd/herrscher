@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -374,14 +375,14 @@ func TestHookRefusesAPayloadOneByteOverTheLimit(t *testing.T) {
 	}
 }
 
-func TestHookAsksGrokToolsUnderTheirClaudeNames(t *testing.T) {
+func TestHookAsksAToolUnderItsDeclaredName(t *testing.T) {
 	hookSession(t)
 	var asked []string
 	ask := func(_ context.Context, argv []string) (string, bool, error) {
 		asked = argv
 		return `{"decision":"allow"}`, true, nil
 	}
-	in := strings.NewReader(`{"hookEventName":"pre_tool_use","hook_event_name":"PreToolUse","tool_name":"run_terminal_command","tool_input":{"command":"git push","description":"push"}}`)
+	in := strings.NewReader(`{"hookEventName":"pre_tool_use","hook_event_name":"PreToolUse","tool_name":"` + backendfixture.ShellTool + `","tool_input":{"command":"git push","description":"push"}}`)
 	var out, errOut bytes.Buffer
 	mustRunHook(context.Background(), t, in, &out, &errOut, testTarget, ask)
 	joined := strings.Join(asked, " ")

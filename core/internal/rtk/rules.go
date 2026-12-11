@@ -1,92 +1,49 @@
 package rtk
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
-const (
-	claudeDir       = ".claude"
-	projectFile     = "settings.json"
-	localFile       = "settings.local.json"
-	bashTool        = "Bash"
-	bashRuleOpen    = "Bash("
-	bashRuleClose   = ")"
-	prefixRuleEnd   = ":*"
-	wildcardMarker  = "*"
-	wildcardPattern = ".*"
-)
-
-type permissionsFile struct {
-	Permissions struct {
-		Ask  []string `json:"ask"`
-		Deny []string `json:"deny"`
-	} `json:"permissions"`
+// HasUserHook reports whether one of the settings files the backends read for projectDir and home declares a hook that runs rtk.
+func HasUserHook(projectDir, home string) bool {
+	return anySettings(projectDir, home, func(settings contracts.ShellSettings, path string) bool {
+		raw, err := os.ReadFile(path)
+		return err == nil && slices.ContainsFunc(settings.Hooks(raw), runsRTK)
+	})
 }
 
-// SettingsPaths are the Claude settings files that govern a session: the project's own files under projectDir and the operator's file under home.
-func SettingsPaths(projectDir, home string) []string {
-	var paths []string
-	if projectDir != "" {
-		paths = append(paths, filepath.Join(projectDir, claudeDir, projectFile), filepath.Join(projectDir, claudeDir, localFile))
-	}
-	if home != "" {
-		paths = append(paths, filepath.Join(home, claudeDir, projectFile))
-	}
-	return paths
+func runsRTK(command string) bool {
+	return strings.Contains(command, userHookMarker) || strings.Contains(command, userRewriteMarker)
 }
 
-// GovernedByRule reports whether an ask or deny rule of one of the settings files could match the Bash command. A file that exists but cannot be read or parsed counts as a match, so the command runs as written and Claude Code applies its own rules.
-func GovernedByRule(command string, paths ...string) bool {
-	for _, path := range paths {
+// GovernedByRule reports whether a rule of one of the settings files the backends read for projectDir and home could hold the command back. A file that exists but cannot be read counts as a match, so the command runs as written and the backend applies its own rules.
+func GovernedByRule(command, projectDir, home string) bool {
+	return anySettings(projectDir, home, func(settings contracts.ShellSettings, path string) bool {
 		raw, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+		return err != nil || settings.Governs(raw, command)
+	})
+}
+
+func anySettings(projectDir, home string, holds func(settings contracts.ShellSettings, path string) bool) bool {
+	for _, decl := range declaration.All() {
+		settings := decl.ShellSettings
+		if settings == nil {
 			continue
 		}
-		if err != nil {
+		if slices.ContainsFunc(settings.Files(projectDir, home), func(path string) bool { return holds(settings, path) }) {
 			return true
-		}
-		var doc permissionsFile
-		if err := json.Unmarshal(raw, &doc); err != nil {
-			return true
-		}
-		for _, rule := range append(doc.Permissions.Ask, doc.Permissions.Deny...) {
-			if bashRuleMatches(rule, command) {
-				return true
-			}
 		}
 	}
 	return false
-}
-
-func bashRuleMatches(rule, command string) bool {
-	if rule == bashTool {
-		return true
-	}
-	if !strings.HasPrefix(rule, bashRuleOpen) || !strings.HasSuffix(rule, bashRuleClose) {
-		return false
-	}
-	pattern := strings.TrimSuffix(strings.TrimPrefix(rule, bashRuleOpen), bashRuleClose)
-	switch {
-	case strings.HasSuffix(pattern, prefixRuleEnd):
-		prefix := strings.TrimSuffix(pattern, prefixRuleEnd)
-		return command == prefix || strings.HasPrefix(command, prefix+" ")
-	case strings.Contains(pattern, wildcardMarker):
-		return wildcardMatches(pattern, command)
-	}
-	return command == pattern
-}
-
-func wildcardMatches(pattern, command string) bool {
-	parts := strings.Split(pattern, wildcardMarker)
-	for i, part := range parts {
-		parts[i] = regexp.QuoteMeta(part)
-	}
-	expression := regexp.MustCompile("^" + strings.Join(parts, wildcardPattern) + "$")
-	return expression.MatchString(command)
 }

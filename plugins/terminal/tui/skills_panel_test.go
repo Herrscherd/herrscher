@@ -10,6 +10,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -77,8 +80,11 @@ func TestSkillPanelSeesTheRootsTheMenuScans(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	registered := contracts.Default
+	t.Cleanup(func() { contracts.Default = registered })
+	backendfixture.Declare(&contracts.Default)
 	cwd := t.TempDir()
-	writeSkill(t, filepath.Join(cwd, ".claude", "skills", "proj"), "proj")
+	writeSkill(t, filepath.Join(cwd, filepath.FromSlash(backendfixture.SkillsDir), "proj"), "proj")
 
 	roots, err := skillPanelRoots(cwd)
 	if err != nil {

@@ -2,7 +2,10 @@
 package declaration
 
 import (
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -20,6 +23,9 @@ func (e *Error) Error() string {
 func (e *Error) Unwrap() error {
 	return e.Err
 }
+
+// ErrUpstreamConflict reports two backends that declare the same key pool with different upstreams, so its keys have no single place to go.
+var ErrUpstreamConflict = errors.New("key pool declared with two different upstreams")
 
 // Of returns the declaration of the backend of the given kind, when it has one.
 func Of(kind string) (*contracts.BackendDeclaration, bool) {
@@ -43,8 +49,88 @@ func ValidateDeclarations() error {
 		if err := declaration.Validate(); err != nil {
 			return &Error{Backend: backends[index].Manifest.Kind, Err: err}
 		}
+		if upstream, opened := Upstream(declaration.Gateway.Provider); opened && declaration.Upstream.BaseURL != "" && declaration.Upstream != upstream {
+			return &Error{Backend: backends[index].Manifest.Kind, Err: ErrUpstreamConflict}
+		}
 	}
 	return nil
+}
+
+// All returns the declarations of the registered backends, in registration order.
+func All() []*contracts.BackendDeclaration {
+	var all []*contracts.BackendDeclaration
+	backends := contracts.Default.Backends()
+	for index := range backends {
+		if backends[index].Declaration != nil {
+			all = append(all, backends[index].Declaration)
+		}
+	}
+	return all
+}
+
+// Upstream returns the service the named key pool reaches, when a backend declares one.
+func Upstream(provider string) (contracts.UpstreamDeclaration, bool) {
+	if provider == "" {
+		return contracts.UpstreamDeclaration{}, false
+	}
+	for _, decl := range All() {
+		if decl.Gateway.Provider == provider && decl.Upstream.BaseURL != "" {
+			return decl.Upstream, true
+		}
+	}
+	return contracts.UpstreamDeclaration{}, false
+}
+
+// ContextWindow returns the context window the backend of the given kind declares, whatever the case of kind.
+func ContextWindow(kind string) (int, bool) {
+	decl, ok := Of(strings.ToLower(kind))
+	if !ok || decl.ContextWindow == 0 {
+		return 0, false
+	}
+	return decl.ContextWindow, true
+}
+
+// ApprovalAliases returns the names the backends declare for a tool in the approval rules, deduplicated.
+func ApprovalAliases(tool string) []string {
+	var aliases []string
+	for _, decl := range All() {
+		if alias, ok := decl.Approval[tool]; ok && !slices.Contains(aliases, alias) {
+			aliases = append(aliases, alias)
+		}
+	}
+	return aliases
+}
+
+// UnpricedModels lists the model names the backends declare without a price.
+func UnpricedModels() map[string]bool {
+	unpriced := make(map[string]bool)
+	for _, decl := range All() {
+		for _, model := range decl.Usage.Unpriced {
+			unpriced[model] = true
+		}
+	}
+	return unpriced
+}
+
+// MCPConfig returns the format of the MCP configuration files with the given extension, when a backend declares one.
+func MCPConfig(extension string) (contracts.MCPConfigFormat, bool) {
+	for _, decl := range All() {
+		if decl.MCPConfig != nil && extension != "" && decl.MCPConfig.Extension() == extension {
+			return decl.MCPConfig, true
+		}
+	}
+	return nil, false
+}
+
+// SkillsDirs lists the directories the registered backends load skills from, deduplicated.
+func SkillsDirs() []string {
+	var dirs []string
+	for _, decl := range All() {
+		if decl.SkillsDir != "" && !slices.Contains(dirs, decl.SkillsDir) {
+			dirs = append(dirs, decl.SkillsDir)
+		}
+	}
+	return dirs
 }
 
 // Kinds lists the kinds of the registered backends whose declaration keeps keep, in registration order.

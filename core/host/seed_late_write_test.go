@@ -91,7 +91,7 @@ func seedSharingSession(backend contracts.Backend, budget time.Duration, log *st
 			return backend, nil
 		},
 	}
-	sess := state.Session{Name: "seed-a", Vendor: "claude", ChannelID: "channel"}
+	sess := state.Session{Name: "seed-a", Vendor: "banyan", ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-1", nil, runtime)
 }
 

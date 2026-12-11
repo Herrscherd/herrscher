@@ -23,10 +23,10 @@ type decryptedExport struct {
 func setTwoEntries(t *testing.T, v *Vault) map[string]string {
 	t.Helper()
 	values := map[string]string{
-		"anthropic-main": sentinel,
-		"forge-token":    "gho-export-sentinel-4c1e",
+		"arbor-main":  sentinel,
+		"forge-token": "gho-export-sentinel-4c1e",
 	}
-	kinds := map[string]string{"anthropic-main": "api_key", "forge-token": "token"}
+	kinds := map[string]string{"arbor-main": "api_key", "forge-token": "token"}
 	for name, value := range values {
 		if err := v.Set(name, kinds[name], value); err != nil {
 			t.Fatal(err)

@@ -16,7 +16,7 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 		roles []authz.Role
 	}{
 		{"exécutant", []string{"session", "create"}, contracts.LevelWrite, []authz.Role{authz.RoleOperator, authz.RoleOwner}},
-		{"Claude", []string{"session", "send"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
+		{"Banyan", []string{"session", "send"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 		{"identité pr reply", []string{"session", "pr", "reply"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 		{"identité issue comment", []string{"session", "issue", "comment"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 	}

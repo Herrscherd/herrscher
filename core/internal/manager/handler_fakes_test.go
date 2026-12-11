@@ -228,7 +228,7 @@ func newTestHandlerWithUpdater(t *testing.T, homeType string) (*Handler, *fakeUp
 	st := state.NewState(t.TempDir() + "/s.json")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
-	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "claude", t.TempDir(), []string{"chat"}, nil, nil), up, d, sup, wt, fg, st
+	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil), up, d, sup, wt, fg, st
 }
 
 func args(kv ...string) contracts.Input {

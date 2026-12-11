@@ -49,7 +49,7 @@ func TestTheRecordedBinaryIsVerifiedAtEverySessionLaunch(t *testing.T) {
 	s.SetHostLookup(func(string) (Placement, bool) {
 		return Placement{SSH: "me@build1", Bin: bin, BinSHA256: digest}, true
 	})
-	sess := state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1", Dir: "/srv/work/proj"}
+	sess := state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/proj"}
 	if _, launchErr := s.bridgeCommand(context.Background(), sess); launchErr != nil {
 		t.Fatalf("the recorded binary must launch, got %v", launchErr)
 	}

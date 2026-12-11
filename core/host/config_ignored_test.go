@@ -15,7 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
-const configWithIgnoredValues = `{"compactAt": 150, "contextLimits": {"codex": 0}, "contextDelta": {"enabled": "yes"}, "deviceListen": "host:0"}`
+const configWithIgnoredValues = `{"compactAt": 150, "contextLimits": {"cedar": 0}, "contextDelta": {"enabled": "yes"}, "deviceListen": "host:0"}`
 
 func writeConfig(t *testing.T, body string) string {
 	t.Helper()
@@ -40,7 +40,7 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	out := warnings.String()
 	for _, want := range []string{
 		`config.json compactAt is "150"`,
-		`config.json contextLimits.codex is "0"`,
+		`config.json contextLimits.cedar is "0"`,
 		`config.json contextDelta is "yes"`,
 		`config.json deviceListen is "host:0"`,
 	} {

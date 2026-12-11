@@ -22,7 +22,7 @@ func creds(t *testing.T) contracts.GatewayCreds {
 	return c
 }
 
-func TestGatewayEnvClaudeSetsBothHalves(t *testing.T) {
+func TestGatewayEnvBanyanSetsBothHalves(t *testing.T) {
 	env := gatewayEnvFor(backendfixture.Kind, creds(t), "glm-4.7")
 	if env["TESTBACKEND_BASE_URL"] != "https://gw.neublox.xyz" {
 		t.Errorf("TESTBACKEND_BASE_URL = %q", env["TESTBACKEND_BASE_URL"])
@@ -33,13 +33,13 @@ func TestGatewayEnvClaudeSetsBothHalves(t *testing.T) {
 }
 
 func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
-	env := gatewayEnvFor(backendfixture.Kind, creds(t), "claude-opus-5")
+	env := gatewayEnvFor(backendfixture.Kind, creds(t), "banyan-opus-5")
 
 	if strings.TrimSpace(env["TESTBACKEND_API_KEY"]) == "" {
 		t.Error("TESTBACKEND_API_KEY doit être posé avec une valeur non vide")
 	}
-	if _, hasOld := env["ANTHROPIC_AUTH_TOKEN"]; hasOld {
-		t.Error("ANTHROPIC_AUTH_TOKEN ne doit plus être posé : les deux ensemble donnent un 401")
+	if _, hasOld := env["ARBOR_AUTH_TOKEN"]; hasOld {
+		t.Error("ARBOR_AUTH_TOKEN ne doit plus être posé : les deux ensemble donnent un 401")
 	}
 }
 
@@ -335,7 +335,7 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opus",
 	})
 	if err == nil {
-		t.Fatal("a codex spawn carrying a claude model was accepted; it would run on the machine's own login")
+		t.Fatal("a cedar spawn carrying a banyan model was accepted; it would run on the machine's own login")
 	}
 	if !strings.Contains(err.Error(), "otherkind") || !strings.Contains(err.Error(), "gw-opus") {
 		t.Fatalf("error names neither the vendor nor the model: %v", err)

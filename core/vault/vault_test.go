@@ -58,14 +58,14 @@ func createWritable(ctx context.Context, dir string) error {
 
 func TestSetThenValueRoundTrips(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := Open(t.Context(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := reopened.Value("anthropic-main")
+	got, err := reopened.Value("arbor-main")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -780,7 +780,7 @@ func checkEveryEntryOpens(t *testing.T, dir string, writes int) {
 
 func TestOpenRefusesAKeyFileThatOpensNoEntry(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, keyFileName), bytes.Repeat([]byte{7}, keyBytes), fileMode); err != nil {
@@ -834,7 +834,7 @@ func TestRefusesANameThatStartsWithADash(t *testing.T) {
 
 func TestAnUnreadableStagedKeyIsReported(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, keyStaging), []byte("short"), fileMode); err != nil {
@@ -913,13 +913,13 @@ func TestAKeyringReaderQueuedBehindAnotherGivesUpWhenItsContextEnds(t *testing.T
 }
 
 func TestAReadWithAnEndedContextSucceedsWhenTheKeyringIsFree(t *testing.T) {
-	dir, ring := seededVault(t, "anthropic-main")
+	dir, ring := seededVault(t, "arbor-main")
 	gate := &ringGate{backend: ring, wait: time.Second}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	for range 100 {
 		err := readWith(ctx, dir, gate, func(v *Vault) error {
-			_, err := v.Value("anthropic-main")
+			_, err := v.Value("arbor-main")
 			return err
 		})
 		if err != nil {
@@ -1002,7 +1002,7 @@ func assertNoTokenLeftBehind(t *testing.T, iteration int) {
 
 func TestAKeyInTheFileServesARead(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	ring := &stubbornRing{stallGet: true, release: make(chan struct{})}
@@ -1013,7 +1013,7 @@ func TestAKeyInTheFileServesARead(t *testing.T) {
 	read := make(chan error, 1)
 	go func() {
 		read <- readWith(ctx, dir, gate, func(opened *Vault) error {
-			got, err := opened.Value("anthropic-main")
+			got, err := opened.Value("arbor-main")
 			if err != nil {
 				return err
 			}
@@ -1098,7 +1098,7 @@ func (r *hookedRing) Set(service, account, secret string) error {
 }
 
 func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
-	dir, ring := seededVault(t, "anthropic-main")
+	dir, ring := seededVault(t, "arbor-main")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	wrapped := &hookedRing{countingRing: ring, hooks: map[int32]func(){2: cancel}}
@@ -1116,14 +1116,14 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen after the rotation: %v", err)
 	}
-	got, err := reopened.Value("anthropic-main")
-	if err != nil || got != "anthropic-main-value" {
+	got, err := reopened.Value("arbor-main")
+	if err != nil || got != "arbor-main-value" {
 		t.Fatalf("value after the rotation: %q, %v", got, err)
 	}
 }
 
 func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *testing.T) {
-	dir, ring := seededVault(t, "anthropic-main")
+	dir, ring := seededVault(t, "arbor-main")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var gate *ringGate
@@ -1167,7 +1167,7 @@ func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *te
 }
 
 func TestARotationKeepsTheKeyringWhenItsContextEndsWhileTheSwapWaitsForTheSlot(t *testing.T) {
-	dir, ring := seededVault(t, "anthropic-main")
+	dir, ring := seededVault(t, "arbor-main")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var gate *ringGate
@@ -1257,7 +1257,7 @@ func replaceKeyFileWithUnrelatedKey(t *testing.T, dir string) {
 
 func TestLockedVaultNamesAKeyringThatDidNotAnswer(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
@@ -1272,7 +1272,7 @@ func TestLockedVaultNamesAKeyringThatDidNotAnswer(t *testing.T) {
 
 func TestLockedVaultNamesAnUnreadableKeyringKey(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
@@ -1366,7 +1366,7 @@ func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 
 func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 	v, dir := openWritable(t)
-	if err := v.Set("anthropic-main", "api_key", sentinel); err != nil {
+	if err := v.Set("arbor-main", "api_key", sentinel); err != nil {
 		t.Fatal(err)
 	}
 	var group sync.WaitGroup
@@ -1387,7 +1387,7 @@ func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 			failures <- err
 			break
 		}
-		got, err := reopened.Value("anthropic-main")
+		got, err := reopened.Value("arbor-main")
 		if err != nil {
 			failures <- fmt.Errorf("value during rotation: %w", err)
 			break

@@ -21,7 +21,7 @@ func writeStateMissingAnIncarnation(t *testing.T) readOnlyStateFile {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
-	content := []byte(`{"format":1,"instanceID":"inst","operator_lang":"fr","workspace":"` + dir + `","sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude","gateways":["chat"]}]}`)
+	content := []byte(`{"format":1,"instanceID":"inst","operator_lang":"fr","workspace":"` + dir + `","sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"banyan","gateways":["chat"]}]}`)
 	if err := os.WriteFile(path, content, 0o600); err != nil {
 		t.Fatal(err)
 	}

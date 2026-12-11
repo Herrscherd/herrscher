@@ -105,7 +105,7 @@ func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Backend = "claude"
+	a.Backend = "banyan"
 	a.MCPSource = func() ([]agent.MCPServer, error) {
 		return []agent.MCPServer{{Name: "docs", Command: "docs-bin", Env: map[string]string{"TOKEN": secret}}}, nil
 	}
@@ -137,14 +137,14 @@ func TestStagedAgentKeepsTheServerEnvironmentOffTheLocalDisk(t *testing.T) {
 func TestMaterializeWorktreeMergesTheSettingsTheRepositoryHolds(t *testing.T) {
 	declareWorkspaceBackend(t)
 	dst := t.TempDir()
-	held := filepath.Join(dst, ".claude", "settings.json")
+	held := filepath.Join(dst, ".banyan", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(held), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(held, []byte(`{"permissions":{"deny":["Bash(rm:*)"]}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	archive := archiveOf(t, archiveMember{".claude/settings.json", `{"permissions":{"allow":["Read"]}}`}, archiveMember{backendfixture.WorkspaceFile, "{}"})
+	archive := archiveOf(t, archiveMember{".banyan/settings.json", `{"permissions":{"allow":["Read"]}}`}, archiveMember{backendfixture.WorkspaceFile, "{}"})
 	if err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive); err != nil {
 		t.Fatal(err)
 	}
@@ -162,14 +162,14 @@ func TestMaterializeWorktreeMergesTheSettingsTheRepositoryHolds(t *testing.T) {
 func TestMaterializeWorktreeExtractsNothingWhenTheSettingsConflict(t *testing.T) {
 	declareWorkspaceBackend(t)
 	dst := t.TempDir()
-	held := filepath.Join(dst, ".claude", "settings.json")
+	held := filepath.Join(dst, ".banyan", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(held), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(held, []byte(`{"model":"repo"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	archive := archiveOf(t, archiveMember{backendfixture.WorkspaceFile, "{}"}, archiveMember{".claude/settings.json", `{"model":"ours"}`})
+	archive := archiveOf(t, archiveMember{backendfixture.WorkspaceFile, "{}"}, archiveMember{".banyan/settings.json", `{"model":"ours"}`})
 	err := materializeWorktree(context.Background(), NewMessages(), clitext.NewMessages(), i18n.English, dst, archive)
 	if _, ok := errors.AsType[*agent.SettingsKeyError](err); !ok {
 		t.Fatalf("materialize = %v, want SettingsKeyError", err)

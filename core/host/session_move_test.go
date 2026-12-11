@@ -150,12 +150,12 @@ func moveInput(name, host string) contracts.Input {
 	return contracts.Input{Args: map[string]string{paramName: name, paramMoveHost: host}}
 }
 
-func claudeOnBox() state.Session {
+func banyanOnBox() state.Session {
 	return state.Session{Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
 }
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	reply, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
 	if err != nil {
 		t.Fatalf("move: %v", err)
@@ -180,8 +180,8 @@ func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
 }
 
 func TestMoveBackendWithoutTranscriptStartsWithoutResume(t *testing.T) {
-	sess := claudeOnBox()
-	sess.Vendor = "grok"
+	sess := banyanOnBox()
+	sess.Vendor = "pine"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("move: %v", err)
@@ -197,7 +197,7 @@ func TestMoveBackendWithoutTranscriptStartsWithoutResume(t *testing.T) {
 }
 
 func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
-	sess := claudeOnBox()
+	sess := banyanOnBox()
 	sess.Host = "spare"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errMoveSameHost) {
@@ -206,14 +206,14 @@ func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
 }
 
 func TestMoveToThisMachineFromThisMachineIsTheSameHost(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox())
+	f := newMoveFixture(t, banyanOnBox())
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); !errors.Is(err, errMoveSameHost) {
 		t.Fatalf("err = %v, want errMoveSameHost", err)
 	}
 }
 
 func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.deps.claim = func(string) (func(), bool) { return nil, false }
 	reserved := 0
 	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) {
@@ -232,7 +232,7 @@ func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
 }
 
 func TestMoveRefusesAFullDestination(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) { return nil, errHostFull }
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errHostFull) {
 		t.Fatalf("err = %v, want errHostFull", err)
@@ -245,21 +245,21 @@ func TestMoveRefusesAFullDestination(t *testing.T) {
 func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
 	spare := provisioned("spare")
 	spare.Projects = []string{"other"}
-	f := newMoveFixture(t, claudeOnBox(), spare)
+	f := newMoveFixture(t, banyanOnBox(), spare)
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
 		t.Fatalf("err = %v, want errProjectNotAllowed", err)
 	}
 }
 
 func TestMoveToAnUnknownHostIsRefused(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox())
+	f := newMoveFixture(t, banyanOnBox())
 	if _, err := f.deps.run(t.Context(), moveInput("alpha", "nowhere")); err == nil {
 		t.Fatal("a move to an unregistered host must be refused")
 	}
 }
 
 func TestMoveNeedsASessionAndAHost(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	if _, err := f.deps.run(t.Context(), moveInput("", "spare")); !errors.Is(err, errMoveNoName) {
 		t.Fatalf("no name: err = %v, want errMoveNoName", err)
 	}
@@ -276,7 +276,7 @@ func TestMoveRefusesAScratchSessionBeforeTouchingAnyHost(t *testing.T) {
 }
 
 func TestMoveRefusesASessionRunningInASubdirectoryOfItsWorktree(t *testing.T) {
-	nested := claudeOnBox()
+	nested := banyanOnBox()
 	nested.Dir = nested.Worktree + "/sub"
 	if _, err := (hostPlacer{}).moveTargetFor(nested, "spare"); !errors.Is(err, errMoveRunDir) {
 		t.Fatalf("err = %v, want errMoveRunDir", err)
@@ -284,7 +284,7 @@ func TestMoveRefusesASessionRunningInASubdirectoryOfItsWorktree(t *testing.T) {
 }
 
 func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.target.applyErr = sessionmove.ErrHeadMismatch
 	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
 	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrHeadMismatch) || !strings.Contains(err.Error(), "apply") {
@@ -304,7 +304,7 @@ func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
 }
 
 func TestMoveRefusesABundleWhoseDigestDiffersFromTheOrigin(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.target.digest = "tampered"
 	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
 	if !errors.Is(err, sessionmove.ErrDigestMismatch) {
@@ -316,7 +316,7 @@ func TestMoveRefusesABundleWhoseDigestDiffersFromTheOrigin(t *testing.T) {
 }
 
 func TestMoveRestartFailureRevertsToTheOrigin(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	var restarts []string
 	f.deps.restart = func(sess state.Session) error {
 		restarts = append(restarts, sess.Host)
@@ -348,8 +348,8 @@ func withoutCall(calls []string, drop string) []string {
 }
 
 func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testing.T) {
-	sess := claudeOnBox()
-	sess.Vendor = "grok"
+	sess := banyanOnBox()
+	sess.Vendor = "pine"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	var seeded []string
 	f.deps.handoff = func(_ context.Context, name string) bool {
@@ -368,7 +368,7 @@ func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testi
 }
 
 func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.deps.handoff = func(context.Context, string) bool {
 		t.Fatal("a session that resumes its conversation must not receive a handoff")
 		return false
@@ -379,8 +379,8 @@ func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
 }
 
 func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
-	sess := claudeOnBox()
-	sess.Vendor = "grok"
+	sess := banyanOnBox()
+	sess.Vendor = "pine"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	f.deps.handoff = func(context.Context, string) bool { return false }
 	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
@@ -398,7 +398,7 @@ func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
 }
 
 func TestMoveBackToThisMachineByItsLocalName(t *testing.T) {
-	sess := claudeOnBox()
+	sess := banyanOnBox()
 	sess.Host = "spare"
 	sess.Worktree = "/srv/work/moved"
 	f := newMoveFixture(t, sess, provisioned("spare"))
@@ -418,7 +418,7 @@ func TestMoveBackToThisMachineByItsLocalName(t *testing.T) {
 }
 
 func TestMoveRevertFailureKeepsTheDestinationAndSaysSo(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	writes := 0
 	f.deps.setMoved = func(name, host, worktree, token string) error {
 		writes++

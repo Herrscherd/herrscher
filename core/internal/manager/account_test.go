@@ -32,13 +32,13 @@ func TestAccountGateRefusesAnUnknownProfileBeforeCreate(t *testing.T) {
 		}
 		return nil
 	}}
-	if err := h.checkAccount(runtimeChoice{vendor: "claude"}, "ghost"); err == nil {
+	if err := h.checkAccount(runtimeChoice{vendor: "banyan"}, "ghost"); err == nil {
 		t.Fatal("checkAccount accepted an unknown profile")
 	}
-	if err := h.checkAccount(runtimeChoice{vendor: "claude"}, "perso"); err != nil {
+	if err := h.checkAccount(runtimeChoice{vendor: "banyan"}, "perso"); err != nil {
 		t.Fatalf("checkAccount refused a known profile: %v", err)
 	}
-	if err := h.checkAccount(runtimeChoice{vendor: "claude"}, ""); err != nil {
+	if err := h.checkAccount(runtimeChoice{vendor: "banyan"}, ""); err != nil {
 		t.Fatalf("checkAccount refused the vendor default: %v", err)
 	}
 }
@@ -64,12 +64,12 @@ func TestAccountIsCheckedAgainstTheResolvedVendor(t *testing.T) {
 	h := newAccountHandler(t, func(vendor, _ string) error {
 		checked = vendor
 		return nil
-	}, func(string, string, string) (string, error) { return "codex", nil })
+	}, func(string, string, string) (string, error) { return "cedar", nil })
 	if err := h.checkAccount(runtimeChoice{}, "perso"); err != nil {
 		t.Fatal(err)
 	}
-	if checked != "codex" {
-		t.Fatalf("account checked against %q, want the resolved vendor codex", checked)
+	if checked != "cedar" {
+		t.Fatalf("account checked against %q, want the resolved vendor cedar", checked)
 	}
 }
 
@@ -77,12 +77,12 @@ func TestAccountResolutionIsGivenTheSessionCommand(t *testing.T) {
 	var given string
 	h := newAccountHandler(t, func(string, string) error { return nil }, func(_, _, cmd string) (string, error) {
 		given = cmd
-		return "claude", nil
+		return "banyan", nil
 	})
-	if err := h.checkAccount(runtimeChoice{cmd: "claude --effort medium"}, "perso"); err != nil {
+	if err := h.checkAccount(runtimeChoice{cmd: "banyan --effort medium"}, "perso"); err != nil {
 		t.Fatal(err)
 	}
-	if given != "claude --effort medium" {
+	if given != "banyan --effort medium" {
 		t.Fatalf("vendor resolved from cmd %q, want the session command", given)
 	}
 }
@@ -91,7 +91,7 @@ func TestAccountOnAnotherHostIsRefusedBeforeTheLocalCheck(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "forum")
 	st.Home = state.HomeRef{ID: "home", Type: "forum"}
 	h.validateAccount = func(_, _ string) error { return nil }
-	_, err := h.parseCreateRequest(t.Context(), args("name", "remote-session", "vendor", "claude", "account", "perso", "host", "box"))
+	_, err := h.parseCreateRequest(t.Context(), args("name", "remote-session", "vendor", "banyan", "account", "perso", "host", "box"))
 	if !errors.Is(err, ErrAccountHost) {
 		t.Fatalf("account on a remote host: err %v, want ErrAccountHost", err)
 	}
@@ -109,10 +109,10 @@ func TestCreateRefusesAnUnknownAccountThroughParseCreateRequest(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := h.parseCreateRequest(t.Context(), args("name", "control", "vendor", "claude", "account", "perso")); err != nil {
+	if _, err := h.parseCreateRequest(t.Context(), args("name", "control", "vendor", "banyan", "account", "perso")); err != nil {
 		t.Fatalf("known account refused: %v", err)
 	}
-	if _, err := h.parseCreateRequest(t.Context(), args("name", "ghost-session", "vendor", "claude", "account", "ghost")); err == nil {
+	if _, err := h.parseCreateRequest(t.Context(), args("name", "ghost-session", "vendor", "banyan", "account", "ghost")); err == nil {
 		t.Fatal("parseCreateRequest accepted an unknown account")
 	}
 }

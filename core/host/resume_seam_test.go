@@ -23,7 +23,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	if err := st.AddSession(state.Session{Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "claude", Project: "alpha"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}); err != nil {
 		t.Fatal(err)
 	}
 	p := state.TranscriptPath(partDir, "seam")
@@ -40,7 +40,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 		t.Fatalf("want 1 session, got %d", len(infos))
 	}
 	si := infos[0]
-	if !si.Archived || !si.Resumable || si.Backend != "claude" || si.Project != "alpha" || si.LastTs != "t2" {
+	if !si.Archived || !si.Resumable || si.Backend != "banyan" || si.Project != "alpha" || si.LastTs != "t2" {
 		t.Fatalf("SessionInfo not enriched: %+v", si)
 	}
 

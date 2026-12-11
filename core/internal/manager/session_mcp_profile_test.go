@@ -31,7 +31,7 @@ func profiledSessionHandler(t *testing.T, profiles string) (*Handler, *fakeWT) {
 func profiledStore(t *testing.T, st *state.State, profiles string) *agent.Store {
 	t.Helper()
 	store := agent.NewStore(t.TempDir())
-	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "claude"})
+	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}

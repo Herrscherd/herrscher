@@ -54,7 +54,7 @@ func spendSnapshot() Snapshot {
 		Tokens:   Tokens{In: 1000, Out: 2000, CacheRead: 3_000_000},
 		Split:    CostSplit{In: 10, Out: 20, CacheRead: 400, CacheWrite: 5},
 		Saved:    120,
-		Models:   []Share{{Vendor: backendfixture.Kind, Model: "claude-opus-4-1", Cost: 430}, {Model: "gpt-5", Cost: 5}},
+		Models:   []Share{{Vendor: backendfixture.Kind, Model: "banyan-opus-4-1", Cost: 430}, {Model: "gpt-5", Cost: 5}},
 		Accounts: []Share{{Vendor: backendfixture.Kind, Cost: 435}},
 	}}
 }
@@ -83,7 +83,7 @@ func TestCostPanelDrawsTheSummaryBesideTheChart(t *testing.T) {
 			t.Errorf("panel misses %q:\n%s", want, joined)
 		}
 	}
-	if strings.Contains(joined, "claude-opus") {
+	if strings.Contains(joined, "banyan-opus") {
 		t.Errorf("panel keeps the vendor prefix:\n%s", joined)
 	}
 	for _, line := range lines {

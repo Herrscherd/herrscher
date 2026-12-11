@@ -29,7 +29,7 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bound.Connection != "testbackend:max-1" {
-		t.Fatalf("session connection = %q, want the default claude:max-1", bound.Connection)
+		t.Fatalf("session connection = %q, want the default banyan:max-1", bound.Connection)
 	}
 	if err = st.SetDefaultConnection("testbackend:max-2", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
 		t.Fatal(err)
@@ -40,10 +40,10 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	if again.Connection != "testbackend:max-1" {
-		t.Fatalf("session connection = %q after the default moved, want the bound claude:max-1 kept", again.Connection)
+		t.Fatalf("session connection = %q after the default moved, want the bound banyan:max-1 kept", again.Connection)
 	}
 	if persisted, _ := st.FindSession("revue"); persisted.Connection != "testbackend:max-1" {
-		t.Fatalf("persisted connection = %q, want claude:max-1", persisted.Connection)
+		t.Fatalf("persisted connection = %q, want banyan:max-1", persisted.Connection)
 	}
 }
 
@@ -193,6 +193,6 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bound.Connection != "testbackend:work" {
-		t.Fatalf("session connection = %q, want the claude default: the vendor lookup must still work beside a connector default", bound.Connection)
+		t.Fatalf("session connection = %q, want the banyan default: the vendor lookup must still work beside a connector default", bound.Connection)
 	}
 }

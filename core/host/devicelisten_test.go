@@ -86,7 +86,7 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 		t.Fatal(err)
 	}
 	envFile := filepath.Join(t.TempDir(), ".env")
-	if err = os.WriteFile(envFile, []byte("HERRSCHER_BACKEND=claude\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
+	if err = os.WriteFile(envFile, []byte("HERRSCHER_BACKEND=banyan\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())

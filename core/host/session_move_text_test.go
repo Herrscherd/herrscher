@@ -12,7 +12,7 @@ import (
 )
 
 func TestStartMovedReportsAMissingSessionAsATypedError(t *testing.T) {
-	f := newMoveFixture(t, claudeOnBox(), provisioned("spare"))
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	if err := f.st.RemoveSession("alpha"); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestMoveStateErrorIsWrittenInFrench(t *testing.T) {
 }
 
 func TestMoveStoppedOnAnUnreadableTranscriptIsWrittenInFrench(t *testing.T) {
-	cause := &sessionmove.TranscriptError{Cause: &fs.PathError{Op: "open", Path: "/home/u/.claude/projects/x/tok.jsonl", Err: fs.ErrNotExist}}
+	cause := &sessionmove.TranscriptError{Cause: &fs.PathError{Op: "open", Path: "/home/u/.banyan/projects/x/tok.jsonl", Err: fs.ErrNotExist}}
 	err := &moveStoppedError{stage: &sessionmove.StageError{Stage: sessionmove.StageTranscript, Err: cause}}
 	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
 	want := "le déplacement de session s'est arrêté à l'étape transcription et la session reste sur son hôte d'origine : la transcription de la conversation de la session est illisible sur son hôte d'origine"

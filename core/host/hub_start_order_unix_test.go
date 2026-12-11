@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -29,7 +30,7 @@ func TestAnUnknownCompactionStageRefusesTheStartBeforeItWritesAnything(t *testin
 
 func TestAMissingVaultKeySourceRefusesTheStartBeforeItWritesAnything(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "main", "vault": "absent-entry"}]}}}}`)
+	requireRefusedBeforeAnyWrite(t, Options{}, `{"keys": {"providers": {"testpool": {"sources": [{"name": "main", "vault": "absent-entry"}]}}}}`)
 }
 
 func TestAConfigFileThatIsNotJSONRefusesTheStartBeforeItWritesAnything(t *testing.T) {
@@ -131,7 +132,7 @@ func TestASecondServeOnATakenInstanceReadsNoVaultKey(t *testing.T) {
 	}
 	defer release()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	storeVaultKey(t, "anthropic-main")
+	storeVaultKey(t, "arbor-main")
 	configPath := writeVaultKeyConfig(t)
 	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
 	if !errors.Is(err, errInstanceLocked) {
@@ -169,7 +170,7 @@ func storeVaultKey(t *testing.T, name string) {
 
 func writeVaultKeyConfig(t *testing.T) string {
 	t.Helper()
-	encoded, err := json.Marshal(map[string]any{"keys": map[string]any{"providers": map[string]any{"anthropic": map[string]any{"sources": []map[string]any{{"name": "main", "vault": "anthropic-main"}}}}}})
+	encoded, err := json.Marshal(map[string]any{"keys": map[string]any{"providers": map[string]any{backendfixture.Provider: map[string]any{"sources": []map[string]any{{"name": "main", "vault": "arbor-main"}}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

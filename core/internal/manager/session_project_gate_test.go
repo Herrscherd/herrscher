@@ -42,7 +42,7 @@ func TestCreateRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
-	_, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "claude", "host", "box", "project", "secret"))
+	_, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "secret"))
 	if !errors.Is(err, errProjectRefused) {
 		t.Fatalf("a project off the host's list must be refused, got %v", err)
 	}

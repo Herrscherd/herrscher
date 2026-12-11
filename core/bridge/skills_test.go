@@ -46,7 +46,7 @@ func (b *captureBackend) Close() error { return nil }
 
 func writeDemoSkill(t *testing.T, workspace, body string) {
 	t.Helper()
-	writeTestSkill(t, filepath.Join(workspace, ".claude", "skills"), "demo", "a demo", body)
+	writeTestSkill(t, filepath.Join(workspace, ".testbackend", "skills"), "demo", "a demo", body)
 }
 
 func writeTestSkill(t *testing.T, root, name, description, body string) {
@@ -63,7 +63,7 @@ func writeTestSkill(t *testing.T, root, name, description, body string) {
 
 func TestSkillRootsOrder(t *testing.T) {
 	roots := skills.Roots("/work/repo", []string{"/opt/x"})
-	if roots[0] != filepath.Join(string(filepath.Separator), "work", "repo", ".claude", "skills") {
+	if roots[0] != filepath.Join(string(filepath.Separator), "work", "repo", ".testbackend", "skills") {
 		t.Fatalf("workspace root must come first, got %v", roots)
 	}
 	if roots[len(roots)-1] != "/opt/x" {
@@ -84,7 +84,7 @@ func TestSkillSessionNilForNativeBackend(t *testing.T) {
 func TestHubInjectsSkillMenuAndExpandsOnMarker(t *testing.T) {
 	root := t.TempDir()
 	writeDemoSkill(t, root, "DEMO BODY\n")
-	eng := skills.NewEngine([]string{filepath.Join(root, ".claude", "skills")})
+	eng := skills.NewEngine([]string{filepath.Join(root, ".testbackend", "skills")})
 
 	resp := &captureBackend{reply: "ok <use-skill>demo</use-skill>"}
 

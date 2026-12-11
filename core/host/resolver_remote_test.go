@@ -179,7 +179,7 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
-		Manifest:   contracts.Manifest{Kind: "claude", Category: contracts.CategoryBackend},
+		Manifest:   contracts.Manifest{Kind: "banyan", Category: contracts.CategoryBackend},
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "backend-0",
 	}

@@ -17,7 +17,7 @@ func writeLongSkills(t *testing.T, workspace string, count int) {
 	t.Helper()
 	description := strings.Repeat("rollout notes ", 40)
 	for i := range count {
-		dir := filepath.Join(workspace, ".claude", "skills", fmt.Sprintf("skill-%d", i))
+		dir := filepath.Join(workspace, ".testbackend", "skills", fmt.Sprintf("skill-%d", i))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}

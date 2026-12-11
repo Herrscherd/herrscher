@@ -18,7 +18,7 @@ func TestTableAlignsPaintedCellsLikePlainOnes(t *testing.T) {
 	pal := termpaint.ANSIPalette()
 	plain := &termpaint.Table{Right: map[int]bool{1: true}}
 	painted := &termpaint.Table{Right: map[int]bool{1: true}}
-	for _, row := range [][2]string{{"démon", "2 ms"}, {"claude · pro", "142 ms"}} {
+	for _, row := range [][2]string{{"démon", "2 ms"}, {"banyan · pro", "142 ms"}} {
 		plain.Add(row[0], row[1])
 		painted.Add(termpaint.Paint(pal.Good, row[0]), row[1])
 	}

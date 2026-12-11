@@ -117,13 +117,13 @@ func telemetryDriver(exporter otelexport.Exporter, terms func() modelTerms) *ses
 	}
 }
 
-func claudeTerms() modelTerms {
-	return modelTerms{vendor: backendfixture.Kind, model: "claude-x"}
+func banyanTerms() modelTerms {
+	return modelTerms{vendor: backendfixture.Kind, model: "banyan-x"}
 }
 
 func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, claudeTerms)
+	d := telemetryDriver(exporter, banyanTerms)
 	d.turnSpan = d.openTurnSpan()
 	for _, ev := range []contracts.Event{
 		{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c1", Tool: "read", State: contracts.ToolCallStarted, At: time.Now()}},
@@ -148,7 +148,7 @@ func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
 
 func TestAbandonedTurnIsExportedAsErrorWithItsType(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, claudeTerms)
+	d := telemetryDriver(exporter, banyanTerms)
 	d.turnSpan = d.openTurnSpan()
 	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})
 	flushTelemetry(t, exporter)
@@ -164,7 +164,7 @@ func TestAbandonedTurnIsExportedAsErrorWithItsType(t *testing.T) {
 
 func TestFailedTurnIsExportedAsErrorWithItsFixedType(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, claudeTerms)
+	d := telemetryDriver(exporter, banyanTerms)
 	d.turnSpan = d.openTurnSpan()
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "partial", Done: true, Outcome: contracts.TurnFailed}, time.Now(), 0, outbox.Frame{})
 	flushTelemetry(t, exporter)
@@ -180,7 +180,7 @@ func TestFailedTurnIsExportedAsErrorWithItsFixedType(t *testing.T) {
 
 func TestInterruptedTurnIsExportedWithItsOutcomeNotAsError(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, claudeTerms)
+	d := telemetryDriver(exporter, banyanTerms)
 	d.turnSpan = d.openTurnSpan()
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "stopped", Done: true, Outcome: contracts.TurnInterrupted}, time.Now(), 0, outbox.Frame{})
 	flushTelemetry(t, exporter)
@@ -203,7 +203,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		vendor string
 		want   string
 	}{
-		{backendfixture.Kind, "openai"},
+		{backendfixture.Kind, backendfixture.Telemetry},
 		{"undeclaredvendor", "undeclaredvendor"},
 	} {
 		d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: tc.vendor} })
@@ -216,7 +216,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		value := spanAttr(span, "gen_ai.provider.name")
 		got = append(got, value.GetStringValue())
 	}
-	want := []string{"openai", "undeclaredvendor"}
+	want := []string{backendfixture.Telemetry, "undeclaredvendor"}
 	if len(got) != len(want) {
 		t.Fatalf("got %d providers %v, want %v", len(got), got, want)
 	}
@@ -229,22 +229,22 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 
 func TestModelIsReadWhenTheTurnStarts(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	model := "claude-before"
+	model := "banyan-before"
 	d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: backendfixture.Kind, model: model} })
 	d.turnSpan = d.openTurnSpan()
-	model = "claude-after"
+	model = "banyan-after"
 	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")
-	if got := spanAttr(turn, "gen_ai.request.model"); got.GetStringValue() != "claude-before" {
+	if got := spanAttr(turn, "gen_ai.request.model"); got.GetStringValue() != "banyan-before" {
 		t.Errorf("gen_ai.request.model = %q, want the model at turn start", got.GetStringValue())
 	}
 }
 
 func TestUnexportableTurnIsLoggedThroughTheSessionLogger(t *testing.T) {
 	_, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, claudeTerms)
+	d := telemetryDriver(exporter, banyanTerms)
 	var logs bytes.Buffer
 	d.noticeLog = slog.New(slog.NewTextHandler(&logs, nil))
 	d.exportTurn(context.Background(), otelexport.Outcome(0), contracts.Event{})

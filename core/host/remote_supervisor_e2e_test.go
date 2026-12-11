@@ -223,7 +223,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	holdLocalHub(ctx, t, layout, instID)
 	sup := e2eSupervisor(ctx, t, layout, instID, target, bin)
 	sess := e2eSession(work, backend)
-	sess.Vendor = "claude"
+	sess.Vendor = "banyan"
 	sup.Start(sess)
 	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
 

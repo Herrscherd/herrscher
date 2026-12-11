@@ -129,7 +129,7 @@ func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.MCPSource = noMCPRegistry()
-	a.Backend = "claude"
+	a.Backend = "banyan"
 	dst := t.TempDir()
 	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {

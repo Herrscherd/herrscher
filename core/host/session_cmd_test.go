@@ -131,7 +131,7 @@ func TestCompactRequestsForOneSessionAreMerged(t *testing.T) {
 	}
 }
 
-func TestCompactAcceptsCodexWhenItDeclaresCompactor(t *testing.T) {
+func TestCompactAcceptsCedarWhenItDeclaresCompactor(t *testing.T) {
 	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
 	sessions.lookup("api").compaction.backends[backendfixture.Kind] = true
 	input := contracts.Input{Args: map[string]string{paramName: "api"}}

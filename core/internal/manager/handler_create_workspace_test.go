@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -177,9 +178,9 @@ func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) 
 	if err := st.SetWorkspace("/ws"); err != nil {
 		t.Fatal(err)
 	}
-	fg.cloneErr = fmt.Errorf("github: %w", contracts.ErrForgeNotConnected)
+	fg.cloneErr = fmt.Errorf("clone: %w", contracts.ErrForgeNotConnected)
 	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "clone", "me/app"))
-	if err == nil || !strings.Contains(err.Error(), "herrscher connect github") {
+	if err == nil || !strings.Contains(err.Error(), "herrscher connect "+forgeport.Name()) {
 		t.Fatalf("err = %v, want the connect hint", err)
 	}
 	if len(wt.created) != 0 || len(d.created) != 0 {

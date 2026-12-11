@@ -42,7 +42,7 @@ func TestPRRefusesWhenTheForgeRateLimitIsSpent(t *testing.T) {
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
 	requireRefusal(t, m, runner, backend, "the forge rate limit is reached: try again later")
-	if strings.Contains(screen(m), "herrscher connect github") {
+	if strings.Contains(screen(m), "herrscher connect testforge") {
 		t.Fatalf("rate limit refusal tells to connect again:\n%s", screen(m))
 	}
 }
@@ -130,7 +130,7 @@ func TestPRRefusalSaysTheForgeIsUnreachable(t *testing.T) {
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
 	requireRefusal(t, m, runner, backend, "the forge is unreachable from this host")
-	if strings.Contains(screen(m), "herrscher connect github") {
+	if strings.Contains(screen(m), "herrscher connect testforge") {
 		t.Fatalf("unreachable refusal tells to connect again:\n%s", screen(m))
 	}
 }
@@ -140,7 +140,7 @@ func TestPRRefusalSaysTheCredentialWasRefused(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
-	requireRefusal(t, m, runner, backend, "GitHub refused the saved credential: run `herrscher connect github`")
+	requireRefusal(t, m, runner, backend, "testforge refused the saved credential: run `herrscher connect testforge`")
 }
 
 func TestPRRefusalSaysTheRepositoryIsUnreadable(t *testing.T) {

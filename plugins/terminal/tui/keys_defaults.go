@@ -1,6 +1,12 @@
 package tui
 
-import "slices"
+import (
+	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
+)
 
 const (
 	ctxGlobal          keyContext = "Global"
@@ -469,5 +475,7 @@ func knownKeyActions() []keyAction {
 }
 
 func isKnownKeyAction(action keyAction) bool {
-	return slices.Contains(knownKeyActions(), action) || slices.Contains(claudeReferenceActions(), action)
+	return slices.Contains(knownKeyActions(), action) || slices.ContainsFunc(declaration.Keybindings(), func(declared contracts.KeybindingsDeclaration) bool {
+		return slices.Contains(declared.Actions, string(action))
+	})
 }

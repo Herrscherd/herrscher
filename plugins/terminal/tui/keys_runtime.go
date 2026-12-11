@@ -50,11 +50,11 @@ func (m *model) loadKeys(configDir string) {
 		m.flash = m.tr.t("tui.keys.ignored", map[string]any{tplArgReason: localizedReason(m.tr, err)})
 		section = keysSection{}
 	}
-	claudePath := ""
-	if home, homeErr := os.UserHomeDir(); homeErr == nil {
-		claudePath = filepath.Join(home, ".claude", keybindingsFile)
+	home, homeErr := os.UserHomeDir()
+	if homeErr != nil {
+		home = ""
 	}
-	load := loadKeyBindings(m.tr, claudePath, filepath.Join(configDir, keybindingsFile), section)
+	load := loadKeyBindings(m.tr, home, filepath.Join(configDir, keybindingsFile), section)
 	m.bindings = load.table
 	m.keyTimeout = chordTimeout(load.timeout)
 	m.keyChord = keyPress{}

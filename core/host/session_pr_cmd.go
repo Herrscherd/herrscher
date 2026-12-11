@@ -521,9 +521,9 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return p.messages.Failure(language, err, clitext.SessionPRTimedOut, nil)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return p.messages.Failure(language, err, clitext.SessionPRNotConnected, nil)
+		return p.messages.Failure(language, err, clitext.SessionPRNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()})
 	case errors.Is(err, contracts.ErrForgeUnauthorized):
-		return p.messages.Failure(language, err, clitext.SessionPRUnauthorized, nil)
+		return p.messages.Failure(language, err, clitext.SessionPRUnauthorized, clitext.Params{clitext.ParamForge: forgeport.Name()})
 	case errors.As(err, &limited):
 		return p.messages.Failure(language, err, clitext.SessionPRRateLimited, clitext.Params{clitext.ParamReset: resetText(limited.Reset)})
 	case errors.Is(err, contracts.ErrForgeWrongHost):

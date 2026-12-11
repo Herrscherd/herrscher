@@ -277,6 +277,7 @@ const (
 	ParamReply      = "Reply"
 	ParamBrief      = "Brief"
 	ParamHost       = "Host"
+	ParamForge      = "Forge"
 	ParamWhere      = "Where"
 	ParamCadence    = "Cadence"
 	ParamAgent      = "Agent"

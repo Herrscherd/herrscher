@@ -292,7 +292,7 @@
   },
   {
     "id": "tui.overview.subtitle",
-    "other": "terminal and Discord together"
+    "other": "every gateway together"
   },
   {
     "id": "tui.overview.no_match",
@@ -763,7 +763,7 @@
   },
   {
     "id": "tui.statusline.note_vendor",
-    "other": "claude, codex, cursor, grok, antigravity"
+    "other": "{{.Backends}}"
   },
   {
     "id": "tui.statusline.field_repo",
@@ -835,7 +835,7 @@
   },
   {
     "id": "tui.statusline.note_quota",
-    "other": "Claude subscription"
+    "other": "backend subscription"
   },
   {
     "id": "tui.status.queued_count",
@@ -2229,6 +2229,10 @@
     "other": "(no skill in {{.Dir}})"
   },
   {
+    "id": "tui.skills.none_declared",
+    "other": "(no skill)"
+  },
+  {
     "id": "tui.skills.browse",
     "other": "browse"
   },
@@ -2447,11 +2451,11 @@
   },
   {
     "id": "tui.diffgit.forge_not_connected",
-    "other": "no GitHub connection on this host: run `herrscher connect github`"
+    "other": "no {{.Forge}} connection on this host: run `herrscher connect {{.Forge}}`"
   },
   {
     "id": "tui.diffgit.forge_unauthorized",
-    "other": "GitHub refused the saved credential: run `herrscher connect github`"
+    "other": "{{.Forge}} refused the saved credential: run `herrscher connect {{.Forge}}`"
   },
   {
     "id": "tui.diffgit.forge_rate_limited",

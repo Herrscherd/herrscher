@@ -263,7 +263,7 @@ func hostKeys() map[Key][]string {
 		HostErrConflictingPlacement:     nil,
 		HostErrCloneUnsupported:         {ParamHost},
 		HostErrCloneFailed:              {ParamErr},
-		HostErrForgeNotConnected:        nil,
+		HostErrForgeNotConnected:        {ParamForge},
 		HostErrRepoSpec:                 nil,
 		HostErrNoHostRegistered:         {ParamHost},
 		HostErrAccountVendor:            {ParamAccount},

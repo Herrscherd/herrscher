@@ -25,6 +25,16 @@ const (
 	Telemetry = telemetryName
 	// SkillsDir is the directory the fixture loads skills from.
 	SkillsDir = skillsDir
+	// KeybindingsFile is the key bindings file of the fixture, relative to the home directory.
+	KeybindingsFile = keybindingsFile
+	// KeybindingsSchema is the URL of the schema of KeybindingsFile.
+	KeybindingsSchema = keybindingsSchema
+	// KeybindingsDocs is the URL of the documentation of KeybindingsFile.
+	KeybindingsDocs = keybindingsDocs
+	// KeyAction is an action only the fixture knows.
+	KeyAction = "testbackend:dance"
+	// KeyContext is a key context only the fixture knows.
+	KeyContext = "TestbackendFloor"
 	// SettingsFile is the settings file the fixture reads the shell hooks and rules of a project or a home from, a JSON ShellRules.
 	SettingsFile = settingsFile
 	// MCPConfigExtension is the extension of the MCP configuration files of the fixture, the JSON the host reads after a first line that is not.
@@ -77,6 +87,9 @@ const (
 	transcriptsDir    = "transcripts"
 	homeDir           = ".testbackend"
 	skillsDir         = homeDir + "/skills"
+	keybindingsFile   = homeDir + "/keybindings.json"
+	keybindingsSchema = "https://keys.testpool.example/schema.json"
+	keybindingsDocs   = "https://keys.testpool.example/docs"
 	settingsFile      = homeDir + "/settings.json"
 	configFile        = "session.json"
 	agentsFile        = "AGENTS.md"
@@ -244,6 +257,13 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			MCPConfig:     mcpConfigFormat{},
 			ShellSettings: shellSettings{},
 			SkillsDir:     skillsDir,
+			Keybindings: contracts.KeybindingsDeclaration{
+				Path:      keybindingsFile,
+				Actions:   []string{KeyAction},
+				Contexts:  []string{KeyContext},
+				SchemaURL: keybindingsSchema,
+				DocsURL:   keybindingsDocs,
+			},
 		},
 	}
 }

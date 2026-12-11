@@ -10,8 +10,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -41,7 +39,7 @@ func TestSkillsPanelRendersRows(t *testing.T) {
 func TestSkillsPanelEmpty(t *testing.T) {
 	m := newTestModel()
 	m.skillsOpen = true
-	if !strings.Contains(m.skillsView(), "no skill in") {
+	if !strings.Contains(m.skillsView(), "no skill in ~/"+backendfixture.SkillsDir) {
 		t.Fatalf("empty panel must explain there are no skills: %q", m.skillsView())
 	}
 }
@@ -80,9 +78,6 @@ func TestSkillPanelSeesTheRootsTheMenuScans(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stateDir, "config.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	registered := contracts.Default
-	t.Cleanup(func() { contracts.Default = registered })
-	backendfixture.Declare(&contracts.Default)
 	cwd := t.TempDir()
 	writeSkill(t, filepath.Join(cwd, filepath.FromSlash(backendfixture.SkillsDir), "proj"), "proj")
 

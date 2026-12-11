@@ -412,7 +412,7 @@ func TestArgsWithSpacesAreQuoted(t *testing.T) {
 }
 
 func TestDefaultCmdBakedIntoUnit(t *testing.T) {
-	const cmd = "claude --model claude-opus-4-8 --effort low"
+	const cmd = "banyan --model banyan-opal-4-8 --effort low"
 	for _, goos := range []string{"linux", "darwin", "windows"} {
 		c := testConfig(goos)
 		c.ExtraArgs = []string{"--cmd", cmd}
@@ -421,7 +421,7 @@ func TestDefaultCmdBakedIntoUnit(t *testing.T) {
 			t.Fatalf("plan %s: %v", goos, err)
 		}
 		content := p.Files[0].Content
-		if !strings.Contains(content, "claude-opus-4-8") {
+		if !strings.Contains(content, "banyan-opal-4-8") {
 			t.Errorf("%s: ExecStart missing the baked model:\n%s", goos, content)
 		}
 		if strings.Contains(content, "--cmd "+cmd) {
@@ -431,7 +431,7 @@ func TestDefaultCmdBakedIntoUnit(t *testing.T) {
 }
 
 func TestConfigScaffoldInPlan(t *testing.T) {
-	const cmd = "claude --model claude-opus-4-8 --effort low"
+	const cmd = "banyan --model banyan-opal-4-8 --effort low"
 	for _, goos := range []string{"linux", "darwin", "windows"} {
 		c := testConfig(goos)
 		c.ConfigPath = "/home/me/.config/herrscher/config.json"

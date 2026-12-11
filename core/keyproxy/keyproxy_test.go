@@ -60,7 +60,7 @@ func openProxyWithLog(t *testing.T, upstreamURL string, provider config.Provider
 	provider.BaseURL = upstreamURL
 	provider.Sources = sources
 	loader := Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	keysConfig := &config.KeysConfig{Providers: map[string]config.ProviderKeys{config.ProviderAnthropic: provider}}
+	keysConfig := &config.KeysConfig{Providers: map[string]config.ProviderKeys{testPool: provider}}
 	proxy, err := Open(context.Background(), keysConfig, loader, log)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -75,9 +75,9 @@ func openProxyWithLog(t *testing.T, upstreamURL string, provider config.Provider
 
 func grantFor(t *testing.T, proxy *Proxy) Grant {
 	t.Helper()
-	route, ok := proxy.Provider(config.ProviderAnthropic)
+	route, ok := proxy.Provider(testPool)
 	if !ok {
-		t.Fatal("anthropic route missing")
+		t.Fatal("arbor route missing")
 	}
 	grant, err := proxy.Grant(route)
 	if err != nil {
@@ -238,7 +238,7 @@ func TestSecretNeverPrintsItsValue(t *testing.T) {
 }
 
 func TestPoolRetryAfterOverridesCooldown(t *testing.T) {
-	pool := NewPool("anthropic", []Secret{{name: "a"}, {name: "b"}}, PoolOptions{
+	pool := NewPool("arbor", []Secret{{name: "a"}, {name: "b"}}, PoolOptions{
 		Strategy: config.StrategyFailover,
 		Cooldown: time.Hour,
 	})
@@ -252,7 +252,7 @@ func TestPoolRetryAfterOverridesCooldown(t *testing.T) {
 }
 
 func TestPoolStateCountsTheCoolingKeysAndTheirStatus(t *testing.T) {
-	pool := NewPool("anthropic", []Secret{{name: "a"}, {name: "b"}, {name: "c"}}, PoolOptions{
+	pool := NewPool("arbor", []Secret{{name: "a"}, {name: "b"}, {name: "c"}}, PoolOptions{
 		Strategy: config.StrategyFailover,
 		Cooldown: time.Hour,
 	})
@@ -260,7 +260,7 @@ func TestPoolStateCountsTheCoolingKeysAndTheirStatus(t *testing.T) {
 	pool.cool(1, now, 4*time.Minute, http.StatusTooManyRequests)
 
 	state := pool.State(now.Add(time.Minute))
-	want := PoolState{Provider: "anthropic", Keys: 3, Usable: 2, LastStatus: http.StatusTooManyRequests, CoolingFor: 3 * time.Minute}
+	want := PoolState{Provider: "arbor", Keys: 3, Usable: 2, LastStatus: http.StatusTooManyRequests, CoolingFor: 3 * time.Minute}
 	if state != want {
 		t.Fatalf("State = %+v, want %+v", state, want)
 	}
@@ -399,5 +399,23 @@ func TestSecretsNeverReachTheLog(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), "sk-") {
 		t.Fatalf("a key value reached the log: %s", logs.String())
+	}
+}
+
+func TestAPoolGoesWhereItsBackendDeclaresUnlessItsConfigurationSaysOtherwise(t *testing.T) {
+	loader := Loader{Vault: func(context.Context, string) (string, error) { return "secret", nil }}
+	for configured, want := range map[string]string{"": "https://api.arbor.example", "https://own.example": "https://own.example"} {
+		pool := config.ProviderKeys{BaseURL: configured, Sources: []config.KeySource{{Name: "main", Vault: "main"}}}
+		loaded, err := Load(t.Context(), &config.KeysConfig{Providers: map[string]config.ProviderKeys{testPool: pool}}, loader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if route := loaded.providers[testPool]; route.Upstream.String() != want || route.Auth != AuthXAPIKey {
+			t.Errorf("route of a pool configured %q = %s as %s, want %s as %s", configured, route.Upstream, route.Auth, want, AuthXAPIKey)
+		}
+	}
+	undeclared := &config.KeysConfig{Providers: map[string]config.ProviderKeys{"undeclared": {BaseURL: "https://own.example", Sources: []config.KeySource{{Name: "main", Vault: "main"}}}}}
+	if _, err := Load(t.Context(), undeclared, loader); !errors.Is(err, config.ErrKeysProvider) {
+		t.Fatalf("a pool no backend declares: err = %v, want ErrKeysProvider", err)
 	}
 }

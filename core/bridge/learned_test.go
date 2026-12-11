@@ -42,7 +42,7 @@ func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 
 	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
-	found := skills.Discover([]string{learnedRoot(cwd)})
+	found := skills.Discover([]string{skills.LearnedRoots(cwd)[0]})
 	if len(found) != 1 {
 		t.Fatalf("Discover found %d skills, want 1", len(found))
 	}
@@ -64,7 +64,7 @@ func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 func TestProjectionIsStableAcrossRuns(t *testing.T) {
 	cwd := t.TempDir()
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/x", "t", "b")}}
-	path := filepath.Join(learnedRoot(cwd), "x", "SKILL.md")
+	path := filepath.Join(skills.LearnedRoots(cwd)[0], "x", "SKILL.md")
 
 	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 	first, err := os.ReadFile(path)
@@ -85,21 +85,21 @@ func TestProjectionRemovesWhatIsNoLongerProjected(t *testing.T) {
 	cwd := t.TempDir()
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/gone", "t", "b")}}
 	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
-	if len(skills.Discover([]string{learnedRoot(cwd)})) != 1 {
+	if len(skills.Discover([]string{skills.LearnedRoots(cwd)[0]})) != 1 {
 		t.Fatal("setup: the skill was not projected")
 	}
 
 	orch.nodes = nil
 	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
 
-	if got := skills.Discover([]string{learnedRoot(cwd)}); len(got) != 0 {
+	if got := skills.Discover([]string{skills.LearnedRoots(cwd)[0]}); len(got) != 0 {
 		t.Errorf("an archived skill still lives on disk: %v", got)
 	}
 }
 
 func TestProjectionTouchesNothingOutsideItsOwnRoot(t *testing.T) {
 	cwd := t.TempDir()
-	handWritten := filepath.Join(cwd, ".claude", "skills", "mine")
+	handWritten := filepath.Join(cwd, ".testbackend", "skills", "mine")
 	if err := os.MkdirAll(handWritten, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestProjectionIsSilentWithoutTheCapability(t *testing.T) {
 	cwd := t.TempDir()
 	ProjectLearnedSkills(context.Background(), testLogger(), plainOrch{}, cwd)
 	ProjectLearnedSkills(context.Background(), testLogger(), nil, cwd)
-	if _, err := os.Stat(learnedRoot(cwd)); !os.IsNotExist(err) {
+	if _, err := os.Stat(skills.LearnedRoots(cwd)[0]); !os.IsNotExist(err) {
 		t.Errorf("an orchestrator without the capability still made a root: %v", err)
 	}
 }
@@ -130,7 +130,7 @@ func TestProjectionIsSilentWithoutTheCapability(t *testing.T) {
 func TestProjectionSurvivesAnUnreachableVault(t *testing.T) {
 	cwd := t.TempDir()
 	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{err: errors.New("vault unreachable")}, cwd)
-	if _, err := os.Stat(learnedRoot(cwd)); !os.IsNotExist(err) {
+	if _, err := os.Stat(skills.LearnedRoots(cwd)[0]); !os.IsNotExist(err) {
 		t.Errorf("wrote a root despite the error: %v", err)
 	}
 }
@@ -192,13 +192,13 @@ func TestSkillRootsPutsLearnedBetweenRepoAndGlobal(t *testing.T) {
 	if len(roots) != 4 {
 		t.Fatalf("%d roots, want 4: %v", len(roots), roots)
 	}
-	if roots[0] != filepath.Join(string(filepath.Separator), "wt", ".claude", "skills") {
+	if roots[0] != filepath.Join(string(filepath.Separator), "wt", ".testbackend", "skills") {
 		t.Errorf("roots[0] = %q; a repository skill must win", roots[0])
 	}
-	if roots[1] != learnedRoot("/wt") {
+	if roots[1] != skills.LearnedRoots("/wt")[0] {
 		t.Errorf("roots[1] = %q, want the projection root", roots[1])
 	}
-	if strings.HasPrefix(roots[2], "/wt") || !strings.HasSuffix(roots[2], filepath.Join(".claude", "skills")) {
+	if strings.HasPrefix(roots[2], "/wt") || !strings.HasSuffix(roots[2], filepath.Join(".testbackend", "skills")) {
 		t.Errorf("roots[2] = %q, want the user-global root", roots[2])
 	}
 	if roots[3] != "/extra" {
@@ -225,27 +225,6 @@ func TestReportSkillUseIsSilentWithoutTheCapability(_ *testing.T) {
 	reportSkillUse(context.Background(), nil, []string{"alpha"})
 }
 
-func TestProjectionRemovesTheFormerRoot(t *testing.T) {
-	cwd := t.TempDir()
-	legacy := filepath.Join(skills.LegacyLearnedRoot(cwd), "retry-http", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte("---\nname: retry-http\n---\nold\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
-
-	ProjectLearnedSkills(context.Background(), testLogger(), orch, cwd)
-
-	if _, err := os.Stat(skills.LegacyLearnedRoot(cwd)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("former root still present (%v), so a stale copy of the skill outlives its node", err)
-	}
-	if got := skills.Discover([]string{learnedRoot(cwd)}); len(got) != 1 {
-		t.Fatalf("Discover found %d skills under the new root, want 1", len(got))
-	}
-}
-
 func TestProjectionRefusesALinkedHome(t *testing.T) {
 	outside := t.TempDir()
 	kept := filepath.Join(outside, "skills", "mine", "SKILL.md")
@@ -266,7 +245,7 @@ func TestProjectionRefusesALinkedHome(t *testing.T) {
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatalf("a file outside the worktree was removed through a linked .herrscher: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(outside, ".claude")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(outside, ".testbackend")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the projection wrote outside the worktree through a linked .herrscher (%v)", err)
 	}
 }
@@ -274,10 +253,10 @@ func TestProjectionRefusesALinkedHome(t *testing.T) {
 func TestProjectionRefusesALinkedSkillDirectory(t *testing.T) {
 	outside := t.TempDir()
 	cwd := t.TempDir()
-	if err := os.MkdirAll(learnedRoot(cwd), 0o700); err != nil {
+	if err := os.MkdirAll(skills.LearnedRoots(cwd)[0], 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(learnedRoot(cwd), "retry-http")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(skills.LearnedRoots(cwd)[0], "retry-http")); err != nil {
 		t.Fatal(err)
 	}
 	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
@@ -295,7 +274,7 @@ func TestProjectionReplacesALinkedSkillFileWithoutWritingItsTarget(t *testing.T)
 		t.Fatal(err)
 	}
 	cwd := t.TempDir()
-	dir := filepath.Join(learnedRoot(cwd), "retry-http")
+	dir := filepath.Join(skills.LearnedRoots(cwd)[0], "retry-http")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -312,23 +291,6 @@ func TestProjectionReplacesALinkedSkillFileWithoutWritingItsTarget(t *testing.T)
 	info, err := os.Lstat(filepath.Join(dir, "SKILL.md"))
 	if err != nil || info.Mode()&os.ModeSymlink != 0 {
 		t.Fatalf("SKILL.md is still a link (%v, %v), want the projected file", info, err)
-	}
-}
-
-func TestProjectionKeepsTheFormerRootWhenTheVaultFails(t *testing.T) {
-	cwd := t.TempDir()
-	legacy := filepath.Join(skills.LegacyLearnedRoot(cwd), "retry-http", "SKILL.md")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte("---\nname: retry-http\n---\nold\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	ProjectLearnedSkills(context.Background(), testLogger(), &learnedOrch{err: errors.New("vault down")}, cwd)
-
-	if _, err := os.Stat(legacy); err != nil {
-		t.Fatalf("the former projection was removed while nothing replaced it: %v", err)
 	}
 }
 

@@ -16,7 +16,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if err := os.Setenv("HERRSCHER_BACKEND", "claude"); err != nil {
+	if err := os.Setenv("HERRSCHER_BACKEND", "banyan"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

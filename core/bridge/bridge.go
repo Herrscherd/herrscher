@@ -1,7 +1,7 @@
 // Package bridge implements the bridge as a pure backend runner: the daemon hub
 // owns all gateway I/O and feeds inputs over a control socket, the bridge runs
 // the injected backend per turn and emits events back. The loop is
-// model-agnostic: it never knows which backend (Claude, …) responds.
+// model-agnostic: it never knows which backend responds.
 package bridge
 
 import (
@@ -29,7 +29,7 @@ var (
 
 // BackendFactory builds the model-edge backend for a resolved channel. It is
 // injected so core stays free of any model-specific code: the binary supplies a
-// factory closing over its chosen backend (e.g. claude.NewBackend). The channel
+// factory closing over its chosen backend. The channel
 // id is passed because a backend may key its session/process on it, and the
 // channel can be created inside Run.
 type BackendFactory func(channelID string) (contracts.Backend, error)

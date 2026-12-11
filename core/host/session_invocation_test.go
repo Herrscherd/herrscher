@@ -14,20 +14,20 @@ func TestSessionModelAndEffortComeFromTheCatalogThenTheInvocation(t *testing.T) 
 	}{
 		{
 			name:   "le catalogue prime sur l'invocation",
-			sess:   state.Session{ModelID: "claude-opus-5", Cmd: "claude --model claude-opus-4-8 --effort low"},
-			model:  "claude-opus-5",
+			sess:   state.Session{ModelID: "banyan-opal-5", Cmd: "banyan --model banyan-opal-4-8 --effort low"},
+			model:  "banyan-opal-5",
 			effort: "low",
 		},
 		{
 			name:   "sans catalogue, l'invocation dit le modele",
-			sess:   state.Session{Cmd: "claude --model claude-opus-4-8 --effort medium"},
-			model:  "claude-opus-4-8",
+			sess:   state.Session{Cmd: "banyan --model banyan-opal-4-8 --effort medium"},
+			model:  "banyan-opal-4-8",
 			effort: "medium",
 		},
 		{
 			name:   "la forme collee est lue aussi",
-			sess:   state.Session{Cmd: "codex --model=gpt-5.6 --effort=high"},
-			model:  "gpt-5.6",
+			sess:   state.Session{Cmd: "cedar --model=gum-5.6 --effort=high"},
+			model:  "gum-5.6",
 			effort: "high",
 		},
 		{
@@ -36,7 +36,7 @@ func TestSessionModelAndEffortComeFromTheCatalogThenTheInvocation(t *testing.T) 
 		},
 		{
 			name: "un drapeau sans valeur ne rend rien",
-			sess: state.Session{Cmd: "claude --model"},
+			sess: state.Session{Cmd: "banyan --model"},
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {

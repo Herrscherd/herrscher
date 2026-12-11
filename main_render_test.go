@@ -42,8 +42,7 @@ func TestDefaultConfigRendersTheRealGatewaySettingsInFrench(t *testing.T) {
 		t.Fatalf("DefaultConfig() with the real plugins: %v", err)
 	}
 	want := map[string]string{
-		"DISCORD_BOT_TOKEN": "jeton du bot Discord",
-		"TERMINAL_LEARN":    "la session qu'un lancement ouvre apprend : false rétablit une session qui n'enregistre rien",
+		"TERMINAL_LEARN": "la session qu'un lancement ouvre apprend : false rétablit une session qui n'enregistre rien",
 	}
 	got := make(map[string]string)
 	for _, v := range cfg.EnvVars {
@@ -78,6 +77,9 @@ func TestRunRefusesACatalogCollisionBeforeAnyCommand(t *testing.T) {
 	}
 	if want := refusal.Error() + "\n"; stderr != want {
 		t.Fatalf("stderr = %q, want exactly the refusal line %q", stderr, want)
+	}
+	if code, _, _ := runCaptured(t, "approve", "hook"); code != exitToolCallBlocked {
+		t.Fatalf("approval hook exit = %d on a catalog collision, want %d: any other status lets the call run", code, exitToolCallBlocked)
 	}
 }
 

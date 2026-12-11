@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 func TestHelpGivesEachKeyOneMeaning(t *testing.T) {
@@ -39,22 +42,25 @@ func chordKey(name string) tea.KeyMsg {
 	return keyFor(name)
 }
 
-func loadForTest(t *testing.T, herrscher, claude string, section keysSection) keyLoad {
+func loadForTest(t *testing.T, herrscher, imported string, section keysSection) keyLoad {
 	t.Helper()
 	dir := t.TempDir()
 	herrscherPath := filepath.Join(dir, keybindingsFile)
-	claudePath := filepath.Join(dir, "claude-keybindings.json")
 	if herrscher != "" {
 		if err := os.WriteFile(herrscherPath, []byte(herrscher), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if claude != "" {
-		if err := os.WriteFile(claudePath, []byte(claude), 0o644); err != nil {
+	if imported != "" {
+		backendPath := filepath.Join(dir, filepath.FromSlash(backendfixture.KeybindingsFile))
+		if err := os.MkdirAll(filepath.Dir(backendPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(backendPath, []byte(imported), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return loadKeyBindings(testTranslator(), claudePath, herrscherPath, section)
+	return loadKeyBindings(testTranslator(), dir, herrscherPath, section)
 }
 
 func actionOf(t *testing.T, table *keyTable, chord string, stack ...keyContext) keyAction {
@@ -71,7 +77,7 @@ func chatStack() []keyContext {
 	return []keyContext{ctxChat, ctxGlobal}
 }
 
-func TestClaudeDefaultsProduceClaudeActions(t *testing.T) {
+func TestDefaultKeysProduceTheirActions(t *testing.T) {
 	table := loadForTest(t, "", "", keysSection{}).table
 	cases := map[string]keyAction{
 		"ctrl+c":        actInterrupt,
@@ -103,17 +109,17 @@ func TestClaudeDefaultsProduceClaudeActions(t *testing.T) {
 	}
 }
 
-func TestConflictsGoToClaudeAndHerrscherMovesUnderCtrlX(t *testing.T) {
+func TestConventionalKeysWinAndHerrscherMovesUnderCtrlX(t *testing.T) {
 	table := loadForTest(t, "", "", keysSection{}).table
-	claudeWins := map[string]keyAction{
+	conventional := map[string]keyAction{
 		"ctrl+d": actExit,
 		"ctrl+t": actToggleTodos,
 		"ctrl+o": actToggleTranscript,
 		"ctrl+g": actExternalEditor,
 	}
-	for chord, want := range claudeWins {
+	for chord, want := range conventional {
 		if got := actionOf(t, table, chord, chatStack()...); got != want {
-			t.Errorf("%s = %q, want Claude action %q", chord, got, want)
+			t.Errorf("%s = %q, want the conventional action %q", chord, got, want)
 		}
 	}
 	moved := map[string]keyAction{
@@ -197,16 +203,45 @@ func TestUserBindingAddsAndOverridesAfterDefaults(t *testing.T) {
 	}
 }
 
-func TestClaudeFileIsImportedAndCanBeDisabled(t *testing.T) {
-	claude := `{"$schema":"https://www.schemastore.org/claude-code-keybindings.json","bindings":[{"context":"Chat","bindings":{"ctrl+q":"chat:clearScreen"}}]}`
-	imported := loadForTest(t, "", claude, keysSection{})
+func TestTheBackendFileIsImportedAndCanBeDisabled(t *testing.T) {
+	file := `{"$schema":"https://example.test/schema.json","bindings":[{"context":"Chat","bindings":{"ctrl+q":"chat:clearScreen"}}]}`
+	imported := loadForTest(t, "", file, keysSection{})
 	if got := actionOf(t, imported.table, "ctrl+q", chatStack()...); got != "chat:clearScreen" {
 		t.Fatalf("imported ctrl+q = %q", got)
 	}
 	disabled := false
-	off := loadForTest(t, "", claude, keysSection{ImportClaude: &disabled})
+	off := loadForTest(t, "", file, keysSection{ImportBackend: &disabled})
 	if got := actionOf(t, off.table, "ctrl+q", chatStack()...); got != "" {
 		t.Fatalf("ctrl+q bound to %q with import disabled", got)
+	}
+}
+
+func TestTheBackendActionsAndContextsAreAcceptedInBothFiles(t *testing.T) {
+	file := `{"bindings":[{"context":"` + backendfixture.KeyContext + `","bindings":{"ctrl+q":"` + backendfixture.KeyAction + `"}}]}`
+	for name, load := range map[string]keyLoad{
+		"herrscher file": loadForTest(t, file, "", keysSection{}),
+		"backend file":   loadForTest(t, "", file, keysSection{}),
+	} {
+		if len(load.problems) > 0 {
+			t.Errorf("%s: problems = %s, want none", name, joinProblems(load.problems))
+		}
+	}
+}
+
+func TestTheSkeletonPointsAtTheBackendSchema(t *testing.T) {
+	var file keyFile
+	if err := json.Unmarshal(keybindingsSkeleton(), &file); err != nil {
+		t.Fatal(err)
+	}
+	if file.Schema != backendfixture.KeybindingsSchema || file.Docs != backendfixture.KeybindingsDocs {
+		t.Fatalf("schema = %q, docs = %q, want those the backend declares", file.Schema, file.Docs)
+	}
+}
+
+func TestAProblemNamesTheBackendFileUnderTheHome(t *testing.T) {
+	load := loadForTest(t, "", `{"bindings": [`, keysSection{})
+	if joined := joinProblems(load.problems); !strings.Contains(joined, "~/"+backendfixture.KeybindingsFile) {
+		t.Fatalf("problems = %q, want the file named under the home", joined)
 	}
 }
 

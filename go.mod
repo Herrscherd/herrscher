@@ -7,24 +7,24 @@ toolchain go1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
-	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261210202644-59f8723b7f78
+	github.com/Herrscherd/herrscher-antigravity-backend v0.2.2-0.20261211051500-5dbc7e1b516c
 	github.com/Herrscherd/herrscher-calendar v0.6.1-0.20261209042859-bc3a6e31ffbc
-	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261210202042-0f3cdc4712b1
-	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261210212056-dc4a89e7f42d
-	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261210235358-488026d71c85
-	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261210202641-a86008456128
-	github.com/Herrscherd/herrscher-discord-gateway v0.35.1-0.20261209002712-3faa3efa4088
-	github.com/Herrscherd/herrscher-github-forge v0.9.1-0.20261209220848-c9982179138e
-	github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261210202638-4863c33861af
-	github.com/Herrscherd/herrscher-jev-compactor v0.4.1-0.20261209042901-04e44eb51190
-	github.com/Herrscherd/herrscher-llm-extractor v0.4.0
+	github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261211054941-be9e3be6b094
+	github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261211051451-985d907a3ee1
+	github.com/Herrscherd/herrscher-contracts v0.76.1-0.20261211100920-993a6c621174
+	github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261211051456-0d94eddc700a
+	github.com/Herrscherd/herrscher-discord-gateway v0.36.1-0.20261211052020-76b331ef3670
+	github.com/Herrscherd/herrscher-github-forge v0.10.1-0.20261211052051-6ab098de5e04
+	github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261211051453-c8bdd000f116
+	github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45
+	github.com/Herrscherd/herrscher-llm-extractor v0.4.1-0.20261211052056-f7105cc08094
 	github.com/Herrscherd/herrscher-mail v0.3.1-0.20261209043116-1c94d76bc199
-	github.com/Herrscherd/herrscher-obsidian-memory v0.7.1-0.20261209042904-6253bfb571d0
-	github.com/Herrscherd/herrscher-orchestrator v0.7.1-0.20261209051057-ae0a97c3f0b3
+	github.com/Herrscherd/herrscher-obsidian-memory v0.8.1-0.20261211052031-6540775e8357
+	github.com/Herrscherd/herrscher-orchestrator v0.8.1-0.20261211054902-4dba2013d88f
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.2.1-0.20261209042816-88db2115cea5
-	github.com/Herrscherd/herrscher-superset-skills v0.4.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.5.1-0.20261209002628-9ea74453103a
+	github.com/Herrscherd/herrscher-superset-skills v0.4.1-0.20261211052040-134dce318635
+	github.com/Herrscherd/herrscher-telegram-gateway v0.6.1-0.20261211052025-0b92639f1a6c
 	github.com/Herrscherd/herrscher-transport v0.8.1
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1

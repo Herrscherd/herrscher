@@ -23,7 +23,7 @@ const (
 
 func connectKeys() map[Key][]string {
 	return map[Key][]string{
-		ConnectUsage:         nil,
+		ConnectUsage:         {ParamForge},
 		ConnectHostInvalid:   {ParamErr},
 		ConnectDone:          {ParamHost},
 		ConnectFailed:        {ParamHost, ParamErr},

@@ -282,17 +282,17 @@ func TestDelegateCreatesWorkerOnLeadBranchWithParent(t *testing.T) {
 	}
 }
 
-func TestDelegateInheritsCodexTargetFromLeadWithoutAgentOverride(t *testing.T) {
+func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
-	parentCmd := "codex --model gpt-5.6-terra --effort medium"
+	parentCmd := "cedar --model gum-5.6-terra --effort medium"
 	c := newCoordinator(newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter"}}},
 		&fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{
 			Name: "orchestrator", Project: "test", Worktree: "/wt/orchestrator",
-			Vendor: "codex", Cmd: parentCmd,
+			Vendor: "cedar", Cmd: parentCmd,
 		}}},
 		&fakeCloser{},
 		func(sess, task string) bool {
@@ -306,8 +306,8 @@ func TestDelegateInheritsCodexTargetFromLeadWithoutAgentOverride(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
-	if cr.vendor != "codex" || cr.spec.Cmd != parentCmd {
-		t.Fatalf("worker target = vendor %q cmd %q, want inherited codex target %q", cr.vendor, cr.spec.Cmd, parentCmd)
+	if cr.vendor != "cedar" || cr.spec.Cmd != parentCmd {
+		t.Fatalf("worker target = vendor %q cmd %q, want inherited cedar target %q", cr.vendor, cr.spec.Cmd, parentCmd)
 	}
 }
 
@@ -316,12 +316,12 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 	c := newCoordinator(newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {
-			Name: "scripter", Backend: "claude", Cmd: "claude --model sonnet",
+			Name: "scripter", Backend: "banyan", Cmd: "banyan --model spruce",
 		}}},
 		&fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{
 			Name: "orchestrator", Worktree: "/wt/orchestrator",
-			Vendor: "codex", Cmd: "codex --model gpt-5.6-terra --effort medium",
+			Vendor: "cedar", Cmd: "cedar --model gum-5.6-terra --effort medium",
 		}}},
 		&fakeCloser{},
 		func(string, string) bool { return true },
@@ -337,7 +337,7 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 	}
 }
 
-func TestDelegateKeepsClaudeDefaultsWhenNoParentTarget(t *testing.T) {
+func TestDelegateKeepsBanyanDefaultsWhenNoParentTarget(t *testing.T) {
 	cr := &fakeCreator{}
 	c := newCoordinator(newHostMessages(),
 		cr,
@@ -354,7 +354,7 @@ func TestDelegateKeepsClaudeDefaultsWhenNoParentTarget(t *testing.T) {
 		t.Fatalf("delegate: %v", err)
 	}
 	if cr.vendor != "" || cr.spec.Cmd != "" {
-		t.Fatalf("default Claude target should stay implicit, got vendor %q cmd %q", cr.vendor, cr.spec.Cmd)
+		t.Fatalf("default Banyan target should stay implicit, got vendor %q cmd %q", cr.vendor, cr.spec.Cmd)
 	}
 }
 
@@ -1199,8 +1199,8 @@ func TestDelegateAsRoleStartsWorkerOnRoleModel(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude", Cmd: "claude --model opus"},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
+		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: "banyan --model opal"},
 		&seeded)
 
 	worker, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1212,11 +1212,11 @@ func TestDelegateAsRoleStartsWorkerOnRoleModel(t *testing.T) {
 	if worker != "lead-scripter" {
 		t.Fatalf("worker = %q, want lead-scripter", worker)
 	}
-	if cr.model != "gpt-mini" {
-		t.Fatalf("worker model = %q, want the role model gpt-mini", cr.model)
+	if cr.model != "gum-mini" {
+		t.Fatalf("worker model = %q, want the role model gum-mini", cr.model)
 	}
-	if cr.vendor != "codex" {
-		t.Fatalf("worker vendor = %q, want the agent backend codex", cr.vendor)
+	if cr.vendor != "cedar" {
+		t.Fatalf("worker vendor = %q, want the agent backend cedar", cr.vendor)
 	}
 	if cr.spec.Cmd != "" {
 		t.Fatalf("worker inherited the lead command %q, a role must route by model", cr.spec.Cmd)
@@ -1233,8 +1233,8 @@ func TestDelegateAsRoleWithoutBackendUsesLeadVendor(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"summary": "gpt-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "codex"},
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"summary": "gum-mini"}},
+		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "cedar"},
 		&seeded)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1242,18 +1242,18 @@ func TestDelegateAsRoleWithoutBackendUsesLeadVendor(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("delegate as role: %v", err)
 	}
-	if cr.vendor != "codex" || cr.model != "gpt-mini" {
-		t.Fatalf("worker vendor/model = %q/%q, want codex/gpt-mini", cr.vendor, cr.model)
+	if cr.vendor != "cedar" || cr.model != "gum-mini" {
+		t.Fatalf("worker vendor/model = %q/%q, want cedar/gum-mini", cr.vendor, cr.model)
 	}
 }
 
 func TestDelegateWithoutRoleKeepsCurrentRouting(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
-	parentCmd := "claude --model opus"
+	parentCmd := "banyan --model opal"
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gpt-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude", Cmd: parentCmd},
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
+		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: parentCmd},
 		&seeded)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1264,20 +1264,20 @@ func TestDelegateWithoutRoleKeepsCurrentRouting(t *testing.T) {
 	if cr.model != "" {
 		t.Fatalf("delegate without a role set model %q, want none", cr.model)
 	}
-	if cr.vendor != "claude" || cr.spec.Cmd != parentCmd {
+	if cr.vendor != "banyan" || cr.spec.Cmd != parentCmd {
 		t.Fatalf("delegate without a role = vendor %q cmd %q, want the lead target", cr.vendor, cr.spec.Cmd)
 	}
 }
 
 func TestDelegateUnknownRoleRefusedBeforeCreating(t *testing.T) {
 	for _, target := range []agent.Agent{
-		{Name: "scripter", Backend: "codex"},
-		{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"summary": "gpt-mini"}},
+		{Name: "scripter", Backend: "cedar"},
+		{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"summary": "gum-mini"}},
 	} {
 		cr := &fakeCreator{}
 		var seeded []string
 		c := newRoleCoordinator(cr, target,
-			state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude"},
+			state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 			&seeded)
 
 		_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1302,8 +1302,8 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 	cr := &fakeCreator{err: errors.New("créations refusées")}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude"},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
+		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 		&seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1312,18 +1312,18 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 	if err == nil {
 		t.Fatal("a failed create must fail the delegation")
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "delegate as scripter/research (model gpt-mini)") {
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "delegate as scripter/research (model gum-mini)") {
 		t.Fatalf("English error does not name the role and model: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "délégation en scripter/research (modèle gpt-mini)") {
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "délégation en scripter/research (modèle gum-mini)") {
 		t.Fatalf("French error does not name the role and model: %q", got)
 	}
 }
 
 func TestModelErrorsRenderInFrench(t *testing.T) {
 	messages := newHostMessages()
-	mismatch := &modelBackendMismatchError{Model: "gpt-mini", Owner: "codex", Requested: "claude"}
-	if got := errorTextIn(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gpt-mini » appartient au backend « codex »") {
+	mismatch := &modelBackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
+	if got := errorTextIn(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
 		t.Fatalf("French mismatch error = %q", got)
 	}
 	if got := errorTextIn(messages, i18n.English, mismatch); got != mismatch.Error() {

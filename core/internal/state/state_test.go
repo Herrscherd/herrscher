@@ -13,7 +13,7 @@ import (
 
 func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	legacy := []byte(`{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`)
+	legacy := []byte(`{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"banyan"}]}`)
 	if err := os.WriteFile(path, legacy, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
 
 func TestLoadStateBackfillsAndPersistsSessionIncarnation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	saved := `{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"claude"}]}`
+	saved := `{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"banyan"}]}`
 	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestStateRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	s.Home = HomeRef{ID: "123", Type: "category"}
-	s.Sessions = []Session{{Name: "foo", ChannelID: "c1", Type: "text", Cmd: "claude"}}
+	s.Sessions = []Session{{Name: "foo", ChannelID: "c1", Type: "text", Cmd: "banyan"}}
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -317,9 +317,9 @@ func TestSetBackendTargetRewritesVendorCmdAndClearsResume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSession(Session{Name: "alpha", Vendor: "claude", Cmd: "claude --model claude-opus-4-8 --effort high", ResumeToken: "tok-abc"}))
+	must(t, st.AddSession(Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8 --effort high", ResumeToken: "tok-abc"}))
 
-	if ok, setErr := st.SetBackendTarget("alpha", "codex", "codex --model gpt-5-codex", ""); setErr != nil || !ok {
+	if ok, setErr := st.SetBackendTarget("alpha", "cedar", "cedar --model gum-5-cedar", ""); setErr != nil || !ok {
 		t.Fatal("expected SetBackendTarget to report a match")
 	}
 
@@ -327,13 +327,13 @@ func TestSetBackendTargetRewritesVendorCmdAndClearsResume(t *testing.T) {
 	if !ok {
 		t.Fatal("session vanished")
 	}
-	if got.Vendor != "codex" || got.Cmd != "codex --model gpt-5-codex" {
+	if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5-cedar" {
 		t.Fatalf("vendor/cmd not rewritten: %+v", got)
 	}
 	if got.ResumeToken != "" {
 		t.Fatalf("resume token must be cleared, got %q", got.ResumeToken)
 	}
-	ok, err = st.SetBackendTarget("ghost", "claude", "claude", "")
+	ok, err = st.SetBackendTarget("ghost", "banyan", "banyan", "")
 	must(t, err)
 	if ok {
 		t.Fatal("unknown session must return false")

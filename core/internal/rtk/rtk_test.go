@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 func fakeRTK(t *testing.T, body string) string {
@@ -20,19 +22,22 @@ func fakeRTK(t *testing.T, body string) string {
 	return path
 }
 
-func writeSettings(t *testing.T, body string) string {
+func writeSettings(t *testing.T, dir, body string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "settings.json")
+	path := filepath.Join(dir, filepath.FromSlash(backendfixture.SettingsFile))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("create settings directory: %v", err)
+	}
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatalf("write settings: %v", err)
 	}
-	return path
+	return dir
 }
 
 func absentLook(string) (string, error) { return "", errors.New("not found") }
 
 func TestProbeAbsentWhenNotOnPath(t *testing.T) {
-	status := Probe(context.Background(), absentLook)
+	status := Probe(context.Background(), absentLook, t.TempDir())
 	if status.Present || status.Version != "" || status.UserHook {
 		t.Fatalf("absent rtk probed as %+v", status)
 	}
@@ -40,7 +45,7 @@ func TestProbeAbsentWhenNotOnPath(t *testing.T) {
 
 func TestProbeReadsTheVersionOfTheBinaryFound(t *testing.T) {
 	path := fakeRTK(t, `echo "rtk 1.0.1"`)
-	status := Probe(context.Background(), func(string) (string, error) { return path, nil })
+	status := Probe(context.Background(), func(string) (string, error) { return path, nil }, t.TempDir())
 	if !status.Present || status.Version != "1.0.1" {
 		t.Fatalf("probed as %+v, want present at 1.0.1", status)
 	}
@@ -48,15 +53,15 @@ func TestProbeReadsTheVersionOfTheBinaryFound(t *testing.T) {
 
 func TestProbeKeepsPresenceWhenVersionIsUnreadable(t *testing.T) {
 	path := fakeRTK(t, `echo "something else"; exit 1`)
-	status := Probe(context.Background(), func(string) (string, error) { return path, nil })
+	status := Probe(context.Background(), func(string) (string, error) { return path, nil }, t.TempDir())
 	if !status.Present || status.Version != "" {
 		t.Fatalf("probed as %+v, want present with no version", status)
 	}
 }
 
 func TestProbeSeesTheUserHookWhenRTKIsAbsent(t *testing.T) {
-	settings := writeSettings(t, `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"rtk hook claude"}]}]}}`)
-	status := Probe(context.Background(), absentLook, settings)
+	home := writeSettings(t, t.TempDir(), `{"hooks":["rtk hook run"]}`)
+	status := Probe(context.Background(), absentLook, home)
 	if status.Present || !status.UserHook {
 		t.Fatalf("probed as %+v, want absent with the user hook seen", status)
 	}
@@ -80,23 +85,19 @@ func TestParseVersion(t *testing.T) {
 
 func TestHasUserHookRecognisesAnRTKHookOnly(t *testing.T) {
 	cases := map[string]bool{
-		`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"command":"rtk hook claude"}]}]}}`:                  true,
-		`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"command":"/usr/bin/rtk-rewrite.sh"}]}]}}`:          true,
-		`{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"command":"'/bin/herrscher' approve hook --rtk"}]}]}}`: false,
-		`{"hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[{"command":"rtk hook claude"}]}]}}`:                 false,
-		`{"permissions":{"allow":["Bash(rtk *)"]}}`:                                                              false,
-		`{not json`: false,
+		`{"hooks":["rtk hook run"]}`:                        true,
+		`{"hooks":["/usr/bin/rtk-rewrite.sh"]}`:             true,
+		`{"hooks":["'/bin/herrscher' approve hook --rtk"]}`: false,
+		`{"held":["rtk hook run"]}`:                         false,
+		`{not json`:                                         false,
 	}
 	for body, want := range cases {
-		if got := HasUserHook(writeSettings(t, body)); got != want {
-			t.Errorf("HasUserHook(%s) = %v, want %v", body, got, want)
+		if got := HasUserHook(writeSettings(t, t.TempDir(), body), t.TempDir()); got != want {
+			t.Errorf("HasUserHook(%s) in the project = %v, want %v", body, got, want)
 		}
-	}
-}
-
-func TestHasUserHookIsFalseWithoutFiles(t *testing.T) {
-	if HasUserHook(filepath.Join(t.TempDir(), "missing.json")) {
-		t.Fatal("a missing settings file reported a user hook")
+		if got := HasUserHook(t.TempDir(), writeSettings(t, t.TempDir(), body)); got != want {
+			t.Errorf("HasUserHook(%s) in the home = %v, want %v", body, got, want)
+		}
 	}
 }
 
@@ -153,13 +154,5 @@ func TestPipeStopsWhenTheCallerCancels(t *testing.T) {
 	cancel()
 	if _, ok := Pipe(ctx, path, "rg", strings.NewReader("raw")); ok {
 		t.Fatal("a cancelled call filtered")
-	}
-}
-
-func TestSettingsPathsCoverTheProjectAndTheHome(t *testing.T) {
-	got := strings.Join(SettingsPaths("/work/agent", "/home/op"), " ")
-	want := "/work/agent/.claude/settings.json /work/agent/.claude/settings.local.json /home/op/.claude/settings.json"
-	if got != want {
-		t.Fatalf("SettingsPaths = %q, want %q", got, want)
 	}
 }

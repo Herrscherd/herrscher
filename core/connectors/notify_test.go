@@ -48,7 +48,7 @@ func TestNotifiesAreDeliveredWithTheirInstance(t *testing.T) {
 }
 
 func TestNotifyFailureIsWarnedAndTheRoundGoesOn(t *testing.T) {
-	failure := errors.New("the calendar is unreachable")
+	failure := errors.New("the agenda is unreachable")
 	service := notifyService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
 		return nil, failure
 	}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
@@ -147,7 +147,7 @@ func TestAnUndeliveredNoticeIsDeliveredOnceAfterARestart(t *testing.T) {
 }
 
 func TestAFailingInstanceDoesNotStopTheOthersNotices(t *testing.T) {
-	failure := errors.New("the calendar is unreachable")
+	failure := errors.New("the agenda is unreachable")
 	service := notifyService(t, func(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
 		if config.Instance.String() == "broken" {
 			return nil, failure
@@ -177,7 +177,7 @@ func TestAFailingInstanceDoesNotStopTheOthersNotices(t *testing.T) {
 
 func TestAnAcknowledgementThatFailsIsRetriedWithoutPostingAgain(t *testing.T) {
 	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
-	failure := errors.New("the calendar cannot write its state")
+	failure := errors.New("the agenda cannot write its state")
 	fake := connectorstest.New(t, testFamily)
 	rounds := make(chan int, 64)
 	var calls atomic.Int32

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 var errTestForgeUnused = errors.New("test forge is not dialled")
@@ -18,5 +20,6 @@ func TestMain(m *testing.M) {
 			return nil, errTestForgeUnused
 		},
 	})
+	backendfixture.Declare(&contracts.Default)
 	os.Exit(m.Run())
 }

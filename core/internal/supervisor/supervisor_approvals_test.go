@@ -29,7 +29,7 @@ func TestBridgeCommandCarriesApprovalsForABackendThatGates(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
 	s.SetGateResolver(func(string) string { return "tool" })
 
-	env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "codex", Approvals: "strict"})
+	env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict"})
 	if env[contracts.EnvApprovalsMode] != "strict" {
 		t.Fatalf("mode = %q, want strict", env[contracts.EnvApprovalsMode])
 	}
@@ -45,7 +45,7 @@ func TestBridgeCommandExportsTheSessionNameOnce(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
 	s.SetGateResolver(func(string) string { return "tool" })
 
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "api", ChannelID: "c1", Vendor: "codex", Approvals: "ask"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "ask"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestBridgeCommandOmitsApprovalsWhenNothingWouldEnforceThem(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
 			s.SetGateResolver(func(string) string { return c.grain })
-			env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "cursor", Approvals: c.mode})
+			env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "cypress", Approvals: c.mode})
 			if _, ok := env[contracts.EnvApprovalsMode]; ok {
 				t.Fatalf("carried a mode: %q", env[contracts.EnvApprovalsMode])
 			}
@@ -85,7 +85,7 @@ func TestBridgeCommandOmitsApprovalsWhenNothingWouldEnforceThem(t *testing.T) {
 
 func TestBridgeCommandWithNoResolverCarriesNoApprovals(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "codex", Approvals: "strict"})
+	env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict"})
 	if _, ok := env[contracts.EnvApprovalsMode]; ok {
 		t.Fatal("an unwired daemon claimed to gate")
 	}
@@ -98,7 +98,7 @@ func TestRemoteEnvBlockNamesTheBinaryOverThere(t *testing.T) {
 		return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
 	})
 
-	block := s.remoteEnvBlock(state.Session{Name: "api", ChannelID: "c1", Vendor: "codex", Approvals: "strict", Host: "build1"}, remoteDirForTest)
+	block := s.remoteEnvBlock(state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict", Host: "build1"}, remoteDirForTest)
 	env := contracts.ParseEnvSetting(block)
 	if env[contracts.EnvApprovalsBin] != "/remote/bin/herrscher" {
 		t.Fatalf("binary = %q, want the one on the far machine", env[contracts.EnvApprovalsBin])
@@ -116,7 +116,7 @@ func TestRemoteEnvBlockNeverCarriesTheSessionToken(t *testing.T) {
 		return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
 	})
 
-	block := s.remoteEnvBlock(state.Session{Name: "api", ChannelID: "c1", Vendor: "codex", Approvals: "strict", Host: "build1"}, remoteDirForTest)
+	block := s.remoteEnvBlock(state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict", Host: "build1"}, remoteDirForTest)
 	if strings.Contains(block, "tok-must-stay-home") {
 		t.Fatalf("the session token left the daemon in the remote environment: %q", block)
 	}

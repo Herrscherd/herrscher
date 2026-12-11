@@ -8,6 +8,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 func TestStatuslineCommandOpensTheOverlayBelowTheComposer(t *testing.T) {
@@ -51,7 +53,7 @@ func TestStatuslineNotesStartOnTheSameColumn(t *testing.T) {
 	m.openStatusline()
 	lines := strings.Split(m.statuslineView(), "\n")
 	var columns []int
-	for _, note := range []string{"claude, codex", "herrscher:feat", "(worktree)", "go test -race"} {
+	for _, note := range []string{backendfixture.Kind, "herrscher:feat", "(worktree)", "go test -race"} {
 		for _, line := range lines {
 			if index := strings.Index(line, note); index >= 0 {
 				columns = append(columns, lipgloss.Width(line[:index]))

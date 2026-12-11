@@ -10,13 +10,13 @@ import (
 
 func TestLoadContextLimitsKeepsTheLimitsBesideAContextDeltaReadAsOff(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": "yes"}, "contextLimits": {"codex": 123456}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": "yes"}, "contextLimits": {"cedar": 123456}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	m := newTestModel()
 	m.localize(i18n.English)
 	m.loadContextLimits(path, func(string) string { return "" })
-	if m.flash != "" || m.limits.Limit("codex") != 123456 {
-		t.Fatalf("flash %q, codex limit %d, want no flash and the configured limit", m.flash, m.limits.Limit("codex"))
+	if m.flash != "" || m.limits.Limit("cedar") != 123456 {
+		t.Fatalf("flash %q, cedar limit %d, want no flash and the configured limit", m.flash, m.limits.Limit("cedar"))
 	}
 }

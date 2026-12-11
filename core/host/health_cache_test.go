@@ -23,7 +23,7 @@ func TestProbeCacheReusesAHealthyReportUntilItExpires(t *testing.T) {
 	now := time.Unix(0, 0)
 	cache := newProbeCache(func() time.Time { return now })
 	calls := 0
-	run := cache.memo("backends/claude", countingRun(contracts.HealthOK, &calls))
+	run := cache.memo("backends/banyan", countingRun(contracts.HealthOK, &calls))
 	run(context.Background(), false)
 	now = now.Add(probeReuseHealthy - time.Second)
 	run(context.Background(), false)
@@ -41,7 +41,7 @@ func TestProbeCacheRetriesAFailingReportSooner(t *testing.T) {
 	now := time.Unix(0, 0)
 	cache := newProbeCache(func() time.Time { return now })
 	calls := 0
-	run := cache.memo("backends/claude", countingRun(contracts.HealthOff, &calls))
+	run := cache.memo("backends/banyan", countingRun(contracts.HealthOff, &calls))
 	run(context.Background(), false)
 	now = time.Unix(0, 0).Add(4 * time.Second)
 	run(context.Background(), false)
@@ -59,7 +59,7 @@ func TestProbeCacheDeepRunAlwaysProbes(t *testing.T) {
 	now := time.Unix(0, 0)
 	cache := newProbeCache(func() time.Time { return now })
 	calls := 0
-	run := cache.memo("backends/claude", countingRun(contracts.HealthOK, &calls))
+	run := cache.memo("backends/banyan", countingRun(contracts.HealthOK, &calls))
 	run(context.Background(), false)
 	run(context.Background(), true)
 	if calls != 2 {
@@ -71,7 +71,7 @@ func TestProbeCacheNonDeepCallGivesUpWhenItsContextEndsBehindADeepRun(t *testing
 	now := time.Unix(0, 0)
 	cache := newProbeCache(func() time.Time { return now })
 	started, release := make(chan struct{}), make(chan struct{})
-	run := cache.memo("backends/claude", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
+	run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
 		close(started)
 		<-release
 		return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
@@ -106,7 +106,7 @@ func TestProbeCacheRunsOneProbeAtATimeForAKey(t *testing.T) {
 	cache := newProbeCache(func() time.Time { return now })
 	entered, release := make(chan struct{}, 2), make(chan struct{})
 	var calls atomic.Int32
-	run := cache.memo("backends/claude", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
+	run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
 		calls.Add(1)
 		entered <- struct{}{}
 		<-release

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -177,9 +178,9 @@ func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) 
 	if err := st.SetWorkspace("/ws"); err != nil {
 		t.Fatal(err)
 	}
-	fg.cloneErr = fmt.Errorf("github: %w", contracts.ErrForgeNotConnected)
+	fg.cloneErr = fmt.Errorf("clone: %w", contracts.ErrForgeNotConnected)
 	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "clone", "me/app"))
-	if err == nil || !strings.Contains(err.Error(), "herrscher connect github") {
+	if err == nil || !strings.Contains(err.Error(), "herrscher connect "+forgeport.Name()) {
 		t.Fatalf("err = %v, want the connect hint", err)
 	}
 	if len(wt.created) != 0 || len(d.created) != 0 {
@@ -236,14 +237,14 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 	router := &recordingNoticeRouter{}
 	h.SetNoticeRouter(router)
 	own := &fakeChannelAdmin{}
-	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"telegram": own, "chat": home})
+	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"wireless": own, "chat": home})
 
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "tg-42", "channel_id", "42", "gateways", "telegram", "shared", "true")))
+	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "tg-42", "channel_id", "42", "gateways", "wireless", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if len(router.channels) == 0 || router.channels[0] != "42" || len(router.gateways[0]) != 1 || router.gateways[0][0] != "telegram" {
-		t.Fatalf("banner routed to channels %q gateways %q, want channel 42 on telegram", router.channels, router.gateways)
+	if len(router.channels) == 0 || router.channels[0] != "42" || len(router.gateways[0]) != 1 || router.gateways[0][0] != "wireless" {
+		t.Fatalf("banner routed to channels %q gateways %q, want channel 42 on wireless", router.channels, router.gateways)
 	}
 	if out == "" {
 		t.Fatal("create returned no banner")
@@ -256,9 +257,9 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 
 func TestASessionAdoptingAConversationWithNoAdminAtAllStillStarts(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
-	if _, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "tg-42", "channel_id", "42", "gateways", "telegram", "shared", "true"))); err != nil {
+	if _, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "tg-42", "channel_id", "42", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if _, ok := st.FindSession("tg-42"); !ok {
@@ -270,7 +271,7 @@ func TestASessionAdoptedForAGatewayThatIsNotRunningSaysNothingThroughTheHome(t *
 	h, home, _, _, _, st := newTestHandler(t, "")
 	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"chat": home})
 
-	if _, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "tg-43", "channel_id", "43", "gateways", "telegram", "shared", "true"))); err != nil {
+	if _, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "tg-43", "channel_id", "43", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if len(home.sent) != 0 {
@@ -284,7 +285,7 @@ func TestASessionAdoptedForAGatewayThatIsNotRunningSaysNothingThroughTheHome(t *
 
 func TestSettingAHomeWithoutAnyChannelAdminIsRefused(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
 	if _, err := h.setHomeRun(context.Background(), args("channel", "c1")); !errors.Is(err, ErrNoChannelAdmin) {
 		t.Fatalf("set home = %v", err)
@@ -296,7 +297,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
 	for _, input := range []contracts.Input{args("name", "a1"), args("name", "a2", "under", "c1")} {
 		if _, err := h.sessionCreateRun(context.Background(), input); !errors.Is(err, ErrNoChannelAdmin) {
@@ -307,7 +308,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 
 func TestArchivingWithoutAnyChannelAdminSaysTheChannelStaysOpen(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{version: "abc1234"}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
 	if note := h.tidyChannel(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Owned: true}); note == "" {
 		t.Fatal("the channel stayed open without a word")

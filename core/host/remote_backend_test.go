@@ -38,8 +38,8 @@ func (f *backendResolver) Backend(context.Context, []contracts.Plugin, ...string
 func TestASessionOnARemoteBackendIsAcceptedInsteadOfRefused(t *testing.T) {
 	rec := &remoteRecorder{}
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor:       "claude",
-		Cmd:          "claude",
+		Vendor:       "banyan",
+		Cmd:          "banyan",
 		Session:      "first",
 		SessionToken: "tok-first",
 		resolver:     &backendResolver{backend: rec},
@@ -55,8 +55,8 @@ func TestASessionOnARemoteBackendIsAcceptedInsteadOfRefused(t *testing.T) {
 func TestARemoteBackendTakesNoOutboxDirectory(t *testing.T) {
 	rec := &remoteRecorder{}
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor:   "claude",
-		Cmd:      "claude",
+		Vendor:   "banyan",
+		Cmd:      "banyan",
 		resolver: &backendResolver{backend: rec},
 	})
 	if err != nil {
@@ -76,8 +76,8 @@ func TestARemoteBackendTakesNoOutboxDirectory(t *testing.T) {
 func TestARemoteBackendRelaysApprovalsWhenTheTurnHasAnAsker(t *testing.T) {
 	rec := &remoteRecorder{}
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor:   "claude",
-		Cmd:      "claude",
+		Vendor:   "banyan",
+		Cmd:      "banyan",
 		resolver: &backendResolver{backend: rec},
 	})
 	if err != nil {
@@ -101,8 +101,8 @@ func TestARemoteBackendRelaysApprovalsWhenTheTurnHasAnAsker(t *testing.T) {
 func TestARemoteBackendWithoutAnAskerTakesThePlainPath(t *testing.T) {
 	rec := &remoteRecorder{}
 	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor:   "claude",
-		Cmd:      "claude",
+		Vendor:   "banyan",
+		Cmd:      "banyan",
 		resolver: &backendResolver{backend: rec},
 	})
 	if err != nil {

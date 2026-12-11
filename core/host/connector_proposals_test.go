@@ -57,7 +57,7 @@ func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.Ope
 
 func deskOperations(remote *memoryRemote) *contracts.Connector {
 	account := contracts.OperationParam{Name: "account", Help: "desk.param.account", Role: contracts.ParamTarget, Required: true}
-	calendarPath := contracts.OperationParam{Name: "calendar", Help: "desk.param.calendar", Role: contracts.ParamScopedPath, Required: true}
+	agendaPath := contracts.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: contracts.ParamScopedPath, Required: true}
 	field := func(name string) contracts.OperationParam {
 		return contracts.OperationParam{Name: name, Help: "desk.param." + name, Role: contracts.ParamValue}
 	}
@@ -76,7 +76,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 		}),
 		contracts.NewOperation(contracts.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params:      []contracts.OperationParam{account, calendarPath, field("title"), field("from"), field("to"), field("zone")},
+			Params:      []contracts.OperationParam{account, agendaPath, field("title"), field("from"), field("to"), field("zone")},
 			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
 		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			if deskSlotTaken(call) {
@@ -88,7 +88,7 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			r.put = append(r.put, title)
 			return contracts.OperationOutput{}, nil
 		}),
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("calendar"), field("event"), field("emails")}},
+		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("agenda"), field("event"), field("emails")}},
 			func(_ context.Context, r *memoryRemote, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				r.mu.Lock()
 				defer r.mu.Unlock()
@@ -142,7 +142,7 @@ func proposeRevue(t *testing.T, rig connRig) string {
 }
 
 func revueWindow() []string {
-	return []string{"--calendar", "primary", "--title", "Revue", "--from", "2027-03-01T09:00:00+01:00", "--to", "2027-03-01T10:00:00+01:00", "--zone", "Europe/Paris"}
+	return []string{"--agenda", "primary", "--title", "Revue", "--from", "2027-03-01T09:00:00+01:00", "--to", "2027-03-01T10:00:00+01:00", "--zone", "Europe/Paris"}
 }
 
 func operatorDispatch(t *testing.T, rig connRig, argv ...string) (string, error) {
@@ -266,7 +266,7 @@ func TestAProposalWhoseOperationIsNoLongerProposableIsNotKept(t *testing.T) {
 
 func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 	rig, remote := newDeskRig(t)
-	inviteArgs := []string{deskFamily, "invite", "work", "--calendar", "primary", "--event", "e1", "--emails", "guest@example.com"}
+	inviteArgs := []string{deskFamily, "invite", "work", "--agenda", "primary", "--event", "e1", "--emails", "guest@example.com"}
 	rig.refusedWithoutAQuestion(t, inviteArgs...)
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 		t.Fatal(err)
@@ -324,7 +324,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 		t.Fatalf("desk proposals = %q, want one more proposal besides %s", listed, id)
 	}
 	writes := [][]string{
-		{deskFamily, "invite", "work", "--calendar", "primary", "--event", "e1", "--emails", "guest@example.com"},
+		{deskFamily, "invite", "work", "--agenda", "primary", "--event", "e1", "--emails", "guest@example.com"},
 		slices.Concat([]string{deskFamily, "put", "work"}, revueWindow()),
 		{deskFamily, "keep", id},
 		{deskFamily, "ignore", others[0]},

@@ -208,8 +208,8 @@ func (model *setupModel) abortInstall() {
 }
 
 func (model *setupModel) abandon() {
-	model.stopGitHub()
-	model.joinGitHub()
+	model.stopForge()
+	model.joinForge()
 	if model.install.trialsRunning() {
 		model.install.cancel()
 		if !model.waitStep() {

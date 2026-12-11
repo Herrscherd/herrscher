@@ -15,40 +15,40 @@ import (
 )
 
 func TestCompactionNotesNameTheStageThatFailed(t *testing.T) {
-	failedJev := stageStats("jev", contracts.CompactFailed)
+	failedOak := stageStats("oak", contracts.CompactFailed)
 	doneBackend := stageStats("backend", contracts.CompactDone)
 	failedBackend := stageStats("backend", contracts.CompactFailed)
 	tests := []struct {
 		name    string
-		jev     statsCompactor
+		oak     statsCompactor
 		backend statsCompactor
 		wantErr bool
 		want    map[string]string
 	}{
 		{
-			name:    "a jev fallback without error keeps its own note, the backend ok",
-			jev:     statsCompactor{stats: &failedJev},
+			name:    "a oak fallback without error keeps its own note, the backend ok",
+			oak:     statsCompactor{stats: &failedOak},
 			backend: statsCompactor{stats: &doneBackend},
-			want:    map[string]string{"jev": fellBackNote},
+			want:    map[string]string{"oak": fellBackNote},
 		},
 		{
 			name:    "each failed stage keeps its own note when the backend fails too",
-			jev:     statsCompactor{stats: &failedJev},
+			oak:     statsCompactor{stats: &failedOak},
 			backend: statsCompactor{stats: &failedBackend, err: errors.New("boom")},
 			wantErr: true,
-			want:    map[string]string{"jev": fellBackNote, "backend": unknownFailureNote},
+			want:    map[string]string{"oak": fellBackNote, "backend": unknownFailureNote},
 		},
 		{
 			name:    "a known error is recorded as its class",
-			jev:     statsCompactor{stats: &failedJev, err: errBridgeGone},
+			oak:     statsCompactor{stats: &failedOak, err: errBridgeGone},
 			backend: statsCompactor{stats: &doneBackend},
 			wantErr: true,
-			want:    map[string]string{"jev": "compaction.bridge_gone"},
+			want:    map[string]string{"oak": "compaction.bridge_gone"},
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := runRecordedStack(t, tc.jev, tc.backend)
+			got, err := runRecordedStack(t, tc.oak, tc.backend)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("RunCompactStack error = %v, want an error: %t", err, tc.wantErr)
 			}
@@ -60,18 +60,18 @@ func TestCompactionNotesNameTheStageThatFailed(t *testing.T) {
 }
 
 func TestCompactionNoteNeverKeepsTheRawErrorText(t *testing.T) {
-	failed := stageStats("jev", contracts.CompactFailed)
+	failed := stageStats("oak", contracts.CompactFailed)
 	raw := errors.New(`Get "https://api.example.test/v1/messages?api_key=XYZ": dial tcp: connection refused`)
 	got, err := runRecordedStack(t, statsCompactor{stats: &failed, err: raw}, statsCompactor{})
 	if err == nil {
 		t.Fatal("RunCompactStack returned no error, want the stage failure")
 	}
-	note, ok := got["jev"]
+	note, ok := got["oak"]
 	if !ok || note != unknownFailureNote {
-		t.Fatalf("jev note = %q (recorded %t), want the class %q", note, ok, unknownFailureNote)
+		t.Fatalf("oak note = %q (recorded %t), want the class %q", note, ok, unknownFailureNote)
 	}
 	if strings.Contains(note, "XYZ") || strings.Contains(note, "api.example") {
-		t.Fatalf("jev note = %q, want no part of the raw error", note)
+		t.Fatalf("oak note = %q, want no part of the raw error", note)
 	}
 }
 
@@ -97,11 +97,11 @@ func TestEveryFailureClassHasAHealthText(t *testing.T) {
 	}
 }
 
-func runRecordedStack(t *testing.T, jev, backend contracts.Compactor) (map[string]string, error) {
+func runRecordedStack(t *testing.T, oak, backend contracts.Compactor) (map[string]string, error) {
 	t.Helper()
 	notes := make(stageNotes)
 	stages := []contracts.CompactStage{
-		{Name: "jev", Compactor: recordedStage{name: "jev", compactor: jev, notes: notes}},
+		{Name: "oak", Compactor: recordedStage{name: "oak", compactor: oak, notes: notes}},
 		{Name: "backend", Compactor: recordedStage{name: "backend", compactor: backend, notes: notes}},
 	}
 	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)

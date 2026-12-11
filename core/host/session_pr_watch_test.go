@@ -76,6 +76,10 @@ func prWatchTestContext(t *testing.T) context.Context {
 func openPRSession(t *testing.T, st *state.State, name, dir string, number int) {
 	t.Helper()
 	registerTestForgeHost(t)
+	addPRSession(t, st, name, dir, number)
+}
+
+func addPRSession(t *testing.T, st *state.State, name, dir string, number int) {
 	t.Helper()
 	sess := state.Session{Name: name, ChannelID: "chan-" + name, Dir: dir, PullRequest: number, PullRequestState: contracts.PullRequestOpen}
 	if err := st.AddSession(sess); err != nil {
@@ -306,7 +310,7 @@ func TestMemberJoiningAReadGroupGetsTheCurrentStateWithoutANewRead(t *testing.T)
 		return persistedRevision(st, "beta") == "r1"
 	})
 
-	openPRSession(t, st, "gamma", dir, prTestNumber)
+	addPRSession(t, st, "gamma", dir, prTestNumber)
 	w.scan(ctx)
 
 	waitForPRWatch(t, "gamma to receive the current state", func() bool {
@@ -352,7 +356,7 @@ func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *te
 	ctx := prWatchTestContext(t)
 	w.scan(ctx)
 
-	openPRSession(t, st, "gamma", dir, prTestNumber)
+	addPRSession(t, st, "gamma", dir, prTestNumber)
 	w.scan(ctx)
 
 	for _, name := range []string{"beta", "gamma"} {

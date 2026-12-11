@@ -113,7 +113,7 @@ func TestBuildBackendForSelectsByVendor(t *testing.T) {
 	contracts.Default.Register(makePlugin(backendfixture.Kind))
 	contracts.Default.Register(makePlugin("otherkind"))
 
-	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "otherkind", Cmd: "otherkind --model gpt-5.6"}); err != nil {
+	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Vendor: "otherkind", Cmd: "otherkind --model gum-5.6"}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
 	if built != "otherkind" {
@@ -281,7 +281,7 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 	t.Setenv("NEUBLOX_GATEWAY_URL", "")
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "")
 
-	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gpt-gateway"}
+	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}
 	_, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil)
 	if err == nil {
 		t.Fatal("newSeedBackend succeeded with a gateway-route model and no gateway credentials; want fail-closed error")
@@ -335,7 +335,7 @@ func (l *learnedSkillSpy) LearnedSkills(context.Context) ([]contracts.Node, erro
 
 func TestASeedProjectsItsLearnedSkillsBeforeTheBackendStarts(t *testing.T) {
 	worktree := t.TempDir()
-	projected := filepath.Join(skills.LearnedRoot(worktree), "brask-release", "SKILL.md")
+	projected := filepath.Join(skills.LearnedRoots(worktree)[0], "brask-release", "SKILL.md")
 	var seenAtSpawn bool
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		_, err := os.Stat(projected)
@@ -471,7 +471,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
 	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gateway.example")
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "gateway-secret")
-	keys := keysWithUpstream(t, "https://api.openai.example", map[string]string{"KEY_MAIN": "sk-openai"})
+	keys := keysWithUpstream(t, "https://api.orchard.example", map[string]string{"KEY_MAIN": "sk-orchard"})
 
 	var settings map[string]string
 	saved := contracts.Default
@@ -481,7 +481,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 		settings = cfg.Settings
 		return seedBackend{}, nil
 	})
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gpt-gateway"}, keys, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	for name, value := range contracts.ParseEnvSetting(settings["env"]) {

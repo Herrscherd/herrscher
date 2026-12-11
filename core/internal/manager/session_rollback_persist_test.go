@@ -13,17 +13,17 @@ import (
 func TestARollbackThatCannotPersistIsReported(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Name: "beta", ChannelID: "42", Type: "text", Vendor: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "beta", ChannelID: "42", Type: "text", Vendor: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetBackendTarget("beta", "codex", "", ""); err != nil {
+	if _, err := st.SetBackendTarget("beta", "cedar", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	statesavestest.Block(t, path)
 	sup := &fakeSup{}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
-	err := h.rollbackSwitch("beta", "claude", "", "", "")
+	err := h.rollbackSwitch("beta", "banyan", "", "", "")
 	if err == nil {
 		t.Fatal("a rollback whose target could not be saved reported success")
 	}

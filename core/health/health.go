@@ -67,7 +67,7 @@ type ConfigValue struct {
 	Fallback string
 }
 
-// RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own Claude settings (~/.claude/settings.json) already run it through a hook.
+// RTK is the state of the rtk CLI: whether it is on the PATH, its version, and whether the operator's own backend settings already run it through a hook.
 type RTK struct {
 	Present  bool
 	Version  string

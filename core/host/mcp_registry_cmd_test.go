@@ -452,7 +452,7 @@ func TestMCPListShowsTheTargetAndTheOrigin(t *testing.T) {
 
 func TestMCPListNamesTheImportedFile(t *testing.T) {
 	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
-	file := filepath.Join(t.TempDir(), "claude.json")
+	file := filepath.Join(t.TempDir(), "banyan.json")
 	if err := os.WriteFile(file, []byte(`{"mcpServers":{"docs":{"command":"docs-mcp"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

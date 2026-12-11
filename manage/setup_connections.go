@@ -14,47 +14,55 @@ import (
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-const gitHubEventBuffer = 2
+const forgeEventBuffer = 2
 
-type gitHubLink interface {
-	status(ctx context.Context) (gitHubStatus, error)
+type forgeLink interface {
+	status(ctx context.Context) (forgeAccount, error)
+	name() string
 	installURL() string
 	connect(ctx context.Context, text func(key string, params map[string]any) string, show func(link, note string)) error
 }
 
-type gitHubStatus struct {
+type forgeAccount struct {
 	connected bool
 	login     string
 	source    contracts.TokenSource
 	forgeErr  error
 }
 
-type liveGitHub struct {
+type liveForge struct {
 	connections host.SignInConnections
 	host        contracts.ForgeHost
 }
 
-func (link liveGitHub) installURL() string {
+func (link liveForge) name() string {
+	if declared := forgeport.Declaration(); declared != nil && declared.Name != "" {
+		return declared.Name
+	}
+	return link.connections.Family()
+}
+
+func (link liveForge) installURL() string {
 	return link.connections.Pages().Install
 }
 
-func (link liveGitHub) status(ctx context.Context) (gitHubStatus, error) {
+func (link liveForge) status(ctx context.Context) (forgeAccount, error) {
 	connections, err := link.connections.Connections(ctx)
 	if err != nil {
-		return gitHubStatus{}, err
+		return forgeAccount{}, err
 	}
 	connection, found := connectionOf(connections, link.host)
 	if !found {
-		return gitHubStatus{}, nil
+		return forgeAccount{}, nil
 	}
 	token, err := connection.Credentials.Token(ctx, link.host)
 	if errors.Is(err, contracts.ErrForgeNotConnected) {
-		return gitHubStatus{}, nil
+		return forgeAccount{}, nil
 	}
 	if err != nil {
-		return gitHubStatus{}, err
+		return forgeAccount{}, err
 	}
-	status := gitHubStatus{connected: true, source: token.Source()}
+	status := forgeAccount{connected: true, source: token.Source()}
 	status.login, status.forgeErr = link.forgeLogin(ctx, connection.Credentials)
 	return status, nil
 }
@@ -68,7 +76,7 @@ func connectionOf(connections []connectors.ForgeConnection, forgeHost contracts.
 	return connectors.ForgeConnection{}, false
 }
 
-func (link liveGitHub) forgeLogin(ctx context.Context, creds contracts.ForgeCredentials) (string, error) {
+func (link liveForge) forgeLogin(ctx context.Context, creds contracts.ForgeCredentials) (string, error) {
 	forge, err := forgeport.Open(ctx, forgeport.Family(), link.host, creds)
 	if err != nil {
 		return "", err
@@ -80,13 +88,13 @@ func (link liveGitHub) forgeLogin(ctx context.Context, creds contracts.ForgeCred
 	return connection.Login, nil
 }
 
-func (link liveGitHub) connect(ctx context.Context, text func(key string, params map[string]any) string, show func(link, note string)) error {
+func (link liveForge) connect(ctx context.Context, text func(key string, params map[string]any) string, show func(link, note string)) error {
 	run := contracts.SignInRun{Link: show, Text: text}
 	return link.connections.Connect(ctx, link.host, nil, run)
 }
 
-type gitHubState struct {
-	status    gitHubStatus
+type forgeState struct {
+	status    forgeAccount
 	statusErr error
 	known     bool
 	busy      bool
@@ -98,51 +106,51 @@ type gitHubState struct {
 	finished  chan struct{}
 }
 
-type gitHubStatusMsg struct {
-	status gitHubStatus
+type forgeStatusMsg struct {
+	status forgeAccount
 	err    error
 }
 
-type gitHubCodeMsg struct {
+type forgeNoteMsg struct {
 	flow   uint64
 	note   string
 	events <-chan tea.Msg
 }
 
-type gitHubConnectDoneMsg struct {
+type forgeConnectDoneMsg struct {
 	flow uint64
 	err  error
 }
 
-func (model *setupModel) githubStatus() tea.Cmd {
-	link := model.deps.github
-	if link == nil || model.github.busy {
+func (model *setupModel) forgeStatus() tea.Cmd {
+	link := model.deps.forge
+	if link == nil || model.forge.busy {
 		return nil
 	}
-	model.github.busy = true
+	model.forge.busy = true
 	parent := model.ctx
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, probeTimeout)
 		defer cancel()
 		status, err := link.status(ctx)
-		return gitHubStatusMsg{status: status, err: err}
+		return forgeStatusMsg{status: status, err: err}
 	}
 }
 
-func (model *setupModel) connectGitHub() tea.Cmd {
-	link := model.deps.github
-	if link == nil || model.github.busy {
+func (model *setupModel) connectForge() tea.Cmd {
+	link := model.deps.forge
+	if link == nil || model.forge.busy {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(model.ctx)
-	model.github.flow++
-	flow := model.github.flow
-	model.github.cancel = cancel
-	model.github.busy = true
-	model.github.failure = nil
+	model.forge.flow++
+	flow := model.forge.flow
+	model.forge.cancel = cancel
+	model.forge.busy = true
+	model.forge.failure = nil
 	finished := make(chan struct{})
-	model.github.finished = finished
-	events := make(chan tea.Msg, gitHubEventBuffer)
+	model.forge.finished = finished
+	events := make(chan tea.Msg, forgeEventBuffer)
 	messages := model.messages
 	text := func(key string, params map[string]any) string {
 		return msg(messages, clitext.Key(key), clitext.Params(params))
@@ -150,155 +158,156 @@ func (model *setupModel) connectGitHub() tea.Cmd {
 	go func() {
 		defer close(finished)
 		err := link.connect(ctx, text, func(_, note string) {
-			sendGitHub(ctx, events, gitHubCodeMsg{flow: flow, note: note, events: events})
+			sendForge(ctx, events, forgeNoteMsg{flow: flow, note: note, events: events})
 		})
-		events <- gitHubConnectDoneMsg{flow: flow, err: err}
+		events <- forgeConnectDoneMsg{flow: flow, err: err}
 	}()
-	return nextGitHubEvent(events)
+	return nextForgeEvent(events)
 }
 
-func sendGitHub(ctx context.Context, events chan<- tea.Msg, message tea.Msg) {
+func sendForge(ctx context.Context, events chan<- tea.Msg, message tea.Msg) {
 	select {
 	case events <- message:
 	case <-ctx.Done():
 	}
 }
 
-func nextGitHubEvent(events <-chan tea.Msg) tea.Cmd {
+func nextForgeEvent(events <-chan tea.Msg) tea.Cmd {
 	return func() tea.Msg { return <-events }
 }
 
-func (model *setupModel) cancelGitHub() {
-	if model.github.cancel != nil {
-		model.github.cancel()
-		model.github.cancel = nil
+func (model *setupModel) cancelForge() {
+	if model.forge.cancel != nil {
+		model.forge.cancel()
+		model.forge.cancel = nil
 	}
 }
 
-func (model *setupModel) stopGitHub() {
-	model.github.flow++
-	model.cancelGitHub()
-	model.github.busy = false
-	model.github.awaiting = false
-	model.github.note = ""
-	model.github.failure = nil
+func (model *setupModel) stopForge() {
+	model.forge.flow++
+	model.cancelForge()
+	model.forge.busy = false
+	model.forge.awaiting = false
+	model.forge.note = ""
+	model.forge.failure = nil
 }
 
-func (model *setupModel) joinGitHub() {
-	if model.github.finished == nil {
+func (model *setupModel) joinForge() {
+	if model.forge.finished == nil {
 		return
 	}
 	select {
-	case <-model.github.finished:
-		model.github.finished = nil
+	case <-model.forge.finished:
+		model.forge.finished = nil
 	case <-time.After(model.deps.abandonWait):
 	}
 }
 
 func (model *setupModel) leaveScreen(next setupScreen) {
 	if model.screen == screenConnections && next != screenConnections {
-		model.stopGitHub()
+		model.stopForge()
 	}
 }
 
-func (model *setupModel) gitHubStatusDone(done gitHubStatusMsg) {
-	model.github.busy = false
-	model.github.known = done.err == nil
-	model.github.statusErr = done.err
-	model.github.status = done.status
+func (model *setupModel) forgeStatusDone(done forgeStatusMsg) {
+	model.forge.busy = false
+	model.forge.known = done.err == nil
+	model.forge.statusErr = done.err
+	model.forge.status = done.status
 }
 
-func (model *setupModel) gitHubCodeShown(shown gitHubCodeMsg) tea.Cmd {
-	if shown.flow != model.github.flow {
-		return nextGitHubEvent(shown.events)
+func (model *setupModel) forgeNoteShown(shown forgeNoteMsg) tea.Cmd {
+	if shown.flow != model.forge.flow {
+		return nextForgeEvent(shown.events)
 	}
-	model.github.awaiting = true
-	model.github.note = shown.note
-	return nextGitHubEvent(shown.events)
+	model.forge.awaiting = true
+	model.forge.note = shown.note
+	return nextForgeEvent(shown.events)
 }
 
-func (model *setupModel) gitHubConnectDone(done gitHubConnectDoneMsg) tea.Cmd {
-	if done.flow != model.github.flow {
+func (model *setupModel) forgeConnectDone(done forgeConnectDoneMsg) tea.Cmd {
+	if done.flow != model.forge.flow {
 		return nil
 	}
-	model.cancelGitHub()
-	model.github.awaiting = false
-	model.github.busy = false
-	model.github.failure = done.err
+	model.cancelForge()
+	model.forge.awaiting = false
+	model.forge.busy = false
+	model.forge.failure = done.err
 	if done.err != nil {
 		return nil
 	}
-	return model.githubStatus()
+	return model.forgeStatus()
 }
 
-func (model *setupModel) installURL() string {
-	if link := model.deps.github; link != nil {
-		return link.installURL()
-	}
-	return ""
+func (model *setupModel) forgeName() clitext.Params {
+	return clitext.Params{clitext.ParamName: model.deps.forge.name()}
 }
 
-func (model *setupModel) githubRows() []setupRow {
-	rows := []setupRow{line(toneGroup, model.text(clitext.SetupGitHubTitle, nil)), model.githubStateRow()}
-	if model.github.awaiting {
-		rows = append(rows, line(toneInfo, "  "+model.github.note))
+func (model *setupModel) forgeRows() []setupRow {
+	link := model.deps.forge
+	if link == nil {
+		return nil
 	}
-	if model.github.failure != nil {
-		rows = append(rows, line(toneBad, "  ✗ "+model.text(clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: model.github.failure.Error()})))
+	rows := []setupRow{line(toneGroup, link.name()), model.forgeStateRow()}
+	if model.forge.awaiting {
+		rows = append(rows, line(toneInfo, "  "+model.forge.note))
 	}
-	return append(rows, action(model.text(clitext.SetupGitHubConnect, nil), model.text(clitext.SetupGitHubInstall, clitext.Params{clitext.ParamURL: model.installURL()}), func(target *setupModel) tea.Cmd { return target.connectGitHub() }))
+	if model.forge.failure != nil {
+		rows = append(rows, line(toneBad, "  ✗ "+model.text(clitext.SetupForgeFailed, clitext.Params{clitext.ParamErr: model.forge.failure.Error()})))
+	}
+	return append(rows, action(model.text(clitext.SetupForgeConnect, model.forgeName()), model.text(clitext.SetupForgeInstall, clitext.Params{clitext.ParamURL: link.installURL()}), func(target *setupModel) tea.Cmd { return target.connectForge() }))
 }
 
-func (model *setupModel) githubStateRow() setupRow {
-	state := model.githubState()
+func (model *setupModel) forgeStateRow() setupRow {
+	state := model.forgeSection()
 	return line(state.tone, "  "+state.text)
 }
 
-func (model *setupModel) githubState() sectionState {
+func (model *setupModel) forgeSection() sectionState {
 	switch {
-	case model.github.busy && !model.github.known:
+	case model.forge.busy && !model.forge.known:
 		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
-	case model.github.statusErr != nil:
-		return sectionState{tone: toneBad, text: model.text(clitext.SetupGitHubStatusFailed, clitext.Params{clitext.ParamErr: model.github.statusErr.Error()})}
-	case !model.github.known:
+	case model.forge.statusErr != nil:
+		return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeStatusFailed, clitext.Params{clitext.ParamErr: model.forge.statusErr.Error()})}
+	case !model.forge.known:
 		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
-	case !model.github.status.connected:
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupGitHubNotConnected, nil)}
-	case model.github.status.forgeErr != nil:
-		return model.gitHubForgeState(model.github.status.forgeErr)
+	case !model.forge.status.connected:
+		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeNotConnected, nil)}
+	case model.forge.status.forgeErr != nil:
+		return model.forgeFailure(model.forge.status.forgeErr)
 	}
-	source := model.text(clitext.ForgeSourceKey(model.github.status.source), nil)
-	return sectionState{tone: toneOK, text: model.text(clitext.SetupGitHubConnected, clitext.Params{clitext.ParamLogin: model.gitHubLogin(), clitext.ParamSource: source})}
+	source := model.text(clitext.ForgeSourceKey(model.forge.status.source), nil)
+	return sectionState{tone: toneOK, text: model.text(clitext.SetupForgeConnected, clitext.Params{clitext.ParamLogin: model.forgeLoginText(), clitext.ParamSource: source})}
 }
 
-func (model *setupModel) gitHubLogin() string {
-	if login := model.github.status.login; login != "" {
+func (model *setupModel) forgeLoginText() string {
+	if login := model.forge.status.login; login != "" {
 		return login
 	}
 	return model.text(clitext.ConnectLoginUnknown, nil)
 }
 
-func (model *setupModel) gitHubForgeState(err error) sectionState {
+func (model *setupModel) forgeFailure(err error) sectionState {
 	var limited *contracts.ForgeRateLimitedError
 	switch {
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupGitHubNotConnected, nil)}
+		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeNotConnected, nil)}
 	case errors.Is(err, contracts.ErrForgeUnauthorized):
-		return sectionState{tone: toneBad, text: model.text(clitext.SetupGitHubForgeRefused, nil)}
+		return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeRefused, model.forgeName())}
 	case errors.As(err, &limited):
-		return sectionState{tone: toneWarn, text: model.text(clitext.SetupGitHubForgeLimited, nil)}
+		return sectionState{tone: toneWarn, text: model.text(clitext.SetupForgeLimited, model.forgeName())}
 	}
-	return sectionState{tone: toneBad, text: model.text(clitext.SetupGitHubForgeFailed, clitext.Params{clitext.ParamErr: err.Error()})}
+	return sectionState{tone: toneBad, text: model.text(clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: model.deps.forge.name(), clitext.ParamErr: err.Error()})}
 }
 
 func (model *setupModel) connectionRows() []setupRow {
-	return append(model.githubRows(),
+	return append(model.forgeRows(),
 		blank(),
 		action(model.text(clitext.SetupConnectionsSkip, nil), "", func(target *setupModel) tea.Cmd { return target.back() }),
 	)
 }
 
-func liveGitHubLink() gitHubLink {
+func liveForgeLink() forgeLink {
 	connections, err := host.TerminalSignIn(forgeport.Family())
 	if err != nil {
 		return nil
@@ -307,10 +316,10 @@ func liveGitHubLink() gitHubLink {
 	if err != nil {
 		return nil
 	}
-	return liveGitHub{connections: connections, host: parsed}
+	return liveForge{connections: connections, host: parsed}
 }
 
 func (model *setupModel) connectionsSection() hubSection {
-	state := model.githubState()
+	state := model.forgeSection()
 	return hubSection{name: model.text(clitext.SetupSectionConnections, nil), state: state.text, screen: screenConnections, tone: state.tone}
 }

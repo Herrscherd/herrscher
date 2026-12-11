@@ -289,10 +289,10 @@ func TestComposerPromptShowsDollarInShellMode(t *testing.T) {
 
 func retourFixtureSessions() []contracts.SessionInfo {
 	return []contracts.SessionInfo{
-		{Name: "tui-v2", ChannelID: "a", Backend: "claude", Model: "claude-opus-5", Project: "herrscher", Dir: "/home/ada/dev/wt/tui-v2", Gateways: []string{"terminal", "discord"}},
-		{Name: "docs-site", ChannelID: "b", Backend: "codex", Project: "herrscher", Dir: "/home/ada/dev/wt/docs-site", Gateways: []string{"terminal"}},
-		{Name: "gobook", ChannelID: "c", Backend: "cursor", Project: "herrscher", Dir: "/home/ada/dev/wt/gobook", Gateways: []string{"terminal"}},
-		{Name: "review", ChannelID: "d", Backend: "claude", Project: "herrscher", Dir: "/home/ada/dev/wt/review", Gateways: []string{"terminal"}},
+		{Name: "tui-v2", ChannelID: "a", Backend: "banyan", Model: "banyan-opal-5", Project: "herrscher", Dir: "/home/ada/dev/wt/tui-v2", Gateways: []string{"terminal", "parlour"}},
+		{Name: "docs-site", ChannelID: "b", Backend: "cedar", Project: "herrscher", Dir: "/home/ada/dev/wt/docs-site", Gateways: []string{"terminal"}},
+		{Name: "gobook", ChannelID: "c", Backend: "cypress", Project: "herrscher", Dir: "/home/ada/dev/wt/gobook", Gateways: []string{"terminal"}},
+		{Name: "review", ChannelID: "d", Backend: "banyan", Project: "herrscher", Dir: "/home/ada/dev/wt/review", Gateways: []string{"terminal"}},
 	}
 }
 
@@ -300,10 +300,10 @@ func retourFixtureOverview(t *testing.T) string {
 	t.Helper()
 	now := time.Now()
 	rows := []SessionOverview{
-		{Name: "tui-v2", Vendor: "claude", Gateways: []string{"terminal", "discord"}, State: "working", Cost: 1.42, LastTs: now.Add(-40 * time.Second).UTC().Format(time.RFC3339), LastText: "file de messages"},
-		{Name: "docs-site", Vendor: "codex", Gateways: []string{"terminal"}, State: "waiting", Cost: 0.31, LastTs: now.Add(-3 * time.Minute).UTC().Format(time.RFC3339), LastText: "approbation requise"},
-		{Name: "gobook", Vendor: "cursor", Gateways: []string{"terminal"}, State: "review", Cost: 0.08, LastTs: now.Add(-9 * time.Minute).UTC().Format(time.RFC3339), LastText: "diff à relire"},
-		{Name: "review", Vendor: "claude", Gateways: []string{"terminal"}, State: "done", Cost: 0.12, LastTs: now.Add(-30 * time.Minute).UTC().Format(time.RFC3339), LastText: "terminé"},
+		{Name: "tui-v2", Vendor: "banyan", Gateways: []string{"terminal", "parlour"}, State: "working", Cost: 1.42, LastTs: now.Add(-40 * time.Second).UTC().Format(time.RFC3339), LastText: "file de messages"},
+		{Name: "docs-site", Vendor: "cedar", Gateways: []string{"terminal"}, State: "waiting", Cost: 0.31, LastTs: now.Add(-3 * time.Minute).UTC().Format(time.RFC3339), LastText: "approbation requise"},
+		{Name: "gobook", Vendor: "cypress", Gateways: []string{"terminal"}, State: "review", Cost: 0.08, LastTs: now.Add(-9 * time.Minute).UTC().Format(time.RFC3339), LastText: "diff à relire"},
+		{Name: "review", Vendor: "banyan", Gateways: []string{"terminal"}, State: "done", Cost: 0.12, LastTs: now.Add(-30 * time.Minute).UTC().Format(time.RFC3339), LastText: "terminé"},
 	}
 	encoded, err := json.Marshal(rows)
 	if err != nil {
@@ -335,9 +335,9 @@ func retourFixtureModel(t *testing.T, width, height int) *model {
 		{Text: "tests du mode étroit", State: "pending"},
 		{Text: "mettre à jour docs/tui.md", State: "pending"},
 	}}})
-	m.route(RoutedEvent{Conv: contracts.Conversation{ID: "a"}, Event: contracts.Event{T: eventwire.EventSubagent, Subagent: &contracts.Subagent{ID: "1", Name: "explore", Kind: "haiku", State: "done"}}})
-	m.route(RoutedEvent{Conv: contracts.Conversation{ID: "a"}, Event: contracts.Event{T: eventwire.EventSubagent, Subagent: &contracts.Subagent{ID: "2", Name: "explore", Kind: "haiku", State: "active"}}})
-	m.route(RoutedEvent{Conv: contracts.Conversation{ID: "a"}, Event: contracts.Event{T: eventwire.EventSubagent, Subagent: &contracts.Subagent{ID: "3", Name: "review", Kind: "codex", State: "failed"}}})
+	m.route(RoutedEvent{Conv: contracts.Conversation{ID: "a"}, Event: contracts.Event{T: eventwire.EventSubagent, Subagent: &contracts.Subagent{ID: "1", Name: "explore", Kind: "hazel", State: "done"}}})
+	m.route(RoutedEvent{Conv: contracts.Conversation{ID: "a"}, Event: contracts.Event{T: eventwire.EventSubagent, Subagent: &contracts.Subagent{ID: "2", Name: "explore", Kind: "hazel", State: "active"}}})
+	m.route(RoutedEvent{Conv: contracts.Conversation{ID: "a"}, Event: contracts.Event{T: eventwire.EventSubagent, Subagent: &contracts.Subagent{ID: "3", Name: "review", Kind: "cedar", State: "failed"}}})
 	syncLoaded(m)
 	m.active = "a"
 	for _, channel := range []string{"a", "b", "c", "d"} {
@@ -367,7 +367,7 @@ func TestToastKeepsABodyLineOnRetourAtSixtyByTwenty(t *testing.T) {
 	if len(lines) < 3 {
 		t.Fatalf("the toast must keep its top border, one body line and its bottom border, got %d lines: %q", len(lines), lines)
 	}
-	if !strings.Contains(lines[1], "review · claude · terminal") {
+	if !strings.Contains(lines[1], "review · banyan · terminal") {
 		t.Errorf("the toast must keep its first body line, got %q", lines[1])
 	}
 	if !strings.HasPrefix(lines[len(lines)-1], "╰") {

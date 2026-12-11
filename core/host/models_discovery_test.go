@@ -158,12 +158,12 @@ func TestSilentVendorDoesNotBlockPastItsDeadline(t *testing.T) {
 func TestDiscoverySettingsFromEnvironment(t *testing.T) {
 	t.Setenv(envModelsTTL, "2h")
 	t.Setenv(envModelsTimeout, "3s")
-	t.Setenv(envModelsDiscover, "claude, codex")
+	t.Setenv(envModelsDiscover, "banyan, cedar")
 	settings := resolveDiscoverySettings()
 	if settings.ttl != 2*time.Hour || settings.timeout != 3*time.Second {
 		t.Fatalf("durations = %v %v", settings.ttl, settings.timeout)
 	}
-	if !settings.enabled("claude") || !settings.enabled("codex") || settings.enabled("cursor") {
+	if !settings.enabled("banyan") || !settings.enabled("cedar") || settings.enabled("cypress") {
 		t.Fatalf("vendor filter = %+v", settings.vendors)
 	}
 }
@@ -184,8 +184,8 @@ func TestDiscoveryDefaultsWhenEnvironmentIsEmpty(t *testing.T) {
 func TestNoneDisablesEveryVendor(t *testing.T) {
 	t.Setenv(envModelsDiscover, "none")
 	settings := resolveDiscoverySettings()
-	if settings.enabled("claude") {
-		t.Fatal("HERRSCHER_MODELS_DISCOVER=none still enables claude")
+	if settings.enabled("banyan") {
+		t.Fatal("HERRSCHER_MODELS_DISCOVER=none still enables banyan")
 	}
 }
 

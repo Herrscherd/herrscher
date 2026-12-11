@@ -72,14 +72,14 @@ func TestBashWithoutSecretCanBeRuledAlways(t *testing.T) {
 
 func TestVerbCommandSecretIsMaskedButReadable(t *testing.T) {
 	h := redactionHub(t)
-	got := shownFor(t, h, "agent", "create", "--name", "a1", "--cmd", "claude --token hunter2")
+	got := shownFor(t, h, "agent", "create", "--name", "a1", "--cmd", "banyan --token hunter2")
 	if strings.Contains(got, "hunter2") {
 		t.Fatalf("the displayed subject carries the value: %q", got)
 	}
 	if !strings.Contains(got, "--token …") {
 		t.Fatalf("the displayed subject = %q, want the option name kept", got)
 	}
-	req := secretVerbRequest(t, "agent", "create", "--name", "a1", "--cmd", "claude --token hunter2")
+	req := secretVerbRequest(t, "agent", "create", "--name", "a1", "--cmd", "banyan --token hunter2")
 	if !hidesSubject(req) {
 		t.Fatal("a verb whose command displays masked must not be ruled always")
 	}

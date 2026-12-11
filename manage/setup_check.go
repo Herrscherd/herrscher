@@ -66,10 +66,10 @@ func (r SetupReport) JSON() (string, error) {
 // CheckSetup reads the settings the way `herrscher setup` does and reports each section,
 // running the account checks too when probe is set. It writes nothing and opens no sign-in.
 func CheckSetup(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, probe bool) SetupReport {
-	deps := liveDeps(messages, hostMessages, "")
+	deps := liveDeps(messages, hostMessages, availableModules(), "")
 	_, statErr := os.Stat(deps.envPath)
 	model := newSetupModel(messages, deps, setupStart{ctx: ctx, getenv: envx.Getenv, screen: screenHub, envExists: statErr == nil})
-	model.readGitHubStatus(ctx)
+	model.readForgeStatus(ctx)
 	if probe {
 		model.probeQuietly(ctx)
 	}
@@ -119,49 +119,28 @@ func toneWord(tone lineTone) checkTone {
 	return checkOff
 }
 
-func (model *setupModel) readGitHubStatus(ctx context.Context) {
-	link := model.deps.github
+func (model *setupModel) readForgeStatus(ctx context.Context) {
+	link := model.deps.forge
 	if link == nil {
 		return
 	}
 	bounded, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	status, err := link.status(bounded)
-	model.gitHubStatusDone(gitHubStatusMsg{status: status, err: err})
+	model.forgeStatusDone(forgeStatusMsg{status: status, err: err})
 }
 
 func (model *setupModel) probeQuietly(ctx context.Context) {
-	for _, kind := range []probeKind{probeDiscord, probeTelegram, probeClaude, probeCodex, probeCursor, probeVault} {
-		check, wanted := model.quietProbe(kind)
-		if !wanted {
-			continue
+	for _, mod := range model.available.configurable() {
+		if model.checksUnattended(mod) {
+			model.probes[mod.Path] = model.deps.prober.ask(ctx, model.probeRequest(mod))
 		}
-		bounded, cancel := context.WithTimeout(ctx, probeTimeout)
-		model.probes[kind] = check(bounded)
-		cancel()
 	}
 }
 
-func (model *setupModel) quietProbe(kind probeKind) (func(context.Context) probeResult, bool) {
-	prober := model.deps.prober
-	switch kind {
-	case probeDiscord:
-		token := model.draft.value(envDiscordToken)
-		return func(bounded context.Context) probeResult { return prober.discord(bounded, token) }, model.modules[moduleDiscord] && token != ""
-	case probeTelegram:
-		token := model.draft.value(envTelegramBot)
-		return func(bounded context.Context) probeResult { return prober.telegram(bounded, token) }, model.modules[moduleTelegram] && token != ""
-	case probeClaude:
-		if model.claudeKey {
-			key := model.draft.value(envAnthropicKey)
-			return func(bounded context.Context) probeResult { return prober.anthropicKey(bounded, key) }, model.modules[moduleClaude]
-		}
-		return func(bounded context.Context) probeResult { return prober.claude(bounded, false) }, model.modules[moduleClaude]
-	case probeCodex:
-		return func(bounded context.Context) probeResult { return prober.codex(bounded, false) }, model.modules[moduleCodex] && !model.codexKey
-	case probeCursor, probeVault, probeGrok, probeAntigravity:
-	}
-	return nil, false
+func (model *setupModel) checksUnattended(mod *setupModule) bool {
+	mode := model.mode(mod)
+	return model.modules.has(mod) && mode.Check.Run != nil && mode.Check.Background && !model.lacksRequired(mod)
 }
 
 func setupCheckCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) int {

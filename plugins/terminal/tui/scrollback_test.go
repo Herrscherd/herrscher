@@ -68,7 +68,7 @@ func TestUsageReportAlignsThePullRequestRowWithTheOthers(t *testing.T) {
 	be := &fakeBackend{sessions: []contracts.SessionInfo{{
 		Name:        "s",
 		ChannelID:   "a",
-		Model:       "sonnet",
+		Model:       "spruce",
 		PullRequest: contracts.SessionPullRequest{Number: 42, State: contracts.PullRequestOpen},
 	}}}
 	m := startedModel(be)
@@ -79,7 +79,7 @@ func TestUsageReportAlignsThePullRequestRowWithTheOthers(t *testing.T) {
 	if !strings.Contains(out, "  PR       #42 open") {
 		t.Fatalf("pull request row is not aligned on the label column:\n%s", out)
 	}
-	if !strings.Contains(out, "  model    sonnet") {
+	if !strings.Contains(out, "  model    spruce") {
 		t.Fatalf("model row moved:\n%s", out)
 	}
 }

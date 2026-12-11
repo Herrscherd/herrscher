@@ -16,7 +16,7 @@ import (
 
 func TestProbeFailureTextReachesTheTableNeutralised(t *testing.T) {
 	report := health.Unreachable(errors.New("cli exited: \x1b]8;;https://evil.test\a\x1b[2J"))
-	snapshot := health.Snapshot{Checks: []health.Check{{Group: health.GroupBackends, Name: "claude", Report: report}}}
+	snapshot := health.Snapshot{Checks: []health.Check{{Group: health.GroupBackends, Name: "banyan", Report: report}}}
 	data, err := health.Encode(snapshot)
 	if err != nil {
 		t.Fatalf("Encode() error = %v", err)

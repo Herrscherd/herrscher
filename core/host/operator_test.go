@@ -175,11 +175,11 @@ func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
 	}, false)
 
 	if _, err := reg.Dispatch(context.Background(),
-		[]string{"session", "create", "--json", "--name", "x", "--model", "opus", "extra"}); err != nil {
+		[]string{"session", "create", "--json", "--name", "x", "--model", "opal", "extra"}); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
 	got := strings.Join(sent, " ")
-	if !strings.Contains(got, "--model opus") || !strings.Contains(got, "extra") || !strings.HasSuffix(got, "--json") {
+	if !strings.Contains(got, "--model opal") || !strings.Contains(got, "extra") || !strings.HasSuffix(got, "--json") {
 		t.Fatalf("argv = %q, want the value, the remainder and --json all carried", got)
 	}
 }

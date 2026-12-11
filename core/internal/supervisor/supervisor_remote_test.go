@@ -31,7 +31,7 @@ const remoteDirForTest = "/tmp/herrscher-1000"
 func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 	s := remoteSupervisor(t)
 	cmd, err := s.bridgeCommand(context.Background(), state.Session{
-		Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1", Dir: "/srv/work/proj/.herrscher-sessions/inst/s1",
+		Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/proj/.herrscher-sessions/inst/s1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := remoteSupervisor(t)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "build1"})
+	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 func TestTwoSessionsOnOneHostGetDistinctCommandSockets(t *testing.T) {
 	s := remoteSupervisor(t)
 	for _, name := range []string{"s1", "s2"} {
-		cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: name, ChannelID: "c", Cmd: "claude", Host: "build1"})
+		cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: name, ChannelID: "c", Cmd: "banyan", Host: "build1"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestTwoSessionsOnOneHostGetDistinctCommandSockets(t *testing.T) {
 
 func TestAnUnknownHostRefusesRatherThanRunHere(t *testing.T) {
 	s := remoteSupervisor(t)
-	_, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Host: "ghost"})
+	_, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "ghost"})
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
@@ -149,7 +149,7 @@ func TestAnUnknownHostRefusesRatherThanRunHere(t *testing.T) {
 
 func TestALocalSessionIsUnchanged(t *testing.T) {
 	s := remoteSupervisor(t)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude", Dir: "/here"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Dir: "/here"})
 	if err != nil {
 		t.Fatal(err)
 	}

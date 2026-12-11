@@ -128,8 +128,8 @@ func handoffFromWorkAccount(rec *handoffRecord, accepted ...string) handoffDeps 
 
 func TestHandoffAccountParameterOverridesTheSourceAccount(t *testing.T) {
 	rec := &handoffRecord{}
-	_, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "claude/other"),
-		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "claude", "account": "other"})
+	_, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "banyan/other"),
+		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "banyan", "account": "other"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,20 +140,20 @@ func TestHandoffAccountParameterOverridesTheSourceAccount(t *testing.T) {
 
 func TestHandoffAccountIsResolvedInTheTargetVendor(t *testing.T) {
 	rec := &handoffRecord{}
-	_, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "codex/work"),
-		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "codex"})
+	_, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "cedar/work"),
+		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "cedar"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.created) != 1 || rec.created[0].Get("vendor") != "codex" || rec.created[0].Get("account") != "work" {
-		t.Fatalf("create args = %v, want account work resolved in codex", rec.created)
+	if len(rec.created) != 1 || rec.created[0].Get("vendor") != "cedar" || rec.created[0].Get("account") != "work" {
+		t.Fatalf("create args = %v, want account work resolved in cedar", rec.created)
 	}
 }
 
 func TestHandoffReportNamesTheTargetAccount(t *testing.T) {
 	rec := &handoffRecord{}
-	out, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "claude/work"),
-		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "claude"})
+	out, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "banyan/work"),
+		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,8 +164,8 @@ func TestHandoffReportNamesTheTargetAccount(t *testing.T) {
 
 func TestHandoffRefusedInheritedAccountSaysWhereItComesFrom(t *testing.T) {
 	rec := &handoffRecord{}
-	_, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "claude/other"),
-		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "claude"})
+	_, err := runHandoff(withLocalPrincipal(context.Background()), handoffFromWorkAccount(rec, "banyan/other"),
+		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "banyan"})
 	if !errors.Is(err, accounts.ErrNotFound) {
 		t.Fatalf("err = %v, want the refused account to stay an accounts.ErrNotFound", err)
 	}
@@ -443,7 +443,7 @@ func TestAgentReceivesTheHandoffCapability(t *testing.T) {
 
 func handoffRefusedFor(t *testing.T, refusal error) error {
 	t.Helper()
-	return handoffRefusedWith(t, refusal, map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "claude"})
+	return handoffRefusedWith(t, refusal, map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "banyan"})
 }
 
 func handoffRefusedWith(t *testing.T, refusal error, args map[string]string) error {
@@ -463,7 +463,7 @@ func TestHandoffEmptyAccountFlagClearsTheInheritedAccount(t *testing.T) {
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.account = func(string) string { return "work" }
 	_, err := runHandoff(withLocalPrincipal(context.Background()), deps,
-		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "claude", "account": ""})
+		map[string]string{paramName: "alpha", paramTo: "beta", "vendor": "banyan", "account": ""})
 	if err != nil {
 		t.Fatalf("handoff with --account \"\": %v", err)
 	}
@@ -497,7 +497,7 @@ func TestHandoffRefusedInheritedRemoteAccountIsExplained(t *testing.T) {
 
 func TestHandoffRefusalGivesTheExactRetryCommand(t *testing.T) {
 	err := handoffRefusedFor(t, manager.ErrAccountRemote)
-	want := `herrscher session handoff --name alpha --to beta --vendor claude --account ""`
+	want := `herrscher session handoff --name alpha --to beta --vendor banyan --account ""`
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %q, want the exact retry command %q", err, want)
 	}
@@ -505,9 +505,9 @@ func TestHandoffRefusalGivesTheExactRetryCommand(t *testing.T) {
 
 func TestHandoffRetryCommandRepeatsEveryRefusedParameter(t *testing.T) {
 	err := handoffRefusedWith(t, manager.ErrAccountRemote, map[string]string{
-		paramName: "alpha", paramTo: "beta", "project": "my proj", "model": "m-1", "vendor": "claude", paramUnder: "cat1",
+		paramName: "alpha", paramTo: "beta", "project": "my proj", "model": "m-1", "vendor": "banyan", paramUnder: "cat1",
 	})
-	want := `herrscher session handoff --name alpha --to beta --project 'my proj' --model m-1 --vendor claude --under cat1 --account ""`
+	want := `herrscher session handoff --name alpha --to beta --project 'my proj' --model m-1 --vendor banyan --under cat1 --account ""`
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %q, want the retry command %q", err, want)
 	}
@@ -568,9 +568,9 @@ func TestRefusedAccountNeverCallsTheBriefGenerator(t *testing.T) {
 }
 
 func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
-	input := contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "--x", "project": "myproj", "model": "--m", "vendor": "claude"}}
+	input := contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "--x", "project": "myproj", "model": "--m", "vendor": "banyan"}}
 	cmd := retryCommand("alpha", input)
-	want := `herrscher session handoff --name alpha --to=--x --project myproj --model=--m --vendor claude --account ""`
+	want := `herrscher session handoff --name alpha --to=--x --project myproj --model=--m --vendor banyan --account ""`
 	if cmd != want {
 		t.Fatalf("retry command = %q, want %q", cmd, want)
 	}
@@ -583,7 +583,7 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 	if !ok {
 		t.Fatalf("the retry command %q must resolve to the handoff verb", cmd)
 	}
-	for key, value := range map[string]string{paramName: "alpha", paramTo: "--x", "model": "--m", "vendor": "claude", "project": "myproj"} {
+	for key, value := range map[string]string{paramName: "alpha", paramTo: "--x", "model": "--m", "vendor": "banyan", "project": "myproj"} {
 		if got := parsed.Get(key); got != value {
 			t.Fatalf("parsed --%s = %q, want %q: the retry command must give back every refused parameter", key, got, value)
 		}
@@ -592,13 +592,13 @@ func TestRetryCommandParsesWithTheRealRegistry(t *testing.T) {
 
 func TestHandoffHandsTheSourceConnectionToTheTargetBeforeTheBriefIsSent(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "claude", Connection: "claude:work"}); err != nil {
+	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "banyan", Connection: "banyan:work"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
-		if err := store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "claude"}); err != nil {
+		if err := store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "banyan"}); err != nil {
 			return "", err
 		}
 		return "created", nil
@@ -613,20 +613,20 @@ func TestHandoffHandsTheSourceConnectionToTheTargetBeforeTheBriefIsSent(t *testi
 		map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
 		t.Fatal(err)
 	}
-	if connectionAtSend != "claude:work" {
+	if connectionAtSend != "banyan:work" {
 		t.Fatalf("connection at send = %q, want the source connection before the brief is delivered", connectionAtSend)
 	}
 }
 
 func TestHandoffLeavesTheDefaultConnectionWhenTheSourceHasNone(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "claude"}); err != nil {
+	if err := store.AddSession(state.Session{Name: "alpha", Vendor: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.create = func(_ context.Context, in contracts.Input) (string, error) {
-		return "created", store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "claude"})
+		return "created", store.AddSession(state.Session{Name: in.Get(paramName), Vendor: "banyan"})
 	}
 	deps.keepConnection = keepSourceConnection(store)
 	if _, err := runHandoff(withLocalPrincipal(context.Background()), deps,
@@ -649,7 +649,7 @@ func sessionConnectionOf(t *testing.T, store *state.State, name string) string {
 
 func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	store := connectionTestState(t)
-	if err := store.AddSession(state.Session{Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "claude:work"}); err != nil {
+	if err := store.AddSession(state.Session{Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "banyan:work"}); err != nil {
 		t.Fatal(err)
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -670,7 +670,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if _, err := cli.Plain(cmd.Run(withLocalPrincipal(context.Background()), contracts.Input{Args: args})); err != nil {
 		t.Fatal(err)
 	}
-	if got := sessionConnectionOf(t, store, "beta"); got != "claude:work" {
+	if got := sessionConnectionOf(t, store, "beta"); got != "banyan:work" {
 		t.Fatalf("connection = %q, want the source connection kept by the production wiring", got)
 	}
 }
@@ -681,9 +681,9 @@ func TestInheritedConnectionNeedsTheSameVendor(t *testing.T) {
 		from, to state.Session
 		want     string
 	}{
-		{"same vendor keeps the connection", state.Session{Vendor: "claude", Connection: "claude:work"}, state.Session{Vendor: "claude"}, "claude:work"},
-		{"another vendor gets the default", state.Session{Vendor: "claude", Connection: "claude:work"}, state.Session{Vendor: "codex"}, ""},
-		{"an unbound source keeps the default", state.Session{Vendor: "claude"}, state.Session{Vendor: "claude"}, ""},
+		{"same vendor keeps the connection", state.Session{Vendor: "banyan", Connection: "banyan:work"}, state.Session{Vendor: "banyan"}, "banyan:work"},
+		{"another vendor gets the default", state.Session{Vendor: "banyan", Connection: "banyan:work"}, state.Session{Vendor: "cedar"}, ""},
+		{"an unbound source keeps the default", state.Session{Vendor: "banyan"}, state.Session{Vendor: "banyan"}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

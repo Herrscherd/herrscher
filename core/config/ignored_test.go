@@ -45,11 +45,11 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 	}{
 		{"compactAt out of range", `{"compactAt": 150}`, compactAtKey, "150", FallbackUnset, func(c Config) bool { return c.CompactAt == nil }},
 		{"compactStack listing a stage twice", `{"compactStack": ["backend", "backend"]}`, compactStackKey, `["backend","backend"]`, FallbackUnset, func(c Config) bool { return c.CompactStack == nil }},
-		{"contextLimits with a zero size", `{"contextLimits": {"codex": 0, "claude": 5}}`, "contextLimits.codex", "0", FallbackUnset, func(c Config) bool { return len(c.ContextLimits) == 1 && c.ContextLimits["claude"] == 5 }},
-		{"keys with a refused provider", `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "openai": {"strategy": "random", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`, "keys.providers.openai", `{"sources":[{"name":"…","vault":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
-			_, openai := c.Keys.Providers[ProviderOpenAI]
-			_, anthropic := c.Keys.Providers[ProviderAnthropic]
-			return anthropic && !openai && c.Keys.ProxyEnabled()
+		{"contextLimits with a zero size", `{"contextLimits": {"cedar": 0, "banyan": 5}}`, "contextLimits.cedar", "0", FallbackUnset, func(c Config) bool { return len(c.ContextLimits) == 1 && c.ContextLimits["banyan"] == 5 }},
+		{"keys with a refused provider", `{"keys": {"providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}, "orchard": {"strategy": "random", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`, "keys.providers.orchard", `{"sources":[{"name":"…","vault":"…"}],"strategy":"…"}`, FallbackUnset, func(c Config) bool {
+			_, orchard := c.Keys.Providers["orchard"]
+			_, arbor := c.Keys.Providers["arbor"]
+			return arbor && !orchard && c.Keys.ProxyEnabled()
 		}},
 		{"deviceListen without a usable port", `{"deviceListen": "host:0", "deviceTailscale": {"port": 8443}}`, deviceListenKey, "host:0", FallbackOff, func(c Config) bool { return c.DeviceListen == "" && c.DeviceTailscale.Port == 8443 }},
 		{"deviceTailscale port out of range", `{"deviceTailscale": {"port": 70000}}`, deviceTailscalePortKey, "70000", FallbackOff, func(c Config) bool { return c.DeviceTailscale.Port == 0 }},
@@ -80,15 +80,15 @@ func TestEachRefusedValueIsReadAsTheSideThatGrantsLess(t *testing.T) {
 }
 
 func TestEverySpellingOfAContextLimitVendorListedTwiceIsDropped(t *testing.T) {
-	cfg := loadBody(t, `{"contextLimits": {"codex": 1, "Codex": 2, "claude": 3}}`)
-	if strings.Join(ignoredKeys(cfg), ",") != "contextLimits.Codex,contextLimits.codex" || len(cfg.ContextLimits) != 1 || cfg.ContextLimits["claude"] != 3 {
-		t.Fatalf("ignored %v, limits %v, want both codex spellings dropped and claude kept", ignoredKeys(cfg), cfg.ContextLimits)
+	cfg := loadBody(t, `{"contextLimits": {"cedar": 1, "Cedar": 2, "banyan": 3}}`)
+	if strings.Join(ignoredKeys(cfg), ",") != "contextLimits.Cedar,contextLimits.cedar" || len(cfg.ContextLimits) != 1 || cfg.ContextLimits["banyan"] != 3 {
+		t.Fatalf("ignored %v, limits %v, want both cedar spellings dropped and banyan kept", ignoredKeys(cfg), cfg.ContextLimits)
 	}
 }
 
 func TestAWronglyTypedKeyFallsBackWithoutSinkingTheOthers(t *testing.T) {
 	cfg := loadBody(t, `{
-  "cmd": "claude --effort low",
+  "cmd": "banyan --effort low",
   "approvals": "allow",
   "skills": {"enabled": "no"},
   "selfTools": 1,
@@ -98,7 +98,7 @@ func TestAWronglyTypedKeyFallsBackWithoutSinkingTheOthers(t *testing.T) {
   "keys": {"proxy": "yes", "providers": {}},
   "workspace": "/work"
 }`)
-	if cfg.Cmd != "claude --effort low" || cfg.Workspace != "/work" {
+	if cfg.Cmd != "banyan --effort low" || cfg.Workspace != "/work" {
 		t.Fatalf("cmd %q, workspace %q, want the well typed keys read", cfg.Cmd, cfg.Workspace)
 	}
 	if cfg.PluginWrites() != "ask" || !cfg.SelfToolsOff() || !cfg.TelemetryOff() || cfg.DeviceAnnounceEnabled() || cfg.CompactAt != nil || cfg.Keys != nil {
@@ -155,20 +155,20 @@ func TestAnIgnoredValueNamesTheKeyTheQuotedValueAndTheReason(t *testing.T) {
 }
 
 func TestConfigSetRefusesABadValueOnlyUnderTheEditedKey(t *testing.T) {
-	const file = `{"compactAt": 150, "contextLimits": {"codex": 0}, "contextDelta": {"enabled": "yes"}, "keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`
+	const file = `{"compactAt": 150, "contextLimits": {"cedar": 0}, "contextDelta": {"enabled": "yes"}, "keys": {"providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`
 	cases := []struct {
 		name    string
 		edit    func(*Document) error
 		refused string
 	}{
-		{"another key", func(d *Document) error { return d.Set("cmd", "claude") }, ""},
+		{"another key", func(d *Document) error { return d.Set("cmd", "banyan") }, ""},
 		{"the bad key fixed", func(d *Document) error { return d.Set("compactAt", "70") }, ""},
-		{"a sibling entry", func(d *Document) error { return d.Set("contextLimits.claude", "5") }, ""},
+		{"a sibling entry", func(d *Document) error { return d.Set("contextLimits.banyan", "5") }, ""},
 		{"the bad key kept bad", func(d *Document) error { return d.Set("compactAt", "250") }, compactAtKey},
-		{"the bad entry", func(d *Document) error { return d.Set("contextLimits.codex", "-1") }, "contextLimits.codex"},
-		{"the section of the bad entry", func(d *Document) error { return d.Set("contextLimits", `{"codex": 0}`) }, "contextLimits.codex"},
+		{"the bad entry", func(d *Document) error { return d.Set("contextLimits.cedar", "-1") }, "contextLimits.cedar"},
+		{"the section of the bad entry", func(d *Document) error { return d.Set("contextLimits", `{"cedar": 0}`) }, "contextLimits.cedar"},
 		{"a switch set to a word", func(d *Document) error { return d.Set(ContextDeltaKey, "maybe") }, "contextDelta"},
-		{"an unset that leaves a provider without a key", func(d *Document) error { return d.Unset("keys.providers.anthropic.sources") }, "keys.providers.anthropic"},
+		{"an unset that leaves a provider without a key", func(d *Document) error { return d.Unset("keys.providers.arbor.sources") }, "keys.providers.arbor"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -225,7 +225,7 @@ func TestConfigSetRefusesAFileTheDaemonCannotStartWith(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.Set("cmd", "claude"); err != nil {
+	if err := doc.Set("cmd", "banyan"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := doc.Write(path); !errors.Is(err, ErrWrongType) {
@@ -234,13 +234,13 @@ func TestConfigSetRefusesAFileTheDaemonCannotStartWith(t *testing.T) {
 }
 
 func TestAWronglyTypedEntryDropsOnlyThatEntry(t *testing.T) {
-	limits := loadBody(t, `{"contextLimits": {"anthropic": 200000, "openai": "big"}}`)
-	if len(limits.ContextLimits) != 1 || limits.ContextLimits["anthropic"] != 200000 || strings.Join(ignoredKeys(limits), ",") != "contextLimits.openai" {
-		t.Fatalf("limits %v, ignored %v, want only openai dropped", limits.ContextLimits, ignoredKeys(limits))
+	limits := loadBody(t, `{"contextLimits": {"arbor": 200000, "orchard": "big"}}`)
+	if len(limits.ContextLimits) != 1 || limits.ContextLimits["arbor"] != 200000 || strings.Join(ignoredKeys(limits), ",") != "contextLimits.orchard" {
+		t.Fatalf("limits %v, ignored %v, want only orchard dropped", limits.ContextLimits, ignoredKeys(limits))
 	}
-	keys := loadBody(t, `{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "openai": {"statuses": "429", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`)
-	if _, anthropic := keys.Keys.Providers[ProviderAnthropic]; !anthropic || len(keys.Keys.Providers) != 1 || !keys.Keys.ProxyEnabled() || strings.Join(ignoredKeys(keys), ",") != "keys.providers.openai" {
-		t.Fatalf("keys %+v, ignored %v, want only openai dropped and the proxy on", keys.Keys, ignoredKeys(keys))
+	keys := loadBody(t, `{"keys": {"providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}, "orchard": {"statuses": "429", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`)
+	if _, arbor := keys.Keys.Providers["arbor"]; !arbor || len(keys.Keys.Providers) != 1 || !keys.Keys.ProxyEnabled() || strings.Join(ignoredKeys(keys), ",") != "keys.providers.orchard" {
+		t.Fatalf("keys %+v, ignored %v, want only orchard dropped and the proxy on", keys.Keys, ignoredKeys(keys))
 	}
 	triggers := loadBody(t, `{"issueTriggers": {"forge.example.test/a/b": {"labels": ["ready"]}, "forge.example.test/a/c": {"labels": "ready"}}}`)
 	if _, kept := triggers.IssueTriggers["forge.example.test/a/b"]; !kept || len(triggers.IssueTriggers) != 1 || strings.Join(ignoredKeys(triggers), ",") != "issueTriggers.forge.example.test/a/c" {
@@ -249,7 +249,7 @@ func TestAWronglyTypedEntryDropsOnlyThatEntry(t *testing.T) {
 }
 
 func TestAWronglyTypedValueOutsideTheEntriesDropsTheWholeSectionUnderItsName(t *testing.T) {
-	cfg := loadBody(t, `{"keys": {"proxy": "yes", "providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`)
+	cfg := loadBody(t, `{"keys": {"proxy": "yes", "providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`)
 	if cfg.Keys != nil || strings.Join(ignoredKeys(cfg), ",") != "keys" {
 		t.Fatalf("keys %+v, ignored %v, want the whole section dropped and named keys", cfg.Keys, ignoredKeys(cfg))
 	}
@@ -257,15 +257,15 @@ func TestAWronglyTypedValueOutsideTheEntriesDropsTheWholeSectionUnderItsName(t *
 
 func TestConfigSetOfAGoodEntryBesideAWronglyTypedOneIsReadBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"contextLimits": {"anthropic": 200000, "openai": "big"}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"contextLimits": {"arbor": 200000, "orchard": "big"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := editAndWrite(t, path, func(d *Document) error { return d.Set("contextLimits.anthropic", "300000") }); err != nil {
+	if err := editAndWrite(t, path, func(d *Document) error { return d.Set("contextLimits.arbor", "300000") }); err != nil {
 		t.Fatalf("Write = %v, want the good entry written", err)
 	}
 	cfg, err := Load(path)
-	if err != nil || cfg.ContextLimits["anthropic"] != 300000 {
-		t.Fatalf("Load = %v, %v, want anthropic read as 300000", cfg.ContextLimits, err)
+	if err != nil || cfg.ContextLimits["arbor"] != 300000 {
+		t.Fatalf("Load = %v, %v, want arbor read as 300000", cfg.ContextLimits, err)
 	}
 }
 
@@ -274,9 +274,9 @@ func TestNoValueUnderKeysShowsAStringItHolds(t *testing.T) {
 		body   string
 		secret string
 	}{
-		"a base URL with userinfo":             {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "hunter2"},
-		"a base URL with a token in its query": {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/p?api_key=sk-SECRET", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-SECRET"},
-		"a base URL with a token in its path":  {`{"keys": {"providers": {"anthropic": {"baseURL": "ftp://h.example/sk-PATHSECRET/v1", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-PATHSECRET"},
+		"a base URL with userinfo":             {`{"keys": {"providers": {"arbor": {"baseURL": "ftp://user:hunter2@x.example", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "hunter2"},
+		"a base URL with a token in its query": {`{"keys": {"providers": {"arbor": {"baseURL": "ftp://h.example/p?api_key=sk-SECRET", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-SECRET"},
+		"a base URL with a token in its path":  {`{"keys": {"providers": {"arbor": {"baseURL": "ftp://h.example/sk-PATHSECRET/v1", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`, "sk-PATHSECRET"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -302,7 +302,7 @@ func TestAWronglyTypedArrayItemIsShownByItsIndex(t *testing.T) {
 func TestAWrongTypeIsNamedInJSONWords(t *testing.T) {
 	cases := map[string]string{
 		`{"approvals": 5}`: "approvals holds number where the daemon reads object",
-		`{"keys": {"providers": {"openai": {"statuses": "429", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`: "keys.providers.openai.statuses holds string where the daemon reads array",
+		`{"keys": {"providers": {"orchard": {"statuses": "429", "sources": [{"name": "o", "vault": "o-entry"}]}}}}`: "keys.providers.orchard.statuses holds string where the daemon reads array",
 		`{"contextDelta": {"enabled": "yes"}}`: "contextDelta.enabled holds string where the daemon reads boolean",
 	}
 	for body, want := range cases {
@@ -328,7 +328,7 @@ func TestEveryOccurrenceOfASectionIsMergedAsTheStandardDecoderDid(t *testing.T) 
 	if telemetry := loadBody(t, `{"telemetry": {"enabled": false}, "Telemetry": {}}`); !telemetry.TelemetryOff() {
 		t.Fatalf("telemetry %+v, want off, as the base read", telemetry.Telemetry)
 	}
-	const provider = `{"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}`
+	const provider = `{"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}}`
 	if keys := loadBody(t, `{"keys": {"proxy": false, "providers": `+provider+`}, "keys": {"providers": `+provider+`}}`); keys.Keys.ProxyEnabled() || len(keys.Ignored) != 0 {
 		t.Fatalf("keys %+v, ignored %+v, want the proxy off, as the base read", keys.Keys, keys.Ignored)
 	}
@@ -357,9 +357,9 @@ func TestAWronglyTypedOccurrenceSendsTheWholeSectionToItsSafeSide(t *testing.T) 
 }
 
 func TestADuplicatedEntryIsReadOnceFromItsLastValue(t *testing.T) {
-	limits := loadBody(t, `{"contextLimits": {"openai": "big", "openai": 5, "claude": 3}}`)
-	if limits.ContextLimits["openai"] != 5 || limits.ContextLimits["claude"] != 3 || len(limits.Ignored) != 0 {
-		t.Fatalf("limits %v, ignored %+v, want the last openai and claude kept", limits.ContextLimits, limits.Ignored)
+	limits := loadBody(t, `{"contextLimits": {"orchard": "big", "orchard": 5, "banyan": 3}}`)
+	if limits.ContextLimits["orchard"] != 5 || limits.ContextLimits["banyan"] != 3 || len(limits.Ignored) != 0 {
+		t.Fatalf("limits %v, ignored %+v, want the last orchard and banyan kept", limits.ContextLimits, limits.Ignored)
 	}
 	triggers := loadBody(t, `{"issueTriggers": {"forge.example.test/a/b": {"labels": "x"}, "forge.example.test/a/b": {"labels": ["ready"]}, "forge.example.test/a/c": {"labels": ["ready"]}}}`)
 	if len(triggers.IssueTriggers) != 2 || len(triggers.Ignored) != 0 {
@@ -368,14 +368,14 @@ func TestADuplicatedEntryIsReadOnceFromItsLastValue(t *testing.T) {
 }
 
 func TestAnEntryWrittenAgainInALaterOccurrenceTakesItsLastValue(t *testing.T) {
-	cfg := loadBody(t, `{"contextLimits": {"openai": "big", "claude": 3}, "contextLimits": {"openai": 5}}`)
-	if cfg.ContextLimits["openai"] != 5 || cfg.ContextLimits["claude"] != 3 || len(cfg.Ignored) != 0 {
-		t.Fatalf("limits %v, ignored %+v, want openai 5 and claude kept without a warning", cfg.ContextLimits, cfg.Ignored)
+	cfg := loadBody(t, `{"contextLimits": {"orchard": "big", "banyan": 3}, "contextLimits": {"orchard": 5}}`)
+	if cfg.ContextLimits["orchard"] != 5 || cfg.ContextLimits["banyan"] != 3 || len(cfg.Ignored) != 0 {
+		t.Fatalf("limits %v, ignored %+v, want orchard 5 and banyan kept without a warning", cfg.ContextLimits, cfg.Ignored)
 	}
 }
 
 func TestAWronglyTypedFieldBesideTheEntriesSendsTheSectionToItsSafeSide(t *testing.T) {
-	const providers = `"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}`
+	const providers = `"providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}}`
 	for _, body := range []string{
 		`{"keys": {"proxy": "x", ` + providers + `}, "keys": {"proxy": true}}`,
 		`{"keys": {"proxy": "x", "proxy": true, ` + providers + `}}`,
@@ -391,14 +391,14 @@ func TestAWronglyTypedFieldBesideTheEntriesSendsTheSectionToItsSafeSide(t *testi
 func TestConfigSetRefusesAStructFieldWrittenTwiceInAnotherCase(t *testing.T) {
 	for _, file := range []string{
 		`{"skills": {"enabled": true, "Enabled": false}}`,
-		`{"keys": {"providers": {"anthropic": {"strategy": "failover", "Strategy": "round_robin", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`,
-		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "Name": "b", "vault": "a-entry"}]}}}}`,
+		`{"keys": {"providers": {"arbor": {"strategy": "failover", "Strategy": "round_robin", "sources": [{"name": "a", "vault": "a-entry"}]}}}}`,
+		`{"keys": {"providers": {"arbor": {"sources": [{"name": "a", "Name": "b", "vault": "a-entry"}]}}}}`,
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
 		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "claude") }); !errors.Is(err, ErrDuplicateKey) {
+		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "banyan") }); !errors.Is(err, ErrDuplicateKey) {
 			t.Fatalf("%s: Write = %v, want ErrDuplicateKey", file, err)
 		}
 	}
@@ -406,27 +406,27 @@ func TestConfigSetRefusesAStructFieldWrittenTwiceInAnotherCase(t *testing.T) {
 
 func TestConfigSetKeepsExactNamesInsideTheEntryMaps(t *testing.T) {
 	for _, file := range []string{
-		`{"contextLimits": {"Codex": 1, "codex": 2}}`,
+		`{"contextLimits": {"Cedar": 1, "cedar": 2}}`,
 		`{"issueTriggers": {"forge.example.test/a/B": {"labels": ["x"]}, "forge.example.test/a/b": {"labels": ["x"]}}}`,
-		`{"keys": {"providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}, "Anthropic": {"sources": [{"name": "b", "vault": "b-entry"}]}}}}`,
+		`{"keys": {"providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}, "Arbor": {"sources": [{"name": "b", "vault": "b-entry"}]}}}}`,
 	} {
 		path := filepath.Join(t.TempDir(), "config.json")
 		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "claude") }); errors.Is(err, ErrDuplicateKey) {
+		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "banyan") }); errors.Is(err, ErrDuplicateKey) {
 			t.Fatalf("%s: Write = %v, want the entries in two cases accepted as distinct names", file, err)
 		}
 	}
 }
 
 func TestConfigSetRefusesAFileThatWritesAKeyTwice(t *testing.T) {
-	for _, file := range []string{`{"approvals": {"pluginWrites": "ask"}, "approvals": {}}`, `{"telemetry": {"enabled": false}, "Telemetry": {}}`, `{"contextLimits": {"codex": 1, "codex": 2}}`} {
+	for _, file := range []string{`{"approvals": {"pluginWrites": "ask"}, "approvals": {}}`, `{"telemetry": {"enabled": false}, "Telemetry": {}}`, `{"contextLimits": {"cedar": 1, "cedar": 2}}`} {
 		path := filepath.Join(t.TempDir(), "config.json")
 		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "claude") }); !errors.Is(err, ErrDuplicateKey) {
+		if err := editAndWrite(t, path, func(d *Document) error { return d.Set("cmd", "banyan") }); !errors.Is(err, ErrDuplicateKey) {
 			t.Fatalf("%s: Write = %v, want ErrDuplicateKey", file, err)
 		}
 		doc, err := ReadDocument(path)
@@ -440,22 +440,22 @@ func TestConfigSetRefusesAFileThatWritesAKeyTwice(t *testing.T) {
 }
 
 func TestEverySpellingOfTheEntriesKeyIsMergedDeterministically(t *testing.T) {
-	const body = `{"keys": {"providers": {"openai": {"strategy": 5, "sources": [{"name": "o", "vault": "o-entry"}]}}, "Providers": {"anthropic": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`
+	const body = `{"keys": {"providers": {"orchard": {"strategy": 5, "sources": [{"name": "o", "vault": "o-entry"}]}}, "Providers": {"arbor": {"sources": [{"name": "a", "vault": "a-entry"}]}}}}`
 	for range 50 {
 		cfg := loadBody(t, body)
-		if cfg.Keys == nil || len(cfg.Keys.Providers) != 1 || strings.Join(ignoredKeys(cfg), ",") != "keys.providers.openai" {
-			t.Fatalf("keys %+v, ignored %+v, want both spellings of providers merged, openai refused and anthropic kept", cfg.Keys, cfg.Ignored)
+		if cfg.Keys == nil || len(cfg.Keys.Providers) != 1 || strings.Join(ignoredKeys(cfg), ",") != "keys.providers.orchard" {
+			t.Fatalf("keys %+v, ignored %+v, want both spellings of providers merged, orchard refused and arbor kept", cfg.Keys, cfg.Ignored)
 		}
-		if _, anthropic := cfg.Keys.Providers[ProviderAnthropic]; !anthropic {
-			t.Fatalf("providers %v, want anthropic", cfg.Keys.Providers)
+		if _, arbor := cfg.Keys.Providers["arbor"]; !arbor {
+			t.Fatalf("providers %v, want arbor", cfg.Keys.Providers)
 		}
 	}
 }
 
 func TestEverySpellingOfAVendorIsDroppedEvenOneOfTheWrongType(t *testing.T) {
-	cfg := loadBody(t, `{"contextLimits": {"Claude": "x", "claude": 5, "codex": 4}}`)
-	if len(cfg.ContextLimits) != 1 || cfg.ContextLimits["codex"] != 4 || strings.Join(ignoredKeys(cfg), ",") != "contextLimits.Claude,contextLimits.claude" {
-		t.Fatalf("limits %v, ignored %v, want both claude spellings dropped", cfg.ContextLimits, ignoredKeys(cfg))
+	cfg := loadBody(t, `{"contextLimits": {"Banyan": "x", "banyan": 5, "cedar": 4}}`)
+	if len(cfg.ContextLimits) != 1 || cfg.ContextLimits["cedar"] != 4 || strings.Join(ignoredKeys(cfg), ",") != "contextLimits.Banyan,contextLimits.banyan" {
+		t.Fatalf("limits %v, ignored %v, want both banyan spellings dropped", cfg.ContextLimits, ignoredKeys(cfg))
 	}
 }
 

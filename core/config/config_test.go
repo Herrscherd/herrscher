@@ -134,12 +134,12 @@ func TestValidateContextLimits(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "absent table is accepted", limits: nil},
-		{name: "positive sizes are accepted", limits: map[string]int{"codex": 400_000, "claude": 1}},
-		{name: "zero is refused", limits: map[string]int{"codex": 0}, wantErr: true},
-		{name: "negative is refused", limits: map[string]int{"codex": -1}, wantErr: true},
+		{name: "positive sizes are accepted", limits: map[string]int{"cedar": 400_000, "banyan": 1}},
+		{name: "zero is refused", limits: map[string]int{"cedar": 0}, wantErr: true},
+		{name: "negative is refused", limits: map[string]int{"cedar": -1}, wantErr: true},
 		{name: "empty vendor is refused", limits: map[string]int{"": 400_000}, wantErr: true},
 		{name: "blank vendor is refused", limits: map[string]int{"  ": 400_000}, wantErr: true},
-		{name: "one vendor in two cases is refused", limits: map[string]int{"codex": 400_000, "Codex": 300_000}, wantErr: true},
+		{name: "one vendor in two cases is refused", limits: map[string]int{"cedar": 400_000, "Cedar": 300_000}, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -152,15 +152,15 @@ func TestValidateContextLimits(t *testing.T) {
 
 func TestLoadReadsContextLimits(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"contextLimits": {"codex": 400000}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"contextLimits": {"cedar": 400000}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ContextLimits["codex"] != 400_000 {
-		t.Fatalf("ContextLimits = %v, want codex 400000", cfg.ContextLimits)
+	if cfg.ContextLimits["cedar"] != 400_000 {
+		t.Fatalf("ContextLimits = %v, want cedar 400000", cfg.ContextLimits)
 	}
 }
 

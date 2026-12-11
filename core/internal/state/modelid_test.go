@@ -8,18 +8,18 @@ import (
 )
 
 func TestSessionModelIDRoundTrips(t *testing.T) {
-	b, err := json.Marshal(Session{Name: "s", ModelID: "claude-opus-5"})
+	b, err := json.Marshal(Session{Name: "s", ModelID: "banyan-opal-5"})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	if !strings.Contains(string(b), `"modelId":"claude-opus-5"`) {
+	if !strings.Contains(string(b), `"modelId":"banyan-opal-5"`) {
 		t.Fatalf("ModelID missing from JSON: %s", b)
 	}
 	var back Session
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if back.ModelID != "claude-opus-5" {
+	if back.ModelID != "banyan-opal-5" {
 		t.Fatalf("ModelID = %q after round-trip", back.ModelID)
 	}
 }
@@ -33,7 +33,7 @@ func TestSessionModelIDOmittedWhenEmpty(t *testing.T) {
 }
 
 func TestSessionModelIDAbsentInLegacyStateFile(t *testing.T) {
-	const legacy = `{"name":"s","vendor":"claude","cmd":"claude","resumeToken":"tok-1"}`
+	const legacy = `{"name":"s","vendor":"banyan","cmd":"banyan","resumeToken":"tok-1"}`
 	var sess Session
 	if err := json.Unmarshal([]byte(legacy), &sess); err != nil {
 		t.Fatalf("unmarshal legacy state.json: %v", err)
@@ -41,7 +41,7 @@ func TestSessionModelIDAbsentInLegacyStateFile(t *testing.T) {
 	if sess.ModelID != "" {
 		t.Fatalf("ModelID = %q, want empty for a pre-catalog state.json", sess.ModelID)
 	}
-	if sess.Name != "s" || sess.Vendor != "claude" || sess.Cmd != "claude" || sess.ResumeToken != "tok-1" {
+	if sess.Name != "s" || sess.Vendor != "banyan" || sess.Cmd != "banyan" || sess.ResumeToken != "tok-1" {
 		t.Fatalf("other fields not preserved: %+v", sess)
 	}
 }
@@ -51,15 +51,15 @@ func TestSetBackendTargetWritesModelID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	s.Sessions = []Session{{Name: "s", Vendor: "claude", Cmd: "claude", ResumeToken: "old"}}
-	if _, err := s.SetBackendTarget("s", "codex", "codex --model gpt-5.5", "gpt-5.5"); err != nil {
+	s.Sessions = []Session{{Name: "s", Vendor: "banyan", Cmd: "banyan", ResumeToken: "old"}}
+	if _, err := s.SetBackendTarget("s", "cedar", "cedar --model gum-5.5", "gum-5.5"); err != nil {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
 	got := s.Sessions[0]
-	if got.ModelID != "gpt-5.5" {
-		t.Errorf("ModelID = %q, want gpt-5.5", got.ModelID)
+	if got.ModelID != "gum-5.5" {
+		t.Errorf("ModelID = %q, want gum-5.5", got.ModelID)
 	}
-	if got.Vendor != "codex" || got.Cmd != "codex --model gpt-5.5" {
+	if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5.5" {
 		t.Errorf("vendor/cmd not rewritten: %+v", got)
 	}
 	if got.ResumeToken != "" {

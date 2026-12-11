@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
-const hostileGateway = "discord \x1b]0;pwn\a"
+const hostileGateway = "parlour \x1b]0;pwn\a"
 
 type fakeGatewayStatus struct {
 	unconfigured []string
@@ -61,7 +61,7 @@ func TestGatewayNoticesEscapeTheFailureOfEveryState(t *testing.T) {
 }
 
 func TestGatewayRetryNoticeCarriesTheWaitBeside(t *testing.T) {
-	status := fakeGatewayStatus{pending: []string{"discord"}, wait: 3 * time.Second}
+	status := fakeGatewayStatus{pending: []string{"parlour"}, wait: 3 * time.Second}
 	var got []emittedNotice
 	gatewayNotices(context.Background(), status, func(key clitext.Key, params clitext.Params) {
 		got = append(got, emittedNotice{key: key, params: params})
@@ -99,7 +99,7 @@ func TestRenderKeepsHostileParamsOffTheTerminal(t *testing.T) {
 		if strings.ContainsAny(text, "\x1b\a") {
 			t.Errorf("%s: rendered %q, want no raw control", key, text)
 		}
-		if !strings.Contains(text, "discord") {
+		if !strings.Contains(text, "parlour") {
 			t.Errorf("%s: rendered %q, want the gateway name kept", key, text)
 		}
 	}

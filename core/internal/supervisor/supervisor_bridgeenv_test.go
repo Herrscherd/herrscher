@@ -18,7 +18,7 @@ func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "claude"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 
 	sess := state.Session{
-		Name: "main", ChannelID: "c1", Cmd: "claude", Vendor: "claude", ModelID: "gw-claude-opus-5",
+		Name: "main", ChannelID: "c1", Cmd: "banyan", Vendor: "banyan", ModelID: "gw-banyan-opal-5",
 	}
 	cmd, err := s.bridgeCommand(context.Background(), sess)
 	if err != nil {
@@ -60,7 +60,7 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 
 func TestBridgeCommandInheritsEnvironmentWithoutExtras(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "claude"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}

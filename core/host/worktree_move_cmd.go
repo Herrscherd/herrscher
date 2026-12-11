@@ -39,11 +39,12 @@ func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts wo
 		return err
 	}
 	return sessionmove.Serve(ctx, sessionmove.Request{
-		Op:    sessionmove.Op(opts.op),
-		Dir:   opts.worktreePath,
-		Home:  home,
-		Token: opts.token,
-		Want:  want,
+		Op:      sessionmove.Op(opts.op),
+		Dir:     opts.worktreePath,
+		Home:    home,
+		Backend: opts.backend,
+		Token:   opts.token,
+		Want:    want,
 	}, os.Stdin, os.Stdout, os.Stderr)
 }
 

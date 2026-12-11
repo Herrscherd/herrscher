@@ -13,7 +13,7 @@ func TestBridgeCommandDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, t.TempDir())
 			s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-			cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "claude"})
+			cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "banyan"})
 			if err != nil {
 				t.Fatal(err)
 			}

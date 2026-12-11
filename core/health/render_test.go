@@ -19,13 +19,13 @@ import (
 func TestTableListsEveryCheckUnderItsGroup(t *testing.T) {
 	snapshot := health.Snapshot{Checks: []health.Check{
 		{Group: health.GroupGateways, Name: "fakegate", Report: contracts.ProbeReport{State: contracts.HealthOK}},
-		{Group: health.GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthDown}},
+		{Group: health.GroupBackends, Name: "banyan", Report: contracts.ProbeReport{State: contracts.HealthDown}},
 	}}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.English, termpaint.Palette{}); err != nil {
 		t.Fatalf("Table() error = %v", err)
 	}
-	for _, name := range []string{"fakegate", "claude"} {
+	for _, name := range []string{"fakegate", "banyan"} {
 		if !strings.Contains(out.String(), name) {
 			t.Errorf("Table() output does not list %q:\n%s", name, out.String())
 		}
@@ -44,7 +44,7 @@ func TestUnknownArgKindDoesNotHideTheOtherChecks(t *testing.T) {
 	snapshot := health.Snapshot{Checks: []health.Check{
 		{Group: health.GroupBackends, Name: "broken", Report: contracts.ProbeReport{State: contracts.HealthDown, Detail: unknownKind}},
 		{Group: health.GroupBackends, Name: "mismatch", Report: contracts.ProbeReport{State: contracts.HealthDown, Detail: mismatch}},
-		{Group: health.GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+		{Group: health.GroupBackends, Name: "banyan", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 	}}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.English, termpaint.Palette{}); err != nil {
@@ -56,7 +56,7 @@ func TestUnknownArgKindDoesNotHideTheOtherChecks(t *testing.T) {
 	if got := lastFieldOfRow(t, out.String(), "mismatch"); got != "7" {
 		t.Errorf("mismatch row ends with %q, want the numeric code %q:\n%s", got, "7", out.String())
 	}
-	lastFieldOfRow(t, out.String(), "claude")
+	lastFieldOfRow(t, out.String(), "banyan")
 }
 
 func lastFieldOfRow(t *testing.T, out, name string) string {
@@ -72,10 +72,10 @@ func lastFieldOfRow(t *testing.T, out, name string) string {
 }
 
 func TestDetailsShowsTheRemedyOfACheck(t *testing.T) {
-	const command = "herrscher account add claude work"
+	const command = "herrscher account add banyan work"
 	check := health.Check{
 		Group:   health.GroupBackends,
-		Name:    "claude",
+		Name:    "banyan",
 		Account: "work",
 		Report: contracts.ProbeReport{
 			State:  contracts.HealthOff,
@@ -96,17 +96,17 @@ func TestSummaryCountsEachStateAndNamesTheWorstCheck(t *testing.T) {
 		Daemon:   health.Daemon{PID: 42, Version: "v1.2.3", Started: time.Unix(0, 0)},
 		ProbedAt: time.Unix(3*3600, 0),
 		Checks: []health.Check{
-			{Group: health.GroupKeys, Name: "openai", Report: contracts.ProbeReport{State: contracts.HealthDown}},
+			{Group: health.GroupKeys, Name: "orchard", Report: contracts.ProbeReport{State: contracts.HealthDown}},
 			{Group: health.GroupGateways, Name: "chat", Report: contracts.ProbeReport{State: contracts.HealthDegraded}},
-			{Group: health.GroupGateways, Name: "slack", Report: contracts.ProbeReport{State: contracts.HealthDegraded}},
-			{Group: health.GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+			{Group: health.GroupGateways, Name: "slate", Report: contracts.ProbeReport{State: contracts.HealthDegraded}},
+			{Group: health.GroupBackends, Name: "banyan", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},
 	}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.English, termpaint.Palette{}); err != nil {
 		t.Fatalf("Table() error = %v", err)
 	}
-	for _, want := range []string{"herrscher v1.2.3", "daemon up 3 h 0 min", "pid 42", "✕ down", "◐ degraded", "● ok", "1 down · 2 degraded · 1 ok", "details: herrscher health openai"} {
+	for _, want := range []string{"herrscher v1.2.3", "daemon up 3 h 0 min", "pid 42", "✕ down", "◐ degraded", "● ok", "1 down · 2 degraded · 1 ok", "details: herrscher health orchard"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("Table() output does not contain %q:\n%s", want, out.String())
 		}
@@ -118,7 +118,7 @@ func TestUnknownStateIsShownAsUnknownNotAsOff(t *testing.T) {
 		Daemon:   health.Daemon{PID: 42, Version: "v1.2.3", Started: time.Unix(0, 0)},
 		ProbedAt: time.Unix(3*3600, 0),
 		Checks: []health.Check{
-			{Group: health.GroupBackends, Name: "grok", Report: contracts.ProbeReport{State: contracts.HealthUnknown}},
+			{Group: health.GroupBackends, Name: "pine", Report: contracts.ProbeReport{State: contracts.HealthUnknown}},
 		},
 	}
 	var out bytes.Buffer
@@ -138,8 +138,8 @@ var escapeSequence = regexp.MustCompile("\x1b\\[[0-9;]*m")
 func TestTableAlignsColumnsTheSameWithAndWithoutColors(t *testing.T) {
 	snapshot := health.Snapshot{Checks: []health.Check{
 		{Group: health.GroupCore, Name: health.ServiceDaemon, Report: contracts.ProbeReport{State: contracts.HealthOK, Latency: 2 * time.Millisecond}},
-		{Group: health.GroupBackends, Name: "claude", Account: "work", Default: true, Report: contracts.ProbeReport{State: contracts.HealthOK, Latency: 900 * time.Millisecond}},
-		{Group: health.GroupBackends, Name: "codex", Report: contracts.ProbeReport{State: contracts.HealthOff}},
+		{Group: health.GroupBackends, Name: "banyan", Account: "work", Default: true, Report: contracts.ProbeReport{State: contracts.HealthOK, Latency: 900 * time.Millisecond}},
+		{Group: health.GroupBackends, Name: "cedar", Report: contracts.ProbeReport{State: contracts.HealthOff}},
 	}}
 	var plain, painted bytes.Buffer
 	if err := snapshot.Table(&plain, clitext.NewMessages(), i18n.French, termpaint.Palette{}); err != nil {
@@ -151,7 +151,7 @@ func TestTableAlignsColumnsTheSameWithAndWithoutColors(t *testing.T) {
 	if got := escapeSequence.ReplaceAllString(painted.String(), ""); got != plain.String() {
 		t.Errorf("painted Table() without its colors =\n%s\nwant the plain one\n%s", got, plain.String())
 	}
-	for _, want := range []string{"démon", "2 ms", "claude · work ★", "900 ms", "codex · natif", "○ déconnecté"} {
+	for _, want := range []string{"démon", "2 ms", "banyan · work ★", "900 ms", "cedar · natif", "○ déconnecté"} {
 		if !strings.Contains(plain.String(), want) {
 			t.Errorf("Table() output does not contain %q:\n%s", want, plain.String())
 		}
@@ -182,17 +182,17 @@ func TestTableShortensTheSocketAndNamesTheCompactionStack(t *testing.T) {
 	t.Setenv("HOME", home)
 	snapshot := health.Snapshot{
 		Daemon:       health.Daemon{Socket: home + "/.herrscher/host.sock"},
-		CompactStack: []string{"jev", "backend"},
+		CompactStack: []string{"oak", "backend"},
 		Checks: []health.Check{
 			{Group: health.GroupCore, Name: health.ServiceDaemon, Report: contracts.ProbeReport{State: contracts.HealthOK}},
-			{Group: health.GroupCompaction, Name: "jev", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+			{Group: health.GroupCompaction, Name: "oak", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},
 	}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.French, termpaint.Palette{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"~/.herrscher/host.sock", "compactStack = jev → backend"} {
+	for _, want := range []string{"~/.herrscher/host.sock", "compactStack = oak → backend"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("table misses %q:\n%s", want, out.String())
 		}

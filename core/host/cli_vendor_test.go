@@ -93,3 +93,45 @@ func TestLaunchVendorReadsTheEnvironmentVendorWhenNothingIsRequested(t *testing.
 		})
 	}
 }
+
+func TestDefaultCommandIsTheConfiguredOneThenThePreferredOneThenTheFirstInstalled(t *testing.T) {
+	backend := func(kind string, settings ...contracts.Setting) contracts.Plugin {
+		return contracts.Plugin{
+			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Config: settings},
+			Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+				return nil, errNoBackendPlugin
+			},
+		}
+	}
+	installed := []contracts.Plugin{
+		backend("without-command"),
+		backend("first", contracts.Setting{Key: settingCmd, Default: "first-cli"}),
+		backend("second", contracts.Setting{Key: settingCmd, Default: "second-cli"}),
+	}
+	for _, tc := range []struct {
+		configured, preferred, want string
+	}{
+		{configured: "own --flag", preferred: "second", want: "own --flag"},
+		{preferred: "second", want: "second-cli"},
+		{preferred: "without-command", want: "first-cli"},
+		{want: "first-cli"},
+	} {
+		got, err := DefaultCommand(tc.configured, tc.preferred, installed)
+		if err != nil || got != tc.want {
+			t.Errorf("DefaultCommand(%q, %q) = %q, %v; want %q", tc.configured, tc.preferred, got, err, tc.want)
+		}
+	}
+	for idx, order := range map[int]int{1: 2, 2: 1} {
+		installed[idx].Declaration = &contracts.BackendDeclaration{Usage: contracts.UsageDeclaration{Name: "shown", Order: order}}
+	}
+	if got, err := DefaultCommand("", "", installed); err != nil || got != "second-cli" {
+		t.Errorf("DefaultCommand with declared places = %q, %v; want the backend shown first", got, err)
+	}
+	installed[2].Declaration.Usage.Name = ""
+	if got, err := DefaultCommand("", "", installed); err != nil || got != "first-cli" {
+		t.Errorf("DefaultCommand with one backend out of the panels = %q, %v; want the one shown", got, err)
+	}
+	if got, err := DefaultCommand("", "", installed[:1]); !errors.Is(err, errNoBackendPlugin) {
+		t.Fatalf("DefaultCommand without a backend = %q, %v; want errNoBackendPlugin", got, err)
+	}
+}

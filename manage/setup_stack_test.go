@@ -22,19 +22,15 @@ func TestSetPlugins(t *testing.T) {
 }
 
 func TestResolveStackDefault(t *testing.T) {
-	mods, err := resolveStack(testMessages(), defaultStack(), nil)
+	mods, err := resolveStack(testMessages(), fixtureModules(), recommendedStack(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		inTree()[0],
-		catalog()["gateway"]["discord"],
-		catalog()["backend"]["claude"],
-		catalog()["memory"]["obsidian"],
-		catalog()["orchestrator"]["basic"],
-		catalog()["extractor"]["llm"],
-		catalog()["skills"]["superset"],
-		catalog()["compactor"]["jev"],
+		modConsole,
+		modHarbor,
+		modBanyan,
+		modLedger,
 	}
 	if !slices.Equal(mods, want) {
 		t.Fatalf("got %v, want %v", mods, want)
@@ -42,63 +38,63 @@ func TestResolveStackDefault(t *testing.T) {
 }
 
 func TestResolveStackNoneDropsCategory(t *testing.T) {
-	choices := map[string]string{"gateway": "discord", "backend": "none", "memory": "none", "orchestrator": "none"}
-	mods, err := resolveStack(testMessages(), choices, nil)
+	choices := map[string]string{"gateway": kindHarbor, "backend": "none", "memory": "none", "orchestrator": "none"}
+	mods, err := resolveStack(testMessages(), fixtureModules(), choices, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{inTree()[0], catalog()["gateway"]["discord"]}
+	want := []string{modConsole, modHarbor}
 	if !slices.Equal(mods, want) {
 		t.Fatalf("got %v, want %v", mods, want)
 	}
 }
 
 func TestResolveStackExtrasDeduped(t *testing.T) {
-	choices := map[string]string{"gateway": "discord"}
-	mods, err := resolveStack(testMessages(), choices, []string{"example.com/x", catalog()["gateway"]["discord"]})
+	choices := map[string]string{"gateway": kindHarbor}
+	mods, err := resolveStack(testMessages(), fixtureModules(), choices, []string{"example.com/x", modHarbor})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{inTree()[0], catalog()["gateway"]["discord"], "example.com/x"}
+	want := []string{modConsole, modHarbor, "example.com/x"}
 	if !slices.Equal(mods, want) {
 		t.Fatalf("got %v, want %v", mods, want)
 	}
 }
 
 func TestResolveStackRejectsFlagLikeExtra(t *testing.T) {
-	if _, err := resolveStack(testMessages(), map[string]string{"gateway": "discord"}, []string{"-insecure"}); err == nil {
+	if _, err := resolveStack(testMessages(), fixtureModules(), map[string]string{"gateway": kindHarbor}, []string{"-insecure"}); err == nil {
 		t.Fatal("expected error for flag-like --with value")
 	}
 }
 
 func TestResolveStackUnknownKind(t *testing.T) {
-	if _, err := resolveStack(testMessages(), map[string]string{"gateway": "bogus"}, nil); err == nil {
+	if _, err := resolveStack(testMessages(), fixtureModules(), map[string]string{"gateway": "bogus"}, nil); err == nil {
 		t.Fatal("expected error for unknown kind")
 	}
 }
 
 func TestResolveStackAllNoneKeepsInTree(t *testing.T) {
 	choices := map[string]string{"gateway": "none", "backend": "none", "memory": "none", "orchestrator": "none", "extractor": "none"}
-	mods, err := resolveStack(testMessages(), choices, nil)
+	mods, err := resolveStack(testMessages(), fixtureModules(), choices, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(mods, inTree()) {
-		t.Fatalf("got %v, want %v", mods, inTree())
+	if !slices.Equal(mods, []string{modConsole}) {
+		t.Fatalf("got %v, want %v", mods, []string{modConsole})
 	}
 }
 
-func TestResolveStackAlwaysKeepsTerminal(t *testing.T) {
-	mods, err := resolveStack(testMessages(), map[string]string{"gateway": "discord"}, nil)
+func TestResolveStackAlwaysKeepsTheBuiltInModule(t *testing.T) {
+	mods, err := resolveStack(testMessages(), fixtureModules(), map[string]string{"gateway": kindHarbor}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range mods {
-		if m == inTree()[0] {
+		if m == modConsole {
 			return
 		}
 	}
-	t.Fatalf("in-tree terminal gateway missing from %v", mods)
+	t.Fatalf("in-tree module missing from %v", mods)
 }
 
 func TestStackFlagsSetCoversEveryStackFlag(t *testing.T) {
@@ -127,17 +123,10 @@ func TestStackFlagsSetCoversEveryStackFlag(t *testing.T) {
 	}
 }
 
-func TestResolveStackSkillsIsACategory(t *testing.T) {
-	if defaultStack()["skills"] == "" {
-		t.Fatal("the default composition must hydrate herrscher with playbooks")
+func recommendedStack() map[string]string {
+	choices := make(map[string]string)
+	for _, cat := range categories() {
+		choices[cat] = fixtureModules().recommendedKind(cat)
 	}
-	mods, err := resolveStack(testMessages(), map[string]string{"backend": "claude", "skills": "none"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range mods {
-		if m == catalog()["skills"]["superset"] {
-			t.Fatalf("skills=none must drop the module, got %v", mods)
-		}
-	}
+	return choices
 }

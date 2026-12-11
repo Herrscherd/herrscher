@@ -11,7 +11,7 @@ import (
 
 func TestConfigJSONCompactionReachesTheHostOptions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"compactAt": 60, "compactStack": ["backend"], "contextLimits": {"codex": 400000}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"compactAt": 60, "compactStack": ["backend"], "contextLimits": {"cedar": 400000}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := config.Load(path)
@@ -26,7 +26,7 @@ func TestConfigJSONCompactionReachesTheHostOptions(t *testing.T) {
 	if len(opts.CompactStack) != 1 || opts.CompactStack[0] != "backend" {
 		t.Fatalf("CompactStack = %v, want [backend]", opts.CompactStack)
 	}
-	if opts.ContextLimits["codex"] != 400000 {
-		t.Fatalf("ContextLimits = %v, want codex 400000 from contextLimits", opts.ContextLimits)
+	if opts.ContextLimits["cedar"] != 400000 {
+		t.Fatalf("ContextLimits = %v, want cedar 400000 from contextLimits", opts.ContextLimits)
 	}
 }

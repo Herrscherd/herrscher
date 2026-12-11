@@ -91,9 +91,9 @@ func TestDelegateReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestDelegateAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	target := agent.Agent{Name: "scripter", Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}}
+	target := agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}}
 	c := orphanCoordinator(closer, fakeAgents{profiles: map[string]agent.Agent{target.Name: target}},
-		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "claude"}})
+		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}})
 
 	worker, err := c.Delegate(cancelledContext(), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
@@ -127,9 +127,9 @@ func TestRouteReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestRouteAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	roster := []agent.Agent{{Name: "netter", Tags: []string{"network"}, Backend: "codex", WorkerModels: map[string]string{"research": "gpt-mini"}}}
+	roster := []agent.Agent{{Name: "netter", Tags: []string{"network"}, Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}}}
 	c := orphanCoordinator(closer, fakeAgents{roster: roster},
-		[]state.Session{{Name: "lead", Project: "p", Worktree: "/wt/lead", Vendor: "claude"}})
+		[]state.Session{{Name: "lead", Project: "p", Worktree: "/wt/lead", Vendor: "banyan"}})
 
 	chosen, session, err := c.Route(cancelledContext(), contracts.RouteRequest{
 		FromSession: "lead", Task: "un module network", Role: "research",

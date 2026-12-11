@@ -222,13 +222,14 @@ func rollback(ctx context.Context, destination Target, stage *StageError) error 
 	return stage
 }
 
-// LocalWorktree is a worktree on this machine. Its transcripts live under Home, where the backend keeps them.
+// LocalWorktree is a worktree on this machine. Its transcripts live under Home, where the backend of the kind Backend keeps them.
 // Create makes the worktree of a destination and is nil on an origin; Remove deletes it.
 type LocalWorktree struct {
-	Dir    string
-	Home   string
-	Create func(ctx context.Context) error
-	Remove func(ctx context.Context, dir string) error
+	Dir     string
+	Home    string
+	Backend string
+	Create  func(ctx context.Context) error
+	Remove  func(ctx context.Context, dir string) error
 }
 
 // Capture writes the work of the local worktree into out, as [Capture] does, and returns its manifest.
@@ -236,9 +237,13 @@ func (l LocalWorktree) Capture(ctx context.Context, out io.Writer) (Manifest, er
 	return Capture(ctx, l.Dir, out)
 }
 
+func (l LocalWorktree) conversations() conversation.Store {
+	return conversation.Store{Backend: l.Backend, Home: l.Home}
+}
+
 // Transcript opens the conversation transcript of token for reading.
 func (l LocalWorktree) Transcript(_ context.Context, token string) (io.ReadCloser, error) {
-	path, err := conversation.TranscriptPath(l.Home, l.Dir, token)
+	path, err := l.conversations().TranscriptPath(l.Dir, token)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +287,7 @@ func (l LocalWorktree) Apply(ctx context.Context, want Manifest) error {
 
 // Deposit writes the transcript read from stream under the token of the conversation, replacing any previous copy.
 func (l LocalWorktree) Deposit(_ context.Context, token string, stream io.Reader) error {
-	target, err := conversation.TranscriptPath(l.Home, l.Dir, token)
+	target, err := l.conversations().TranscriptPath(l.Dir, token)
 	if err != nil {
 		return err
 	}

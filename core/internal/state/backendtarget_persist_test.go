@@ -26,8 +26,8 @@ func TestSetBackendTargetReportsMatchAndPersistence(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			st := NewState(tc.path)
-			st.Sessions = append(st.Sessions, Session{Name: "alpha", Vendor: "claude", Cmd: "claude", ResumeToken: "tok"})
-			ok, err := st.SetBackendTarget(tc.session, "codex", "codex", "gpt-5-codex")
+			st.Sessions = append(st.Sessions, Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan", ResumeToken: "tok"})
+			ok, err := st.SetBackendTarget(tc.session, "cedar", "cedar", "gum-5-cedar")
 			if ok != tc.wantOK {
 				t.Fatalf("match = %v, want %v", ok, tc.wantOK)
 			}

@@ -25,7 +25,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 		"XDG_CACHE_HOME":  t.TempDir(),
 		"APPDATA":         t.TempDir(),
 		"LOCALAPPDATA":    t.TempDir(),
-		"OBSIDIAN_VAULT":  t.TempDir(),
+		"NOTEBOOK_VAULT":  t.TempDir(),
 	} {
 		t.Setenv(name, value)
 	}

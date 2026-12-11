@@ -11,14 +11,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 )
 
-// Request is one step asked of the worktree at Dir on this machine. Home is where the backend keeps its
-// transcripts, Token names the conversation, and Want is the manifest an apply rebuilds.
+// Request is one step asked of the worktree at Dir on this machine. Home is where the backend of the
+// kind Backend keeps its transcripts, Token names the conversation, and Want is the manifest an apply rebuilds.
 type Request struct {
-	Op    Op
-	Dir   string
-	Home  string
-	Token string
-	Want  Manifest
+	Op      Op
+	Dir     string
+	Home    string
+	Backend string
+	Token   string
+	Want    Manifest
 }
 
 // Serve runs one step of a remote move on this machine. Its streams are the wire of [RemoteWorktree]: capture
@@ -32,7 +33,7 @@ func Serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 }
 
 func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.Writer) error {
-	local := LocalWorktree{Dir: req.Dir, Home: req.Home}
+	local := LocalWorktree{Dir: req.Dir, Home: req.Home, Backend: req.Backend}
 	switch req.Op {
 	case OpCapture:
 		manifest, err := local.Capture(ctx, stdout)

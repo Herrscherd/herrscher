@@ -10,9 +10,9 @@ import (
 
 func TestModelsListJSONShape(t *testing.T) {
 	entries := []CatalogEntry{{
-		Vendor: "claude",
+		Vendor: "banyan",
 		ModelSpec: contracts.ModelSpec{
-			ID: "claude-opus-5", Label: "Opus 5", Arg: "claude-opus-5",
+			ID: "banyan-opal-5", Label: "Opal 5", Arg: "banyan-opal-5",
 			Efforts: []string{"low", "high"}, Route: contracts.RouteNative, InputPrice: 5,
 		},
 	}}
@@ -37,7 +37,7 @@ func TestModelsListJSONShape(t *testing.T) {
 		t.Fatalf("got %d models, want 1", len(got.Models))
 	}
 	m := got.Models[0]
-	if m.ID != "claude-opus-5" || m.Label != "Opus 5" || m.Route != "native" || m.Vendor != "claude" || m.InputPrice != 5 {
+	if m.ID != "banyan-opal-5" || m.Label != "Opal 5" || m.Route != "native" || m.Vendor != "banyan" || m.InputPrice != 5 {
 		t.Fatalf("unexpected payload: %+v", m)
 	}
 	if len(m.Efforts) != 2 {
@@ -46,7 +46,7 @@ func TestModelsListJSONShape(t *testing.T) {
 }
 
 func TestModelsListJSONNeverLeaksArg(t *testing.T) {
-	entries := []CatalogEntry{{Vendor: "claude", ModelSpec: contracts.ModelSpec{
+	entries := []CatalogEntry{{Vendor: "banyan", ModelSpec: contracts.ModelSpec{
 		ID: "x", Label: "X", Arg: "SECRET-ARG-VALUE", Route: contracts.RouteNative,
 	}}}
 	out, listErr := modelsListJSON(entries)
@@ -67,8 +67,8 @@ func TestModelsListJSONEmptyIsAnArrayNotNull(t *testing.T) {
 }
 
 func TestModelsListJSONCarriesPricesWindowAndHidden(t *testing.T) {
-	out, err := modelsListJSON([]CatalogEntry{{Vendor: "claude", ModelSpec: contracts.ModelSpec{
-		ID: "claude-long", Label: "Long", Arg: "claude-long", Route: contracts.RouteNative,
+	out, err := modelsListJSON([]CatalogEntry{{Vendor: "banyan", ModelSpec: contracts.ModelSpec{
+		ID: "banyan-long", Label: "Long", Arg: "banyan-long", Route: contracts.RouteNative,
 		InputPrice: 5, OutputPrice: 25, CacheReadPrice: 0.5, CacheWritePrice: 6.25, ContextWindow: 1_000_000, Hidden: true,
 	}}})
 	if err != nil {

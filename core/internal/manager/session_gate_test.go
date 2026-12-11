@@ -151,7 +151,7 @@ func TestSessionCreateGatesASessionWithoutVendorThroughTheBackendItLaunches(t *t
 	h := gateHandler(t, dir, "tool", "")
 	h.resolveVendor = func(vendor, _, _ string) (string, error) {
 		if vendor == "" {
-			return "claude", nil
+			return "banyan", nil
 		}
 		return vendor, nil
 	}

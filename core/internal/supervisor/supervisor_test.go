@@ -18,7 +18,7 @@ import (
 
 func TestBridgeArgsIncludesHubSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", Cmd: "claude"})
+	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", Cmd: "banyan"})
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "--hub-socket") {
 		t.Fatalf("bridgeArgs missing --hub-socket: %v", args)
@@ -32,7 +32,7 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 	oldExited := make(chan struct{})
 	newStarted := make(chan state.Session, 1)
 	s.runBridge = func(ctx context.Context, sess state.Session) {
-		if sess.Cmd == "claude" {
+		if sess.Cmd == "banyan" {
 			close(oldStarted)
 			<-ctx.Done()
 			<-allowOldExit
@@ -43,13 +43,13 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 		<-ctx.Done()
 	}
 
-	s.Start(state.Session{Name: "worker", Vendor: "claude", Cmd: "claude"})
+	s.Start(state.Session{Name: "worker", Vendor: "banyan", Cmd: "banyan"})
 	<-oldStarted
 
 	restarted := make(chan error, 1)
 	go func() {
 		restarted <- s.Restart(state.Session{
-			Name: "worker", Vendor: "codex", Cmd: "codex --model gpt-5.6-terra",
+			Name: "worker", Vendor: "cedar", Cmd: "cedar --model gum-5.6-terra",
 		})
 	}()
 
@@ -72,7 +72,7 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 	}
 	select {
 	case got := <-newStarted:
-		if got.Vendor != "codex" || got.Cmd != "codex --model gpt-5.6-terra" {
+		if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5.6-terra" {
 			t.Fatalf("replacement bridge target = %+v", got)
 		}
 	case <-time.After(time.Second):
@@ -182,10 +182,10 @@ func TestBridgeArgsIncludeBackend(t *testing.T) {
 
 func TestBridgeArgsThreadsVendor(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "w", ChannelID: "c", Vendor: "codex"})
+	args := s.bridgeArgs(state.Session{Name: "w", ChannelID: "c", Vendor: "cedar"})
 	joined := strings.Join(args, " ")
-	if !strings.Contains(joined, "--vendor codex") {
-		t.Fatalf("args missing --vendor codex: %v", args)
+	if !strings.Contains(joined, "--vendor cedar") {
+		t.Fatalf("args missing --vendor cedar: %v", args)
 	}
 
 	args = s.bridgeArgs(state.Session{Name: "w", ChannelID: "c"})
@@ -351,8 +351,8 @@ func TestBridgeArgsNoBackendWhenStream(t *testing.T) {
 
 func TestBridgeArgsThreadsModelID(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", ModelID: "gw-claude-opus-5"})
-	if !strings.Contains(strings.Join(args, " "), "--model gw-claude-opus-5") {
+	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", ModelID: "gw-banyan-opal-5"})
+	if !strings.Contains(strings.Join(args, " "), "--model gw-banyan-opal-5") {
 		t.Fatalf("expected --model to carry the catalog model id: %v", args)
 	}
 
@@ -394,7 +394,7 @@ func TestMemoryAgentBeatsTheProvisionedAgent(t *testing.T) {
 
 func TestBridgeCarriesTheSessionName(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan"})
 	if err != nil {
 		t.Fatalf("bridgeCommand: %v", err)
 	}
@@ -412,7 +412,7 @@ func TestBridgeCarriesTheSessionName(t *testing.T) {
 func TestBridgeIsGivenItsOwnSessionSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
 	s.SetCommandSocket(func(session string) string { return "/tmp/herrscher-command-alt-s-" + session + ".sock" })
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan"})
 	if err != nil {
 		t.Fatalf("bridgeCommand: %v", err)
 	}
@@ -447,7 +447,7 @@ func TestRemoteForwardPointsAtTheSessionSocket(t *testing.T) {
 
 func TestBridgeOmitsAnUnknownCommandSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "claude"})
+	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan"})
 	if err != nil {
 		t.Fatalf("bridgeCommand: %v", err)
 	}

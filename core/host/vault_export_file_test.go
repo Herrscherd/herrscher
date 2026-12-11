@@ -75,13 +75,13 @@ func exportOutFile(t *testing.T, forward func(context.Context, []string) (string
 
 func setExportEntries(t *testing.T) map[string]string {
 	t.Helper()
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "anthropic-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runVaultVerb(t, forgeTokenSentinel, "set", map[string]string{paramName: "forge-token", paramVaultType: "token"}); err != nil {
 		t.Fatal(err)
 	}
-	return map[string]string{"anthropic-main": verbSentinel, "forge-token": forgeTokenSentinel}
+	return map[string]string{"arbor-main": verbSentinel, "forge-token": forgeTokenSentinel}
 }
 
 func decryptFileExport(t *testing.T, path string, identity age.Identity) exportedVault {

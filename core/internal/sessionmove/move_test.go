@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -428,7 +429,7 @@ func TestLocalWorktreeWithoutCreatorRefusesToPrepare(t *testing.T) {
 func TestLocalWorktreeDepositsTheTranscriptUnderTheDestinationPath(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(t.TempDir(), "worktree")
-	destination := LocalWorktree{Dir: dir, Home: home}
+	destination := LocalWorktree{Dir: dir, Home: home, Backend: backendfixture.Kind}
 	if err := destination.Deposit(context.Background(), "tok", bytes.NewReader([]byte("conversation"))); err != nil {
 		t.Fatalf("Deposit: %v", err)
 	}
@@ -451,7 +452,7 @@ func TestLocalWorktreeReadsTheTranscriptOfItsOwnPath(t *testing.T) {
 	if err := os.WriteFile(target, []byte("conversation"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	reader, err := LocalWorktree{Dir: dir, Home: home}.Transcript(context.Background(), "tok")
+	reader, err := LocalWorktree{Dir: dir, Home: home, Backend: backendfixture.Kind}.Transcript(context.Background(), "tok")
 	if err != nil {
 		t.Fatalf("Transcript: %v", err)
 	}
@@ -482,12 +483,13 @@ func TestRunMovesARealWorktreeBetweenTwoLocalDirectories(t *testing.T) {
 	if err := os.WriteFile(transcriptPath, []byte("conversation"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	origin := LocalWorktree{Dir: src, Home: home, Remove: func(_ context.Context, dir string) error { return os.RemoveAll(dir) }}
+	origin := LocalWorktree{Dir: src, Home: home, Backend: backendfixture.Kind, Remove: func(_ context.Context, dir string) error { return os.RemoveAll(dir) }}
 	destination := LocalWorktree{
-		Dir:    dst,
-		Home:   home,
-		Create: func(ctx context.Context) error { return initEmptyRepo(ctx, dst) },
-		Remove: func(_ context.Context, dir string) error { return os.RemoveAll(dir) },
+		Backend: backendfixture.Kind,
+		Dir:     dst,
+		Home:    home,
+		Create:  func(ctx context.Context) error { return initEmptyRepo(ctx, dst) },
+		Remove:  func(_ context.Context, dir string) error { return os.RemoveAll(dir) },
 	}
 	out, err := Run(context.Background(), Plan{
 		Origin:      origin,
@@ -559,7 +561,7 @@ func assertDestinationEmptied(t *testing.T, p *movePair) {
 
 func transcriptOf(t *testing.T, home, dir string) string {
 	t.Helper()
-	path, err := conversation.TranscriptPath(home, dir, "tok")
+	path, err := conversation.Store{Backend: backendfixture.Kind, Home: home}.TranscriptPath(dir, "tok")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,7 +597,7 @@ func TestSpoolRefusesABundleOverTheLimit(t *testing.T) {
 }
 
 func TestServeRefusesATokenThatEscapesTheTranscriptsOnBothSides(t *testing.T) {
-	req := Request{Dir: t.TempDir(), Home: t.TempDir(), Token: "../../../../.config/evil"}
+	req := Request{Dir: t.TempDir(), Home: t.TempDir(), Backend: backendfixture.Kind, Token: "../../../../.config/evil"}
 	req.Op = OpTranscript
 	if err := Serve(context.Background(), req, nil, io.Discard, io.Discard); !errors.Is(err, conversation.ErrInvalidToken) {
 		t.Fatalf("transcript with an escaping token err = %v, want ErrInvalidToken", err)
@@ -609,7 +611,7 @@ func TestServeRefusesATokenThatEscapesTheTranscriptsOnBothSides(t *testing.T) {
 func TestLocalWorktreeReportsAMissingTranscriptWithoutItsPath(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(t.TempDir(), "worktree")
-	_, err := LocalWorktree{Dir: dir, Home: home}.Transcript(context.Background(), "tok")
+	_, err := LocalWorktree{Dir: dir, Home: home, Backend: backendfixture.Kind}.Transcript(context.Background(), "tok")
 	if !errors.Is(err, ErrTranscriptUnreadable) || !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("err = %v, want ErrTranscriptUnreadable keeping fs.ErrNotExist", err)
 	}

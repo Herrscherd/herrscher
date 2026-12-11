@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
@@ -82,7 +80,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: backendfixture.Kind, ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
+	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
 		w.t.Fatal(err)
 	}
 	return path
@@ -105,7 +103,7 @@ func isolateMoveHome(t *testing.T) {
 
 func mustTranscriptPath(t *testing.T, home, dir, token string) string {
 	t.Helper()
-	path, err := conversation.TranscriptPath(home, dir, token)
+	path, err := conversation.Store{Backend: e2eBackend(t), Home: home}.TranscriptPath(dir, token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,13 +170,13 @@ func (w *moveWorld) remotePresent(path string) bool {
 	return err == nil
 }
 
-func (w *moveWorld) remoteHome() string {
+func (w *moveWorld) remoteHasTranscript(token string) bool {
 	w.t.Helper()
-	home, err := capture(w.t.Context(), w.remoteRun(), "sh", "-c", `printf %s "$HOME"`)
+	found, err := capture(w.t.Context(), w.remoteRun(), "sh", "-c", `find "$HOME" -name "$1*" 2>/dev/null; true`, "sh", token)
 	if err != nil {
-		w.t.Fatalf("read the home of the host account: %v", err)
+		w.t.Fatalf("look for the transcript on the host: %v", err)
 	}
-	return strings.TrimSpace(home)
+	return strings.TrimSpace(found) != ""
 }
 
 type cutLink struct {
@@ -222,7 +220,7 @@ func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
 	if w.remotePresent(remote + "/build/out.bin") {
 		t.Fatal("ignored files must not travel to the host")
 	}
-	if !w.remotePresent(mustTranscriptPath(w.t, w.remoteHome(), remote, moveToken)) {
+	if !w.remoteHasTranscript(moveToken) {
 		t.Fatal("the conversation transcript must be on the host")
 	}
 

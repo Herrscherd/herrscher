@@ -20,7 +20,7 @@ func parsedServeFlag(t *testing.T, flags *flag.FlagSet, args []string, name stri
 func TestScanFlagReadsTheValueTheServeFlagSetKeeps(t *testing.T) {
 	cases := map[string][]string{
 		"last of two":                  {"-env-file", "a", "-env-file", "b"},
-		"last of mixed spelling":       {"--env-file=a", "-cmd", "claude", "-env-file", "b"},
+		"last of mixed spelling":       {"--env-file=a", "-cmd", "banyan", "-env-file", "b"},
 		"stops at the separator":       {"-env-file", "b", "--", "-env-file", "c"},
 		"stops at a positional":        {"-env-file", "b", "task", "-env-file", "c"},
 		"value that looks like a flag": {"-cmd", "-env-file", "-env-file", "b"},

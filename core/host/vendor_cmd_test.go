@@ -7,21 +7,21 @@ import (
 )
 
 func TestVendorOfCmdReadsTheBinaryBehindEnvAndQuotes(t *testing.T) {
-	plugins := []contracts.Plugin{testBackendPlugin("claude")}
+	plugins := []contracts.Plugin{testBackendPlugin("banyan")}
 	cases := map[string]string{
-		"claude --model x":             "claude",
-		"/usr/bin/claude":              "claude",
-		"env HERRSCHER_X=1 claude --x": "claude",
-		"env A=1 B=2 /opt/bin/claude":  "claude",
-		"FOO=1 claude --x":             "claude",
-		"env -i claude":                "claude",
-		"env -u HOME claude":           "claude",
-		"env -C /tmp claude":           "claude",
-		"env -- claude":                "claude",
-		"env -i FOO=1 -u HOME claude":  "claude",
-		`"/opt/my tools/claude" --x`:   "claude",
-		`'/opt/my tools/claude' --x`:   "claude",
-		"codex --x":                    "",
+		"banyan --model x":             "banyan",
+		"/usr/bin/banyan":              "banyan",
+		"env HERRSCHER_X=1 banyan --x": "banyan",
+		"env A=1 B=2 /opt/bin/banyan":  "banyan",
+		"FOO=1 banyan --x":             "banyan",
+		"env -i banyan":                "banyan",
+		"env -u HOME banyan":           "banyan",
+		"env -C /tmp banyan":           "banyan",
+		"env -- banyan":                "banyan",
+		"env -i FOO=1 -u HOME banyan":  "banyan",
+		`"/opt/my tools/banyan" --x`:   "banyan",
+		`'/opt/my tools/banyan' --x`:   "banyan",
+		"cedar --x":                    "",
 		"env":                          "",
 		"":                             "",
 	}

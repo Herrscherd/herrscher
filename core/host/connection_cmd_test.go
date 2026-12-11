@@ -73,10 +73,10 @@ func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 }
 
 func TestListShowsAProviderKeyOfTheConfiguration(t *testing.T) {
-	catalog := connectionTestCatalog(t, `"openai":{"sources":[{"name":"main","vault":"openai-main"}]}`)
+	catalog := connectionTestCatalog(t, `"testpool":{"sources":[{"name":"main","vault":"testpool-main"}]}`)
 	rows := connectionRowsOf(t, catalog, connectionTestState(t))
-	if len(rows) != 1 || rows[0].ID != "provider:openai" || rows[0].Type != backendfixture.Kind || rows[0].Source != connectionSourceProvider {
-		t.Fatalf("rows = %+v, want the openai key shown as the testbackend connection", rows)
+	if len(rows) != 1 || rows[0].ID != "provider:testpool" || rows[0].Type != backendfixture.Kind || rows[0].Source != connectionSourceProvider {
+		t.Fatalf("rows = %+v, want the testpool key shown as the testbackend connection", rows)
 	}
 }
 
@@ -92,12 +92,12 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 	const configSentinel = "herrscher-sentinel-config-b02e"
 	const connectorSentinel = "herrscher-sentinel-connector-d934"
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	catalog := connectionTestCatalog(t, `"openai":{"sources":[{"name":"`+configSentinel+`","vault":"openai-main"}]}`)
+	catalog := connectionTestCatalog(t, `"testpool":{"sources":[{"name":"`+configSentinel+`","vault":"testpool-main"}]}`)
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
 	keyring.MockInit()
 	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Vault) error {
-		return v.Set("openai-main", "provider", vaultSentinel)
+		return v.Set("testpool-main", "provider", vaultSentinel)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestAddRefusesATypeThatIsNeitherAVendorNorAFamily(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
-	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slack:perso"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slate:perso"}))
 	if !errors.Is(err, errConnectionType) {
 		t.Fatalf("add of a type that is neither a vendor nor a family gave %v, want the type refusal", err)
 	}
@@ -309,17 +309,17 @@ func TestAddDeclaresAConnectorOfAKnownFamilyForItsOwner(t *testing.T) {
 func TestAddDeclaresANamedConnectorOfAKnownFamily(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"gmail"}
+	catalog.families = []string{"inbox"}
 	st := connectionTestState(t)
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "gmail:perso", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "inbox:perso", connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
-	if len(rows) != 1 || rows[0].ID != "gmail:perso" || rows[0].Type != "gmail" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
-		t.Fatalf("rows = %+v, want gmail:perso declared for sam", rows)
+	if len(rows) != 1 || rows[0].ID != "inbox:perso" || rows[0].Type != "inbox" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want inbox:perso declared for sam", rows)
 	}
 }
 

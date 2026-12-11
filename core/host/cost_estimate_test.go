@@ -13,13 +13,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
-func sonnetRates() modelRates {
+func spruceRates() modelRates {
 	return modelRates{input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75}
 }
 
 func TestEstimateTurnCostKeepsBackendReportedCost(t *testing.T) {
 	tokens := priceableTokens{uncachedInput: 1000, output: 500}
-	if got := estimateTurnCost(0.42, tokens, sonnetRates()); got != 0.42 {
+	if got := estimateTurnCost(0.42, tokens, spruceRates()); got != 0.42 {
 		t.Fatalf("estimateTurnCost = %v, want the backend's 0.42 untouched", got)
 	}
 }
@@ -27,7 +27,7 @@ func TestEstimateTurnCostKeepsBackendReportedCost(t *testing.T) {
 func TestEstimateTurnCostPricesEveryCategory(t *testing.T) {
 	tokens := priceableTokens{uncachedInput: 1000, output: 500, cacheRead: 2000, cacheWrite: 400}
 	want := (1000*3.0 + 500*15.0 + 2000*0.3 + 400*3.75) / 1_000_000
-	if got := estimateTurnCost(0, tokens, sonnetRates()); got != want {
+	if got := estimateTurnCost(0, tokens, spruceRates()); got != want {
 		t.Fatalf("estimateTurnCost = %v, want %v", got, want)
 	}
 }
@@ -44,7 +44,7 @@ func TestCompleteTurnStoresEstimatedCostInTranscript(t *testing.T) {
 	var entries []state.TranscriptEntry
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	d.sink = sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }}
-	d.terms = func() modelTerms { return modelTerms{rates: sonnetRates()} }
+	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
 	event := contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true, TokensIn: 1000, Tokens: 500}
 
 	d.completeTurn(context.Background(), event, time.Now(), 0, outbox.Frame{})

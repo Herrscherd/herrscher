@@ -29,7 +29,7 @@ func TestRestoreMCPUseGivesBackTheDeclaredSetAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := s.CaptureMCPUse()
-	if err := s.SetMCPAgentUse("builder", "mail", true); err != nil {
+	if err := s.SetMCPAgentUse("builder", "post", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetMCPAgentUse("builder", "docs", false); err != nil {
@@ -48,7 +48,7 @@ func TestRestoreMCPUseGivesBackTheDefaultSetAndTheSessionCuts(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	registerDocsAndMail(t, s)
 	addSessionForUse(t, s, Session{Name: "s1"})
-	for _, server := range []string{"docs", "mail"} {
+	for _, server := range []string{"docs", "post"} {
 		if err := s.SetMCPDefaultUse(server, true); err != nil {
 			t.Fatal(err)
 		}
@@ -57,16 +57,16 @@ func TestRestoreMCPUseGivesBackTheDefaultSetAndTheSessionCuts(t *testing.T) {
 	if err := s.SetMCPDefaultUse("docs", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSessionMCPCut("s1", "mail", true); err != nil {
+	if err := s.SetSessionMCPCut("s1", "post", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RestoreMCPUse(before); err != nil {
 		t.Fatal(err)
 	}
-	if _, defaults := s.MCPUseSnapshot(); !slices.Equal(defaults, []string{"docs", "mail"}) {
+	if _, defaults := s.MCPUseSnapshot(); !slices.Equal(defaults, []string{"docs", "post"}) {
 		t.Fatalf("default set = %v, want docs and mail back", defaults)
 	}
-	if got := s.ActiveMCPNames("", "", "s1"); !slices.Equal(got, []string{"docs", "mail"}) {
+	if got := s.ActiveMCPNames("", "", "s1"); !slices.Equal(got, []string{"docs", "post"}) {
 		t.Fatalf("session s1 keeps %v, want its cut given back", got)
 	}
 }

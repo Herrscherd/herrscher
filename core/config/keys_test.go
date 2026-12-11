@@ -8,13 +8,13 @@ import (
 
 func TestValidateKeysAcceptsVaultEntries(t *testing.T) {
 	keys := &KeysConfig{Providers: map[string]ProviderKeys{
-		ProviderAnthropic: {Sources: []KeySource{{Name: "main", Vault: "anthropic-main"}}},
-		ProviderXAI:       {Sources: []KeySource{{Name: "main", Vault: "xai-main"}}},
-		ProviderOpenAI: {
+		"arbor": {Sources: []KeySource{{Name: "main", Vault: "arbor-main"}}},
+		"yew":   {Sources: []KeySource{{Name: "main", Vault: "yew-main"}}},
+		"orchard": {
 			Strategy: StrategyRoundRobin,
 			Sources: []KeySource{
-				{Name: "a", Vault: "openai-a"},
-				{Name: "b", Vault: "openai-b"},
+				{Name: "a", Vault: "orchard-a"},
+				{Name: "b", Vault: "orchard-b"},
 			},
 		},
 	}}
@@ -29,45 +29,45 @@ func TestValidateKeysRejections(t *testing.T) {
 		want error
 	}{
 		"unknown provider": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{"cursor": {Sources: []KeySource{{Name: "k", Vault: "x"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"cypress": {Sources: []KeySource{{Name: "k", Vault: "x"}}}}},
 			want: ErrKeysProvider,
 		},
 		"no vault entry on one source": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {Sources: []KeySource{{Name: "k"}}}}},
 			want: ErrKeysSource,
 		},
 		"duplicate key name": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {Sources: []KeySource{
 				{Name: "k", Vault: "a"}, {Name: "k", Vault: "b"},
 			}}}},
 			want: ErrKeysSourceName,
 		},
 		"pool without any source": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {}}},
 			want: ErrKeysNoSource,
 		},
 		"base URL without scheme": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {BaseURL: "api.example.com", Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {BaseURL: "api.example.com", Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysBaseURL,
 		},
 		"unknown strategy": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Strategy: "random", Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {Strategy: "random", Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysStrategy,
 		},
 		"status outside error range": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Statuses: []int{200}, Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {Statuses: []int{200}, Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysStatus,
 		},
 		"negative cooldown": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {CooldownSeconds: -1, Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {CooldownSeconds: -1, Sources: []KeySource{{Name: "k", Vault: "a"}}}}},
 			want: ErrKeysCooldown,
 		},
 		"vault entry name with a path": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: "../escape"}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {Sources: []KeySource{{Name: "k", Vault: "../escape"}}}}},
 			want: ErrKeysVaultName,
 		},
 		"vault entry name too long": {
-			keys: &KeysConfig{Providers: map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: strings.Repeat("a", 65)}}}}},
+			keys: &KeysConfig{Providers: map[string]ProviderKeys{"arbor": {Sources: []KeySource{{Name: "k", Vault: strings.Repeat("a", 65)}}}}},
 			want: ErrKeysVaultName,
 		},
 	}
@@ -82,7 +82,7 @@ func TestValidateKeysRejections(t *testing.T) {
 
 func TestProxyEnabledFollowsTheSwitch(t *testing.T) {
 	off := false
-	withPool := map[string]ProviderKeys{ProviderAnthropic: {Sources: []KeySource{{Name: "k", Vault: "a"}}}}
+	withPool := map[string]ProviderKeys{"arbor": {Sources: []KeySource{{Name: "k", Vault: "a"}}}}
 	if (&KeysConfig{Providers: withPool}).ProxyEnabled() != true {
 		t.Fatal("a configured pool should enable the proxy by default")
 	}

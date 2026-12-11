@@ -392,7 +392,7 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 }
 
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := addCheckpointCommands(reg, sessions.cliMessages, options.live.Get, hostState, sessions); err != nil {
+	if err := addCheckpointCommands(reg, sessions.cliMessages, options.live.Get, hostState, sessions, options.modelDiscovery(sessions.messages)); err != nil {
 		return err
 	}
 	reviews := sessions.reviewLoopFor()

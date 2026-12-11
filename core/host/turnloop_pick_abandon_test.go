@@ -13,7 +13,7 @@ import (
 
 func TestPickTurnCutBeforeBridgeIsExportedOnceAsAbandoned(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, claudeTerms)
+	d := telemetryDriver(exporter, banyanTerms)
 	hangup := make(chan struct{})
 	close(hangup)
 	d.hangup = hangup

@@ -104,8 +104,8 @@ func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "agent create shows its backend command with the secret masked", args: []string{"agent", "create", "--name", "a1", "--cmd", "claude --api-key hunter2"}, want: `agent create --cmd "claude --api-key …" --name a1`},
-		{name: "session create shows its backend command", args: []string{"session", "create", "--name", "s2", "--cmd", "claude"}, want: "session create --cmd claude --name s2"},
+		{name: "agent create shows its backend command with the secret masked", args: []string{"agent", "create", "--name", "a1", "--cmd", "banyan --api-key hunter2"}, want: `agent create --cmd "banyan --api-key …" --name a1`},
+		{name: "session create shows its backend command", args: []string{"session", "create", "--name", "s2", "--cmd", "banyan"}, want: "session create --cmd banyan --name s2"},
 		{name: "a clone over ssh shows its remote", args: []string{"session", "create", "--name", "s2", "--clone", "git@host.example:team/r.git"}, want: "session create --clone git@host.example:team/r.git --name s2"},
 		{name: "a clone without credentials stays as it is", args: []string{"session", "create", "--name", "s2", "--clone", "https://host.example/r.git"}, want: "session create --clone https://host.example/r.git --name s2"},
 	}
@@ -124,7 +124,7 @@ func TestSessionSwitchShowsItsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := &hub{reg: reg}
-	if got := shownFor(t, h, "session", "switch", "--cmd", "claude"); got != "session switch --cmd claude" {
+	if got := shownFor(t, h, "session", "switch", "--cmd", "banyan"); got != "session switch --cmd banyan" {
 		t.Fatalf("displayed subject = %q, want the command whole", got)
 	}
 }
@@ -158,7 +158,7 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "claude", Language: i18n.English}, st, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, _, err := buildRegistry(ctx, Deps{}, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, "", nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,16 +2,16 @@
 // the registered gateway/backend/orchestrator plugins and the core into one
 // binary. It exposes the always-on daemon (serve/bridge/service), the session
 // verbs, and the host self-management verbs (init/plugin/update/install). It
-// stays gateway-agnostic: it never imports a concrete chat adapter (dctl lives
-// in the discord-gateway plugin), driving platforms only through the contracts
-// gateway port. Output is deliberately minimal so an LLM driving it spends few
-// tokens.
+// stays gateway-agnostic: it never imports a concrete chat adapter, driving
+// platforms only through the contracts gateway port. Output is deliberately
+// minimal so an LLM driving it spends few tokens.
 //
-// Config (env): the active gateway plugin declares its own required vars (the
-// discord gateway needs DISCORD_BOT_TOKEN); the host resolves them generically.
+// Config (env): the active gateway plugin declares its own required vars;
+// the host resolves them generically.
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -59,11 +59,8 @@ func runWith(layout host.RuntimeLayout) int {
 
 	messages := clitext.NewMessages()
 	hostMessages := host.NewMessages()
-	if refuseBrokenCatalogs(messages, os.Stderr) {
-		return 1
-	}
-	if refuseBrokenPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
-		return 1
+	if refuseBrokenCatalogs(messages, os.Stderr) || refuseBrokenPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
+		return refusalExit(os.Args[1:])
 	}
 
 	if err := host.HardenProcess(); err != nil {
@@ -107,6 +104,15 @@ func runWith(layout host.RuntimeLayout) int {
 	return outcomeReporterFor(messages, cmd)(ctx, runCommand(ctx, layout, messages, hostMessages, cmd, args))
 }
 
+const exitToolCallBlocked = 2
+
+func refusalExit(args []string) int {
+	if len(args) > 1 && args[0] == "approve" && args[1] == "hook" {
+		return exitToolCallBlocked
+	}
+	return 1
+}
+
 func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 	err := messages.Err()
 	if err == nil {
@@ -118,7 +124,7 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 
 func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
 	refused := refuseRefusedPlugins(messages, lang, stderr)
-	if err := declaration.ValidateDeclarations(); err != nil {
+	if err := cmp.Or(declaration.ValidateDeclarations(), manage.ValidateSetups(contracts.Default.Plugins())); err != nil {
 		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
 		return true
 	}
@@ -131,7 +137,7 @@ func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, er
 		return err.Error()
 	}
 	text, textErr := messages.Text(lang, clitext.HostErrDeclaration, clitext.Params{
-		clitext.ParamKind: declErr.Backend,
+		clitext.ParamKind: declErr.Plugin,
 		clitext.ParamErr:  declErr.Err.Error(),
 	})
 	if textErr != nil {

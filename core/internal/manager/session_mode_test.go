@@ -34,7 +34,7 @@ func storedMode(t *testing.T, st *state.State, name string) string {
 func TestSetModeStoresTheModeTheHostEnforces(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	h.SetGateResolver(func(string) (string, string) { return "tool", "" })
-	seedModeSession(t, st, "s1", "claude", "ask")
+	seedModeSession(t, st, "s1", "banyan", "ask")
 
 	for _, mode := range []string{"accept-edits", "plan", "ask", "auto", "bypass"} {
 		if _, err := setModeOf(t, h, "s1", mode); err != nil {
@@ -49,7 +49,7 @@ func TestSetModeStoresTheModeTheHostEnforces(t *testing.T) {
 func TestSetModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	h.SetGateResolver(func(string) (string, string) { return "turn", "the vendor exposes no tool hook" })
-	seedModeSession(t, st, "s1", "cursor", "ask")
+	seedModeSession(t, st, "s1", "cypress", "ask")
 
 	_, err := setModeOf(t, h, "s1", "plan")
 	if err == nil {
@@ -63,7 +63,7 @@ func TestSetModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 func TestSetModeWarnsWhenTheBackendCannotEnforceAnotherMode(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	h.SetGateResolver(func(string) (string, string) { return "turn", "the vendor exposes no tool hook" })
-	seedModeSession(t, st, "s1", "cursor", "ask")
+	seedModeSession(t, st, "s1", "cypress", "ask")
 
 	reply, err := setModeOf(t, h, "s1", "accept-edits")
 	if err != nil {
@@ -76,7 +76,7 @@ func TestSetModeWarnsWhenTheBackendCannotEnforceAnotherMode(t *testing.T) {
 
 func TestSetModeRejectsAnUnknownMode(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	seedModeSession(t, st, "s1", "claude", "ask")
+	seedModeSession(t, st, "s1", "banyan", "ask")
 	if _, err := setModeOf(t, h, "s1", "turbo"); err == nil {
 		t.Fatal("an unknown mode must be refused")
 	}
@@ -94,8 +94,8 @@ func TestSetModeNeedsAKnownSession(t *testing.T) {
 
 func TestGetModeReadsTheStoredStance(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	seedModeSession(t, st, "s1", "claude", "")
-	seedModeSession(t, st, "s2", "claude", "plan")
+	seedModeSession(t, st, "s1", "banyan", "")
+	seedModeSession(t, st, "s2", "banyan", "plan")
 
 	got, err := cli.Plain(h.sessionGetModeRun(context.Background(), args("name", "s1")))
 	if err != nil || got != "ask" {

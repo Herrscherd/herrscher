@@ -46,14 +46,14 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 	}{
 		{
 			name:    "no record gives no stage",
-			records: []Record{{Time: at, Model: "opus", In: 10, Cost: 1}},
+			records: []Record{{Time: at, Model: "opal", In: 10, Cost: 1}},
 			want:    []StageUsage{},
 		},
 		{
 			name: "runs of one stage are summed and its outcomes counted",
 			records: []Record{
-				compactRecord(at, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone, Calls: 4, Kept: 1, Truncated: 2, Pruned: 1, CharsBefore: 1000, CharsAfter: 250, TokensRemoved: 300, Requests: 2, RequestTokens: 900, Duration: 2 * time.Second}),
-				compactRecord(at, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactFailed, Calls: 2, Kept: 2, CharsBefore: 500, CharsAfter: 500, Requests: 1, RequestTokens: 100, Duration: time.Second}),
+				compactRecord(at, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone, Calls: 4, Kept: 1, Truncated: 2, Pruned: 1, CharsBefore: 1000, CharsAfter: 250, TokensRemoved: 300, Requests: 2, RequestTokens: 900, Duration: 2 * time.Second}),
+				compactRecord(at, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactFailed, Calls: 2, Kept: 2, CharsBefore: 500, CharsAfter: 500, Requests: 1, RequestTokens: 100, Duration: time.Second}),
 			},
 			want: []StageUsage{{
 				Stage: "compactor", Runs: 2,
@@ -67,9 +67,9 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 		{
 			name: "stages keep the order they first ran in",
 			records: []Record{
-				compactRecord(at, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactShort}),
-				compactRecord(at, "claude", "", Compaction{Stage: "backend", Outcome: contracts.CompactDone}),
-				compactRecord(at, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactSkipped}),
+				compactRecord(at, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactShort}),
+				compactRecord(at, "banyan", "", Compaction{Stage: "backend", Outcome: contracts.CompactDone}),
+				compactRecord(at, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactSkipped}),
 			},
 			want: []StageUsage{
 				{Stage: "compactor", Runs: 2, Outcomes: outcomeCounts(contracts.CompactShort, contracts.CompactSkipped), Sessions: 1},
@@ -79,10 +79,10 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 		{
 			name: "the key keeps only the account it names",
 			records: []Record{
-				compactRecord(at, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
-				compactRecord(at, "codex", "work", Compaction{Stage: "compactor", Outcome: contracts.CompactDryRun}),
+				compactRecord(at, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
+				compactRecord(at, "cedar", "work", Compaction{Stage: "compactor", Outcome: contracts.CompactDryRun}),
 			},
-			key: AccountKey{Vendor: "codex", Account: "work"},
+			key: AccountKey{Vendor: "cedar", Account: "work"},
 			want: []StageUsage{
 				{Stage: "compactor", Runs: 1, Outcomes: outcomeCounts(contracts.CompactDryRun)},
 			},
@@ -90,7 +90,7 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 		{
 			name: "a run older than the period is left out",
 			records: []Record{
-				compactRecord(testNow().Add(-30*24*time.Hour), "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
+				compactRecord(testNow().Add(-30*24*time.Hour), "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
 			},
 			want: []StageUsage{},
 		},
@@ -107,8 +107,8 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 
 func TestSummarizeLeavesCompactionRunsOutOfTheSpend(t *testing.T) {
 	records := []Record{
-		{Time: testNow(), Session: "chat", Model: "opus", In: 10, Cost: 2},
-		compactRecord(testNow(), "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone, Requests: 1}),
+		{Time: testNow(), Session: "chat", Model: "opal", In: 10, Cost: 2},
+		compactRecord(testNow(), "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone, Requests: 1}),
 	}
 	spend := Summarize(records, Range24h, testNow(), AccountKey{})
 	if spend.Sessions != 1 || spend.Cost != 2 || spend.Tokens.In != 10 || len(spend.Models) != 1 {
@@ -151,13 +151,13 @@ func TestLedgerReadsAnOldLedgerWithoutCompactionEntries(t *testing.T) {
 	}{
 		{
 			name:     "a file written before compaction was recorded",
-			body:     `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"claude","model":"opus","in":3,"cost":1.5}` + "\n",
+			body:     `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opal","in":3,"cost":1.5}` + "\n",
 			wantCost: 1.5,
 		},
 		{
 			name: "a compaction line beside turns",
-			body: `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"claude","model":"opus","in":3,"cost":1.5}` + "\n" +
-				`{"time":"2026-11-08T11:00:00Z","session":"a","vendor":"claude","compaction":{"stage":"compactor","outcome":"done","requests":2}}` + "\n",
+			body: `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opal","in":3,"cost":1.5}` + "\n" +
+				`{"time":"2026-11-08T11:00:00Z","session":"a","vendor":"banyan","compaction":{"stage":"compactor","outcome":"done","requests":2}}` + "\n",
 			wantCost: 1.5,
 			wantRuns: 1,
 		},
@@ -188,7 +188,7 @@ func TestCompactionRecordRoundTripsThroughTheLedger(t *testing.T) {
 	for _, outcome := range contracts.CompactOutcomes() {
 		t.Run(outcome.String(), func(t *testing.T) {
 			ledger := Ledger{Dir: t.TempDir(), Now: clock(testNow()), Log: discardLog()}
-			want := compactRecord(testNow(), "claude", "", Compaction{Stage: "compactor", Outcome: outcome, Calls: 3, CharsBefore: 40, CharsAfter: 10, Duration: time.Second})
+			want := compactRecord(testNow(), "banyan", "", Compaction{Stage: "compactor", Outcome: outcome, Calls: 3, CharsBefore: 40, CharsAfter: 10, Duration: time.Second})
 			if err := ledger.Append(t.Context(), []Record{want}); err != nil {
 				t.Fatalf("Append: %v", err)
 			}
@@ -211,20 +211,20 @@ func TestLastCompactionsKeepsTheLatestRunOfEachStage(t *testing.T) {
 		records []Record
 		want    map[string]LastCompaction
 	}{
-		{name: "no compaction", records: []Record{{Time: late, Model: "opus"}}, want: make(map[string]LastCompaction)},
+		{name: "no compaction", records: []Record{{Time: late, Model: "opal"}}, want: make(map[string]LastCompaction)},
 		{
 			name: "the later run wins even when it is listed first",
 			records: []Record{
-				compactRecord(late, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactFailed}),
-				compactRecord(early, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
+				compactRecord(late, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactFailed}),
+				compactRecord(early, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
 			},
 			want: map[string]LastCompaction{"compactor": {At: late, Outcome: contracts.CompactFailed}},
 		},
 		{
 			name: "each stage keeps its own run",
 			records: []Record{
-				compactRecord(early, "claude", "", Compaction{Stage: "backend", Outcome: contracts.CompactShort}),
-				compactRecord(late, "claude", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
+				compactRecord(early, "banyan", "", Compaction{Stage: "backend", Outcome: contracts.CompactShort}),
+				compactRecord(late, "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone}),
 			},
 			want: map[string]LastCompaction{
 				"backend":   {At: early, Outcome: contracts.CompactShort},

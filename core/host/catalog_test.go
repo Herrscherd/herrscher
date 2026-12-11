@@ -119,8 +119,8 @@ func TestResolvePolicyIgnoresGarbage(t *testing.T) {
 }
 
 func TestVendorDefaultModelEnvNamesTheVendor(t *testing.T) {
-	if got := VendorDefaultModelEnv("claude"); got != "HERRSCHER_DEFAULT_MODEL_CLAUDE" {
-		t.Fatalf("claude: %q", got)
+	if got := VendorDefaultModelEnv("banyan"); got != "HERRSCHER_DEFAULT_MODEL_BANYAN" {
+		t.Fatalf("banyan: %q", got)
 	}
 	if got := VendorDefaultModelEnv("my-vendor"); got != "HERRSCHER_DEFAULT_MODEL_MY_VENDOR" {
 		t.Fatalf("my-vendor: %q", got)

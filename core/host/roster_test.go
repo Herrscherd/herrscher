@@ -10,7 +10,7 @@ import (
 func TestRosterProjectsAgents(t *testing.T) {
 	root := t.TempDir()
 	st := agent.NewStore(root)
-	if _, err := st.Create(agent.CreateSpec{Name: "codex", Backend: "codex", Tags: []string{"refactor", "tests"}}); err != nil {
+	if _, err := st.Create(agent.CreateSpec{Name: "cedar", Backend: "cedar", Tags: []string{"refactor", "tests"}}); err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
 	got := NewRoster(root).Agents()
@@ -18,7 +18,7 @@ func TestRosterProjectsAgents(t *testing.T) {
 		t.Fatalf("want 1 agent, got %d (%+v)", len(got), got)
 	}
 	a := got[0]
-	if a.Name != "codex" || a.Backend != "codex" || len(a.Tags) != 2 {
+	if a.Name != "cedar" || a.Backend != "cedar" || len(a.Tags) != 2 {
 		t.Fatalf("bad projection: %+v", a)
 	}
 }

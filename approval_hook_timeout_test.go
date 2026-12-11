@@ -2,12 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -21,11 +23,24 @@ type hookSettings struct {
 	} `json:"hooks"`
 }
 
-func TestTheApprovalHookClaudeIsGivenOutlivesTheLongestAnswer(t *testing.T) {
+func TestTheApprovalHookABackendIsGivenOutlivesTheLongestAnswer(t *testing.T) {
+	checked := 0
+	for _, backend := range contracts.Default.Backends() {
+		if backend.Manifest.Capabilities.Gate == contracts.GrainTool {
+			checked += checkApprovalHooks(t, backend.Manifest.Kind)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no installed backend was given an approval hook")
+	}
+}
+
+func checkApprovalHooks(t *testing.T, kind string) int {
+	t.Helper()
 	stateDir, worktree := t.TempDir(), t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	statePath := filepath.Join(stateDir, "state.json")
-	sessions := []map[string]string{{"name": "s1", "vendor": "claude", "worktree": worktree}}
+	sessions := []map[string]string{{"name": "s1", "vendor": kind, "worktree": worktree}}
 	raw, err := json.Marshal(map[string]any{"format": 1, "sessions": sessions})
 	if err != nil {
 		t.Fatal(err)
@@ -40,20 +55,39 @@ func TestTheApprovalHookClaudeIsGivenOutlivesTheLongestAnswer(t *testing.T) {
 	if _, runErr := reg.Dispatch(t.Context(), strings.Fields("session set-mode --name s1 --mode strict")); runErr != nil {
 		t.Fatalf("set-mode: %v", runErr)
 	}
-	written, err := os.ReadFile(filepath.Join(worktree, ".claude", "settings.local.json"))
+	timeouts := hookTimeouts(t, worktree)
+	for _, allowed := range timeouts {
+		if longest := host.HookAnswerWait(); allowed <= longest {
+			t.Errorf("%s stops the approval hook after %s, while an answer is honoured for %s: the tool call would run unanswered", kind, allowed, longest)
+		}
+	}
+	return len(timeouts)
+}
+
+func hookTimeouts(t *testing.T, worktree string) []time.Duration {
+	t.Helper()
+	var timeouts []time.Duration
+	err := filepath.WalkDir(worktree, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(path) != ".json" {
+			return err
+		}
+		written, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		var settings hookSettings
+		if err := json.Unmarshal(written, &settings); err != nil {
+			return err
+		}
+		for _, group := range settings.Hooks["PreToolUse"] {
+			for _, hook := range group.Hooks {
+				timeouts = append(timeouts, time.Duration(hook.Timeout)*time.Second)
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var settings hookSettings
-	if parseErr := json.Unmarshal(written, &settings); parseErr != nil {
-		t.Fatal(parseErr)
-	}
-	groups := settings.Hooks["PreToolUse"]
-	if len(groups) != 1 || len(groups[0].Hooks) != 1 {
-		t.Fatalf("settings.local.json holds no single approval hook:\n%s", written)
-	}
-	allowed, longest := time.Duration(groups[0].Hooks[0].Timeout)*time.Second, host.HookAnswerWait()
-	if allowed <= longest {
-		t.Fatalf("claude stops the approval hook after %s, while an answer is honoured for %s: the tool call would run unanswered", allowed, longest)
-	}
+	return timeouts
 }

@@ -8,7 +8,7 @@ import (
 func TestSetCompactPercentPersistsAndClears(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := NewState(path)
-	st.Sessions = append(st.Sessions, Session{Name: "alpha", Vendor: "claude"})
+	st.Sessions = append(st.Sessions, Session{Name: "alpha", Vendor: "banyan"})
 	zero := 0
 
 	if ok, err := st.SetCompactPercent("alpha", &zero); err != nil || !ok {

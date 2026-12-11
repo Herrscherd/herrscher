@@ -80,7 +80,7 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 		"",
 		"  " + hint.Render(translator.Text(clitext.UsageHelpFooter, nil)),
 		"",
-		"  " + hint.Render(platform.Text(platformtext.UsageEnvBot)),
+		"  " + hint.Render(platform.Text(platformtext.UsageEnvPlugins)),
 		"  " + hint.Render(translator.Text(clitext.UsageEnvOwner, nil)),
 		"  " + hint.Render(translator.Text(clitext.UsageEnvRoute, nil)),
 		"  " + hint.Render(translator.Text(clitext.UsageEnvGateway, nil)),

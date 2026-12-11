@@ -557,7 +557,7 @@ const StopTeardownGrace = 5 * time.Second
 // StopPersistGrace is how long a stop waits for persistent writes already in flight.
 const StopPersistGrace = 2 * time.Second
 
-// StopMargin is the slack kept between the longest stop path and the service manager's kill.
+// StopMargin is the margin kept between the longest stop path and the service manager's kill.
 const StopMargin = 10 * time.Second
 
 // StopBound is the longest stop path: six teardown windows, the persistent-write grace and the bridge drain.

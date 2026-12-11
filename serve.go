@@ -31,13 +31,6 @@ var errNoGateway = errors.New("no gateway built")
 
 const hubStopTimeout = 15 * time.Second
 
-func or(first, second string) string {
-	if first != "" {
-		return first
-	}
-	return second
-}
-
 func withCompactionConfig(opts *host.Options, cfg config.Config) {
 	opts.CompactPercent = cfg.CompactAt
 	opts.CompactStack = cfg.CompactStack
@@ -106,6 +99,10 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			return loadErr
 		}
 	}
+	defaultCmd, err := defaultCommand(messages, hostMessages, langs.Operator, *parsed.cmd)
+	if err != nil {
+		return err
+	}
 	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
 	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
@@ -133,7 +130,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		Language:         langs.Operator,
 		DefaultLanguage:  langs.Default,
 		Models:           models,
-		DefaultCmd:       *parsed.cmd,
+		DefaultCmd:       defaultCmd,
 		HealthAddr:       *parsed.healthAddr,
 		StatusChannel:    *parsed.statusChannel,
 		Instance:         instance,
@@ -356,7 +353,19 @@ func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (conf
 	return cfg, langs, err
 }
 
+func defaultCommand(messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, configured string) (string, error) {
+	command, err := host.DefaultCommand(configured, host.PreferredBackend(os.Getenv), contracts.Default.Backends())
+	if err != nil {
+		return "", hostMessages.Localize(messages, lang, err)
+	}
+	return command, nil
+}
+
 func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
+	defaultCmd, err := defaultCommand(messages, hostMessages, lang, cfg.Cmd)
+	if err != nil {
+		return nil, err
+	}
 	built, err := buildGateways(ctx, messages, lang)
 	if err != nil {
 		return nil, err
@@ -368,7 +377,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Warnings:   os.Stderr,
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),
-		DefaultCmd: or(cfg.Cmd, "claude"),
+		DefaultCmd: defaultCmd,
 		Instance:   instance,
 		Owner:      owner,
 		Home:       home,
@@ -601,7 +610,7 @@ func defineServeFlags(flags *flag.FlagSet, cfg config.Config, usage serveFlagUsa
 		envFile:       flags.String("env-file", "", usage.envFile),
 		config:        flags.String("config", config.DefaultPath(), usage.config),
 		state:         flags.String("state", host.DefaultStatePath(), usage.state),
-		cmd:           flags.String("cmd", or(cfg.Cmd, "claude"), usage.cmd),
+		cmd:           flags.String("cmd", cfg.Cmd, usage.cmd),
 		healthAddr:    flags.String("health-addr", cfg.HealthAddr, usage.healthAddr),
 		statusChannel: flags.String("status-channel", cfg.StatusChannel, usage.statusChannel),
 		instance:      flags.String("instance", "", usage.instance),

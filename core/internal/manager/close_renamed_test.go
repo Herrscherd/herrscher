@@ -94,7 +94,7 @@ func renamedSessionHandler(t *testing.T) (*Handler, *worktree.Worktreer, string)
 	if err := st.SetWorkspace(repo); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(messages, &fakeChannelAdmin{}, &fakeSup{}, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(messages, &fakeChannelAdmin{}, &fakeSup{}, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 	return h, wt, repo
 }
 

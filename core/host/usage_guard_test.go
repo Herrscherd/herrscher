@@ -49,9 +49,9 @@ func TestProfileEnvFailureIsLoggedOncePerProfile(t *testing.T) {
 
 	source := &usageSource{}
 	failure := errors.New("unreadable env")
-	source.reportProfileEnv("claude", "work", failure)
-	source.reportProfileEnv("claude", "work", failure)
-	source.reportProfileEnv("claude", "home", failure)
+	source.reportProfileEnv("banyan", "work", failure)
+	source.reportProfileEnv("banyan", "work", failure)
+	source.reportProfileEnv("banyan", "home", failure)
 
 	if count := strings.Count(logs.String(), "usage: profile env unavailable"); count != 2 {
 		t.Fatalf("warnings = %d, want one per profile (2):\n%s", count, logs.String())

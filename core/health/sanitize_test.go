@@ -32,7 +32,7 @@ func TestTableNeutralisesExternalTextOfEveryCell(t *testing.T) {
 			{Group: health.GroupCore, Name: health.ServiceDaemon, Facts: health.Facts{Socket: "/run/herrscher/\x1b.sock"}, Report: contracts.ProbeReport{State: contracts.HealthOK}},
 			{
 				Group:   health.GroupBackends,
-				Name:    "claude\x1b]0;pwn\a",
+				Name:    "banyan\x1b]0;pwn\a",
 				Account: "work\r",
 				Report: contracts.ProbeReport{
 					State:  contracts.HealthDown,
@@ -46,7 +46,7 @@ func TestTableNeutralisesExternalTextOfEveryCell(t *testing.T) {
 		t.Fatalf("Table() error = %v", err)
 	}
 	assertNoRawControl(t, out.String())
-	for _, want := range []string{`claude\x1b]0;pwn\a`, `work\r`, `boom\x1b[31m\nline2\u009b`, `/run/herrscher/\x1b.sock`} {
+	for _, want := range []string{`banyan\x1b]0;pwn\a`, `work\r`, `boom\x1b[31m\nline2\u009b`, `/run/herrscher/\x1b.sock`} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("Table() output does not contain %q:\n%s", want, out.String())
 		}
@@ -56,7 +56,7 @@ func TestTableNeutralisesExternalTextOfEveryCell(t *testing.T) {
 func TestDetailsNeutralisesCauseAndRemedyOfACheck(t *testing.T) {
 	check := health.Check{
 		Group:   health.GroupBackends,
-		Name:    "claude",
+		Name:    "banyan",
 		Account: "work",
 		Report: contracts.ProbeReport{
 			State:  contracts.HealthOff,
@@ -79,14 +79,14 @@ func TestDetailsNeutralisesCauseAndRemedyOfACheck(t *testing.T) {
 func TestSummaryAndBannerNeutraliseVersionAndWorstCheck(t *testing.T) {
 	snapshot := health.Snapshot{
 		Daemon: health.Daemon{Version: "v1\x1b[2J"},
-		Checks: []health.Check{{Group: health.GroupKeys, Name: "openai\x07", Report: contracts.ProbeReport{State: contracts.HealthDown}}},
+		Checks: []health.Check{{Group: health.GroupKeys, Name: "orchard\x07", Report: contracts.ProbeReport{State: contracts.HealthDown}}},
 	}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.English, termpaint.Palette{}); err != nil {
 		t.Fatalf("Table() error = %v", err)
 	}
 	assertNoRawControl(t, out.String())
-	for _, want := range []string{`v1\x1b[2J`, `details: herrscher health openai\a`} {
+	for _, want := range []string{`v1\x1b[2J`, `details: herrscher health orchard\a`} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("Table() output does not contain %q:\n%s", want, out.String())
 		}
@@ -95,7 +95,7 @@ func TestSummaryAndBannerNeutraliseVersionAndWorstCheck(t *testing.T) {
 
 func TestCompactionTitleNeutralisesTheStack(t *testing.T) {
 	snapshot := health.Snapshot{
-		CompactStack: []string{"jev\x1b[2J"},
+		CompactStack: []string{"oak\x1b[2J"},
 		Checks: []health.Check{
 			{Group: health.GroupCompaction, Name: "compact", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},
@@ -111,7 +111,7 @@ func TestCompactionTitleNeutralisesTheStack(t *testing.T) {
 		}
 	}
 	assertNoRawControl(t, title)
-	if want := `jev\x1b[2J`; !strings.Contains(title, want) {
+	if want := `oak\x1b[2J`; !strings.Contains(title, want) {
 		t.Errorf("compaction title does not contain %q: %q", want, title)
 	}
 }
@@ -127,7 +127,7 @@ func TestTableEscapesAnEscapeHeldByAnUnknownKindArgument(t *testing.T) {
 		t.Fatalf("json.Unmarshal(notice) error = %v", err)
 	}
 	snapshot := health.Snapshot{Checks: []health.Check{
-		{Group: health.GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthDown, Detail: detail}},
+		{Group: health.GroupBackends, Name: "banyan", Report: contracts.ProbeReport{State: contracts.HealthDown, Detail: detail}},
 	}}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.English, termpaint.Palette{}); err != nil {

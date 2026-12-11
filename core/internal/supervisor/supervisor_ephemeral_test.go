@@ -21,7 +21,7 @@ const (
 
 func ephemeralSession(name string) state.Session {
 	return state.Session{
-		Name: name, ChannelID: "c1", Cmd: "claude", Host: "build1",
+		Name: name, ChannelID: "c1", Cmd: "banyan", Host: "build1",
 		Dir: "/srv/work/proj/.herrscher-sessions/inst/" + name,
 	}
 }

@@ -26,7 +26,7 @@ func symlinkedParentCases() []parentCase {
 		}
 	}
 	return []parentCase{
-		{"first level dir", ".claude", write(".claude")},
+		{"first level dir", ".banyan", write(".banyan")},
 		{"nested dir", filepath.Join("nested", "dir"), write(filepath.Join("nested", "dir"))},
 	}
 }

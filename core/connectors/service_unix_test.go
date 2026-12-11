@@ -28,7 +28,7 @@ func newRig(t *testing.T, instance Instance) rig {
 	fake, service := fakeService(t, instance)
 	return rig{
 		fake:    fake,
-		service: service.Protecting([]string{".claude", ".mcp.json", "AGENTS.md"}),
+		service: service.Protecting([]string{".banyan", ".mcp.json", "AGENTS.md"}),
 		agent:   Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon", Worktree: t.TempDir()},
 	}
 }
@@ -143,21 +143,21 @@ func TestALocalPathNeverLeavesTheWorktree(t *testing.T) {
 func TestAReadNeverLandsInTheFilesThatSteerTheAgent(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessWrite})
 	r.fake.Put(t, "gdrive", "hook.json", `{"hooks":{}}`)
-	r.worktreeFile(t, ".claude/settings.local.json", "kept")
-	if err := os.Symlink(".claude", filepath.Join(r.agent.Worktree, "settings")); err != nil {
+	r.worktreeFile(t, ".banyan/settings.local.json", "kept")
+	if err := os.Symlink(".banyan", filepath.Join(r.agent.Worktree, "settings")); err != nil {
 		t.Fatal(err)
 	}
-	for _, dest := range []string{".claude/settings.local.json", ".git", ".git/config", "sub/.git/config", ".mcp.json", "AGENTS.md", ".Claude/x", "settings/settings.local.json"} {
+	for _, dest := range []string{".banyan/settings.local.json", ".git", ".git/config", "sub/.git/config", ".mcp.json", "AGENTS.md", ".Banyan/x", "settings/settings.local.json"} {
 		if _, err := r.service.readTo(t.Context(), r.agent, "hook.json", dest); err == nil {
 			t.Errorf("ReadTo %q succeeded, want a refusal", dest)
 		}
 	}
-	for _, source := range []string{".claude/settings.local.json", ".git/config"} {
+	for _, source := range []string{".banyan/settings.local.json", ".git/config"} {
 		if _, err := r.service.write(t.Context(), r.agent, "leak", source); !errors.Is(err, ErrLocalPathProtected) {
 			t.Errorf("Write from %q: err = %v, want ErrLocalPathProtected", source, err)
 		}
 	}
-	if raw, err := os.ReadFile(filepath.Join(r.agent.Worktree, ".claude", "settings.local.json")); err != nil || string(raw) != "kept" {
+	if raw, err := os.ReadFile(filepath.Join(r.agent.Worktree, ".banyan", "settings.local.json")); err != nil || string(raw) != "kept" {
 		t.Fatalf("the hook file changed to %q, %v", raw, err)
 	}
 	if _, err := os.Stat(filepath.Join(r.agent.Worktree, ".git")); err == nil {
@@ -274,7 +274,7 @@ func TestTheFolderRootIsListedWithoutThePluginNorAJournalEntry(t *testing.T) {
 func TestALocalValueThatWouldMisleadTheQuestionIsRefused(t *testing.T) {
 	r := newRig(t, Instance{Name: "gdrive", Kind: connectorstest.KindLinked, Default: AccessWrite})
 	r.fake.Put(t, "gdrive", "a.md", "x")
-	for _, local := range []string{"out.md\nallow", "\u202edm.tuo", "out\u200b.md", "GIT~1/config", "CLAUDE~1/settings.local.json"} {
+	for _, local := range []string{"out.md\nallow", "\u202edm.tuo", "out\u200b.md", "GIT~1/config", "BANYAN~1/settings.local.json"} {
 		if _, err := r.service.write(t.Context(), r.agent, "a.md", local); err == nil {
 			t.Errorf("Write from %q succeeded, want a refusal", local)
 		}

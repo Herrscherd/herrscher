@@ -160,7 +160,7 @@ restores the default, 0 disables it for that session). The window size comes fro
 the session's model and vendor, in this order: `HERRSCHER_CONTEXT_LIMIT` when it is a positive number,
 then the `contextLimits` table of `config.json` (a vendor name to a window in tokens,
 for example `{"contextLimits": {"codex": 400000}}`), then the window the resolved model declares (its `contextWindow`, when it is positive),
-then the built-in size of 200000 for `claude`, `cursor`, `codex` and `antigravity` (256000 for `grok`), for a model that
+then the size its backend declares, 200000 for `claude`, `cursor`, `codex` and `antigravity` (256000 for `grok`), for a model that
 declares none. `HERRSCHER_CONTEXT_LIMIT` and `contextLimits` are settings you make on
 purpose, so they take precedence over the window the catalogue declares for the model.
 Vendor names are case-insensitive. `config.json`
@@ -832,11 +832,10 @@ grouped by context prefix, and none is bound or executed here:
 - `transcript:exit`, `transcript:toggleShowAll`
 - `voice:pushToTalk`
 
-Of Claude's 148 reference names, 44 run here, the fourteen in the first table are
-bound by default and do nothing yet, and the 90 bullets make up the rest. The
-names are kept in `plugins/terminal/tui/keys_claude_reference.go`, checked against
-a frozen copy of the reference in `testdata`, and a test loads a Claude file for
-each of them and requires no warning.
+The actions in the first table are bound by default and do nothing yet. The
+names are declared by the Claude backend plugin, in the `Keybindings` of its
+`BackendDeclaration`, and the terminal accepts what the installed backends
+declare.
 
 ### Quitting: `⌃C` and `⌃D`
 
@@ -878,17 +877,17 @@ The file has Claude Code's exact format, so a file copied from
   the file still applies. A file that is not valid JSON is skipped as a whole,
   and reported.
 
-### Claude's file and `[keys]`
+### The backend's file and `[keys]`
 
-By default herrscher also reads `~/.claude/keybindings.json` before its own
-file, so your Claude personalisations apply here too. Claude actions that
-herrscher does not run are accepted without a message, while an action name
-that neither product knows is reported. The `[keys]` section of
-`terminal.toml` controls this:
+By default herrscher also reads the key bindings file each installed backend
+declares (`~/.claude/keybindings.json` for Claude) before its own file, so your
+Claude personalisations apply here too. Claude actions that herrscher does not
+run are accepted without a message, while an action name that neither product
+knows is reported. The `[keys]` section of `terminal.toml` controls this:
 
 ```toml
 [keys]
-import_claude = false
+import_backend = false
 chord_timeout = 3
 ```
 

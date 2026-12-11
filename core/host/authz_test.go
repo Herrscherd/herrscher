@@ -228,7 +228,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	dir := t.TempDir()
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "claude", Connectors: hosted}
+	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: hosted}
 	reg, deps, err := buildRegistry(ctx, Deps{}, options, st, sup, "", nil, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)

@@ -45,8 +45,8 @@ func TestParseAccountKey(t *testing.T) {
 		want AccountKey
 	}{
 		{text: "", want: AccountKey{}},
-		{text: "claude:native", want: AccountKey{Vendor: "claude"}},
-		{text: "codex:work", want: AccountKey{Vendor: "codex", Account: "work"}},
+		{text: "banyan:native", want: AccountKey{Vendor: "banyan"}},
+		{text: "cedar:work", want: AccountKey{Vendor: "cedar", Account: "work"}},
 	}
 	for _, tt := range tests {
 		got, err := ParseAccountKey(tt.text)

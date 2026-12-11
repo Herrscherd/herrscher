@@ -76,7 +76,7 @@ func TestSessionAccountWinsOverTheVendorDefault(t *testing.T) {
 	}
 	want := dirOf(t, store, backendfixture.Kind, mustProfile(t, "boulot"))
 	if env[backendfixture.HomeEnv] != want {
-		t.Fatalf("CLAUDE_CONFIG_DIR = %q, want the session profile %q", env[backendfixture.HomeEnv], want)
+		t.Fatalf("BANYAN_CONFIG_DIR = %q, want the session profile %q", env[backendfixture.HomeEnv], want)
 	}
 }
 
@@ -109,9 +109,9 @@ func TestGatewayRouteIgnoresTheProfile(t *testing.T) {
 func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 	keys := keysWith(t, map[string]string{"KEY_MAIN": "sk-ant-real"})
 	getenv := func(name string) string {
-		return map[string]string{EnvGatewayURL: "https://gw.example/anthropic", EnvGatewayToken: "nbx-secret-token"}[name]
+		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
-	entry := CatalogEntry{ID: "neublox-claude", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
+	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
 	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, keys)
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
@@ -131,14 +131,14 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 
 func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 	getenv := func(name string) string {
-		return map[string]string{EnvGatewayURL: "https://gw.example/anthropic", EnvGatewayToken: "nbx-secret-token"}[name]
+		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
-	entry := CatalogEntry{ID: "neublox-claude", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
+	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
 	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, nil)
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
-	if env[backendfixture.BaseURLEnv] != "https://gw.example/anthropic" || env[backendfixture.GatewayKeyEnv] != "nbx-secret-token" {
+	if env[backendfixture.BaseURLEnv] != "https://gw.example/arbor" || env[backendfixture.GatewayKeyEnv] != "nbx-secret-token" {
 		t.Fatalf("gateway env = %v, want the gateway pair", env)
 	}
 }
@@ -196,7 +196,7 @@ func TestProxySpawnHoldsOnlyTheGrant(t *testing.T) {
 	}
 }
 
-func TestCursorWithoutProfileNeedsNoEnv(t *testing.T) {
+func TestCypressWithoutProfileNeedsNoEnv(t *testing.T) {
 	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: t.TempDir()}, backendfixture.Kind, modelRoute{})
 	if err != nil || len(env) != 0 {
 		t.Fatalf("cursor sessionEnv = %v %v, want an empty env and no error", env, err)

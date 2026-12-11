@@ -91,17 +91,17 @@ func TestExitCodeFollowsTheWorstState(t *testing.T) {
 }
 
 func TestServiceNamesTheAccountAfterTheVendor(t *testing.T) {
-	native := health.Check{Name: "claude"}
-	pro := health.Check{Name: "claude", Account: "pro"}
-	if native.Service() != "claude" || pro.Service() != "claude:pro" {
+	native := health.Check{Name: "banyan"}
+	pro := health.Check{Name: "banyan", Account: "pro"}
+	if native.Service() != "banyan" || pro.Service() != "banyan:pro" {
 		t.Fatalf("services = %q, %q", native.Service(), pro.Service())
 	}
-	snapshot := health.Snapshot{Checks: []health.Check{native, pro, {Name: "jev"}}}
-	if got := snapshot.Find("claude"); len(got) != 2 {
-		t.Fatalf("Find(claude) = %d checks, want both accounts", len(got))
+	snapshot := health.Snapshot{Checks: []health.Check{native, pro, {Name: "oak"}}}
+	if got := snapshot.Find("banyan"); len(got) != 2 {
+		t.Fatalf("Find(banyan) = %d checks, want both accounts", len(got))
 	}
-	if got := snapshot.Find("Claude:Pro"); len(got) != 1 || got[0].Account != "pro" {
-		t.Fatalf("Find(Claude:Pro) = %+v, want the pro account", got)
+	if got := snapshot.Find("Banyan:Pro"); len(got) != 1 || got[0].Account != "pro" {
+		t.Fatalf("Find(Banyan:Pro) = %+v, want the pro account", got)
 	}
 }
 
@@ -113,19 +113,19 @@ func TestSnapshotSurvivesTheWireWithItsNoticeArguments(t *testing.T) {
 		Elapsed:  1800 * time.Millisecond,
 		Checks: []health.Check{
 			{
-				Group: health.GroupCompaction, Name: "jev",
+				Group: health.GroupCompaction, Name: "oak",
 				Report: contracts.ProbeReport{
 					State:  contracts.HealthDown,
-					Detail: contracts.Notice{Code: contracts.CodeHealthEnvMissing, Args: []contracts.Arg{contracts.Text("Name", "TYPESAFE_API_KEY")}},
-					Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyEnvRestart, Args: []contracts.Arg{contracts.Text("Name", "TYPESAFE_API_KEY")}},
+					Detail: contracts.Notice{Code: contracts.CodeHealthEnvMissing, Args: []contracts.Arg{contracts.Text("Name", "PRUNER_API_KEY")}},
+					Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyEnvRestart, Args: []contracts.Arg{contracts.Text("Name", "PRUNER_API_KEY")}},
 				},
 			},
 			{
-				Group: health.GroupKeys, Name: "anthropic",
+				Group: health.GroupKeys, Name: "arbor",
 				Report: contracts.ProbeReport{State: contracts.HealthDegraded},
 				Facts:  health.Facts{Pool: &health.Pool{Keys: 3, Usable: 2, LastStatus: 429, CoolingFor: 4 * time.Minute}},
 			},
-			{Group: health.GroupBackends, Name: "claude", Account: "pro", Default: true, Report: contracts.ProbeReport{State: contracts.HealthOK, Latency: 900 * time.Millisecond}},
+			{Group: health.GroupBackends, Name: "banyan", Account: "pro", Default: true, Report: contracts.ProbeReport{State: contracts.HealthOK, Latency: 900 * time.Millisecond}},
 		},
 	}
 	data, err := health.Encode(snapshot)
@@ -139,13 +139,13 @@ func TestSnapshotSurvivesTheWireWithItsNoticeArguments(t *testing.T) {
 	if back.Daemon != snapshot.Daemon || !back.ProbedAt.Equal(snapshot.ProbedAt) || back.Elapsed != snapshot.Elapsed {
 		t.Fatalf("daemon = %+v at %v in %v", back.Daemon, back.ProbedAt, back.Elapsed)
 	}
-	jev := back.Checks[0]
-	text, err := contracts.NewRenderer().Render(i18n.French, jev.Report.Detail)
-	if err != nil || !strings.Contains(text, "TYPESAFE_API_KEY") {
+	oak := back.Checks[0]
+	text, err := contracts.NewRenderer().Render(i18n.French, oak.Report.Detail)
+	if err != nil || !strings.Contains(text, "PRUNER_API_KEY") {
 		t.Fatalf("detail = %q, %v, want the variable name to survive", text, err)
 	}
-	if jev.Report.Remedy.Code != contracts.CodeHealthRemedyEnvRestart {
-		t.Fatalf("remedy = %+v", jev.Report.Remedy)
+	if oak.Report.Remedy.Code != contracts.CodeHealthRemedyEnvRestart {
+		t.Fatalf("remedy = %+v", oak.Report.Remedy)
 	}
 	if pool := back.Checks[1].Facts.Pool; pool == nil || *pool != *snapshot.Checks[1].Facts.Pool || pool.Cooling() != 1 {
 		t.Fatalf("pool = %+v", pool)
@@ -176,7 +176,7 @@ func TestOversizedReasonDoesNotDropTheSnapshot(t *testing.T) {
 				Detail: contracts.Notice{Code: contracts.CodeHealthUnreachable, Args: []contracts.Arg{contracts.Text("Reason", strings.Repeat("x", 70<<10))}},
 			},
 		},
-		{Group: health.GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+		{Group: health.GroupBackends, Name: "banyan", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 	}}
 	data, err := health.Encode(snapshot)
 	if err != nil {
@@ -248,7 +248,7 @@ func TestRunnerNeverRunsMoreProbesThanItsWorkers(t *testing.T) {
 
 func stalls(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
 	<-ctx.Done()
-	return contracts.ProbeReport{State: contracts.HealthOK, Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "claude login")}}}, health.Facts{}
+	return contracts.ProbeReport{State: contracts.HealthOK, Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "banyan login")}}}, health.Facts{}
 }
 
 func TestProbePastItsTimeoutIsDown(t *testing.T) {

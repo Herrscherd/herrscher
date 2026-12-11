@@ -179,7 +179,7 @@ first, fails on the bug, and passes with the fix.
 ## Testing the remote paths
 
 `go test ./core/host/` runs the remote end-to-end tests (the `TestE2E` ones) against
-an ssh host when two environment variables are set:
+an ssh host when these environment variables are set:
 
 - `HERRSCHER_E2E_SSH` names that host as `user@host`, or as an alias from `~/.ssh/config`.
   The host must accept key authentication without a prompt. Without this variable the
@@ -189,6 +189,8 @@ an ssh host when two environment variables are set:
   that cannot be read on either side, or the same machine id on both sides. Machine ids
   come from `/etc/machine-id` on Linux and from `sysctl -n kern.uuid` on macOS. An
   unreadable identity is refused, not assumed to be another machine.
+- `HERRSCHER_E2E_BACKEND` names the backend those tests run on the host, such as `claude`: one that is
+  compiled in and keeps conversations.
 - `HERRSCHER_E2E_DEDICATED=1` lifts that refusal, but only under GitHub Actions, where
   `GITHUB_ACTIONS=true` is set by the runner itself. On a developer machine the variable
   alone is ignored and the refusal stays.
@@ -234,8 +236,8 @@ package of its directory or of the nearest parent that holds Go files. It keeps 
 dependencies include one of them, and every package whose tests import such a package. Four packages always run,
 because their tests read the whole repository or build the binary: `internal/productionlayout`, `tools/i18ncheck`,
 `tools/commentcheck` and `tools/membench`. Some tests read files outside their package, so a change to those files
-selects them: `docs/terminal-ui.md` selects `plugins/terminal/tui`, `plugins.go` selects `manage`, and any file under
-`core/` selects the `core` package, whose purity test reads every core directory. A test that starts reading another
+selects them: `docs/terminal-ui.md` selects `plugins/terminal/tui`, `plugins.go` selects `manage`, and any file
+under a source directory selects the root package, whose purity test reads the whole module. A test that starts reading another
 file outside its package adds that file to `files_read_by_tests` in the script. A rename counts as a change to both
 paths. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, or `HERRSCHER_CHECK_FULL=1`, runs every
 package. A missing merge base also runs every package and says so. The other steps always cover the whole module.

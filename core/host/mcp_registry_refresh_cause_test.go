@@ -16,7 +16,7 @@ type rollbackRefresher struct{}
 
 func (rollbackRefresher) ChangeMCPUse(context.Context, func() error) error {
 	return &manager.MCPRollbackError{
-		Cause:    &manager.MCPRefreshError{Session: "s1", Err: &agent.HandEditedError{Path: ".claude/settings.json"}},
+		Cause:    &manager.MCPRefreshError{Session: "s1", Err: &agent.HandEditedError{Path: ".banyan/settings.json"}},
 		Rollback: io.ErrUnexpectedEOF,
 	}
 }
@@ -26,13 +26,13 @@ func TestChangeUseSaysWhenThePreviousSetCouldNotBePutBack(t *testing.T) {
 		return mcpRegistry{cliMessages: clitext.NewMessages(), lang: func() i18n.Language { return lang }, refresher: rollbackRefresher{}}
 	}
 	fr := registry(i18n.French).changeUse(t.Context(), "alpha", true, func(bool) error { return nil }).Error()
-	for _, want := range []string{"n'a pas pu être réinstallé", ".claude/settings.json", "La réinstallation a aussi échoué", "unexpected EOF", "désactive puis réactive"} {
+	for _, want := range []string{"n'a pas pu être réinstallé", ".banyan/settings.json", "La réinstallation a aussi échoué", "unexpected EOF", "désactive puis réactive"} {
 		if !strings.Contains(fr, want) {
 			t.Fatalf("French rollback message %q lacks %q", fr, want)
 		}
 	}
 	en := registry(i18n.English).changeUse(t.Context(), "alpha", true, func(bool) error { return nil }).Error()
-	for _, want := range []string{"could not be put back", ".claude/settings.json", "Putting it back failed too", "unexpected EOF", "turn off and on again"} {
+	for _, want := range []string{"could not be put back", ".banyan/settings.json", "Putting it back failed too", "unexpected EOF", "turn off and on again"} {
 		if !strings.Contains(en, want) {
 			t.Fatalf("English rollback message %q lacks %q", en, want)
 		}

@@ -73,14 +73,14 @@ func TestSessionSwitchNamesTheLostSessionWhenRestartAndRollbackFail(t *testing.T
 func switchWithLostRollback(t *testing.T, path string, lang i18n.Language, restartErr error) error {
 	t.Helper()
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "42", Type: "text", Vendor: "claude", Cmd: "claude"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "42", Type: "text", Vendor: "banyan", Cmd: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	sup := &jammedRestartSup{t: t, statePath: path, restartErr: restartErr}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "claude", t.TempDir(), []string{"chat"}, nil, nil)
+	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 	h.SetLanguage(lang)
 	_, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "s1", "vendor", "codex", "cmd", "codex --model gpt-5-codex", "handoff", "none",
+		"name", "s1", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "none",
 	))
 	if err == nil {
 		t.Fatal("a switch whose restart and rollback both failed reported success")

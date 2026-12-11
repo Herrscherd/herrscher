@@ -70,8 +70,8 @@ func sessionSeenVerb(seen *seenTable) contracts.Cmd {
 		})
 }
 
-func addCheckpointCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) error {
-	return addVerbs(reg, addCheckpointVerbs(cliMessages, lang, store, sessions)...)
+func addCheckpointCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
+	return addVerbs(reg, addCheckpointVerbs(cliMessages, lang, store, sessions, models)...)
 }
 
 func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {

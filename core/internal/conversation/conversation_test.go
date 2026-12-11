@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
 func writeLines(t *testing.T, home, dir, token string, lines ...string) {
@@ -19,27 +23,31 @@ func writeLines(t *testing.T, home, dir, token string, lines ...string) {
 	}
 }
 
+func store(home string) Store {
+	return Store{Backend: backendfixture.Kind, Home: home}
+}
+
 func TestPositionIsTheLastMessageUUID(t *testing.T) {
 	home, dir := t.TempDir(), "/work/tree"
 	writeLines(t, home, dir, "tok", `{"uuid":"a","sessionId":"tok"}`, `{"type":"attachment"}`, `{"uuid":"b","sessionId":"tok"}`)
 
-	got, err := Position(home, dir, "tok")
+	got, err := store(home).Position(dir, "tok")
 	if err != nil || got != "b" {
 		t.Fatalf("Position = %q, %v; want b", got, err)
 	}
 }
 
 func TestPositionWithoutTokenIsTheStart(t *testing.T) {
-	got, err := Position(t.TempDir(), "/work/tree", "")
+	got, err := store(t.TempDir()).Position("/work/tree", "")
 	if err != nil || got != Start {
 		t.Fatalf("Position = %q, %v; want start", got, err)
 	}
 }
 
 func TestPositionWithoutTranscriptIsUnsupported(t *testing.T) {
-	_, err := Position(t.TempDir(), "/work/tree", "thread-of-another-backend")
+	_, err := store(t.TempDir()).Position("/work/tree", "thread-of-another-backend")
 	if !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("a token with no Claude transcript must be unsupported, err = %v", err)
+		t.Fatalf("a token with no transcript must be unsupported, err = %v", err)
 	}
 }
 
@@ -47,7 +55,7 @@ func TestForkCopiesTheTranscriptUpToThePositionUnderANewID(t *testing.T) {
 	home := t.TempDir()
 	writeLines(t, home, "/src", "old", `{"uuid":"a","sessionId":"old"}`, `{"uuid":"b","sessionId":"old"}`, `{"uuid":"c","sessionId":"old"}`)
 
-	token, err := Fork(home, "/src", "old", "b", "/dst", "new")
+	token, err := store(home).Fork("/src", "old", "b", "/dst", "new")
 	if err != nil || token != "new" {
 		t.Fatalf("Fork = %q, %v", token, err)
 	}
@@ -68,7 +76,7 @@ func TestForkCopiesTheTranscriptUpToThePositionUnderANewID(t *testing.T) {
 }
 
 func TestForkToTheStartLeavesNoTranscript(t *testing.T) {
-	token, err := Fork(t.TempDir(), "/src", "", Start, "/dst", "new")
+	token, err := store(t.TempDir()).Fork("/src", "", Start, "/dst", "new")
 	if err != nil || token != "" {
 		t.Fatalf("Fork to the start = %q, %v; want no resume token", token, err)
 	}
@@ -90,7 +98,7 @@ func TestNewTokenIsAUUIDAndUnique(t *testing.T) {
 
 func transcriptOf(t *testing.T, home, dir, token string) string {
 	t.Helper()
-	path, err := TranscriptPath(home, dir, token)
+	path, err := store(home).TranscriptPath(dir, token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,10 +107,10 @@ func transcriptOf(t *testing.T, home, dir, token string) string {
 
 func TestTokenMustBeASingleFileName(t *testing.T) {
 	for _, token := range []string{"", ".", "..", "../../../../../../.config/evil", "a/b", `a\b`, "a\x00b"} {
-		if _, err := TranscriptPath("/home/u", "/wt/x", token); !errors.Is(err, ErrInvalidToken) {
+		if _, err := store("/home/u").TranscriptPath("/wt/x", token); !errors.Is(err, ErrInvalidToken) {
 			t.Fatalf("TranscriptPath(%q) err = %v, want ErrInvalidToken", token, err)
 		}
-		if _, err := Position("/home/u", "/wt/x", token); token != "" && !errors.Is(err, ErrInvalidToken) {
+		if _, err := store("/home/u").Position("/wt/x", token); token != "" && !errors.Is(err, ErrInvalidToken) {
 			t.Fatalf("Position(%q) err = %v, want ErrInvalidToken", token, err)
 		}
 	}
@@ -111,10 +119,10 @@ func TestTokenMustBeASingleFileName(t *testing.T) {
 func TestForkRefusesATokenThatEscapesTheProjectsDirectory(t *testing.T) {
 	home := t.TempDir()
 	writeLines(t, home, "/src", "old", `{"uuid":"a","sessionId":"old"}`)
-	if _, err := Fork(home, "/src", "../../../../evil", "a", "/dst", "new"); !errors.Is(err, ErrInvalidToken) {
+	if _, err := store(home).Fork("/src", "../../../../evil", "a", "/dst", "new"); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("Fork with an escaping source token err = %v, want ErrInvalidToken", err)
 	}
-	if _, err := Fork(home, "/src", "old", "a", "/dst", "../../evil"); !errors.Is(err, ErrInvalidToken) {
+	if _, err := store(home).Fork("/src", "old", "a", "/dst", "../../evil"); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("Fork with an escaping new token err = %v, want ErrInvalidToken", err)
 	}
 }
@@ -134,7 +142,7 @@ func TestPositionFindsTheLastMessageBeyondTheTailWindow(t *testing.T) {
 	lines = append(lines, "", "   ")
 	writeLines(t, home, dir, "tok", lines...)
 
-	got, err := Position(home, dir, "tok")
+	got, err := store(home).Position(dir, "tok")
 	if err != nil || got != "late" {
 		t.Fatalf("Position = %q, %v; want late", got, err)
 	}
@@ -151,7 +159,7 @@ func TestPositionIgnoresATrailingLineCutMidWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Position(home, dir, "tok")
+	got, err := store(home).Position(dir, "tok")
 	if err != nil || got != "b" {
 		t.Fatalf("Position = %q, %v; want b", got, err)
 	}
@@ -166,8 +174,35 @@ func TestPositionOfALongTranscriptWithoutMessagesIsTheStart(t *testing.T) {
 	}
 	writeLines(t, home, dir, "tok", lines...)
 
-	got, err := Position(home, dir, "tok")
+	got, err := store(home).Position(dir, "tok")
 	if err != nil || got != Start {
 		t.Fatalf("Position = %q, %v; want start", got, err)
+	}
+}
+
+type escapingFormat struct {
+	contracts.ConversationFormat
+}
+
+func (escapingFormat) File(string, string) string { return "../evil.jsonl" }
+
+func TestStoreRefusesABackendThatKeepsNoConversationOrNamesAFileOutside(t *testing.T) {
+	previous := contracts.Default
+	t.Cleanup(func() { contracts.Default = previous })
+	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
+	escaping := contracts.Default.Backends()[0]
+	declared := *escaping.Declaration
+	declared.Conversations = escapingFormat{}
+	escaping.Manifest.Kind, escaping.Declaration = "escaping", &declared
+	contracts.Default.Register(escaping)
+	for _, kind := range []string{"", "unknown", "escaping"} {
+		kept := Store{Backend: kind, Home: t.TempDir()}
+		if _, err := kept.TranscriptPath("/wt/x", "tok"); !errors.Is(err, ErrUnsupported) {
+			t.Errorf("TranscriptPath of backend %q err = %v, want ErrUnsupported", kind, err)
+		}
+		if _, err := kept.Fork("/src", "tok", "a", "/dst", "new"); !errors.Is(err, ErrUnsupported) {
+			t.Errorf("Fork of backend %q err = %v, want ErrUnsupported", kind, err)
+		}
 	}
 }

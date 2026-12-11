@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -75,8 +76,19 @@ func pickSignIn(signIns []host.SignInConnections, family string) (host.SignInCon
 	return host.SignInConnections{}, host.ErrSignInConnectorMissing
 }
 
+func signInFamilies(signIns []host.SignInConnections) string {
+	families := make([]string, 0, len(signIns))
+	for index := range signIns {
+		families = append(families, signIns[index].Family())
+	}
+	if len(families) == 0 {
+		return forgeport.Name()
+	}
+	return strings.Join(families, "|")
+}
+
 func connectUsage(messages *clitext.Messages, lang i18n.Language) error {
-	text, err := messages.Text(lang, clitext.ConnectUsage, nil)
+	text, err := messages.Text(lang, clitext.ConnectUsage, clitext.Params{clitext.ParamForge: signInFamilies(host.TerminalSignIns())})
 	if err != nil {
 		return err
 	}

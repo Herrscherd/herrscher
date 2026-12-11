@@ -32,7 +32,7 @@ func TestSessionBanner(t *testing.T) {
 				"Mode: isolated worktree",
 				"Worktree: `/home/me/proj/.herrscher-sessions/demo`",
 				"Branch: `session/demo`",
-				"Command: `claude`",
+				"Command: `banyan`",
 			},
 			absent: []string{"main checkout", "not a git repo"},
 		},
@@ -46,7 +46,7 @@ func TestSessionBanner(t *testing.T) {
 				"Project: **proj** (`/home/me/proj`)",
 				"Mode: shared (main checkout)",
 				"Branch: none (runs on current branch)",
-				"Command: `claude`",
+				"Command: `banyan`",
 			},
 			absent: []string{"Worktree:", "isolated worktree", "not a git repo"},
 		},
@@ -59,14 +59,14 @@ func TestSessionBanner(t *testing.T) {
 				"🚀 Session **demo** ready.",
 				"Project: **proj** (`/home/me/proj`)",
 				"Mode: shared (not a git repo)",
-				"Command: `claude`",
+				"Command: `banyan`",
 			},
 			absent: []string{"Worktree:", "Branch:", "isolated worktree", "main checkout"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := renderedBanner(t, repo, "demo", tc.worktree, tc.branch, "claude", "", tc.shared)
+			got := renderedBanner(t, repo, "demo", tc.worktree, tc.branch, "banyan", "", tc.shared)
 			for _, s := range tc.want {
 				if !strings.Contains(got, s) {
 					t.Errorf("banner missing %q\n--- got ---\n%s", s, got)
@@ -82,7 +82,7 @@ func TestSessionBanner(t *testing.T) {
 }
 
 func TestSessionBannerEmptyRepo(t *testing.T) {
-	got := renderedBanner(t, "", "demo", "", "session/demo", "claude", "", true)
+	got := renderedBanner(t, "", "demo", "", "session/demo", "banyan", "", true)
 	if strings.Contains(got, "Project") {
 		t.Errorf("session without repo must have no project line, got:\n%s", got)
 	}
@@ -92,8 +92,8 @@ func TestSessionBannerEmptyRepo(t *testing.T) {
 }
 
 func TestSessionBannerNamesTheRequestedModel(t *testing.T) {
-	got := renderedBanner(t, "/home/me/proj", "demo", "", "session/demo", "claude --model claude-opus-4-8", "claude-opus-5", true)
-	if !strings.Contains(got, "Model: `claude-opus-5`") {
+	got := renderedBanner(t, "/home/me/proj", "demo", "", "session/demo", "banyan --model banyan-opal-4-8", "banyan-opal-5", true)
+	if !strings.Contains(got, "Model: `banyan-opal-5`") {
 		t.Errorf("banner must name the requested model, got:\n%s", got)
 	}
 }
@@ -121,7 +121,7 @@ func TestSessionCreateBanner(t *testing.T) {
 				"Mode: isolated worktree",
 				"Worktree: `/wt/x`",
 				"Branch: `session/inst/demo`",
-				"Command: `claude`",
+				"Command: `banyan`",
 			},
 			wantSend: []string{"Mode: isolated worktree", "Worktree: `/wt/x`"},
 		},

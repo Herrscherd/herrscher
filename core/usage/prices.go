@@ -7,12 +7,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 // PriceBook is the rate of every model of the LiteLLM price list, by lowercase model
 // name, a bare name standing for its provider-prefixed entry.
 type PriceBook struct {
-	rates map[string]Rates
+	rates    map[string]Rates
+	unpriced map[string]bool
 }
 
 // Rates is what one token of each type costs, in dollars, the multiplier the fast speed
@@ -84,14 +87,6 @@ type priceEntry struct {
 	Specific       map[string]json.RawMessage `json:"provider_specific_entry"`
 }
 
-func firstPartyProviders() []string {
-	return []string{"anthropic", "openai", "xai"}
-}
-
-func unpriceableModels() []string {
-	return []string{"<synthetic>", "synthetic", "opus", "sonnet", "haiku", "fable"}
-}
-
 // ParsePrices reads the LiteLLM price list, keeping the models that have both an input
 // and an output rate.
 func ParsePrices(raw []byte) (PriceBook, error) {
@@ -118,7 +113,7 @@ func ParsePrices(raw []byte) (PriceBook, error) {
 		}
 		rates[bare] = preferredAlias(candidates)
 	}
-	return PriceBook{rates: rates}, nil
+	return PriceBook{rates: rates, unpriced: declaration.UnpricedModels()}, nil
 }
 
 type aliasCandidate struct {
@@ -128,7 +123,7 @@ type aliasCandidate struct {
 
 func preferredAlias(candidates []aliasCandidate) Rates {
 	for _, candidate := range candidates {
-		if slices.Contains(firstPartyProviders(), candidate.provider) {
+		if _, firstParty := declaration.Upstream(candidate.provider); firstParty {
 			return candidate.rates
 		}
 	}
@@ -213,7 +208,7 @@ func (r Rates) at(above int64) TokenRates {
 // Lookup finds the rates of a model, by its exact name first, then by its bare name.
 func (b PriceBook) Lookup(model string) (Rates, bool) {
 	name := modelKey(model)
-	if name == "" || slices.Contains(unpriceableModels(), name) {
+	if name == "" || b.unpriced[name] {
 		return Rates{}, false
 	}
 	if rates, ok := b.rates[name]; ok {

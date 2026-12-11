@@ -132,7 +132,7 @@ func TestCompactionsFollowTheAccountFilterLikeTurns(t *testing.T) {
 }
 
 func TestPriceCompactionsPricesTheRemovedTokensAtTheCacheReadRate(t *testing.T) {
-	const priceList = `{"claude-opus-4-1": {"input_cost_per_token": 0.000015, "output_cost_per_token": 0.000075, "cache_read_input_token_cost": 0.0000015}}`
+	const priceList = `{"banyan-opal-4-1": {"input_cost_per_token": 0.000015, "output_cost_per_token": 0.000075, "cache_read_input_token_cost": 0.0000015}}`
 	book, err := ParsePrices([]byte(priceList))
 	if err != nil {
 		t.Fatalf("ParsePrices: %v", err)
@@ -148,7 +148,7 @@ func TestPriceCompactionsPricesTheRemovedTokensAtTheCacheReadRate(t *testing.T) 
 		{
 			name:      "a known model saves its removed tokens at the cache read rate",
 			book:      book,
-			record:    Record{Model: "claude-opus-4-1", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
+			record:    Record{Model: "banyan-opal-4-1", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
 			wantSaved: 0.0015,
 		},
 		{
@@ -159,13 +159,13 @@ func TestPriceCompactionsPricesTheRemovedTokensAtTheCacheReadRate(t *testing.T) 
 		},
 		{
 			name:         "no price list at all leaves every compaction unpriced",
-			record:       Record{Model: "claude-opus-4-1", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
+			record:       Record{Model: "banyan-opal-4-1", Compaction: &Compaction{Stage: prunerStage, TokensRemoved: removed}},
 			wantUnpriced: true,
 		},
 		{
 			name:   "a record without compaction is left alone",
 			book:   book,
-			record: Record{Model: "claude-opus-4-1", In: 10},
+			record: Record{Model: "banyan-opal-4-1", In: 10},
 		},
 	}
 	for _, tc := range tests {

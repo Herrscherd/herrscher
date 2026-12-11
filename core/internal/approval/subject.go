@@ -1,5 +1,11 @@
 package approval
 
+import (
+	"strings"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
+)
+
 // VerbTool is the tool name a daemon verb carries when a session asks the operator to run it: `allow --always` writes the exact verb, and a wider rule such as `allow Herrscher(schedule add *)` is written by hand with `approve rule`.
 const VerbTool = "Herrscher"
 
@@ -13,6 +19,7 @@ const (
 	toolWebSearch = "WebSearch"
 	toolGrep      = "Grep"
 	toolLS        = "LS"
+	toolTask      = "Task"
 )
 
 const mcpToolPrefix = "mcp__"
@@ -22,31 +29,44 @@ func MCPTool(server, tool string) string {
 	return mcpToolPrefix + server + "__" + tool
 }
 
-// CanonicalTool returns the name the approval rules use for a tool: a Grok
-// Build tool name becomes its Claude Code alias, any other name is kept.
+// CanonicalTool returns the name the approval rules use for a tool: a name a backend declares an alias for becomes the tool it stands for, any other name is kept. A tool the rules already know, one of an MCP server and a daemon verb are never renamed, an alias to a tool the rules do not know is ignored, and of two aliases the one the modes guard most wins.
 func CanonicalTool(tool string) string {
-	if canonical, isGrok := grokAliases()[tool]; isGrok {
-		return canonical
+	if isRuleTool(tool) || tool == VerbTool || strings.HasPrefix(tool, mcpToolPrefix) {
+		return tool
 	}
-	return tool
+	canonical := ""
+	for _, alias := range declaration.ApprovalAliases(tool) {
+		if isRuleTool(alias) && (canonical == "" || guardOf(alias) > guardOf(canonical)) {
+			canonical = alias
+		}
+	}
+	if canonical == "" {
+		return tool
+	}
+	return canonical
 }
 
-func grokAliases() map[string]string {
-	return map[string]string{
-		"run_terminal_command": toolBash,
-		"read_file":            toolRead,
-		"hashline_read":        toolRead,
-		"search_replace":       toolEdit,
-		"hashline_edit":        toolEdit,
-		"write":                toolWrite,
-		"grep":                 toolGrep,
-		"hashline_grep":        toolGrep,
-		"list_dir":             toolLS,
-		"todo_write":           "TodoWrite",
-		"spawn_subagent":       "Task",
-		"web_fetch":            toolWebFetch,
-		"web_search":           toolWebSearch,
+func isRuleTool(tool string) bool {
+	return ReadOnly(tool) || editsFiles(tool) || runsCommand(tool) || tool == toolTask
+}
+
+const (
+	guardRead = iota
+	guardOther
+	guardEdit
+	guardCommand
+)
+
+func guardOf(tool string) int {
+	switch {
+	case runsCommand(tool):
+		return guardCommand
+	case editsFiles(tool):
+		return guardEdit
+	case ReadOnly(tool):
+		return guardRead
 	}
+	return guardOther
 }
 
 func subjectKeys(tool string) []string {

@@ -17,8 +17,10 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -45,6 +47,18 @@ func e2eTarget(t *testing.T) string {
 	return target
 }
 
+func e2eBackend(t *testing.T) string {
+	t.Helper()
+	kind := os.Getenv("HERRSCHER_E2E_BACKEND")
+	if kind == "" {
+		t.Fatal("set HERRSCHER_E2E_BACKEND to the kind of a backend installed in herrscher that keeps conversations")
+	}
+	if _, declared := declaration.Of(kind); !declared {
+		backendfixture.DeclareOwning(&contracts.Default, kind)
+	}
+	return kind
+}
+
 func refuseThisAccount(t *testing.T, target string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), accountProbeTimeout)
@@ -56,7 +70,7 @@ func refuseThisAccount(t *testing.T, target string) {
 		t.Fatalf("HERRSCHER_E2E_SSH=%s is the account running these tests (uid %d on this machine); the remote tests would write the production runtime directory of that account. Point it at another account, or run under CI runner with %s=1 on a runner whose runtime directory belongs to the tests", target, remote.uid, dedicatedTargetVar)
 	case allowedAccount:
 	case unreadableAccount:
-		t.Fatalf("HERRSCHER_E2E_SSH=%s: the machine identity could not be read on this machine or on the target (uid %d on both sides), so the tests cannot tell whether they share a machine with it. The DEDICATED escape (%s=1) only applies under CI runner (GITHUB_ACTIONS=true)", target, remote.uid, dedicatedTargetVar)
+		t.Fatalf("HERRSCHER_E2E_SSH=%s: the machine identity could not be read on this machine or on the target (uid %d on both sides), so the tests cannot tell whether they share a machine with it. The DEDICATED escape (%s=1) only applies under CI runner (%s=true)", target, remote.uid, dedicatedTargetVar, ciRunnerVar)
 	}
 }
 

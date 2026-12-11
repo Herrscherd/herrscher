@@ -39,7 +39,7 @@ func TestLimitsCacheStatuses(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reader := &fakeReader{limits: []contracts.Limit{limit}, err: tt.err}
 			cache := &LimitsCache{Now: clock(testNow())}
-			got := cache.Read(context.Background(), []Target{{Vendor: "claude", Read: reader.read}})
+			got := cache.Read(context.Background(), []Target{{Vendor: "banyan", Read: reader.read}})
 			if len(got) != 1 {
 				t.Fatalf("Read returned %d entries, want 1", len(got))
 			}
@@ -57,7 +57,7 @@ func TestRefusedReadingIsNotReusedWithinTheSameMinute(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{err: fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, contracts.ErrLimitsUnauthorized)}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read}}
 
 	first := cache.Read(context.Background(), target)[0]
 	if !first.Refused() {
@@ -80,7 +80,7 @@ func TestRenewedCredentialReplacesTheAccountEntry(t *testing.T) {
 	cache := &LimitsCache{Now: func() time.Time { return now }}
 	for renewal := 1; renewal <= 5; renewal++ {
 		reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: float64(renewal)}}}
-		target := []Target{{Vendor: "claude", Account: "work", Read: reader.read, Credential: fmt.Sprintf("token-%d", renewal)}}
+		target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read, Credential: fmt.Sprintf("token-%d", renewal)}}
 		got := cache.Read(context.Background(), target)[0]
 		if got.Limits[0].UsedPercent != float64(renewal) {
 			t.Fatalf("renewal %d read %v, want its own reading", renewal, got.Limits)
@@ -95,7 +95,7 @@ func TestSameCredentialReusesItsReadingWithinTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read, Credential: "token-1"}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read, Credential: "token-1"}}
 
 	cache.Read(context.Background(), target)
 	now = testNow().Add(time.Second)
@@ -112,7 +112,7 @@ func TestLimitsCacheReusesReadingWithinTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read}}
 
 	cache.Read(context.Background(), target)
 	now = testNow().Add(LimitsTTL - time.Second)
@@ -131,7 +131,7 @@ func TestLimitsCacheAnswersARecentReadingWhileItRefreshes(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read}}
 
 	cache.ReadRecent(context.Background(), target)
 	now = testNow().Add(LimitsTTL)
@@ -153,7 +153,7 @@ func TestLimitsCacheKeepsAReadyReadingWhenItsBackgroundReadFails(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read}}
 
 	cache.ReadRecent(context.Background(), target)
 	now = testNow().Add(LimitsTTL)
@@ -171,7 +171,7 @@ func TestLimitsCacheStrictReadRereadsAfterAFailedBackgroundRead(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read}}
 
 	cache.ReadRecent(context.Background(), target)
 	now = testNow().Add(LimitsTTL)
@@ -190,7 +190,7 @@ func TestLimitsCacheStrictReadDoesNotAskAgainWithinTheFailureWindow(t *testing.T
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Account: "work", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Account: "work", Read: reader.read}}
 
 	cache.ReadRecent(context.Background(), target)
 	now = testNow().Add(2 * time.Minute)
@@ -211,7 +211,7 @@ func TestLimitsCacheBlocksPastTheStaleWindow(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Read: reader.read}}
 
 	cache.ReadRecent(context.Background(), target)
 	now = testNow().Add(LimitsStaleTTL)
@@ -236,11 +236,11 @@ func waitInflight(cache *LimitsCache) {
 func TestLimitsCacheKeepsTargetOrder(t *testing.T) {
 	cache := &LimitsCache{Now: clock(testNow())}
 	targets := []Target{
-		{Vendor: "claude", Account: "a", Read: (&fakeReader{}).read},
-		{Vendor: "codex", Account: "b", Read: (&fakeReader{}).read},
+		{Vendor: "banyan", Account: "a", Read: (&fakeReader{}).read},
+		{Vendor: "cedar", Account: "b", Read: (&fakeReader{}).read},
 	}
 	got := cache.Read(context.Background(), targets)
-	if got[0].Vendor != "claude" || got[0].Account != "a" || got[1].Vendor != "codex" || got[1].Account != "b" {
+	if got[0].Vendor != "banyan" || got[0].Account != "a" || got[1].Vendor != "cedar" || got[1].Account != "b" {
 		t.Fatalf("order = %+v", got)
 	}
 }
@@ -249,7 +249,7 @@ func TestLimitsCacheReusesFailureOnlyWithinFailureTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{err: errors.New("timeout")}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Read: reader.read}}
 
 	cache.Read(context.Background(), target)
 	now = testNow().Add(LimitsFailureTTL - time.Second)
@@ -268,7 +268,7 @@ func TestLimitsCacheKeepsSuccessWithinTTLAfterFailureTTL(t *testing.T) {
 	now := testNow()
 	reader := &fakeReader{limits: []contracts.Limit{{UsedPercent: 10}}}
 	cache := &LimitsCache{Now: func() time.Time { return now }}
-	target := []Target{{Vendor: "claude", Read: reader.read}}
+	target := []Target{{Vendor: "banyan", Read: reader.read}}
 
 	cache.Read(context.Background(), target)
 	now = testNow().Add(LimitsFailureTTL)
@@ -283,8 +283,8 @@ func TestLimitsCacheKeysEachAccountOfAVendor(t *testing.T) {
 	home := &fakeReader{limits: []contracts.Limit{{UsedPercent: 90}}}
 	cache := &LimitsCache{Now: clock(testNow())}
 	targets := []Target{
-		{Vendor: "claude", Account: "work", Read: work.read},
-		{Vendor: "claude", Account: "home", Read: home.read},
+		{Vendor: "banyan", Account: "work", Read: work.read},
+		{Vendor: "banyan", Account: "home", Read: home.read},
 	}
 
 	first := cache.Read(context.Background(), targets)
@@ -309,7 +309,7 @@ func TestLimitsCacheFailsAReaderThatIgnoresItsContext(t *testing.T) {
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
 
-	got := readWithDeadline(t, cache, []Target{{Vendor: "claude", Read: reader}})
+	got := readWithDeadline(t, cache, []Target{{Vendor: "banyan", Read: reader}})
 	if got[0].Status != LimitsFailed || got[0].Limits != nil {
 		t.Fatalf("status = %v with limits %v, want failed without limits", got[0].Status, got[0].Limits)
 	}
@@ -322,7 +322,7 @@ func TestLimitsCacheFailsAReaderBlockedUntilItsContextEnds(t *testing.T) {
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
 
-	got := readWithDeadline(t, cache, []Target{{Vendor: "claude", Read: reader}})
+	got := readWithDeadline(t, cache, []Target{{Vendor: "banyan", Read: reader}})
 	if got[0].Status != LimitsFailed {
 		t.Fatalf("status = %v, want failed", got[0].Status)
 	}
@@ -346,7 +346,7 @@ func TestLimitsCacheKeepsNoFailureWhenTheCallerGaveUp(t *testing.T) {
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow())}
-	target := []Target{{Vendor: "claude", Read: read}}
+	target := []Target{{Vendor: "banyan", Read: read}}
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	cache.Read(canceled, target)
@@ -365,7 +365,7 @@ func TestLimitsCacheShareOneReadBetweenConcurrentCallers(t *testing.T) {
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
-	target := []Target{{Vendor: "claude", Read: reader}}
+	target := []Target{{Vendor: "banyan", Read: reader}}
 	readWithDeadline(t, cache, target)
 	readWithDeadline(t, cache, target)
 	close(release)
@@ -388,7 +388,7 @@ func TestLimitsCacheKeepsTheSharedReadWhenItsFirstCallerLeaves(t *testing.T) {
 	left := make(chan struct{})
 	go func() {
 		defer close(left)
-		cache.Read(caller, []Target{{Vendor: "claude", Read: reader}})
+		cache.Read(caller, []Target{{Vendor: "banyan", Read: reader}})
 	}()
 	<-started
 	leave()
@@ -407,7 +407,7 @@ func TestLimitsCacheStopsTheSharedReadAtItsTimeout(t *testing.T) {
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, ctx.Err()
 	}
 	cache := &LimitsCache{Now: clock(testNow()), Timeout: 20 * time.Millisecond}
-	readWithDeadline(t, cache, []Target{{Vendor: "claude", Read: reader}})
+	readWithDeadline(t, cache, []Target{{Vendor: "banyan", Read: reader}})
 	select {
 	case <-stopped:
 	case <-time.After(5 * time.Second):
@@ -426,7 +426,7 @@ func TestLimitsCacheKeepsASharedReadThatEndsAfterItsCallerLeft(t *testing.T) {
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 10}}}, nil
 	}
 	cache := &LimitsCache{Now: clock(testNow())}
-	target := []Target{{Vendor: "claude", Read: reader}}
+	target := []Target{{Vendor: "banyan", Read: reader}}
 	caller, leave := context.WithCancel(context.Background())
 	left := make(chan struct{})
 	go func() {

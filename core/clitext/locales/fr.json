@@ -492,7 +492,7 @@
   {
     "id": "cli.bridge.flag.cmd",
     "description": "Aide de l'option --cmd de bridge",
-    "other": "commande de base (par défaut 'claude' en mode stream ; le programme par message en mode oneshot)"
+    "other": "commande de base (par défaut celle du backend choisi en mode stream ; le programme par message en mode oneshot)"
   },
   {
     "id": "cli.bridge.flag.backend",
@@ -502,7 +502,7 @@
   {
     "id": "cli.bridge.flag.vendor",
     "description": "Aide de l'option --vendor de bridge",
-    "other": "fournisseur du backend : claude | codex | cursor | grok | antigravity (vide = le fournisseur du binaire de la commande, puis HERRSCHER_BACKEND ; avec un modèle, HERRSCHER_BACKEND, puis le fournisseur du modèle)"
+    "other": "fournisseur du backend, l'un des backends installés (vide = le fournisseur du binaire de la commande, puis HERRSCHER_BACKEND ; avec un modèle, HERRSCHER_BACKEND, puis le fournisseur du modèle)"
   },
   {
     "id": "cli.bridge.flag.resume",
@@ -537,7 +537,7 @@
   {
     "id": "cli.service.usage",
     "description": "Ligne d'usage de herrscher service, avec ses sous-commandes et ses options",
-    "other": "usage : herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'claude …'] [--source DIR] [--no-pull]"
+    "other": "usage : herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMANDE …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
@@ -587,7 +587,7 @@
   {
     "id": "cli.service.flag.cmd",
     "description": "Description de l'option --cmd de herrscher service",
-    "other": "commande de pont par défaut, préremplie dans config.json (ex. 'claude --model claude-opus-4-8 --effort low')"
+    "other": "commande de pont par défaut, préremplie dans config.json (ex. 'COMMANDE --model MODÈLE --effort low')"
   },
   {
     "id": "cli.service.flag.source",
@@ -1761,7 +1761,7 @@
   {
     "id": "cli.help.param.session.handoff.vendor",
     "description": "Help of the --vendor param of the command session handoff",
-    "other": "fournisseur du backend d'agent pour la nouvelle session : claude | codex | cursor | grok | antigravity"
+    "other": "fournisseur du backend d'agent pour la nouvelle session, l'un des backends installés"
   },
   {
     "id": "cli.help.param.session.handoff.account",
@@ -1866,7 +1866,7 @@
   {
     "id": "cli.help.cmd.memory.locate",
     "description": "Help of the command memory locate",
-    "other": "afficher les URI ouvrables (obsidian://, file://) de la note d'un nœud de mémoire"
+    "other": "afficher les URI ouvrables (file:// et celle du plugin de mémoire) de la note d'un nœud de mémoire"
   },
   {
     "id": "cli.help.cmd.memory.forget",
@@ -2682,7 +2682,7 @@
   {
     "id": "cli.help.param.session.create.vendor",
     "description": "Help of the --vendor param of the command session create",
-    "other": "fournisseur du backend d'agent : claude | codex | cursor | grok | antigravity"
+    "other": "fournisseur du backend d'agent, l'un des backends installés"
   },
   {
     "id": "cli.help.param.session.create.model",
@@ -2912,7 +2912,7 @@
   {
     "id": "cli.help.param.agent.create.soul",
     "description": "Help of the --soul param of the command agent create",
-    "other": "texte de persona écrit dans SOUL.md (superposé à .claude/CLAUDE.md)"
+    "other": "texte de persona écrit dans SOUL.md (donné au backend comme instructions)"
   },
   {
     "id": "cli.help.param.agent.create.mcp",
@@ -2922,12 +2922,12 @@
   {
     "id": "cli.help.param.agent.create.backend",
     "description": "Help of the --backend param of the command agent create",
-    "other": "fournisseur du backend d'agent : claude | codex | cursor | grok | antigravity"
+    "other": "fournisseur du backend d'agent, l'un des backends installés"
   },
   {
     "id": "cli.help.param.agent.create.cmd",
     "description": "Help of the --cmd param of the command agent create",
-    "other": "commande d'appel par défaut portant le modèle, ex. 'codex --model gpt-5.6'"
+    "other": "commande d'appel par défaut portant le modèle, ex. 'COMMANDE --model MODÈLE'"
   },
   {
     "id": "cli.help.param.agent.create.host",
@@ -3423,7 +3423,7 @@
   {
     "id": "cli.host.err.forge_not_connected",
     "description": "Reply of a host command, err forge not connected",
-    "other": "aucune connexion GitHub sur cet hôte : lancez `herrscher connect github`"
+    "other": "aucune connexion {{.Forge}} sur cet hôte : lancez `herrscher connect {{.Forge}}`"
   },
   {
     "id": "cli.host.err.clone_failed",
@@ -3528,18 +3528,18 @@
   },
   {
     "id": "cli.host.err.mcp_settings_format",
-    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude n'est pas un objet JSON, Herrscher n'y fusionne donc pas l'approbation",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages du backend n'est pas un objet JSON, Herrscher n'y fusionne donc pas l'approbation",
     "other": "{{.Path}} n'est pas un objet JSON, Herrscher refuse d'y fusionner l'approbation des serveurs MCP : corrigez ou retirez ce fichier, puis relancez la session"
   },
   {
     "id": "cli.host.err.mcp_settings_key",
-    "description": "Réponse d'une commande de l'hôte, le fichier de réglages Claude définit déjà une clé qu'Herrscher gère sans Herrscher, cette clé n'est pas écrasée",
+    "description": "Réponse d'une commande de l'hôte, le fichier de réglages du backend définit déjà une clé qu'Herrscher gère sans Herrscher, cette clé n'est pas écrasée",
     "other": "{{.Path}} définit déjà {{.Key}} sans Herrscher, refus de l'écraser : retirez cette clé, puis relancez la session"
   },
   {
     "id": "cli.host.err.declaration",
     "description": "Réponse de la vérification au démarrage, erreur d'une déclaration de backend invalide",
-    "other": "la déclaration du backend {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
+    "other": "la déclaration du plugin {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
   },
   {
     "id": "cli.help.param.mcp.weight.role",
@@ -4088,7 +4088,7 @@
   },
   {
     "id": "cli.host.fault.issue_webhook_stopped",
-    "description": "Le webhook des issues GitHub est tombé pendant que le démon tournait",
+    "description": "Le webhook des issues est tombé pendant que le démon tournait",
     "other": "webhook des issues arrêté"
   },
   {
@@ -5162,7 +5162,7 @@
   {
     "id": "cli.spend.transcripts_pending",
     "description": "Le premier passage sur les transcripts n'est pas fini",
-    "other": "lecture des transcripts Claude et Codex en cours, les totaux vont encore monter"
+    "other": "lecture des transcripts des backends en cours, les totaux vont encore monter"
   },
   {
     "id": "cli.spend.transcripts_unreadable",
@@ -5224,7 +5224,7 @@
   {
     "id": "cli.help.cmd.usage.vendor",
     "description": "Aide du paramètre --vendor de usage",
-    "other": "un fournisseur (claude, codex), pour ne garder que ses comptes"
+    "other": "un fournisseur, pour ne garder que ses comptes"
   },
   {
     "id": "cli.spend.daemon_down",
@@ -5643,64 +5643,9 @@
     "other": "compacteur"
   },
   {
-    "id": "cli.setup.module.terminal",
-    "description": "Description of the terminal gateway module",
-    "other": "application terminal locale"
-  },
-  {
-    "id": "cli.setup.module.chat_bot",
-    "description": "Description of a chat bot gateway module, Name is its platform",
-    "other": "bot {{.Name}}, MP et salons"
-  },
-  {
-    "id": "cli.setup.module.claude",
-    "description": "Description of the Claude backend module",
-    "other": "Claude Code, abonnement ou clé API"
-  },
-  {
-    "id": "cli.setup.module.codex",
-    "description": "Description of the Codex backend module",
-    "other": "OpenAI Codex CLI"
-  },
-  {
-    "id": "cli.setup.module.cursor",
-    "description": "Description of the Cursor backend module",
-    "other": "agent Cursor"
-  },
-  {
-    "id": "cli.setup.module.grok",
-    "description": "Description of the Grok backend module",
-    "other": "Grok Build CLI, compte grok.com ou clé API xAI"
-  },
-  {
-    "id": "cli.setup.module.antigravity",
-    "description": "Description of the Antigravity backend module",
-    "other": "CLI Google Antigravity (agy)"
-  },
-  {
-    "id": "cli.setup.module.obsidian",
-    "description": "Description of the Obsidian memory module",
-    "other": "notes dans un coffre Obsidian"
-  },
-  {
-    "id": "cli.setup.module.basic",
-    "description": "Description of the basic orchestrator module",
-    "other": "délégation de tâches simple"
-  },
-  {
-    "id": "cli.setup.module.llm",
-    "description": "Description of the LLM extractor module",
-    "other": "extrait faits et préférences des tours"
-  },
-  {
-    "id": "cli.setup.module.superset",
-    "description": "Description of the superset skills module",
-    "other": "skills Paradev pour l'agent"
-  },
-  {
-    "id": "cli.setup.module.jev",
-    "description": "Description of the jev compactor module",
-    "other": "résume les longues conversations"
+    "id": "cli.setup.module.later",
+    "description": "Tag of a module this binary does not hold, so it has no screen yet",
+    "other": "pas encore dans ce binaire, à configurer une fois installé"
   },
   {
     "id": "cli.setup.module.none",
@@ -5708,74 +5653,14 @@
     "other": "aucun"
   },
   {
-    "id": "cli.setup.bot.sub",
+    "id": "cli.setup.gateway.sub",
     "description": "Subtitle of the chat bot screen",
     "other": "passerelle"
-  },
-  {
-    "id": "cli.setup.bot.intro",
-    "description": "How to get a bot token, URL is the developer portal",
-    "other": "Créez un bot sur {{.URL}}, activez Message Content, puis collez son jeton."
-  },
-  {
-    "id": "cli.setup.bot.token",
-    "description": "Label of the bot token field",
-    "other": "jeton du bot"
-  },
-  {
-    "id": "cli.setup.bot.token_hint",
-    "description": "Hint of the bot token field",
-    "other": "masqué, écrit dans le fichier de réglages privé"
-  },
-  {
-    "id": "cli.setup.bot.user",
-    "description": "Label of the operator user id field",
-    "other": "votre ID utilisateur"
-  },
-  {
-    "id": "cli.setup.bot.user_hint",
-    "description": "Hint of the operator user id field",
-    "other": "clic droit sur votre profil, Copier l'identifiant"
-  },
-  {
-    "id": "cli.setup.bot.probe",
-    "description": "Action that checks the bot token",
-    "other": "vérifier le jeton"
-  },
-  {
-    "id": "cli.setup.bot.ok",
-    "description": "Probe result: the platform accepted the token, Name is the bot",
-    "other": "connecté comme {{.Name}}"
-  },
-  {
-    "id": "cli.setup.bot.refused",
-    "description": "Probe result: the platform refused the token, Name is the platform",
-    "other": "{{.Name}} refuse ce jeton"
-  },
-  {
-    "id": "cli.setup.bot.empty",
-    "description": "Probe result: no token was entered, Name is the platform",
-    "other": "aucun jeton : la passerelle {{.Name}} ne démarrera pas"
   },
   {
     "id": "cli.setup.backend.sub",
     "description": "Subtitle of a backend screen",
     "other": "backend"
-  },
-  {
-    "id": "cli.setup.claude.question",
-    "description": "Question of the Claude screen",
-    "other": "Comment l'agent se connecte à Claude ?"
-  },
-  {
-    "id": "cli.setup.claude.subscription",
-    "description": "Claude sign-in choice",
-    "other": "abonnement Claude"
-  },
-  {
-    "id": "cli.setup.claude.subscription_hint",
-    "description": "Hint of the Claude subscription choice",
-    "other": "connexion par claude auth login, sans clé"
   },
   {
     "id": "cli.setup.api_key",
@@ -5823,120 +5708,9 @@
     "other": "aucune clé saisie"
   },
   {
-    "id": "cli.setup.codex.question",
-    "description": "Question of the Codex screen",
-    "other": "Comment l'agent se connecte à Codex ?"
-  },
-  {
-    "id": "cli.setup.codex.account",
-    "description": "Codex sign-in choice",
-    "other": "compte ChatGPT"
-  },
-  {
-    "id": "cli.setup.codex.account_hint",
-    "description": "Hint of the ChatGPT account choice",
-    "other": "connexion par codex login"
-  },
-  {
-    "id": "cli.setup.grok.question",
-    "description": "Question of the Grok screen",
-    "other": "Comment l'agent se connecte à Grok ?"
-  },
-  {
-    "id": "cli.setup.grok.account",
-    "description": "Grok sign-in choice",
-    "other": "compte grok.com"
-  },
-  {
-    "id": "cli.setup.grok.account_hint",
-    "description": "Hint of the grok.com account choice",
-    "other": "connexion par grok login, sans clé"
-  },
-  {
-    "id": "cli.setup.grok.key_shadowed",
-    "description": "Grok key check when a grok.com login takes precedence over the key",
-    "other": "clé acceptée, mais grok passe par sa connexion grok.com avant toute clé : lancez {{.Name}} pour utiliser la clé"
-  },
-  {
-    "id": "cli.setup.cursor.key",
-    "description": "Label of the Cursor API key field",
-    "other": "clé API Cursor"
-  },
-  {
-    "id": "cli.setup.cursor.key_hint",
-    "description": "Hint of the Cursor API key field",
-    "other": "Cursor, Settings, Integrations"
-  },
-  {
-    "id": "cli.setup.cursor.probe",
-    "description": "Action that checks the Cursor setup",
-    "other": "vérifier agent"
-  },
-  {
-    "id": "cli.setup.cursor.ok",
-    "description": "Probe result: agent is installed and a key is set",
-    "other": "agent trouvé, clé saisie"
-  },
-  {
-    "id": "cli.setup.antigravity.intro",
-    "description": "Line of the Antigravity screen that says how the agent signs in",
-    "other": "L'agent se connecte à Antigravity avec votre compte Google, via agy."
-  },
-  {
-    "id": "cli.setup.antigravity.hint",
-    "description": "Hint of the Antigravity screen about the interactive sign in",
-    "other": "agy s'ouvre : connectez-vous, puis quittez-le pour revenir ici."
-  },
-  {
-    "id": "cli.setup.antigravity.login",
-    "description": "Action that opens agy to sign in",
-    "other": "se connecter avec agy"
-  },
-  {
-    "id": "cli.setup.antigravity.ok",
-    "description": "Probe result: agy is signed in and lists models, Count selects the plural form",
-    "one": "agy connecté · 1 modèle",
-    "other": "agy connecté · {{.Count}} modèles"
-  },
-  {
     "id": "cli.setup.memory.sub",
     "description": "Subtitle of the memory screen",
     "other": "mémoire"
-  },
-  {
-    "id": "cli.setup.vault",
-    "description": "Label of the Obsidian vault field",
-    "other": "coffre Obsidian"
-  },
-  {
-    "id": "cli.setup.vault_hint",
-    "description": "Hint of the Obsidian vault field",
-    "other": "chemin absolu du dossier du coffre"
-  },
-  {
-    "id": "cli.setup.vault.probe",
-    "description": "Action that checks the vault folder",
-    "other": "vérifier le dossier"
-  },
-  {
-    "id": "cli.setup.vault.ok",
-    "description": "Probe result: the vault folder is writable",
-    "other": "dossier accessible en écriture"
-  },
-  {
-    "id": "cli.setup.vault.create",
-    "description": "Probe result: the vault folder does not exist but its parent does",
-    "other": "le dossier sera créé à la première écriture"
-  },
-  {
-    "id": "cli.setup.vault.empty",
-    "description": "Probe result: no vault path was entered",
-    "other": "aucun chemin saisi"
-  },
-  {
-    "id": "cli.setup.vault.bad",
-    "description": "Probe result: the vault folder cannot be used",
-    "other": "dossier inutilisable : {{.Err}}"
   },
   {
     "id": "cli.setup.route.sub",
@@ -6187,54 +5961,49 @@
     "other": "Passer, tout reste en l'état"
   },
   {
-    "id": "cli.setup.github.title",
-    "description": "Connections screen: GitHub group title",
-    "other": "GitHub"
-  },
-  {
-    "id": "cli.setup.github.connected",
-    "description": "Connections screen: GitHub connected state",
+    "id": "cli.setup.forge.connected",
+    "description": "Connections screen: connected state",
     "other": "connecté en tant que {{.Login}}, origine du jeton : {{.Source}}"
   },
   {
-    "id": "cli.setup.github.not_connected",
-    "description": "Connections screen: GitHub not connected state",
+    "id": "cli.setup.forge.not_connected",
+    "description": "Connections screen: not connected state",
     "other": "non connecté"
   },
   {
-    "id": "cli.setup.github.connect",
-    "description": "Action that starts the GitHub device sign-in",
-    "other": "Connecter GitHub"
+    "id": "cli.setup.forge.connect",
+    "description": "Action that starts the forge device sign-in",
+    "other": "Connecter {{.Name}}"
   },
   {
-    "id": "cli.setup.github.install",
+    "id": "cli.setup.forge.install",
     "description": "Connections screen: hint with the app installation page",
     "other": "installer l'application sur votre compte : {{.URL}}"
   },
   {
-    "id": "cli.setup.github.failed",
-    "description": "Connections screen: the GitHub connection failed",
+    "id": "cli.setup.forge.failed",
+    "description": "Connections screen: the forge connection failed",
     "other": "la connexion a échoué : {{.Err}}"
   },
   {
-    "id": "cli.setup.github.status_failed",
-    "description": "Connections screen: the GitHub state could not be read",
+    "id": "cli.setup.forge.status_failed",
+    "description": "Connections screen: the forge state could not be read",
     "other": "la connexion n'a pas pu être vérifiée : {{.Err}}"
   },
   {
-    "id": "cli.setup.github.forge_refused",
-    "description": "Écran des connexions : la forge a refusé l'identifiant GitHub enregistré",
-    "other": "la connexion GitHub enregistrée a été refusée, relancez la commande de connexion"
+    "id": "cli.setup.forge.refused",
+    "description": "Écran des connexions : la forge a refusé l'identifiant enregistré",
+    "other": "la connexion {{.Name}} enregistrée a été refusée, relancez la commande de connexion"
   },
   {
-    "id": "cli.setup.github.forge_limited",
+    "id": "cli.setup.forge.limited",
     "description": "Écran des connexions : la limite de requêtes de la forge est atteinte",
-    "other": "la limite de requêtes GitHub est atteinte, le compte ne peut pas être vérifié pour l'instant"
+    "other": "la limite de requêtes {{.Name}} est atteinte, le compte ne peut pas être vérifié pour l'instant"
   },
   {
-    "id": "cli.setup.github.forge_failed",
+    "id": "cli.setup.forge.unreadable",
     "description": "Écran des connexions : la forge n'a pas pu indiquer qui est le compte",
-    "other": "le compte GitHub n'a pas pu être lu : {{.Err}}"
+    "other": "le compte {{.Name}} n'a pas pu être lu : {{.Err}}"
   },
   {
     "id": "cli.setup.keys.move",
@@ -6299,7 +6068,7 @@
   {
     "id": "cli.connect.usage",
     "description": "Ligne d'usage de herrscher connect",
-    "other": "usage : herrscher connect github [--host <hôte>] | status | logout [--host <hôte>]"
+    "other": "usage : herrscher connect {{.Forge}} [--host <hôte>] | status | logout [--host <hôte>]"
   },
   {
     "id": "cli.connect.host_invalid",
@@ -6455,7 +6224,7 @@
   {
     "id": "cli.help.cmd.session.pr.open",
     "description": "Help of the command session pr open",
-    "other": "ouvrir la pull request de la branche d'une session sur GitHub et en noter le numéro"
+    "other": "ouvrir la pull request de la branche d'une session sur sa forge et en noter le numéro"
   },
   {
     "id": "cli.help.cmd.worktree.list",
@@ -6679,23 +6448,23 @@
   },
   {
     "id": "cli.session.pr.not_connected",
-    "description": "Error: no GitHub credential is stored",
-    "other": "aucun identifiant GitHub : lancer herrscher connect github"
+    "description": "Error: no forge credential is stored",
+    "other": "aucun identifiant {{.Forge}} : lancer herrscher connect {{.Forge}}"
   },
   {
     "id": "cli.session.pr.unauthorized",
-    "description": "Error: GitHub refused the stored credential",
-    "other": "GitHub a refusé l'identifiant : lancer herrscher connect github"
+    "description": "Error: the forge refused the stored credential",
+    "other": "{{.Forge}} a refusé l'identifiant : lancer herrscher connect {{.Forge}}"
   },
   {
     "id": "cli.session.pr.rate_limited",
-    "description": "Error: GitHub rate limit reached, with the reset time",
-    "other": "limite de requêtes GitHub atteinte, réinitialisée à {{.Reset}}"
+    "description": "Error: forge rate limit reached, with the reset time",
+    "other": "limite de requêtes de la forge atteinte, réinitialisée à {{.Reset}}"
   },
   {
     "id": "cli.session.pr.timed_out",
-    "description": "Error: GitHub did not answer within the time limit, the pull request may or may not exist",
-    "other": "GitHub n'a pas répondu à temps : lancer session pr status pour voir si la pull request existe"
+    "description": "Error: the forge did not answer within the time limit, the pull request may or may not exist",
+    "other": "la forge n'a pas répondu à temps : lancer session pr status pour voir si la pull request existe"
   },
   {
     "id": "cli.session.pr.reply_not_recorded",
@@ -6704,17 +6473,17 @@
   },
   {
     "id": "cli.session.pr.forge_missing",
-    "description": "Error: the GitHub forge plugin is not built into this host",
-    "other": "le plugin forge GitHub n'est pas intégré"
+    "description": "Error: no forge plugin is built into this host",
+    "other": "aucun plugin de forge n'est intégré"
   },
   {
     "id": "cli.session.pr.pages_exceeded",
-    "description": "Error: a GitHub listing has more pages than the command reads",
-    "other": "la liste GitHub dépasse {{.Pages}} pages de résultats, la commande s'arrête là"
+    "description": "Error: a forge listing has more pages than the command reads",
+    "other": "la liste de la forge dépasse {{.Pages}} pages de résultats, la commande s'arrête là"
   },
   {
     "id": "cli.session.pr.opened_unrecorded",
-    "description": "Échec : GitHub a ouvert la pull request mais la session ne l'a pas enregistrée",
+    "description": "Échec : la forge a ouvert la pull request mais la session ne l'a pas enregistrée",
     "other": "session {{.Name}} : pull request #{{.Number}} ouverte à {{.URL}} mais non enregistrée dans la session : {{.Err}}"
   },
   {
@@ -7118,39 +6887,9 @@
     "other": "le serveur ne s'est pas arrêté proprement"
   },
   {
-    "id": "cli.setup.module.telegram",
-    "description": "Description of the Telegram gateway module",
-    "other": "bot Telegram, conversations privées et groupes"
-  },
-  {
-    "id": "cli.setup.telegram.intro",
-    "description": "Intro of the Telegram bot screen",
-    "other": "Envoyez /newbot à @BotFather sur Telegram, gardez son mode confidentialité activé, puis collez le jeton qu'il donne."
-  },
-  {
-    "id": "cli.setup.telegram.user",
-    "description": "Label of the Telegram user id field",
-    "other": "votre identifiant numérique Telegram"
-  },
-  {
-    "id": "cli.setup.telegram.user_hint",
-    "description": "Hint of the Telegram user id field",
-    "other": "un bot comme @userinfobot l'affiche ; personne d'autre ne peut parler au bot"
-  },
-  {
     "id": "cli.host.err.no_channel_admin",
     "description": "Error when setting the home while no gateway manages channels",
     "other": "aucune passerelle en marche ne gère de salons, donc pas de maison à définir : démarre une passerelle qui en gère"
-  },
-  {
-    "id": "cli.setup.telegram.user_missing",
-    "description": "Hub state of the Telegram module without a usable user id",
-    "other": "pas d'identifiant numérique : personne ne peut parler au bot, il ne démarrera pas"
-  },
-  {
-    "id": "cli.setup.telegram.malformed",
-    "description": "Hub state of the Telegram module when one of its settings cannot be parsed",
-    "other": "un réglage Telegram est mal formé (un identifiant qui n'est pas un nombre, ou un interrupteur autre que on, off, yes, no, true, false, 1 ou 0), la passerelle ne démarrera pas"
   },
   {
     "id": "cli.help.cmd.config.get",
@@ -7399,8 +7138,8 @@
   },
   {
     "id": "cli.health.facts.rtk_user_hook",
-    "description": "Faits de la sonde rtk quand les réglages Claude de l'opérateur lancent déjà rtk par un hook",
-    "other": "rtk {{.Version}} : déjà lancé par vos réglages Claude (~/.claude/settings.json), herrscher ne réécrit donc pas une commande deux fois"
+    "description": "Faits de la sonde rtk quand les réglages de backend de l'opérateur lancent déjà rtk par un hook",
+    "other": "rtk {{.Version}} : déjà lancé par les réglages d'un de vos backends, herrscher ne réécrit donc pas une commande deux fois"
   },
   {
     "id": "cli.health.facts.rtk_absent",
@@ -8891,7 +8630,7 @@
   {
     "id": "cli.help.param.vault.name",
     "description": "Aide du paramètre name de vault",
-    "other": "le nom de l'entrée, par exemple anthropic-main"
+    "other": "le nom de l'entrée, par exemple fournisseur-main"
   },
   {
     "id": "cli.help.param.vault.type",
@@ -9086,7 +8825,7 @@
   {
     "id": "cli.help.cmd.mcp.import",
     "description": "Help of the command mcp import",
-    "other": "importer les serveurs MCP d'un fichier de configuration Claude, Codex ou Cursor"
+    "other": "importer les serveurs MCP du fichier de configuration d'un backend"
   },
   {
     "id": "cli.help.param.mcp.name",
@@ -9261,7 +9000,7 @@
   },
   {
     "id": "cli.help.cmd.mcp.header",
-    "description": "Aide de la commande mcp header, le verbe interne que la session claude appelle pour ses en-têtes MCP",
+    "description": "Aide de la commande mcp header, le verbe interne que la session appelle pour ses en-têtes MCP",
     "other": "affiche les en-têtes HTTP d'un serveur MCP OAuth pour la session qui le demande, en renouvelant son jeton au besoin"
   },
   {
@@ -9873,7 +9612,7 @@
   {
     "id": "cli.help.cmd.connection.add",
     "description": "Help of the connection add command",
-    "other": "déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add claude:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type"
+    "other": "déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add fournisseur:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type"
   },
   {
     "id": "cli.help.cmd.connection.default",
@@ -9888,7 +9627,7 @@
   {
     "id": "cli.help.param.connection.ref",
     "description": "Help of the connection reference parameter",
-    "other": "la connexion sous la forme type:nom, par exemple claude:max-1 ou codex:travail, telle que `herrscher connection list` l’affiche"
+    "other": "la connexion sous la forme type:nom, par exemple fournisseur:travail, telle que `herrscher connection list` l’affiche"
   },
   {
     "id": "cli.help.param.connection.owner",
@@ -10059,7 +9798,7 @@
   {
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
-    "other": "lit le jeton Claude dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
+    "other": "lit le jeton du backend dans une saisie masquée et le range au coffre, jamais sur la ligne de commande"
   },
   {"id": "cli.help.cmd.session.set_project", "description": "Aide de la commande session set-project", "other": "rattacher une session à un autre projet de son hôte, en laissant son worktree et son dossier en place"},
   {"id": "cli.help.param.session.set_project.name", "description": "Aide du paramètre name de la commande session set-project", "other": "la session à déplacer"},

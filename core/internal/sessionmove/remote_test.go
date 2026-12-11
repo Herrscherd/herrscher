@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
@@ -39,7 +40,7 @@ func recordedArgs(t *testing.T, argsOut string) []string {
 }
 
 func localRemote(bin string) RemoteWorktree {
-	return RemoteWorktree{Run: runner.Local{}, Bin: bin, Repo: "/repo", Instance: "inst", Dir: hostileDir}
+	return RemoteWorktree{Run: runner.Local{}, Bin: bin, Repo: "/repo", Instance: "inst", Dir: hostileDir, Backend: "kind"}
 }
 
 func TestRemoteCommandPassesHostileArgumentsWhole(t *testing.T) {
@@ -152,8 +153,8 @@ func TestRemoteDiscardAndDepositRunTheirSteps(t *testing.T) {
 	if err := remote.Deposit(context.Background(), "tok", strings.NewReader("conversation")); err != nil {
 		t.Fatalf("Deposit: %v", err)
 	}
-	if got := recordedArgs(t, argsOut); !slices.Contains(got, "deposit") || !slices.Contains(got, "tok") {
-		t.Fatalf("deposit not sent with its token: %q", got)
+	if got := recordedArgs(t, argsOut); !slices.Contains(got, "deposit") || !slices.Contains(got, "kind") || !slices.Contains(got, "tok") {
+		t.Fatalf("deposit not sent with its backend and its token: %q", got)
 	}
 }
 
@@ -182,7 +183,7 @@ func TestRemoteRunsItsCreateAndRemoveFunctions(t *testing.T) {
 
 func TestServeNamesAMissingTranscriptOnItsStderr(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	req := Request{Op: OpTranscript, Dir: filepath.Join(t.TempDir(), "worktree"), Home: t.TempDir(), Token: "tok"}
+	req := Request{Op: OpTranscript, Dir: filepath.Join(t.TempDir(), "worktree"), Home: t.TempDir(), Backend: backendfixture.Kind, Token: "tok"}
 	err := Serve(context.Background(), req, strings.NewReader(""), &stdout, &stderr)
 	if !errors.Is(err, ErrTranscriptUnreadable) {
 		t.Fatalf("Serve = %v, want ErrTranscriptUnreadable", err)

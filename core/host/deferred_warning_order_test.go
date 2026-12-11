@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -41,21 +42,23 @@ func TestDeferredWarningsKeepTheOrderOfTheLockHolders(t *testing.T) {
 }
 
 func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
-	const deferred = 20
-	const budget = 50 * time.Millisecond
-	gate := newGatedWarnings("frozen")
-	t.Cleanup(gate.open)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
-	h.sink.Enqueue([]byte("frozen\n"))
-	awaitGatedWrite(t, gate)
+	synctest.Test(t, func(t *testing.T) {
+		const deferred = 20
+		const budget = 50 * time.Millisecond
+		gate := newGatedWarnings("frozen")
+		t.Cleanup(gate.open)
+		h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
+		h.sink.Enqueue([]byte("frozen\n"))
+		awaitGatedWrite(t, gate)
 
-	h.lifecycle.Lock()
-	for range deferred {
-		h.deferWarning(i18n.English, "warn.session_start_recovered", map[string]any{nameParam: "stalled"})
-	}
-	started := time.Now()
-	h.releaseLifecycle()
-	if elapsed := time.Since(started); elapsed >= 2*budget {
-		t.Fatalf("releaseLifecycle took %v to release %d deferred warnings behind a frozen writer, want one shared budget of about %v", elapsed.Round(time.Millisecond), deferred, budget)
-	}
+		h.lifecycle.Lock()
+		for range deferred {
+			h.deferWarning(i18n.English, "warn.session_start_recovered", map[string]any{nameParam: "stalled"})
+		}
+		started := time.Now()
+		h.releaseLifecycle()
+		if elapsed := time.Since(started); elapsed != budget {
+			t.Fatalf("releaseLifecycle took %v to release %d deferred warnings behind a frozen writer, want one shared budget of %v", elapsed, deferred, budget)
+		}
+	})
 }

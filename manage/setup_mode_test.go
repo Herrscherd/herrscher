@@ -18,7 +18,7 @@ func hostCheckout(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, manifestFile), []byte(sample), modeFile); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, ".env.example"), []byte("CLAUDE_CMD=claude\n"), modeFile); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".env.example"), []byte("BANYAN_CMD=banyan\n"), modeFile); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -27,7 +27,7 @@ func hostCheckout(t *testing.T) string {
 func runSetupHost(t *testing.T, args ...string) (int, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := setupHost(context.Background(), testMessages(), nil, errwriter.New(&out), errwriter.New(&errOut), false, args)
+	code := setupHost(context.Background(), testMessages(), nil, fixtureModules(), errwriter.New(&out), errwriter.New(&errOut), false, args)
 	return code, errOut.String()
 }
 
@@ -43,11 +43,11 @@ func readManifest(t *testing.T, dir string) string {
 func TestSetupYesComposesTheStackWithoutATerminal(t *testing.T) {
 	t.Chdir(t.TempDir())
 	dir := hostCheckout(t)
-	if code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--backend", kindCodex, "--host", dir); code != 0 {
+	if code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--backend", kindCedar, "--host", dir); code != 0 {
 		t.Fatalf("setup --yes exited %d: %s", code, stderr)
 	}
 	manifest := readManifest(t, dir)
-	if !strings.Contains(manifest, catalog()[catBackend][kindCodex]) || strings.Contains(manifest, catalog()[catBackend][kindClaude]) {
+	if !strings.Contains(manifest, modCedar) || strings.Contains(manifest, modBanyan) {
 		t.Fatalf("plugins.go does not hold the chosen backend:\n%s", manifest)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".env")); err != nil {
@@ -58,9 +58,9 @@ func TestSetupYesComposesTheStackWithoutATerminal(t *testing.T) {
 func TestSetupStackRefusesASectionAndWritesNothing(t *testing.T) {
 	t.Chdir(t.TempDir())
 	dir := hostCheckout(t)
-	code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--host", dir, kindClaude)
-	if code != exitUsage || !strings.Contains(stderr, kindClaude) {
-		t.Fatalf("setup --yes claude exited %d with %q, want a usage error naming the section", code, stderr)
+	code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--host", dir, kindBanyan)
+	if code != exitUsage || !strings.Contains(stderr, kindBanyan) {
+		t.Fatalf("setup --yes banyan exited %d with %q, want a usage error naming the section", code, stderr)
 	}
 	if readManifest(t, dir) != sample {
 		t.Fatal("plugins.go was rewritten although the command was refused")

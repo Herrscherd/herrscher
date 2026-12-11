@@ -14,12 +14,13 @@ import (
 )
 
 const (
-	fakeGitHubLink    = "https://github.com/login/device"
-	fakeGitHubInstall = "https://github.com/apps/herrscher-for-github/installations/new"
-	fakeGitHubNote    = "To connect github.com, open https://github.com/login/device and enter the code ABCD-1234."
+	fakeForgeName    = "Forge"
+	fakeForgeLink    = "https://forge.example/login/device"
+	fakeForgeInstall = "https://forge.example/app"
+	fakeForgeNote    = "To connect forge.example, open https://forge.example/login/device and enter the code ABCD-1234."
 )
 
-type fakeGitHub struct {
+type fakeForge struct {
 	connected  bool
 	login      string
 	account    string
@@ -37,15 +38,15 @@ type fakeGitHub struct {
 	cancelled  error
 }
 
-func (fake *fakeGitHub) installURL() string {
-	return fakeGitHubInstall
+func (fake *fakeForge) installURL() string {
+	return fakeForgeInstall
 }
 
-func (fake *fakeGitHub) status(context.Context) (gitHubStatus, error) {
-	return gitHubStatus{connected: fake.connected, login: fake.login, source: contracts.TokenSourceSaved, forgeErr: fake.forgeErr}, fake.statusErr
+func (fake *fakeForge) status(context.Context) (forgeAccount, error) {
+	return forgeAccount{connected: fake.connected, login: fake.login, source: contracts.TokenSourceSaved, forgeErr: fake.forgeErr}, fake.statusErr
 }
 
-func (fake *fakeGitHub) connect(ctx context.Context, _ func(key string, params map[string]any) string, show func(link, note string)) error {
+func (fake *fakeForge) connect(ctx context.Context, _ func(key string, params map[string]any) string, show func(link, note string)) error {
 	fake.connects++
 	if fake.stubborn != nil {
 		close(fake.entered)
@@ -69,6 +70,10 @@ func (fake *fakeGitHub) connect(ctx context.Context, _ func(key string, params m
 	return nil
 }
 
+func (*fakeForge) name() string { return fakeForgeName }
+
+func forgeParams() clitext.Params { return clitext.Params{clitext.ParamName: fakeForgeName} }
+
 func rowsText(model *setupModel) string {
 	var parts []string
 	for _, row := range model.rows() {
@@ -79,27 +84,27 @@ func rowsText(model *setupModel) string {
 
 func connectedText() string {
 	source := msg(testMessages(), clitext.ForgeSourceKey(contracts.TokenSourceSaved), nil)
-	return msg(testMessages(), clitext.SetupGitHubConnected, clitext.Params{clitext.ParamLogin: "octo", clitext.ParamSource: source})
+	return msg(testMessages(), clitext.SetupForgeConnected, clitext.Params{clitext.ParamLogin: "octo", clitext.ParamSource: source})
 }
 
-func TestConnectionsShowTheConnectedGitHubAccount(t *testing.T) {
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{connected: true, login: "octo"})
+func TestConnectionsShowTheConnectedForgeAccount(t *testing.T) {
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{connected: true, login: "octo"})
 	if text := rowsText(harness.model); !strings.Contains(text, connectedText()) {
 		t.Fatalf("connections = %q, want %q", text, connectedText())
 	}
 }
 
-func TestConnectionsSayWhenGitHubIsNotConnected(t *testing.T) {
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{})
-	want := harness.text(clitext.SetupGitHubNotConnected)
+func TestConnectionsSayWhenForgeIsNotConnected(t *testing.T) {
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{})
+	want := harness.text(clitext.SetupForgeNotConnected)
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
 }
 
 func TestConnectionsReportAFailedStatusCheck(t *testing.T) {
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{statusErr: errors.New("keyring locked")})
-	want := msg(testMessages(), clitext.SetupGitHubStatusFailed, clitext.Params{clitext.ParamErr: "keyring locked"})
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{statusErr: errors.New("keyring locked")})
+	want := msg(testMessages(), clitext.SetupForgeStatusFailed, clitext.Params{clitext.ParamErr: "keyring locked"})
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -112,14 +117,14 @@ func TestConnectionsSayWhyTheForgeCannotNameTheAccount(t *testing.T) {
 		key    clitext.Key
 		params clitext.Params
 	}{
-		{"refused credential", contracts.ErrForgeUnauthorized, clitext.SetupGitHubForgeRefused, nil},
-		{"rate limited", &contracts.ForgeRateLimitedError{}, clitext.SetupGitHubForgeLimited, nil},
-		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.SetupGitHubNotConnected, nil},
-		{"other failure", errors.New("dial tcp: refused"), clitext.SetupGitHubForgeFailed, clitext.Params{clitext.ParamErr: "dial tcp: refused"}},
+		{"refused credential", contracts.ErrForgeUnauthorized, clitext.SetupForgeRefused, forgeParams()},
+		{"rate limited", &contracts.ForgeRateLimitedError{}, clitext.SetupForgeLimited, forgeParams()},
+		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.SetupForgeNotConnected, nil},
+		{"other failure", errors.New("dial tcp: refused"), clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: fakeForgeName, clitext.ParamErr: "dial tcp: refused"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{connected: true, forgeErr: tc.cause})
+			harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{connected: true, forgeErr: tc.cause})
 			text := rowsText(harness.model)
 			if want := msg(testMessages(), tc.key, tc.params); !strings.Contains(text, want) {
 				t.Fatalf("connections = %q, want %q", text, want)
@@ -132,8 +137,8 @@ func TestConnectionsSayWhyTheForgeCannotNameTheAccount(t *testing.T) {
 }
 
 func TestConnectionsSkipLeavesEverythingUnchanged(t *testing.T) {
-	fake := &fakeGitHub{}
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
+	fake := &fakeForge{}
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
 	harness.choose(t, harness.text(clitext.SetupConnectionsSkip))
 	harness.expectScreen(t, screenHub)
 	if fake.connects != 0 {
@@ -144,10 +149,10 @@ func TestConnectionsSkipLeavesEverythingUnchanged(t *testing.T) {
 	}
 }
 
-func TestGitHubConnectSavesTheAccountOnSuccess(t *testing.T) {
-	fake := &fakeGitHub{account: "octo", link: fakeGitHubLink, note: fakeGitHubNote}
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
-	harness.choose(t, harness.text(clitext.SetupGitHubConnect))
+func TestForgeConnectSavesTheAccountOnSuccess(t *testing.T) {
+	fake := &fakeForge{account: "octo", link: fakeForgeLink, note: fakeForgeNote}
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
+	harness.choose(t, msg(testMessages(), clitext.SetupForgeConnect, forgeParams()))
 	if fake.connects != 1 {
 		t.Fatalf("connects = %d, want 1", fake.connects)
 	}
@@ -157,16 +162,16 @@ func TestGitHubConnectSavesTheAccountOnSuccess(t *testing.T) {
 	if text := rowsText(harness.model); !strings.Contains(text, connectedText()) {
 		t.Fatalf("connections after sign-in = %q, want %q", text, connectedText())
 	}
-	if harness.model.github.awaiting || harness.model.github.failure != nil {
-		t.Fatalf("github = %+v, want no pending code and no failure", harness.model.github)
+	if harness.model.forge.awaiting || harness.model.forge.failure != nil {
+		t.Fatalf("forge = %+v, want no pending code and no failure", harness.model.forge)
 	}
 }
 
-func TestGitHubConnectFailureSaysWhy(t *testing.T) {
-	fake := &fakeGitHub{connectErr: errors.New("the sign-in code was denied")}
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
-	harness.choose(t, harness.text(clitext.SetupGitHubConnect))
-	want := msg(testMessages(), clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: "the sign-in code was denied"})
+func TestForgeConnectFailureSaysWhy(t *testing.T) {
+	fake := &fakeForge{connectErr: errors.New("the sign-in code was denied")}
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
+	harness.choose(t, msg(testMessages(), clitext.SetupForgeConnect, forgeParams()))
+	want := msg(testMessages(), clitext.SetupForgeFailed, clitext.Params{clitext.ParamErr: "the sign-in code was denied"})
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -175,35 +180,35 @@ func TestGitHubConnectFailureSaysWhy(t *testing.T) {
 	}
 }
 
-func TestGitHubConnectReportsEachFailureWithItsCause(t *testing.T) {
+func TestForgeConnectReportsEachFailureWithItsCause(t *testing.T) {
 	cases := []error{
 		errors.New("the sign-in code expired before it was entered"),
 		errors.New("the herrscher app is not usable on this host"),
 		errors.New("network is down"),
 	}
 	for _, cause := range cases {
-		harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{connectErr: cause})
-		harness.choose(t, harness.text(clitext.SetupGitHubConnect))
-		want := msg(testMessages(), clitext.SetupGitHubFailed, clitext.Params{clitext.ParamErr: cause.Error()})
+		harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{connectErr: cause})
+		harness.choose(t, msg(testMessages(), clitext.SetupForgeConnect, forgeParams()))
+		want := msg(testMessages(), clitext.SetupForgeFailed, clitext.Params{clitext.ParamErr: cause.Error()})
 		if text := rowsText(harness.model); !strings.Contains(text, want) {
 			t.Fatalf("cause %v: connections = %q, want %q", cause, text, want)
 		}
 	}
 }
 
-func TestGitHubDeviceNoteIsShownWhileAwaitingTheSignIn(t *testing.T) {
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, &fakeGitHub{})
+func TestForgeDeviceNoteIsShownWhileAwaitingTheSignIn(t *testing.T) {
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{})
 	events := make(chan tea.Msg, 1)
-	harness.model.gitHubCodeShown(gitHubCodeMsg{note: fakeGitHubNote, events: events})
-	if text := rowsText(harness.model); !strings.Contains(text, fakeGitHubNote) {
-		t.Fatalf("connections = %q, want the device note %q", text, fakeGitHubNote)
+	harness.model.forgeNoteShown(forgeNoteMsg{note: fakeForgeNote, events: events})
+	if text := rowsText(harness.model); !strings.Contains(text, fakeForgeNote) {
+		t.Fatalf("connections = %q, want the device note %q", text, fakeForgeNote)
 	}
 }
 
 func TestLeavingConnectionsCancelsThePendingSignIn(t *testing.T) {
-	fake := &fakeGitHub{account: "octo", block: true, entered: make(chan struct{}), returned: make(chan struct{})}
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
-	harness.model.connectGitHub()
+	fake := &fakeForge{account: "octo", block: true, entered: make(chan struct{}), returned: make(chan struct{})}
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
+	harness.model.connectForge()
 	<-fake.entered
 	harness.choose(t, harness.text(clitext.SetupConnectionsSkip))
 	harness.expectScreen(t, screenHub)
@@ -211,25 +216,25 @@ func TestLeavingConnectionsCancelsThePendingSignIn(t *testing.T) {
 	if !errors.Is(fake.cancelled, context.Canceled) {
 		t.Fatalf("sign-in context error = %v, want canceled", fake.cancelled)
 	}
-	if harness.model.github.busy || harness.model.github.awaiting {
-		t.Fatalf("github = %+v, want not busy and not awaiting after leaving", harness.model.github)
+	if harness.model.forge.busy || harness.model.forge.awaiting {
+		t.Fatalf("forge = %+v, want not busy and not awaiting after leaving", harness.model.forge)
 	}
 	if fake.saves != 0 || fake.connected {
 		t.Fatalf("cancelled sign-in saved the account: saves %d connected %v", fake.saves, fake.connected)
 	}
 	fake.block = false
 	harness.drive(harness.model.goTo(screenConnections))
-	harness.choose(t, harness.text(clitext.SetupGitHubConnect))
+	harness.choose(t, msg(testMessages(), clitext.SetupForgeConnect, forgeParams()))
 	if fake.saves != 1 || !fake.connected {
 		t.Fatalf("reconnect after leaving: saves %d connected %v, want one save", fake.saves, fake.connected)
 	}
 }
 
 func TestLeavingConnectionsDoesNotWaitForASignInThatIgnoresCancellation(t *testing.T) {
-	fake := &fakeGitHub{stubborn: make(chan struct{}), entered: make(chan struct{}), returned: make(chan struct{})}
+	fake := &fakeForge{stubborn: make(chan struct{}), entered: make(chan struct{}), returned: make(chan struct{})}
 	t.Cleanup(func() { close(fake.stubborn) })
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
-	harness.model.connectGitHub()
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
+	harness.model.connectForge()
 	<-fake.entered
 	left := make(chan struct{})
 	go func() {
@@ -242,16 +247,16 @@ func TestLeavingConnectionsDoesNotWaitForASignInThatIgnoresCancellation(t *testi
 		t.Fatal("leaving the connections screen waited for a sign-in that ignores cancellation")
 	}
 	harness.expectScreen(t, screenHub)
-	if harness.model.github.busy || harness.model.github.awaiting {
-		t.Fatalf("github = %+v, want not busy and not awaiting after leaving", harness.model.github)
+	if harness.model.forge.busy || harness.model.forge.awaiting {
+		t.Fatalf("forge = %+v, want not busy and not awaiting after leaving", harness.model.forge)
 	}
 }
 
-func TestGitHubSignInFinishesWhileNobodyReadsItsEvents(t *testing.T) {
-	fake := &fakeGitHub{account: "octo", link: fakeGitHubLink, note: fakeGitHubNote}
-	harness := newHarnessWithGitHub(t, nil, screenConnections, nil, fake)
-	harness.model.connectGitHub()
-	finished := harness.model.github.finished
+func TestForgeSignInFinishesWhileNobodyReadsItsEvents(t *testing.T) {
+	fake := &fakeForge{account: "octo", link: fakeForgeLink, note: fakeForgeNote}
+	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
+	harness.model.connectForge()
+	finished := harness.model.forge.finished
 	select {
 	case <-finished:
 	case <-time.After(5 * time.Second):
@@ -262,8 +267,8 @@ func TestGitHubSignInFinishesWhileNobodyReadsItsEvents(t *testing.T) {
 	}
 }
 
-func TestConnectionsListGitHubFirstInTheHub(t *testing.T) {
-	harness := newHarnessWithGitHub(t, nil, screenHub, nil, &fakeGitHub{})
+func TestConnectionsListForgeFirstInTheHub(t *testing.T) {
+	harness := newHarnessWithForge(t, nil, screenHub, nil, &fakeForge{})
 	sections := harness.model.sections()
 	if len(sections) == 0 || sections[0].screen != screenConnections {
 		t.Fatalf("sections = %+v, want connections first", sections)

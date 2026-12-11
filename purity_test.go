@@ -30,8 +30,6 @@ const (
 	shortWordLength   = 4
 )
 
-const setupLotExemption = "manage/ core/clitext/keys_setup.go cli.setup."
-
 type exemption struct {
 	path   string
 	text   string
@@ -45,6 +43,7 @@ func (e exemption) String() string {
 func exemptPaths() []exemption {
 	return []exemption{
 		{path: "purity_test.go", reason: "it lists the forbidden words"},
+		{path: "manage/modules.json", reason: "it lists the modules a setup can install, which a binary without them cannot know"},
 		{path: "e2e/", reason: "it runs the real plugins against stand-ins for the command lines they call by name"},
 	}
 }
@@ -278,28 +277,10 @@ func (s *purityScan) catalogue(name string) error {
 	for _, entry := range entries {
 		key := fmt.Sprint(entry["id"])
 		for _, value := range entry {
-			if text := fmt.Sprint(value); !s.setupKey(key, text) {
-				s.judge(name, piece{line: lines[key], text: text})
-			}
+			s.judge(name, piece{line: lines[key], text: fmt.Sprint(value)})
 		}
 	}
 	return nil
-}
-
-func (s *purityScan) setupKey(key, text string) bool {
-	for _, prefix := range strings.Fields(setupLotExemption) {
-		if strings.HasPrefix(key, prefix) {
-			s.spend(prefix, text)
-			return true
-		}
-	}
-	return false
-}
-
-func (s *purityScan) spend(exempted, text string) {
-	if s.mention(text) != "" {
-		s.used[exempted] = true
-	}
 }
 
 func (s *purityScan) judge(name string, found piece) {
@@ -312,7 +293,7 @@ func (s *purityScan) judge(name string, found piece) {
 }
 
 func (s *purityScan) exemptFile(name string) bool {
-	paths := strings.Fields(setupLotExemption)
+	var paths []string
 	for _, exempted := range exemptPaths() {
 		paths = append(paths, exempted.path)
 	}
@@ -389,7 +370,7 @@ func wordsOf(text string) []string {
 
 func (s *purityScan) deadExemptions() []string {
 	var dead []string
-	listed := append(genericPluginNames(), strings.Fields(setupLotExemption)...)
+	listed := genericPluginNames()
 	for _, exempted := range slices.Concat(exemptPaths(), exemptIdentifiers(), exemptTexts()) {
 		listed = append(listed, exempted.String())
 	}

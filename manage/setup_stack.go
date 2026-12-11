@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,60 +21,14 @@ var (
 	errEmptyStack        = clitext.SentinelError("empty stack: every category was set to none")
 )
 
-func catalog() map[string]map[string]string {
-	return map[string]map[string]string{
-		catGateway: {
-			kindDiscord:  "github.com/Herrscherd/herrscher-discord-gateway",
-			kindTelegram: "github.com/Herrscherd/herrscher-telegram-gateway",
-		},
-		catBackend: {
-			kindClaude:      "github.com/Herrscherd/herrscher-claude-backend",
-			kindCodex:       "github.com/Herrscherd/herrscher-codex-backend",
-			kindCursor:      "github.com/Herrscherd/herrscher-cursor-backend",
-			kindGrok:        "github.com/Herrscherd/herrscher-grok-backend",
-			kindAntigravity: "github.com/Herrscherd/herrscher-antigravity-backend",
-		},
-		catMemory: {
-			kindObsidian: "github.com/Herrscherd/herrscher-obsidian-memory",
-		},
-		catOrchestrator: {
-			kindBasic: "github.com/Herrscherd/herrscher-orchestrator",
-		},
-		catExtractor: {
-			kindLLM: "github.com/Herrscherd/herrscher-llm-extractor",
-		},
-		catSkills: {
-			kindSuperset: "github.com/Herrscherd/herrscher-superset-skills",
-		},
-		catCompactor: {
-			kindJev: "github.com/Herrscherd/herrscher-jev-compactor",
-		},
-	}
-}
-
-func inTree() []string {
-	return []string{"github.com/Herrscherd/herrscher/plugins/terminal"}
-}
-
 const hostModule = "github.com/Herrscherd/herrscher"
 
 func categories() []string {
 	return []string{catGateway, catBackend, catMemory, catOrchestrator, catExtractor, catSkills, catCompactor}
 }
 
-func defaultStack() map[string]string {
-	return map[string]string{
-		catGateway:      kindDiscord,
-		catBackend:      kindClaude,
-		catMemory:       kindObsidian,
-		catOrchestrator: kindBasic,
-		catExtractor:    kindLLM,
-		catSkills:       kindSuperset,
-		catCompactor:    kindJev,
-	}
-}
-
 type stackOptions struct {
+	modules setupModules
 	hostDir string
 	noBuild bool
 	noTrial bool
@@ -82,7 +37,7 @@ type stackOptions struct {
 }
 
 func composeStack(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, opts stackOptions) int {
-	modules, err := resolveStack(messages, opts.choices, opts.extras)
+	modules, err := resolveStack(messages, opts.modules, opts.choices, opts.extras)
 	if err != nil {
 		errOut.Println(err)
 		return exitUsage
@@ -91,7 +46,7 @@ func composeStack(ctx context.Context, messages *clitext.Messages, out, errOut *
 		if code != 0 || opts.noTrial {
 			return code
 		}
-		return trialStack(ctx, messages, out, errOut, modules)
+		return trialStack(ctx, messages, out, errOut, opts.modules, modules)
 	}
 	dir, hostErr := resolveHost(messages, opts.hostDir)
 	if hostErr != nil {
@@ -175,7 +130,7 @@ func goCommand(dir string, args ...string) setupCommand {
 	return setupCommand{dir: dir, name: "go", args: args}
 }
 
-func resolveStack(messages *clitext.Messages, choices map[string]string, extras []string) ([]string, error) {
+func resolveStack(messages *clitext.Messages, available setupModules, choices map[string]string, extras []string) ([]string, error) {
 	var modules []string
 	seen := make(map[string]bool)
 	add := func(module string) {
@@ -184,19 +139,19 @@ func resolveStack(messages *clitext.Messages, choices map[string]string, extras 
 			modules = append(modules, module)
 		}
 	}
-	for _, m := range inTree() {
-		add(m)
+	for _, mod := range available.builtIn() {
+		add(mod.Path)
 	}
 	for _, cat := range categories() {
 		kind := choices[cat]
 		if kind == "" || kind == kindNone {
 			continue
 		}
-		module, ok := catalog()[cat][kind]
-		if !ok {
+		mod := available.optional(cat).find(cat, kind)
+		if mod == nil {
 			return nil, failure(messages, errUnknownKind, clitext.ManageUnknownKindListed, clitext.Params{clitext.ParamCategory: cat, clitext.ParamKind: strconv.Quote(kind)})
 		}
-		add(module)
+		add(mod.Path)
 	}
 	for _, module := range extras {
 		if module == "" || module[0] == '-' {
@@ -290,21 +245,18 @@ func seedEnv(messages *clitext.Messages, out, errOut *errwriter.Writer, dir stri
 	out.Println(msg(messages, clitext.ManageSeeded, clitext.Params{clitext.ParamPath: dst}))
 }
 
-func writeCatalog(messages *clitext.Messages, out *errwriter.Writer) {
+func writeCatalog(messages *clitext.Messages, out *errwriter.Writer, available setupModules) {
 	translator := messages.For(clitext.ClientLanguage())
 	defer logRenderErr(translator)
 	for _, cat := range categories() {
-		kinds := make([]string, 0, len(catalog()[cat]))
-		for k := range catalog()[cat] {
-			kinds = append(kinds, k)
-		}
-		sort.Strings(kinds)
-		for _, kind := range kinds {
+		offered := available.optional(cat)
+		slices.SortFunc(offered, func(left, right *setupModule) int { return strings.Compare(left.Kind, right.Kind) })
+		for _, mod := range offered {
 			def := ""
-			if defaultStack()[cat] == kind {
+			if available.recommendedKind(cat) == mod.Kind {
 				def = " " + translator.Text(clitext.ManageDefaultTag, nil)
 			}
-			out.Printf("%-13s %-10s %s%s\n", cat, kind, catalog()[cat][kind], def)
+			out.Printf("%-13s %-10s %s%s\n", cat, mod.Kind, mod.Path, def)
 		}
 	}
 }

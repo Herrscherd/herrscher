@@ -1,0 +1,15 @@
+[
+  {"module": "github.com/Herrscherd/herrscher/plugins/terminal", "category": "gateway", "kind": "terminal", "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-discord-gateway", "category": "gateway", "kind": "discord", "order": 1, "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-telegram-gateway", "category": "gateway", "kind": "telegram", "order": 2},
+  {"module": "github.com/Herrscherd/herrscher-claude-backend", "category": "backend", "kind": "claude", "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-codex-backend", "category": "backend", "kind": "codex", "order": 1},
+  {"module": "github.com/Herrscherd/herrscher-cursor-backend", "category": "backend", "kind": "cursor", "order": 2},
+  {"module": "github.com/Herrscherd/herrscher-grok-backend", "category": "backend", "kind": "grok", "order": 3},
+  {"module": "github.com/Herrscherd/herrscher-antigravity-backend", "category": "backend", "kind": "antigravity", "order": 4},
+  {"module": "github.com/Herrscherd/herrscher-obsidian-memory", "category": "memory", "kind": "obsidian", "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-orchestrator", "category": "orchestrator", "kind": "basic", "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-llm-extractor", "category": "extractor", "kind": "llm", "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-superset-skills", "category": "skills", "kind": "superset", "recommended": true},
+  {"module": "github.com/Herrscherd/herrscher-jev-compactor", "category": "compactor", "kind": "jev", "recommended": true}
+]

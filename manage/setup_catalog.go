@@ -1,156 +1,209 @@
 package manage
 
 import (
+	"cmp"
+	_ "embed"
+	"encoding/json"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
-type setupModule int
-
 const (
-	moduleTerminal setupModule = iota
-	moduleDiscord
-	moduleTelegram
-	moduleClaude
-	moduleCodex
-	moduleCursor
-	moduleGrok
-	moduleAntigravity
-	moduleObsidian
-	moduleBasic
-	moduleLLM
-	moduleSuperset
-	moduleJev
-)
-
-const (
-	kindTerminal    = "terminal"
-	kindClaude      = "claude"
-	kindCodex       = "codex"
-	kindCursor      = "cursor"
-	kindGrok        = "grok"
-	kindAntigravity = "antigravity"
-	kindObsidian    = "obsidian"
-	kindBasic       = "basic"
-	kindLLM         = "llm"
-	kindSuperset    = "superset"
-	kindJev         = "jev"
-	verbLogin       = "login"
-)
-
-const (
-	envDiscordToken = "DISCORD_BOT_TOKEN"
-	envDiscordUser  = "DISCORD_USER_ID"
-	envTelegramBot  = "TELEGRAM_BOT_TOKEN"
-	envTelegramUser = "TELEGRAM_USER_ID"
-	envTelegramMany = "TELEGRAM_ALLOWED_USERS"
-	envTelegramAll  = "TELEGRAM_ALLOW_ALL_USERS"
-	envTelegramChat = "TELEGRAM_ALLOWED_CHATS"
-	envCursorKey    = "CURSOR_API_KEY"
-	envXAIKey       = "XAI_API_KEY"
-	envVault        = "OBSIDIAN_VAULT"
-	envAnthropicKey = "ANTHROPIC_API_KEY"
 	envLanguage     = language.EnvVar
 	envPolicy       = host.EnvRoutePolicy
 	envModel        = host.EnvDefaultModel
 	envGatewayURL   = host.EnvGatewayURL
 	envGatewayToken = host.EnvGatewayToken
-	fieldCodexKey   = "codex api key"
 )
 
-const (
-	discordName   = "Discord"
-	discordPortal = "discord.com/developers"
-)
+//go:embed modules.json
+var installableModules []byte
 
-const telegramName = "Telegram"
-
-func discordParams() clitext.Params { return clitext.Params{clitext.ParamName: discordName} }
-
-func telegramParams() clitext.Params { return clitext.Params{clitext.ParamName: telegramName} }
-
-type moduleSpec struct {
-	params   clitext.Params
-	category string
-	kind     string
-	about    clitext.Key
+type setupModule struct {
+	Path        string `json:"module"`
+	Category    string `json:"category"`
+	Kind        string `json:"kind"`
+	Order       int    `json:"order"`
+	Recommended bool   `json:"recommended"`
+	plugin      *contracts.Plugin
 }
 
-func moduleSpecs() map[setupModule]moduleSpec {
-	return map[setupModule]moduleSpec{
-		moduleTerminal:    {nil, catGateway, kindTerminal, clitext.SetupModuleTerminal},
-		moduleDiscord:     {discordParams(), catGateway, kindDiscord, clitext.SetupModuleChatBot},
-		moduleTelegram:    {nil, catGateway, kindTelegram, clitext.SetupModuleTelegram},
-		moduleClaude:      {nil, catBackend, kindClaude, clitext.SetupModuleClaude},
-		moduleCodex:       {nil, catBackend, kindCodex, clitext.SetupModuleCodex},
-		moduleCursor:      {nil, catBackend, kindCursor, clitext.SetupModuleCursor},
-		moduleGrok:        {nil, catBackend, kindGrok, clitext.SetupModuleGrok},
-		moduleAntigravity: {nil, catBackend, kindAntigravity, clitext.SetupModuleAntigravity},
-		moduleObsidian:    {nil, catMemory, kindObsidian, clitext.SetupModuleObsidian},
-		moduleBasic:       {nil, catOrchestrator, kindBasic, clitext.SetupModuleBasic},
-		moduleLLM:         {nil, catExtractor, kindLLM, clitext.SetupModuleLLM},
-		moduleSuperset:    {nil, catSkills, kindSuperset, clitext.SetupModuleSuperset},
-		moduleJev:         {nil, catCompactor, kindJev, clitext.SetupModuleJev},
+func (mod *setupModule) builtIn() bool { return strings.HasPrefix(mod.Path, hostModule+"/") }
+
+func (mod *setupModule) compiledIn() bool { return mod.plugin != nil }
+
+func (mod *setupModule) about() clitext.Key {
+	if !mod.compiledIn() {
+		return ""
 	}
+	return clitext.Key(mod.plugin.Setup.About)
 }
 
-func (mod setupModule) spec() moduleSpec { return moduleSpecs()[mod] }
-
-func (mod setupModule) path() string {
-	if mod == moduleTerminal {
-		return inTree()[0]
+func (mod *setupModule) screen() *contracts.SetupScreen {
+	if !mod.compiledIn() {
+		return nil
 	}
-	spec := mod.spec()
-	return catalog()[spec.category][spec.kind]
+	return mod.plugin.Setup.Screen
 }
 
-type moduleGroup struct {
-	title   clitext.Key
-	members []setupModule
-	multi   bool
-}
-
-func moduleGroups() []moduleGroup {
-	return []moduleGroup{
-		{clitext.SetupCategoryGateway, []setupModule{moduleTerminal, moduleDiscord, moduleTelegram}, true},
-		{clitext.SetupCategoryBackend, []setupModule{moduleClaude, moduleCodex, moduleCursor, moduleGrok, moduleAntigravity}, true},
-		{clitext.SetupCategoryMemory, []setupModule{moduleObsidian}, false},
-		{clitext.SetupCategoryOrchestrator, []setupModule{moduleBasic}, false},
-		{clitext.SetupCategoryExtractor, []setupModule{moduleLLM}, false},
-		{clitext.SetupCategorySkills, []setupModule{moduleSuperset}, true},
-		{clitext.SetupCategoryCompactor, []setupModule{moduleJev}, false},
+func (mod *setupModule) loginCommand() []string {
+	if mod.plugin.Declaration == nil {
+		return nil
 	}
+	return mod.plugin.Declaration.Login.Command
 }
 
-type moduleSet map[setupModule]bool
+func (mod *setupModule) unsetVariables() []string {
+	if mod.plugin.Declaration == nil {
+		return nil
+	}
+	return mod.plugin.Declaration.StatusEnvDrop
+}
 
-func defaultModules() moduleSet {
+func (mod *setupModule) fields() []contracts.SetupField {
+	screen := mod.screen()
+	if screen == nil {
+		return nil
+	}
+	var fields []contracts.SetupField
+	for index := range screen.Modes {
+		fields = append(fields, screen.Modes[index].Fields...)
+	}
+	return fields
+}
+
+func (mod *setupModule) fieldID(field *contracts.SetupField) string {
+	if field.Env != "" {
+		return field.Env
+	}
+	return mod.Path + " " + field.Key
+}
+
+type setupModules []*setupModule
+
+func availableModules() setupModules {
+	modules, err := joinModules(contracts.Default.Plugins(), installableModules)
+	if err != nil {
+		slog.Error("read the installable modules", "err", err)
+	}
+	return modules
+}
+
+func joinModules(plugins []contracts.Plugin, installable []byte) (setupModules, error) {
+	var modules setupModules
+	for index := range plugins {
+		plugin := &plugins[index]
+		if plugin.Setup == nil || !slices.Contains(categories(), string(plugin.Manifest.Category)) {
+			continue
+		}
+		modules = append(modules, &setupModule{
+			Path:        plugin.Setup.Module,
+			Category:    string(plugin.Manifest.Category),
+			Kind:        plugin.Manifest.Kind,
+			Order:       plugin.Setup.Order,
+			Recommended: plugin.Setup.Recommended,
+			plugin:      plugin,
+		})
+	}
+	var listed setupModules
+	err := json.Unmarshal(installable, &listed)
+	for _, mod := range listed {
+		if modules.at(mod.Path) == nil && modules.find(mod.Category, mod.Kind) == nil {
+			modules = append(modules, mod)
+		}
+	}
+	slices.SortStableFunc(modules, compareModules)
+	return modules, err
+}
+
+func compareModules(left, right *setupModule) int {
+	return cmp.Or(
+		cmp.Compare(slices.Index(categories(), left.Category), slices.Index(categories(), right.Category)),
+		cmp.Compare(left.Order, right.Order),
+		cmp.Compare(left.Kind, right.Kind),
+	)
+}
+
+func (modules setupModules) at(path string) *setupModule {
+	return modules.first(func(mod *setupModule) bool { return mod.Path == path })
+}
+
+func (modules setupModules) find(category, kind string) *setupModule {
+	return modules.first(func(mod *setupModule) bool { return mod.Category == category && mod.Kind == kind })
+}
+
+func (modules setupModules) first(wanted func(*setupModule) bool) *setupModule {
+	index := slices.IndexFunc(modules, wanted)
+	if index < 0 {
+		return nil
+	}
+	return modules[index]
+}
+
+func (modules setupModules) keep(wanted func(*setupModule) bool) setupModules {
+	var kept setupModules
+	for _, mod := range modules {
+		if wanted(mod) {
+			kept = append(kept, mod)
+		}
+	}
+	return kept
+}
+
+func (modules setupModules) in(category string) setupModules {
+	return modules.keep(func(mod *setupModule) bool { return mod.Category == category })
+}
+
+func (modules setupModules) optional(category string) setupModules {
+	return modules.in(category).keep(func(mod *setupModule) bool { return !mod.builtIn() })
+}
+
+func (modules setupModules) builtIn() setupModules {
+	return modules.keep((*setupModule).builtIn)
+}
+
+func (modules setupModules) compiledIn() setupModules {
+	return modules.keep((*setupModule).compiledIn)
+}
+
+func (modules setupModules) configurable() setupModules {
+	return modules.keep(func(mod *setupModule) bool { return mod.screen() != nil })
+}
+
+func (modules setupModules) recommendedKind(category string) string {
+	mod := modules.optional(category).first(func(mod *setupModule) bool { return mod.Recommended })
+	if mod == nil {
+		return ""
+	}
+	return mod.Kind
+}
+
+func (modules setupModules) recommended() moduleSet {
 	set := make(moduleSet)
-	for _, mod := range []setupModule{moduleTerminal, moduleDiscord, moduleClaude, moduleObsidian, moduleBasic, moduleLLM, moduleSuperset, moduleJev} {
-		set[mod] = true
+	for _, mod := range modules {
+		set[mod.Path] = mod.Recommended || mod.builtIn()
 	}
 	return set
 }
 
-func modulesFromPaths(paths []string) (moduleSet, []string) {
-	byPath := make(map[string]setupModule)
-	for _, group := range moduleGroups() {
-		for _, mod := range group.members {
-			byPath[mod.path()] = mod
-		}
-	}
+func (modules setupModules) chosenFrom(paths []string) (moduleSet, []string) {
 	set := make(moduleSet)
-	set[moduleTerminal] = true
+	for _, mod := range modules.builtIn() {
+		set[mod.Path] = true
+	}
 	var extras []string
 	for _, path := range paths {
-		if mod, known := byPath[path]; known {
-			set[mod] = true
+		if modules.at(path) != nil {
+			set[path] = true
 			continue
 		}
 		extras = append(extras, path)
@@ -158,21 +211,43 @@ func modulesFromPaths(paths []string) (moduleSet, []string) {
 	return set, extras
 }
 
-func (set moduleSet) toggle(group moduleGroup, mod setupModule) {
-	if mod == moduleTerminal {
+type moduleGroup struct {
+	category string
+	title    clitext.Key
+	multi    bool
+}
+
+func moduleGroups() []moduleGroup {
+	return []moduleGroup{
+		{catGateway, clitext.SetupCategoryGateway, true},
+		{catBackend, clitext.SetupCategoryBackend, true},
+		{catMemory, clitext.SetupCategoryMemory, false},
+		{catOrchestrator, clitext.SetupCategoryOrchestrator, false},
+		{catExtractor, clitext.SetupCategoryExtractor, false},
+		{catSkills, clitext.SetupCategorySkills, true},
+		{catCompactor, clitext.SetupCategoryCompactor, false},
+	}
+}
+
+type moduleSet map[string]bool
+
+func (set moduleSet) has(mod *setupModule) bool { return set[mod.Path] }
+
+func (set moduleSet) toggle(group moduleGroup, members setupModules, mod *setupModule) {
+	if mod.builtIn() {
 		return
 	}
 	if group.multi {
-		set[mod] = !set[mod]
+		set[mod.Path] = !set[mod.Path]
 		return
 	}
-	set.unset(group)
-	set[mod] = true
+	set.unset(members)
+	set[mod.Path] = true
 }
 
-func (set moduleSet) unset(group moduleGroup) {
-	for _, member := range group.members {
-		delete(set, member)
+func (set moduleSet) unset(members setupModules) {
+	for _, member := range members {
+		delete(set, member.Path)
 	}
 }
 
@@ -187,36 +262,52 @@ func (set moduleSet) count() int {
 }
 
 func (set moduleSet) paths(extras []string) []string {
-	var paths []string
-	for _, group := range moduleGroups() {
-		for _, mod := range group.members {
-			if set[mod] {
-				paths = append(paths, mod.path())
-			}
+	paths := slices.Clone(extras)
+	for path, on := range set {
+		if on {
+			paths = append(paths, path)
 		}
 	}
-	paths = append(paths, extras...)
 	slices.Sort(paths)
 	return slices.Compact(paths)
 }
 
-func (set moduleSet) backendKinds() map[string]bool {
-	kinds := make(map[string]bool)
-	for _, mod := range []setupModule{moduleClaude, moduleCodex, moduleCursor, moduleGrok, moduleAntigravity} {
-		if set[mod] {
-			kinds[mod.spec().kind] = true
+type fieldRule struct {
+	placeholder string
+	secret      bool
+	path        bool
+	saved       bool
+}
+
+func fieldRules(modules setupModules) map[string]fieldRule {
+	rules := map[string]fieldRule{
+		envGatewayURL:   {saved: true},
+		envGatewayToken: {saved: true, secret: true},
+	}
+	for _, mod := range modules {
+		fields := mod.fields()
+		for index := range fields {
+			field := &fields[index]
+			known := rules[mod.fieldID(field)]
+			rules[mod.fieldID(field)] = fieldRule{
+				placeholder: field.Placeholder,
+				secret:      field.Secret || known.secret,
+				path:        field.Path || known.path,
+				saved:       field.Env != "",
+			}
 		}
 	}
-	return kinds
+	return rules
 }
 
 type settingsDraft struct {
 	initial map[string]string
 	edits   map[string]string
+	rules   map[string]fieldRule
 }
 
-func newDraft(initial map[string]string) settingsDraft {
-	return settingsDraft{initial: initial, edits: make(map[string]string)}
+func newDraft(initial map[string]string, rules map[string]fieldRule) settingsDraft {
+	return settingsDraft{initial: initial, edits: make(map[string]string), rules: rules}
 }
 
 func (draft settingsDraft) value(key string) string {
@@ -224,6 +315,13 @@ func (draft settingsDraft) value(key string) string {
 		return edited
 	}
 	return draft.initial[key]
+}
+
+func (draft settingsDraft) applied(key string) string {
+	if draft.rules[key].path {
+		return expandHome(draft.value(key))
+	}
+	return draft.value(key)
 }
 
 func (draft settingsDraft) set(key, value string) {
@@ -236,29 +334,35 @@ func (draft settingsDraft) set(key, value string) {
 
 func (draft settingsDraft) written() map[string]string {
 	out := make(map[string]string, len(draft.edits))
-	for key, value := range draft.edits {
-		switch key {
-		case fieldCodexKey:
-		case envVault:
-			out[key] = expandHome(value)
-		default:
-			out[key] = value
+	for key := range draft.edits {
+		if rule, isField := draft.rules[key]; isField && !rule.saved {
+			continue
 		}
+		out[key] = draft.applied(key)
 	}
 	return out
 }
 
-func setupEnvKeys() []string {
-	return []string{envDiscordToken, envDiscordUser, envTelegramBot, envTelegramUser, envTelegramMany, envTelegramAll, envTelegramChat, envAnthropicKey, envCursorKey, envXAIKey, envVault, envPolicy, envModel, envGatewayURL, envGatewayToken, envLanguage}
+func setupEnvKeys(modules setupModules) []string {
+	keys := []string{envPolicy, envModel, envLanguage}
+	for key, rule := range fieldRules(modules) {
+		if rule.saved {
+			keys = append(keys, key)
+		}
+	}
+	for _, mod := range modules.configurable() {
+		for _, setting := range mod.plugin.Manifest.Config {
+			if setting.Env != "" && mod.screen().Validate != nil {
+				keys = append(keys, setting.Env)
+			}
+		}
+	}
+	return keys
 }
 
-func secretKeys() map[string]bool {
-	return map[string]bool{envDiscordToken: true, envTelegramBot: true, envAnthropicKey: true, envCursorKey: true, envXAIKey: true, envGatewayToken: true, fieldCodexKey: true}
-}
-
-func readSettings(getenv func(string) string) map[string]string {
+func readSettings(modules setupModules, getenv func(string) string) map[string]string {
 	values := make(map[string]string)
-	for _, key := range setupEnvKeys() {
+	for _, key := range setupEnvKeys(modules) {
 		if value := getenv(key); value != "" {
 			values[key] = value
 		}
@@ -276,4 +380,8 @@ func expandHome(path string) string {
 		return path
 	}
 	return filepath.Join(home, rest)
+}
+
+func sortedKeys(values map[string]string) []string {
+	return slices.Sorted(maps.Keys(values))
 }

@@ -13,7 +13,7 @@ import (
 
 func TestDeclarationErrorIsLocalizedAtStartup(t *testing.T) {
 	cause := errors.New("hooks shape refused")
-	err := fmt.Errorf("wrapped: %w", &declaration.Error{Backend: "banyan", Err: cause})
+	err := fmt.Errorf("wrapped: %w", &declaration.Error{Plugin: "banyan", Err: cause})
 	messages := clitext.NewMessages()
 
 	fr := localizeDeclarationError(messages, i18n.French, err)

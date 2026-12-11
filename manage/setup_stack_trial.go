@@ -9,9 +9,9 @@ import (
 
 func noSetting(string) string { return "" }
 
-func trialStack(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, modules []string) int {
-	chosen, _ := modulesFromPaths(modules)
-	specs := backendTrials(chosen, noSetting)
+func trialStack(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, available setupModules, modules []string) int {
+	chosen, _ := available.chosenFrom(modules)
+	specs := available.trials(chosen, noSetting)
 	if len(specs) == 0 {
 		return 0
 	}

@@ -36,6 +36,20 @@ func TestAPluginRefusedAtRegistrationStopsTheHost(t *testing.T) {
 	}
 }
 
+func TestAPluginWhoseSetupIsInvalidStopsTheHost(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Default.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "fake-setup", Category: contracts.CategoryMemory},
+		Setup:    &contracts.SetupDeclaration{Module: "example.com/fake"},
+	})
+	var stderr bytes.Buffer
+	if !refuseBrokenPlugins(testMessages(), i18n.English, &stderr) || !strings.Contains(stderr.String(), "fake-setup") {
+		t.Fatalf("stderr = %q, want the host stopped and the plugin named", stderr.String())
+	}
+}
+
 func TestARefusalCarriesItsCodeAndTypedParams(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })

@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,43 +9,25 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/accounts"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
 const (
-	probeTimeout     = 20 * time.Second
-	discordAPI       = "https://discord.com/api/v10"
-	telegramAPI      = "https://api.telegram.org"
-	redactedToken    = "[token]"
-	anthropicAPI     = "https://api.anthropic.com"
-	xaiAPI           = "https://api.x.ai"
-	anthropicVersion = "2023-06-01"
-	probeBodyLimit   = 1 << 16
-	codexLoggedIn    = "Logged in"
-	codexUsing       = "using "
-	codexKeySuffix   = " - "
+	probeTimeout    = 20 * time.Second
+	probeBodyLimit  = 1 << 16
+	redactedSecret  = "[hidden]"
+	redactionLength = 6
 )
 
-var errProbeStatus = clitext.SentinelError("unexpected status from the check")
-
-type probeKind int
-
-const (
-	probeDiscord probeKind = iota
-	probeTelegram
-	probeClaude
-	probeCodex
-	probeCursor
-	probeGrok
-	probeAntigravity
-	probeVault
+var (
+	errNoProbeCommand = clitext.SentinelError("the check runs no command")
+	errNoProbeMessage = clitext.SentinelError("the check says nothing")
 )
 
 type probeState int
@@ -96,12 +77,12 @@ func withoutVariables(environ, names []string) []string {
 	})
 }
 
-func grokLoginStatus() setupCommand {
-	return setupCommand{name: grokCLI, args: []string{"models"}, unset: accounts.StatusEnvDrop(kindGrok)}
+func (cmd setupCommand) process(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, cmd.name, cmd.args...)
 }
 
 func execRunner(ctx context.Context, cmd setupCommand) ([]byte, error) {
-	proc := exec.CommandContext(ctx, cmd.name, cmd.args...)
+	proc := cmd.process(ctx)
 	proc.Dir = cmd.dir
 	proc.WaitDelay = processWaitDelay
 	if len(cmd.env) > 0 || len(cmd.unset) > 0 {
@@ -118,96 +99,103 @@ func execRunner(ctx context.Context, cmd setupCommand) ([]byte, error) {
 }
 
 type setupProber struct {
-	run          commandRunner
-	lookPath     func(string) (string, error)
-	client       *http.Client
-	discordURL   string
-	telegramURL  string
-	anthropicURL string
-	xaiURL       string
+	run    commandRunner
+	client *http.Client
 }
 
 func liveProber() setupProber {
-	return setupProber{
-		run:          execRunner,
-		lookPath:     exec.LookPath,
-		client:       host.ThirdPartyHTTPClient(probeTimeout),
-		discordURL:   discordAPI,
-		telegramURL:  telegramAPI,
-		anthropicURL: anthropicAPI,
-		xaiURL:       xaiAPI,
+	return setupProber{run: execRunner, client: host.ThirdPartyHTTPClient(probeTimeout)}
+}
+
+type probeRequest struct {
+	check         func(context.Context, contracts.SetupProbe) contracts.SetupResult
+	values        map[string]string
+	secrets       []string
+	unset         []string
+	loginExpected bool
+}
+
+func (prober setupProber) ask(parent context.Context, request probeRequest) probeResult {
+	ctx, cancel := context.WithTimeout(parent, probeTimeout)
+	defer cancel()
+	lent := contracts.SetupProbe{
+		Values:  request.values,
+		GetJSON: prober.getJSON,
+		Command: func(ctx context.Context, stdin string, argv ...string) ([]byte, error) {
+			return prober.command(ctx, request.unset, stdin, argv)
+		},
+	}
+	answer := make(chan contracts.SetupResult, 1)
+	go func() { answer <- request.check(ctx, lent) }()
+	select {
+	case result := <-answer:
+		return request.result(result)
+	case <-ctx.Done():
+		return probeError(ctx.Err())
 	}
 }
 
-type discordUser struct {
-	Username string `json:"username"`
+func (prober setupProber) command(ctx context.Context, unset []string, stdin string, argv []string) ([]byte, error) {
+	if len(argv) == 0 {
+		return nil, errNoProbeCommand
+	}
+	return prober.run(ctx, setupCommand{name: argv[0], args: argv[1:], stdin: stdin, unset: unset})
 }
 
-func (prober setupProber) discord(ctx context.Context, token string) probeResult {
-	if strings.TrimSpace(token) == "" {
-		return failed(clitext.SetupBotEmpty, discordParams())
+func (request probeRequest) result(result contracts.SetupResult) probeResult {
+	if result.Err != nil {
+		return failed(clitext.SetupProbeFailed, clitext.Params{clitext.ParamErr: request.redacted(result.Err.Error())})
 	}
-	var user discordUser
-	status, err := prober.getJSON(ctx, prober.discordURL+"/users/@me", http.Header{"Authorization": {"Bot " + token}}, &user)
-	switch {
-	case err != nil:
-		return probeError(err)
-	case status == http.StatusUnauthorized:
-		return failed(clitext.SetupBotRefused, discordParams())
-	case status != http.StatusOK:
-		return probeError(errProbeStatus)
-	}
-	return passed(clitext.SetupBotOK, clitext.Params{clitext.ParamName: user.Username})
-}
-
-type telegramIdentity struct {
-	Result struct {
-		Username string `json:"username"`
-	} `json:"result"`
-}
-
-func (prober setupProber) telegram(ctx context.Context, token string) probeResult {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return failed(clitext.SetupBotEmpty, telegramParams())
-	}
-	var identity telegramIdentity
-	status, err := prober.getJSON(ctx, prober.telegramURL+"/bot"+token+"/getMe", http.Header{}, &identity)
-	switch {
-	case err != nil:
-		return failed(clitext.SetupProbeFailed, clitext.Params{clitext.ParamErr: withoutToken(err, token)})
-	case status == http.StatusUnauthorized, status == http.StatusNotFound:
-		return failed(clitext.SetupBotRefused, telegramParams())
-	case status != http.StatusOK:
-		return probeError(errProbeStatus)
-	}
-	return passed(clitext.SetupBotOK, clitext.Params{clitext.ParamName: "@" + identity.Result.Username})
-}
-
-func withoutToken(err error, token string) string {
-	var request *url.Error
-	if errors.As(err, &request) {
-		err = request.Err
-	}
-	text := strings.ReplaceAll(err.Error(), token, redactedToken)
-	return strings.ReplaceAll(text, url.PathEscape(token), redactedToken)
-}
-
-func (prober setupProber) anthropicKey(ctx context.Context, key string) probeResult {
-	if strings.TrimSpace(key) == "" {
+	name := clitext.Params{clitext.ParamName: request.redacted(result.Name)}
+	switch result.State {
+	case contracts.SetupSignedIn:
+		return passed(clitext.SetupLoggedIn, name)
+	case contracts.SetupSignedOut:
+		if request.loginExpected {
+			return failed(clitext.SetupLoginUnfinished, nil)
+		}
+		return failed(clitext.SetupLoggedOut, nil)
+	case contracts.SetupKeyEmpty:
 		return failed(clitext.SetupKeyEmpty, nil)
-	}
-	header := http.Header{"X-Api-Key": {key}, "Anthropic-Version": {anthropicVersion}}
-	status, err := prober.getJSON(ctx, prober.anthropicURL+"/v1/models", header, nil)
-	switch {
-	case err != nil:
-		return probeError(err)
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+	case contracts.SetupKeyAccepted:
+		return passed(clitext.SetupKeyAccepted, nil)
+	case contracts.SetupKeyRefused:
 		return failed(clitext.SetupKeyRefused, nil)
-	case status != http.StatusOK:
-		return probeError(errProbeStatus)
+	case contracts.SetupCommandMissing:
+		return failed(clitext.SetupCLIMissing, name)
+	case contracts.SetupPassed:
+		return passed(clitext.Key(result.Message.Key), request.redactedParams(result.Message.Params))
+	case contracts.SetupFailed:
 	}
-	return passed(clitext.SetupKeyAccepted, nil)
+	if result.Message.Key == "" {
+		return probeError(errNoProbeMessage)
+	}
+	return failed(clitext.Key(result.Message.Key), request.redactedParams(result.Message.Params))
+}
+
+func (request probeRequest) redactedParams(params map[string]any) clitext.Params {
+	shown := make(clitext.Params, len(params))
+	for name, value := range params {
+		if text, isText := value.(string); isText {
+			value = request.redacted(text)
+		}
+		shown[name] = value
+	}
+	return shown
+}
+
+func (request probeRequest) redacted(text string) string {
+	for _, secret := range request.secrets {
+		for _, form := range []string{secret, strings.TrimSpace(secret)} {
+			if len(form) < redactionLength {
+				continue
+			}
+			text = strings.ReplaceAll(text, form, redactedSecret)
+			text = strings.ReplaceAll(text, url.PathEscape(form), redactedSecret)
+			text = strings.ReplaceAll(text, url.QueryEscape(form), redactedSecret)
+		}
+	}
+	return text
 }
 
 func (prober setupProber) getJSON(ctx context.Context, endpoint string, header http.Header, into any) (int, error) {
@@ -229,187 +217,3 @@ func (prober setupProber) getJSON(ctx context.Context, endpoint string, header h
 	}
 	return resp.StatusCode, nil
 }
-
-type claudeStatus struct {
-	AuthMethod       string `json:"authMethod"`
-	SubscriptionType string `json:"subscriptionType"`
-	LoggedIn         bool   `json:"loggedIn"`
-}
-
-func (prober setupProber) claude(ctx context.Context, afterLogin bool) probeResult {
-	out, err := prober.run(ctx, setupCommand{name: kindClaude, args: []string{"auth", "status", "--json"}})
-	if errors.Is(err, exec.ErrNotFound) {
-		return failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: kindClaude})
-	}
-	var status claudeStatus
-	if jsonErr := json.Unmarshal(out, &status); jsonErr != nil {
-		if err != nil {
-			return probeError(err)
-		}
-		return probeError(jsonErr)
-	}
-	if !status.LoggedIn {
-		return loggedOut(afterLogin)
-	}
-	plan := status.SubscriptionType
-	if plan == "" {
-		plan = status.AuthMethod
-	}
-	return passed(clitext.SetupLoggedIn, clitext.Params{clitext.ParamName: plan})
-}
-
-func (prober setupProber) codex(ctx context.Context, afterLogin bool) probeResult {
-	out, err := prober.run(ctx, setupCommand{name: kindCodex, args: []string{verbLogin, "status"}})
-	if errors.Is(err, exec.ErrNotFound) {
-		return failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: kindCodex})
-	}
-	status := firstLine(out)
-	if err != nil || !strings.HasPrefix(status, codexLoggedIn) {
-		return loggedOut(afterLogin)
-	}
-	account := strings.TrimSpace(strings.TrimPrefix(status, codexLoggedIn))
-	account = strings.TrimPrefix(account, codexUsing)
-	if cut, _, found := strings.Cut(account, codexKeySuffix); found {
-		account = cut
-	}
-	return passed(clitext.SetupLoggedIn, clitext.Params{clitext.ParamName: account})
-}
-
-func (prober setupProber) codexKeyLogin(ctx context.Context, key string) probeResult {
-	if strings.TrimSpace(key) == "" {
-		return failed(clitext.SetupKeyEmpty, nil)
-	}
-	_, err := prober.run(ctx, setupCommand{name: kindCodex, stdin: key + "\n", args: []string{verbLogin, "--with-api-key"}})
-	if errors.Is(err, exec.ErrNotFound) {
-		return failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: kindCodex})
-	}
-	return prober.codex(ctx, true)
-}
-
-func loggedOut(afterLogin bool) probeResult {
-	if afterLogin {
-		return failed(clitext.SetupLoginUnfinished, nil)
-	}
-	return failed(clitext.SetupLoggedOut, nil)
-}
-
-func firstLine(out []byte) string {
-	scanner := bufio.NewScanner(strings.NewReader(string(out)))
-	if scanner.Scan() {
-		return strings.TrimSpace(scanner.Text())
-	}
-	return ""
-}
-
-const (
-	cursorCLI      = "agent"
-	antigravityCLI = "agy"
-)
-
-func (prober setupProber) antigravity(ctx context.Context, afterLogin bool) probeResult {
-	out, err := prober.run(ctx, setupCommand{name: antigravityCLI, args: []string{"models"}})
-	if errors.Is(err, exec.ErrNotFound) {
-		return failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: antigravityCLI})
-	}
-	listed := listedModels(out)
-	if err != nil || listed == 0 {
-		return loggedOut(afterLogin)
-	}
-	return passed(clitext.SetupAntigravityOK, clitext.Params{clitext.ParamCount: listed})
-}
-
-func listedModels(out []byte) int {
-	listed := 0
-	for line := range strings.SplitSeq(string(out), "\n") {
-		if modelID, label, isListed := strings.Cut(strings.TrimSpace(line), "\t"); isListed && modelID != "" && strings.TrimSpace(label) != "" {
-			listed++
-		}
-	}
-	return listed
-}
-
-func (prober setupProber) cursor(key string) probeResult {
-	if _, err := prober.lookPath(cursorCLI); err != nil {
-		return failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: cursorCLI})
-	}
-	if strings.TrimSpace(key) == "" {
-		return failed(clitext.SetupKeyEmpty, nil)
-	}
-	return passed(clitext.SetupCursorOK, nil)
-}
-
-const (
-	grokCLI      = "grok"
-	grokSignedIn = "You are logged in with "
-)
-
-func (prober setupProber) grok(ctx context.Context, afterLogin bool) probeResult {
-	out, err := prober.run(ctx, grokLoginStatus())
-	if errors.Is(err, exec.ErrNotFound) {
-		return failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: grokCLI})
-	}
-	status := firstLine(out)
-	account, signedIn := strings.CutPrefix(status, grokSignedIn)
-	if err != nil || !signedIn {
-		return loggedOut(afterLogin)
-	}
-	return passed(clitext.SetupLoggedIn, clitext.Params{clitext.ParamName: strings.TrimSuffix(account, ".")})
-}
-
-func (prober setupProber) xaiKey(ctx context.Context, key string) probeResult {
-	if strings.TrimSpace(key) == "" {
-		return failed(clitext.SetupKeyEmpty, nil)
-	}
-	status, err := prober.getJSON(ctx, prober.xaiURL+"/v1/api-key", http.Header{"Authorization": {"Bearer " + key}}, nil)
-	switch {
-	case err != nil:
-		return probeError(err)
-	case status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusBadRequest:
-		return failed(clitext.SetupKeyRefused, nil)
-	case status != http.StatusOK:
-		return probeError(errProbeStatus)
-	}
-	out, err := prober.run(ctx, grokLoginStatus())
-	if err == nil && strings.HasPrefix(firstLine(out), grokSignedIn) {
-		return failed(clitext.SetupGrokKeyShadowed, clitext.Params{clitext.ParamName: grokCLI + " logout"})
-	}
-	return passed(clitext.SetupKeyAccepted, nil)
-}
-
-func vaultCheck(path string) probeResult {
-	path = strings.TrimSpace(path)
-	if path == "" {
-		return failed(clitext.SetupVaultEmpty, nil)
-	}
-	if !filepath.IsAbs(path) {
-		return failed(clitext.SetupVaultBad, clitext.Params{clitext.ParamErr: errVaultRelative.Error()})
-	}
-	info, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if parent, parentErr := os.Stat(filepath.Dir(path)); parentErr == nil && parent.IsDir() {
-			return passed(clitext.SetupVaultCreate, nil)
-		}
-		return failed(clitext.SetupVaultBad, clitext.Params{clitext.ParamErr: err.Error()})
-	}
-	if err != nil {
-		return failed(clitext.SetupVaultBad, clitext.Params{clitext.ParamErr: err.Error()})
-	}
-	if !info.IsDir() {
-		return failed(clitext.SetupVaultBad, clitext.Params{clitext.ParamErr: errVaultNotDir.Error()})
-	}
-	probe, err := os.CreateTemp(path, ".herrscher-setup-*")
-	if err != nil {
-		return failed(clitext.SetupVaultBad, clitext.Params{clitext.ParamErr: err.Error()})
-	}
-	name := probe.Name()
-	closeErr := probe.Close()
-	if err := errors.Join(closeErr, os.Remove(name)); err != nil {
-		return failed(clitext.SetupVaultBad, clitext.Params{clitext.ParamErr: err.Error()})
-	}
-	return passed(clitext.SetupVaultOK, nil)
-}
-
-var (
-	errVaultNotDir   = clitext.SentinelError("not a directory")
-	errVaultRelative = clitext.SentinelError("not an absolute path")
-)

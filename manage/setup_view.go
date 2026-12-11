@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -153,12 +154,6 @@ func (model *setupModel) screenSub() clitext.Key {
 		return clitext.SetupWelcomeSub
 	case screenModules:
 		return clitext.SetupModulesSub
-	case screenDiscord, screenTelegram:
-		return clitext.SetupBotSub
-	case screenClaude, screenCodex, screenCursor, screenGrok, screenAntigravity:
-		return clitext.SetupBackendSub
-	case screenObsidian:
-		return clitext.SetupMemorySub
 	case screenRoute:
 		return clitext.SetupRouteSub
 	case screenReview:
@@ -170,7 +165,23 @@ func (model *setupModel) screenSub() clitext.Key {
 	case screenHub:
 		return clitext.SetupHubSub
 	}
+	if mod := model.screenModule(); mod != nil {
+		return moduleSub(mod.Category)
+	}
 	return clitext.SetupHubSub
+}
+
+func moduleSub(category string) clitext.Key {
+	switch category {
+	case catGateway:
+		return clitext.SetupGatewaySub
+	case catBackend:
+		return clitext.SetupBackendSub
+	case catMemory:
+		return clitext.SetupMemorySub
+	}
+	index := slices.IndexFunc(moduleGroups(), func(group moduleGroup) bool { return group.category == category })
+	return moduleGroups()[index].title
 }
 
 func (model *setupModel) keyHints() string {

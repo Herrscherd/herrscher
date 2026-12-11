@@ -11,6 +11,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -123,7 +124,7 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 
 func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
 	refused := refuseRefusedPlugins(messages, lang, stderr)
-	if err := declaration.ValidateDeclarations(); err != nil {
+	if err := cmp.Or(declaration.ValidateDeclarations(), manage.ValidateSetups(contracts.Default.Plugins())); err != nil {
 		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
 		return true
 	}
@@ -136,7 +137,7 @@ func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, er
 		return err.Error()
 	}
 	text, textErr := messages.Text(lang, clitext.HostErrDeclaration, clitext.Params{
-		clitext.ParamKind: declErr.Backend,
+		clitext.ParamKind: declErr.Plugin,
 		clitext.ParamErr:  declErr.Err.Error(),
 	})
 	if textErr != nil {

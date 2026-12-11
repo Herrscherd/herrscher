@@ -33,7 +33,7 @@ func TestGatewayEnvBanyanSetsBothHalves(t *testing.T) {
 }
 
 func TestGatewayEnvSetsAPIKeyAndNeverBothVariables(t *testing.T) {
-	env := gatewayEnvFor(backendfixture.Kind, creds(t), "banyan-opus-5")
+	env := gatewayEnvFor(backendfixture.Kind, creds(t), "banyan-opal-5")
 
 	if strings.TrimSpace(env["TESTBACKEND_API_KEY"]) == "" {
 		t.Error("TESTBACKEND_API_KEY doit être posé avec une valeur non vide")
@@ -245,7 +245,7 @@ func gatewayPlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	backendfixture.DeclareWith(&contracts.Default, []contracts.ModelSpec{{
-		ID: "gw-opus", Label: "GW Opus", Arg: "opus", Route: contracts.RouteGateway,
+		ID: "gw-opal", Label: "GW Opal", Arg: "opal", Route: contracts.RouteGateway,
 	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 		*gotCfg = cfg
 		return seedBackend{}, nil
@@ -259,7 +259,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: backendfixture.Kind, ModelID: "gw-opus",
+		Cmd: backendfixture.Kind, ModelID: "gw-opal",
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -274,7 +274,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	if env["TESTBACKEND_API_KEY"] != "tok-123" {
 		t.Errorf("TESTBACKEND_API_KEY = %q", env["TESTBACKEND_API_KEY"])
 	}
-	if env[backendfixture.ModelEnv] != "opus" {
+	if env[backendfixture.ModelEnv] != "opal" {
 		t.Errorf("%s = %q", backendfixture.ModelEnv, env[backendfixture.ModelEnv])
 	}
 }
@@ -285,7 +285,7 @@ func nativePlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	backendfixture.DeclareWith(&contracts.Default, []contracts.ModelSpec{{
-		ID: "native-opus", Label: "Opus", Arg: "opus", Route: contracts.RouteNative,
+		ID: "native-opal", Label: "Opal", Arg: "opal", Route: contracts.RouteNative,
 	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 		*gotCfg = cfg
 		return seedBackend{}, nil
@@ -297,12 +297,12 @@ func TestBuildBackendForSetsModelSettingOnNativeRoute(t *testing.T) {
 	nativePlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: backendfixture.Kind, ModelID: "native-opus",
+		Cmd: backendfixture.Kind, ModelID: "native-opal",
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
-	if got := cfg.Settings["model"]; got != "opus" {
-		t.Fatalf(`cfg.Settings["model"] = %q, want "opus": the resolved model never reached the backend`, got)
+	if got := cfg.Settings["model"]; got != "opal" {
+		t.Fatalf(`cfg.Settings["model"] = %q, want "opal": the resolved model never reached the backend`, got)
 	}
 }
 
@@ -311,12 +311,12 @@ func TestBuildBackendForSetsModelSettingOnGatewayRoute(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Cmd: backendfixture.Kind, ModelID: "gw-opus",
+		Cmd: backendfixture.Kind, ModelID: "gw-opal",
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
-	if got := cfg.Settings["model"]; got != "opus" {
-		t.Fatalf(`cfg.Settings["model"] = %q, want "opus"`, got)
+	if got := cfg.Settings["model"]; got != "opal" {
+		t.Fatalf(`cfg.Settings["model"] = %q, want "opal"`, got)
 	}
 }
 
@@ -332,12 +332,12 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 	})
 
 	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opus",
+		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opal",
 	})
 	if err == nil {
 		t.Fatal("a cedar spawn carrying a banyan model was accepted; it would run on the machine's own login")
 	}
-	if !strings.Contains(err.Error(), "otherkind") || !strings.Contains(err.Error(), "gw-opus") {
+	if !strings.Contains(err.Error(), "otherkind") || !strings.Contains(err.Error(), "gw-opal") {
 		t.Fatalf("error names neither the vendor nor the model: %v", err)
 	}
 }
@@ -346,7 +346,7 @@ func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 	var cfg contracts.PluginConfig
 	nativePlugin(t, &cfg)
 	if _, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
-		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opus",
+		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opal",
 	}); err != nil {
 		t.Fatalf("matching vendor+model rejected: %v", err)
 	}
@@ -364,11 +364,11 @@ func TestBuildBackendForRefusesGatewayModelWithRemoteBackend(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 	fake := &fakeRemoteResolver{}
 
-	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: backendfixture.Kind, ModelID: "gw-opus", resolver: fake})
+	_, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{Cmd: backendfixture.Kind, ModelID: "gw-opal", resolver: fake})
 	if err == nil {
 		t.Fatal("a gateway model resolved through the remote backend resolver must be refused, not silently stripped of its credentials")
 	}
-	if !strings.Contains(err.Error(), "gw-opus") {
+	if !strings.Contains(err.Error(), "gw-opal") {
 		t.Fatalf("error does not name the model: %v", err)
 	}
 	if !fake.called {

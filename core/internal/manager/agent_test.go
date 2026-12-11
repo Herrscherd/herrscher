@@ -83,10 +83,10 @@ func TestAgentCreateAndList(t *testing.T) {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
 
-	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "cmd", "cedar --model gpt-5.6")); err != nil {
+	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "cmd", "cedar --model gum-5.6")); err != nil {
 		t.Fatal(err)
 	}
-	if a, ok := h.agents.Get("roblox-dev"); !ok || a.Backend != "cedar" || a.Cmd != "cedar --model gpt-5.6" {
+	if a, ok := h.agents.Get("roblox-dev"); !ok || a.Backend != "cedar" || a.Cmd != "cedar --model gum-5.6" {
 		t.Fatalf("agent should exist under slug roblox-dev")
 	}
 
@@ -180,7 +180,7 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "cedar", Cmd: "cedar --model gpt-5.6"}); err != nil {
+	if _, err := h.agents.Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "cedar", Cmd: "cedar --model gum-5.6"}); err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
 
@@ -188,7 +188,7 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 		t.Fatalf("create s1: %v", err)
 	}
 	s1, _ := st.FindSession("s1")
-	if s1.Cmd != "cedar --model gpt-5.6" {
+	if s1.Cmd != "cedar --model gum-5.6" {
 		t.Fatalf("s1.Cmd = %q, want inherited agent cmd", s1.Cmd)
 	}
 

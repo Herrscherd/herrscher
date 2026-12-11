@@ -156,13 +156,13 @@ func TestLinkingTheSameIdentityTwiceKeepsOneCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := st.LinkIdentities("sam", []string{"telegram:5521"}); err != nil {
+		if _, err := st.LinkIdentities("sam", []string{"wireless:5521"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	person, _ := st.FindPerson("sam")
-	if !slices.Equal(person.Identities, []string{"telegram:5521"}) {
-		t.Fatalf("sam holds %v, want one copy of telegram:5521", person.Identities)
+	if !slices.Equal(person.Identities, []string{"wireless:5521"}) {
+		t.Fatalf("sam holds %v, want one copy of wireless:5521", person.Identities)
 	}
 }
 

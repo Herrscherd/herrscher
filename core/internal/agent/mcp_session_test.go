@@ -20,7 +20,7 @@ func TestSessionMCPConfigIsNilWithoutAnOAuthServer(t *testing.T) {
 }
 
 func TestSessionMCPConfigNeedsTheBinaryToNameForAnOAuthServer(t *testing.T) {
-	_, err := SessionMCPConfig([]MCPServer{{Name: "notion", URL: oauthTestURL, OAuth: true}}, "")
+	_, err := SessionMCPConfig([]MCPServer{{Name: "nettle", URL: oauthTestURL, OAuth: true}}, "")
 	if !errors.Is(err, ErrNoSelfBinary) {
 		t.Fatalf("error = %v, want ErrNoSelfBinary", err)
 	}
@@ -28,7 +28,7 @@ func TestSessionMCPConfigNeedsTheBinaryToNameForAnOAuthServer(t *testing.T) {
 
 func TestSessionMCPConfigGivesEachOAuthServerAHeadersHelperAndNoStaticHeader(t *testing.T) {
 	servers := []MCPServer{
-		{Name: "notion", URL: oauthTestURL, OAuth: true, Headers: map[string]string{"Authorization": "Bearer stale"}},
+		{Name: "nettle", URL: oauthTestURL, OAuth: true, Headers: map[string]string{"Authorization": "Bearer stale"}},
 		{Name: "docs", Command: "docs-mcp"},
 	}
 	body, err := SessionMCPConfig(servers, "/usr/bin/herrscher")
@@ -42,10 +42,10 @@ func TestSessionMCPConfigGivesEachOAuthServerAHeadersHelperAndNoStaticHeader(t *
 		t.Fatal(err)
 	}
 	if len(document.MCPServers) != 1 {
-		t.Fatalf("session config serves %v, want only notion", document.MCPServers)
+		t.Fatalf("session config serves %v, want only nettle", document.MCPServers)
 	}
-	entry := document.MCPServers["notion"]
-	if got, want := entry["headersHelper"], "'/usr/bin/herrscher' mcp header 'notion'"; got != want {
+	entry := document.MCPServers["nettle"]
+	if got, want := entry["headersHelper"], "'/usr/bin/herrscher' mcp header 'nettle'"; got != want {
 		t.Fatalf("headersHelper = %v, want %q", got, want)
 	}
 	if _, static := entry["headers"]; static {
@@ -61,7 +61,7 @@ func TestProvisionMCPRelaysAnOAuthServerInTheWorkspace(t *testing.T) {
 	wt := t.TempDir()
 	selection := MCPSelection{Servers: []MCPServer{
 		{Name: "alpha", Command: "alpha-bin"},
-		{Name: "notion", URL: oauthTestURL, OAuth: true},
+		{Name: "nettle", URL: oauthTestURL, OAuth: true},
 	}}
 	if err := (Workspaces{}).ProvisionMCP(t.Context(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: selection}); err != nil {
 		t.Fatal(err)
@@ -70,8 +70,8 @@ func TestProvisionMCPRelaysAnOAuthServerInTheWorkspace(t *testing.T) {
 	if err := json.Unmarshal(readFileBytes(t, filepath.Join(wt, fixtureFile)), &workspace); err != nil {
 		t.Fatal(err)
 	}
-	notion := serverNamed(t, workspace, "notion")
-	if notion.URL != "" || !slices.Equal(notion.Args, []string{"mcp", "relay", "notion", oauthTestURL}) {
-		t.Fatalf("notion = %+v, want a relay without the server URL", notion)
+	nettle := serverNamed(t, workspace, "nettle")
+	if nettle.URL != "" || !slices.Equal(nettle.Args, []string{"mcp", "relay", "nettle", oauthTestURL}) {
+		t.Fatalf("nettle = %+v, want a relay without the server URL", nettle)
 	}
 }

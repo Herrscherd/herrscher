@@ -246,7 +246,7 @@ race_tests_in_shards() {
 
 whole_repository_readers=(./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
 full_run_triggers='^(go\.mod|go\.sum|scripts/|\.golangci\.yml$)'
-files_read_by_tests=(docs/terminal-ui.md:./plugins/terminal/tui/ plugins.go:./manage/ core/:./core/)
+files_read_by_tests=(docs/terminal-ui.md:./plugins/terminal/tui/ plugins.go:./manage/ core/:./ e2e/:./ internal/:./ manage/:./ platformtext/:./ plugins/:./ tools/:./)
 
 changed_files() {
 	local base

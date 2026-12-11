@@ -834,9 +834,9 @@ grouped by context prefix, and none is bound or executed here:
 
 Of Claude's 148 reference names, 44 run here, the fourteen in the first table are
 bound by default and do nothing yet, and the 90 bullets make up the rest. The
-names are kept in `plugins/terminal/tui/keys_claude_reference.go`, checked against
-a frozen copy of the reference in `testdata`, and a test loads a Claude file for
-each of them and requires no warning.
+names are declared by the Claude backend plugin, in the `Keybindings` of its
+`BackendDeclaration`, and the terminal accepts what the installed backends
+declare.
 
 ### Quitting: `⌃C` and `⌃D`
 
@@ -878,17 +878,17 @@ The file has Claude Code's exact format, so a file copied from
   the file still applies. A file that is not valid JSON is skipped as a whole,
   and reported.
 
-### Claude's file and `[keys]`
+### The backend's file and `[keys]`
 
-By default herrscher also reads `~/.claude/keybindings.json` before its own
-file, so your Claude personalisations apply here too. Claude actions that
-herrscher does not run are accepted without a message, while an action name
-that neither product knows is reported. The `[keys]` section of
-`terminal.toml` controls this:
+By default herrscher also reads the key bindings file each installed backend
+declares (`~/.claude/keybindings.json` for Claude) before its own file, so your
+Claude personalisations apply here too. Claude actions that herrscher does not
+run are accepted without a message, while an action name that neither product
+knows is reported. The `[keys]` section of `terminal.toml` controls this:
 
 ```toml
 [keys]
-import_claude = false
+import_backend = false
 chord_timeout = 3
 ```
 

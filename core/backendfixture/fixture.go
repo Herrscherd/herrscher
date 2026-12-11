@@ -81,7 +81,7 @@ const (
 	provider          = "testpool"
 	upstreamURL       = "https://api.testpool.example"
 	telemetryName     = "test_pool"
-	gatewayModel      = "gpt-gateway"
+	gatewayModel      = "gum-gateway"
 	tokenPrefix       = "testbackend-oauth."
 	quotaMarker       = "testbackend_quota_reached"
 	transcriptsDir    = "transcripts"

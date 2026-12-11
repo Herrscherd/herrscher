@@ -27,7 +27,7 @@ type bannerGateway struct {
 }
 
 func (g *bannerGateway) Manifest() contracts.Manifest {
-	return contracts.Manifest{Kind: "telegram", Category: contracts.CategoryGateway}
+	return contracts.Manifest{Kind: "wireless", Category: contracts.CategoryGateway}
 }
 
 func (g *bannerGateway) Post(_ context.Context, conv contracts.Conversation, _ string) (contracts.MessageID, error) {
@@ -36,19 +36,19 @@ func (g *bannerGateway) Post(_ context.Context, conv contracts.Conversation, _ s
 }
 
 func TestAGatewayWithoutChannelAdminStillReceivesItsSessionBanner(t *testing.T) {
-	telegram := &bannerGateway{}
+	wireless := &bannerGateway{}
 	home := labeledAdmin{"chat"}
-	admins := gatewayAdmins([]Deps{{Gateway: kindedNoticeGateway{newNoticeGateway(), "chat"}, Admin: home}, {Gateway: telegram}})
+	admins := gatewayAdmins([]Deps{{Gateway: kindedNoticeGateway{newNoticeGateway(), "chat"}, Admin: home}, {Gateway: wireless}})
 
 	if admins["chat"] != home {
 		t.Fatalf("the home gateway lost its own admin: %T", admins["chat"])
 	}
-	own := admins["telegram"]
+	own := admins["wireless"]
 	if err := own.Send(t.Context(), "42", "banner"); err != nil {
 		t.Fatalf("send: %v", err)
 	}
-	if len(telegram.posted) != 1 || telegram.posted[0] != (contracts.Conversation{Gateway: "telegram", ID: "42"}) {
-		t.Fatalf("posted %+v", telegram.posted)
+	if len(wireless.posted) != 1 || wireless.posted[0] != (contracts.Conversation{Gateway: "wireless", ID: "42"}) {
+		t.Fatalf("posted %+v", wireless.posted)
 	}
 	if own.ChannelRef("42") != "42" {
 		t.Fatalf("ref = %q", own.ChannelRef("42"))
@@ -60,17 +60,17 @@ func TestAGatewayWithoutChannelAdminStillReceivesItsSessionBanner(t *testing.T) 
 
 func TestAnAccountNoticeReachesTheGatewayTheSessionAdopted(t *testing.T) {
 	home := newNoticeGateway()
-	telegram := newNoticeGateway()
+	wireless := newNoticeGateway()
 	notices := newGatewayNotices([]Deps{
 		{Gateway: kindedNoticeGateway{home, "chat"}, Admin: labeledAdmin{"chat"}},
-		{Gateway: kindedNoticeGateway{telegram, "telegram"}},
+		{Gateway: kindedNoticeGateway{wireless, "wireless"}},
 	})
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"telegram"}, "42", i18n.English, notice)
+	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"wireless"}, "42", i18n.English, notice)
 
-	record := awaitNotice(t, telegram)
-	if record.conv != (contracts.Conversation{Gateway: "telegram", ID: "42"}) {
+	record := awaitNotice(t, wireless)
+	if record.conv != (contracts.Conversation{Gateway: "wireless", ID: "42"}) {
 		t.Fatalf("delivered to %+v", record.conv)
 	}
 	if len(home.delivered) != 0 {
@@ -83,7 +83,7 @@ func TestAnAccountNoticeForAGatewayThatIsNotRunningIsDropped(t *testing.T) {
 	notices := newGatewayNotices([]Deps{{Gateway: kindedNoticeGateway{home, "chat"}, Admin: labeledAdmin{"chat"}}})
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"telegram"}, "43", i18n.English, notice)
+	notices.Notify(t.Context(), state.HomeRef{ID: "home", Type: "forum"}, []string{"wireless"}, "43", i18n.English, notice)
 
 	if len(home.delivered) != 0 {
 		t.Fatal("the home gateway got the notice of a conversation it does not own")

@@ -25,7 +25,7 @@ type prOpenBackend struct {
 
 func newPROpenBackend(t *testing.T, reply string) *prOpenBackend {
 	t.Helper()
-	return &prOpenBackend{reply: reply, health: forgeHealth(t, contracts.ForgeConnection{Login: "octocat"})}
+	return &prOpenBackend{reply: reply, health: forgeHealth(t, contracts.ForgeConnection{Login: "robin"})}
 }
 
 func forgeHealth(t *testing.T, connection contracts.ForgeConnection) string {
@@ -143,7 +143,7 @@ func TestPRRefusesAChannelWithoutASession(t *testing.T) {
 	}
 }
 
-func TestPRRefusesToPushWhenTheForgeIsNotConnected(t *testing.T) {
+func TestPRRefusesTopalhWhenTheForgeIsNotConnected(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)
@@ -174,7 +174,7 @@ func TestPRProceedsWhenTheForgeIsConnectedWithoutAccountName(t *testing.T) {
 }
 
 func TestPRProceedsWhenTheForgeAccountIsSignedIn(t *testing.T) {
-	runner, backend := pressPROnForge(t, contracts.ForgeConnection{Login: "octocat"})
+	runner, backend := pressPROnForge(t, contracts.ForgeConnection{Login: "robin"})
 
 	if runner.pushes() != 1 || len(backend.dispatched) != 1 {
 		t.Fatalf("pushes = %d, dispatched = %v, want the branch pushed and one session pr open", runner.pushes(), backend.dispatched)

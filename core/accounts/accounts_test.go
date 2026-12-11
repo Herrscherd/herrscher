@@ -208,7 +208,7 @@ func TestAnswerFallsBackToStderrWhenStdoutIsEmpty(t *testing.T) {
 		want   string
 	}{
 		{name: "stdout wins", stdout: `{"loggedIn":true}`, stderr: "warning", want: `{"loggedIn":true}`},
-		{name: "stderr when stdout is blank", stdout: " \n", stderr: "Logged in using ChatGPT", want: "Logged in using ChatGPT"},
+		{name: "stderr when stdout is blank", stdout: " \n", stderr: "Logged in using Orchard", want: "Logged in using Orchard"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

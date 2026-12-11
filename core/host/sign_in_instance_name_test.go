@@ -15,8 +15,8 @@ func TestHostsDifferingOnlyInADotOrADashGetDistinctInstanceNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := sign.instanceName(forgeHostNamed(t, "gitlab.example.org"))
-	second := sign.instanceName(forgeHostNamed(t, "gitlab-example.org"))
+	first := sign.instanceName(forgeHostNamed(t, "forge.example.org"))
+	second := sign.instanceName(forgeHostNamed(t, "forge-example.org"))
 	if first == second {
 		t.Fatalf("both hosts are named %q", first)
 	}

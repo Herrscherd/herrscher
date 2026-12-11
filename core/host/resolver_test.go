@@ -14,7 +14,7 @@ func TestResolverLocalReturnsFactoryObject(t *testing.T) {
 	r := NewResolver(NewMessages(), nil, "")
 	got, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{
-			Manifest: contracts.Manifest{Kind: "obsidian", Category: contracts.CategoryMemory},
+			Manifest: contracts.Manifest{Kind: "notebook", Category: contracts.CategoryMemory},
 			Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return want, nil },
 		}},
 		func(string) string { return "" })

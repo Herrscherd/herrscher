@@ -550,7 +550,7 @@ func TestQuestionMarkTypedWhenInputNonEmpty(t *testing.T) {
 	}
 }
 
-func TestShortcutsPanelListsClaudeKeys(t *testing.T) {
+func TestShortcutsPanelListsBanyanKeys(t *testing.T) {
 	m := newTestModel()
 	panel := m.helpView()
 	for _, want := range []string{"esc interrupt", "\\⏎ newline", "/ commands", "@ files"} {

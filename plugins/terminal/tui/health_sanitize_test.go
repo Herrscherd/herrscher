@@ -13,13 +13,13 @@ func TestHealthBodyNeutralisesACheckName(t *testing.T) {
 	m := newTestModel()
 	m.health.ready = true
 	m.health.snapshot = health.Snapshot{Checks: []health.Check{
-		{Group: health.GroupBackends, Name: "claude\x1b]0;pwn\a", Report: contracts.ProbeReport{State: contracts.HealthDown}},
+		{Group: health.GroupBackends, Name: "banyan\x1b]0;pwn\a", Report: contracts.ProbeReport{State: contracts.HealthDown}},
 	}}
 	out := strings.Join(m.healthBody(), "\n")
 	if strings.Contains(out, "\x1b]0;pwn") {
 		t.Fatalf("healthBody() carries the raw OSC of the check name:\n%q", out)
 	}
-	if want := `claude\x1b]0;pwn\a`; !strings.Contains(out, want) {
+	if want := `banyan\x1b]0;pwn\a`; !strings.Contains(out, want) {
 		t.Errorf("healthBody() does not show the check name as %q:\n%s", want, out)
 	}
 }
@@ -28,7 +28,7 @@ func TestHealthBodyKeepsTheEscapeLowerCaseInAnUpperCasedTitle(t *testing.T) {
 	m := newTestModel()
 	m.health.ready = true
 	m.health.snapshot = health.Snapshot{
-		CompactStack: []string{"jev\x1b[2J"},
+		CompactStack: []string{"oak\x1b[2J"},
 		Checks: []health.Check{
 			{Group: health.GroupCompaction, Name: "compact", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},

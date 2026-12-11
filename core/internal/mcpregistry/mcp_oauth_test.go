@@ -31,10 +31,10 @@ func TestResolveSendsTheStoredTokenAsBearer(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	dir := t.TempDir()
 	tokens := oauthflow.Tokens{AccessToken: "AT-registry", RefreshToken: "RT-registry", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), tokens); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), tokens); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	server, err := Resolve(t.Context(), oauthRecord("notion"), NewKeeper(dir))
+	server, err := Resolve(t.Context(), oauthRecord("nettle"), NewKeeper(dir))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestResolveSendsTheStoredTokenAsBearer(t *testing.T) {
 func TestServersLeaveOutAnOAuthServerWithoutTokens(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecord("notion")}); err != nil {
+	if err := store.AddMCPServers([]state.MCPServer{oauthRecord("nettle")}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	servers, err := Servers(t.Context(), store, NewKeeper(t.TempDir()), Scope{})
@@ -56,7 +56,7 @@ func TestServersLeaveOutAnOAuthServerWithoutTokens(t *testing.T) {
 	if len(servers) != 0 {
 		t.Fatalf("servers = %v, want the expired one left out", servers)
 	}
-	record, _ := store.FindMCPServer("notion")
+	record, _ := store.FindMCPServer("nettle")
 	if record.Status != state.MCPPending || record.Cause != CauseOAuthExpired {
 		t.Fatalf("record = %+v, want pending with cause %q", record, CauseOAuthExpired)
 	}
@@ -66,13 +66,13 @@ func TestForgetServerRemovesTheOAuthTokens(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	dir := t.TempDir()
 	store := oauthflow.VaultStore{Dir: dir}
-	if err := store.Save(t.Context(), OAuthSlot("notion"), oauthflow.Tokens{AccessToken: "AT", Expiry: time.Now().Add(time.Hour)}); err != nil {
+	if err := store.Save(t.Context(), OAuthSlot("nettle"), oauthflow.Tokens{AccessToken: "AT", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if _, err := ForgetServer(t.Context(), dir, "notion"); err != nil {
+	if _, err := ForgetServer(t.Context(), dir, "nettle"); err != nil {
 		t.Fatalf("ForgetServer: %v", err)
 	}
-	if _, err := store.Load(t.Context(), OAuthSlot("notion")); !errors.Is(err, oauthflow.ErrNoTokens) {
+	if _, err := store.Load(t.Context(), OAuthSlot("nettle")); !errors.Is(err, oauthflow.ErrNoTokens) {
 		t.Fatalf("Load after ForgetServer = %v, want ErrNoTokens", err)
 	}
 }

@@ -44,8 +44,8 @@ func TestAKeyedFailureReadsAsItsCatalogTextAndKeepsItsCause(t *testing.T) {
 }
 
 func TestAFailureWhoseKeyIsNotInTheCatalogKeepsItsOwnText(t *testing.T) {
-	cause := errors.New("the calendar service could not be reached")
-	failure := keyedFailureError{cause: cause, key: "calendar.error.absent"}
+	cause := errors.New("the agenda service could not be reached")
+	failure := keyedFailureError{cause: cause, key: "agenda.error.absent"}
 	err := failureVerbs(t).localizedFailure(t.Context(), failure)
 	if err.Error() != cause.Error() {
 		t.Fatalf("error text = %q, want the original %q", err.Error(), cause.Error())

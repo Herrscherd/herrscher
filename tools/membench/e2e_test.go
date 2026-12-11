@@ -12,25 +12,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/e2e/vendortest"
 )
 
 const rawArchiveDir = "raw"
 
 const (
-	e2eModel          = "claude-haiku-5-5"
-	e2eVaultEnv       = "OBSIDIAN_VAULT"
+	e2eModel          = vendortest.Model
+	e2eVaultEnv       = vendortest.MemoryEnv
 	e2eConsolidateEnv = "TERMINAL_CONSOLIDATE_EVERY"
 	e2eMemoryAgentEnv = "TERMINAL_MEMORY_AGENT"
-	e2eConfigEnv      = "CLAUDE_CONFIG_DIR"
+	e2eConfigEnv      = vendortest.ConfigEnv
 )
-
-func e2eExtraEnv() []string {
-	return []string{
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
-		"ENABLE_CLAUDEAI_MCP_SERVERS=false",
-		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-	}
-}
 
 type binaries struct {
 	herrscher string
@@ -41,7 +35,7 @@ func buildBinaries(tb testing.TB) binaries {
 	dir := tb.TempDir()
 	herrscher := filepath.Join(dir, "herrscher")
 	goBuild(tb, "../..", herrscher, "-tags", "e2e", ".")
-	goBuild(tb, "../..", filepath.Join(dir, "claude"), "./e2e/vendortest/cmd/claude")
+	goBuild(tb, "../..", filepath.Join(dir, vendortest.Command), "./"+vendortest.CommandPackage)
 	tb.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	tb.Setenv(e2eRuntimeRoot, shortRuntimeRoot(tb))
 	return binaries{herrscher: herrscher}
@@ -88,7 +82,7 @@ func printIntoVault(tb testing.TB, bins binaries, option setting, enabled bool, 
 	if plantErr := box.plantAgedNode(); plantErr != nil {
 		tb.Fatal(plantErr)
 	}
-	r := runner{binary: bins.herrscher, model: e2eModel, vaultEnv: e2eVaultEnv, consolidateEnv: e2eConsolidateEnv, memoryAgentEnv: e2eMemoryAgentEnv, configEnv: e2eConfigEnv, extraEnv: e2eExtraEnv()}
+	r := runner{binary: bins.herrscher, model: e2eModel, vaultEnv: e2eVaultEnv, consolidateEnv: e2eConsolidateEnv, memoryAgentEnv: e2eMemoryAgentEnv, configEnv: e2eConfigEnv, extraEnv: vendortest.QuietEnv()}
 	if _, invokeErr := r.invoke(tb.Context(), box, step{prompt: prompt, agent: agentAlpha}, r.assignments(box, option, enabled)); invokeErr != nil {
 		tb.Fatalf("herrscher --print: %v", invokeErr)
 	}
@@ -198,7 +192,7 @@ func TestBenchMeasuresEachArmFromTheLedger(t *testing.T) {
 		consolidateEnv: e2eConsolidateEnv,
 		memoryAgentEnv: e2eMemoryAgentEnv,
 		configEnv:      e2eConfigEnv,
-		extraEnv:       e2eExtraEnv(),
+		extraEnv:       vendortest.QuietEnv(),
 		parent:         t.TempDir(),
 		meter:          &meter{limit: budget{tokens: 10000000}},
 	}
@@ -263,7 +257,7 @@ func TestBenchStopsWithoutAUsageLedger(t *testing.T) {
 		consolidateEnv: e2eConsolidateEnv,
 		memoryAgentEnv: e2eMemoryAgentEnv,
 		configEnv:      e2eConfigEnv,
-		extraEnv:       e2eExtraEnv(),
+		extraEnv:       vendortest.QuietEnv(),
 		parent:         t.TempDir(),
 		meter:          &meter{limit: budget{tokens: 1000000}},
 	}

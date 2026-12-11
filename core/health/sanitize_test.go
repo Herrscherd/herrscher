@@ -95,7 +95,7 @@ func TestSummaryAndBannerNeutraliseVersionAndWorstCheck(t *testing.T) {
 
 func TestCompactionTitleNeutralisesTheStack(t *testing.T) {
 	snapshot := health.Snapshot{
-		CompactStack: []string{"jev\x1b[2J"},
+		CompactStack: []string{"oak\x1b[2J"},
 		Checks: []health.Check{
 			{Group: health.GroupCompaction, Name: "compact", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},
@@ -111,7 +111,7 @@ func TestCompactionTitleNeutralisesTheStack(t *testing.T) {
 		}
 	}
 	assertNoRawControl(t, title)
-	if want := `jev\x1b[2J`; !strings.Contains(title, want) {
+	if want := `oak\x1b[2J`; !strings.Contains(title, want) {
 		t.Errorf("compaction title does not contain %q: %q", want, title)
 	}
 }

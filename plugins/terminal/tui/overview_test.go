@@ -13,9 +13,9 @@ import (
 )
 
 const boardOverviewJSON = `[
- {"name":"alpha","vendor":"claude","gateways":["terminal"],"state":"idle","cost":0.5,"last_ts":"2026-01-01T10:00:00Z","last_text":"fini"},
- {"name":"beta","vendor":"claude","gateways":["discord"],"state":"waiting","cost":1.25,"last_ts":"2026-01-01T10:05:00Z","last_text":"ok ?"},
- {"name":"gamma","vendor":"codex","gateways":["terminal"],"state":"working","cost":0.1,"last_ts":"2026-01-01T10:09:00Z","last_text":"en route"}
+ {"name":"alpha","vendor":"banyan","gateways":["terminal"],"state":"idle","cost":0.5,"last_ts":"2026-01-01T10:00:00Z","last_text":"fini"},
+ {"name":"beta","vendor":"banyan","gateways":["parlour"],"state":"waiting","cost":1.25,"last_ts":"2026-01-01T10:05:00Z","last_text":"ok ?"},
+ {"name":"gamma","vendor":"cedar","gateways":["terminal"],"state":"working","cost":0.1,"last_ts":"2026-01-01T10:09:00Z","last_text":"en route"}
 ]`
 
 func boardModel(t *testing.T) (*fakeBackend, *model) {
@@ -203,7 +203,7 @@ func TestBoardSubagentRowsFallBackAsTheWidthShrinks(t *testing.T) {
 	m.width, m.height = 40, 20
 	updateKey(m, tea.KeyMsg{Type: tea.KeyCtrlP})
 	line := lineContaining(m.View(), "explore-0")
-	if strings.Contains(line, "claude") {
+	if strings.Contains(line, "banyan") {
 		t.Fatalf("at 40 columns the vendor must go before the task is cut: %q", line)
 	}
 	if !strings.Contains(line, "lecture") {

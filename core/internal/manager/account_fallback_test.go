@@ -214,7 +214,7 @@ func TestScopedWindowAtZeroPercentDoesNotMoveTheAccount(t *testing.T) {
 		Account: "work",
 		Default: true,
 		Status:  usage.LimitsReady,
-		Limits:  []contracts.Limit{{Scope: "opus", UsedPercent: 100}, {UsedPercent: 20}},
+		Limits:  []contracts.Limit{{Scope: "opal", UsedPercent: 100}, {UsedPercent: 20}},
 	}
 	h, fallback, st := newFallbackHandler(t, scopedSpent, readOf("perso", 10))
 
@@ -380,11 +380,11 @@ func TestTheAccountNoticeOfAnAdoptedSessionNamesItsGateway(t *testing.T) {
 	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "tg-42", "vendor", "banyan", "channel_id", "42", "gateways", "telegram", "shared", "true")); err != nil {
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "tg-42", "vendor", "banyan", "channel_id", "42", "gateways", "wireless", "shared", "true")); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(fallback.gateways) != 2 || fallback.gateways[0] != nil || !slices.Equal(fallback.gateways[1], []string{"telegram"}) {
-		t.Fatalf("notice gateways = %q, want the home for the first and telegram for the adopted one", fallback.gateways)
+	if len(fallback.gateways) != 2 || fallback.gateways[0] != nil || !slices.Equal(fallback.gateways[1], []string{"wireless"}) {
+		t.Fatalf("notice gateways = %q, want the home for the first and wireless for the adopted one", fallback.gateways)
 	}
 }

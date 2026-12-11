@@ -300,7 +300,7 @@ func TestPROpenRefusesAnOriginOffTheForge(t *testing.T) {
 
 	_, err := runPR(t, reg, verbPROpen, "--name", "alpha", "--title", "Titre", "--base", "master")
 	if !errors.Is(err, contracts.ErrForgeWrongHost) {
-		t.Fatalf("open on a gitlab origin = %v, want ErrForgeWrongHost", err)
+		t.Fatalf("open on a gitbox origin = %v, want ErrForgeWrongHost", err)
 	}
 	if !strings.Contains(err.Error(), "forge.example.test") {
 		t.Fatalf("error %q does not name the forge host", err)
@@ -322,7 +322,7 @@ func TestPROpenFailsWhenNoForgePluginIsBuilt(t *testing.T) {
 	if !errors.Is(err, forgeport.ErrNoPlugin) {
 		t.Fatalf("open without a plugin = %v, want ErrNoPlugin", err)
 	}
-	if !strings.Contains(err.Error(), "not built in") {
+	if !strings.Contains(err.Error(), "no forge plugin is built in") {
 		t.Fatalf("error %q does not say the plugin is missing", err)
 	}
 }

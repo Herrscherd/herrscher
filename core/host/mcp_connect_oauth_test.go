@@ -159,7 +159,7 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 			name: "english",
 			lang: i18n.English,
 			want: []string{
-				"the sign in of the MCP server notion has expired, connect it again",
+				"the sign in of the MCP server nettle has expired, connect it again",
 				"the sign in of the MCP server linear could not be renewed because its provider did not answer, try again later",
 			},
 		},
@@ -167,7 +167,7 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 			name: "french",
 			lang: i18n.French,
 			want: []string{
-				"la connexion du serveur MCP notion a expiré, reconnectez-le",
+				"la connexion du serveur MCP nettle a expiré, reconnectez-le",
 				"la connexion du serveur MCP linear n'a pas pu être renouvelée, le fournisseur n'a pas répondu, réessayez plus tard",
 			},
 		},
@@ -176,7 +176,7 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 			if err := store.AddMCPServers([]state.MCPServer{
-				{Name: oauthTestServer, Transport: "http", URL: "https://notion.example.test/mcp", Status: state.MCPPending, Cause: mcpregistry.CauseOAuthExpired},
+				{Name: oauthTestServer, Transport: "http", URL: "https://nettle.example.test/mcp", Status: state.MCPPending, Cause: mcpregistry.CauseOAuthExpired},
 				{Name: "linear", Transport: "http", URL: "https://linear.example.test/mcp", Status: state.MCPFailed, Cause: mcpregistry.CauseOAuthUnavailable},
 			}); err != nil {
 				t.Fatalf("AddMCPServers: %v", err)

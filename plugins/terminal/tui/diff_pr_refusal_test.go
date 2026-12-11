@@ -60,7 +60,7 @@ func TestPRRefusesWhicheverForgeTheHealthReportNames(t *testing.T) {
 }
 
 func TestPRRefusesWhenALimitedForgeFollowsAHealthyOne(t *testing.T) {
-	healthy := health.ForgeReport(contracts.ForgeConnection{Login: "octocat"})
+	healthy := health.ForgeReport(contracts.ForgeConnection{Login: "robin"})
 	limited, _ := health.ForgeFailure(&contracts.ForgeRateLimitedError{})
 	data, err := health.Encode(health.Snapshot{Checks: []health.Check{
 		{Group: health.GroupForge, Name: testForgeName, Report: healthy},
@@ -76,7 +76,7 @@ func TestPRRefusesWhenALimitedForgeFollowsAHealthyOne(t *testing.T) {
 }
 
 func TestPRRefusalGivesTheResetWhenTheReportCarriesIt(t *testing.T) {
-	connection := contracts.ForgeConnection{Login: "octocat", RateLimit: contracts.ForgeRateLimit{Remaining: 12, Reset: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)}}
+	connection := contracts.ForgeConnection{Login: "robin", RateLimit: contracts.ForgeRateLimit{Remaining: 12, Reset: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)}}
 	report := health.ForgeReport(connection)
 	facts := health.Facts{Forge: &health.Forge{Login: connection.Login, Quota: health.QuotaOf(connection.RateLimit)}}
 
@@ -144,7 +144,7 @@ func TestPRRefusalSaysTheCredentialWasRefused(t *testing.T) {
 }
 
 func TestPRRefusalSaysTheRepositoryIsUnreadable(t *testing.T) {
-	report := health.WithRepoAccess(health.ForgeReport(contracts.ForgeConnection{Login: "octocat"}), "o/r", errors.New("404 not found"))
+	report := health.WithRepoAccess(health.ForgeReport(contracts.ForgeConnection{Login: "robin"}), "o/r", errors.New("404 not found"))
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 

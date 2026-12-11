@@ -36,7 +36,7 @@ func TestALaunchWaitsAtMostItsBudgetForADeadProviderAndHoldsTheOutcome(t *testin
 	provider, calls := silentProvider(t)
 	dir := t.TempDir()
 	stale := oauthflow.Tokens{AccessToken: "AT-stale", RefreshToken: "RT-kept", Expiry: time.Now().Add(-time.Minute)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), stale); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
@@ -66,7 +66,7 @@ func TestAServerThatNeverAnswersItsProbeDoesNotHoldALaunchPastItsBudget(t *testi
 	server, _ := silentProvider(t)
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-fresh", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	started := time.Now()
@@ -87,7 +87,7 @@ func TestAHeldOutcomeLeavesTheOtherServersOfTheRegistryAlone(t *testing.T) {
 	provider, _ := silentProvider(t)
 	dir := t.TempDir()
 	stale := oauthflow.Tokens{AccessToken: "AT-stale", RefreshToken: "RT-kept", Expiry: time.Now().Add(-time.Minute)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), stale); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))

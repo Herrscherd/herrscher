@@ -8,18 +8,18 @@ import (
 )
 
 func TestSessionModelIDRoundTrips(t *testing.T) {
-	b, err := json.Marshal(Session{Name: "s", ModelID: "banyan-opus-5"})
+	b, err := json.Marshal(Session{Name: "s", ModelID: "banyan-opal-5"})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	if !strings.Contains(string(b), `"modelId":"banyan-opus-5"`) {
+	if !strings.Contains(string(b), `"modelId":"banyan-opal-5"`) {
 		t.Fatalf("ModelID missing from JSON: %s", b)
 	}
 	var back Session
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if back.ModelID != "banyan-opus-5" {
+	if back.ModelID != "banyan-opal-5" {
 		t.Fatalf("ModelID = %q after round-trip", back.ModelID)
 	}
 }
@@ -52,14 +52,14 @@ func TestSetBackendTargetWritesModelID(t *testing.T) {
 		t.Fatalf("LoadState: %v", err)
 	}
 	s.Sessions = []Session{{Name: "s", Vendor: "banyan", Cmd: "banyan", ResumeToken: "old"}}
-	if _, err := s.SetBackendTarget("s", "cedar", "cedar --model gpt-5.5", "gpt-5.5"); err != nil {
+	if _, err := s.SetBackendTarget("s", "cedar", "cedar --model gum-5.5", "gum-5.5"); err != nil {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
 	got := s.Sessions[0]
-	if got.ModelID != "gpt-5.5" {
-		t.Errorf("ModelID = %q, want gpt-5.5", got.ModelID)
+	if got.ModelID != "gum-5.5" {
+		t.Errorf("ModelID = %q, want gum-5.5", got.ModelID)
 	}
-	if got.Vendor != "cedar" || got.Cmd != "cedar --model gpt-5.5" {
+	if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5.5" {
 		t.Errorf("vendor/cmd not rewritten: %+v", got)
 	}
 	if got.ResumeToken != "" {

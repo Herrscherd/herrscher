@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"strings"
+	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,6 +11,48 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
+
+var errNoNode = errors.New("no node at this key")
+
+type verbMemory struct {
+	contracts.Memory
+
+	nodes map[string]contracts.Node
+}
+
+func (m *verbMemory) Record(_ context.Context, node contracts.Node) error {
+	m.nodes[node.Key] = node
+	return nil
+}
+
+func (m *verbMemory) Locate(_ context.Context, key string) (contracts.Location, error) {
+	if _, ok := m.nodes[key]; !ok {
+		return contracts.Location{}, errNoNode
+	}
+	return contracts.Location{File: "file:///notes/" + key + ".md", Link: "notes://open/" + key}, nil
+}
+
+func (m *verbMemory) Delete(_ context.Context, key string) error {
+	if _, ok := m.nodes[key]; !ok {
+		return errNoNode
+	}
+	delete(m.nodes, key)
+	return nil
+}
+
+func (m *verbMemory) Close() error { return nil }
+
+func useVerbMemory(t *testing.T) {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	mem := &verbMemory{nodes: make(map[string]contracts.Node)}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "notes", Category: contracts.CategoryMemory},
+		Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return mem, nil },
+	})
+}
 
 func mkReg(t *testing.T) *cli.Registry {
 	t.Helper()
@@ -22,7 +64,7 @@ func mkReg(t *testing.T) *cli.Registry {
 }
 
 func TestMemoryLocateVerb(t *testing.T) {
-	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	useVerbMemory(t)
 	reg := mkReg(t)
 	ctx := context.Background()
 	if _, err := reg.Dispatch(ctx, []string{"memory", "record", "--key", "a/b", "--kind", "decision", "--title", "T"}); err != nil {
@@ -36,16 +78,13 @@ func TestMemoryLocateVerb(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &loc); err != nil {
 		t.Fatalf("bad json %q: %v", out, err)
 	}
-	if !strings.HasSuffix(loc.File, "/a/b.md") {
-		t.Fatalf("File = %q", loc.File)
-	}
-	if !strings.Contains(loc.Link, "obsidian://open?vault=") {
-		t.Fatalf("Link = %q", loc.Link)
+	if want := (contracts.Location{File: "file:///notes/a/b.md", Link: "notes://open/a/b"}); loc != want {
+		t.Fatalf("location = %+v, want %+v", loc, want)
 	}
 }
 
 func TestMemoryRecordRejectsUnknownKind(t *testing.T) {
-	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	useVerbMemory(t)
 	reg := mkReg(t)
 	if _, err := reg.Dispatch(context.Background(), []string{"memory", "record", "--key", "z", "--kind", "bogus"}); err == nil {
 		t.Fatal("expected error for unknown kind")
@@ -53,7 +92,7 @@ func TestMemoryRecordRejectsUnknownKind(t *testing.T) {
 }
 
 func TestMemoryForgetVerb(t *testing.T) {
-	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	useVerbMemory(t)
 	reg := mkReg(t)
 	ctx := context.Background()
 	if _, err := reg.Dispatch(ctx, []string{"memory", "record", "--key", "x", "--kind", "decision"}); err != nil {

@@ -11,16 +11,16 @@ func TestAPluginDeclaredEnvPrefixMakesItsVariablesPlain(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 
-	if !IsSecretEnv("OBSIDIAN_VAULT") {
-		t.Fatal("OBSIDIAN_VAULT is plain before any plugin declares the OBSIDIAN_ prefix")
+	if !IsSecretEnv("NOTEBOOK_VAULT") {
+		t.Fatal("NOTEBOOK_VAULT is plain before any plugin declares the NOTEBOOK_ prefix")
 	}
 	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{
-		Kind:        "obsidian",
+		Kind:        "notebook",
 		Category:    contracts.CategoryMemory,
-		EnvPrefixes: []string{"OBSIDIAN_"},
+		EnvPrefixes: []string{"NOTEBOOK_"},
 	}})
-	if IsSecretEnv("OBSIDIAN_VAULT") {
-		t.Fatal("OBSIDIAN_VAULT is secret once a plugin declares the OBSIDIAN_ prefix")
+	if IsSecretEnv("NOTEBOOK_VAULT") {
+		t.Fatal("NOTEBOOK_VAULT is secret once a plugin declares the NOTEBOOK_ prefix")
 	}
 }
 

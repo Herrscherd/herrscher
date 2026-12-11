@@ -23,7 +23,7 @@ func completeTurnCapturing(t *testing.T, d *sessionDriver, reply contracts.Event
 			replies = append(replies, e)
 		}
 	}
-	d.terms = func() modelTerms { return modelTerms{rates: sonnetRates()} }
+	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
 
 	d.completeTurn(context.Background(), reply, time.Now(), 0, frame)
 

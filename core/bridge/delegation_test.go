@@ -95,7 +95,7 @@ func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
 	r := &countingRoster{
 		stubRoster: stubRoster{agents: []contracts.AgentInfo{
 			{Name: "cedar", Backend: "cedar"},
-			{Name: "cedar", Backend: "cedar", Role: "summary", Model: "gpt-mini"},
+			{Name: "cedar", Backend: "cedar", Role: "summary", Model: "gum-mini"},
 			{Name: "scout", Backend: "banyan"},
 		}},
 	}
@@ -103,7 +103,7 @@ func TestDelegationBlockReadsTheRosterOnceForRoles(t *testing.T) {
 	if r.rosterCalls != 1 {
 		t.Fatalf("roster read %d times, want one pass for agents and roles together", r.rosterCalls)
 	}
-	if !strings.Contains(got, "roles: summary=gpt-mini") {
+	if !strings.Contains(got, "roles: summary=gum-mini") {
 		t.Fatalf("block misses the role announced by the single pass:\n%s", got)
 	}
 }
@@ -125,8 +125,8 @@ func TestDelegationBlockWithoutRolesIsUnchanged(t *testing.T) {
 func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 	r := stubRoster{agents: []contracts.AgentInfo{
 		{Name: "cedar", Backend: "cedar", Summary: "writes code"},
-		{Name: "cedar", Backend: "cedar", Role: "summary", Model: "gpt-mini"},
-		{Name: "cedar", Backend: "cedar", Role: "research", Model: "banyan-haiku-5-5"},
+		{Name: "cedar", Backend: "cedar", Role: "summary", Model: "gum-mini"},
+		{Name: "cedar", Backend: "cedar", Role: "research", Model: "banyan-hazel-5-5"},
 		{Name: "scout", Backend: "banyan"},
 	}}
 	got := delegationBlock(testLogger(), r, i18n.English)
@@ -135,7 +135,7 @@ func TestDelegationBlockAnnouncesRolesWithTheirModels(t *testing.T) {
 		"⟢ fanout: <agent>/<role>",
 		"⟢ route/<role>: <mission>",
 		"Use only the roles listed for an agent",
-		"  - cedar (backend: cedar): writes code roles: research=banyan-haiku-5-5, summary=gpt-mini\n",
+		"  - cedar (backend: cedar): writes code roles: research=banyan-hazel-5-5, summary=gum-mini\n",
 		"  - scout (backend: banyan)\n",
 	} {
 		if !strings.Contains(got, want) {

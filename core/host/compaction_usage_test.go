@@ -88,63 +88,63 @@ func TestCompactionUsageBoundsWhatTheBackendSends(t *testing.T) {
 	}{
 		{
 			name:  "a plausible stage is copied as it is",
-			stats: stageStats("jev", contracts.CompactDone),
-			want:  *recordedCompaction("jev", contracts.CompactDone),
+			stats: stageStats("oak", contracts.CompactDone),
+			want:  *recordedCompaction("oak", contracts.CompactDone),
 		},
 		{
 			name:  "negative lengths and duration read as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, CharsBefore: -5, CharsAfter: -3, Duration: -time.Second},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, CharsBefore: -5, CharsAfter: -3, Duration: -time.Second},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "characters after are capped at the characters before",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, CharsBefore: 100, CharsAfter: 250},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone, CharsBefore: 100, CharsAfter: 100},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, CharsBefore: 100, CharsAfter: 250},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone, CharsBefore: 100, CharsAfter: 100},
 		},
 		{
 			name:  "negative characters before leave no characters after",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, CharsBefore: -10, CharsAfter: 40},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, CharsBefore: -10, CharsAfter: 40},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative call count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, Calls: -3},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, Calls: -3},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative kept count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, Kept: -3},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, Kept: -3},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative truncated count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, Truncated: -3},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, Truncated: -3},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative pruned count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, Pruned: -3},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, Pruned: -3},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative token count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, TokensRemoved: -300},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, TokensRemoved: -300},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative request count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, Requests: -1},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, Requests: -1},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a negative request token count reads as zero",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, RequestTokens: -900},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, RequestTokens: -900},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone},
 		},
 		{
 			name:  "a duration beyond a day is capped at a day",
-			stats: contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactDone, Duration: 1000 * time.Hour},
-			want:  usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone, Duration: maxCompactionDuration},
+			stats: contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactDone, Duration: 1000 * time.Hour},
+			want:  usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone, Duration: maxCompactionDuration},
 		},
 		{
 			name:  "a stage name beyond the cap is cut to its first runes",
@@ -176,18 +176,18 @@ func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 		{name: "no stats records nothing"},
 		{
 			name:  "a successful stage is recorded",
-			stats: []contracts.CompactStats{stageStats("jev", contracts.CompactDone)},
-			want:  []*usage.Compaction{recordedCompaction("jev", contracts.CompactDone)},
+			stats: []contracts.CompactStats{stageStats("oak", contracts.CompactDone)},
+			want:  []*usage.Compaction{recordedCompaction("oak", contracts.CompactDone)},
 		},
 		{
 			name:  "a failed stage is recorded with its outcome",
-			stats: []contracts.CompactStats{stageStats("jev", contracts.CompactFailed)},
-			want:  []*usage.Compaction{recordedFailure("jev", fellBackNote)},
+			stats: []contracts.CompactStats{stageStats("oak", contracts.CompactFailed)},
+			want:  []*usage.Compaction{recordedFailure("oak", fellBackNote)},
 		},
 		{
 			name: "a stage with an invalid outcome is left out, the others kept",
 			stats: []contracts.CompactStats{
-				stageStats("jev", 0),
+				stageStats("oak", 0),
 				stageStats("backend", contracts.CompactShort),
 			},
 			want: []*usage.Compaction{recordedCompaction("backend", contracts.CompactShort)},
@@ -239,7 +239,7 @@ func jsonOf(t *testing.T, value any) string {
 
 func TestRecordCompactionWithoutUsageSinkDoesNotPanic(t *testing.T) {
 	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
-	d.recordCompaction(t.Context(), []contracts.CompactStats{stageStats("jev", contracts.CompactDone)}, nil)
+	d.recordCompaction(t.Context(), []contracts.CompactStats{stageStats("oak", contracts.CompactDone)}, nil)
 }
 
 type slowFailure struct {
@@ -253,7 +253,7 @@ func (c slowFailure) Compact(_ context.Context, _ contracts.CompactRequest, _ fu
 
 func TestAFailedStageWithoutStatsLeavesAFailedEntry(t *testing.T) {
 	const wait = 20 * time.Millisecond
-	stages := []contracts.CompactStage{{Name: "jev", Compactor: recordedStage{name: "jev", compactor: slowFailure{wait: wait}}}}
+	stages := []contracts.CompactStage{{Name: "oak", Compactor: recordedStage{name: "oak", compactor: slowFailure{wait: wait}}}}
 	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
 	if err == nil {
 		t.Fatal("RunCompactStack returned no error, want the stage failure")
@@ -262,19 +262,19 @@ func TestAFailedStageWithoutStatsLeavesAFailedEntry(t *testing.T) {
 		t.Fatalf("StageStats = %+v, want one failed entry", result.StageStats)
 	}
 	got := result.StageStats[0]
-	if got.Stage != "jev" || got.Outcome != contracts.CompactFailed || got.Duration < wait {
-		t.Fatalf("StageStats[0] = %+v, want a failed jev entry timed over the stage's run", got)
+	if got.Stage != "oak" || got.Outcome != contracts.CompactFailed || got.Duration < wait {
+		t.Fatalf("StageStats[0] = %+v, want a failed oak entry timed over the stage's run", got)
 	}
 }
 
 func TestRecordedStageNamesTheStageAfterItsConfiguredName(t *testing.T) {
 	stats := stageStats("autre", contracts.CompactDone)
-	stages := []contracts.CompactStage{{Name: "jev", Compactor: recordedStage{name: "jev", compactor: statsCompactor{stats: &stats}}}}
+	stages := []contracts.CompactStage{{Name: "oak", Compactor: recordedStage{name: "oak", compactor: statsCompactor{stats: &stats}}}}
 	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
 	if err != nil {
 		t.Fatalf("RunCompactStack: %v", err)
 	}
-	if len(result.StageStats) != 1 || result.StageStats[0].Stage != "jev" {
+	if len(result.StageStats) != 1 || result.StageStats[0].Stage != "oak" {
 		t.Fatalf("StageStats = %+v, want one entry named after the configured stage", result.StageStats)
 	}
 }
@@ -296,7 +296,7 @@ func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 }
 
 func TestAnUnwiredStageLeavesNoEntry(t *testing.T) {
-	stages := []contracts.CompactStage{{Name: "jev", Compactor: recordedStage{name: "jev", compactor: historyStage{}}}}
+	stages := []contracts.CompactStage{{Name: "oak", Compactor: recordedStage{name: "oak", compactor: historyStage{}}}}
 	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
 	if !errors.Is(err, contracts.ErrNilCompactor) {
 		t.Fatalf("RunCompactStack = %v, want ErrNilCompactor", err)
@@ -347,9 +347,9 @@ func TestLastCompactionsReadsTheSevenDayWindow(t *testing.T) {
 	latest := now.Add(-time.Hour)
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{
-		{Time: now.Add(-2 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
-		{Time: latest, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactFailed}},
-		{Time: now.Add(-time.Minute), Session: "s1", Model: "opus", In: 5},
+		{Time: now.Add(-2 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone}},
+		{Time: latest, Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactFailed}},
+		{Time: now.Add(-time.Minute), Session: "s1", Model: "opal", In: 5},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -358,9 +358,9 @@ func TestLastCompactionsReadsTheSevenDayWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lastCompactions: %v", err)
 	}
-	got, ok := last["jev"]
+	got, ok := last["oak"]
 	if !ok || got.Outcome != contracts.CompactFailed || !got.At.Equal(latest) {
-		t.Fatalf("last jev run = %+v, %t, want the failed run at %v", got, ok, latest)
+		t.Fatalf("last oak run = %+v, %t, want the failed run at %v", got, ok, latest)
 	}
 }
 
@@ -369,7 +369,7 @@ func TestLastCompactionsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	dir := t.TempDir()
 	ledger := usage.Ledger{Dir: dir, Now: time.Now, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{
-		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
+		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -382,9 +382,9 @@ func TestLastCompactionsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	}
 	history := lastCompactions(ledger)
 	last, err := history.last, history.readErr
-	got, ok := last["jev"]
+	got, ok := last["oak"]
 	if !ok || got.Outcome != contracts.CompactDone {
-		t.Fatalf("last jev run = %+v, %t, want the run of the readable day", got, ok)
+		t.Fatalf("last oak run = %+v, %t, want the run of the readable day", got, ok)
 	}
 	if !errors.Is(err, usage.ErrLedgerTruncated) {
 		t.Fatalf("error = %v, want ErrLedgerTruncated for the skipped day", err)
@@ -396,7 +396,7 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 	dir := t.TempDir()
 	ledger := usage.Ledger{Dir: dir, Now: time.Now, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{
-		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
+		{Time: now, Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -409,14 +409,14 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 	if err == nil || errors.Is(err, usage.ErrLedgerTruncated) {
 		t.Fatalf("error = %v, want a hard read failure, not a skipped day", err)
 	}
-	got, ok := last["jev"]
+	got, ok := last["oak"]
 	if !ok || got.Outcome != contracts.CompactDone {
-		t.Fatalf("last jev run = %+v, %t, want the run of the day read after the unreadable one", got, ok)
+		t.Fatalf("last oak run = %+v, %t, want the run of the day read after the unreadable one", got, ok)
 	}
-	probes := compactionProbes([]string{"jev", "autre"}, history, func(string) *health.CompactionKey { return nil })
+	probes := compactionProbes([]string{"oak", "autre"}, history, func(string) *health.CompactionKey { return nil })
 	kept := probes[0].Check.Facts
 	if !kept.CompactionPartial || kept.CompactionUnknown || kept.Compaction == nil {
-		t.Fatalf("facts of jev = %+v, want partial with its run kept, not unknown", kept)
+		t.Fatalf("facts of oak = %+v, want partial with its run kept, not unknown", kept)
 	}
 	absent := probes[1].Check.Facts
 	if !absent.CompactionPartial || !absent.CompactionUnknown || absent.Compaction != nil {
@@ -428,15 +428,15 @@ func TestCompactionProbesReportTheKeyTheLastReplyAndTheLastError(t *testing.T) {
 	now := time.Now().UTC()
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{
-		{Time: now.Add(-3 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
-		{Time: now.Add(-time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactFailed, Note: "boom"}},
+		{Time: now.Add(-3 * time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone}},
+		{Time: now.Add(-time.Hour), Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactFailed, Note: "boom"}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
-	absent := func(string) *health.CompactionKey { return &health.CompactionKey{Env: "TYPESAFE_API_KEY"} }
-	probes := compactionProbes([]string{"jev"}, lastCompactions(ledger), absent)
+	absent := func(string) *health.CompactionKey { return &health.CompactionKey{Env: "PRUNER_API_KEY"} }
+	probes := compactionProbes([]string{"oak"}, lastCompactions(ledger), absent)
 	facts := probes[0].Check.Facts
-	if facts.CompactionKey == nil || facts.CompactionKey.Present || facts.CompactionKey.Env != "TYPESAFE_API_KEY" {
+	if facts.CompactionKey == nil || facts.CompactionKey.Present || facts.CompactionKey.Env != "PRUNER_API_KEY" {
 		t.Fatalf("key = %+v, want the variable named and absent", facts.CompactionKey)
 	}
 	if facts.CompactionSucceeded == nil || facts.CompactionSucceeded.Outcome != contracts.CompactDone {
@@ -458,8 +458,8 @@ func TestRequiredEnvNamesTheFirstRequiredVariable(t *testing.T) {
 		{name: "only optional settings", settings: []contracts.Setting{{Key: "pays", Env: "PAYS"}}},
 		{
 			name:     "the required variable",
-			settings: []contracts.Setting{{Key: "pays", Env: "PAYS"}, {Key: "cle", Env: "TYPESAFE_API_KEY", Required: true}},
-			want:     "TYPESAFE_API_KEY",
+			settings: []contracts.Setting{{Key: "pays", Env: "PAYS"}, {Key: "cle", Env: "PRUNER_API_KEY", Required: true}},
+			want:     "PRUNER_API_KEY",
 			ok:       true,
 		},
 	}
@@ -477,7 +477,7 @@ func TestLastCompactionsIgnoresRunsOutsideTheProbeWindow(t *testing.T) {
 	now := time.Now().UTC()
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{
-		{Time: now.AddDate(0, 0, -30), Session: "s1", Compaction: &usage.Compaction{Stage: "jev", Outcome: contracts.CompactDone}},
+		{Time: now.AddDate(0, 0, -30), Session: "s1", Compaction: &usage.Compaction{Stage: "oak", Outcome: contracts.CompactDone}},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -486,7 +486,7 @@ func TestLastCompactionsIgnoresRunsOutsideTheProbeWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lastCompactions: %v", err)
 	}
-	if got, ok := last["jev"]; ok {
-		t.Fatalf("last jev run = %+v, want none: the run is older than the probe window", got)
+	if got, ok := last["oak"]; ok {
+		t.Fatalf("last oak run = %+v, want none: the run is older than the probe window", got)
 	}
 }

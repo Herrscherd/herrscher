@@ -16,9 +16,9 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 	}{
 		{name: "option with a separate value", line: "tool --api-key hunter2", want: "tool --api-key …"},
 		{name: "secret option nested in the value of another option", line: "tool --args=--token=hunter2", want: "tool --args=--token=…"},
-		{name: "secret assignment nested in another assignment", line: "FOO=GITHUB_TOKEN=hunter2 cmd", want: "FOO=GITHUB_TOKEN=… cmd"},
-		{name: "secret assignment nested in an option value", line: "tool --env=GITHUB_TOKEN=hunter2", want: "tool --env=GITHUB_TOKEN=…"},
-		{name: "assignment revealed by a masked known token", line: "zqtk_abcdefghijklmnopqr=GITHUB_TOKEN=hunter2", want: "…=GITHUB_TOKEN=…"},
+		{name: "secret assignment nested in another assignment", line: "FOO=FORGE_TOKEN=hunter2 cmd", want: "FOO=FORGE_TOKEN=… cmd"},
+		{name: "secret assignment nested in an option value", line: "tool --env=FORGE_TOKEN=hunter2", want: "tool --env=FORGE_TOKEN=…"},
+		{name: "assignment revealed by a masked known token", line: "zqtk_abcdefghijklmnopqr=FORGE_TOKEN=hunter2", want: "…=FORGE_TOKEN=…"},
 		{name: "unclosed quote inside nested quotes joins the masked value", line: `a "b 'c \"d 'e --token x' f\" g" h`, want: `a "b 'c \"d 'e --token …" h`},
 		{name: "known token inside a quoted credential url", line: `tool "https://u:p@h/x zqtk_abcdefghijklmnopqr"`, want: `tool "https://h/x%20%E2%80%A6"`},
 		{name: "known token inside a single-quoted credential url", line: `tool 'https://u:p@h/x zqtk_abcdefghijklmnopqr'`, want: `tool 'https://h/x%20%E2%80%A6'`},
@@ -39,9 +39,9 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "option with a credential", line: "tool --credential hunter2", want: "tool --credential …"},
 		{name: "option with an auth segment", line: "tool --auth-token hunter2", want: "tool --auth-token …"},
 		{name: "option followed by another option", line: "tool --token --password hunter2", want: "tool --token --password …"},
-		{name: "env assignment with a token", line: "GITHUB_TOKEN=hunter2 gh pr list", want: "GITHUB_TOKEN=… gh pr list"},
+		{name: "env assignment with a token", line: "FORGE_TOKEN=hunter2 gh pr list", want: "FORGE_TOKEN=… gh pr list"},
 		{name: "env assignment with a long name", line: "AWS_SECRET_ACCESS_KEY=hunter2 aws s3 ls", want: "AWS_SECRET_ACCESS_KEY=… aws s3 ls"},
-		{name: "env assignment inside a quoted command", line: "bash -c 'GITHUB_TOKEN=hunter2 run'", want: "bash -c 'GITHUB_TOKEN=… run'"},
+		{name: "env assignment inside a quoted command", line: "bash -c 'FORGE_TOKEN=hunter2 run'", want: "bash -c 'FORGE_TOKEN=… run'"},
 		{name: "bearer header in single quotes", line: "curl -H 'Authorization: Bearer hunter2' https://x.example", want: "curl -H 'Authorization: Bearer …' https://x.example"},
 		{name: "basic header in double quotes", line: `curl -H "Authorization: Basic hunter2" https://x.example`, want: `curl -H "Authorization: Basic …" https://x.example`},
 		{name: "bearer header unquoted", line: "curl -H Authorization:Bearer hunter2 https://x.example", want: "curl -H Authorization:Bearer … https://x.example"},
@@ -97,7 +97,7 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "curl in backticks", line: "echo `curl -u a:secret1 x`", want: "echo `curl -u a:… x`"},
 		{name: "mysql in backticks", line: "echo `mysql -p secret2 db`", want: "echo `mysql -p … db`"},
 		{name: "sshpass in backticks", line: "echo `sshpass -p secret9 ssh h`", want: "echo `sshpass -p … ssh h`"},
-		{name: "variable in backticks", line: "a=`GITHUB_TOKEN=secret14`", want: "a=`GITHUB_TOKEN=…`"},
+		{name: "variable in backticks", line: "a=`FORGE_TOKEN=secret14`", want: "a=`FORGE_TOKEN=…`"},
 		{name: "header in quoted backticks", line: "echo \"`curl -H 'X-Auth-Token: secret15' u`\"", want: "echo \"`curl -H 'X-Auth-Token: …' u`\""},
 		{name: "spaced password from a substitution", line: `mysql -p $(echo -n hunter2) db`, want: `mysql -p … db`},
 		{name: "attached password from a substitution", line: `sshpass -p$(echo -n hunter2) ssh h`, want: `sshpass -p… ssh h`},
@@ -178,10 +178,10 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "mixed empty quotes before an assignment", line: `export ''""TOKEN=SEKRIT`, want: `export ''""TOKEN=…`},
 		{name: "three empty quotes before a password option", line: `mysql ""''""-p12 db`, want: `mysql ""''""-p… db`},
 		{name: "empty quotes inside a word stay", line: `echo a""""b`, want: `echo a""""b`},
-		{name: "double quoted assignment name", line: `env "GITHUB_TOKEN"=SEK tool`, want: `env "GITHUB_TOKEN"=… tool`},
-		{name: "single quoted assignment name", line: `export 'GITHUB_TOKEN'=SEK`, want: `export 'GITHUB_TOKEN'=…`},
-		{name: "quoted assignment name with a quoted value", line: `env "GITHUB_TOKEN"="a b" tool`, want: `env "GITHUB_TOKEN"=… tool`},
-		{name: "quoted assignment name in a nested script", line: `sh -c "sh -c \"env \\\"GITHUB_TOKEN\\\"=SEK\""`, want: `sh -c "sh -c \"env \\\"GITHUB_TOKEN\\\"=…\""`},
+		{name: "double quoted assignment name", line: `env "FORGE_TOKEN"=SEK tool`, want: `env "FORGE_TOKEN"=… tool`},
+		{name: "single quoted assignment name", line: `export 'FORGE_TOKEN'=SEK`, want: `export 'FORGE_TOKEN'=…`},
+		{name: "quoted assignment name with a quoted value", line: `env "FORGE_TOKEN"="a b" tool`, want: `env "FORGE_TOKEN"=… tool`},
+		{name: "quoted assignment name in a nested script", line: `sh -c "sh -c \"env \\\"FORGE_TOKEN\\\"=SEK\""`, want: `sh -c "sh -c \"env \\\"FORGE_TOKEN\\\"=…\""`},
 		{name: "quoted public assignment name stays", line: `echo "PATH"=/bin`, want: `echo "PATH"=/bin`},
 		{name: "quoted secret word without assignment stays", line: `echo "TOKEN" SEK`, want: `echo "TOKEN" SEK`},
 		{name: "user password from a substitution", line: `curl -u user:$(cat pass) https://x`, want: `curl -u user:… https://x`},
@@ -239,7 +239,7 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "option named passphrase", line: "tool --passphrase hunter2 x", want: "tool --passphrase … x"},
 		{name: "mysqldump attached password", line: "mysqldump -phunter2 db", want: "mysqldump -p… db"},
 		{name: "mysql attached password by path", line: "/usr/bin/mysql -phunter2 db", want: "/usr/bin/mysql -p… db"},
-		{name: "option with a long secret word as suffix", line: "tool --githubtoken hunter2", want: "tool --githubtoken …"},
+		{name: "option with a long secret word as suffix", line: "tool --forgetoken hunter2", want: "tool --forgetoken …"},
 		{name: "env assignment with a long secret word as suffix", line: "MYAPPSECRET=hunter2 run", want: "MYAPPSECRET=… run"},
 		{name: "key file option keeps its name", line: "tool --key-file /path/k", want: "tool --key-file …"},
 		{name: "password file env keeps its name", line: "PASSWORD_FILE=/path run", want: "PASSWORD_FILE=… run"},
@@ -258,9 +258,9 @@ func TestRedactCommandMasksEachKnownForm(t *testing.T) {
 		{name: "curl attached user and password", line: "curl -uuser:hunter2", want: "curl -uuser:…"},
 		{name: "known token after a dash", line: "tool --x-zqtk_abcdefghijklmnopqrstuvwx", want: "tool --x-…"},
 		{name: "curl user inside an echo", line: "echo curl -u a:b", want: "echo curl -u a:…"},
-		{name: "env option with an equals sign", line: "docker run --env=GITHUB_TOKEN=hunter2 img", want: "docker run --env=GITHUB_TOKEN=… img"},
+		{name: "env option with an equals sign", line: "docker run --env=FORGE_TOKEN=hunter2 img", want: "docker run --env=FORGE_TOKEN=… img"},
 		{name: "option inside a double-quoted script keeps its closing quote", line: `bash -c "tool --token X"`, want: `bash -c "tool --token …"`},
-		{name: "env inside a single-quoted script keeps its closing quote", line: "bash -c 'GITHUB_TOKEN=hunter2'", want: "bash -c 'GITHUB_TOKEN=…'"},
+		{name: "env inside a single-quoted script keeps its closing quote", line: "bash -c 'FORGE_TOKEN=hunter2'", want: "bash -c 'FORGE_TOKEN=…'"},
 		{name: "url with an at sign only in its query is masked whole on purpose", line: "curl https://host.example?x=a@b", want: "curl …"},
 		{name: "secret option inside a quoted value of a plain option", line: `tool --msg "hi --token hunter2"`, want: `tool --msg "hi --token …"`},
 		{name: "secret option inside nested quotes", line: `bash -c "tool --msg 'x --token hunter2'"`, want: `bash -c "tool --msg 'x --token …'"`},
@@ -428,14 +428,14 @@ func TestRedactCommandStaysLinearOnEscapedJSON(t *testing.T) {
 	assertLinearRedaction(t, small, large, "escaped JSON")
 }
 
-const linearSlack = 4
+const linearMargin = 4
 
 func assertLinearRedaction(t *testing.T, small, large, shape string) {
 	t.Helper()
 	smallTime := bestRedactTime(small)
 	largeTime := bestRedactTime(large)
 	sizeRatio := float64(len(large)) / float64(len(small))
-	if float64(largeTime) > linearSlack*sizeRatio*float64(smallTime) {
+	if float64(largeTime) > linearMargin*sizeRatio*float64(smallTime) {
 		t.Fatalf("RedactCommand took %v on %d bytes against %v on %d of %s: super-linear growth", largeTime, len(large), smallTime, len(small), shape)
 	}
 }

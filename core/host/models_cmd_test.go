@@ -12,7 +12,7 @@ func TestModelsListJSONShape(t *testing.T) {
 	entries := []CatalogEntry{{
 		Vendor: "banyan",
 		ModelSpec: contracts.ModelSpec{
-			ID: "banyan-opus-5", Label: "Opus 5", Arg: "banyan-opus-5",
+			ID: "banyan-opal-5", Label: "Opal 5", Arg: "banyan-opal-5",
 			Efforts: []string{"low", "high"}, Route: contracts.RouteNative, InputPrice: 5,
 		},
 	}}
@@ -37,7 +37,7 @@ func TestModelsListJSONShape(t *testing.T) {
 		t.Fatalf("got %d models, want 1", len(got.Models))
 	}
 	m := got.Models[0]
-	if m.ID != "banyan-opus-5" || m.Label != "Opus 5" || m.Route != "native" || m.Vendor != "banyan" || m.InputPrice != 5 {
+	if m.ID != "banyan-opal-5" || m.Label != "Opal 5" || m.Route != "native" || m.Vendor != "banyan" || m.InputPrice != 5 {
 		t.Fatalf("unexpected payload: %+v", m)
 	}
 	if len(m.Efforts) != 2 {

@@ -54,6 +54,26 @@ func TestStoreSetSoul(t *testing.T) {
 	}
 }
 
+func TestStoreSoulReadsPersona(t *testing.T) {
+	s := NewStore(t.TempDir())
+	if _, err := s.Create(CreateSpec{Name: "reviewer", Soul: "review diffs"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	got, err := s.Soul("reviewer")
+	if err != nil {
+		t.Fatalf("soul: %v", err)
+	}
+	if got != "review diffs" {
+		t.Fatalf("soul = %q", got)
+	}
+	if _, err := s.Soul("ghost"); err == nil {
+		t.Fatal("expected error for absent agent")
+	}
+	if _, err := s.Soul("Re vue"); err == nil {
+		t.Fatal("expected error for invalid name")
+	}
+}
+
 func TestStoreCreateSeedsFiles(t *testing.T) {
 	s := NewStore(t.TempDir())
 	a, err := s.Create(CreateSpec{Name: "roblox", Soul: "You are Roblox."})

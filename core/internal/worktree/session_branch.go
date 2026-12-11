@@ -28,3 +28,15 @@ func SessionBranch(ctx context.Context, worktrees BranchReader, path string) (st
 	}
 	return branch, nil
 }
+
+// CheckedOutBranch returns the branch checked out in the worktree at path, or an empty name when it cannot be read.
+func CheckedOutBranch(ctx context.Context, branches BranchReader, path string) string {
+	if path == "" {
+		return ""
+	}
+	branch, err := branches.BranchAt(ctx, path)
+	if err != nil {
+		return ""
+	}
+	return branch
+}

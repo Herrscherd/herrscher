@@ -81,7 +81,7 @@ func TestSessionInfosExposeRecordedBase(t *testing.T) {
 	}
 
 	bases := make(map[string]string)
-	for _, info := range sessionInfos(st, t.TempDir(), transcripts.NewCache(discardLogger()), compactPolicy(0), modelTermsFor(nil)) {
+	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil)) {
 		bases[info.Name] = info.Base
 	}
 	if bases["gamma"] != "develop" || bases["alpha"] != "" {

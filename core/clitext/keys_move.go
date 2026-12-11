@@ -8,6 +8,7 @@ const (
 	CmdHelpSessionMove                = "cli.help.cmd.session.move"
 	CmdParamSessionMoveName           = "cli.help.param.session.move.name"
 	CmdParamSessionMoveHost           = "cli.help.param.session.move.host"
+	CmdParamSessionMoveWait           = "cli.help.param.session.move.wait"
 	HostFaultMoveNoName               = "cli.host.fault.move_no_name"
 	HostFaultMoveNoHost               = "cli.host.fault.move_no_host"
 	HostFaultMoveSameHost             = "cli.host.fault.move_same_host"
@@ -48,6 +49,7 @@ func moveKeys() map[Key][]string {
 		CmdHelpSessionMove:                nil,
 		CmdParamSessionMoveName:           nil,
 		CmdParamSessionMoveHost:           nil,
+		CmdParamSessionMoveWait:           nil,
 		HostFaultMoveNoName:               nil,
 		HostFaultMoveNoHost:               nil,
 		HostFaultMoveSameHost:             nil,

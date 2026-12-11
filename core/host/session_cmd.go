@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 var (
@@ -39,14 +40,15 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 
 func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) error {
 	seen := newSeenTable(time.Now())
+	branches := worktree.NewWorktreer(cliMessages, instID)
 	return addVerbs(
 		reg,
 		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendVerb(sessions),
 		sessionPickVerb(cliMessages, lang, approvals, sessions),
-		sessionInfoVerb(store, partDir, sessions, models, folds),
+		sessionInfoVerb(store, partDir, sessions, models, folds, branches),
 		sessionChangesVerb(cliMessages, lang, store),
-		sessionOverviewVerb(overviewSource{st: store, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
+		sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
 		sessionSeenVerb(seen),
 		sessionScrollbackVerb(store.Log(), partDir, lang),
 		sessionWatchVerb(sessions.messages, store, sessions.journal),
@@ -156,11 +158,11 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	return nil
 }
 
-func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache) contracts.Cmd {
+func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) contracts.Cmd {
 	return contracts.New(nsSession, "info").
 		Help(clitext.CmdHelpSessionInfo).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(sessionInfos(store, partDir, folds, sessions.compaction, modelTermsFor(models)))
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			b, err := json.Marshal(sessionInfos(ctx, store, partDir, folds, branches, sessions.compaction, modelTermsFor(models)))
 			return contracts.DataResult(string(b)), err
 		})
 }
@@ -168,8 +170,8 @@ func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable,
 func sessionOverviewVerb(src overviewSource) contracts.Cmd {
 	return contracts.New(nsSession, "overview").Reads().
 		Help(clitext.CmdHelpSessionOverview).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(src.overviews())
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			b, err := json.Marshal(src.overviews(ctx))
 			return contracts.DataResult(string(b)), err
 		})
 }

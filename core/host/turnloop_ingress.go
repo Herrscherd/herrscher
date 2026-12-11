@@ -193,7 +193,7 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound) b
 	})
 	select {
 	case d.queue <- queued{
-		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Text: inbound.Text, Attachments: atts},
+		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts},
 		origin:     inbound.Conversation,
 		interrupts: d.interrupts.Load(),
 	}:

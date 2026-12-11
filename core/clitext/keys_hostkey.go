@@ -14,6 +14,8 @@ const (
 	HostSessionsUnlimited     = "cli.host.sessions.unlimited"
 	HostLoadLine              = "cli.host.load.line"
 	HostLoadUnknown           = "cli.host.load.unknown"
+	HostResourcesLine         = "cli.host.resources.line"
+	HostResourcesUnknown      = "cli.host.resources.unknown"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
 	HostWarnUnpinned          = "cli.host.warn.unpinned"
@@ -78,6 +80,8 @@ const (
 const (
 	ParamPinned = "Pinned"
 	ParamLoad   = "Load"
+	ParamCores  = "Cores"
+	ParamMemory = "Memory"
 )
 
 func hostKeyKeys() map[Key][]string {
@@ -94,6 +98,8 @@ func hostKeyKeys() map[Key][]string {
 		HostSessionsUnlimited:     nil,
 		HostLoadLine:              {ParamLoad},
 		HostLoadUnknown:           nil,
+		HostResourcesLine:         {ParamCores, ParamMemory},
+		HostResourcesUnknown:      nil,
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnUnpinned:          {ParamHost},

@@ -1394,6 +1394,11 @@
     "other": "destination host (local for this machine)"
   },
   {
+    "id": "cli.help.param.session.move.wait",
+    "description": "Help of the --wait param of the command session move",
+    "other": "wait for the session to be between two turns instead of refusing while it works"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Error of session move without --name",
     "other": "name the session to move with --name"
@@ -2683,6 +2688,11 @@
     "id": "cli.help.param.session.create.vendor",
     "description": "Help of the --vendor param of the command session create",
     "other": "agent backend vendor, one of the installed backends"
+  },
+  {
+    "id": "cli.help.param.session.create.effort",
+    "description": "Help of session create, the reasoning effort, one of the efforts the model offers",
+    "other": "Reasoning effort of the session, one of the efforts the model offers"
   },
   {
     "id": "cli.help.param.session.create.model",
@@ -7376,6 +7386,16 @@
     "other": "load not measured"
   },
   {
+    "id": "cli.host.resources.line",
+    "description": "Reply of host list and host check, the CPU count and the RAM of a host",
+    "other": "{{.Cores}} CPU, {{.Memory}} GiB RAM"
+  },
+  {
+    "id": "cli.host.resources.unknown",
+    "description": "Reply of host list and host check, a host whose CPU and RAM were never measured",
+    "other": "CPU and RAM not measured"
+  },
+  {
     "id": "cli.host.list.detail",
     "description": "Line of host list under a host, its key state, sessions and load",
     "other": "  {{.Key}}, sessions {{.Sessions}}, {{.Load}}"
@@ -7654,6 +7674,11 @@
     "id": "cli.host.report.git",
     "description": "Line of the host check report: cli.host.report.git",
     "other": "- git: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.resources",
+    "description": "Line of the host check report: cli.host.report.resources",
+    "other": "- hardware: {{.Value}}"
   },
   {
     "id": "cli.whoami.row",

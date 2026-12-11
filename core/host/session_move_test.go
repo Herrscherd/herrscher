@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
@@ -450,5 +451,55 @@ func TestMoveRevertFailureKeepsTheDestinationAndSaysSo(t *testing.T) {
 	}
 	if slices.Contains(calls, "origin.retire") {
 		t.Fatalf("the origin must not be retired when the state did not switch back: %v", calls)
+	}
+}
+
+func TestMoveWithWaitMovesOnceTheTurnEnds(t *testing.T) {
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
+	f.deps.wait = moveWaitPolicy{poll: time.Millisecond, limit: 5 * time.Second}
+	claims := 0
+	f.deps.claim = func(string) (func(), bool) {
+		claims++
+		return func() {}, claims > 3
+	}
+	if _, err := f.deps.run(t.Context(), contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}}); err != nil {
+		t.Fatalf("move --wait: %v", err)
+	}
+	if claims != 4 {
+		t.Fatalf("claims = %d, want the move to poll until the turn ended", claims)
+	}
+	sess, _ := f.st.FindSession("alpha")
+	if sess.Host != "spare" {
+		t.Fatalf("session host = %q, want the destination once the turn ended", sess.Host)
+	}
+}
+
+func TestMoveWithWaitGivesUpAtItsLimitAndReservesNothing(t *testing.T) {
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
+	f.deps.wait = moveWaitPolicy{poll: time.Millisecond, limit: 20 * time.Millisecond}
+	f.deps.claim = func(string) (func(), bool) { return nil, false }
+	reserved := 0
+	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) {
+		reserved++
+		return state.NoHostSlot(), nil
+	}
+	_, err := f.deps.run(t.Context(), contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}})
+	if !errors.Is(err, errMoveBusy) {
+		t.Fatalf("err = %v, want errMoveBusy after the limit", err)
+	}
+	if reserved != 0 || len(f.restart) != 0 {
+		t.Fatalf("a move that never got its turn reserved %d place(s) and restarted %v", reserved, f.restart)
+	}
+}
+
+func TestMoveWithWaitStopsWhenTheCallerIsGone(t *testing.T) {
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
+	f.deps.wait = moveWaitPolicy{poll: time.Millisecond, limit: time.Minute}
+	f.deps.claim = func(string) (func(), bool) { return nil, false }
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := f.deps.run(ctx, contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the cancellation", err)
 	}
 }

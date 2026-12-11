@@ -1394,6 +1394,11 @@
     "other": "hôte de destination (local pour cette machine)"
   },
   {
+    "id": "cli.help.param.session.move.wait",
+    "description": "Aide du param\u00e8tre --wait de la commande session move",
+    "other": "attendre que la session soit entre deux tours au lieu de refuser pendant qu'elle travaille"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Erreur de session move sans --name",
     "other": "nommer la session à déplacer avec --name"
@@ -2683,6 +2688,11 @@
     "id": "cli.help.param.session.create.vendor",
     "description": "Help of the --vendor param of the command session create",
     "other": "fournisseur du backend d'agent, l'un des backends installés"
+  },
+  {
+    "id": "cli.help.param.session.create.effort",
+    "description": "Aide de session create, l'effort de raisonnement, parmi ceux que le modèle propose",
+    "other": "Effort de raisonnement de la session, parmi ceux que le modèle propose"
   },
   {
     "id": "cli.help.param.session.create.model",
@@ -7361,6 +7371,16 @@
     "other": "charge non mesurée"
   },
   {
+    "id": "cli.host.resources.line",
+    "description": "Reply of host list and host check, the CPU count and the RAM of a host",
+    "other": "{{.Cores}} CPU, {{.Memory}} Gio de RAM"
+  },
+  {
+    "id": "cli.host.resources.unknown",
+    "description": "Reply of host list and host check, a host whose CPU and RAM were never measured",
+    "other": "CPU et RAM non mesurés"
+  },
+  {
     "id": "cli.host.list.detail",
     "description": "Line of host list under a host, its key state, sessions and load",
     "other": "  {{.Key}}, sessions {{.Sessions}}, {{.Load}}"
@@ -7639,6 +7659,11 @@
     "id": "cli.host.report.git",
     "description": "Line of the host check report: cli.host.report.git",
     "other": "- git: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.resources",
+    "description": "Line of the host check report: cli.host.report.resources",
+    "other": "- matériel: {{.Value}}"
   },
   {
     "id": "cli.whoami.row",

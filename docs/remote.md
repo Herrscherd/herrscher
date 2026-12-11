@@ -147,6 +147,10 @@ herrscher host set build1 --allow-all-projects
   `host list` shows each host's key state, sessions and last measured load. The
   same figures are in `host list --json`. The independent ssh calls of one host
   run at the same time, and their notes are printed in a fixed order.
+- `host check` also reads the CPU count and the total RAM of the host, and stores them
+  beside the load: `host list` and `host check` print them, and `host list --json` carries
+  them as `cores`, `memorybytes` and `resourcesat`, and `host check --json` as `cores` and
+  `memoryBytes`. A host never measured says so.
 
 ### Hosts registered before pinning
 
@@ -159,7 +163,10 @@ the fingerprint to confirm, and `host trust <name> --host-key SHA256:...` pins i
 ### Moving a session
 
 `herrscher session move --name <session> --host <host>` moves a session to another host. Name `local`
-as the host to bring it back to this machine
+as the host to bring it back to this machine. Add `--wait` to queue the move behind the turn in
+progress: the daemon polls the session every 200 milliseconds, moves it as soon as the turn ends,
+and gives up after 30 minutes, reserving nothing, when the session stays busy. Without `--wait` a
+busy session still refuses at once. A caller that goes away stops the wait too.
 (`TestE2EMovingASessionToTheHostAndBackKeepsItsWork`). Nothing moves a session on its own: the
 operator asks for it, and it runs only between two turns. A turn in progress, or messages still queued
 for the session, refuses the move before anything is touched.

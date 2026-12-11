@@ -154,6 +154,7 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		host := &hosts[idx]
 		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
 		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, store.SessionsOn(host.Name)))
+		fmt.Fprintf(&body, "  %s\n", resourcesText(cliMessages, lang, host.Cores, host.MemoryBytes))
 		if projectsUnset(*host) {
 			fmt.Fprintf(&body, "  %s\n", projectsUnsetText(cliMessages, lang, host.Name))
 		}
@@ -193,6 +194,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
+	rep.Cores, rep.MemoryBytes = host.Cores, host.MemoryBytes
 	if projectsUnset(host) {
 		rep.Notes = append(rep.Notes, projectsUnsetText(cliMessages, lang(), name))
 	}
@@ -217,7 +219,8 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportSSH, yesNo(cliMessages, lang, rep.Reachable)))
 	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, orAbsent(cliMessages, lang, rep.Herrscher)))
 	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, yesNo(cliMessages, lang, rep.Workspace)))
-	fmt.Fprint(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, yesNo(cliMessages, lang, rep.Git)))
+	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, yesNo(cliMessages, lang, rep.Git)))
+	fmt.Fprint(&body, hostReportLine(cliMessages, lang, clitext.HostReportResources, resourcesText(cliMessages, lang, rep.Cores, rep.MemoryBytes)))
 	for _, n := range rep.Notes {
 		fmt.Fprintf(&body, "\n  %s", n)
 	}

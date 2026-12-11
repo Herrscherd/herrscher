@@ -179,7 +179,7 @@ func TestHostCheckKeepsAProjectListEditedWhileItProbed(t *testing.T) {
 		t.Fatal(err)
 	}
 	load := 0.5
-	probe := hostProbe{pinned: "SHA256:a", scanned: "SHA256:b", load: &load, loadAt: time.Now()}
+	probe := hostProbe{pinned: "SHA256:a", scanned: "SHA256:b", load: &load, measuredAt: time.Now()}
 	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
 		t.Fatal(err)
 	}

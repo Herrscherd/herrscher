@@ -176,6 +176,7 @@ const (
 	CmdParamSessionCreateMemoryAgent      = "cli.help.param.session.create.memory_agent"
 	CmdParamSessionCreateMemoryProject    = "cli.help.param.session.create.memory_project"
 	CmdParamSessionCreateModel            = "cli.help.param.session.create.model"
+	CmdParamSessionCreateEffort           = "cli.help.param.session.create.effort"
 	CmdParamSessionCreateName             = "cli.help.param.session.create.name"
 	CmdParamSessionCreateParent           = "cli.help.param.session.create.parent"
 	CmdParamSessionCreateProject          = "cli.help.param.session.create.project"
@@ -429,6 +430,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCreateMemoryAgent:      nil,
 		CmdParamSessionCreateMemoryProject:    nil,
 		CmdParamSessionCreateModel:            nil,
+		CmdParamSessionCreateEffort:           nil,
 		CmdParamSessionCreateName:             nil,
 		CmdParamSessionCreateParent:           nil,
 		CmdParamSessionCreateProject:          nil,

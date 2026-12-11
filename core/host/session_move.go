@@ -20,7 +20,10 @@ import (
 const (
 	verbMove         = "move"
 	paramMoveHost    = "host"
+	paramMoveWait    = "wait"
 	moveRestartGrace = 5 * time.Second
+	moveWaitPoll     = 200 * time.Millisecond
+	moveWaitLimit    = 30 * time.Minute
 )
 
 var (
@@ -41,10 +44,16 @@ type moveTarget struct {
 	worktree    string
 }
 
+type moveWaitPolicy struct {
+	poll  time.Duration
+	limit time.Duration
+}
+
 type moveDeps struct {
 	cliMessages *clitext.Messages
 	lang        languageSource
 	store       *state.State
+	wait        moveWaitPolicy
 	reserve     func(ctx context.Context, host string) (*state.HostSlot, error)
 	claim       func(session string) (func(), bool)
 	sides       func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
@@ -66,6 +75,7 @@ func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *stat
 		cliMessages: cliMessages,
 		lang:        lang,
 		store:       store,
+		wait:        moveWaitPolicy{poll: moveWaitPoll, limit: moveWaitLimit},
 		reserve:     services.reserve,
 		claim:       services.claim,
 		sides:       services.sides,
@@ -109,6 +119,7 @@ func sessionMoveVerb(deps moveDeps) contracts.Cmd {
 		Help(clitext.CmdHelpSessionMove).
 		Param(paramName, clitext.CmdParamSessionMoveName, true).
 		Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).
+		Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).
 		Do(cli.Handler(deps.run))
 }
 
@@ -140,9 +151,9 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 			return "", err
 		}
 	}
-	release, idle := d.claim(name)
-	if !idle {
-		return "", errMoveBusy
+	release, err := d.claimTurn(ctx, name, input.Bool(paramMoveWait))
+	if err != nil {
+		return "", err
 	}
 	defer release()
 	slot, err := d.reserve(ctx, destination)
@@ -166,6 +177,32 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 		return "", moveFailure(err)
 	}
 	return d.reply(name, destination, outcome, sess), nil
+}
+
+func (d moveDeps) claimTurn(ctx context.Context, name string, wait bool) (func(), error) {
+	release, idle := d.claim(name)
+	if idle {
+		return release, nil
+	}
+	if !wait {
+		return nil, errMoveBusy
+	}
+	limit := time.NewTimer(d.wait.limit)
+	defer limit.Stop()
+	ticker := time.NewTicker(d.wait.poll)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-limit.C:
+			return nil, errMoveBusy
+		case <-ticker.C:
+		}
+		if release, idle := d.claim(name); idle {
+			return release, nil
+		}
+	}
 }
 
 func (d moveDeps) commit(sess state.Session, destination, worktree string, resume bool) func(context.Context) error {

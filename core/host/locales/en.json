@@ -298,6 +298,26 @@
     "other": "unknown model \"{{.Model}}\" (not offered under route policy \"{{.Policy}}\")"
   },
   {
+    "id": "model.effort_unsupported",
+    "description": "An effort the model does not offer, Model is the model, Effort the effort asked, Offered the efforts it offers",
+    "other": "effort \"{{.Effort}}\" is not offered by model \"{{.Model}}\" (offered: {{.Offered}})"
+  },
+  {
+    "id": "model.effort_none",
+    "description": "A model that takes no effort level, Model is the model",
+    "other": "model \"{{.Model}}\" takes no effort level, drop --effort"
+  },
+  {
+    "id": "model.effort_needs_model",
+    "description": "An effort given with no model to check it against, Effort is the effort",
+    "other": "effort \"{{.Effort}}\" needs a model, pass --model or set a default model"
+  },
+  {
+    "id": "model.effort_set",
+    "description": "An effort given while the command already sets one",
+    "other": "the command already sets --effort, drop one of the two"
+  },
+  {
     "id": "model.backend_mismatch",
     "description": "A model that belongs to another backend than the one requested, Model is the model, Owner the backend that offers it, Requested the backend asked for",
     "other": "model \"{{.Model}}\" belongs to backend \"{{.Owner}}\", but backend \"{{.Requested}}\" was requested; pick a model offered by \"{{.Requested}}\" or switch the vendor"

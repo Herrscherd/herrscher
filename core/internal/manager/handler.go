@@ -48,6 +48,7 @@ type Handler struct {
 	coord            coordinationReader
 	seed             func(name, task string) bool
 	validateModel    func(vendor, modelID string) error
+	validateEffort   func(cmd, modelID, effort string) error
 	validateAccount  func(vendor, profile string) error
 	gate             func(vendor string) (grain, why string)
 	trackedConsent   func(ctx context.Context, session, rel string, ask bool) bool
@@ -337,6 +338,11 @@ func (h *Handler) checkSpawnSource(cmdExplicit bool, modelID string) error {
 // spawn failure, or worse, as a turn silently run on the machine's own login.
 func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.validateModel = fn }
 
+// SetEffortValidator wires the check of `--effort` on session create against the efforts the resolved model offers.
+func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error) {
+	h.validateEffort = fn
+}
+
 // SetGateResolver wires the per-vendor approval granularity, read by the host
 // from the compiled backends' manifests. Until it is set, every vendor reports
 // that it enforces nothing, which is the only truthful answer a daemon with
@@ -384,6 +390,13 @@ func (h *Handler) checkModel(vendor, modelID string) error {
 		return nil
 	}
 	return h.validateModel(vendor, modelID)
+}
+
+func (h *Handler) checkEffort(cmd, modelID, effort string) error {
+	if effort == "" || h.validateEffort == nil {
+		return nil
+	}
+	return h.validateEffort(cmd, modelID, effort)
 }
 
 func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {

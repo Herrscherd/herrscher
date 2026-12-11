@@ -46,6 +46,9 @@ var ErrDigestCommand = errors.New("the binary digest command failed on the host"
 // ErrLoadUnreadable reports a load average command whose output has no number.
 var ErrLoadUnreadable = errors.New("the load average could not be read")
 
+// ErrResourcesUnreadable reports a CPU and memory command whose output lacks either figure.
+var ErrResourcesUnreadable = errors.New("the cpu count and memory could not be read")
+
 // ErrRSAKeyTooShort reports an RSA host key shorter than minRSAHostKeyBits.
 var ErrRSAKeyTooShort = errors.New("the host RSA key is shorter than 3072 bits and is refused")
 
@@ -367,4 +370,66 @@ func ParseLoad(out string) (float64, error) {
 		return 0, fmt.Errorf("%w: %q", ErrLoadUnreadable, out)
 	}
 	return load, nil
+}
+
+// Resources is the CPU count and the total memory of a host.
+type Resources struct {
+	CPUs        int
+	MemoryBytes uint64
+}
+
+// ResourcesArgv prints the CPU count and total memory of a host, on Linux and on macOS.
+func ResourcesArgv() []string {
+	return []string{"sh", "-c", `echo "cpus $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; if [ -r /proc/meminfo ]; then echo "memory_kb $(awk '/^MemTotal:/{print $2}' /proc/meminfo)"; else echo "memory_bytes $(sysctl -n hw.memsize)"; fi`}
+}
+
+const (
+	resourceFieldCount = 2
+	decimalBase        = 10
+	uintBitSize        = 64
+	bytesPerKiB        = 1 << 10
+)
+
+// ParseResources reads the output of ResourcesArgv, failing when either figure is missing.
+func ParseResources(out string) (Resources, error) {
+	var res Resources
+	var haveCPUs, haveMemory bool
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != resourceFieldCount {
+			continue
+		}
+		if cpus, ok := parseCPUs(fields); ok {
+			res.CPUs, haveCPUs = cpus, true
+		}
+		if memory, ok := parseMemory(fields); ok {
+			res.MemoryBytes, haveMemory = memory, true
+		}
+	}
+	if !haveCPUs || !haveMemory || res.CPUs == 0 {
+		return Resources{}, fmt.Errorf("%w: %q", ErrResourcesUnreadable, out)
+	}
+	return res, nil
+}
+
+func parseCPUs(fields []string) (int, bool) {
+	if fields[0] != "cpus" {
+		return 0, false
+	}
+	cpus, err := strconv.Atoi(fields[1])
+	return cpus, err == nil
+}
+
+func parseMemory(fields []string) (uint64, bool) {
+	var unit uint64
+	switch fields[0] {
+	case "memory_kb":
+		unit = bytesPerKiB
+	case "memory_bytes":
+		unit = 1
+	default:
+		return 0, false
+	}
+	value, err := strconv.ParseUint(fields[1], decimalBase, uintBitSize)
+	return value * unit, err == nil
 }

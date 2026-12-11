@@ -56,6 +56,7 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 			Home    string   `json:"home"`
 			Tags    []string `json:"tags"`
 			Backend string   `json:"backend"`
+			Soul    string   `json:"soul"`
 		}
 		rows := make([]row, 0, len(agents))
 		for i := range agents {
@@ -64,7 +65,11 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 			if tags == nil {
 				tags = []string{}
 			}
-			rows = append(rows, row{Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend})
+			soul, err := h.agents.Soul(listed.Name)
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			rows = append(rows, row{Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul})
 		}
 		buf, err := json.Marshal(rows)
 		if err != nil {

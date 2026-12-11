@@ -298,6 +298,26 @@
     "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"
   },
   {
+    "id": "model.effort_unsupported",
+    "description": "Un effort que le modèle ne propose pas, Model est le modèle, Effort l'effort demandé, Offered les efforts qu'il propose",
+    "other": "effort « {{.Effort}} » non proposé par le modèle « {{.Model}} » (proposés : {{.Offered}})"
+  },
+  {
+    "id": "model.effort_none",
+    "description": "Un modèle sans niveau d'effort, Model est le modèle",
+    "other": "le modèle « {{.Model}} » n'a pas de niveau d'effort, retirez --effort"
+  },
+  {
+    "id": "model.effort_needs_model",
+    "description": "Un effort donné sans modèle pour le vérifier, Effort est l'effort",
+    "other": "l'effort « {{.Effort}} » demande un modèle, passez --model ou définissez un modèle par défaut"
+  },
+  {
+    "id": "model.effort_set",
+    "description": "Un effort donné alors que la commande en fixe déjà un",
+    "other": "la commande fixe déjà --effort, retirez l'un des deux"
+  },
+  {
     "id": "model.backend_mismatch",
     "description": "Un modèle qui appartient à un autre backend que celui demandé, Model est le modèle, Owner le backend qui le propose, Requested le backend demandé",
     "other": "le modèle « {{.Model}} » appartient au backend « {{.Owner}} », mais le backend « {{.Requested}} » a été demandé ; choisissez un modèle proposé par « {{.Requested}} » ou change de vendor"

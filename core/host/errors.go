@@ -324,6 +324,48 @@ func (e *modelBackendMismatchError) render(messages *hostMessages, lang i18n.Lan
 	return messages.text(lang, "model.backend_mismatch", map[string]any{modelParam: e.Model, "Owner": e.Owner, "Requested": e.Requested})
 }
 
+type unsupportedEffortError struct {
+	Model   string
+	Effort  string
+	Offered []string
+}
+
+func (e *unsupportedEffortError) Error() string {
+	if len(e.Offered) == 0 {
+		return fmt.Sprintf("model %q takes no effort level, drop --effort", e.Model)
+	}
+	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, strings.Join(e.Offered, ", "))
+}
+
+func (e *unsupportedEffortError) render(messages *hostMessages, lang i18n.Language) string {
+	if len(e.Offered) == 0 {
+		return messages.text(lang, "model.effort_none", map[string]any{modelParam: e.Model})
+	}
+	return messages.text(lang, "model.effort_unsupported", map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": strings.Join(e.Offered, ", ")})
+}
+
+type effortNeedsModelError struct {
+	Effort string
+}
+
+func (e *effortNeedsModelError) Error() string {
+	return fmt.Sprintf("effort %q needs a model, pass --model or set a default model", e.Effort)
+}
+
+func (e *effortNeedsModelError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "model.effort_needs_model", map[string]any{"Effort": e.Effort})
+}
+
+type effortAlreadySetError struct{}
+
+func (e *effortAlreadySetError) Error() string {
+	return "the command already sets --effort, drop one of the two"
+}
+
+func (e *effortAlreadySetError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, "model.effort_set", nil)
+}
+
 type unknownWorkerRoleError struct {
 	Agent string
 	Role  string

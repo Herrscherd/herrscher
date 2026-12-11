@@ -62,7 +62,7 @@ func TestSessionInfosCarryTheRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := make(map[string]string)
-	for _, info := range sessionInfos(st, t.TempDir(), transcripts.NewCache(discardLogger()), compactPolicy(0), modelTermsFor(nil)) {
+	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil)) {
 		got[info.Name] = info.Repo
 	}
 	if got["demo"] != "api" {

@@ -32,11 +32,12 @@ func TestAgentListJSON(t *testing.T) {
 		Name    string   `json:"name"`
 		Tags    []string `json:"tags"`
 		Backend string   `json:"backend"`
+		Soul    string   `json:"soul"`
 	}
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("unmarshal %q: %v", out, err)
 	}
-	if len(got) != 1 || got[0].Name != "roblox-dev" || got[0].Backend != "cedar" {
+	if len(got) != 1 || got[0].Name != "roblox-dev" || got[0].Backend != "cedar" || got[0].Soul != "PERSONA" {
 		t.Fatalf("unexpected: %+v", got)
 	}
 	found := false

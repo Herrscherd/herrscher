@@ -28,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -36,6 +37,7 @@ const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
 	forges       *connectorHost
+	branches     worktree.BranchReader
 	lang         i18n.Language
 	language     languageSource
 	st           *state.State
@@ -139,7 +141,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{})}
 	created.bindSessionState()
 	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
@@ -385,10 +387,10 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 }
 
 func (h *hub) Sessions() []contracts.SessionInfo {
-	return sessionInfos(h.st, h.partDir, h.folds, h.sessions.compaction, modelTermsFor(h.models))
+	return sessionInfos(context.Background(), h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, modelTermsFor(h.models))
 }
 
-func sessionInfos(st *state.State, partDir string, folds *transcripts.Cache, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
+func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
 	sessions := st.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	for idx := range sessions {
@@ -415,9 +417,19 @@ func sessionInfos(st *state.State, partDir string, folds *transcripts.Cache, pol
 			Language:           knownSessionLanguage(live),
 			PullRequest:        sessionPullRequest(live),
 			Base:               live.Base,
+			Host:               live.Host,
+			Branch:             localBranch(ctx, branches, live),
+			Account:            live.Account,
 		})
 	}
 	return out
+}
+
+func localBranch(ctx context.Context, branches worktree.BranchReader, sess state.Session) string {
+	if sess.Host != "" {
+		return ""
+	}
+	return worktree.CheckedOutBranch(ctx, branches, sess.Worktree)
 }
 
 func sessionPullRequest(s state.Session) contracts.SessionPullRequest {

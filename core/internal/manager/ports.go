@@ -16,6 +16,7 @@ type agentStore interface {
 	Create(spec agent.CreateSpec) (agent.Agent, error)
 	Get(name string) (agent.Agent, bool)
 	List() ([]agent.Agent, error)
+	Soul(name string) (string, error)
 	SetSoul(name, soul string) error
 	Reply(name string) (contracts.ReplyRule, error)
 	SetReply(name string, rule contracts.ReplyRule) error

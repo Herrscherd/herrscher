@@ -9,6 +9,7 @@ const (
 	HostReportHerrscher = "cli.host.report.herrscher"
 	HostReportWorkspace = "cli.host.report.workspace"
 	HostReportGit       = "cli.host.report.git"
+	HostReportResources = "cli.host.report.resources"
 	WhoamiRow           = "cli.whoami.row"
 	WhoamiUnset         = "cli.whoami.unset"
 	WhoamiEmpty         = "cli.whoami.empty"
@@ -44,6 +45,7 @@ func hostRowKeys() map[Key][]string {
 		HostReportHerrscher: {ParamValue},
 		HostReportWorkspace: {ParamValue},
 		HostReportGit:       {ParamValue},
+		HostReportResources: {ParamValue},
 		WhoamiRow:           {ParamKey, ParamNote},
 		WhoamiUnset:         nil,
 		WhoamiEmpty:         nil,

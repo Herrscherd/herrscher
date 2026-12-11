@@ -3,8 +3,8 @@
 // binary. It exposes the always-on daemon (serve/bridge/service), the session
 // verbs, and the host self-management verbs (init/plugin/update/install). It
 // stays gateway-agnostic: it never imports a concrete chat adapter, driving
-// platforms only through the contracts gateway port. Output is deliberately minimal so an LLM driving it spends few
-// tokens.
+// platforms only through the contracts gateway port. Output is deliberately
+// minimal so an LLM driving it spends few tokens.
 //
 // Config (env): the active gateway plugin declares its own required vars;
 // the host resolves them generically.

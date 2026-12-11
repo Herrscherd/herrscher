@@ -832,8 +832,7 @@ grouped by context prefix, and none is bound or executed here:
 - `transcript:exit`, `transcript:toggleShowAll`
 - `voice:pushToTalk`
 
-Of Claude's 148 reference names, 44 run here, the fourteen in the first table are
-bound by default and do nothing yet, and the 90 bullets make up the rest. The
+The actions in the first table are bound by default and do nothing yet. The
 names are declared by the Claude backend plugin, in the `Keybindings` of its
 `BackendDeclaration`, and the terminal accepts what the installed backends
 declare.

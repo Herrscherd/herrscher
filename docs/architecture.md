@@ -10,8 +10,8 @@ wiring file ever sees two concrete types at once.
 A purity test (`TestTheHostNamesNoPluginOrVendor`, in `purity_test.go`) reads the
 whole module and fails the build when a file other than `plugins.go` imports a
 plugin module, or when an identifier, a string, a comment, a catalogue or test
-data names a plugin or a vendor. Its exemptions are whole identifiers or exact
-files, each with its reason, and one that no longer matches anything fails too.
+data names a plugin or a vendor. Its exemptions are whole identifiers, exact
+texts, files or folders, each with its reason, and one that no longer matches anything fails too.
 
 ## A plugin brings all of its own code
 

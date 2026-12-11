@@ -42,7 +42,7 @@ func LaunchSettings() []contracts.Setting {
 			Help: clitext.SettingTerminalLearn,
 		},
 		{
-			Key: SetExtractor, Env: "TERMINAL_EXTRACTOR", Default: "llm",
+			Key: SetExtractor, Env: "TERMINAL_EXTRACTOR", Default: "default",
 			Help: clitext.SettingTerminalExtractor,
 		},
 		{

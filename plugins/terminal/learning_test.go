@@ -25,8 +25,8 @@ func TestDefaultSessionAsksToLearn(t *testing.T) {
 		t.Fatalf("created %d sessions, want 1", len(c.created))
 	}
 	spec := c.created[0]
-	if spec.Extractor != "llm" {
-		t.Fatalf("Extractor = %q, want llm; without one nothing is ever distilled", spec.Extractor)
+	if spec.Extractor != "default" {
+		t.Fatalf("Extractor = %q, want default; without one nothing is ever distilled", spec.Extractor)
 	}
 	if spec.ConsolidateEvery != 10 {
 		t.Fatalf("ConsolidateEvery = %d, want 10", spec.ConsolidateEvery)

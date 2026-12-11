@@ -143,7 +143,7 @@ func TestPRRefusesAChannelWithoutASession(t *testing.T) {
 	}
 }
 
-func TestPRRefusesTopalhWhenTheForgeIsNotConnected(t *testing.T) {
+func TestPRRefusesToPushWhenTheForgeIsNotConnected(t *testing.T) {
 	dir := initRepo(t)
 	gitIn(t, dir, "checkout", "-q", "-b", "feature")
 	writeAndCommitBase(t, dir)

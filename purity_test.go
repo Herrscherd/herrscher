@@ -80,6 +80,12 @@ func genericPluginNames() []string {
 	return []string{"cursor", "llm", "mail", "orchestrator"}
 }
 
+const boundMention = `\bmail(_|box)|\bmail-mcp|(?-i:Cursor|cursor|[Mm]ail|LLM|llm)(?-i:Backend|Account|Broker|Instance|Connector|Extractor)s?\b`
+
+func pluginNamesRefusedAlone() []string {
+	return []string{"cursor", "llm", "mail"}
+}
+
 type piece struct {
 	line int
 	text string
@@ -111,7 +117,7 @@ func newPurityScan(root fs.FS) (*purityScan, error) {
 		scan.addPluginName(base)
 	}
 	scan.words = append(scan.words, vendorWords()...)
-	scan.qualified = regexp.MustCompile(`(?i)\b(` + strings.Join(bases, "|") + `)\b|\.cursor[/"]|cursor[-_](agent|api|cmd)`)
+	scan.qualified = regexp.MustCompile(`(?i)\b(` + strings.Join(bases, "|") + `)\b|\.cursor[/"]|cursor[-_](agent|api|cmd)|` + boundMention)
 	return scan, nil
 }
 
@@ -233,7 +239,7 @@ func judgeNode(node ast.Node, judge func(token.Pos, string)) bool {
 
 func (s *purityScan) cannotMention(source []byte) bool {
 	lowered := strings.ToLower(string(source))
-	return !strings.Contains(lowered, "cursor") && !s.qualified.Match(source) &&
+	return !slices.ContainsFunc(pluginNamesRefusedAlone(), func(name string) bool { return strings.Contains(lowered, name) }) && !s.qualified.Match(source) &&
 		!slices.ContainsFunc(s.words, func(word string) bool { return strings.Contains(lowered, word) })
 }
 
@@ -341,7 +347,7 @@ func (s *purityScan) mention(text string) string {
 	if found := s.qualified.FindString(text); found != "" {
 		return found
 	}
-	if value, err := strconv.Unquote(text); err == nil && strings.EqualFold(value, "cursor") {
+	if value, err := strconv.Unquote(text); err == nil && slices.Contains(pluginNamesRefusedAlone(), strings.ToLower(value)) {
 		return value
 	}
 	lowered := strings.ToLower(text)
@@ -436,6 +442,10 @@ func TestThePurityScanFindsEveryForbiddenMention(t *testing.T) {
 		"short vendor identifier":      {"core/a.go", "package core\nvar useGPTKey bool\n"},
 		"string":                       {"core/a.go", "package core\nconst name = \"the Acme CLI\"\n"},
 		"generic name as a module":     {"core/a.go", "package core\nconst name = \"herrscher-mail\"\n"},
+		"generic name on its own":      {"core/a.go", "package core\nconst extractor = \"llm\"\n"},
+		"setting of a connector":       {"core/a.go", "package core\nconst key = \"mail_instances\"\n"},
+		"broker of a connector":        {"core/a.go", "package core\nfunc mailBroker() {}\n"},
+		"account of a backend":         {"core/a.go", "package core\ntype CursorAccount struct{}\n"},
 		"comment":                      {"core/a.go", "package core\n// like acme does\n"},
 		"catalogue text":               {"core/locales/en.json", `[{"id":"a.b","other":"Sign in to Acme"}]`},
 		"catalogue key":                {"core/locales/en.json", `[{"id":"a.acme","other":"Sign in"}]`},

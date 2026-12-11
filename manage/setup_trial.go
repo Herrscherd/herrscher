@@ -46,7 +46,11 @@ func (modules setupModules) trials(chosen moduleSet, value func(string) string) 
 			continue
 		}
 		argv := trial(trialPrompt)
-		specs = append(specs, trialSpec{section: mod.Kind, command: setupCommand{name: argv[0], args: argv[1:], env: secretEnv(mod, value)}})
+		section := ""
+		if mod.screen() != nil {
+			section = mod.Kind
+		}
+		specs = append(specs, trialSpec{section: section, command: setupCommand{name: argv[0], args: argv[1:], env: secretEnv(mod, value)}})
 	}
 	return specs
 }
@@ -94,12 +98,18 @@ func trialFailureLines(messages *clitext.Messages, spec trialSpec, output string
 			lines = append(lines, out)
 		}
 	}
-	return append(lines, trialRemedy(messages, spec, err))
+	if remedy := trialRemedy(messages, spec, err); remedy != "" {
+		lines = append(lines, remedy)
+	}
+	return lines
 }
 
 func trialRemedy(messages *clitext.Messages, spec trialSpec, err error) string {
 	if errors.Is(err, exec.ErrNotFound) {
 		return msg(messages, clitext.SetupTrialMissing, clitext.Params{clitext.ParamName: spec.command.name})
+	}
+	if spec.section == "" {
+		return ""
 	}
 	return msg(messages, clitext.SetupTrialRemedy, clitext.Params{clitext.ParamCommand: commandName(invokedBinary(os.Args)) + " setup " + spec.section})
 }

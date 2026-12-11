@@ -13,7 +13,7 @@ func TestSentinelsReadAsEnglishSentences(t *testing.T) {
 		errNoVersions, errNoHostModule, errNotCompiledIn, errNotModulePath,
 		errUnknownKind, errInvalidModulePath, errEmptyStack, errUnknownAction,
 		errMarkerNotFound, errDuplicateMarker, errMarkerOrder, errNoGatewayCreds,
-		errIncompleteCreds, errNoProbeCommand, errNoProbeMessage, ErrSetupName, ErrSetupModuleTaken, ErrSetupHostVariable, errInstallAborted, errStepStillRuns, errUnknownSection, errNeedsTerminal,
+		errIncompleteCreds, errNoProbeCommand, errNoProbeMessage, ErrSetupName, ErrSetupModuleTaken, ErrSetupHostVariable, ErrSetupSystemVariable, ErrSetupVariableTaken, errInstallAborted, errStepStillRuns, errUnknownSection, errNeedsTerminal,
 	}
 	for _, sentinel := range sentinels {
 		text := sentinel.Error()

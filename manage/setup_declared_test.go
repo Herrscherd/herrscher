@@ -307,8 +307,12 @@ func TestASetupTheHostCannotShowIsRefusedAtStartup(t *testing.T) {
 			Setup:    &contracts.SetupDeclaration{Module: "example.com/" + kind, About: "fixture.about"},
 		}
 	}
-	field := plugin("elm")
-	field.Setup.Screen = &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{{Key: "token", Env: envGatewayToken, Label: "fixture.token"}}}}}
+	writing := func(kind, env string) contracts.Plugin {
+		written := plugin(kind)
+		written.Setup.Screen = &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{{Key: "token", Env: env, Label: "fixture.token"}}}}}
+		return written
+	}
+	reader := contracts.Plugin{Manifest: contracts.Manifest{Kind: "ash", Config: []contracts.Setting{{Key: "token", Env: "ASH_TOKEN"}}}}
 	sameModule := plugin("ash")
 	sameModule.Setup.Module = "example.com/elm"
 	broken := plugin("elm")
@@ -322,7 +326,13 @@ func TestASetupTheHostCannotShowIsRefusedAtStartup(t *testing.T) {
 		"check verb":         {[]contracts.Plugin{plugin("check")}, ErrSetupName},
 		"same name":          {[]contracts.Plugin{plugin("elm"), plugin("elm")}, ErrSetupName},
 		"same module":        {[]contracts.Plugin{plugin("elm"), sameModule}, ErrSetupModuleTaken},
-		"host variable":      {[]contracts.Plugin{field}, ErrSetupHostVariable},
+		"host variable":      {[]contracts.Plugin{writing("elm", envGatewayToken)}, ErrSetupHostVariable},
+		"lower case host":    {[]contracts.Plugin{writing("elm", "herrscher_model")}, ErrSetupHostVariable},
+		"system variable":    {[]contracts.Plugin{writing("elm", "PATH")}, ErrSetupSystemVariable},
+		"system family":      {[]contracts.Plugin{writing("elm", "LD_PRELOAD")}, ErrSetupSystemVariable},
+		"own variables":      {[]contracts.Plugin{writing("elm", "ELM_TOKEN"), writing("ash", "ASH_TOKEN")}, nil},
+		"written twice":      {[]contracts.Plugin{writing("elm", "ASH_TOKEN"), writing("ash", "ASH_TOKEN")}, ErrSetupVariableTaken},
+		"read by another":    {[]contracts.Plugin{writing("elm", "ASH_TOKEN"), reader}, ErrSetupVariableTaken},
 		"text of the host":   {[]contracts.Plugin{broken}, contracts.ErrSetupText},
 		"kind that is empty": {[]contracts.Plugin{plugin("")}, ErrSetupName},
 	}
@@ -332,5 +342,28 @@ func TestASetupTheHostCannotShowIsRefusedAtStartup(t *testing.T) {
 				t.Fatalf("ValidateSetups = %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestACompiledPluginHidesItsInstallableEntry(t *testing.T) {
+	plugins := []contracts.Plugin{{
+		Manifest: contracts.Manifest{Kind: "elm", Category: contracts.CategoryGateway},
+		Setup:    &contracts.SetupDeclaration{Module: "example.com/elm"},
+	}}
+	installable := `[
+		{"module":"example.com/elm","category":"gateway","kind":"renamed"},
+		{"module":"example.com/fork","category":"gateway","kind":"elm"},
+		{"module":"example.com/ash","category":"gateway","kind":"ash"}
+	]`
+	modules, err := joinModules(plugins, []byte(installable))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, mod := range modules {
+		paths = append(paths, mod.Path)
+	}
+	if want := []string{"example.com/ash", "example.com/elm"}; !slices.Equal(paths, want) {
+		t.Fatalf("modules = %v, want %v", paths, want)
 	}
 }

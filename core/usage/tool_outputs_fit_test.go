@@ -113,7 +113,7 @@ func cheapestSkipped(t *testing.T, kept, outputs []contextwindow.ToolOutput) (co
 func TestLedgerLineNamesTheToolOutputsKey(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
-	record := Record{Time: testNow(), Session: "s", Model: "opus", ToolOutputs: []contextwindow.ToolOutput{{Tool: "bash", Calls: 1, Tokens: 3}}}
+	record := Record{Time: testNow(), Session: "s", Model: "opal", ToolOutputs: []contextwindow.ToolOutput{{Tool: "bash", Calls: 1, Tokens: 3}}}
 	if err := ledger.Append(t.Context(), []Record{record}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -173,7 +173,7 @@ func lineWithOutputs(record Record, outputs []contextwindow.ToolOutput) int {
 }
 
 func TestFitToolOutputsPaysTheFrameOnceForAllTheKeptTools(t *testing.T) {
-	record := Record{Time: testNow(), Session: "s", Model: "opus"}
+	record := Record{Time: testNow(), Session: "s", Model: "opal"}
 	tail := []contextwindow.ToolOutput{{Tool: "b", Calls: 1, Tokens: 2}, {Tool: "c", Calls: 1, Tokens: 1}}
 	first := func(size int) []contextwindow.ToolOutput {
 		return append([]contextwindow.ToolOutput{{Tool: strings.Repeat("x", size), Calls: 1, Tokens: 3}}, tail...)

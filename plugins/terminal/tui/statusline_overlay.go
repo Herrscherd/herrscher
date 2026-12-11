@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"cmp"
+	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -31,9 +33,12 @@ func barScriptSample(trans translator) []string {
 	}
 }
 
-func barJSONSample() []string {
+func (m *model) barJSONSample() []string {
+	info := m.knownActiveInfo()
+	vendor := strconv.Quote(cmp.Or(info.Backend, "backend"))
+	modelName := strconv.Quote(cmp.Or(info.Model, "model"))
 	return []string{
-		`{ "session": "tui-v2", "vendor": "claude", "model": "opus",`,
+		`{ "session": "tui-v2", "vendor": ` + vendor + `, "model": ` + modelName + `,`,
 		`  "mode": "manuel", "gateway": "terminal",`,
 		`  "git": { "repo": "herrscher", "branch": "feat/tui-v2",`,
 		`           "worktree": ".worktrees/tui-v2" },`,
@@ -244,7 +249,7 @@ func (m *model) statuslinePane(width, budget int) []string {
 	}
 	blocks := [][]string{
 		append([]string{m.paneHeading(headStyle, m.tr.t("tui.statusline.script_heading", nil), barScriptNote)}, paneBody(bodyStyle, barScriptSample(m.tr))...),
-		append([]string{"", m.paneHeading(m.st.dim.Bold(true), m.tr.t("tui.statusline.json_caption", nil), m.tr.t("tui.statusline.json_note", nil))}, paneBody(m.st.dim, barJSONSample())...),
+		append([]string{"", m.paneHeading(m.st.dim.Bold(true), m.tr.t("tui.statusline.json_caption", nil), m.tr.t("tui.statusline.json_note", nil))}, paneBody(m.st.dim, m.barJSONSample())...),
 		append([]string{"", m.paneHeading(m.st.dim.Bold(true), barConfigPath, "")}, m.statuslineTOMLLines()...),
 	}
 	lines := foldPaneBlocks(blocks, budget)

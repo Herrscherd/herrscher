@@ -121,11 +121,11 @@ func TestAnUnconfiguredSkillsPluginIsSkipped(t *testing.T) {
 	dst := t.TempDir()
 	out, notes := installPluginSkills(context.Background(), testTranslator(), []contracts.Plugin{{
 		Manifest: contracts.Manifest{
-			Kind:     "superset",
+			Kind:     "playbook",
 			Category: contracts.CategorySkills,
-			Config:   []contracts.Setting{{Key: "home", Env: "SUPERSET_HOME", Required: true}},
+			Config:   []contracts.Setting{{Key: "home", Env: "PLAYBOOK_HOME", Required: true}},
 		},
-		Skills: tree("superset-session", nil),
+		Skills: tree("playbook-session", nil),
 	}}, noEnv, dst)
 	if !out.Empty() {
 		t.Fatalf("an unconfigured skills plugin installs nothing, got %+v", out)
@@ -133,7 +133,7 @@ func TestAnUnconfiguredSkillsPluginIsSkipped(t *testing.T) {
 	if len(notes) != 1 {
 		t.Fatalf("it must be named once, got %v", notes)
 	}
-	for _, want := range []string{"superset", "missing required config", "home", "SUPERSET_HOME"} {
+	for _, want := range []string{"playbook", "missing required config", "home", "PLAYBOOK_HOME"} {
 		if !strings.Contains(notes[0], want) {
 			t.Errorf("the note should carry %q, got %q", want, notes[0])
 		}
@@ -144,9 +144,9 @@ func TestASkillsFactoryThatDeclinesIsReportedAndIsolated(t *testing.T) {
 	dst := t.TempDir()
 	out, notes := installPluginSkills(context.Background(), testTranslator(), []contracts.Plugin{
 		{
-			Manifest: contracts.Manifest{Kind: "superset", Category: contracts.CategorySkills},
+			Manifest: contracts.Manifest{Kind: "playbook", Category: contracts.CategorySkills},
 			Skills: func(context.Context, contracts.PluginConfig) (fs.FS, error) {
-				return nil, errors.New("no Superset install at /nowhere")
+				return nil, errors.New("no Playbook install at /nowhere")
 			},
 		},
 		{
@@ -157,10 +157,10 @@ func TestASkillsFactoryThatDeclinesIsReportedAndIsolated(t *testing.T) {
 	if len(out.Installed) != 1 || out.Installed[0] != "demo" {
 		t.Fatalf("one plugin declining must not stop the next, got %+v", out)
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "superset") || !strings.Contains(notes[0], "/nowhere") {
+	if len(notes) != 1 || !strings.Contains(notes[0], "playbook") || !strings.Contains(notes[0], "/nowhere") {
 		t.Fatalf("the refusal must be reported with its reason, got %v", notes)
 	}
-	if _, err := os.Stat(filepath.Join(dst, "superset-session")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dst, "playbook-session")); !os.IsNotExist(err) {
 		t.Error("a declined plugin must leave nothing behind")
 	}
 }

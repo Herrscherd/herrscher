@@ -17,7 +17,7 @@ func TestIsSecretEnvClassifiesTheNameOfAVariable(t *testing.T) {
 		"LC_SECRET":              true,
 		"GATEWAY_BOT_TOKEN_ID":   true,
 		"PASSWORD_ID":            true,
-		"TELEGRAM_BOT_TOKEN_CMD": true,
+		"WIRELESS_BOT_TOKEN_CMD": true,
 		"GIT_CREDENTIAL_CMD":     true,
 		"GATEWAY_USER_ID":        false,
 		"HERRSCHER_OWNER_ID":     false,

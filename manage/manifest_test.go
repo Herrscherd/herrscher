@@ -67,7 +67,7 @@ func TestRemovePlugin(t *testing.T) {
 }
 
 func TestRemovePluginAbsent(t *testing.T) {
-	_, changed, err := removePlugin(testMessages(), sample, "github.com/acme/nope")
+	_, changed, err := removePlugin(testMessages(), sample, "example.com/acme/nope")
 	if err != nil {
 		t.Fatal(err)
 	}

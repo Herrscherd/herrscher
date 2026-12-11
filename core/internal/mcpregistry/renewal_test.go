@@ -29,7 +29,7 @@ func providerAnswering(t *testing.T, status int, body string) *httptest.Server {
 }
 
 func oauthRecordAt(tokenURL string) state.MCPServer {
-	record := oauthRecord("notion")
+	record := oauthRecord("nettle")
 	record.OAuth.TokenURL = tokenURL
 	return record
 }
@@ -39,7 +39,7 @@ func TestAProviderOutageMarksOnlyTheOAuthServerUnavailable(t *testing.T) {
 	provider := providerAnswering(t, http.StatusServiceUnavailable, `{"error":"temporarily_unavailable"}`)
 	dir := t.TempDir()
 	stale := oauthflow.Tokens{AccessToken: "AT-stale", RefreshToken: "RT-kept", Expiry: time.Now().Add(-time.Minute)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), stale); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
@@ -55,9 +55,9 @@ func TestAProviderOutageMarksOnlyTheOAuthServerUnavailable(t *testing.T) {
 	if len(servers) != 1 || servers[0].Name != "local" {
 		t.Fatalf("servers = %v, want only the local server", servers)
 	}
-	record, _ := store.FindMCPServer("notion")
+	record, _ := store.FindMCPServer("nettle")
 	if record.Status != state.MCPFailed || record.Cause != CauseOAuthUnavailable {
-		t.Fatalf("notion = status %q cause %q, want failed with %q", record.Status, record.Cause, CauseOAuthUnavailable)
+		t.Fatalf("nettle = status %q cause %q, want failed with %q", record.Status, record.Cause, CauseOAuthUnavailable)
 	}
 }
 
@@ -66,7 +66,7 @@ func TestAProviderThatRefusesWithoutAReasonAsksForASignInOnce(t *testing.T) {
 	provider := providerAnswering(t, http.StatusForbidden, `<html>blocked</html>`)
 	dir := t.TempDir()
 	stale := oauthflow.Tokens{AccessToken: "AT-stale", RefreshToken: "RT-kept", Expiry: time.Now().Add(-time.Minute)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), stale); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
@@ -112,7 +112,7 @@ func TestAFreshTokenTheServerRefusesIsRenewedOnce(t *testing.T) {
 	provider, calls := mcpProviderAccepting(t, "AT-renewed")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	server, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
@@ -132,7 +132,7 @@ func TestAStaleTokenTheServerRefusesIsRenewedOnlyOnce(t *testing.T) {
 	provider, calls := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	stale := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(-time.Minute)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), stale); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	_, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
@@ -149,7 +149,7 @@ func TestRenewOfAServerRefusingTheRenewedTokenRenewsOnlyOnce(t *testing.T) {
 	provider, calls := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	_, err := Renew(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
@@ -166,7 +166,7 @@ func TestAServerRefusingTheRenewedTokenAsksForASignInWithoutRenewingAgain(t *tes
 	provider, calls := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	_, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
@@ -183,7 +183,7 @@ func TestThreeConsecutiveRefusalsRenewOncePerResolveAndNeverLoop(t *testing.T) {
 	provider, calls := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
@@ -203,7 +203,7 @@ func TestAServerWhoseRenewedTokenIsRefusedIsLeftOutAsSignInExpired(t *testing.T)
 	provider, _ := mcpProviderAccepting(t, "AT-other")
 	dir := t.TempDir()
 	fresh := oauthflow.Tokens{AccessToken: "AT-rejected", RefreshToken: "RT-kept", Expiry: time.Now().Add(time.Hour)}
-	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("notion"), fresh); err != nil {
+	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
@@ -217,7 +217,7 @@ func TestAServerWhoseRenewedTokenIsRefusedIsLeftOutAsSignInExpired(t *testing.T)
 	if len(servers) != 0 {
 		t.Fatalf("servers = %v, want none: the server refuses the renewed token", servers)
 	}
-	record, _ := store.FindMCPServer("notion")
+	record, _ := store.FindMCPServer("nettle")
 	if record.Cause != CauseOAuthExpired {
 		t.Fatalf("cause = %q, want %q", record.Cause, CauseOAuthExpired)
 	}

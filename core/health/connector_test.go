@@ -20,7 +20,7 @@ func connectorSnapshot(facts health.Connector) health.Snapshot {
 }
 
 func TestConnectorFactsSurviveTheWire(t *testing.T) {
-	facts := health.Connector{Name: "drives", Version: "rclone v1.66.0", Command: "rclone", Remedy: "plugin.remedy", Count: 3}
+	facts := health.Connector{Name: "drives", Version: "copier v1.66.0", Command: "copier", Remedy: "plugin.remedy", Count: 3}
 	raw, err := health.Encode(connectorSnapshot(facts))
 	if err != nil {
 		t.Fatal(err)
@@ -35,8 +35,8 @@ func TestConnectorFactsSurviveTheWire(t *testing.T) {
 }
 
 func TestConnectorFactsShowTheVersionAndTheCount(t *testing.T) {
-	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Version: "rclone v1.66.0", Command: "rclone", Count: 3}))
-	if !strings.Contains(out, "rclone v1.66.0, drives: 3") {
+	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Version: "copier v1.66.0", Command: "copier", Count: 3}))
+	if !strings.Contains(out, "copier v1.66.0, drives: 3") {
 		t.Fatalf("table:\n%s\nwant the version and the count", out)
 	}
 }
@@ -51,8 +51,8 @@ func TestConnectorFactsNameTheCommandThatDidNotRunAndThePluginsRemedy(t *testing
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryConnector}, Catalog: remedyCatalog("Install the fake tool.")})
-	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Command: "rclone", Remedy: "fake.remedy", Count: 0}))
-	if !strings.Contains(out, "rclone does not run, drives: 0. Install the fake tool.") {
+	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Command: "copier", Remedy: "fake.remedy", Count: 0}))
+	if !strings.Contains(out, "copier does not run, drives: 0. Install the fake tool.") {
 		t.Fatalf("table:\n%s\nwant the command that did not run and the remedy of the plugin", out)
 	}
 }

@@ -47,7 +47,7 @@ func TestGateForReadsTheManifest(t *testing.T) {
 func TestGateForUnknownVendorSaysSoRatherThanAssuming(t *testing.T) {
 	gateRegistry(t)
 
-	for _, vendor := range []string{"", "gemini"} {
+	for _, vendor := range []string{"", "ginkgo"} {
 		grain, why := GateFor(vendor)
 		if grain != "" {
 			t.Fatalf("vendor %q reported grain %q", vendor, grain)

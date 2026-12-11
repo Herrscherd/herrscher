@@ -11,6 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 const (
@@ -70,7 +72,14 @@ func (s barFieldSpec) note(trans translator) string {
 	if s.noteKey == "" {
 		return ""
 	}
+	if s.id == fieldVendor {
+		return trans.t("tui.statusline.note_vendor", map[string]any{"Backends": backendNames()})
+	}
 	return trans.t(s.noteKey, nil)
+}
+
+func backendNames() string {
+	return strings.Join(declaration.Kinds(func(*contracts.BackendDeclaration) bool { return true }), ", ")
 }
 
 func (s barFieldSpec) labelWith(trans translator, hint string) string {

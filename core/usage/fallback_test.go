@@ -159,14 +159,14 @@ func TestChooseAccount(t *testing.T) {
 			planned: "work",
 			reads: []AccountLimits{
 				readAccount("banyan", "work", false, LimitsReady, 100),
-				readWindows("banyan", "perso", LimitsReady, contracts.Limit{Scope: "opus", UsedPercent: 0}),
+				readWindows("banyan", "perso", LimitsReady, contracts.Limit{Scope: "opal", UsedPercent: 0}),
 			},
 			want: Choice{Outcome: ChoiceKept, From: "work"},
 		},
 		"scoped window at 0 percent does not spend the planned account": {
 			planned: "work",
 			reads: []AccountLimits{
-				readWindows("banyan", "work", LimitsReady, contracts.Limit{Scope: "opus", UsedPercent: 100}, contracts.Limit{UsedPercent: 20}),
+				readWindows("banyan", "work", LimitsReady, contracts.Limit{Scope: "opal", UsedPercent: 100}, contracts.Limit{UsedPercent: 20}),
 				readAccount("banyan", "perso", false, LimitsReady, 10),
 			},
 			want: Choice{Outcome: ChoiceKept, From: "work"},
@@ -175,7 +175,7 @@ func TestChooseAccount(t *testing.T) {
 			planned: "work",
 			reads: []AccountLimits{
 				readAccount("banyan", "work", false, LimitsReady, 100),
-				readWindows("banyan", "perso", LimitsReady, contracts.Limit{Scope: "opus", UsedPercent: 100}, contracts.Limit{UsedPercent: 10}),
+				readWindows("banyan", "perso", LimitsReady, contracts.Limit{Scope: "opal", UsedPercent: 100}, contracts.Limit{UsedPercent: 10}),
 			},
 			want: Choice{Outcome: ChoiceSwitched, From: "work", To: "perso"},
 		},

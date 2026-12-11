@@ -226,7 +226,7 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	d, _ := identifiedTestDriver(toBridge, fromBridge)
 	recorded := make(chan state.TranscriptEntry, 8)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { recorded <- e; return nil }
-	d.terms = func() modelTerms { return modelTerms{rates: sonnetRates()} }
+	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)

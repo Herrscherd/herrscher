@@ -25,14 +25,14 @@ type Key string
 // Keys of the platform texts.
 const (
 	UsageTagline      Key = "cli.usage.tagline"
-	UsageEnvBot       Key = "cli.usage.env.bot"
+	UsageEnvPlugins   Key = "cli.usage.env.plugins"
 	ServeFlagInstance Key = "cli.serve.flag.instance"
 	ServeFlagEnvFile  Key = "cli.serve.flag.env_file"
 )
 
 // Keys lists every key of the platform texts.
 func Keys() []Key {
-	return []Key{UsageTagline, UsageEnvBot, ServeFlagInstance, ServeFlagEnvFile}
+	return []Key{UsageTagline, UsageEnvPlugins, ServeFlagInstance, ServeFlagEnvFile}
 }
 
 func loadCatalog() (*i18n.Catalog, error) {

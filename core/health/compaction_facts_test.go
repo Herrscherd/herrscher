@@ -19,18 +19,18 @@ func TestCompactionFactsShowTheKeyTheLastReplyAndTheLastError(t *testing.T) {
 	}{
 		{
 			name:  "key absent, reply and error with no note",
-			facts: Facts{CompactionKey: &CompactionKey{Env: "TYPESAFE_API_KEY"}, Compaction: &Compaction{At: at, Outcome: contracts.CompactFailed}, CompactionSucceeded: &Compaction{At: at, Outcome: contracts.CompactDone}, CompactionFailed: &Compaction{At: at}},
-			want:  []string{"key TYPESAFE_API_KEY absent", "last reply: done", "last error:", "no detail"},
+			facts: Facts{CompactionKey: &CompactionKey{Env: "PRUNER_API_KEY"}, Compaction: &Compaction{At: at, Outcome: contracts.CompactFailed}, CompactionSucceeded: &Compaction{At: at, Outcome: contracts.CompactDone}, CompactionFailed: &Compaction{At: at}},
+			want:  []string{"key PRUNER_API_KEY absent", "last reply: done", "last error:", "no detail"},
 		},
 		{
 			name:  "key present and the error note",
-			facts: Facts{CompactionKey: &CompactionKey{Env: "TYPESAFE_API_KEY", Present: true}, CompactionFailed: &Compaction{At: at, Key: clitext.HealthNoteUnknown}},
-			want:  []string{"key TYPESAFE_API_KEY present", "last error:", "no code of its own"},
+			facts: Facts{CompactionKey: &CompactionKey{Env: "PRUNER_API_KEY", Present: true}, CompactionFailed: &Compaction{At: at, Key: clitext.HealthNoteUnknown}},
+			want:  []string{"key PRUNER_API_KEY present", "last error:", "no code of its own"},
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			snapshot := Snapshot{Checks: []Check{{Group: GroupCompaction, Name: "jev", Facts: tc.facts}}}
+			snapshot := Snapshot{Checks: []Check{{Group: GroupCompaction, Name: "oak", Facts: tc.facts}}}
 			view, err := snapshot.View(clitext.NewMessages(), i18n.English)
 			if err != nil {
 				t.Fatalf("View: %v", err)

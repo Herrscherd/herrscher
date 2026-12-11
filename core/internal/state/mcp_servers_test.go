@@ -33,7 +33,7 @@ func TestAddMCPServersRefusesTheWholeBatchOnATakenName(t *testing.T) {
 	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "a"}}); err != nil {
 		t.Fatal(err)
 	}
-	err := s.AddMCPServers([]MCPServer{{Name: "mail", Transport: "http", URL: "https://x"}, {Name: "docs", Transport: "stdio", Command: "b"}})
+	err := s.AddMCPServers([]MCPServer{{Name: "post", Transport: "http", URL: "https://x"}, {Name: "docs", Transport: "stdio", Command: "b"}})
 	if !errors.Is(err, ErrMCPServerExists) {
 		t.Fatalf("a batch with a taken name must be refused, got %v", err)
 	}
@@ -89,7 +89,7 @@ func stateWithFailingSave(t *testing.T) (*State, *bool) {
 func TestAddMCPServersStaysOutOfMemoryWhenTheSaveFails(t *testing.T) {
 	s, saving := stateWithFailingSave(t)
 	*saving = false
-	if err := s.AddMCPServers([]MCPServer{{Name: "mail", Transport: "stdio", Command: "b"}}); !errors.Is(err, errSave) {
+	if err := s.AddMCPServers([]MCPServer{{Name: "post", Transport: "stdio", Command: "b"}}); !errors.Is(err, errSave) {
 		t.Fatalf("add with a failing save = %v, want the save error", err)
 	}
 	if got := s.SnapshotMCPServers(); len(got) != 1 || got[0].Name != "docs" {

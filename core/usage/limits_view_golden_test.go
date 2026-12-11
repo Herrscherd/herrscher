@@ -22,7 +22,7 @@ func protoSnapshot() Snapshot {
 		Limits: []AccountLimits{
 			{Vendor: "banyan", Plan: "Ultra", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
 				{Window: contracts.LimitWeekly, UsedPercent: 49, Span: week, ResetsAt: now.Add(74 * time.Hour)},
-				{Window: contracts.LimitWeekly, Scope: "Fable", UsedPercent: 0, Span: week, ResetsAt: now.Add(74 * time.Hour)},
+				{Window: contracts.LimitWeekly, Scope: "Larch", UsedPercent: 0, Span: week, ResetsAt: now.Add(74 * time.Hour)},
 			}},
 			{Vendor: "banyan", Account: "pro", Plan: "Ultra", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
 				{Window: contracts.LimitFiveHour, UsedPercent: 82, Span: fiveHours, ResetsAt: now.Add(114 * time.Minute)},
@@ -32,8 +32,8 @@ func protoSnapshot() Snapshot {
 				{Window: contracts.LimitWeekly, UsedPercent: 100, Span: week, ResetsAt: now.Add(66 * time.Hour)},
 			}},
 			{Vendor: "acacia", Plan: "AI Pro", Status: LimitsReady, ReadAt: read, Limits: []contracts.Limit{
-				{Window: contracts.LimitWeekly, Scope: "Gemini 3 Pro", UsedPercent: 20, Span: week, ResetsAt: now.Add(4*time.Hour + 10*time.Minute)},
-				{Window: contracts.LimitWeekly, Scope: "Banyan Sonnet", UsedPercent: 40, Span: week, ResetsAt: now.Add(4*time.Hour + 10*time.Minute)},
+				{Window: contracts.LimitWeekly, Scope: "Ginkgo 3 Pro", UsedPercent: 20, Span: week, ResetsAt: now.Add(4*time.Hour + 10*time.Minute)},
+				{Window: contracts.LimitWeekly, Scope: "Banyan Spruce", UsedPercent: 40, Span: week, ResetsAt: now.Add(4*time.Hour + 10*time.Minute)},
 			}},
 			{Vendor: "pine", Plan: "SuperPine", Status: LimitsReady, ReadAt: read, Tally: &LocalTally{Tokens: 412000, Turns: 38}},
 		},
@@ -48,7 +48,7 @@ const protoGolden = `herrscher usage · limites · 4 fournisseurs · 5 comptes �
 
 ✳ BANYAN  [Ultra]  ● ok
 ●  natif · hebdo         █████████│░░░░░░░░░░   51 %  ↻ 3 j 2 h   ▲ en avance de 7 pts
-●    └ Fable             █████████│██████████  100 %  ↻ 3 j 2 h   pas entamé
+●    └ Larch             █████████│██████████  100 %  ↻ 3 j 2 h   pas entamé
 ◐  pro · 5 h             ████░░░░│░░░░░░░░░░░   18 %  ↻ 1 h 54    ▼ fin vers 15:40
 
 ◎ CEDAR  [Pro]  ○ 1 fenêtre épuisée
@@ -56,8 +56,8 @@ const protoGolden = `herrscher usage · limites · 4 fournisseurs · 5 comptes �
 ○  natif · hebdo         ░░░░░░░░│░░░░░░░░░░░    0 %  ↻ 2 j 18 h  épuisé
 
 ▲ ACACIA  [AI Pro]  ● ok
-●  natif · Gemini 3 Pro  │███████████████░░░░   80 %  ↻ 4 h 10    ▲ large
-●    └ Banyan Sonnet     │███████████░░░░░░░░   60 %  ↻ 4 h 10    ▲ large
+●  natif · Ginkgo 3 Pro  │███████████████░░░░   80 %  ↻ 4 h 10    ▲ large
+●    └ Banyan Spruce     │███████████░░░░░░░░   60 %  ↻ 4 h 10    ▲ large
 
 ♣ PINE  [SuperPine]  ◌ quota non exposé
 ◌  natif · 7 j           412 k tokens · 38 tours      sans fenêtre  compté localement

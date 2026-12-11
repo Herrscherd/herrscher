@@ -100,12 +100,12 @@ func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
 func TestMCPWeightListSumsTheSetsOfEachAgentAndTheDefault(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	addDocsServer(t, cmds)
-	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "mail", paramMCPCmd: "mail-mcp"}); err != nil {
+	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "post", paramMCPCmd: "post-mcp"}); err != nil {
 		t.Fatal(err)
 	}
 	weights := map[string]*state.MCPWeight{
 		"docs": {Tools: 3, Bytes: 100, Tokens: 25},
-		"mail": {Tools: 2, Bytes: 40, Tokens: 10},
+		"post": {Tools: 2, Bytes: 40, Tokens: 10},
 	}
 	for name, weight := range weights {
 		if _, err := store.UpdateMCPServer(name, func(s *state.MCPServer) { s.Weight = weight }); err != nil {
@@ -115,7 +115,7 @@ func TestMCPWeightListSumsTheSetsOfEachAgentAndTheDefault(t *testing.T) {
 	if err := store.SetMCPAgentUse("builder", "docs", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetMCPAgentUse("builder", "mail", true); err != nil {
+	if err := store.SetMCPAgentUse("builder", "post", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SetMCPDefaultUse("docs", true); err != nil {

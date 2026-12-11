@@ -156,7 +156,7 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "chat:1", "telegram:5521"})); err != nil {
+	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "link", "sam", "chat:1", "wireless:5521"})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = cli.Plain(reg.Dispatch(ctx, []string{"person", "add", "sam"})); err == nil {
@@ -172,7 +172,7 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "sam") || !strings.Contains(out, "chat:1, telegram:5521") {
+	if !strings.Contains(out, "sam") || !strings.Contains(out, "chat:1, wireless:5521") {
 		t.Fatalf("person list = %q, want sam with both identities", out)
 	}
 }

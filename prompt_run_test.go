@@ -131,7 +131,7 @@ func TestATaskLaunchAsksToLearn(t *testing.T) {
 	for flag, want := range map[string]string{
 		"--memory_project":    "mon-projet",
 		"--memory_agent":      "tui",
-		"--extractor":         "llm",
+		"--extractor":         "default",
 		"--consolidate_every": "10",
 	} {
 		got, ok := argOf(create, flag)

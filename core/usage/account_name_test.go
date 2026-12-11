@@ -38,13 +38,13 @@ func TestLimitCardsNeutraliseTheDefaultProfileName(t *testing.T) {
 
 func TestShareLabelsNeutraliseAccountAndModel(t *testing.T) {
 	text := &renderer{messages: clitext.NewMessages(), lang: i18n.English}
-	share := Share{Vendor: "banyan", Account: "work\u2066\x1b]0;pwn\a", Model: "opus\x1b[2J"}
+	share := Share{Vendor: "banyan", Account: "work\u2066\x1b]0;pwn\a", Model: "opal\x1b[2J"}
 	account := accountLabel(share, text).String()
 	model := modelLabel(share, text).String()
 	if want := `work\u2066\x1b]0;pwn\a`; !strings.Contains(account, want) {
 		t.Errorf("accountLabel() = %q, want it to contain %q", account, want)
 	}
-	if want := `opus\x1b[2J`; model != want {
+	if want := `opal\x1b[2J`; model != want {
 		t.Errorf("modelLabel() = %q, want %q", model, want)
 	}
 	for _, label := range []string{account, model} {

@@ -157,9 +157,9 @@ func TestThinkingUnfoldedShowsTheText(t *testing.T) {
 func TestSubagentTreeMarksEachState(t *testing.T) {
 	now := time.Now()
 	agents := []liveAgent{
-		{Subagent: contracts.Subagent{ID: "a", Name: "explore", Kind: "claude", State: stateDone}, since: now.Add(-5 * time.Second), ended: now.Add(-1 * time.Second)},
-		{Subagent: contracts.Subagent{ID: "b", Name: "tests", Kind: "codex", State: "running"}, since: now.Add(-8 * time.Second)},
-		{Subagent: contracts.Subagent{ID: "c", Name: "review", Kind: "gemini", State: stateTimeout}, since: now.Add(-20 * time.Second), ended: now.Add(-2 * time.Second)},
+		{Subagent: contracts.Subagent{ID: "a", Name: "explore", Kind: "banyan", State: stateDone}, since: now.Add(-5 * time.Second), ended: now.Add(-1 * time.Second)},
+		{Subagent: contracts.Subagent{ID: "b", Name: "tests", Kind: "cedar", State: "running"}, since: now.Add(-8 * time.Second)},
+		{Subagent: contracts.Subagent{ID: "c", Name: "review", Kind: "ginkgo", State: stateTimeout}, since: now.Add(-20 * time.Second), ended: now.Add(-2 * time.Second)},
 	}
 	for _, width := range transcriptWidths() {
 		rows := subagentRows(agents, now, width, toolTestView(false))

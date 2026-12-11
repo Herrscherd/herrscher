@@ -42,8 +42,7 @@ func TestDefaultConfigRendersTheRealGatewaySettingsInFrench(t *testing.T) {
 		t.Fatalf("DefaultConfig() with the real plugins: %v", err)
 	}
 	want := map[string]string{
-		"DISCORD_BOT_TOKEN": "jeton du bot Discord",
-		"TERMINAL_LEARN":    "la session qu'un lancement ouvre apprend : false rétablit une session qui n'enregistre rien",
+		"TERMINAL_LEARN": "la session qu'un lancement ouvre apprend : false rétablit une session qui n'enregistre rien",
 	}
 	got := make(map[string]string)
 	for _, v := range cfg.EnvVars {

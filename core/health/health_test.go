@@ -96,7 +96,7 @@ func TestServiceNamesTheAccountAfterTheVendor(t *testing.T) {
 	if native.Service() != "banyan" || pro.Service() != "banyan:pro" {
 		t.Fatalf("services = %q, %q", native.Service(), pro.Service())
 	}
-	snapshot := health.Snapshot{Checks: []health.Check{native, pro, {Name: "jev"}}}
+	snapshot := health.Snapshot{Checks: []health.Check{native, pro, {Name: "oak"}}}
 	if got := snapshot.Find("banyan"); len(got) != 2 {
 		t.Fatalf("Find(banyan) = %d checks, want both accounts", len(got))
 	}
@@ -113,11 +113,11 @@ func TestSnapshotSurvivesTheWireWithItsNoticeArguments(t *testing.T) {
 		Elapsed:  1800 * time.Millisecond,
 		Checks: []health.Check{
 			{
-				Group: health.GroupCompaction, Name: "jev",
+				Group: health.GroupCompaction, Name: "oak",
 				Report: contracts.ProbeReport{
 					State:  contracts.HealthDown,
-					Detail: contracts.Notice{Code: contracts.CodeHealthEnvMissing, Args: []contracts.Arg{contracts.Text("Name", "TYPESAFE_API_KEY")}},
-					Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyEnvRestart, Args: []contracts.Arg{contracts.Text("Name", "TYPESAFE_API_KEY")}},
+					Detail: contracts.Notice{Code: contracts.CodeHealthEnvMissing, Args: []contracts.Arg{contracts.Text("Name", "PRUNER_API_KEY")}},
+					Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyEnvRestart, Args: []contracts.Arg{contracts.Text("Name", "PRUNER_API_KEY")}},
 				},
 			},
 			{
@@ -139,13 +139,13 @@ func TestSnapshotSurvivesTheWireWithItsNoticeArguments(t *testing.T) {
 	if back.Daemon != snapshot.Daemon || !back.ProbedAt.Equal(snapshot.ProbedAt) || back.Elapsed != snapshot.Elapsed {
 		t.Fatalf("daemon = %+v at %v in %v", back.Daemon, back.ProbedAt, back.Elapsed)
 	}
-	jev := back.Checks[0]
-	text, err := contracts.NewRenderer().Render(i18n.French, jev.Report.Detail)
-	if err != nil || !strings.Contains(text, "TYPESAFE_API_KEY") {
+	oak := back.Checks[0]
+	text, err := contracts.NewRenderer().Render(i18n.French, oak.Report.Detail)
+	if err != nil || !strings.Contains(text, "PRUNER_API_KEY") {
 		t.Fatalf("detail = %q, %v, want the variable name to survive", text, err)
 	}
-	if jev.Report.Remedy.Code != contracts.CodeHealthRemedyEnvRestart {
-		t.Fatalf("remedy = %+v", jev.Report.Remedy)
+	if oak.Report.Remedy.Code != contracts.CodeHealthRemedyEnvRestart {
+		t.Fatalf("remedy = %+v", oak.Report.Remedy)
 	}
 	if pool := back.Checks[1].Facts.Pool; pool == nil || *pool != *snapshot.Checks[1].Facts.Pool || pool.Cooling() != 1 {
 		t.Fatalf("pool = %+v", pool)

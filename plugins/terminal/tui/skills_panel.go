@@ -2,8 +2,10 @@ package tui
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -40,9 +42,17 @@ func (m *model) clampSkills() {
 
 func (m *model) moveSkills(d int) { m.skillsIdx += d; m.clampSkills() }
 
+func (m *model) noSkillNotice() string {
+	dirs := declaration.SkillsDirs()
+	if len(dirs) == 0 {
+		return m.tr.t("tui.skills.none_declared", nil)
+	}
+	return m.tr.t("tui.skills.none", map[string]any{"Dir": "~/" + strings.Join(dirs, ", ~/")})
+}
+
 func (m *model) skillsView() string {
 	if len(m.skillsRows) == 0 {
-		return m.st.dim.Render("  " + m.tr.t("tui.skills.none", map[string]any{"Dir": "~/.claude/skills"}))
+		return m.st.dim.Render("  " + m.noSkillNotice())
 	}
 	start, end := paletteWindow(len(m.skillsRows), m.skillsIdx, m.overlayRows())
 	rows := make([]overlayRow, 0, end-start)

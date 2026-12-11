@@ -80,7 +80,7 @@ func switchWithLostRollback(t *testing.T, path string, lang i18n.Language, resta
 	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 	h.SetLanguage(lang)
 	_, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "s1", "vendor", "cedar", "cmd", "cedar --model gpt-5-cedar", "handoff", "none",
+		"name", "s1", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "none",
 	))
 	if err == nil {
 		t.Fatal("a switch whose restart and rollback both failed reported success")

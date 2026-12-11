@@ -16,7 +16,7 @@ const probeSizesJSON = `[{"part":"memory","tokens":1200},{"part":"identity","tok
 
 func probeModel(t *testing.T, backend *fakeBackend) *model {
 	t.Helper()
-	backend.sessions = []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}
+	backend.sessions = []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "banyan"}}
 	m := startedModel(backend)
 	syncLoaded(m)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})

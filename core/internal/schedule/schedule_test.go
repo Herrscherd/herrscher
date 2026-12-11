@@ -78,7 +78,7 @@ func TestNextWalksForwardFromTheAnchor(t *testing.T) {
 	}
 }
 
-func TestNextRefusesAnExpressionTheCalendarNeverSatisfies(t *testing.T) {
+func TestNextRefusesAnExpressionNoDateEverSatisfies(t *testing.T) {
 	if _, err := Next(Schedule{Cron: "0 0 30 2 *"}, mkTime(t, "2026-08-25 09:30")); err == nil {
 		t.Error("Next on 30 February returned a window, want an error")
 	}

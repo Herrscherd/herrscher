@@ -143,8 +143,8 @@ func TestOutputMasksSecretsAfterAnyJoiner(t *testing.T) {
 	}{
 		{"underscore before an AWS key", "APIKEY_AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE"},
 		{"underscore before an Orchard key", "KEY_sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
-		{"letter before a Slack token", "tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
-		{"digit before a GitLab token", "v2glpat-abcdefghijklmnopqrst", "glpat-abcdefghijklmnopqrst"},
+		{"letter before a chat token", "tokenxoxb-1234567890abcdefghij", "xoxb-1234567890abcdefghij"},
+		{"digit before a forge token", "v2glpat-abcdefghijklmnopqrst", "glpat-abcdefghijklmnopqrst"},
 		{"equal sign before an Orchard key", "x=sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
 		{"colon before an Orchard key", "host:sk-live-ABCDEFGHIJKLMNOPQRST", "sk-live-ABCDEFGHIJKLMNOPQRST"},
 		{"double quote before an Orchard key", `"sk-live-ABCDEFGHIJKLMNOPQRST"`, "sk-live-ABCDEFGHIJKLMNOPQRST"},

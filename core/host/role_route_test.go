@@ -50,7 +50,7 @@ func TestFanOutAsRoleRunsEveryWorkerOnTheMappedModel(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	workers, err := c.FanOut(context.Background(), contracts.FanOutRequest{
@@ -66,8 +66,8 @@ func TestFanOutAsRoleRunsEveryWorkerOnTheMappedModel(t *testing.T) {
 		if cr.spec(idx).Agent != "scripter" {
 			t.Fatalf("worker %d runs agent %q, want scripter", idx, cr.spec(idx).Agent)
 		}
-		if cr.vendor[idx] != "cedar" || cr.model[idx] != "gpt-mini" {
-			t.Fatalf("worker %d vendor/model = %q/%q, want cedar/gpt-mini", idx, cr.vendor[idx], cr.model[idx])
+		if cr.vendor[idx] != "cedar" || cr.model[idx] != "gum-mini" {
+			t.Fatalf("worker %d vendor/model = %q/%q, want cedar/gum-mini", idx, cr.vendor[idx], cr.model[idx])
 		}
 	}
 }
@@ -80,7 +80,7 @@ func TestFanOutWithoutRoleLeavesTheModelUnset(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	if _, err := c.FanOut(context.Background(), contracts.FanOutRequest{
@@ -97,7 +97,7 @@ func TestFanOutAsRoleRefusesAnUnknownRoleBeforeCreatingAnything(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	_, err := c.FanOut(context.Background(), contracts.FanOutRequest{
@@ -136,11 +136,11 @@ func TestDelegateAsRoleRefusesARequestedModelThatIsNotTheMappedOne(t *testing.T)
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Role: "research", Model: "gpt-big", Task: "lis",
+		FromSession: "lead", ToAgent: "scripter", Role: "research", Model: "gum-big", Task: "lis",
 	})
 	if err == nil {
 		t.Fatal("a requested model other than the mapped one must be refused")
@@ -148,10 +148,10 @@ func TestDelegateAsRoleRefusesARequestedModelThatIsNotTheMappedOne(t *testing.T)
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused model must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `model "gpt-big" is not the one mapped to role "research" of agent "scripter", which is "gpt-mini"`) {
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `model "gum-big" is not the one mapped to role "research" of agent "scripter", which is "gum-mini"`) {
 		t.Fatalf("English error does not name both models: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "n'est pas celui mappé au rôle") || !strings.Contains(got, "gpt-big") || !strings.Contains(got, "gpt-mini") {
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "n'est pas celui mappé au rôle") || !strings.Contains(got, "gum-big") || !strings.Contains(got, "gum-mini") {
 		t.Fatalf("French error does not name both models: %q", got)
 	}
 }
@@ -160,16 +160,16 @@ func TestDelegateAsRoleAcceptsTheMappedModelWhenItIsRequested(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Role: "research", Model: "gpt-mini", Task: "lis",
+		FromSession: "lead", ToAgent: "scripter", Role: "research", Model: "gum-mini", Task: "lis",
 	}); err != nil {
 		t.Fatalf("delegate with the mapped model: %v", err)
 	}
-	if len(cr.model) != 1 || cr.model[0] != "gpt-mini" {
-		t.Fatalf("worker model = %v, want gpt-mini", cr.model)
+	if len(cr.model) != 1 || cr.model[0] != "gum-mini" {
+		t.Fatalf("worker model = %v, want gum-mini", cr.model)
 	}
 }
 
@@ -178,7 +178,7 @@ func TestRouteAsRolePicksAmongTheAgentsDeclaringTheRole(t *testing.T) {
 	var seeded []string
 	roster := []agent.Agent{
 		{Name: "alpha", Backend: "cedar", Tags: []string{"report", "summary"}},
-		{Name: "beta", Backend: "cedar", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gpt-mini"}},
+		{Name: "beta", Backend: "cedar", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gum-mini"}},
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
@@ -191,8 +191,8 @@ func TestRouteAsRolePicksAmongTheAgentsDeclaringTheRole(t *testing.T) {
 	if chosen != "beta" || session == "" {
 		t.Fatalf("route as role chose %q (session %q), want beta", chosen, session)
 	}
-	if len(cr.model) != 1 || cr.model[0] != "gpt-mini" || cr.vendor[0] != "cedar" {
-		t.Fatalf("routed worker vendor/model = %v/%v, want cedar/gpt-mini", cr.vendor, cr.model)
+	if len(cr.model) != 1 || cr.model[0] != "gum-mini" || cr.vendor[0] != "cedar" {
+		t.Fatalf("routed worker vendor/model = %v/%v, want cedar/gum-mini", cr.vendor, cr.model)
 	}
 }
 
@@ -201,7 +201,7 @@ func TestPlainRouteStillPicksTheBestTaggedAgentWhateverItsRoles(t *testing.T) {
 	var seeded []string
 	roster := []agent.Agent{
 		{Name: "alpha", Backend: "cedar", Tags: []string{"report", "summary"}},
-		{Name: "beta", Backend: "cedar", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gpt-mini"}},
+		{Name: "beta", Backend: "cedar", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gum-mini"}},
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
@@ -301,7 +301,7 @@ func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 	var seeded []string
 	lead := state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"}
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
 		lead, &seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -313,10 +313,10 @@ func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "delegate: ") || !strings.Contains(got, "as scripter/research (model gpt-mini)") {
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "delegate: ") || !strings.Contains(got, "as scripter/research (model gum-mini)") {
 		t.Fatalf("English refusal must name the agent, role and model: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gpt-mini)") {
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gum-mini)") {
 		t.Fatalf("French refusal must name the agent, role and model: %q", got)
 	}
 }
@@ -326,7 +326,7 @@ func TestDelegateAndFanOutRefuseAnEmptyAgentNameBeforeCreatingAnything(t *testin
 		cr := &roleCreator{}
 		var seeded []string
 		c := newRoleCoordinator(cr,
-			agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+			agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 			leadForRoles(), &seeded)
 
 		_, delegateErr := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -421,7 +421,7 @@ func TestDelegateAndFanOutRefuseAnEmptyRoleAfterTheSlashBeforeCreatingAnything(t
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	_, delegateErr := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -451,7 +451,7 @@ func TestDelegateRefusesARoleNamedTwiceBeforeCreatingAnything(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini", "audit": "gpt-big"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini", "audit": "gum-big"}},
 		leadForRoles(), &seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -469,11 +469,11 @@ func TestDelegateRefusesAModelWithoutARoleBeforeCreatingAnything(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Model: "gpt-mini", Task: "lis a",
+		FromSession: "lead", ToAgent: "scripter", Model: "gum-mini", Task: "lis a",
 	})
 	if err == nil {
 		t.Fatal("a model without a worker role must be refused")
@@ -481,10 +481,10 @@ func TestDelegateRefusesAModelWithoutARoleBeforeCreatingAnything(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "\"gpt-mini\" needs a worker role") || !strings.Contains(got, "scripter/<role>") {
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "\"gum-mini\" needs a worker role") || !strings.Contains(got, "scripter/<role>") {
 		t.Fatalf("English error = %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "gpt-mini demande un rôle de worker") || !strings.Contains(got, "scripter/<rôle>") {
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "gum-mini demande un rôle de worker") || !strings.Contains(got, "scripter/<rôle>") {
 		t.Fatalf("French error = %q", got)
 	}
 }
@@ -494,7 +494,7 @@ func TestRouteAsRolePrefersAReadableDeclarerOverATiedBrokenAgent(t *testing.T) {
 	var seeded []string
 	roster := []agent.Agent{
 		{Name: "alpha", Backend: "cedar", Tags: []string{"research"}, WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 1, Reason: agent.WorkerModelsInvalidRole}},
-		{Name: "beta", Backend: "cedar", Tags: []string{"research"}, WorkerModels: map[string]string{"research": "gpt-mini"}},
+		{Name: "beta", Backend: "cedar", Tags: []string{"research"}, WorkerModels: map[string]string{"research": "gum-mini"}},
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
@@ -507,8 +507,8 @@ func TestRouteAsRolePrefersAReadableDeclarerOverATiedBrokenAgent(t *testing.T) {
 	if chosen != "beta" || session == "" {
 		t.Fatalf("route as role chose %q (session %q), want beta", chosen, session)
 	}
-	if cr.model[0] != "gpt-mini" {
-		t.Fatalf("routed worker model = %q, want gpt-mini", cr.model[0])
+	if cr.model[0] != "gum-mini" {
+		t.Fatalf("routed worker model = %q, want gum-mini", cr.model[0])
 	}
 }
 
@@ -517,7 +517,7 @@ func TestRouteAsRoleStillRefusesWithTheCauseWhenOnlyABrokenAgentMatches(t *testi
 	var seeded []string
 	roster := []agent.Agent{
 		{Name: "alpha", Backend: "cedar", Tags: []string{"research"}, WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 1, Reason: agent.WorkerModelsInvalidRole}},
-		{Name: "beta", Backend: "cedar", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gpt-mini"}},
+		{Name: "beta", Backend: "cedar", Tags: []string{"report"}, WorkerModels: map[string]string{"research": "gum-mini"}},
 	}
 	c := routeCoordinator(cr, roster, leadForRoles(), &seeded)
 
@@ -562,7 +562,7 @@ func TestRosterAgentsListsOneRowPerReadableRole(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed scripter: %v", err)
 	}
-	if err = os.WriteFile(filepath.Join(scripter.Home, "worker-models"), []byte("research=gpt-mini\naudit=gpt-big\n"), 0o644); err != nil {
+	if err = os.WriteFile(filepath.Join(scripter.Home, "worker-models"), []byte("research=gum-mini\naudit=gum-big\n"), 0o644); err != nil {
 		t.Fatalf("write worker-models: %v", err)
 	}
 	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "cedar"})
@@ -582,8 +582,8 @@ func TestRosterAgentsListsOneRowPerReadableRole(t *testing.T) {
 	want := []contracts.AgentInfo{
 		{Name: "broken", Backend: "cedar"},
 		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}},
-		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}, Role: "audit", Model: "gpt-big"},
-		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}, Role: "research", Model: "gpt-mini"},
+		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}, Role: "audit", Model: "gum-big"},
+		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}, Role: "research", Model: "gum-mini"},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("roster rows = %+v, want %+v", rows, want)
@@ -644,7 +644,7 @@ func TestDriverRefusesAnEmptySlashRoleBeforeCreatingAnything(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		leadForRoles(), &seeded)
 	var shown []contracts.Event
 	d := &sessionDriver{

@@ -18,7 +18,7 @@ func TestNewHandlerRefusesARouteTheHostAlreadyServes(t *testing.T) {
 }
 
 func TestNewHandlerRefusesARouteThatIsNotAPlainPath(t *testing.T) {
-	for _, route := range []string{"webhooks/github", "/x{", "/a/../b"} {
+	for _, route := range []string{"webhooks/forge", "/x{", "/a/../b"} {
 		webhook := testWebhook()
 		webhook.Route = route
 		_, err := NewHandler(webhook, Config{}, nil, nil, time.Now)

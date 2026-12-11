@@ -22,7 +22,7 @@ func compactionFailureValue(t *testing.T, failure eventwire.CompactionFailure) s
 
 func failedCompactionTab(t *testing.T) (*model, *tab) {
 	t.Helper()
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "banyan"}}}
 	m := startedModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	tb := m.ensureTab("c")

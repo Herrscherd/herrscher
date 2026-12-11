@@ -11,7 +11,7 @@ import (
 
 func compactionTurnTab(t *testing.T) (*model, *tab) {
 	t.Helper()
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude", AutoCompactPercent: 92}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "banyan", AutoCompactPercent: 92}}}
 	m := startedModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	tb := m.ensureTab("c")

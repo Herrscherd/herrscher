@@ -25,9 +25,9 @@ func (f *fakeToolchain) List(_ context.Context, args ...string) (string, error) 
 }
 
 const listJSON = `{
-	"Path": "github.com/Herrscherd/herrscher-orchestrator",
+	"Path": "github.com/Herrscherd/herrscher-transport",
 	"Version": "v0.1.21",
-	"Dir": "/cache/orchestrator"
+	"Dir": "/cache/transport"
 }
 {
 	"Path": "github.com/Herrscherd/herrscher-contracts",
@@ -43,7 +43,7 @@ func TestVersionSplitModuleVersion(t *testing.T) {
 	cases := []struct{ arg, module, version string }{
 		{"m@v1.2.3", "m", "v1.2.3"},
 		{"m", "m", ""},
-		{"github.com/o/m@latest", "github.com/o/m", "latest"},
+		{"example.com/o/m@latest", "example.com/o/m", "latest"},
 		{"", "", ""},
 	}
 	for _, c := range cases {
@@ -57,7 +57,7 @@ func TestVersionSplitModuleVersion(t *testing.T) {
 func TestVersionInstalledVersions(t *testing.T) {
 	tc := &fakeToolchain{out: map[string]string{"-m -json all": listJSON}}
 	got, err := installedVersions(context.Background(), testMessages(), tc, []string{
-		"github.com/Herrscherd/herrscher-orchestrator",
+		"github.com/Herrscherd/herrscher-transport",
 		"example.com/birch",
 	})
 	if err != nil {
@@ -66,8 +66,8 @@ func TestVersionInstalledVersions(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two modules, got %v", got)
 	}
-	if got["github.com/Herrscherd/herrscher-orchestrator"] != "v0.1.21" {
-		t.Errorf("orchestrator = %q", got["github.com/Herrscherd/herrscher-orchestrator"])
+	if got["github.com/Herrscherd/herrscher-transport"] != "v0.1.21" {
+		t.Errorf("orchestrator = %q", got["github.com/Herrscherd/herrscher-transport"])
 	}
 	if got["example.com/birch"] != "v0.16.1" {
 		t.Errorf("gateway = %q", got["example.com/birch"])
@@ -101,11 +101,11 @@ func TestVersionAvailableVersionsOffline(t *testing.T) {
 func TestVersionContractsRequirement(t *testing.T) {
 	dir := t.TempDir()
 	withReq := filepath.Join(dir, "with.mod")
-	if err := os.WriteFile(withReq, []byte("module mod/a\n\ngo 1.25.0\n\nrequire (\n\tgithub.com/Herrscherd/herrscher-contracts v0.2.17\n\tgithub.com/other/thing v1.0.0\n)\n"), 0o644); err != nil {
+	if err := os.WriteFile(withReq, []byte("module mod/a\n\ngo 1.25.0\n\nrequire (\n\tgithub.com/Herrscherd/herrscher-contracts v0.2.17\n\texample.com/other/thing v1.0.0\n)\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	without := filepath.Join(dir, "without.mod")
-	if err := os.WriteFile(without, []byte("module mod/b\n\ngo 1.25.0\n\nrequire github.com/other/thing v1.0.0\n"), 0o644); err != nil {
+	if err := os.WriteFile(without, []byte("module mod/b\n\ngo 1.25.0\n\nrequire example.com/other/thing v1.0.0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	tc := &fakeToolchain{out: map[string]string{

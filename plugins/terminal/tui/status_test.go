@@ -55,30 +55,30 @@ func TestContextOccupancyTakesTheTotalsOfAOneMessageTurn(t *testing.T) {
 
 func TestContextLimitFollowsTheVendorAndTheEnv(t *testing.T) {
 	m := newTestModel()
-	if got := m.contextLimit("claude"); got != 200_000 {
-		t.Errorf("claude limit = %d", got)
+	if got := m.contextLimit("banyan"); got != 200_000 {
+		t.Errorf("banyan limit = %d", got)
 	}
-	if got := m.contextLimit("codex"); got != 200_000 {
-		t.Errorf("codex limit = %d", got)
+	if got := m.contextLimit("cedar"); got != 200_000 {
+		t.Errorf("cedar limit = %d", got)
 	}
 	if got := m.contextLimit("nobody-ships-this"); got != contextwindow.Fallback() {
 		t.Errorf("unknown vendor must fall back: %d", got)
 	}
 	m.limits = contextwindow.NewLimits("12345", nil)
-	if got := m.contextLimit("claude"); got != 12345 {
+	if got := m.contextLimit("banyan"); got != 12345 {
 		t.Errorf("the env must win: %d", got)
 	}
 }
 
 func TestContextGaugeFollowsTheContextLimitsTable(t *testing.T) {
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "codex"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "cedar"}}}
 	m := startedModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
-	m.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})
+	m.limits = contextwindow.NewLimits("", map[string]int{"cedar": 400_000})
 	m.active = "c"
 	syncLoaded(m)
 	m.ensureTab("c").measureContext(contracts.Event{TokensIn: 100_000})
-	if got := contextPercent(100_000, m.contextLimit("codex")); got != "25%" {
+	if got := contextPercent(100_000, m.contextLimit("cedar")); got != "25%" {
 		t.Fatalf("contextPercent with the table's 400000 window = %q, want 25%%", got)
 	}
 	m.openContext()
@@ -90,30 +90,30 @@ func TestContextGaugeFollowsTheContextLimitsTable(t *testing.T) {
 func TestLoadContextLimitsReadsTheTableDropsARefusedEntryAndFlagsAnUnreadableFile(t *testing.T) {
 	dir := t.TempDir()
 	valid := filepath.Join(dir, "valid.json")
-	if err := os.WriteFile(valid, []byte(`{"contextLimits": {"codex": 400000}}`), 0o600); err != nil {
+	if err := os.WriteFile(valid, []byte(`{"contextLimits": {"cedar": 400000}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	m := newTestModel()
 	m.loadContextLimits(valid, func(string) string { return "" })
-	if got := m.contextLimit("codex"); got != 400_000 {
-		t.Fatalf("loaded contextLimits: codex = %d, want 400000", got)
+	if got := m.contextLimit("cedar"); got != 400_000 {
+		t.Fatalf("loaded contextLimits: cedar = %d, want 400000", got)
 	}
 	invalid := filepath.Join(dir, "invalid.json")
-	if err := os.WriteFile(invalid, []byte(`{"contextLimits": {"codex": -1}}`), 0o600); err != nil {
+	if err := os.WriteFile(invalid, []byte(`{"contextLimits": {"cedar": -1}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	m = newTestModel()
 	m.loadContextLimits(invalid, func(string) string { return "" })
-	if got := m.contextLimit("codex"); got != 200_000 || m.flash != "" {
+	if got := m.contextLimit("cedar"); got != 200_000 || m.flash != "" {
 		t.Fatalf("a refused entry must leave the default window without a flash, got %d and %q", got, m.flash)
 	}
 	unreadable := filepath.Join(dir, "unreadable.json")
-	if err := os.WriteFile(unreadable, []byte(`{"contextLimits": {"codex": 400000}`), 0o600); err != nil {
+	if err := os.WriteFile(unreadable, []byte(`{"contextLimits": {"cedar": 400000}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	m = newTestModel()
 	m.loadContextLimits(unreadable, func(string) string { return "" })
-	if got := m.contextLimit("codex"); got != 200_000 || m.flash == "" {
+	if got := m.contextLimit("cedar"); got != 200_000 || m.flash == "" {
 		t.Fatalf("an unreadable file must leave the default window and flash, got %d and %q", got, m.flash)
 	}
 }
@@ -207,7 +207,7 @@ func TestFormatDuration(t *testing.T) {
 func TestStatusBarNamesTheModelAndTheEffort(t *testing.T) {
 	be := &countingBackend{}
 	be.sessions = []contracts.SessionInfo{{
-		Name: "a", ChannelID: "c1", Backend: "claude", Model: "claude-opus-5", Effort: "high",
+		Name: "a", ChannelID: "c1", Backend: "banyan", Model: "banyan-opal-5", Effort: "high",
 	}}
 	m := startedModel(be)
 	tb := m.ensureTab("c1")
@@ -215,10 +215,10 @@ func TestStatusBarNamesTheModelAndTheEffort(t *testing.T) {
 	syncLoaded(m)
 
 	bar := m.statusBar(tb, 120)
-	if !strings.Contains(bar, "opus-5 · high") {
+	if !strings.Contains(bar, "opal-5 · high") {
 		t.Errorf("la barre doit nommer le modele et l'effort: %q", bar)
 	}
-	if strings.Contains(bar, "claude-opus-5") {
+	if strings.Contains(bar, "banyan-opal-5") {
 		t.Errorf("le vendeur mene deja la barre, le prefixe est redondant: %q", bar)
 	}
 }
@@ -226,7 +226,7 @@ func TestStatusBarNamesTheModelAndTheEffort(t *testing.T) {
 func TestStatusBarFallsBackOnTheHubReading(t *testing.T) {
 	be := &countingBackend{}
 	be.sessions = []contracts.SessionInfo{{
-		Name: "a", ChannelID: "c1", Backend: "claude", ContextTokens: 96_000,
+		Name: "a", ChannelID: "c1", Backend: "banyan", ContextTokens: 96_000,
 	}}
 	m := startedModel(be)
 	tb := m.ensureTab("c1")
@@ -261,7 +261,7 @@ func barModelAt(t *testing.T, dir string) (*model, *tab) {
 	t.Helper()
 	be := &countingBackend{}
 	be.sessions = []contracts.SessionInfo{{
-		Name: "a", ChannelID: "c1", Backend: "claude", Model: "claude-opus-5", Effort: "high",
+		Name: "a", ChannelID: "c1", Backend: "banyan", Model: "banyan-opal-5", Effort: "high",
 		Project: "herrscher", Dir: dir, AutoCompactPercent: 92,
 	}}
 	m := startedModel(be)
@@ -316,7 +316,7 @@ func TestStatusBarDropsItsFieldsByPriorityAsItNarrows(t *testing.T) {
 	m, tb := barModelAt(t, writeWorktreeRepo(t))
 	m.bar.setBackground(1)
 	wide := m.statusBar(tb, 200)
-	for _, want := range []string{"Manual", "opus-5", "feat/tui-v2", "(worktree)", "82k/200k", "$1.42", "1 background"} {
+	for _, want := range []string{"Manual", "opal-5", "feat/tui-v2", "(worktree)", "82k/200k", "$1.42", "1 background"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("200 columns must carry %q: %q", want, wide)
 		}
@@ -385,16 +385,16 @@ func TestRunModelReadsTheConfigFileIntoTheGauge(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", dir)
 	t.Setenv(contextwindow.EnvVar(), "")
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"contextLimits": {"codex": 400000}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"contextLimits": {"cedar": 400000}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "codex"}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "cedar"}}}
 	m := newRunModel(context.Background(), testMessages(), f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.active = "c"
 	syncLoaded(m)
 	m.ensureTab("c").measureContext(contracts.Event{TokensIn: 184_000})
-	if got := contextPercent(184_000, m.contextLimit("codex")); got != "46%" {
+	if got := contextPercent(184_000, m.contextLimit("cedar")); got != "46%" {
 		t.Fatalf("contextPercent with the config.json window = %q, want 46%%", got)
 	}
 	m.openContext()
@@ -404,10 +404,10 @@ func TestRunModelReadsTheConfigFileIntoTheGauge(t *testing.T) {
 }
 
 func TestDaemonContextWindowWinsOverTheLocalTable(t *testing.T) {
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "codex", ContextWindow: 368_000}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "cedar", ContextWindow: 368_000}}}
 	m := startedModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
-	m.limits = contextwindow.NewLimits("", map[string]int{"codex": 400_000})
+	m.limits = contextwindow.NewLimits("", map[string]int{"cedar": 400_000})
 	m.active = "c"
 	syncLoaded(m)
 	m.ensureTab("c").measureContext(contracts.Event{TokensIn: 184_000})

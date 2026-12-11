@@ -30,9 +30,9 @@ func TestShellNoticeKeepsItsOutputVerbatim(t *testing.T) {
 }
 
 func TestHostNoticeKeepsEachLineTight(t *testing.T) {
-	item := entry{role: roleNotice, text: "a much longer first line of the banner\n• Command: `claude`", markdown: true}
+	item := entry{role: roleNotice, text: "a much longer first line of the banner\n• Command: `banyan`", markdown: true}
 	got := ansi.Strip(renderEntry(item, 120, view{tr: testTranslator(), st: testStyles()}))
-	if !strings.Contains(got, "• Command: claude") {
+	if !strings.Contains(got, "• Command: banyan") {
 		t.Fatalf("a short line was padded before its code span: %q", got)
 	}
 }

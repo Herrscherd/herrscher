@@ -17,7 +17,7 @@ func TestRedirectStderrCapturesDirectWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("redirectStderrCapped: %v", err)
 	}
-	fmt.Fprint(os.Stderr, "discord gateway: command sync: discord 401: Unauthorized\n")
+	fmt.Fprint(os.Stderr, "parlour gateway: command sync: parlour 401: Unauthorized\n")
 	if err = restore(); err != nil {
 		t.Fatalf("restore stderr: %v", err)
 	}
@@ -26,7 +26,7 @@ func TestRedirectStderrCapturesDirectWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read log: %v", err)
 	}
-	if !strings.Contains(string(b), "discord 401: Unauthorized") {
+	if !strings.Contains(string(b), "parlour 401: Unauthorized") {
 		t.Fatalf("direct os.Stderr write was not captured; log = %q", b)
 	}
 }

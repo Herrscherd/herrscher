@@ -283,7 +283,7 @@ func TestAddRefusesATypeThatIsNeitherAVendorNorAFamily(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
-	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slack:perso"}))
+	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "slate:perso"}))
 	if !errors.Is(err, errConnectionType) {
 		t.Fatalf("add of a type that is neither a vendor nor a family gave %v, want the type refusal", err)
 	}
@@ -309,17 +309,17 @@ func TestAddDeclaresAConnectorOfAKnownFamilyForItsOwner(t *testing.T) {
 func TestAddDeclaresANamedConnectorOfAKnownFamily(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	catalog.partDir = t.TempDir()
-	catalog.families = []string{"gmail"}
+	catalog.families = []string{"inbox"}
 	st := connectionTestState(t)
 	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "gmail:perso", connOwnerParam: "sam"})); err != nil {
+	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "inbox:perso", connOwnerParam: "sam"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
-	if len(rows) != 1 || rows[0].ID != "gmail:perso" || rows[0].Type != "gmail" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
-		t.Fatalf("rows = %+v, want gmail:perso declared for sam", rows)
+	if len(rows) != 1 || rows[0].ID != "inbox:perso" || rows[0].Type != "inbox" || rows[0].Owner != "sam" || rows[0].Source != connectionSourceDeclared {
+		t.Fatalf("rows = %+v, want inbox:perso declared for sam", rows)
 	}
 }
 

@@ -141,7 +141,7 @@ func TestResultCarriesStatsNextToTheNotice(t *testing.T) {
 }
 
 func TestResultStatsWithoutNoticeRoundTrip(t *testing.T) {
-	stats := contracts.CompactStats{Stage: "jev", Outcome: contracts.CompactFailed, Duration: time.Second}
+	stats := contracts.CompactStats{Stage: "oak", Outcome: contracts.CompactFailed, Duration: time.Second}
 	got, err := DecodeResult(mustResult(t, contracts.CompactResult{Stats: &stats}))
 	if err != nil {
 		t.Fatalf("DecodeResult: %v", err)
@@ -272,7 +272,7 @@ func TestEncodeNoticeRefusesMoreArgumentsThanTheLimit(t *testing.T) {
 }
 
 func TestResultRefusesStatsWithAnUnknownOutcome(t *testing.T) {
-	_, err := Result(contracts.CompactResult{Stats: &contracts.CompactStats{Stage: "jev"}})
+	_, err := Result(contracts.CompactResult{Stats: &contracts.CompactStats{Stage: "oak"}})
 	if !errors.Is(err, contracts.ErrUnknownCompactOutcome) {
 		t.Fatalf("Result with a zero outcome: %v, want ErrUnknownCompactOutcome", err)
 	}

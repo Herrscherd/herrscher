@@ -20,7 +20,7 @@ import (
 )
 
 func TestWithToolOutputsStampsTheFirstRecordOfAMeasuredTurn(t *testing.T) {
-	records := []usage.Record{{Model: "opus"}, {Model: "haiku"}}
+	records := []usage.Record{{Model: "opal"}, {Model: "hazel"}}
 	calls := []timeline.Call{
 		{Tool: "bash", OutputTokens: 3, OutputMeasured: true},
 		{Tool: "bash", OutputTokens: 2, OutputMeasured: true},
@@ -40,7 +40,7 @@ func TestWithToolOutputsStampsTheFirstRecordOfAMeasuredTurn(t *testing.T) {
 }
 
 func TestWithToolOutputsKeepsAMeasuredEmptyResultAsMeasured(t *testing.T) {
-	got, err := withToolOutputs([]usage.Record{{Model: "opus"}}, []timeline.Call{{Tool: "bash", OutputMeasured: true}})
+	got, err := withToolOutputs([]usage.Record{{Model: "opal"}}, []timeline.Call{{Tool: "bash", OutputMeasured: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestWithToolOutputsKeepsAMeasuredEmptyResultAsMeasured(t *testing.T) {
 }
 
 func TestWithToolOutputsCountsAnUnmeasuredTurnAsUnmeasured(t *testing.T) {
-	got, err := withToolOutputs([]usage.Record{{Model: "opus"}}, []timeline.Call{{Tool: "bash"}})
+	got, err := withToolOutputs([]usage.Record{{Model: "opal"}}, []timeline.Call{{Tool: "bash"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +69,8 @@ func TestTurnWithLargeToolOutputsIsWrittenAndReadBackWithItsSpend(t *testing.T) 
 		calls = append(calls, timeline.Call{Tool: fmt.Sprintf("mcp_tool_%04d", index), OutputTokens: index + 1, OutputMeasured: true})
 	}
 	turn, err := withToolOutputs([]usage.Record{
-		{Time: now, Session: "s1", Model: "opus", In: 10, Out: 20, CacheRead: 30, CacheCreate: 40, Cost: 0.25},
-		{Time: now, Session: "s1", Model: "haiku", In: 1, Out: 2, Cost: 0.01},
+		{Time: now, Session: "s1", Model: "opal", In: 10, Out: 20, CacheRead: 30, CacheCreate: 40, Cost: 0.25},
+		{Time: now, Session: "s1", Model: "hazel", In: 1, Out: 2, Cost: 0.01},
 	}, calls)
 	if err != nil {
 		t.Fatal(err)
@@ -82,28 +82,28 @@ func TestTurnWithLargeToolOutputsIsWrittenAndReadBackWithItsSpend(t *testing.T) 
 	if err != nil || len(got) != 2 {
 		t.Fatalf("Records = %d records, %v; want the two records of the turn", len(got), err)
 	}
-	opus, haiku := got[0], got[1]
-	if opus.Model != "opus" || opus.In != 10 || opus.Out != 20 || opus.CacheRead != 30 || opus.CacheCreate != 40 || opus.Cost != 0.25 {
-		t.Errorf("opus record = %+v, want its spend unchanged", opus)
+	opal, hazel := got[0], got[1]
+	if opal.Model != "opal" || opal.In != 10 || opal.Out != 20 || opal.CacheRead != 30 || opal.CacheCreate != 40 || opal.Cost != 0.25 {
+		t.Errorf("opal record = %+v, want its spend unchanged", opal)
 	}
-	if haiku.Model != "haiku" || haiku.In != 1 || haiku.Out != 2 || haiku.Cost != 0.01 || haiku.ToolOutputs != nil {
-		t.Errorf("haiku record = %+v, want its spend unchanged and no tool outputs", haiku)
+	if hazel.Model != "hazel" || hazel.In != 1 || hazel.Out != 2 || hazel.Cost != 0.01 || hazel.ToolOutputs != nil {
+		t.Errorf("hazel record = %+v, want its spend unchanged and no tool outputs", hazel)
 	}
 	heaviest := contextwindow.ToolOutput{Tool: "mcp_tool_1999", Calls: 1, Tokens: 2000}
-	if len(opus.ToolOutputs) == 0 || opus.ToolOutputs[len(opus.ToolOutputs)-1] != heaviest {
-		t.Errorf("opus tool outputs end with %+v, want the heaviest tool kept last in the order they ran", opus.ToolOutputs)
+	if len(opal.ToolOutputs) == 0 || opal.ToolOutputs[len(opal.ToolOutputs)-1] != heaviest {
+		t.Errorf("opal tool outputs end with %+v, want the heaviest tool kept last in the order they ran", opal.ToolOutputs)
 	}
 }
 
 func TestWithToolOutputsReturnsTheEncodingErrorAndKeepsTheRecordWithoutOutputs(t *testing.T) {
 	var unsupported *json.UnsupportedValueError
-	records := []usage.Record{{Model: "opus", Cost: math.NaN()}}
+	records := []usage.Record{{Model: "opal", Cost: math.NaN()}}
 	calls := []timeline.Call{{Tool: "bash", OutputTokens: 3, OutputMeasured: true}}
 	got, err := withToolOutputs(records, calls)
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("withToolOutputs error = %v, want the unsupported value error of the record", err)
 	}
-	if len(got) != 1 || got[0].ToolOutputs != nil || got[0].Model != "opus" {
+	if len(got) != 1 || got[0].ToolOutputs != nil || got[0].Model != "opal" {
 		t.Fatalf("withToolOutputs records = %+v, want the record returned as it was, without tool outputs", got)
 	}
 }

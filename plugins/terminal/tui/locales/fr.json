@@ -292,7 +292,7 @@
   },
   {
     "id": "tui.overview.subtitle",
-    "other": "terminal et Discord ensemble"
+    "other": "toutes les passerelles ensemble"
   },
   {
     "id": "tui.overview.no_match",
@@ -763,7 +763,7 @@
   },
   {
     "id": "tui.statusline.note_vendor",
-    "other": "claude, codex, cursor, grok, antigravity"
+    "other": "{{.Backends}}"
   },
   {
     "id": "tui.statusline.field_repo",
@@ -835,7 +835,7 @@
   },
   {
     "id": "tui.statusline.note_quota",
-    "other": "abonnement Claude"
+    "other": "abonnement du backend"
   },
   {
     "id": "tui.status.queued_count",
@@ -2229,6 +2229,10 @@
     "other": "(aucune skill dans {{.Dir}})"
   },
   {
+    "id": "tui.skills.none_declared",
+    "other": "(aucune skill)"
+  },
+  {
     "id": "tui.skills.browse",
     "other": "parcourir"
   },
@@ -2447,11 +2451,11 @@
   },
   {
     "id": "tui.diffgit.forge_not_connected",
-    "other": "aucune connexion GitHub sur cet hôte : lancez `herrscher connect github`"
+    "other": "aucune connexion {{.Forge}} sur cet hôte : lancez `herrscher connect {{.Forge}}`"
   },
   {
     "id": "tui.diffgit.forge_unauthorized",
-    "other": "GitHub a refusé l'identifiant enregistré : lancez `herrscher connect github`"
+    "other": "{{.Forge}} a refusé l'identifiant enregistré : lancez `herrscher connect {{.Forge}}`"
   },
   {
     "id": "tui.diffgit.forge_rate_limited",

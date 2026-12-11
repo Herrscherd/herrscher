@@ -31,7 +31,7 @@ func coverVendorTranscripts(t *testing.T, source *usageSource, now time.Time) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	line := fmt.Sprintf(`{"key":"r1","at":%q,"session":%q,"model":"opus","usage":{"in":10,"out":5,"cache_read":100,"cache_create":20}}`, now.UTC().Format(time.RFC3339), vendorTranscriptSession)
+	line := fmt.Sprintf(`{"key":"r1","at":%q,"session":%q,"model":"opal","usage":{"in":10,"out":5,"cache_read":100,"cache_create":20}}`, now.UTC().Format(time.RFC3339), vendorTranscriptSession)
 	if err := os.WriteFile(filepath.Join(dir, "session.jsonl"), []byte(line+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func coverVendorTranscripts(t *testing.T, source *usageSource, now time.Time) {
 }
 
 func herrscherTurn(session, account string, at time.Time) usage.Record {
-	return usage.Record{Time: at, Session: session, Vendor: backendfixture.Kind, Account: account, Model: "opus", In: 7, CacheRead: 300, Cost: 2}
+	return usage.Record{Time: at, Session: session, Vendor: backendfixture.Kind, Account: account, Model: "opal", In: 7, CacheRead: 300, Cost: 2}
 }
 
 func TestSessionRowsKeepTheHerrscherNameWhenVendorTranscriptsCoverTheAccount(t *testing.T) {
@@ -92,7 +92,7 @@ func TestInjectionAverageFollowsTheAccountAndVendorFilters(t *testing.T) {
 	measuredPro.InjectedMeasured = true
 	measuredPro.InjectedTokens = 400
 	sameTurnOtherModel := herrscherTurn("alpha", "pro", at)
-	sameTurnOtherModel.Model = "haiku"
+	sameTurnOtherModel.Model = "hazel"
 	sameTurnOtherModel.Cost = 0.5
 	measuredPerso := herrscherTurn("alpha", "perso", at)
 	measuredPerso.Cost = 3

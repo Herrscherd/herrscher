@@ -13,7 +13,7 @@ import (
 
 func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opus-4-8", ResumeToken: "old"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "old"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "user", Text: "bonjour"}); err != nil {
@@ -27,7 +27,7 @@ func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
 	h.SetSeeder(func(name, task string) bool { seeded = append(seeded, name+"|"+task); return true })
 
 	if _, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "alpha", "vendor", "cedar", "cmd", "cedar --model gpt-5-cedar", "handoff", "summary",
+		"name", "alpha", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "summary",
 	)); err != nil {
 		t.Fatalf("switch: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestSessionSwitchNoneRestartsWithoutSeed(t *testing.T) {
 	h.SetSeeder(func(name, _ string) bool { seeded = append(seeded, name); return true })
 
 	if _, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "beta", "vendor", "cedar", "cmd", "cedar --model gpt-5-cedar", "handoff", "none",
+		"name", "beta", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "none",
 	)); err != nil {
 		t.Fatalf("switch none: %v", err)
 	}
@@ -62,10 +62,10 @@ func TestSessionSwitchNoneRestartsWithoutSeed(t *testing.T) {
 	}
 	if len(sup.restarted) != 1 || sup.restarted[0].Name != "beta" ||
 		sup.restarted[0].Vendor != "cedar" ||
-		sup.restarted[0].Cmd != "cedar --model gpt-5-cedar" {
+		sup.restarted[0].Cmd != "cedar --model gum-5-cedar" {
 		t.Fatalf("switch must atomically replace only beta with the persisted target, got %+v", sup.restarted)
 	}
-	if sup.startedCmds[0] != "cedar --model gpt-5-cedar" {
+	if sup.startedCmds[0] != "cedar --model gum-5-cedar" {
 		t.Fatalf("restart must use the new Cmd, got %q", sup.startedCmds[0])
 	}
 	if len(seeded) != 0 {
@@ -78,21 +78,21 @@ func TestSessionSwitchNoneRestartsWithoutSeed(t *testing.T) {
 
 func TestSessionSwitchRollsBackOnStartFailure(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "gamma", Vendor: "banyan", Cmd: "banyan --model banyan-opus-4-8", ResumeToken: "tok-old"}); err != nil {
+	if err := st.AddSession(state.Session{Name: "gamma", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "tok-old"}); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(_, _ string) bool { return true })
 	sup.stopErrs = []error{errors.New("boom")}
 
 	_, err := h.sessionSwitchRun(context.Background(), args(
-		"name", "gamma", "vendor", "cedar", "cmd", "cedar --model gpt-5-cedar", "handoff", "none",
+		"name", "gamma", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "none",
 	))
 	if err == nil {
 		t.Fatal("expected an error when the restart fails")
 	}
 
 	got, _ := st.FindSession("gamma")
-	if got.Vendor != "banyan" || got.Cmd != "banyan --model banyan-opus-4-8" {
+	if got.Vendor != "banyan" || got.Cmd != "banyan --model banyan-opal-4-8" {
 		t.Fatalf("state not rolled back: %+v", got)
 	}
 	if got.ResumeToken != "tok-old" {
@@ -101,7 +101,7 @@ func TestSessionSwitchRollsBackOnStartFailure(t *testing.T) {
 	if len(sup.started) != 1 {
 		t.Fatalf("expected 1 Start call (the rollback only), got %v", sup.started)
 	}
-	if sup.startedCmds[0] != "banyan --model banyan-opus-4-8" {
+	if sup.startedCmds[0] != "banyan --model banyan-opal-4-8" {
 		t.Fatalf("rollback restart must use the old Cmd, got %q", sup.startedCmds[0])
 	}
 }

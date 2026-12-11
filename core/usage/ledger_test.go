@@ -31,9 +31,9 @@ func TestLedgerAppendWritesOneFilePerDay(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "usage")
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	records := []Record{
-		{Time: testNow(), Session: "a", Model: "opus", In: 1},
-		{Time: testNow().Add(-24 * time.Hour), Session: "b", Model: "haiku", Out: 2},
-		{Time: testNow(), Session: "a", Model: "haiku", Cost: 0.5},
+		{Time: testNow(), Session: "a", Model: "opal", In: 1},
+		{Time: testNow().Add(-24 * time.Hour), Session: "b", Model: "hazel", Out: 2},
+		{Time: testNow(), Session: "a", Model: "hazel", Cost: 0.5},
 	}
 	if err := ledger.Append(t.Context(), records); err != nil {
 		t.Fatalf("Append: %v", err)
@@ -97,10 +97,10 @@ func TestLedgerRecordsMissingDirIsEmpty(t *testing.T) {
 
 func TestLedgerRecordsSkipsBadLinesAndOutsideWindow(t *testing.T) {
 	dir := t.TempDir()
-	body := `{"time":"2026-11-08T10:00:00Z","vendor":"banyan","model":"opus","in":3}
+	body := `{"time":"2026-11-08T10:00:00Z","vendor":"banyan","model":"opal","in":3}
 not json
-{"time":"2026-11-08T11:00:00Z","vendor":"cedar","model":"gpt","in":4}
-{"time":"2026-11-07T08:00:00Z","vendor":"banyan","model":"opus","in":5}
+{"time":"2026-11-08T11:00:00Z","vendor":"cedar","model":"gum","in":4}
+{"time":"2026-11-07T08:00:00Z","vendor":"banyan","model":"opal","in":5}
 `
 	if err := os.WriteFile(filepath.Join(dir, "2026-11-08.jsonl"), []byte(body), fileMode); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -122,7 +122,7 @@ func TestLedgerAppendPrunesFilesPastRetention(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
-	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Model: "opus", In: 1}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow(), Model: "opal", In: 1}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	if _, err := os.Stat(old); !errors.Is(err, fs.ErrNotExist) {
@@ -133,7 +133,7 @@ func TestLedgerAppendPrunesFilesPastRetention(t *testing.T) {
 func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
-	if err := ledger.Append(t.Context(), []Record{{Time: testNow().Add(-time.Hour), Session: "s1", Model: "opus"}}); err != nil {
+	if err := ledger.Append(t.Context(), []Record{{Time: testNow().Add(-time.Hour), Session: "s1", Model: "opal"}}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	file, err := os.Create(filepath.Join(dir, "2026-11-07.jsonl"))
@@ -150,7 +150,7 @@ func TestLedgerRecordsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 	if !errors.Is(err, ErrLedgerTruncated) {
 		t.Fatalf("Records error = %v, want ErrLedgerTruncated", err)
 	}
-	if len(got) != 1 || got[0].Model != "opus" {
+	if len(got) != 1 || got[0].Model != "opal" {
 		t.Fatalf("Records = %+v, want the one record of the readable day", got)
 	}
 }
@@ -159,8 +159,8 @@ func TestLedgerRecordsSkipsAnOversizedLineOfADay(t *testing.T) {
 	dir := t.TempDir()
 	ledger := Ledger{Dir: dir, Now: clock(testNow()), Log: discardLog()}
 	if err := ledger.Append(t.Context(), []Record{
-		{Time: testNow().AddDate(0, 0, -1), Session: "s1", Model: "opus"},
-		{Time: testNow().Add(-time.Hour), Session: "s2", Model: "sonnet"},
+		{Time: testNow().AddDate(0, 0, -1), Session: "s1", Model: "opal"},
+		{Time: testNow().Add(-time.Hour), Session: "s2", Model: "spruce"},
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestLedgerRecordsSkipsAnOversizedLineOfADay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Records error = %v, want the interrupted line skipped without an error", err)
 	}
-	if len(got) != 2 || got[0].Model != "opus" || got[1].Model != "sonnet" {
+	if len(got) != 2 || got[0].Model != "opal" || got[1].Model != "spruce" {
 		t.Fatalf("Records = %+v, want the records of both days around the oversized line", got)
 	}
 }

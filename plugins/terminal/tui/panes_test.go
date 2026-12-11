@@ -18,10 +18,10 @@ func paneModel(t *testing.T) (*fakeBackend, *model) {
 	f := &fakeBackend{
 		fe: make(chan RoutedEvent),
 		sessions: []contracts.SessionInfo{
-			{Name: "alpha", ChannelID: "ch-alpha", Backend: "claude"},
-			{Name: "beta", ChannelID: "ch-beta", Backend: "claude"},
-			{Name: "gamma", ChannelID: "ch-gamma", Backend: "codex"},
-			{Name: "delta", ChannelID: "ch-delta", Backend: "claude"},
+			{Name: "alpha", ChannelID: "ch-alpha", Backend: "banyan"},
+			{Name: "beta", ChannelID: "ch-beta", Backend: "banyan"},
+			{Name: "gamma", ChannelID: "ch-gamma", Backend: "cedar"},
+			{Name: "delta", ChannelID: "ch-delta", Backend: "banyan"},
 		},
 		overview: `[
 		 {"name":"alpha","state":"working","cost":0.2},
@@ -81,7 +81,7 @@ func TestPaneShowsVendorGatewayAndCost(t *testing.T) {
 	_, m := paneModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	view := m.View()
-	if !strings.Contains(view, "claude") || !strings.Contains(view, "$0.20") {
+	if !strings.Contains(view, "banyan") || !strings.Contains(view, "$0.20") {
 		t.Fatalf("pane header must carry vendor and cost: %s", view)
 	}
 }

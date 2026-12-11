@@ -25,7 +25,7 @@ type prOpenBackend struct {
 
 func newPROpenBackend(t *testing.T, reply string) *prOpenBackend {
 	t.Helper()
-	return &prOpenBackend{reply: reply, health: forgeHealth(t, contracts.ForgeConnection{Login: "octocat"})}
+	return &prOpenBackend{reply: reply, health: forgeHealth(t, contracts.ForgeConnection{Login: "robin"})}
 }
 
 func forgeHealth(t *testing.T, connection contracts.ForgeConnection) string {
@@ -157,7 +157,7 @@ func TestPRRefusesToPushWhenTheForgeIsNotConnected(t *testing.T) {
 
 	press(m, "p")
 
-	if !strings.Contains(screen(m), "herrscher connect github") {
+	if !strings.Contains(screen(m), "herrscher connect testforge") {
 		t.Fatalf("connect hint missing:\n%s", screen(m))
 	}
 	if runner.pushes() != 0 || len(backend.dispatched) != 0 {
@@ -174,7 +174,7 @@ func TestPRProceedsWhenTheForgeIsConnectedWithoutAccountName(t *testing.T) {
 }
 
 func TestPRProceedsWhenTheForgeAccountIsSignedIn(t *testing.T) {
-	runner, backend := pressPROnForge(t, contracts.ForgeConnection{Login: "octocat"})
+	runner, backend := pressPROnForge(t, contracts.ForgeConnection{Login: "robin"})
 
 	if runner.pushes() != 1 || len(backend.dispatched) != 1 {
 		t.Fatalf("pushes = %d, dispatched = %v, want the branch pushed and one session pr open", runner.pushes(), backend.dispatched)
@@ -213,13 +213,13 @@ func TestPRShowsTheConnectHintTheHostReturnsWhenNotConnected(t *testing.T) {
 	runner := &recordingRunner{remote: "git@forge.example.test:o/r.git\n"}
 	m, _ := newDiffModel(t, dir, runner.run, 120, 30)
 	backend := newPROpenBackend(t, "")
-	backend.err = clitext.NewMessages().Failure(i18n.English, contracts.ErrForgeNotConnected, clitext.SessionPRNotConnected, nil)
+	backend.err = clitext.NewMessages().Failure(i18n.English, contracts.ErrForgeNotConnected, clitext.SessionPRNotConnected, clitext.Params{clitext.ParamForge: "testforge"})
 	m.tm = backend
 	press(m, "ctrl+x", "d")
 
 	press(m, "p")
 
-	if !strings.Contains(screen(m), "herrscher connect github") {
+	if !strings.Contains(screen(m), "herrscher connect testforge") {
 		t.Fatalf("connect hint from the host missing:\n%s", screen(m))
 	}
 }

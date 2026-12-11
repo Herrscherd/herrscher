@@ -41,7 +41,7 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 
 	sess := state.Session{
-		Name: "main", ChannelID: "c1", Cmd: "banyan", Vendor: "banyan", ModelID: "gw-banyan-opus-5",
+		Name: "main", ChannelID: "c1", Cmd: "banyan", Vendor: "banyan", ModelID: "gw-banyan-opal-5",
 	}
 	cmd, err := s.bridgeCommand(context.Background(), sess)
 	if err != nil {

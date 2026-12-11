@@ -20,7 +20,7 @@ func limitsSnapshot(now time.Time) Snapshot {
 			{Vendor: "cedar", Status: LimitsUnavailable},
 			{Vendor: "banyan", Account: "pro", Default: true, Status: LimitsReady, Limits: []contracts.Limit{
 				{Window: contracts.LimitWeekly, UsedPercent: 49, Span: week, ResetsAt: now.Add(4 * hoursPerDay * time.Hour)},
-				{Window: contracts.LimitWeekly, Scope: "fable", UsedPercent: 100, Span: week, ResetsAt: now.Add(4 * hoursPerDay * time.Hour)},
+				{Window: contracts.LimitWeekly, Scope: "larch", UsedPercent: 100, Span: week, ResetsAt: now.Add(4 * hoursPerDay * time.Hour)},
 			}},
 			{Vendor: "banyan", Account: "perso", Status: LimitsReady, Limits: []contracts.Limit{
 				{Window: contracts.LimitFiveHour, UsedPercent: 0, Span: 5 * time.Hour},
@@ -53,7 +53,7 @@ func TestCostLinesDrawsAShareBarPerModel(t *testing.T) {
 	snapshot := Snapshot{Range: Range30d, Spend: Spend{
 		Cost: 10, Sessions: 2,
 		Accounts: []Share{{Vendor: "banyan", Account: "pro", Cost: 10, Tokens: 2000}},
-		Models:   []Share{{Model: "banyan-opus-5-5", Cost: 9, Tokens: 1500}, {Model: "banyan-haiku-5-5", Cost: 1, Tokens: 500}},
+		Models:   []Share{{Model: "banyan-opal-5-5", Cost: 9, Tokens: 1500}, {Model: "banyan-hazel-5-5", Cost: 1, Tokens: 500}},
 	}}
 	lines, err := CostLines(snapshot, clitext.NewMessages(), i18n.French, time.UTC, termpaint.Palette{})
 	if err != nil {

@@ -27,7 +27,7 @@ func TestUsageQueryMatchesTheVendorAndTheAccount(t *testing.T) {
 
 func TestUsageQueryFiltersCompactionsLikeTurns(t *testing.T) {
 	query := usageQuery{vendor: "banyan", account: usage.AccountKey{Vendor: "banyan", Account: "pro"}}
-	stage := &usage.Compaction{Stage: "jev"}
+	stage := &usage.Compaction{Stage: "oak"}
 	cases := []struct {
 		name   string
 		record usage.Record

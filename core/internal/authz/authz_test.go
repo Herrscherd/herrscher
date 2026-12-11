@@ -616,7 +616,7 @@ func TestAConnectorVerbIsGatedByItsClassAlone(t *testing.T) {
 		{RoleOwner, human, ConnectorOperatorOnly, true, false},
 	}
 	for _, tc := range cases {
-		req := Request{Principal: tc.principal, Path: []string{"calendar", "invite"}, Connector: tc.class}
+		req := Request{Principal: tc.principal, Path: []string{"agenda", "invite"}, Connector: tc.class}
 		if runs, _ := Decide(req, tc.role); runs != tc.runs {
 			t.Errorf("%s on a %d verb runs %v, want %v", tc.role, tc.class, runs, tc.runs)
 		}

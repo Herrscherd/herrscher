@@ -20,7 +20,7 @@ import (
 const triggerLimit = 200_000
 
 func triggerNames() []string {
-	return []string{"jev", contracts.CompactStageBackend}
+	return []string{"oak", contracts.CompactStageBackend}
 }
 
 type stageCompactor struct {
@@ -47,7 +47,7 @@ func triggerDriver(host, trigger int) *sessionDriver {
 	policy := compactPolicy(host, triggerNames()...)
 	policy.triggers = make(map[string]int)
 	if trigger != 0 {
-		policy.triggers["jev"] = trigger
+		policy.triggers["oak"] = trigger
 	}
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	d.compaction = policy
@@ -60,7 +60,7 @@ func registerTriggerCompactor(t *testing.T, percent int) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "jev", Category: contracts.CategoryCompactor},
+		Manifest: contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor},
 		Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) {
 			return triggeredStage{percent: percent}, nil
 		},
@@ -76,7 +76,7 @@ func TestAutomaticRunPicksTheStagesDueAtTheUsage(t *testing.T) {
 		want    []string
 		full    bool
 	}{
-		{name: "own threshold below the host runs the early stage alone", host: 80, trigger: 50, used: 100_000, want: []string{"jev"}},
+		{name: "own threshold below the host runs the early stage alone", host: 80, trigger: 50, used: 100_000, want: []string{"oak"}},
 		{name: "host threshold runs the whole stack", host: 80, trigger: 50, used: 160_000, want: triggerNames(), full: true},
 		{name: "under the early threshold nothing runs", host: 80, trigger: 50, used: 90_000},
 		{name: "zero trigger means the host threshold", host: 80, trigger: 0, used: 100_000},
@@ -125,7 +125,7 @@ func TestStageTriggerOutOfRangeRefusesTheStart(t *testing.T) {
 			if !errors.Is(err, contracts.ErrStageTriggerPercentOutOfRange) {
 				t.Fatalf("newCompactionPolicy = %v, want ErrStageTriggerPercentOutOfRange", err)
 			}
-			if !strings.Contains(err.Error(), "jev") || !strings.Contains(err.Error(), strconv.Itoa(percent)) {
+			if !strings.Contains(err.Error(), "oak") || !strings.Contains(err.Error(), strconv.Itoa(percent)) {
 				t.Fatalf("error = %q, want it to name the stage and the value %d", err, percent)
 			}
 		})
@@ -140,11 +140,11 @@ func TestStageTriggerIsReadAtStart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("newCompactionPolicy: %v", err)
 			}
-			if _, ok := policy.triggers["jev"]; ok != (percent != 0) {
-				t.Fatalf("triggers = %v, want jev present only when its percent is not 0", policy.triggers)
+			if _, ok := policy.triggers["oak"]; ok != (percent != 0) {
+				t.Fatalf("triggers = %v, want oak present only when its percent is not 0", policy.triggers)
 			}
-			if percent != 0 && policy.triggers["jev"] != percent {
-				t.Fatalf("triggers = %v, want jev at %d", policy.triggers, percent)
+			if percent != 0 && policy.triggers["oak"] != percent {
+				t.Fatalf("triggers = %v, want oak at %d", policy.triggers, percent)
 			}
 		})
 	}
@@ -153,8 +153,8 @@ func TestStageTriggerIsReadAtStart(t *testing.T) {
 func TestEarlyStageRunsBeforeTheBackendAndNotAgain(t *testing.T) {
 	var calls atomic.Int32
 	policy := compactPolicy(80, triggerNames()...)
-	policy.triggers = map[string]int{"jev": 50}
-	policy.plugins["jev"] = stageCompactor{calls: &calls, after: 110_000}
+	policy.triggers = map[string]int{"oak": 50}
+	policy.plugins["oak"] = stageCompactor{calls: &calls, after: 110_000}
 	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	openTurn(t, f, 100_000)
@@ -175,8 +175,8 @@ func TestEarlyStageRunsBeforeTheBackendAndNotAgain(t *testing.T) {
 func TestManualCompactionRunsTheWholeStack(t *testing.T) {
 	var calls atomic.Int32
 	policy := compactPolicy(80, triggerNames()...)
-	policy.triggers = map[string]int{"jev": 50}
-	policy.plugins["jev"] = stageCompactor{calls: &calls, after: 10_000}
+	policy.triggers = map[string]int{"oak": 50}
+	policy.plugins["oak"] = stageCompactor{calls: &calls, after: 10_000}
 	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	f.driver.requestCompaction("", contracts.Conversation{})
@@ -203,8 +203,8 @@ func (s *steppedStage) Compact(_ context.Context, _ contracts.CompactRequest, _ 
 func TestEarlyStageRearmsWhenUsageFallsAndRunsAgainWhenItClimbs(t *testing.T) {
 	stage := &steppedStage{}
 	policy := compactPolicy(80, triggerNames()...)
-	policy.triggers = map[string]int{"jev": 50}
-	policy.plugins["jev"] = stage
+	policy.triggers = map[string]int{"oak": 50}
+	policy.plugins["oak"] = stage
 	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	stage.after.Store(110_000)
@@ -232,8 +232,8 @@ func TestEarlyStageThatLeavesUsageAboveTheHostChainsTheHostPass(t *testing.T) {
 	stage := &steppedStage{}
 	stage.after.Store(170_000)
 	policy := compactPolicy(80, triggerNames()...)
-	policy.triggers = map[string]int{"jev": 50}
-	policy.plugins["jev"] = stage
+	policy.triggers = map[string]int{"oak": 50}
+	policy.plugins["oak"] = stage
 	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	openTurn(t, f, 100_000)
@@ -248,9 +248,9 @@ func TestEarlyStageThatLeavesUsageAboveTheHostChainsTheHostPass(t *testing.T) {
 func TestEarlyStageAloneInTheStackChainsNoEmptyPass(t *testing.T) {
 	stage := &steppedStage{}
 	stage.after.Store(170_000)
-	policy := compactPolicy(80, "jev")
-	policy.triggers = map[string]int{"jev": 50}
-	policy.plugins["jev"] = stage
+	policy := compactPolicy(80, "oak")
+	policy.triggers = map[string]int{"oak": 50}
+	policy.plugins["oak"] = stage
 	f := newCompactFixture(t, backendfixture.Kind, policy)
 
 	openTurn(t, f, 100_000)

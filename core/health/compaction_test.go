@@ -53,7 +53,7 @@ func TestCompactionFactsNameTheLastRunOrItsAbsence(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshot := health.Snapshot{Checks: []health.Check{
-				{Group: health.GroupCompaction, Name: "jev", Facts: health.Facts{Compaction: tc.compaction, CompactionPartial: tc.partial, CompactionUnknown: tc.unknown}},
+				{Group: health.GroupCompaction, Name: "oak", Facts: health.Facts{Compaction: tc.compaction, CompactionPartial: tc.partial, CompactionUnknown: tc.unknown}},
 			}}
 			rows, err := snapshot.Rows(clitext.NewMessages(), snapshot.Checks, tc.lang)
 			if err != nil {
@@ -69,7 +69,7 @@ func TestCompactionFactsNameTheLastRunOrItsAbsence(t *testing.T) {
 func TestCompactionFactsSurviveTheWire(t *testing.T) {
 	at := time.Date(2026, 11, 8, 14, 30, 0, 0, time.UTC)
 	snapshot := health.Snapshot{Checks: []health.Check{
-		{Group: health.GroupCompaction, Name: "jev", Facts: health.Facts{Compaction: &health.Compaction{At: at, Outcome: contracts.CompactShort}, CompactionPartial: true}},
+		{Group: health.GroupCompaction, Name: "oak", Facts: health.Facts{Compaction: &health.Compaction{At: at, Outcome: contracts.CompactShort}, CompactionPartial: true}},
 		{Group: health.GroupCompaction, Name: "backend"},
 	}}
 	data, err := health.Encode(snapshot)

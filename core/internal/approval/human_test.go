@@ -415,7 +415,7 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 		"herrscher approve rule Bash(git push*) never",
 		"herrscher approve mode s1 bypass",
 		"herrscher session set-mode s1 bypass",
-		"herrscher person link alice telegram:1",
+		"herrscher person link alice wireless:1",
 		"herrscher host trust laptop",
 		"herrscher skill approve brief",
 		"herrscher session create x --approvals bypass",
@@ -469,8 +469,8 @@ func TestRequiresHumanCatchesMCPWritesAndApprovalChanges(t *testing.T) {
 func TestRequiresHumanAsksAPersonForAConnectionWrite(t *testing.T) {
 	for _, subject := range []string{
 		"herrscher connection add banyan:work --owner sam",
-		"herrscher connection add github --owner sam --default",
-		"herrscher connection add gmail:perso",
+		"herrscher connection add testforge --owner sam --default",
+		"herrscher connection add inbox:perso",
 		"herrscher connection remove cedar:work",
 		"herrscher connection default banyan:work",
 		"/usr/bin/herrscher connection default banyan:work",

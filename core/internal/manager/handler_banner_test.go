@@ -92,8 +92,8 @@ func TestSessionBannerEmptyRepo(t *testing.T) {
 }
 
 func TestSessionBannerNamesTheRequestedModel(t *testing.T) {
-	got := renderedBanner(t, "/home/me/proj", "demo", "", "session/demo", "banyan --model banyan-opus-4-8", "banyan-opus-5", true)
-	if !strings.Contains(got, "Model: `banyan-opus-5`") {
+	got := renderedBanner(t, "/home/me/proj", "demo", "", "session/demo", "banyan --model banyan-opal-4-8", "banyan-opal-5", true)
+	if !strings.Contains(got, "Model: `banyan-opal-5`") {
 		t.Errorf("banner must name the requested model, got:\n%s", got)
 	}
 }

@@ -285,7 +285,7 @@ func TestDelegateCreatesWorkerOnLeadBranchWithParent(t *testing.T) {
 func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
-	parentCmd := "cedar --model gpt-5.6-terra --effort medium"
+	parentCmd := "cedar --model gum-5.6-terra --effort medium"
 	c := newCoordinator(newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter"}}},
@@ -316,12 +316,12 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 	c := newCoordinator(newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {
-			Name: "scripter", Backend: "banyan", Cmd: "banyan --model sonnet",
+			Name: "scripter", Backend: "banyan", Cmd: "banyan --model spruce",
 		}}},
 		&fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{
 			Name: "orchestrator", Worktree: "/wt/orchestrator",
-			Vendor: "cedar", Cmd: "cedar --model gpt-5.6-terra --effort medium",
+			Vendor: "cedar", Cmd: "cedar --model gum-5.6-terra --effort medium",
 		}}},
 		&fakeCloser{},
 		func(string, string) bool { return true },
@@ -1199,8 +1199,8 @@ func TestDelegateAsRoleStartsWorkerOnRoleModel(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: "banyan --model opus"},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
+		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: "banyan --model opal"},
 		&seeded)
 
 	worker, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1212,8 +1212,8 @@ func TestDelegateAsRoleStartsWorkerOnRoleModel(t *testing.T) {
 	if worker != "lead-scripter" {
 		t.Fatalf("worker = %q, want lead-scripter", worker)
 	}
-	if cr.model != "gpt-mini" {
-		t.Fatalf("worker model = %q, want the role model gpt-mini", cr.model)
+	if cr.model != "gum-mini" {
+		t.Fatalf("worker model = %q, want the role model gum-mini", cr.model)
 	}
 	if cr.vendor != "cedar" {
 		t.Fatalf("worker vendor = %q, want the agent backend cedar", cr.vendor)
@@ -1233,7 +1233,7 @@ func TestDelegateAsRoleWithoutBackendUsesLeadVendor(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"summary": "gpt-mini"}},
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"summary": "gum-mini"}},
 		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "cedar"},
 		&seeded)
 
@@ -1242,17 +1242,17 @@ func TestDelegateAsRoleWithoutBackendUsesLeadVendor(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("delegate as role: %v", err)
 	}
-	if cr.vendor != "cedar" || cr.model != "gpt-mini" {
-		t.Fatalf("worker vendor/model = %q/%q, want cedar/gpt-mini", cr.vendor, cr.model)
+	if cr.vendor != "cedar" || cr.model != "gum-mini" {
+		t.Fatalf("worker vendor/model = %q/%q, want cedar/gum-mini", cr.vendor, cr.model)
 	}
 }
 
 func TestDelegateWithoutRoleKeepsCurrentRouting(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
-	parentCmd := "banyan --model opus"
+	parentCmd := "banyan --model opal"
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
 		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: parentCmd},
 		&seeded)
 
@@ -1272,7 +1272,7 @@ func TestDelegateWithoutRoleKeepsCurrentRouting(t *testing.T) {
 func TestDelegateUnknownRoleRefusedBeforeCreating(t *testing.T) {
 	for _, target := range []agent.Agent{
 		{Name: "scripter", Backend: "cedar"},
-		{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"summary": "gpt-mini"}},
+		{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"summary": "gum-mini"}},
 	} {
 		cr := &fakeCreator{}
 		var seeded []string
@@ -1302,7 +1302,7 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 	cr := &fakeCreator{err: errors.New("créations refusées")}
 	var seeded []string
 	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}},
+		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
 		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 		&seeded)
 
@@ -1312,18 +1312,18 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 	if err == nil {
 		t.Fatal("a failed create must fail the delegation")
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "delegate as scripter/research (model gpt-mini)") {
+	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "delegate as scripter/research (model gum-mini)") {
 		t.Fatalf("English error does not name the role and model: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "délégation en scripter/research (modèle gpt-mini)") {
+	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "délégation en scripter/research (modèle gum-mini)") {
 		t.Fatalf("French error does not name the role and model: %q", got)
 	}
 }
 
 func TestModelErrorsRenderInFrench(t *testing.T) {
 	messages := newHostMessages()
-	mismatch := &modelBackendMismatchError{Model: "gpt-mini", Owner: "cedar", Requested: "banyan"}
-	if got := errorTextIn(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gpt-mini » appartient au backend « cedar »") {
+	mismatch := &modelBackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
+	if got := errorTextIn(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
 		t.Fatalf("French mismatch error = %q", got)
 	}
 	if got := errorTextIn(messages, i18n.English, mismatch); got != mismatch.Error() {

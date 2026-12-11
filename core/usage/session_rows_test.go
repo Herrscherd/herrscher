@@ -13,7 +13,7 @@ import (
 )
 
 func sessionRecord(session string, cost float64, in, read, create int64) Record {
-	return Record{Time: testNow().Add(-time.Hour), Session: session, Vendor: "banyan", Model: "opus", In: in, CacheRead: read, CacheCreate: create, Cost: cost}
+	return Record{Time: testNow().Add(-time.Hour), Session: session, Vendor: "banyan", Model: "opal", In: in, CacheRead: read, CacheCreate: create, Cost: cost}
 }
 
 func TestSessionRowsGivesEachSessionItsCacheReadShare(t *testing.T) {

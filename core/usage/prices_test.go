@@ -7,12 +7,12 @@ import (
 
 const priceList = `{
 	"sample_spec": {"input_cost_per_token": "doc"},
-	"banyan-opus-4-1": {"input_cost_per_token": 0.000015, "output_cost_per_token": 0.000075, "cache_read_input_token_cost": 0.0000015, "cache_creation_input_token_cost": 0.00001875, "cache_creation_input_token_cost_above_1hr": 0.00003, "provider_specific_entry": {"fast": 2}},
-	"openrouter/orchard/gpt-5": {"input_cost_per_token": 0.000002, "output_cost_per_token": 0.00002, "litellm_provider": "openrouter"},
-	"orchard/gpt-5": {"input_cost_per_token": 0.00000125, "output_cost_per_token": 0.00001, "litellm_provider": "orchard"},
-	"openrouter/x-ai/pine-4": {"input_cost_per_token": 0.000004, "output_cost_per_token": 0.00002, "litellm_provider": "openrouter"},
+	"banyan-opal-4-1": {"input_cost_per_token": 0.000015, "output_cost_per_token": 0.000075, "cache_read_input_token_cost": 0.0000015, "cache_creation_input_token_cost": 0.00001875, "cache_creation_input_token_cost_above_1hr": 0.00003, "provider_specific_entry": {"fast": 2}},
+	"relayhub/orchard/gum-5": {"input_cost_per_token": 0.000002, "output_cost_per_token": 0.00002, "litellm_provider": "relayhub"},
+	"orchard/gum-5": {"input_cost_per_token": 0.00000125, "output_cost_per_token": 0.00001, "litellm_provider": "orchard"},
+	"relayhub/x-ai/pine-4": {"input_cost_per_token": 0.000004, "output_cost_per_token": 0.00002, "litellm_provider": "relayhub"},
 	"yew/pine-4": {"input_cost_per_token": 0.000003, "output_cost_per_token": 0.000015, "litellm_provider": "yew"},
-	"elsewhere/opus": {"input_cost_per_token": 0.000001, "output_cost_per_token": 0.000002},
+	"elsewhere/opal": {"input_cost_per_token": 0.000001, "output_cost_per_token": 0.000002},
 	"no-output": {"input_cost_per_token": 0.000001}
 }`
 
@@ -25,17 +25,17 @@ func TestParsePricesKeepsPricedModelsAndPrefersTheFirstPartyAlias(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	gpt, ok := book.Lookup("GPT-5")
-	if !ok || !near(gpt.In, 0.00000125) || !near(gpt.CacheRead, gpt.In) {
-		t.Fatalf("gpt-5 = %+v, %v, want the orchard rates", gpt, ok)
+	gum, ok := book.Lookup("GUM-5")
+	if !ok || !near(gum.In, 0.00000125) || !near(gum.CacheRead, gum.In) {
+		t.Fatalf("gum-5 = %+v, %v, want the orchard rates", gum, ok)
 	}
 	if pine, found := book.Lookup("pine-4"); !found || !near(pine.In, 0.000003) {
 		t.Fatalf("pine-4 = %+v, %v, want the yew rates", pine, found)
 	}
-	if _, ok := book.Lookup("banyan-opus-4-1[1m]"); !ok {
+	if _, ok := book.Lookup("banyan-opal-4-1[1m]"); !ok {
 		t.Fatal("a context suffix hides the model")
 	}
-	for _, model := range []string{"no-output", "sample_spec", "opus", ""} {
+	for _, model := range []string{"no-output", "sample_spec", "opal", ""} {
 		if _, ok := book.Lookup(model); ok {
 			t.Errorf("%q is priced", model)
 		}
@@ -48,8 +48,8 @@ func TestPriceSplitsTheCostAndWhatTheCacheSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	records := []Record{
-		{Model: "banyan-opus-4-1", In: 1000, Out: 100, CacheRead: 10000, CacheCreate: 2000, CacheCreateHour: 500},
-		{Model: "banyan-opus-4-1", In: 1000, Fast: true},
+		{Model: "banyan-opal-4-1", In: 1000, Out: 100, CacheRead: 10000, CacheCreate: 2000, CacheCreateHour: 500},
+		{Model: "banyan-opal-4-1", In: 1000, Fast: true},
 		{Model: "mystery"},
 	}
 	book.Price(records)
@@ -70,7 +70,7 @@ func TestPriceSplitsTheCostAndWhatTheCacheSaved(t *testing.T) {
 
 func TestPriceAppliesTheRatesOfTheLongestContextReached(t *testing.T) {
 	book, err := ParsePrices([]byte(`{
-		"gemini-2.5-pro": {"input_cost_per_token": 0.00000125, "output_cost_per_token": 0.00001, "cache_read_input_token_cost": 0.000000125,
+		"ginkgo-2.5-pro": {"input_cost_per_token": 0.00000125, "output_cost_per_token": 0.00001, "cache_read_input_token_cost": 0.000000125,
 			"input_cost_per_token_above_200k_tokens": 0.0000025, "output_cost_per_token_above_200k_tokens": 0.000015,
 			"input_cost_per_token_above_128k_tokens": 0.000002, "input_cost_per_token_above_200k_tokens_priority": 0.1,
 			"input_cost_per_token_above_150k_tokens": 0.2}
@@ -79,9 +79,9 @@ func TestPriceAppliesTheRatesOfTheLongestContextReached(t *testing.T) {
 		t.Fatal(err)
 	}
 	records := []Record{
-		{Model: "gemini-2.5-pro", In: 1000, Out: 100, CacheRead: 1000},
-		{Model: "gemini-2.5-pro", In: 1000, Out: 100, CacheRead: 1000, LongTier: 128_000},
-		{Model: "gemini-2.5-pro", In: 1000, Out: 100, CacheRead: 1000, LongTier: 200_000},
+		{Model: "ginkgo-2.5-pro", In: 1000, Out: 100, CacheRead: 1000},
+		{Model: "ginkgo-2.5-pro", In: 1000, Out: 100, CacheRead: 1000, LongTier: 128_000},
+		{Model: "ginkgo-2.5-pro", In: 1000, Out: 100, CacheRead: 1000, LongTier: 200_000},
 	}
 	book.Price(records)
 	want := []CostSplit{

@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/e2e/vendortest"
 	"github.com/Herrscherd/herrscher/plugins/terminal/tui"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -125,7 +126,7 @@ type tuiSetup struct {
 func newTUISetup(t *testing.T, vendorScript string) tuiSetup {
 	t.Helper()
 	setup := tuiSetup{binDir: t.TempDir(), root: isolatedRuntimeRoot(t), home: t.TempDir(), repo: t.TempDir()}
-	buildTUIBinary(t, filepath.Join(setup.binDir, "claude"), "../../e2e/vendortest/cmd/claude")
+	buildTUIBinary(t, filepath.Join(setup.binDir, vendortest.Command), "../../"+vendortest.CommandPackage)
 	buildTUIBinary(t, filepath.Join(setup.binDir, "herrscher"), "-tags", "e2e", "../..")
 	if err := os.Mkdir(filepath.Join(setup.root, strconv.Itoa(os.Getuid())), 0o700); err != nil {
 		t.Fatal(err)
@@ -134,7 +135,7 @@ func newTUISetup(t *testing.T, vendorScript string) tuiSetup {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	if vendorScript != "" {
-		setup.scriptPath = filepath.Join(setup.home, "claude.script")
+		setup.scriptPath = filepath.Join(setup.home, "standin.script")
 		if err := os.WriteFile(setup.scriptPath, []byte(vendorScript), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -195,8 +196,8 @@ func tuiEnv(home, root, binDir, scriptPath string) []string {
 		"GIT_AUTHOR_NAME=e2e", "GIT_AUTHOR_EMAIL=e2e@example.invalid",
 		"GIT_COMMITTER_NAME=e2e", "GIT_COMMITTER_EMAIL=e2e@example.invalid",
 		"VENDORTEST_SCRIPT=" + scriptPath,
-		"VENDORTEST_LOG=" + filepath.Join(home, "claude.log"),
-		"VENDORTEST_TURNS=" + filepath.Join(home, "claude.turns"),
+		"VENDORTEST_LOG=" + filepath.Join(home, "standin.log"),
+		"VENDORTEST_TURNS=" + filepath.Join(home, "standin.turns"),
 	}
 }
 

@@ -338,7 +338,7 @@ func TestDispatchRespectsExplicitGateways(t *testing.T) {
 	tm := New()
 	fake := &fakeSessionControl{}
 	tm.BindSessionControl(fake)
-	if _, err := tm.Dispatch([]string{"session", "create", "--name", "x", "--gateways", "discord"}); err != nil {
+	if _, err := tm.Dispatch([]string{"session", "create", "--name", "x", "--gateways", "parlour"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range fake.lastArgs {
@@ -404,7 +404,7 @@ func TestReadOnlyCommandAcceptsTheQueriesAndTheirFlagsOnly(t *testing.T) {
 		{argv: []string{"health"}, want: true},
 		{argv: []string{"health", "--deep"}, want: true},
 		{argv: []string{"usage"}, want: true},
-		{argv: []string{"usage", "--range", "7d", "--account", "claude:pro"}, want: true},
+		{argv: []string{"usage", "--range", "7d", "--account", "banyan:pro"}, want: true},
 		{argv: []string{"skill", "list"}, want: true},
 		{argv: []string{"usage", "cost", "--range", "7d"}, want: true},
 		{argv: []string{"usage", "prune"}, want: false},
@@ -463,7 +463,7 @@ func TestOpenDefaultSessionAlwaysCreates(t *testing.T) {
 		sessions: []contracts.SessionInfo{
 			{Name: "old", ChannelID: "ch1", Gateways: []string{"terminal"}, LastTs: "2026-01-01T00:00:00Z"},
 			{Name: "shelved", ChannelID: "ch2", Gateways: []string{"terminal"}, Archived: true, Resumable: true},
-			{Name: "chat", ChannelID: "ch3", Gateways: []string{"discord"}, LastTs: "2026-09-01T00:00:00Z"},
+			{Name: "chat", ChannelID: "ch3", Gateways: []string{"parlour"}, LastTs: "2026-09-01T00:00:00Z"},
 		},
 	}
 	name, err := openDefaultSession(context.Background(), fake, contracts.PluginConfig{})
@@ -487,7 +487,7 @@ func TestDefaultSessionNameIsTheWorkingDirectory(t *testing.T) {
 	if got := DefaultSessionName(nil); got != dir {
 		t.Fatalf("DefaultSessionName = %q, want the directory %q", got, dir)
 	}
-	taken := []contracts.SessionInfo{{Name: dir, Gateways: []string{"discord"}}}
+	taken := []contracts.SessionInfo{{Name: dir, Gateways: []string{"parlour"}}}
 	if got := DefaultSessionName(taken); got != dir+"-2" {
 		t.Fatalf("DefaultSessionName = %q, want the numbered %q", got, dir+"-2")
 	}

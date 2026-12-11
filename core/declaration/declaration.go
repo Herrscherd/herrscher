@@ -133,6 +133,17 @@ func SkillsDirs() []string {
 	return dirs
 }
 
+// Keybindings lists the key bindings files the registered backends declare, in registration order.
+func Keybindings() []contracts.KeybindingsDeclaration {
+	var declared []contracts.KeybindingsDeclaration
+	for _, decl := range All() {
+		if decl.Keybindings.Path != "" {
+			declared = append(declared, decl.Keybindings)
+		}
+	}
+	return declared
+}
+
 // Kinds lists the kinds of the registered backends whose declaration keeps keep, in registration order.
 func Kinds(keep func(*contracts.BackendDeclaration) bool) []string {
 	var kinds []string

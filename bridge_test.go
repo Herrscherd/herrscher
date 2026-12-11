@@ -8,44 +8,57 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	orchestrator "github.com/Herrscherd/herrscher-orchestrator"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-var _ contracts.MessageContext = (*orchestrator.Curator)(nil)
+type recordingOrchestrator struct {
+	contracts.Orchestrator
 
-type fakeExtractor struct{}
-
-func (fakeExtractor) Extract(_ context.Context, _, _ string) ([]orchestrator.Candidate, error) {
-	return nil, nil
+	config contracts.PluginConfig
+	memory contracts.Memory
 }
 
-func TestBuildOrchestratorLearnerWhenExtractorConfigured(t *testing.T) {
-	orchestrator.RegisterExtractor("b2-fake", fakeExtractor{})
-	orch := buildOrchestrator(context.Background(), testMessages(), host.NewMessages(), nil, "sess", "", "",
-		learnConfig{extractor: "b2-fake", journal: ".neublox/calls.log", consolidateEvery: 3}, host.Logger(false))
-	if _, ok := orch.(*orchestrator.Learner); !ok {
-		t.Fatalf("want *orchestrator.Learner when an extractor is configured, got %T", orch)
+type quietMemory struct{ contracts.Memory }
+
+func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryOrchestrator},
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+			return recordingOrchestrator{config: cfg, memory: mem}, nil
+		},
+	})
+	mem := quietMemory{}
+	orch := buildOrchestrator(context.Background(), testMessages(), host.NewMessages(), mem, "sess", "alpha", "bishop",
+		learnConfig{extractor: "distil", journal: "calls.log", consolidateEvery: 3}, host.Logger(false))
+	built, ok := orch.(recordingOrchestrator)
+	if !ok {
+		t.Fatalf("orchestrator = %T, want the registered plugin's", orch)
 	}
-}
-
-func TestBuildOrchestratorCuratorWhenNoExtractor(t *testing.T) {
-	orch := buildOrchestrator(context.Background(), testMessages(), host.NewMessages(), nil, "sess", "", "",
-		learnConfig{}, host.Logger(false))
-	if _, ok := orch.(*orchestrator.Curator); !ok {
-		t.Fatalf("want plain *orchestrator.Curator with no extractor, got %T", orch)
+	if built.memory != mem {
+		t.Fatalf("memory = %v, want the one the bridge opened", built.memory)
+	}
+	for key, want := range map[string]string{
+		"memory.project": "alpha", "memory.agent": "bishop",
+		"memory.extractor": "distil", "memory.journal": "calls.log", "memory.consolidate-every": "3",
+	} {
+		if got := built.config.Get(key); got != want {
+			t.Errorf("setting %s = %q, want %q", key, got, want)
+		}
 	}
 }
 
 func TestBackendFlagsCarryModelID(t *testing.T) {
 	fs := flag.NewFlagSet("bridge", flag.ContinueOnError)
 	f := declareBackendFlags(fs, testMessages().For(i18n.English))
-	if err := fs.Parse([]string{"--cmd", "banyan", "--vendor", "banyan", "--model", "gw-banyan-opus-5"}); err != nil {
+	if err := fs.Parse([]string{"--cmd", "banyan", "--vendor", "banyan", "--model", "gw-banyan-opal-5"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
 	req := f.request(nil, "")
-	if req.ModelID != "gw-banyan-opus-5" {
+	if req.ModelID != "gw-banyan-opal-5" {
 		t.Fatalf("BackendRequest.ModelID = %q, want the --model value", req.ModelID)
 	}
 	if req.Cmd != "banyan" || req.Vendor != "banyan" {
@@ -77,12 +90,12 @@ func (stubBackend) Close() error { return nil }
 
 func TestNewBackendForRefusesModelWithRemoteBackend(t *testing.T) {
 	_, err := newBackendFor(context.Background(), testMessages(), host.NewMessages(), remoteStub{}, host.BackendRequest{
-		Cmd: "banyan", ModelID: "gw-banyan-opus-5",
+		Cmd: "banyan", ModelID: "gw-banyan-opal-5",
 	})
 	if err == nil {
 		t.Fatal("remote backend + catalog model must be refused")
 	}
-	if !strings.Contains(err.Error(), "gw-banyan-opus-5") {
+	if !strings.Contains(err.Error(), "gw-banyan-opal-5") {
 		t.Fatalf("error does not name the model: %v", err)
 	}
 }

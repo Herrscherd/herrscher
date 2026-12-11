@@ -1,7 +1,7 @@
 // Package terminal is the terminal gateway plugin: a chat gateway whose
 // "channels" are tabs in the local TUI. It self-registers like any gateway (init →
 // contracts.Register) and implements Gateway + ChannelReader + EventSink so the
-// daemon hub drives it exactly like Discord, polling Read for typed lines and
+// daemon hub drives it exactly like any other, polling Read for typed lines and
 // fanning the live event stream to it via Emit. The TUI binds to the active
 // instance through Active().
 package terminal

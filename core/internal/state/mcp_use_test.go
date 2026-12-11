@@ -11,7 +11,7 @@ func registerDocsAndMail(t *testing.T, s *State) {
 	t.Helper()
 	if err := s.AddMCPServers([]MCPServer{
 		{Name: "docs", Transport: "stdio", Command: "docs-mcp", Status: MCPPending},
-		{Name: "mail", Transport: "stdio", Command: "mail-mcp", Status: MCPPending},
+		{Name: "post", Transport: "stdio", Command: "post-mcp", Status: MCPPending},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -67,10 +67,10 @@ func TestSubAgentInheritsItsParentsSetUnlessItDeclaresItsOwn(t *testing.T) {
 	if got := s.ActiveMCPNames("", "parent", "child"); !slices.Equal(got, []string{"docs"}) {
 		t.Fatalf("inherited names = %v, want the parent's docs", got)
 	}
-	if err := s.SetMCPAgentUse("worker", "mail", true); err != nil {
+	if err := s.SetMCPAgentUse("worker", "post", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.ActiveMCPNames("worker", "parent", "child"); !slices.Equal(got, []string{"mail"}) {
+	if got := s.ActiveMCPNames("worker", "parent", "child"); !slices.Equal(got, []string{"post"}) {
 		t.Fatalf("own names = %v, want the worker's own mail", got)
 	}
 }
@@ -81,14 +81,14 @@ func TestSubAgentInheritsTheParentsCut(t *testing.T) {
 	if err := s.SetMCPAgentUse("builder", "docs", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetMCPAgentUse("builder", "mail", true); err != nil {
+	if err := s.SetMCPAgentUse("builder", "post", true); err != nil {
 		t.Fatal(err)
 	}
 	addSessionForUse(t, s, Session{Name: "parent", Agent: "builder"})
 	if err := s.SetSessionMCPCut("parent", "docs", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.ActiveMCPNames("", "parent", "child"); !slices.Equal(got, []string{"mail"}) {
+	if got := s.ActiveMCPNames("", "parent", "child"); !slices.Equal(got, []string{"post"}) {
 		t.Fatalf("inherited names = %v, want the parent's cut applied", got)
 	}
 }
@@ -96,7 +96,7 @@ func TestSubAgentInheritsTheParentsCut(t *testing.T) {
 func TestSessionCutRemovesTheServerForThatSessionOnly(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	registerDocsAndMail(t, s)
-	for _, server := range []string{"docs", "mail"} {
+	for _, server := range []string{"docs", "post"} {
 		if err := s.SetMCPAgentUse("builder", server, true); err != nil {
 			t.Fatal(err)
 		}
@@ -106,10 +106,10 @@ func TestSessionCutRemovesTheServerForThatSessionOnly(t *testing.T) {
 	if err := s.SetSessionMCPCut("cut", "docs", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.ActiveMCPNames("builder", "", "cut"); !slices.Equal(got, []string{"mail"}) {
+	if got := s.ActiveMCPNames("builder", "", "cut"); !slices.Equal(got, []string{"post"}) {
 		t.Fatalf("cut session names = %v, want mail only", got)
 	}
-	if got := s.ActiveMCPNames("builder", "", "plain"); !slices.Equal(got, []string{"docs", "mail"}) {
+	if got := s.ActiveMCPNames("builder", "", "plain"); !slices.Equal(got, []string{"docs", "post"}) {
 		t.Fatalf("other session names = %v, want the agent's full set", got)
 	}
 }
@@ -186,7 +186,7 @@ func TestMCPUseSurvivesAReload(t *testing.T) {
 	if err := s.SetMCPAgentUse("builder", "docs", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetMCPDefaultUse("mail", true); err != nil {
+	if err := s.SetMCPDefaultUse("post", true); err != nil {
 		t.Fatal(err)
 	}
 	addSessionForUse(t, s, Session{Name: "s1", Agent: "builder"})
@@ -198,7 +198,7 @@ func TestMCPUseSurvivesAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	agentUses, defaults := back.MCPUseSnapshot()
-	if !slices.Equal(agentUses["builder"], []string{"docs"}) || !slices.Equal(defaults, []string{"mail"}) {
+	if !slices.Equal(agentUses["builder"], []string{"docs"}) || !slices.Equal(defaults, []string{"post"}) {
 		t.Fatalf("reloaded sets = %v / %v, want builder docs and default mail", agentUses, defaults)
 	}
 	if got := back.ActiveMCPNames("builder", "", "s1"); len(got) != 0 {

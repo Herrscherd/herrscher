@@ -49,7 +49,7 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 	restarted := make(chan error, 1)
 	go func() {
 		restarted <- s.Restart(state.Session{
-			Name: "worker", Vendor: "cedar", Cmd: "cedar --model gpt-5.6-terra",
+			Name: "worker", Vendor: "cedar", Cmd: "cedar --model gum-5.6-terra",
 		})
 	}()
 
@@ -72,7 +72,7 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 	}
 	select {
 	case got := <-newStarted:
-		if got.Vendor != "cedar" || got.Cmd != "cedar --model gpt-5.6-terra" {
+		if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5.6-terra" {
 			t.Fatalf("replacement bridge target = %+v", got)
 		}
 	case <-time.After(time.Second):
@@ -351,8 +351,8 @@ func TestBridgeArgsNoBackendWhenStream(t *testing.T) {
 
 func TestBridgeArgsThreadsModelID(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", ModelID: "gw-banyan-opus-5"})
-	if !strings.Contains(strings.Join(args, " "), "--model gw-banyan-opus-5") {
+	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", ModelID: "gw-banyan-opal-5"})
+	if !strings.Contains(strings.Join(args, " "), "--model gw-banyan-opal-5") {
 		t.Fatalf("expected --model to carry the catalog model id: %v", args)
 	}
 

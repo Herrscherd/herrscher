@@ -42,7 +42,7 @@ func TestPRRefusesWhenTheForgeRateLimitIsSpent(t *testing.T) {
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
 	requireRefusal(t, m, runner, backend, "the forge rate limit is reached: try again later")
-	if strings.Contains(screen(m), "herrscher connect github") {
+	if strings.Contains(screen(m), "herrscher connect testforge") {
 		t.Fatalf("rate limit refusal tells to connect again:\n%s", screen(m))
 	}
 }
@@ -60,7 +60,7 @@ func TestPRRefusesWhicheverForgeTheHealthReportNames(t *testing.T) {
 }
 
 func TestPRRefusesWhenALimitedForgeFollowsAHealthyOne(t *testing.T) {
-	healthy := health.ForgeReport(contracts.ForgeConnection{Login: "octocat"})
+	healthy := health.ForgeReport(contracts.ForgeConnection{Login: "robin"})
 	limited, _ := health.ForgeFailure(&contracts.ForgeRateLimitedError{})
 	data, err := health.Encode(health.Snapshot{Checks: []health.Check{
 		{Group: health.GroupForge, Name: testForgeName, Report: healthy},
@@ -76,7 +76,7 @@ func TestPRRefusesWhenALimitedForgeFollowsAHealthyOne(t *testing.T) {
 }
 
 func TestPRRefusalGivesTheResetWhenTheReportCarriesIt(t *testing.T) {
-	connection := contracts.ForgeConnection{Login: "octocat", RateLimit: contracts.ForgeRateLimit{Remaining: 12, Reset: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)}}
+	connection := contracts.ForgeConnection{Login: "robin", RateLimit: contracts.ForgeRateLimit{Remaining: 12, Reset: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)}}
 	report := health.ForgeReport(connection)
 	facts := health.Facts{Forge: &health.Forge{Login: connection.Login, Quota: health.QuotaOf(connection.RateLimit)}}
 
@@ -130,7 +130,7 @@ func TestPRRefusalSaysTheForgeIsUnreachable(t *testing.T) {
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
 	requireRefusal(t, m, runner, backend, "the forge is unreachable from this host")
-	if strings.Contains(screen(m), "herrscher connect github") {
+	if strings.Contains(screen(m), "herrscher connect testforge") {
 		t.Fatalf("unreachable refusal tells to connect again:\n%s", screen(m))
 	}
 }
@@ -140,11 +140,11 @@ func TestPRRefusalSaysTheCredentialWasRefused(t *testing.T) {
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 
-	requireRefusal(t, m, runner, backend, "GitHub refused the saved credential: run `herrscher connect github`")
+	requireRefusal(t, m, runner, backend, "testforge refused the saved credential: run `herrscher connect testforge`")
 }
 
 func TestPRRefusalSaysTheRepositoryIsUnreadable(t *testing.T) {
-	report := health.WithRepoAccess(health.ForgeReport(contracts.ForgeConnection{Login: "octocat"}), "o/r", errors.New("404 not found"))
+	report := health.WithRepoAccess(health.ForgeReport(contracts.ForgeConnection{Login: "robin"}), "o/r", errors.New("404 not found"))
 
 	m, runner, backend := pressPRWithHealth(t, healthWith(t, report))
 

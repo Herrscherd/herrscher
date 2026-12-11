@@ -98,15 +98,15 @@ func TestStoreCreateDefaultSoulAndNoMCP(t *testing.T) {
 
 func TestCreateStoresAndReadsCmd(t *testing.T) {
 	s := NewStore(t.TempDir())
-	if _, err := s.Create(CreateSpec{Name: "b", Backend: "cedar", Cmd: "cedar --model gpt-5.6"}); err != nil {
+	if _, err := s.Create(CreateSpec{Name: "b", Backend: "cedar", Cmd: "cedar --model gum-5.6"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	got, ok := s.Get("b")
 	if !ok {
 		t.Fatal("agent not found")
 	}
-	if got.Cmd != "cedar --model gpt-5.6" {
-		t.Fatalf("Cmd = %q, want cedar --model gpt-5.6", got.Cmd)
+	if got.Cmd != "cedar --model gum-5.6" {
+		t.Fatalf("Cmd = %q, want cedar --model gum-5.6", got.Cmd)
 	}
 	if _, err := s.Create(CreateSpec{Name: "n"}); err != nil {
 		t.Fatalf("create n: %v", err)
@@ -295,7 +295,7 @@ func TestGetReadsWorkerModels(t *testing.T) {
 	if _, err := s.Create(CreateSpec{Name: "lead", Soul: "x"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	content := "research = banyan-haiku-5-5\n\nsummary=gpt-mini\n"
+	content := "research = banyan-hazel-5-5\n\nsummary=gum-mini\n"
 	if err := os.WriteFile(filepath.Join(root, "lead", "worker-models"), []byte(content), 0o644); err != nil {
 		t.Fatalf("write worker-models: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestGetReadsWorkerModels(t *testing.T) {
 	if a.WorkerModelsErr != nil {
 		t.Fatalf("WorkerModelsErr = %v, want none", a.WorkerModelsErr)
 	}
-	want := map[string]string{"research": "banyan-haiku-5-5", "summary": "gpt-mini"}
+	want := map[string]string{"research": "banyan-hazel-5-5", "summary": "gum-mini"}
 	if len(a.WorkerModels) != len(want) {
 		t.Fatalf("WorkerModels = %v, want %v", a.WorkerModels, want)
 	}
@@ -325,14 +325,14 @@ func TestWorkerModelsRefusesEachMalformedLineWithItsLine(t *testing.T) {
 		reason WorkerModelsReason
 	}{
 		{name: "no equal sign", body: "research banyan\n", line: 1, reason: WorkerModelsMissingSeparator},
-		{name: "empty role", body: "ok=gpt-mini\n=gpt-mini\n", line: 2, reason: WorkerModelsInvalidRole},
-		{name: "role with uppercase", body: "Prune=gpt-mini\n", line: 1, reason: WorkerModelsInvalidRole},
-		{name: "role with underscore", body: "bad_underscore=gpt-mini\n", line: 1, reason: WorkerModelsInvalidRole},
-		{name: "role starting with a digit", body: "\n2fast=gpt-mini\n", line: 2, reason: WorkerModelsInvalidRole},
+		{name: "empty role", body: "ok=gum-mini\n=gum-mini\n", line: 2, reason: WorkerModelsInvalidRole},
+		{name: "role with uppercase", body: "Prune=gum-mini\n", line: 1, reason: WorkerModelsInvalidRole},
+		{name: "role with underscore", body: "bad_underscore=gum-mini\n", line: 1, reason: WorkerModelsInvalidRole},
+		{name: "role starting with a digit", body: "\n2fast=gum-mini\n", line: 2, reason: WorkerModelsInvalidRole},
 		{name: "empty model", body: "research=\n", line: 1, reason: WorkerModelsInvalidModel},
 		{name: "model with an equal sign", body: "research=a=b\n", line: 1, reason: WorkerModelsInvalidModel},
-		{name: "model with a space", body: "research=gpt mini\n", line: 1, reason: WorkerModelsInvalidModel},
-		{name: "duplicate role", body: "research=gpt-mini\nsummary=gpt-mini\nresearch=banyan-haiku-5-5\n", line: 3, reason: WorkerModelsDuplicateRole},
+		{name: "model with a space", body: "research=gum mini\n", line: 1, reason: WorkerModelsInvalidModel},
+		{name: "duplicate role", body: "research=gum-mini\nsummary=gum-mini\nresearch=banyan-hazel-5-5\n", line: 3, reason: WorkerModelsDuplicateRole},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -410,7 +410,7 @@ func TestListReadsModelAndAccount(t *testing.T) {
 	if _, err := s.Create(CreateSpec{Name: "a", Soul: "x"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "a", "model"), []byte("gpt-gateway\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "a", "model"), []byte("gum-gateway\n"), 0o644); err != nil {
 		t.Fatalf("write model: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "a", "account"), []byte("perso\n"), 0o644); err != nil {
@@ -423,8 +423,8 @@ func TestListReadsModelAndAccount(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("list = %+v", list)
 	}
-	if list[0].Model != "gpt-gateway" {
-		t.Fatalf("List Model = %q, want gpt-gateway", list[0].Model)
+	if list[0].Model != "gum-gateway" {
+		t.Fatalf("List Model = %q, want gum-gateway", list[0].Model)
 	}
 	if list[0].Account != "perso" {
 		t.Fatalf("List Account = %q, want perso", list[0].Account)

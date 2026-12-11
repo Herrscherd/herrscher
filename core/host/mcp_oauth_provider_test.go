@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	oauthTestServer    = "notion"
+	oauthTestServer    = "nettle"
 	testRequestTimeout = 10 * time.Second
 )
 

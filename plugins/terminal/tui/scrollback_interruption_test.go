@@ -35,7 +35,7 @@ func TestLegacyInterruptionTextIsRenderedFromItsCode(t *testing.T) {
 func TestResumePreviewShowsTheInterruptionInTheTabLanguage(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeTurnInterrupted}
 	f := &fakeBackend{
-		sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude"}},
+		sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "banyan"}},
 		scrollback: map[string][]contracts.ScrollbackLine{"api": {
 			{Role: "user", Text: "question"},
 			{Role: "notice", Notice: &notice, TurnID: "turn-1"},

@@ -11,10 +11,10 @@ const BridgeTermGrace = 3 * time.Second
 // ErrDrainBeforeCancel means DrainBridges was called while the supervisor's context was still live, so no loop was asked to stop and waiting would only run out the clock.
 var ErrDrainBeforeCancel = errors.New("bridges drained before the supervisor context was cancelled")
 
-const bridgeDrainSlack = time.Second
+const bridgeDrainMargin = time.Second
 
 // DrainBound is the longest DrainBridges waits for the bridge loops once the supervisor context is cancelled.
-const DrainBound = BridgeTermGrace + bridgeDrainSlack
+const DrainBound = BridgeTermGrace + bridgeDrainMargin
 
 // DrainBridges waits for every bridge loop to return, for at most DrainBound.
 // Call it after the supervisor's context is cancelled, so that no local bridge outlives the daemon.

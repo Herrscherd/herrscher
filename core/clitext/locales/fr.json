@@ -1866,7 +1866,7 @@
   {
     "id": "cli.help.cmd.memory.locate",
     "description": "Help of the command memory locate",
-    "other": "afficher les URI ouvrables (obsidian://, file://) de la note d'un nœud de mémoire"
+    "other": "afficher les URI ouvrables (file:// et celle du plugin de mémoire) de la note d'un nœud de mémoire"
   },
   {
     "id": "cli.help.cmd.memory.forget",
@@ -3423,7 +3423,7 @@
   {
     "id": "cli.host.err.forge_not_connected",
     "description": "Reply of a host command, err forge not connected",
-    "other": "aucune connexion GitHub sur cet hôte : lancez `herrscher connect github`"
+    "other": "aucune connexion {{.Forge}} sur cet hôte : lancez `herrscher connect {{.Forge}}`"
   },
   {
     "id": "cli.host.err.clone_failed",
@@ -4088,7 +4088,7 @@
   },
   {
     "id": "cli.host.fault.issue_webhook_stopped",
-    "description": "Le webhook des issues GitHub est tombé pendant que le démon tournait",
+    "description": "Le webhook des issues est tombé pendant que le démon tournait",
     "other": "webhook des issues arrêté"
   },
   {
@@ -6299,7 +6299,7 @@
   {
     "id": "cli.connect.usage",
     "description": "Ligne d'usage de herrscher connect",
-    "other": "usage : herrscher connect github [--host <hôte>] | status | logout [--host <hôte>]"
+    "other": "usage : herrscher connect {{.Forge}} [--host <hôte>] | status | logout [--host <hôte>]"
   },
   {
     "id": "cli.connect.host_invalid",
@@ -6455,7 +6455,7 @@
   {
     "id": "cli.help.cmd.session.pr.open",
     "description": "Help of the command session pr open",
-    "other": "ouvrir la pull request de la branche d'une session sur GitHub et en noter le numéro"
+    "other": "ouvrir la pull request de la branche d'une session sur sa forge et en noter le numéro"
   },
   {
     "id": "cli.help.cmd.worktree.list",
@@ -6679,23 +6679,23 @@
   },
   {
     "id": "cli.session.pr.not_connected",
-    "description": "Error: no GitHub credential is stored",
-    "other": "aucun identifiant GitHub : lancer herrscher connect github"
+    "description": "Error: no forge credential is stored",
+    "other": "aucun identifiant {{.Forge}} : lancer herrscher connect {{.Forge}}"
   },
   {
     "id": "cli.session.pr.unauthorized",
-    "description": "Error: GitHub refused the stored credential",
-    "other": "GitHub a refusé l'identifiant : lancer herrscher connect github"
+    "description": "Error: the forge refused the stored credential",
+    "other": "{{.Forge}} a refusé l'identifiant : lancer herrscher connect {{.Forge}}"
   },
   {
     "id": "cli.session.pr.rate_limited",
-    "description": "Error: GitHub rate limit reached, with the reset time",
-    "other": "limite de requêtes GitHub atteinte, réinitialisée à {{.Reset}}"
+    "description": "Error: forge rate limit reached, with the reset time",
+    "other": "limite de requêtes de la forge atteinte, réinitialisée à {{.Reset}}"
   },
   {
     "id": "cli.session.pr.timed_out",
-    "description": "Error: GitHub did not answer within the time limit, the pull request may or may not exist",
-    "other": "GitHub n'a pas répondu à temps : lancer session pr status pour voir si la pull request existe"
+    "description": "Error: the forge did not answer within the time limit, the pull request may or may not exist",
+    "other": "la forge n'a pas répondu à temps : lancer session pr status pour voir si la pull request existe"
   },
   {
     "id": "cli.session.pr.reply_not_recorded",
@@ -6704,17 +6704,17 @@
   },
   {
     "id": "cli.session.pr.forge_missing",
-    "description": "Error: the GitHub forge plugin is not built into this host",
-    "other": "le plugin forge GitHub n'est pas intégré"
+    "description": "Error: no forge plugin is built into this host",
+    "other": "aucun plugin de forge n'est intégré"
   },
   {
     "id": "cli.session.pr.pages_exceeded",
-    "description": "Error: a GitHub listing has more pages than the command reads",
-    "other": "la liste GitHub dépasse {{.Pages}} pages de résultats, la commande s'arrête là"
+    "description": "Error: a forge listing has more pages than the command reads",
+    "other": "la liste de la forge dépasse {{.Pages}} pages de résultats, la commande s'arrête là"
   },
   {
     "id": "cli.session.pr.opened_unrecorded",
-    "description": "Échec : GitHub a ouvert la pull request mais la session ne l'a pas enregistrée",
+    "description": "Échec : la forge a ouvert la pull request mais la session ne l'a pas enregistrée",
     "other": "session {{.Name}} : pull request #{{.Number}} ouverte à {{.URL}} mais non enregistrée dans la session : {{.Err}}"
   },
   {

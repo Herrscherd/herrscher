@@ -219,7 +219,7 @@ func TestVendorScopeAndNextTurnWriteControlsAsEscapes(t *testing.T) {
 	vendor := "cedar\x1b]0;v\a"
 	lines := viewLines(t, Snapshot{At: now, NextTurn: &NextTurn{Vendor: vendor, Outcome: ChoiceKept}, Limits: []AccountLimits{
 		{Vendor: vendor, Status: LimitsReady, ReadAt: now, Limits: []contracts.Limit{
-			{Window: contracts.LimitWeekly, Scope: "opus\x1b]0;s\a", UsedPercent: 10, Span: time.Hour, ResetsAt: now.Add(time.Minute)},
+			{Window: contracts.LimitWeekly, Scope: "opal\x1b]0;s\a", UsedPercent: 10, Span: time.Hour, ResetsAt: now.Add(time.Minute)},
 		}},
 	}})
 	for _, line := range lines {

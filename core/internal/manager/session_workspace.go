@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
@@ -107,7 +108,7 @@ func (h *Handler) cloneError(err error) error {
 	case errors.Is(err, forge.ErrRepoSpec):
 		return h.localized(forge.ErrRepoSpec, clitext.HostErrRepoSpec)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return localize(h.messages, h.currentLanguage(), "clone: "+err.Error(), clitext.HostErrForgeNotConnected, clitext.Params{}, err)
+		return localize(h.messages, h.currentLanguage(), "clone: "+err.Error(), clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()}, err)
 	}
 	return h.labelled("clone", clitext.HostErrCloneFailed, err)
 }

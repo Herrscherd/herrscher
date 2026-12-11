@@ -91,7 +91,7 @@ func TestDelegateReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestDelegateAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	target := agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}}
+	target := agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}}
 	c := orphanCoordinator(closer, fakeAgents{profiles: map[string]agent.Agent{target.Name: target}},
 		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}})
 
@@ -127,7 +127,7 @@ func TestRouteReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestRouteAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	roster := []agent.Agent{{Name: "netter", Tags: []string{"network"}, Backend: "cedar", WorkerModels: map[string]string{"research": "gpt-mini"}}}
+	roster := []agent.Agent{{Name: "netter", Tags: []string{"network"}, Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}}}
 	c := orphanCoordinator(closer, fakeAgents{roster: roster},
 		[]state.Session{{Name: "lead", Project: "p", Worktree: "/wt/lead", Vendor: "banyan"}})
 

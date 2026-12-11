@@ -46,7 +46,7 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 	}{
 		{
 			name:    "no record gives no stage",
-			records: []Record{{Time: at, Model: "opus", In: 10, Cost: 1}},
+			records: []Record{{Time: at, Model: "opal", In: 10, Cost: 1}},
 			want:    []StageUsage{},
 		},
 		{
@@ -107,7 +107,7 @@ func TestSummarizeAggregatesCompactionsPerStage(t *testing.T) {
 
 func TestSummarizeLeavesCompactionRunsOutOfTheSpend(t *testing.T) {
 	records := []Record{
-		{Time: testNow(), Session: "chat", Model: "opus", In: 10, Cost: 2},
+		{Time: testNow(), Session: "chat", Model: "opal", In: 10, Cost: 2},
 		compactRecord(testNow(), "banyan", "", Compaction{Stage: "compactor", Outcome: contracts.CompactDone, Requests: 1}),
 	}
 	spend := Summarize(records, Range24h, testNow(), AccountKey{})
@@ -151,12 +151,12 @@ func TestLedgerReadsAnOldLedgerWithoutCompactionEntries(t *testing.T) {
 	}{
 		{
 			name:     "a file written before compaction was recorded",
-			body:     `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opus","in":3,"cost":1.5}` + "\n",
+			body:     `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opal","in":3,"cost":1.5}` + "\n",
 			wantCost: 1.5,
 		},
 		{
 			name: "a compaction line beside turns",
-			body: `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opus","in":3,"cost":1.5}` + "\n" +
+			body: `{"time":"2026-11-08T10:00:00Z","session":"a","vendor":"banyan","model":"opal","in":3,"cost":1.5}` + "\n" +
 				`{"time":"2026-11-08T11:00:00Z","session":"a","vendor":"banyan","compaction":{"stage":"compactor","outcome":"done","requests":2}}` + "\n",
 			wantCost: 1.5,
 			wantRuns: 1,
@@ -211,7 +211,7 @@ func TestLastCompactionsKeepsTheLatestRunOfEachStage(t *testing.T) {
 		records []Record
 		want    map[string]LastCompaction
 	}{
-		{name: "no compaction", records: []Record{{Time: late, Model: "opus"}}, want: make(map[string]LastCompaction)},
+		{name: "no compaction", records: []Record{{Time: late, Model: "opal"}}, want: make(map[string]LastCompaction)},
 		{
 			name: "the later run wins even when it is listed first",
 			records: []Record{

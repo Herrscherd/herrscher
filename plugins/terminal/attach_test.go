@@ -241,7 +241,7 @@ func TestAttachedFrontendReachesTheHealthAndUsageOverlays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, argv := range [][]string{{"health"}, {"health", "--deep"}, {"usage", "--range", "30d"}, {"usage", "--range", "7d", "--account", "claude:pro"}} {
+	for _, argv := range [][]string{{"health"}, {"health", "--deep"}, {"usage", "--range", "30d"}, {"usage", "--range", "7d", "--account", "banyan:pro"}} {
 		if _, err := a.Dispatch(argv); err != nil {
 			t.Errorf("%q was refused from an attached terminal: %v", argv, err)
 		}

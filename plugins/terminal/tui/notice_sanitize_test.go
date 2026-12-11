@@ -13,7 +13,7 @@ import (
 )
 
 func TestNoticeEventEscapesTheControlsOfItsText(t *testing.T) {
-	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude", AutoCompactPercent: 92}}}
+	f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "banyan", AutoCompactPercent: 92}}}
 	m, _ := startModel(f)
 	m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})
 	tb := m.ensureTab("c")
@@ -34,7 +34,7 @@ func TestNoticeEventEscapesTheControlsOfItsText(t *testing.T) {
 
 func TestUsageFilterEscapesTheAccountAndVendorItShows(t *testing.T) {
 	m := newTestModel()
-	m.usage.account = usage.AccountKey{Vendor: "claude", Account: "work\x1b]0;pwn\a"}
+	m.usage.account = usage.AccountKey{Vendor: "banyan", Account: "work\x1b]0;pwn\a"}
 	m.usage.vendor = "v\x1b[2J"
 	out := m.usageFilters()
 	if strings.Contains(out, "\x1b]0;pwn") {

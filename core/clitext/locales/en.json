@@ -1866,7 +1866,7 @@
   {
     "id": "cli.help.cmd.memory.locate",
     "description": "Help of the command memory locate",
-    "other": "print openable URIs (obsidian://, file://) of a memory node's note"
+    "other": "print openable URIs (file:// and the memory plugin's own) of a memory node's note"
   },
   {
     "id": "cli.help.cmd.memory.forget",
@@ -3423,7 +3423,7 @@
   {
     "id": "cli.host.err.forge_not_connected",
     "description": "Reply of a host command, err forge not connected",
-    "other": "no GitHub connection on this host: run `herrscher connect github`"
+    "other": "no {{.Forge}} connection on this host: run `herrscher connect {{.Forge}}`"
   },
   {
     "id": "cli.host.err.clone_failed",
@@ -4088,7 +4088,7 @@
   },
   {
     "id": "cli.host.fault.issue_webhook_stopped",
-    "description": "Le webhook des issues GitHub est tombé pendant que le démon tournait",
+    "description": "Le webhook des issues est tombé pendant que le démon tournait",
     "other": "issue webhook stopped"
   },
   {
@@ -6299,7 +6299,7 @@
   {
     "id": "cli.connect.usage",
     "description": "Usage line of herrscher connect",
-    "other": "usage: herrscher connect github [--host <host>] | status | logout [--host <host>]"
+    "other": "usage: herrscher connect {{.Forge}} [--host <host>] | status | logout [--host <host>]"
   },
   {
     "id": "cli.connect.host_invalid",
@@ -6470,7 +6470,7 @@
   {
     "id": "cli.help.cmd.session.pr.open",
     "description": "Help of the command session pr open",
-    "other": "open the pull request of a session's branch on GitHub and record its number"
+    "other": "open the pull request of a session's branch on its forge and record its number"
   },
   {
     "id": "cli.help.cmd.worktree.list",
@@ -6694,23 +6694,23 @@
   },
   {
     "id": "cli.session.pr.not_connected",
-    "description": "Error: no GitHub credential is stored",
-    "other": "no GitHub credential: run herrscher connect github"
+    "description": "Error: no forge credential is stored",
+    "other": "no {{.Forge}} credential: run herrscher connect {{.Forge}}"
   },
   {
     "id": "cli.session.pr.unauthorized",
-    "description": "Error: GitHub refused the stored credential",
-    "other": "GitHub refused the credential: run herrscher connect github"
+    "description": "Error: the forge refused the stored credential",
+    "other": "{{.Forge}} refused the credential: run herrscher connect {{.Forge}}"
   },
   {
     "id": "cli.session.pr.rate_limited",
-    "description": "Error: GitHub rate limit reached, with the reset time",
-    "other": "GitHub rate limit reached, resets at {{.Reset}}"
+    "description": "Error: forge rate limit reached, with the reset time",
+    "other": "the forge rate limit is reached, resets at {{.Reset}}"
   },
   {
     "id": "cli.session.pr.timed_out",
-    "description": "Error: GitHub did not answer within the time limit, the pull request may or may not exist",
-    "other": "GitHub did not answer in time: run session pr status to see whether the pull request exists"
+    "description": "Error: the forge did not answer within the time limit, the pull request may or may not exist",
+    "other": "the forge did not answer in time: run session pr status to see whether the pull request exists"
   },
   {
     "id": "cli.session.pr.reply_not_recorded",
@@ -6719,17 +6719,17 @@
   },
   {
     "id": "cli.session.pr.forge_missing",
-    "description": "Error: the GitHub forge plugin is not built into this host",
-    "other": "the GitHub forge plugin is not built in"
+    "description": "Error: no forge plugin is built into this host",
+    "other": "no forge plugin is built in"
   },
   {
     "id": "cli.session.pr.pages_exceeded",
-    "description": "Error: a GitHub listing has more pages than the command reads",
-    "other": "GitHub listing has more than {{.Pages}} pages of results, the command stops there"
+    "description": "Error: a forge listing has more pages than the command reads",
+    "other": "the forge listing has more than {{.Pages}} pages of results, the command stops there"
   },
   {
     "id": "cli.session.pr.opened_unrecorded",
-    "description": "Failure: GitHub opened the pull request but the session did not record it",
+    "description": "Failure: the forge opened the pull request but the session did not record it",
     "other": "session {{.Name}}: pull request #{{.Number}} was opened at {{.URL}} but could not be recorded in the session: {{.Err}}"
   },
   {

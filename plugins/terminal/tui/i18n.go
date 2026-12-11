@@ -115,8 +115,6 @@ func reasonKeys() []reasonKey {
 		{errUnknownScope, "tui.diffgit.unknown_scope"},
 		{errUnknownChange, "tui.diffgit.unknown_change"},
 		{errMalformedStat, "tui.diffgit.malformed_stat"},
-		{contracts.ErrForgeNotConnected, "tui.diffgit.forge_not_connected"},
-		{contracts.ErrForgeUnauthorized, "tui.diffgit.forge_unauthorized"},
 		{errForgeRateLimited, "tui.diffgit.forge_rate_limited"},
 		{errForgeUnreachable, "tui.diffgit.forge_unreachable"},
 		{errForgeRepoUnreadable, "tui.diffgit.forge_repo_unreadable"},

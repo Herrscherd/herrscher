@@ -7,8 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	discord "github.com/Herrscherd/herrscher-discord-gateway"
-	telegram "github.com/Herrscherd/herrscher-telegram-gateway"
 
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -44,6 +42,16 @@ func (talker) Commands() []contracts.Cmd {
 }
 func (t talker) RunForeground(context.Context, context.CancelFunc) error { return nil }
 
+type operatorTalker struct{ talker }
+
+func (operatorTalker) PostNoticeForOperator(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
+	return "", nil
+}
+
+func (operatorTalker) WithdrawForOperator(context.Context, contracts.Conversation, contracts.MessageID) error {
+	return nil
+}
+
 func TestContributedCommandsSurviveDegrading(t *testing.T) {
 	sets := []host.Deps{{Gateway: talker{}}}
 
@@ -76,12 +84,12 @@ func TestContributedCommandsSurviveDegrading(t *testing.T) {
 }
 
 func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
-	sets := []host.Deps{{Gateway: &discord.Gateway{}}, {Gateway: &telegram.Gateway{}}, {Gateway: talker{}}}
+	sets := []host.Deps{{Gateway: operatorTalker{}}, {Gateway: talker{}}}
 	gws, _, _, _, err := bindGateways(testMessages(), sets, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for index, want := range []bool{true, true, false} {
+	for index, want := range []bool{true, false} {
 		if _, got := contracts.OperatorPosterOf(gws[index].Gateway); got != want {
 			t.Fatalf("gateway %d: OperatorPosterOf after binding = %v, want %v", index, got, want)
 		}

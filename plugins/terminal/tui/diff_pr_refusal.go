@@ -25,10 +25,10 @@ func forgeRefusal(check *health.Check, trans translator, now time.Time) error {
 		return rateLimitRefusal(check.Facts.RateLimitReset(), trans, now)
 	}
 	if code == contracts.CodeHealthNotLoggedIn {
-		return contracts.ErrForgeNotConnected
+		return keyedError{cause: contracts.ErrForgeNotConnected, key: "tui.diffgit.forge_not_connected", params: map[string]any{"Forge": forgeport.Name()}, catalog: trans.catalog}
 	}
 	if code == contracts.CodeHealthCredentialsRefused {
-		return contracts.ErrForgeUnauthorized
+		return keyedError{cause: contracts.ErrForgeUnauthorized, key: "tui.diffgit.forge_unauthorized", params: map[string]any{"Forge": forgeport.Name()}, catalog: trans.catalog}
 	}
 	if code == contracts.CodeHealthRepoAccessUnreadable {
 		return errForgeRepoUnreadable

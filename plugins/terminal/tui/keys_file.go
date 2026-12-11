@@ -11,13 +11,13 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
-const (
-	keybindingsFile      = "keybindings.json"
-	keybindingsSchemaURL = "https://www.schemastore.org/claude-code-keybindings.json"
-	keybindingsDocsURL   = "https://code.claude.com/docs/en/keybindings"
-)
+const keybindingsFile = "keybindings.json"
 
 type keyFileEntry struct {
 	Context  string                     `json:"context"`
@@ -31,8 +31,8 @@ type keyFile struct {
 }
 
 type keysSection struct {
-	ImportClaude *bool    `toml:"import_claude,omitempty"`
-	ChordTimeout *float64 `toml:"chord_timeout,omitempty"`
+	ImportBackend *bool    `toml:"import_backend,omitempty"`
+	ChordTimeout  *float64 `toml:"chord_timeout,omitempty"`
 }
 
 type keysFile struct {
@@ -57,7 +57,7 @@ func readKeysSection(path string) (keysSection, error) {
 	return file.Keys, nil
 }
 
-func loadKeyBindings(trans translator, claudePath, herrscherPath string, section keysSection) keyLoad {
+func loadKeyBindings(trans translator, homeDir, herrscherPath string, section keysSection) keyLoad {
 	load := keyLoad{tr: trans, table: newKeyTable()}
 	for _, def := range defaultKeyBindings() {
 		canon, err := canonicalChord(def.chord)
@@ -67,8 +67,10 @@ func loadKeyBindings(trans translator, claudePath, herrscherPath string, section
 		}
 		load.table.bind(def.ctx, canon, def.action)
 	}
-	if section.ImportClaude == nil || *section.ImportClaude {
-		load.applyFile(claudePath, "~/.claude/"+keybindingsFile)
+	if homeDir != "" && (section.ImportBackend == nil || *section.ImportBackend) {
+		for _, declared := range declaration.Keybindings() {
+			load.applyFile(filepath.Join(homeDir, filepath.FromSlash(declared.Path)), "~/"+declared.Path)
+		}
 	}
 	load.applyFile(herrscherPath, keybindingsFile)
 	if section.ChordTimeout != nil {
@@ -163,11 +165,16 @@ func isKnownKeyContext(ctx keyContext) bool {
 			return true
 		}
 	}
-	return slices.Contains(claudeReferenceContexts(), ctx)
+	return slices.ContainsFunc(declaration.Keybindings(), func(declared contracts.KeybindingsDeclaration) bool {
+		return slices.Contains(declared.Contexts, string(ctx))
+	})
 }
 
 func keybindingsSkeleton() []byte {
-	file := keyFile{Schema: keybindingsSchemaURL, Docs: keybindingsDocsURL, Bindings: []keyFileEntry{}}
+	file := keyFile{Bindings: []keyFileEntry{}}
+	if declared := declaration.Keybindings(); len(declared) > 0 {
+		file.Schema, file.Docs = declared[0].SchemaURL, declared[0].DocsURL
+	}
 	out, err := json.MarshalIndent(file, "", "  ")
 	if err != nil {
 		return nil

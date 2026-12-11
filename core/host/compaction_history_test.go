@@ -18,7 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
-const typesafeEnv = "TYPESAFE_API_KEY"
+const prunerEnv = "PRUNER_API_KEY"
 
 type historyRun struct {
 	editorGiven bool
@@ -48,8 +48,8 @@ func (c pruningCompactor) Compact(ctx context.Context, req contracts.CompactRequ
 func historyFixture(t *testing.T, declared bool) (*compactFixture, chan historyRun, *[]string) {
 	t.Helper()
 	runs := make(chan historyRun, 1)
-	policy := compactPolicy(92, "jev", contracts.CompactStageBackend)
-	policy.plugins["jev"] = pruningCompactor{runs: runs}
+	policy := compactPolicy(92, "oak", contracts.CompactStageBackend)
+	policy.plugins["oak"] = pruningCompactor{runs: runs}
 	policy.historyEditors[backendfixture.Kind] = declared
 	warned := new([]string)
 	policy.warn = func(key string, _ map[string]any) { *warned = append(*warned, key) }
@@ -151,7 +151,7 @@ func registerSettingsCompactor(t *testing.T, factory contracts.CompactorFactory)
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	contracts.Default.Register(contracts.Plugin{
-		Manifest:  contracts.Manifest{Kind: "jev", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "api_key", Env: typesafeEnv, Required: true}}},
+		Manifest:  contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "api_key", Env: prunerEnv, Required: true}}},
 		Compactor: factory,
 	})
 }
@@ -166,29 +166,29 @@ func keyedFactory(keys *[]string) contracts.CompactorFactory {
 func TestCompactorStageResolvesItsSettings(t *testing.T) {
 	var keys []string
 	registerSettingsCompactor(t, keyedFactory(&keys))
-	t.Setenv(typesafeEnv, "sk-test")
-	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"jev", contracts.CompactStageBackend}, nil)
+	t.Setenv(prunerEnv, "sk-test")
+	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
-	if policy.plugins["jev"] == nil || len(keys) != 1 || keys[0] != "sk-test" {
-		t.Fatalf("plugins = %v, keys = %v, want the jev stage built with the key", policy.plugins, keys)
+	if policy.plugins["oak"] == nil || len(keys) != 1 || keys[0] != "sk-test" {
+		t.Fatalf("plugins = %v, keys = %v, want the oak stage built with the key", policy.plugins, keys)
 	}
 }
 
 func TestMissingCompactorSettingRefusesStartup(t *testing.T) {
 	var keys []string
 	registerSettingsCompactor(t, keyedFactory(&keys))
-	t.Setenv(typesafeEnv, "")
-	_, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"jev", contracts.CompactStageBackend}, nil)
+	t.Setenv(prunerEnv, "")
+	_, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
 	if _, ok := errors.AsType[compactorSettingsError](err); !ok {
 		t.Fatalf("newCompactionPolicy = %v, want the compactor settings error", err)
 	}
 	if _, ok := errors.AsType[*contracts.MissingSettingsError](err); !ok {
 		t.Fatalf("newCompactionPolicy = %v, want a MissingSettingsError inside", err)
 	}
-	if !strings.Contains(err.Error(), typesafeEnv) || !strings.Contains(err.Error(), "jev") {
-		t.Fatalf("error = %q, want it to name the stage and %s", err, typesafeEnv)
+	if !strings.Contains(err.Error(), prunerEnv) || !strings.Contains(err.Error(), "oak") {
+		t.Fatalf("error = %q, want it to name the stage and %s", err, prunerEnv)
 	}
 	if len(keys) != 0 {
 		t.Fatal("the factory ran although a required setting is missing")
@@ -200,14 +200,14 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 		lang   i18n.Language
 		remedy string
 	}{
-		{i18n.English, `compactStack "jev": `},
+		{i18n.English, `compactStack "oak": `},
 		{i18n.English, "fix it or remove it from compactStack, then herrscher service restart"},
-		{i18n.French, `compactStack "jev" : `},
+		{i18n.French, `compactStack "oak" : `},
 		{i18n.French, "corrigez-la ou retirez-la de compactStack, puis herrscher service restart"},
 	}
 	registerSettingsCompactor(t, keyedFactory(new([]string)))
-	t.Setenv(typesafeEnv, "")
-	_, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"jev", contracts.CompactStageBackend}, nil)
+	t.Setenv(prunerEnv, "")
+	_, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
 	settings, ok := errors.AsType[compactorSettingsError](err)
 	if !ok {
 		t.Fatalf("newCompactionPolicy = %v, want the settings error the operator boundary renders", err)
@@ -229,9 +229,9 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 func TestStackWithoutTheCompactorNeedsNoSetting(t *testing.T) {
 	var keys []string
 	registerSettingsCompactor(t, keyedFactory(&keys))
-	t.Setenv(typesafeEnv, "")
+	t.Setenv(prunerEnv, "")
 	if _, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, nil); err != nil {
-		t.Fatalf("newCompactionPolicy without jev in the stack = %v, want a clean start without %s", err, typesafeEnv)
+		t.Fatalf("newCompactionPolicy without oak in the stack = %v, want a clean start without %s", err, prunerEnv)
 	}
 	if len(keys) != 0 {
 		t.Fatal("a compactor absent from the stack was built")
@@ -250,8 +250,8 @@ func TestCustomStageRefusesBrokenPlugins(t *testing.T) {
 		stage   string
 		want    error
 	}{
-		{"no factory", nil, "jev", errNoCompactorFactory},
-		{"nil stage", stagelessFactory, "jev", errNilCompactor},
+		{"no factory", nil, "oak", errNoCompactorFactory},
+		{"nil stage", stagelessFactory, "oak", errNilCompactor},
 		{"unknown name", keyedFactory(new([]string)), "ghost", errNoCompactorPlugin},
 	}
 	for _, tc := range cases {

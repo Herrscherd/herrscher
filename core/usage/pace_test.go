@@ -31,7 +31,7 @@ func TestPaceOf(t *testing.T) {
 		},
 		{
 			name:  "scoped window stays hidden",
-			limit: contracts.Limit{Scope: "opus", UsedPercent: 90, Span: week, ResetsAt: testNow().Add(week / 2)},
+			limit: contracts.Limit{Scope: "opal", UsedPercent: 90, Span: week, ResetsAt: testNow().Add(week / 2)},
 			delta: 40, remain: 10,
 		},
 		{

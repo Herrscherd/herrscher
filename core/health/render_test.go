@@ -98,7 +98,7 @@ func TestSummaryCountsEachStateAndNamesTheWorstCheck(t *testing.T) {
 		Checks: []health.Check{
 			{Group: health.GroupKeys, Name: "orchard", Report: contracts.ProbeReport{State: contracts.HealthDown}},
 			{Group: health.GroupGateways, Name: "chat", Report: contracts.ProbeReport{State: contracts.HealthDegraded}},
-			{Group: health.GroupGateways, Name: "slack", Report: contracts.ProbeReport{State: contracts.HealthDegraded}},
+			{Group: health.GroupGateways, Name: "slate", Report: contracts.ProbeReport{State: contracts.HealthDegraded}},
 			{Group: health.GroupBackends, Name: "banyan", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},
 	}
@@ -182,17 +182,17 @@ func TestTableShortensTheSocketAndNamesTheCompactionStack(t *testing.T) {
 	t.Setenv("HOME", home)
 	snapshot := health.Snapshot{
 		Daemon:       health.Daemon{Socket: home + "/.herrscher/host.sock"},
-		CompactStack: []string{"jev", "backend"},
+		CompactStack: []string{"oak", "backend"},
 		Checks: []health.Check{
 			{Group: health.GroupCore, Name: health.ServiceDaemon, Report: contracts.ProbeReport{State: contracts.HealthOK}},
-			{Group: health.GroupCompaction, Name: "jev", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+			{Group: health.GroupCompaction, Name: "oak", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 		},
 	}
 	var out bytes.Buffer
 	if err := snapshot.Table(&out, clitext.NewMessages(), i18n.French, termpaint.Palette{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"~/.herrscher/host.sock", "compactStack = jev → backend"} {
+	for _, want := range []string{"~/.herrscher/host.sock", "compactStack = oak → backend"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("table misses %q:\n%s", want, out.String())
 		}

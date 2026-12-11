@@ -317,9 +317,9 @@ func TestSetBackendTargetRewritesVendorCmdAndClearsResume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSession(Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opus-4-8 --effort high", ResumeToken: "tok-abc"}))
+	must(t, st.AddSession(Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8 --effort high", ResumeToken: "tok-abc"}))
 
-	if ok, setErr := st.SetBackendTarget("alpha", "cedar", "cedar --model gpt-5-cedar", ""); setErr != nil || !ok {
+	if ok, setErr := st.SetBackendTarget("alpha", "cedar", "cedar --model gum-5-cedar", ""); setErr != nil || !ok {
 		t.Fatal("expected SetBackendTarget to report a match")
 	}
 
@@ -327,7 +327,7 @@ func TestSetBackendTargetRewritesVendorCmdAndClearsResume(t *testing.T) {
 	if !ok {
 		t.Fatal("session vanished")
 	}
-	if got.Vendor != "cedar" || got.Cmd != "cedar --model gpt-5-cedar" {
+	if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5-cedar" {
 		t.Fatalf("vendor/cmd not rewritten: %+v", got)
 	}
 	if got.ResumeToken != "" {

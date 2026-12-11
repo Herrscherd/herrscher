@@ -42,3 +42,25 @@ func TestLearnedRootsFallBackToTheHostsOwnDirectory(t *testing.T) {
 		t.Fatalf("LearnedRoots without a declared skills directory = %v, want %s alone", got, want)
 	}
 }
+
+func TestLinkedLearnedDirFindsALinkAtEveryLevelOfTheProjection(t *testing.T) {
+	plain := t.TempDir()
+	root := LearnedRoots(plain)[0]
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := LinkedLearnedDir(plain); got != "" {
+		t.Fatalf("linked directory = %q, want none in plain directories", got)
+	}
+	for linked := root; linked != plain; linked = filepath.Dir(linked) {
+		if err := os.RemoveAll(linked); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(t.TempDir(), linked); err != nil {
+			t.Skipf("this platform refuses a symbolic link: %v", err)
+		}
+		if got := LinkedLearnedDir(plain); got != linked {
+			t.Fatalf("linked directory = %q, want %q", got, linked)
+		}
+	}
+}

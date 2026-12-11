@@ -34,7 +34,7 @@ const listJSON = `{
 	"Version": "v0.2.17"
 }
 {
-	"Path": "github.com/Herrscherd/herrscher-discord-gateway",
+	"Path": "example.com/birch",
 	"Version": "v0.16.1"
 }
 `
@@ -58,7 +58,7 @@ func TestVersionInstalledVersions(t *testing.T) {
 	tc := &fakeToolchain{out: map[string]string{"-m -json all": listJSON}}
 	got, err := installedVersions(context.Background(), testMessages(), tc, []string{
 		"github.com/Herrscherd/herrscher-orchestrator",
-		"github.com/Herrscherd/herrscher-discord-gateway",
+		"example.com/birch",
 	})
 	if err != nil {
 		t.Fatalf("installedVersions: %v", err)
@@ -69,8 +69,8 @@ func TestVersionInstalledVersions(t *testing.T) {
 	if got["github.com/Herrscherd/herrscher-orchestrator"] != "v0.1.21" {
 		t.Errorf("orchestrator = %q", got["github.com/Herrscherd/herrscher-orchestrator"])
 	}
-	if got["github.com/Herrscherd/herrscher-discord-gateway"] != "v0.16.1" {
-		t.Errorf("gateway = %q", got["github.com/Herrscherd/herrscher-discord-gateway"])
+	if got["example.com/birch"] != "v0.16.1" {
+		t.Errorf("gateway = %q", got["example.com/birch"])
 	}
 }
 

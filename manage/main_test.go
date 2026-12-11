@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -28,6 +29,10 @@ func TestMain(m *testing.M) {
 	}
 	if err := os.Setenv("HERRSCHER_STATE_DIR", stateDir); err != nil {
 		panic(err)
+	}
+	plugins := fixturePlugins()
+	for index := range plugins {
+		contracts.Register(plugins[index])
 	}
 	code := m.Run()
 	if err := os.RemoveAll(home); err != nil {

@@ -18,7 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
-const claudeTrial = "claude -p " + trialPrompt
+const banyanTrial = "banyan -p " + trialPrompt
 
 func (shell *fakeShell) call(t *testing.T, line string) setupCommand {
 	t.Helper()
@@ -36,7 +36,7 @@ func (shell *fakeShell) call(t *testing.T, line string) setupCommand {
 func installWithTrial(t *testing.T, reply fakeReply) *setupHarness {
 	t.Helper()
 	harness := newHarness(t, []byte(setupManifest), screenReview, nil)
-	harness.shell.replies[claudeTrial] = reply
+	harness.shell.replies[banyanTrial] = reply
 	harness.drive(harness.model.goTo(screenInstall))
 	if !harness.model.install.done || harness.model.install.trialsRunning() {
 		t.Fatalf("install = %+v, want done with the trials finished", harness.model.install)
@@ -48,9 +48,9 @@ func TestTrialAnswerFinishesTheInstall(t *testing.T) {
 	harness := installWithTrial(t, fakeReply{out: "OK\n"})
 	trials := harness.model.install.trials
 	if len(trials) != 1 || trials[0].state != probePassed || harness.model.install.trialFailed() {
-		t.Fatalf("trials = %+v, want one passed claude trial", trials)
+		t.Fatalf("trials = %+v, want one passed banyan trial", trials)
 	}
-	call := harness.shell.call(t, claudeTrial)
+	call := harness.shell.call(t, banyanTrial)
 	if call.dir == "" {
 		t.Fatal("the trial ran in the current directory")
 	}
@@ -64,7 +64,7 @@ func TestTrialAnswerFinishesTheInstall(t *testing.T) {
 }
 
 func TestFailedTrialShowsTheRemedy(t *testing.T) {
-	harness := installWithTrial(t, fakeReply{out: "Invalid API key\n", err: errProbeStatus})
+	harness := installWithTrial(t, fakeReply{out: "Invalid API key\n", err: errFixture})
 	if !harness.model.install.trialFailed() || harness.model.install.err != nil || harness.model.install.restored {
 		t.Fatalf("install = %+v, want a failed trial with the settings kept", harness.model.install)
 	}
@@ -76,8 +76,8 @@ func TestFailedTrialShowsTheRemedy(t *testing.T) {
 			t.Errorf("view is missing %q", want)
 		}
 	}
-	if !strings.HasSuffix(remedy, " setup "+kindClaude) {
-		t.Fatalf("remedy = %q, want the claude setup command", remedy)
+	if !strings.HasSuffix(remedy, " setup "+kindBanyan) {
+		t.Fatalf("remedy = %q, want the banyan setup command", remedy)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestSilentTrialCountsAsFailed(t *testing.T) {
 
 func TestMissingBackendCLISaysToInstallIt(t *testing.T) {
 	harness := installWithTrial(t, fakeReply{err: exec.ErrNotFound})
-	want := harness.model.text(clitext.SetupTrialMissing, clitext.Params{clitext.ParamName: kindClaude})
+	want := harness.model.text(clitext.SetupTrialMissing, clitext.Params{clitext.ParamName: kindBanyan})
 	trial := harness.model.install.trials[0]
 	if got := trialRemedy(harness.model.messages, trial.spec, trial.err); got != want {
 		t.Fatalf("remedy = %q, want %q", got, want)
@@ -103,21 +103,21 @@ func TestTrialPassesTheSavedKey(t *testing.T) {
 		saved  map[string]string
 		edited string
 	}{
-		{name: "typed in setup", edited: "sk-ant-typed"},
-		{name: "already in the settings file", saved: map[string]string{envAnthropicKey: "sk-ant-typed"}},
+		{name: "typed in setup", edited: "key-typed"},
+		{name: "already in the settings file", saved: map[string]string{envBanyanKey: "key-typed"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			harness := newHarness(t, []byte(setupManifest), screenReview, tc.saved)
 			if tc.edited != "" {
-				harness.model.draft.set(envAnthropicKey, tc.edited)
+				harness.model.draft.set(envBanyanKey, tc.edited)
 			}
 			harness.drive(harness.model.goTo(screenInstall))
-			call := harness.shell.call(t, claudeTrial)
-			if len(call.env) != 1 || call.env[0] != envAnthropicKey+"=sk-ant-typed" {
-				t.Fatalf("env = %v, want the anthropic key the settings file holds", call.env)
+			call := harness.shell.call(t, banyanTrial)
+			if len(call.env) != 1 || call.env[0] != envBanyanKey+"=key-typed" {
+				t.Fatalf("env = %v, want the banyan key the settings file holds", call.env)
 			}
-			if slices.ContainsFunc(call.args, func(arg string) bool { return strings.Contains(arg, "sk-ant") }) {
+			if slices.ContainsFunc(call.args, func(arg string) bool { return strings.Contains(arg, "key-typed") }) {
 				t.Fatalf("args = %v, the key reached the command line", call.args)
 			}
 		})
@@ -208,7 +208,7 @@ func (harness *setupHarness) blockTrials(t *testing.T) (tea.Cmd, chan struct{}, 
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
 	harness.shell.effect = func(cmd setupCommand) {
-		if cmd.name == kindClaude {
+		if cmd.name == kindBanyan {
 			close(entered)
 			<-release
 		}
@@ -250,7 +250,7 @@ func TestLeavingDuringATrialWaitsForIt(t *testing.T) {
 
 func TestCtrlCDuringATrialQuitsWithoutARemedy(t *testing.T) {
 	harness := installWithTrial(t, fakeReply{out: "OK\n"})
-	harness.shell.replies[claudeTrial] = fakeReply{err: context.Canceled}
+	harness.shell.replies[banyanTrial] = fakeReply{err: context.Canceled}
 	harness.cancellableInstall(t)
 	pending := harness.model.startTrials()
 	if _, cmd := harness.model.Update(tea.KeyMsg{Type: tea.KeyCtrlC}); cmd != nil {
@@ -295,7 +295,7 @@ func fakeVendor(t *testing.T, name, script string) {
 }
 
 func TestInitTrialReportsEachBackend(t *testing.T) {
-	stack := []string{catalog()[catBackend][kindClaude]}
+	stack := []string{modBanyan}
 	cases := []struct {
 		name   string
 		script string
@@ -304,14 +304,14 @@ func TestInitTrialReportsEachBackend(t *testing.T) {
 		code   int
 	}{
 		{name: "answers", script: "echo OK", code: 0},
-		{name: "silent", script: "exit 1", code: 1, want: clitext.SetupTrialRemedy, params: clitext.Params{clitext.ParamCommand: commandName(invokedBinary(os.Args)) + " setup " + kindClaude}},
-		{name: "missing", code: 1, want: clitext.SetupTrialMissing, params: clitext.Params{clitext.ParamName: kindClaude}},
+		{name: "silent", script: "exit 1", code: 1, want: clitext.SetupTrialRemedy, params: clitext.Params{clitext.ParamCommand: commandName(invokedBinary(os.Args)) + " setup " + kindBanyan}},
+		{name: "missing", code: 1, want: clitext.SetupTrialMissing, params: clitext.Params{clitext.ParamName: kindBanyan}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			fakeVendor(t, kindClaude, tc.script)
+			fakeVendor(t, kindBanyan, tc.script)
 			var out, errs bytes.Buffer
-			code := trialStack(t.Context(), testMessages(), errwriter.New(&out), errwriter.New(&errs), stack)
+			code := trialStack(t.Context(), testMessages(), errwriter.New(&out), errwriter.New(&errs), fixtureModules(), stack)
 			if code != tc.code {
 				t.Fatalf("code = %d, want %d; stderr %q", code, tc.code, errs.String())
 			}
@@ -350,11 +350,11 @@ func TestLeavingGivesUpOnATrialThatKeepsRunning(t *testing.T) {
 
 func TestInitTrialStopsOnceCancelled(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran")
-	fakeVendor(t, kindClaude, ": > "+marker+"\necho OK")
+	fakeVendor(t, kindBanyan, ": > "+marker+"\necho OK")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var out, errs bytes.Buffer
-	code := trialStack(ctx, testMessages(), errwriter.New(&out), errwriter.New(&errs), []string{catalog()[catBackend][kindClaude]})
+	code := trialStack(ctx, testMessages(), errwriter.New(&out), errwriter.New(&errs), fixtureModules(), []string{modBanyan})
 	if code != 1 {
 		t.Fatalf("code = %d, want 1 after a cancel", code)
 	}

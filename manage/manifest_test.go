@@ -9,8 +9,8 @@ const sample = `package main
 
 import (
 	// herrscher:plugins
-	_ "github.com/Herrscherd/herrscher-claude-backend"
-	_ "github.com/Herrscherd/herrscher-discord-gateway"
+	_ "example.com/alder"
+	_ "example.com/birch"
 	// herrscher:end
 )
 `
@@ -20,13 +20,13 @@ func TestListPlugins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(mods) != 2 || mods[0] != "github.com/Herrscherd/herrscher-claude-backend" {
+	if len(mods) != 2 || mods[0] != "example.com/alder" {
 		t.Fatalf("unexpected modules: %v", mods)
 	}
 }
 
 func TestAddPluginInserts(t *testing.T) {
-	out, changed, err := addPlugin(testMessages(), sample, "github.com/acme/telegram-gateway")
+	out, changed, err := addPlugin(testMessages(), sample, "example.com/hazel")
 	if err != nil || !changed {
 		t.Fatalf("add failed: changed=%v err=%v", changed, err)
 	}
@@ -34,7 +34,7 @@ func TestAddPluginInserts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list plugins: %v", err)
 	}
-	if len(mods) != 3 || mods[2] != "github.com/acme/telegram-gateway" {
+	if len(mods) != 3 || mods[2] != "example.com/hazel" {
 		t.Fatalf("module not appended at end: %v", mods)
 	}
 	if !strings.Contains(out, endMarker) {
@@ -43,7 +43,7 @@ func TestAddPluginInserts(t *testing.T) {
 }
 
 func TestAddPluginIdempotent(t *testing.T) {
-	_, changed, err := addPlugin(testMessages(), sample, "github.com/Herrscherd/herrscher-discord-gateway")
+	_, changed, err := addPlugin(testMessages(), sample, "example.com/birch")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestAddPluginIdempotent(t *testing.T) {
 }
 
 func TestRemovePlugin(t *testing.T) {
-	out, changed, err := removePlugin(testMessages(), sample, "github.com/Herrscherd/herrscher-discord-gateway")
+	out, changed, err := removePlugin(testMessages(), sample, "example.com/birch")
 	if err != nil || !changed {
 		t.Fatalf("remove failed: changed=%v err=%v", changed, err)
 	}
@@ -61,7 +61,7 @@ func TestRemovePlugin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list plugins: %v", err)
 	}
-	if len(mods) != 1 || mods[0] != "github.com/Herrscherd/herrscher-claude-backend" {
+	if len(mods) != 1 || mods[0] != "example.com/alder" {
 		t.Fatalf("wrong module removed: %v", mods)
 	}
 }

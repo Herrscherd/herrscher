@@ -176,6 +176,31 @@ and therefore needs the write level on that folder.
    of `connectors.AccessRead`: the rename runs and the file is gone from its old
    name.
 
+## Declaring the setup
+
+A plugin shows in `herrscher setup` through `Plugin.Setup`. The host draws the
+screen, saves the settings, runs the checks and the trial, and names no plugin.
+
+- `Module`, `About`, `Order` and `Recommended` place it in the modules screen.
+- `Screen` is the screen that configures it: one or more modes to pick from, each
+  with its fields, its button and its check. A field with no `Env` is lent to the
+  check and never saved. A mode whose `Form` is a login runs the login command of
+  the backend declaration.
+- A check receives only the fields named in `Reads`, has 20 seconds, and gets an
+  HTTP GET and a command runner from the host. The host hides every secret field
+  from what it shows of the answer, and runs the commands without the variables of
+  `StatusEnvDrop`. `Background` lets `herrscher setup check --probe` run it.
+- `Trial` is the command that asks the CLI one prompt at the end of the setup.
+
+Every text is a key of the plugin's own catalog. `contracts.ValidateSetup` checks
+the declaration at startup, and the host also refuses a kind that is already a
+section, a module declared twice, and a field that writes a variable of its own.
+
+`manage/modules.json` lists the modules that can be installed. It is what lets a
+binary built without a module still offer it: the module shows by its path, and
+its screen appears once it is compiled in. A test compares the list with what the
+plugins of this build declare.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

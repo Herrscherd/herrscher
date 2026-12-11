@@ -10,14 +10,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// Error reports a backend declaration that fails Validate at startup.
+// Error reports a plugin declaration that fails Validate at startup.
 type Error struct {
-	Backend string
-	Err     error
+	Plugin string
+	Err    error
 }
 
 func (e *Error) Error() string {
-	return fmt.Sprintf("backend %s: declaration: %v", e.Backend, e.Err)
+	return fmt.Sprintf("plugin %s: declaration: %v", e.Plugin, e.Err)
 }
 
 func (e *Error) Unwrap() error {
@@ -47,10 +47,10 @@ func ValidateDeclarations() error {
 			continue
 		}
 		if err := declaration.Validate(); err != nil {
-			return &Error{Backend: backends[index].Manifest.Kind, Err: err}
+			return &Error{Plugin: backends[index].Manifest.Kind, Err: err}
 		}
 		if upstream, opened := Upstream(declaration.Gateway.Provider); opened && declaration.Upstream.BaseURL != "" && declaration.Upstream != upstream {
-			return &Error{Backend: backends[index].Manifest.Kind, Err: ErrUpstreamConflict}
+			return &Error{Plugin: backends[index].Manifest.Kind, Err: ErrUpstreamConflict}
 		}
 	}
 	return nil

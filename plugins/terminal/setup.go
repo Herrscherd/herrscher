@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"embed"
-	"fmt"
 	"io/fs"
 	"path"
 
@@ -18,11 +17,7 @@ func (setupCatalog) Open(name string) (fs.File, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
-	file, err := setupFiles.Open(path.Join("setup", name))
-	if err != nil {
-		return nil, fmt.Errorf("setup catalog: %w", err)
-	}
-	return file, nil
+	return setupFiles.Open(path.Join("setup", name))
 }
 
 func setupDeclaration() *contracts.SetupDeclaration {

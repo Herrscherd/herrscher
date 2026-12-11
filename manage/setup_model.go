@@ -37,29 +37,11 @@ const (
 
 const moduleScreenPrefix = "module:"
 
-func moduleScreen(mod *setupModule) setupScreen { return setupScreen(moduleScreenPrefix + mod.Path) }
-
-func (model *setupModel) screenModule() *setupModule {
-	path, isModule := strings.CutPrefix(string(model.screen), moduleScreenPrefix)
-	if !isModule {
-		return nil
-	}
-	return model.available.at(path)
-}
-
-func (model *setupModel) flowOrder() []setupScreen {
-	order := []setupScreen{screenModules}
-	for _, mod := range model.available.configurable() {
-		order = append(order, moduleScreen(mod))
-	}
-	return append(order, screenRoute, screenReview)
-}
-
 type setupDeps struct {
 	modules     setupModules
 	prober      setupProber
 	forge       forgeLink
-	login       func(ctx context.Context, path string, argv []string) tea.Cmd
+	login       func(ctx context.Context, path string, command setupCommand) tea.Cmd
 	catalog     catalogFn
 	run         commandRunner
 	envPath     string
@@ -116,6 +98,24 @@ type setupModel struct {
 	detour    setupScreen
 	cursor    int
 	envExists bool
+}
+
+func moduleScreen(mod *setupModule) setupScreen { return setupScreen(moduleScreenPrefix + mod.Path) }
+
+func (model *setupModel) screenModule() *setupModule {
+	path, isModule := strings.CutPrefix(string(model.screen), moduleScreenPrefix)
+	if !isModule {
+		return nil
+	}
+	return model.available.at(path)
+}
+
+func (model *setupModel) flowOrder() []setupScreen {
+	order := []setupScreen{screenModules}
+	for _, mod := range model.available.configurable() {
+		order = append(order, moduleScreen(mod))
+	}
+	return append(order, screenRoute, screenReview)
 }
 
 type setupStart struct {
@@ -515,7 +515,8 @@ func (model *setupModel) probe(mod *setupModule, afterLogin bool) tea.Cmd {
 func (model *setupModel) runProbe(mod *setupModule) tea.Cmd {
 	if model.mode(mod).SignsIn() {
 		model.probes[mod.Path] = probeResult{state: probeRunning}
-		return model.deps.login(model.ctx, mod.Path, mod.loginCommand())
+		argv := mod.loginCommand()
+		return model.deps.login(model.ctx, mod.Path, setupCommand{name: argv[0], args: argv[1:]})
 	}
 	return model.probe(mod, false)
 }
@@ -532,9 +533,8 @@ func (model *setupModel) loginDone(done loginDoneMsg) tea.Cmd {
 	return model.probe(mod, true)
 }
 
-func execLogin(ctx context.Context, path string, argv []string) tea.Cmd {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	return tea.ExecProcess(cmd, func(err error) tea.Msg { return loginDoneMsg{path: path, err: err} })
+func execLogin(ctx context.Context, path string, command setupCommand) tea.Cmd {
+	return tea.ExecProcess(command.process(ctx), func(err error) tea.Msg { return loginDoneMsg{path: path, err: err} })
 }
 
 func (model *setupModel) loadCatalog() tea.Cmd {

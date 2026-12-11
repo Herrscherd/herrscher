@@ -77,8 +77,12 @@ func withoutVariables(environ, names []string) []string {
 	})
 }
 
+func (cmd setupCommand) process(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, cmd.name, cmd.args...)
+}
+
 func execRunner(ctx context.Context, cmd setupCommand) ([]byte, error) {
-	proc := exec.CommandContext(ctx, cmd.name, cmd.args...)
+	proc := cmd.process(ctx)
 	proc.Dir = cmd.dir
 	proc.WaitDelay = processWaitDelay
 	if len(cmd.env) > 0 || len(cmd.unset) > 0 {

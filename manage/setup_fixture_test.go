@@ -66,6 +66,7 @@ const (
 	textLedgerOK      = "fixture.ledger.ok"
 
 	ledgerPlaceholder = "~/.ledger"
+	unreachableToken  = "token-of-no-answer"
 )
 
 var errFixture = errors.New("exit status 1")
@@ -240,6 +241,9 @@ func (answer roundTrip) RoundTrip(request *http.Request) (*http.Response, error)
 }
 
 func fixtureSite(request *http.Request) (*http.Response, error) {
+	if request.Header.Get("Authorization") == unreachableToken {
+		return nil, errFixture
+	}
 	recorder := httptest.NewRecorder()
 	if !slices.Contains([]string{"good-token", "good-key"}, request.Header.Get("Authorization")) {
 		recorder.WriteHeader(http.StatusUnauthorized)

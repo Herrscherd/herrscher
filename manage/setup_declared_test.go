@@ -54,6 +54,22 @@ func TestACheckNeverShowsASecretItWasLent(t *testing.T) {
 	}
 }
 
+func TestASecretFieldIsMaskedAndKeptOutOfAFailedCheck(t *testing.T) {
+	harness := newHarness(t, nil, screenHarbor, nil)
+	harness.fill(t, envHarborToken, unreachableToken)
+	harness.choose(t, harness.text(textHarborProbe))
+	if got := harness.model.probes[modHarbor]; got.key != clitext.SetupProbeFailed {
+		t.Fatalf("probe = %+v, want the check failed", got)
+	}
+	screen := harness.model.View()
+	harness.drive(harness.model.goTo(screenReview))
+	for name, view := range map[string]string{"screen": screen, "review": harness.model.View()} {
+		if strings.Contains(view, unreachableToken) || !strings.Contains(view, "•") {
+			t.Errorf("%s shows the token or no mask: %q", name, view)
+		}
+	}
+}
+
 func TestACheckThatIgnoresItsDeadlineIsAbandoned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})

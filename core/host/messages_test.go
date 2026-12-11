@@ -104,10 +104,6 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 
 		"account.home":                       {"Detail"},
 		"account.profile_open":               {"Detail"},
-		"account.codex_home":                 {"Detail"},
-		"account.codex_home_create":          {"Detail"},
-		"account.codex_config_open":          {"Detail"},
-		"account.codex_config_write":         {"Detail"},
 		"session.read":                       {"Detail"},
 		"gateway.model":                      {"Detail", "Model"},
 		"gateway.base_url":                   {"Detail"},

@@ -492,7 +492,7 @@
   {
     "id": "cli.bridge.flag.cmd",
     "description": "Help of the --cmd flag of bridge",
-    "other": "base command (default 'claude' in stream mode; the per-message program in one-shot mode)"
+    "other": "base command (by default the one of the chosen backend in stream mode; the per-message program in one-shot mode)"
   },
   {
     "id": "cli.bridge.flag.backend",
@@ -502,7 +502,7 @@
   {
     "id": "cli.bridge.flag.vendor",
     "description": "Help of the --vendor flag of bridge",
-    "other": "backend vendor: claude | codex | cursor | grok | antigravity (empty = the vendor of the cmd binary, then HERRSCHER_BACKEND; with a model, HERRSCHER_BACKEND, then the model's vendor)"
+    "other": "backend vendor, one of the installed backends (empty = the vendor of the cmd binary, then HERRSCHER_BACKEND; with a model, HERRSCHER_BACKEND, then the model's vendor)"
   },
   {
     "id": "cli.bridge.flag.resume",
@@ -537,7 +537,7 @@
   {
     "id": "cli.service.usage",
     "description": "Usage line of herrscher service, with its subcommands and flags",
-    "other": "usage: herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'claude …'] [--source DIR] [--no-pull]"
+    "other": "usage: herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
@@ -587,7 +587,7 @@
   {
     "id": "cli.service.flag.cmd",
     "description": "Description of the --cmd flag of herrscher service",
-    "other": "default bridged command pre-filled into config.json (e.g. 'claude --model claude-opus-4-8 --effort low')"
+    "other": "default bridged command pre-filled into config.json (e.g. 'COMMAND --model MODEL --effort low')"
   },
   {
     "id": "cli.service.flag.source",
@@ -1761,7 +1761,7 @@
   {
     "id": "cli.help.param.session.handoff.vendor",
     "description": "Help of the --vendor param of the command session handoff",
-    "other": "agent backend vendor for the new session: claude | codex | cursor | grok | antigravity"
+    "other": "agent backend vendor for the new session, one of the installed backends"
   },
   {
     "id": "cli.help.param.session.handoff.account",
@@ -2682,7 +2682,7 @@
   {
     "id": "cli.help.param.session.create.vendor",
     "description": "Help of the --vendor param of the command session create",
-    "other": "agent backend vendor: claude | codex | cursor | grok | antigravity"
+    "other": "agent backend vendor, one of the installed backends"
   },
   {
     "id": "cli.help.param.session.create.model",
@@ -2912,7 +2912,7 @@
   {
     "id": "cli.help.param.agent.create.soul",
     "description": "Help of the --soul param of the command agent create",
-    "other": "persona text written to SOUL.md (layered as .claude/CLAUDE.md)"
+    "other": "persona text written to SOUL.md (given to the backend as its instructions)"
   },
   {
     "id": "cli.help.param.agent.create.mcp",
@@ -2922,12 +2922,12 @@
   {
     "id": "cli.help.param.agent.create.backend",
     "description": "Help of the --backend param of the command agent create",
-    "other": "agent backend vendor: claude | codex | cursor | grok | antigravity"
+    "other": "agent backend vendor, one of the installed backends"
   },
   {
     "id": "cli.help.param.agent.create.cmd",
     "description": "Help of the --cmd param of the command agent create",
-    "other": "default invocation carrying the model, e.g. 'codex --model gpt-5.6'"
+    "other": "default invocation carrying the model, e.g. 'COMMAND --model MODEL'"
   },
   {
     "id": "cli.help.param.agent.create.host",
@@ -3528,12 +3528,12 @@
   },
   {
     "id": "cli.host.err.mcp_settings_format",
-    "description": "Reply of a host command, the Claude settings file is not a JSON object so Herrscher does not merge its approval into it",
+    "description": "Reply of a host command, the settings file of the backend is not a JSON object so Herrscher does not merge its approval into it",
     "other": "{{.Path}} is not a JSON object, Herrscher refuses to merge the MCP approval into it: fix or remove this file, then start the session again"
   },
   {
     "id": "cli.host.err.mcp_settings_key",
-    "description": "Reply of a host command, the Claude settings file already sets a key Herrscher manages without Herrscher, which is not overwritten",
+    "description": "Reply of a host command, the settings file of the backend already sets a key Herrscher manages without Herrscher, which is not overwritten",
     "other": "{{.Path}} already sets {{.Key}} without Herrscher, refusing to overwrite it: remove that key, then start the session again"
   },
   {
@@ -5162,7 +5162,7 @@
   {
     "id": "cli.spend.transcripts_pending",
     "description": "Le premier passage sur les transcripts n'est pas fini",
-    "other": "Claude and Codex transcripts are still being read, totals will still grow"
+    "other": "the backends' transcripts are still being read, totals will still grow"
   },
   {
     "id": "cli.spend.transcripts_unreadable",
@@ -5224,7 +5224,7 @@
   {
     "id": "cli.help.cmd.usage.vendor",
     "description": "Help of the usage --vendor parameter",
-    "other": "a vendor (claude, codex), to keep its accounts only"
+    "other": "a vendor, to keep its accounts only"
   },
   {
     "id": "cli.spend.daemon_down",
@@ -7414,8 +7414,8 @@
   },
   {
     "id": "cli.health.facts.rtk_user_hook",
-    "description": "Facts of the rtk health check when the operator's own Claude settings already run rtk through a hook",
-    "other": "rtk {{.Version}}: already run by your own Claude settings (~/.claude/settings.json), so herrscher does not rewrite a command twice"
+    "description": "Facts of the rtk health check when the operator's own backend settings already run rtk through a hook",
+    "other": "rtk {{.Version}}: already run by the settings of one of your backends, so herrscher does not rewrite a command twice"
   },
   {
     "id": "cli.health.facts.rtk_absent",
@@ -8906,7 +8906,7 @@
   {
     "id": "cli.help.param.vault.name",
     "description": "Help of the parameter name of vault",
-    "other": "the entry name, such as anthropic-main"
+    "other": "the entry name, such as provider-main"
   },
   {
     "id": "cli.help.param.vault.type",
@@ -9101,7 +9101,7 @@
   {
     "id": "cli.help.cmd.mcp.import",
     "description": "Help of the command mcp import",
-    "other": "import the MCP servers of a Claude, Codex or Cursor config file"
+    "other": "import the MCP servers of a backend's config file"
   },
   {
     "id": "cli.help.param.mcp.name",
@@ -9276,7 +9276,7 @@
   },
   {
     "id": "cli.help.cmd.mcp.header",
-    "description": "Help of the command mcp header, the internal verb a claude session calls for its MCP headers",
+    "description": "Help of the command mcp header, the internal verb a session calls for its MCP headers",
     "other": "print the HTTP headers of an OAuth MCP server for the session that asks, renewing its token when needed"
   },
   {
@@ -9888,7 +9888,7 @@
   {
     "id": "cli.help.cmd.connection.add",
     "description": "Help of the connection add command",
-    "other": "declare a connection of a vendor type for an owner, such as `connection add claude:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type"
+    "other": "declare a connection of a vendor type for an owner, such as `connection add vendor:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type"
   },
   {
     "id": "cli.help.cmd.connection.default",
@@ -9903,7 +9903,7 @@
   {
     "id": "cli.help.param.connection.ref",
     "description": "Help of the connection reference parameter",
-    "other": "the connection as type:name, such as claude:max-1 or codex:work, as `herrscher connection list` shows it"
+    "other": "the connection as type:name, such as vendor:work, as `herrscher connection list` shows it"
   },
   {
     "id": "cli.help.param.connection.owner",
@@ -10084,7 +10084,7 @@
   {
     "id": "cli.help.param.connection.token",
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
-    "other": "read the Claude token from a hidden prompt and store it in the vault, never on the command line"
+    "other": "read the backend's token from a hidden prompt and store it in the vault, never on the command line"
   },
   {"id": "cli.help.cmd.session.set_project", "description": "Help of the command session set-project", "other": "attribute a session to another project of its host, leaving its worktree and directory in place"},
   {"id": "cli.help.param.session.set_project.name", "description": "Help of the name param of the command session set-project", "other": "the session to move"},

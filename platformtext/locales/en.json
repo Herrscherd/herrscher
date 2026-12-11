@@ -2,7 +2,7 @@
   {
     "id": "cli.usage.tagline",
     "description": "The one-line tagline under the banner of the usage",
-    "other": "modular Discord ⇄ Claude agent harness host"
+    "other": "modular Discord ⇄ agent harness host"
   },
   {
     "id": "cli.usage.env.bot",

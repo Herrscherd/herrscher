@@ -25,30 +25,32 @@ var (
 	errStackFlagNeedsYes   = clitext.SentinelError("flag only applies when setup composes a stack")
 )
 
-func setupSections() map[string]setupScreen {
-	return map[string]setupScreen{
-		"modules":       screenModules,
-		kindDiscord:     screenDiscord,
-		kindTelegram:    screenTelegram,
-		kindClaude:      screenClaude,
-		kindCodex:       screenCodex,
-		kindCursor:      screenCursor,
-		kindGrok:        screenGrok,
-		kindAntigravity: screenAntigravity,
-		kindObsidian:    screenObsidian,
-		"route":         screenRoute,
-		"connections":   screenConnections,
+const (
+	sectionModules     = "modules"
+	sectionRoute       = "route"
+	sectionConnections = "connections"
+)
+
+func setupSections(available setupModules) map[string]setupScreen {
+	sections := map[string]setupScreen{
+		sectionModules:     screenModules,
+		sectionRoute:       screenRoute,
+		sectionConnections: screenConnections,
 	}
+	for _, mod := range available.configurable() {
+		sections[mod.Kind] = moduleScreen(mod)
+	}
+	return sections
 }
 
-func sectionList() string {
-	names := slices.Sorted(maps.Keys(setupSections()))
+func sectionList(available setupModules) string {
+	names := slices.Sorted(maps.Keys(setupSections(available)))
 	return strings.Join(names, "|")
 }
 
 // SetupCmd configures the host. On a terminal it opens the interactive setup:
-// it picks the modules, configures each of them (signing in to Claude and
-// Codex), writes the settings and, on a source host, rewrites plugins.go and
+// it picks the modules, configures each of them (signing in where one
+// asks for it), writes the settings and, on a source host, rewrites plugins.go and
 // rebuilds. An optional section name opens that screen directly; an existing
 // settings file opens the dashboard. With --yes or a stack flag it composes the
 // stack without prompting, which is the path for scripts.
@@ -58,10 +60,10 @@ func SetupCmd(ctx context.Context, messages *clitext.Messages, hostMessages *hos
 	}
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
-	return errwriter.Finish(setupHost(ctx, messages, hostMessages, out, errOut, terminal, args), out, errOut)
+	return errwriter.Finish(setupHost(ctx, messages, hostMessages, availableModules(), out, errOut, terminal, args), out, errOut)
 }
 
-func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, out, errOut *errwriter.Writer, terminal bool, args []string) int {
+func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, args []string) int {
 	flags := flag.NewFlagSet("setup", flag.ContinueOnError)
 	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
 	noBuild := flags.Bool("no-build", false, msg(messages, clitext.ManageFlagSetupNoBuild, nil))
@@ -70,7 +72,7 @@ func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	yes := flags.Bool("yes", false, msg(messages, clitext.ManageFlagSetupYes, nil))
 	kinds := make(map[string]*string, len(categories()))
 	for _, cat := range categories() {
-		kinds[cat] = flags.String(cat, defaultStack()[cat], msg(messages, clitext.ManageFlagCategory, clitext.Params{clitext.ParamCategory: cat}))
+		kinds[cat] = flags.String(cat, available.recommendedKind(cat), msg(messages, clitext.ManageFlagCategory, clitext.Params{clitext.ParamCategory: cat}))
 	}
 	var extras multiFlag
 	flags.Var(&extras, "with", msg(messages, clitext.ManageFlagWith, nil))
@@ -79,7 +81,7 @@ func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	}
 
 	if *list {
-		writeCatalog(messages, out)
+		writeCatalog(messages, out, available)
 		return 0
 	}
 	if *hostDir != "" {
@@ -98,9 +100,9 @@ func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		for cat, kind := range kinds {
 			choices[cat] = *kind
 		}
-		return composeStack(ctx, messages, out, errOut, stackOptions{hostDir: *hostDir, noBuild: *noBuild, noTrial: *noTrial, choices: choices, extras: extras})
+		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: *hostDir, noBuild: *noBuild, noTrial: *noTrial, choices: choices, extras: extras})
 	}
-	screen, err := setupEntry(messages, flags.Args())
+	screen, err := setupEntry(messages, available, flags.Args())
 	if err != nil {
 		errOut.Println(err)
 		return exitUsage
@@ -109,7 +111,7 @@ func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		errOut.Println(failure(messages, errNeedsTerminal, clitext.SetupNeedsTerminal, nil))
 		return 1
 	}
-	deps := liveDeps(messages, hostMessages, *hostDir)
+	deps := liveDeps(messages, hostMessages, available, *hostDir)
 	return runSetup(ctx, messages, errOut, deps, screen)
 }
 
@@ -132,7 +134,7 @@ func checkSetupMode(messages *clitext.Messages, flags *flag.FlagSet, stack bool)
 	return nil
 }
 
-func setupEntry(messages *clitext.Messages, rest []string) (setupScreen, error) {
+func setupEntry(messages *clitext.Messages, available setupModules, rest []string) (setupScreen, error) {
 	switch len(rest) {
 	case 0:
 		if _, err := os.Stat(envTarget()); err == nil {
@@ -140,18 +142,19 @@ func setupEntry(messages *clitext.Messages, rest []string) (setupScreen, error) 
 		}
 		return screenWelcome, nil
 	case 1:
-		if screen, ok := setupSections()[rest[0]]; ok {
+		if screen, ok := setupSections(available)[rest[0]]; ok {
 			return screen, nil
 		}
 		return screenWelcome, failure(messages, errUnknownSection, clitext.SetupUnknownSection, clitext.Params{clitext.ParamName: rest[0]})
 	}
-	return screenWelcome, failure(messages, errUnknownSection, clitext.SetupUsage, clitext.Params{clitext.ParamName: sectionList()})
+	return screenWelcome, failure(messages, errUnknownSection, clitext.SetupUsage, clitext.Params{clitext.ParamName: sectionList(available)})
 }
 
-func liveDeps(messages *clitext.Messages, hostMessages *host.Messages, hostDir string) setupDeps {
+func liveDeps(messages *clitext.Messages, hostMessages *host.Messages, available setupModules, hostDir string) setupDeps {
 	deps := setupDeps{
+		modules:     available,
 		prober:      liveProber(),
-		github:      liveGitHubLink(),
+		forge:       liveForgeLink(),
 		login:       execLogin,
 		catalog:     liveCatalog(host.DefaultModelDiscovery(hostMessages)),
 		run:         execRunner,

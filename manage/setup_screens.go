@@ -1,11 +1,10 @@
 package manage
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"slices"
-	"sort"
-	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -78,22 +77,6 @@ func (model *setupModel) rows() []setupRow {
 		return model.welcomeRows()
 	case screenModules:
 		return model.moduleRows()
-	case screenDiscord:
-		return model.discordRows()
-	case screenTelegram:
-		return model.telegramRows()
-	case screenClaude:
-		return model.claudeRows()
-	case screenCodex:
-		return model.codexRows()
-	case screenCursor:
-		return model.cursorRows()
-	case screenGrok:
-		return model.grokRows()
-	case screenAntigravity:
-		return model.antigravityRows()
-	case screenObsidian:
-		return model.vaultRows()
 	case screenRoute:
 		return model.routeRows()
 	case screenReview:
@@ -104,6 +87,9 @@ func (model *setupModel) rows() []setupRow {
 		return model.connectionRows()
 	case screenHub:
 		return model.hubRows()
+	}
+	if mod := model.screenModule(); mod != nil {
+		return model.configRows(mod)
 	}
 	return nil
 }
@@ -157,35 +143,42 @@ func (model *setupModel) groupRows(group moduleGroup) []setupRow {
 	if group.multi {
 		kind = rowCheck
 	}
-	rows := make([]setupRow, 0, len(group.members)+1)
+	members := model.available.in(group.category)
+	rows := make([]setupRow, 0, len(members)+1)
 	anyOn := false
-	for _, mod := range group.members {
-		row := setupRow{kind: kind, on: model.modules[mod], text: mod.spec().kind, hint: model.text(mod.spec().about, mod.spec().params), activate: toggleModule(group, mod)}
-		if mod == moduleTerminal {
+	for _, mod := range members {
+		row := setupRow{kind: kind, on: model.modules.has(mod), text: mod.Kind, hint: mod.Path, activate: toggleModule(group, members, mod)}
+		switch {
+		case mod.builtIn():
 			row.tag = model.text(clitext.SetupModulesBuiltin, nil)
+		case !mod.compiledIn():
+			row.tag = model.text(clitext.SetupModuleLater, nil)
+		}
+		if about := mod.about(); about != "" {
+			row.hint = model.text(about, nil)
 		}
 		anyOn = anyOn || row.on
 		rows = append(rows, row)
 	}
 	if !group.multi {
 		rows = append(rows, choice(!anyOn, model.text(clitext.SetupModuleNone, nil), "", func(target *setupModel) tea.Cmd {
-			target.modules.unset(group)
+			target.modules.unset(members)
 			return nil
 		}))
 	}
 	return rows
 }
 
-func toggleModule(group moduleGroup, mod setupModule) func(*setupModel) tea.Cmd {
+func toggleModule(group moduleGroup, members setupModules, mod *setupModule) func(*setupModel) tea.Cmd {
 	return func(target *setupModel) tea.Cmd {
-		target.modules.toggle(group, mod)
+		target.modules.toggle(group, members, mod)
 		return nil
 	}
 }
 
-func (model *setupModel) probeRows(kind probeKind, label string) []setupRow {
-	rows := []setupRow{action(label, "", func(target *setupModel) tea.Cmd { return target.runProbe(kind) })}
-	result, ok := model.probes[kind]
+func (model *setupModel) probeRows(mod *setupModule, label string) []setupRow {
+	rows := []setupRow{action(label, "", func(target *setupModel) tea.Cmd { return target.runProbe(mod) })}
+	result, ok := model.probes[mod.Path]
 	if !ok {
 		return rows
 	}
@@ -201,137 +194,92 @@ func (model *setupModel) probeRows(kind probeKind, label string) []setupRow {
 	return rows
 }
 
-func (model *setupModel) discordRows() []setupRow {
-	rows := []setupRow{
-		line(toneDim, model.text(clitext.SetupBotIntro, clitext.Params{clitext.ParamURL: discordPortal})),
-		blank(),
-		fieldRow(envDiscordToken, model.text(clitext.SetupBotToken, nil), model.text(clitext.SetupBotTokenHint, nil)),
-		fieldRow(envDiscordUser, model.text(clitext.SetupBotUser, nil), model.text(clitext.SetupBotUserHint, nil)),
-		blank(),
+func (model *setupModel) configRows(mod *setupModule) []setupRow {
+	mode := model.mode(mod)
+	rows := model.headingRows(mod)
+	for index := range mode.Fields {
+		rows = append(rows, model.configField(mod, mode, &mode.Fields[index]))
 	}
-	rows = append(rows, model.probeRows(probeDiscord, model.text(clitext.SetupBotProbe, nil))...)
+	if len(mode.Fields) > 0 && mode.Form == "" {
+		rows = append(rows, blank())
+	}
+	if mode.Check.Run != nil {
+		rows = append(rows, model.probeRows(mod, model.checkLabel(mode))...)
+	}
 	return append(rows, blank(), model.continueRow())
 }
 
-func (model *setupModel) telegramRows() []setupRow {
-	rows := []setupRow{
-		line(toneDim, model.text(clitext.SetupTelegramIntro, nil)),
-		blank(),
-		fieldRow(envTelegramBot, model.text(clitext.SetupBotToken, nil), model.text(clitext.SetupBotTokenHint, nil)),
-		fieldRow(envTelegramUser, model.text(clitext.SetupTelegramUser, nil), model.text(clitext.SetupTelegramUserHint, nil)),
-		blank(),
+func (model *setupModel) headingRows(mod *setupModule) []setupRow {
+	screen := mod.screen()
+	var rows []setupRow
+	if screen.Title != "" {
+		rows = append(rows, line(toneBold, model.text(clitext.Key(screen.Title), nil)))
 	}
-	rows = append(rows, model.probeRows(probeTelegram, model.text(clitext.SetupBotProbe, nil))...)
-	return append(rows, blank(), model.continueRow())
-}
-
-func (model *setupModel) claudeRows() []setupRow {
-	rows := []setupRow{
-		line(toneBold, model.text(clitext.SetupClaudeQuestion, nil)),
-		choice(!model.claudeKey, model.text(clitext.SetupClaudeSubscription, nil), model.text(clitext.SetupClaudeSubscriptionHint, nil), setClaudeKey(false)),
-		choice(model.claudeKey, model.text(clitext.SetupAPIKey, nil), model.text(clitext.SetupAPIKeyHint, nil), setClaudeKey(true)),
-		blank(),
+	if screen.Intro != "" {
+		rows = append(rows, line(toneDim, model.text(clitext.Key(screen.Intro), nil)))
 	}
-	label := model.text(clitext.SetupLogin, nil)
-	if model.claudeKey {
-		rows = append(rows, fieldRow(envAnthropicKey, model.text(clitext.SetupAPIKey, nil), "sk-ant-…"))
-		label = model.text(clitext.SetupCheckKey, nil)
-	}
-	rows = append(rows, model.probeRows(probeClaude, label)...)
-	return append(rows, blank(), model.continueRow())
-}
-
-func setClaudeKey(useKey bool) func(*setupModel) tea.Cmd {
-	return func(target *setupModel) tea.Cmd {
-		if target.claudeKey == useKey {
-			return nil
+	if len(screen.Modes) > 1 {
+		for index := range screen.Modes {
+			rows = append(rows, model.modeRow(mod, index))
 		}
-		target.claudeKey = useKey
-		delete(target.probes, probeClaude)
-		if !useKey {
-			target.draft.set(envAnthropicKey, "")
-			return target.statusCheck(probeClaude)
-		}
-		target.draft.set(envAnthropicKey, target.fields[envAnthropicKey].Value())
+	}
+	if len(rows) == 0 {
 		return nil
 	}
+	return append(rows, blank())
 }
 
-func (model *setupModel) codexRows() []setupRow {
-	rows := []setupRow{
-		line(toneBold, model.text(clitext.SetupCodexQuestion, nil)),
-		choice(!model.codexKey, model.text(clitext.SetupCodexAccount, nil), model.text(clitext.SetupCodexAccountHint, nil), setCodexKey(false)),
-		choice(model.codexKey, model.text(clitext.SetupAPIKey, nil), model.text(clitext.SetupAPIKeyHint, nil), setCodexKey(true)),
-		blank(),
+func (model *setupModel) modeRow(mod *setupModule, index int) setupRow {
+	mode := &mod.screen().Modes[index]
+	label, hint := clitext.Key(mode.Label), clitext.Key(mode.Hint)
+	if mode.Form == contracts.LoginKey && label == "" {
+		label, hint = clitext.SetupAPIKey, cmp.Or(hint, clitext.SetupAPIKeyHint)
 	}
-	label := model.text(clitext.SetupLogin, nil)
-	if model.codexKey {
-		rows = append(rows, fieldRow(fieldCodexKey, model.text(clitext.SetupAPIKey, nil), "sk-…"))
-		label = model.text(clitext.SetupCheckKey, nil)
-	}
-	rows = append(rows, model.probeRows(probeCodex, label)...)
-	return append(rows, blank(), model.continueRow())
+	return choice(model.modes[mod.Path] == index, model.text(label, nil), model.optionalText(string(hint)), func(target *setupModel) tea.Cmd { return target.setMode(mod, index) })
 }
 
-func setCodexKey(useKey bool) func(*setupModel) tea.Cmd {
-	return func(target *setupModel) tea.Cmd {
-		if target.codexKey == useKey {
-			return nil
-		}
-		target.codexKey = useKey
-		delete(target.probes, probeCodex)
-		return target.statusCheck(probeCodex)
+func (model *setupModel) optionalText(key string) string {
+	if key == "" {
+		return ""
 	}
+	return model.text(clitext.Key(key), nil)
 }
 
-func (model *setupModel) cursorRows() []setupRow {
-	rows := []setupRow{fieldRow(envCursorKey, model.text(clitext.SetupCursorKey, nil), model.text(clitext.SetupCursorKeyHint, nil)), blank()}
-	rows = append(rows, model.probeRows(probeCursor, model.text(clitext.SetupCursorProbe, nil))...)
-	return append(rows, blank(), model.continueRow())
+func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode, field *contracts.SetupField) setupRow {
+	label := clitext.Key(field.Label)
+	if mode.Form == contracts.LoginKey && label == "" {
+		label = clitext.SetupAPIKey
+	}
+	return fieldRow(mod.fieldID(field), model.text(label, nil), model.optionalText(field.Hint))
 }
 
-func (model *setupModel) grokRows() []setupRow {
-	rows := []setupRow{
-		line(toneBold, model.text(clitext.SetupGrokQuestion, nil)),
-		choice(!model.grokKey, model.text(clitext.SetupGrokAccount, nil), model.text(clitext.SetupGrokAccountHint, nil), setGrokKey(false)),
-		choice(model.grokKey, model.text(clitext.SetupAPIKey, nil), model.text(clitext.SetupAPIKeyHint, nil), setGrokKey(true)),
-		blank(),
+func (model *setupModel) checkLabel(mode *contracts.SetupMode) string {
+	switch {
+	case mode.Action != "":
+		return model.text(clitext.Key(mode.Action), nil)
+	case mode.Form == contracts.LoginKey:
+		return model.text(clitext.SetupCheckKey, nil)
 	}
-	label := model.text(clitext.SetupLogin, nil)
-	if model.grokKey {
-		rows = append(rows, fieldRow(envXAIKey, model.text(clitext.SetupAPIKey, nil), "xai-…"))
-		label = model.text(clitext.SetupCheckKey, nil)
-	}
-	rows = append(rows, model.probeRows(probeGrok, label)...)
-	return append(rows, blank(), model.continueRow())
+	return model.text(clitext.SetupLogin, nil)
 }
 
-func setGrokKey(useKey bool) func(*setupModel) tea.Cmd {
-	return func(target *setupModel) tea.Cmd {
-		if target.grokKey == useKey {
-			return nil
-		}
-		target.grokKey = useKey
-		delete(target.probes, probeGrok)
-		if !useKey {
-			target.draft.set(envXAIKey, "")
-			return target.statusCheck(probeGrok)
-		}
-		target.draft.set(envXAIKey, target.fields[envXAIKey].Value())
+func (model *setupModel) setMode(mod *setupModule, index int) tea.Cmd {
+	if model.modes[mod.Path] == index {
 		return nil
 	}
+	model.eachSavedField(mod, func(key string) { model.draft.set(key, "") })
+	model.modes[mod.Path] = index
+	model.eachSavedField(mod, func(key string) { model.draft.set(key, model.fields[key].Value()) })
+	delete(model.probes, mod.Path)
+	return model.statusCheck(mod)
 }
 
-func (model *setupModel) antigravityRows() []setupRow {
-	rows := []setupRow{line(toneBold, model.text(clitext.SetupAntigravityIntro, nil)), line(toneDim, model.text(clitext.SetupAntigravityHint, nil)), blank()}
-	rows = append(rows, model.probeRows(probeAntigravity, model.text(clitext.SetupAntigravityLogin, nil))...)
-	return append(rows, blank(), model.continueRow())
-}
-
-func (model *setupModel) vaultRows() []setupRow {
-	rows := []setupRow{fieldRow(envVault, model.text(clitext.SetupVault, nil), model.text(clitext.SetupVaultHint, nil)), blank()}
-	rows = append(rows, model.probeRows(probeVault, model.text(clitext.SetupVaultProbe, nil))...)
-	return append(rows, blank(), model.continueRow())
+func (model *setupModel) eachSavedField(mod *setupModule, visit func(key string)) {
+	for _, field := range model.mode(mod).Fields {
+		if field.Env != "" {
+			visit(field.Env)
+		}
+	}
 }
 
 func (model *setupModel) routeRows() []setupRow {
@@ -440,14 +388,10 @@ func (model *setupModel) settingRows() []setupRow {
 	if len(written) == 0 {
 		return []setupRow{line(toneDim, "  "+model.text(clitext.SetupReviewNoChange, nil))}
 	}
-	keys := make([]string, 0, len(written))
-	for key := range written {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := sortedKeys(written)
 	rows := make([]setupRow, 0, len(keys))
 	for _, key := range keys {
-		rows = append(rows, action(key, model.shownValue(key, written[key]), openSection(settingScreen(key))))
+		rows = append(rows, action(key, model.shownValue(key, written[key]), openSection(model.settingScreen(key))))
 	}
 	return rows
 }
@@ -456,7 +400,7 @@ func (model *setupModel) shownValue(key, value string) string {
 	switch {
 	case value == "":
 		return model.text(clitext.SetupReviewUnset, nil)
-	case secretKeys()[key]:
+	case model.draft.rules[key].secret:
 		return strings.Repeat("•", maskLength)
 	}
 	return value
@@ -464,20 +408,11 @@ func (model *setupModel) shownValue(key, value string) string {
 
 const maskLength = 8
 
-func settingScreen(key string) setupScreen {
-	switch key {
-	case envDiscordToken, envDiscordUser:
-		return screenDiscord
-	case envTelegramBot, envTelegramUser:
-		return screenTelegram
-	case envAnthropicKey:
-		return screenClaude
-	case envCursorKey:
-		return screenCursor
-	case envXAIKey:
-		return screenGrok
-	case envVault:
-		return screenObsidian
+func (model *setupModel) settingScreen(key string) setupScreen {
+	for _, mod := range model.available.configurable() {
+		if slices.ContainsFunc(mod.fields(), func(field contracts.SetupField) bool { return field.Env == key }) {
+			return moduleScreen(mod)
+		}
 	}
 	return screenRoute
 }
@@ -589,11 +524,18 @@ func (model *setupModel) hubRows() []setupRow {
 	}
 	return append(rows,
 		blank(),
-		line(toneDim, model.text(clitext.SetupHubShortcut, clitext.Params{clitext.ParamName: kindDiscord})),
+		line(toneDim, model.text(clitext.SetupHubShortcut, clitext.Params{clitext.ParamName: model.sampleSection()})),
 		blank(),
 		action(model.text(clitext.SetupHubSave, nil), "", openSection(screenReview)),
 		action(model.text(clitext.SetupHubQuit, nil), "", func(*setupModel) tea.Cmd { return tea.Quit }),
 	)
+}
+
+func (model *setupModel) sampleSection() string {
+	for _, mod := range model.available.configurable() {
+		return mod.Kind
+	}
+	return sectionRoute
 }
 
 type hubSection struct {
@@ -610,18 +552,10 @@ func (model *setupModel) sections() []hubSection {
 		screen: screenModules,
 		tone:   toneOK,
 	}}
-	sections = append(sections,
-		model.moduleSection(moduleDiscord, screenDiscord, model.botState(probeDiscord, envDiscordToken)),
-		model.moduleSection(moduleTelegram, screenTelegram, model.telegramState()),
-		model.moduleSection(moduleClaude, screenClaude, model.probeState(probeClaude)),
-		model.moduleSection(moduleCodex, screenCodex, model.probeState(probeCodex)),
-		model.moduleSection(moduleCursor, screenCursor, model.keyState(envCursorKey)),
-		model.moduleSection(moduleGrok, screenGrok, model.probeState(probeGrok)),
-		model.moduleSection(moduleAntigravity, screenAntigravity, model.probeState(probeAntigravity)),
-		model.moduleSection(moduleObsidian, screenObsidian, sectionState{tone: toneOK, text: model.vaultState()}),
-		hubSection{name: model.text(clitext.SetupSectionRoute, nil), state: model.routeState(), screen: screenRoute, tone: toneOK},
-	)
-	return sections
+	for _, mod := range model.available.configurable() {
+		sections = append(sections, model.moduleSection(mod))
+	}
+	return append(sections, hubSection{name: model.text(clitext.SetupSectionRoute, nil), state: model.routeState(), screen: screenRoute, tone: toneOK})
 }
 
 type sectionState struct {
@@ -629,85 +563,61 @@ type sectionState struct {
 	tone lineTone
 }
 
-func (model *setupModel) moduleSection(mod setupModule, screen setupScreen, state sectionState) hubSection {
-	section := hubSection{name: mod.spec().kind, screen: screen, state: state.text, tone: state.tone}
-	if !model.modules[mod] {
-		section.state, section.tone = model.text(clitext.SetupHubUnchecked, nil), toneDim
+func (model *setupModel) moduleSection(mod *setupModule) hubSection {
+	state := sectionState{tone: toneDim, text: model.text(clitext.SetupHubUnchecked, nil)}
+	if model.modules.has(mod) {
+		state = model.moduleState(mod)
 	}
-	return section
+	return hubSection{name: mod.Kind, screen: moduleScreen(mod), state: state.text, tone: state.tone}
 }
 
-func (model *setupModel) botState(kind probeKind, tokenKey string) sectionState {
-	if result, ok := model.probes[kind]; ok && result.state != probeRunning {
-		return model.resultState(result)
+func (model *setupModel) moduleState(mod *setupModule) sectionState {
+	if message := model.refusal(mod); message != nil {
+		return sectionState{tone: toneBad, text: model.text(clitext.Key(message.Key), message.Params)}
 	}
-	return model.keyState(tokenKey)
-}
-
-func (model *setupModel) telegramState() sectionState {
+	if summary := model.summary(mod); summary != "" {
+		return sectionState{tone: toneOK, text: summary}
+	}
+	result, checked := model.probes[mod.Path]
 	switch {
-	case !model.telegramWellFormed():
-		return sectionState{tone: toneBad, text: model.text(clitext.SetupTelegramMalformed, nil)}
-	case !model.telegramAudience():
-		return sectionState{tone: toneBad, text: model.text(clitext.SetupTelegramUserMissing, nil)}
-	}
-	return model.botState(probeTelegram, envTelegramBot)
-}
-
-func telegramSwitchOn() []string { return []string{"1", "true", "yes", "on"} }
-
-func telegramSwitchOff() []string { return []string{"0", "false", "no", "off"} }
-
-func telegramIDs(raw string) []string {
-	return strings.FieldsFunc(raw, func(char rune) bool { return strings.ContainsRune(", \t\n", char) })
-}
-
-func (model *setupModel) telegramWellFormed() bool {
-	owner := strings.TrimSpace(model.draft.value(envTelegramUser))
-	if owner != "" && !telegramID(owner) {
-		return false
-	}
-	for _, key := range []string{envTelegramMany, envTelegramChat} {
-		if slices.ContainsFunc(telegramIDs(model.draft.value(key)), func(id string) bool { return !telegramID(id) }) {
-			return false
-		}
-	}
-	everyone := strings.ToLower(strings.TrimSpace(model.draft.value(envTelegramAll)))
-	return everyone == "" || slices.Contains(telegramSwitchOn(), everyone) || slices.Contains(telegramSwitchOff(), everyone)
-}
-
-func (model *setupModel) telegramAudience() bool {
-	everyone := strings.ToLower(strings.TrimSpace(model.draft.value(envTelegramAll)))
-	return strings.TrimSpace(model.draft.value(envTelegramUser)) != "" || len(telegramIDs(model.draft.value(envTelegramMany))) > 0 || slices.Contains(telegramSwitchOn(), everyone)
-}
-
-func telegramID(raw string) bool {
-	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	return err == nil && id != 0
-}
-
-func (model *setupModel) keyState(key string) sectionState {
-	if model.draft.value(key) == "" {
+	case checked && result.state == probeRunning:
+		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
+	case checked:
+		return model.resultState(result)
+	case model.lacksRequired(mod):
 		return sectionState{tone: toneBad, text: model.text(clitext.SetupHubMissing, nil)}
 	}
 	return sectionState{tone: toneOK, text: model.text(clitext.SetupHubConfigured, nil)}
 }
 
-func (model *setupModel) probeState(kind probeKind) sectionState {
-	result, ok := model.probes[kind]
-	if !ok {
-		if kind == probeClaude && model.claudeKey {
-			return model.keyState(envAnthropicKey)
-		}
-		if kind == probeGrok && model.grokKey {
-			return model.keyState(envXAIKey)
-		}
-		return sectionState{tone: toneOK, text: model.text(clitext.SetupHubConfigured, nil)}
+func (model *setupModel) refusal(mod *setupModule) *contracts.SetupMessage {
+	validate := mod.screen().Validate
+	if validate == nil {
+		return nil
 	}
-	if result.state == probeRunning {
-		return sectionState{tone: toneDim, text: model.text(clitext.SetupProbeRunning, nil)}
+	config := contracts.PluginConfig{Settings: make(map[string]string)}
+	for _, setting := range mod.plugin.Manifest.Config {
+		config.Settings[setting.Key] = setting.Default
+		if value := model.draft.applied(setting.Env); value != "" {
+			config.Settings[setting.Key] = value
+		}
 	}
-	return model.resultState(result)
+	return validate(config)
+}
+
+func (model *setupModel) summary(mod *setupModule) string {
+	for _, field := range model.mode(mod).Fields {
+		if field.Summary {
+			return cmp.Or(model.draft.value(field.Env), field.Placeholder)
+		}
+	}
+	return ""
+}
+
+func (model *setupModel) lacksRequired(mod *setupModule) bool {
+	return slices.ContainsFunc(model.mode(mod).Fields, func(field contracts.SetupField) bool {
+		return field.Required && model.draft.value(mod.fieldID(&field)) == ""
+	})
 }
 
 func (model *setupModel) resultState(result probeResult) sectionState {
@@ -716,13 +626,6 @@ func (model *setupModel) resultState(result probeResult) sectionState {
 		tone = toneWarn
 	}
 	return sectionState{tone: tone, text: model.text(result.key, result.params)}
-}
-
-func (model *setupModel) vaultState() string {
-	if vault := model.draft.value(envVault); vault != "" {
-		return vault
-	}
-	return vaultPlaceholder
 }
 
 func (model *setupModel) routeState() string {

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -16,39 +19,47 @@ import (
 )
 
 const (
-	vaultPlaceholder = "~/.herrscher/memory"
-	keyEnter         = "enter"
-	keySpace         = " "
+	keyEnter = "enter"
+	keySpace = " "
 )
 
-type setupScreen int
+type setupScreen string
 
 const (
-	screenWelcome setupScreen = iota
-	screenModules
-	screenDiscord
-	screenTelegram
-	screenClaude
-	screenCodex
-	screenCursor
-	screenGrok
-	screenAntigravity
-	screenObsidian
-	screenRoute
-	screenReview
-	screenInstall
-	screenConnections
-	screenHub
+	screenWelcome     setupScreen = "welcome"
+	screenModules     setupScreen = "modules"
+	screenRoute       setupScreen = "route"
+	screenReview      setupScreen = "review"
+	screenInstall     setupScreen = "install"
+	screenConnections setupScreen = "connections"
+	screenHub         setupScreen = "hub"
 )
 
-func flowOrder() []setupScreen {
-	return []setupScreen{screenModules, screenDiscord, screenTelegram, screenClaude, screenCodex, screenCursor, screenGrok, screenAntigravity, screenObsidian, screenRoute, screenReview}
+const moduleScreenPrefix = "module:"
+
+func moduleScreen(mod *setupModule) setupScreen { return setupScreen(moduleScreenPrefix + mod.Path) }
+
+func (model *setupModel) screenModule() *setupModule {
+	path, isModule := strings.CutPrefix(string(model.screen), moduleScreenPrefix)
+	if !isModule {
+		return nil
+	}
+	return model.available.at(path)
+}
+
+func (model *setupModel) flowOrder() []setupScreen {
+	order := []setupScreen{screenModules}
+	for _, mod := range model.available.configurable() {
+		order = append(order, moduleScreen(mod))
+	}
+	return append(order, screenRoute, screenReview)
 }
 
 type setupDeps struct {
+	modules     setupModules
 	prober      setupProber
-	github      gitHubLink
-	login       func(context.Context, probeKind) tea.Cmd
+	forge       forgeLink
+	login       func(ctx context.Context, path string, argv []string) tea.Cmd
 	catalog     catalogFn
 	run         commandRunner
 	envPath     string
@@ -71,12 +82,12 @@ type routeModels struct {
 type probeDoneMsg struct {
 	input  string
 	result probeResult
-	kind   probeKind
+	path   string
 }
 
 type loginDoneMsg struct {
 	err  error
-	kind probeKind
+	path string
 }
 
 type catalogMsg struct {
@@ -88,23 +99,22 @@ type catalogMsg struct {
 type setupModel struct {
 	ctx       context.Context
 	messages  *clitext.Messages
+	available setupModules
 	modules   moduleSet
 	fields    map[string]textinput.Model
-	probes    map[probeKind]probeResult
+	probes    map[string]probeResult
+	modes     map[string]int
 	notice    error
 	deps      setupDeps
 	draft     settingsDraft
 	extras    []string
 	route     routeModels
-	github    gitHubState
+	forge     forgeState
 	install   installRun
 	screen    setupScreen
 	base      setupScreen
 	detour    setupScreen
 	cursor    int
-	claudeKey bool
-	codexKey  bool
-	grokKey   bool
 	envExists bool
 }
 
@@ -116,18 +126,22 @@ type setupStart struct {
 }
 
 func newSetupModel(messages *clitext.Messages, deps setupDeps, start setupStart) *setupModel {
-	settings := readSettings(start.getenv)
+	available := deps.modules
+	if !deps.compose() {
+		available = available.compiledIn()
+	}
+	settings := readSettings(available, start.getenv)
 	model := &setupModel{
 		ctx:       start.ctx,
 		messages:  messages,
 		deps:      deps,
-		draft:     newDraft(settings),
-		probes:    make(map[probeKind]probeResult),
+		available: available,
+		draft:     newDraft(settings, fieldRules(available)),
+		probes:    make(map[string]probeResult),
+		modes:     startModes(available, settings),
 		screen:    start.screen,
 		base:      screenWelcome,
 		detour:    screenWelcome,
-		claudeKey: settings[envAnthropicKey] != "",
-		grokKey:   settings[envXAIKey] != "",
 		envExists: start.envExists,
 	}
 	model.modules, model.extras = model.startModules(settings)
@@ -138,39 +152,56 @@ func newSetupModel(messages *clitext.Messages, deps setupDeps, start setupStart)
 	return model
 }
 
+func startModes(available setupModules, settings map[string]string) map[string]int {
+	modes := make(map[string]int)
+	for _, mod := range available.configurable() {
+		declared := mod.screen().Modes
+		index := slices.IndexFunc(declared, func(mode contracts.SetupMode) bool { return modeSaved(&mode, settings) })
+		modes[mod.Path] = max(index, 0)
+	}
+	return modes
+}
+
+func modeSaved(mode *contracts.SetupMode, settings map[string]string) bool {
+	return slices.ContainsFunc(mode.Fields, func(field contracts.SetupField) bool { return field.Env != "" && settings[field.Env] != "" })
+}
+
 func (model *setupModel) startModules(settings map[string]string) (moduleSet, []string) {
 	if model.deps.compose() {
 		if paths, err := listPlugins(model.messages, string(model.deps.manifest)); err == nil {
-			return modulesFromPaths(paths)
+			return model.available.chosenFrom(paths)
 		}
 	}
-	set := defaultModules()
-	if settings[envCursorKey] != "" {
-		set[moduleCursor] = true
-	}
-	if settings[envXAIKey] != "" {
-		set[moduleGrok] = true
+	set := model.available.recommended()
+	for _, mod := range model.available.in(catBackend) {
+		for _, field := range mod.fields() {
+			if field.Secret && field.Env != "" && settings[field.Env] != "" {
+				set[mod.Path] = true
+			}
+		}
 	}
 	return set, nil
 }
 
 func (model *setupModel) newFields() map[string]textinput.Model {
-	fields := make(map[string]textinput.Model)
-	for _, key := range []string{envDiscordToken, envDiscordUser, envTelegramBot, envTelegramUser, envAnthropicKey, fieldCodexKey, envCursorKey, envXAIKey, envVault, envGatewayURL, envGatewayToken} {
+	fields := make(map[string]textinput.Model, len(model.draft.rules))
+	for key, rule := range model.draft.rules {
 		input := textinput.New()
 		input.Prompt = ""
 		input.SetValue(model.draft.value(key))
 		input.Cursor.SetMode(cursor.CursorStatic)
-		if secretKeys()[key] {
+		input.Placeholder = rule.placeholder
+		if rule.secret {
 			input.EchoMode = textinput.EchoPassword
 			input.EchoCharacter = '•'
-		}
-		if key == envVault {
-			input.Placeholder = vaultPlaceholder
 		}
 		fields[key] = input
 	}
 	return fields
+}
+
+func (model *setupModel) mode(mod *setupModule) *contracts.SetupMode {
+	return &mod.screen().Modes[model.modes[mod.Path]]
 }
 
 func (model *setupModel) text(key clitext.Key, params clitext.Params) string {
@@ -188,8 +219,8 @@ func (model *setupModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		cmd := model.key(typed)
 		return model, cmd
 	case probeDoneMsg:
-		if typed.input == model.probeInput(typed.kind) {
-			model.probes[typed.kind] = typed.result
+		if mod := model.available.at(typed.path); mod != nil && typed.input == model.probeInput(mod) {
+			model.probes[typed.path] = typed.result
 		}
 	case loginDoneMsg:
 		cmd := model.loginDone(typed)
@@ -204,13 +235,13 @@ func (model *setupModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case trialDoneMsg:
 		cmd := model.trialDone(typed)
 		return model, cmd
-	case gitHubStatusMsg:
-		model.gitHubStatusDone(typed)
-	case gitHubCodeMsg:
-		cmd := model.gitHubCodeShown(typed)
+	case forgeStatusMsg:
+		model.forgeStatusDone(typed)
+	case forgeNoteMsg:
+		cmd := model.forgeNoteShown(typed)
 		return model, cmd
-	case gitHubConnectDoneMsg:
-		cmd := model.gitHubConnectDone(typed)
+	case forgeConnectDoneMsg:
+		cmd := model.forgeConnectDone(typed)
 		return model, cmd
 	}
 	return model, nil
@@ -302,22 +333,23 @@ func (model *setupModel) typeInto(key string, press tea.KeyMsg) tea.Cmd {
 	model.fields[key] = input
 	model.draft.set(key, input.Value())
 	model.notice = nil
-	if kind, ok := fieldProbes()[key]; ok {
-		delete(model.probes, kind)
+	for _, mod := range model.available.configurable() {
+		if slices.Contains(model.checkedFields(mod), key) {
+			delete(model.probes, mod.Path)
+		}
 	}
 	return cmd
 }
 
-func fieldProbes() map[string]probeKind {
-	return map[string]probeKind{
-		envDiscordToken: probeDiscord,
-		envTelegramBot:  probeTelegram,
-		envAnthropicKey: probeClaude,
-		fieldCodexKey:   probeCodex,
-		envCursorKey:    probeCursor,
-		envXAIKey:       probeGrok,
-		envVault:        probeVault,
+func (model *setupModel) checkedFields(mod *setupModule) []string {
+	mode := model.mode(mod)
+	var checked []string
+	for index := range mode.Fields {
+		if slices.Contains(mode.Check.Reads, mode.Fields[index].Key) {
+			checked = append(checked, mod.fieldID(&mode.Fields[index]))
+		}
 	}
+	return checked
 }
 
 func (model *setupModel) goTo(screen setupScreen) tea.Cmd {
@@ -330,27 +362,8 @@ func (model *setupModel) goTo(screen setupScreen) tea.Cmd {
 }
 
 func (model *setupModel) shown(screen setupScreen) bool {
-	switch screen {
-	case screenDiscord:
-		return model.modules[moduleDiscord]
-	case screenTelegram:
-		return model.modules[moduleTelegram]
-	case screenClaude:
-		return model.modules[moduleClaude]
-	case screenCodex:
-		return model.modules[moduleCodex]
-	case screenCursor:
-		return model.modules[moduleCursor]
-	case screenGrok:
-		return model.modules[moduleGrok]
-	case screenAntigravity:
-		return model.modules[moduleAntigravity]
-	case screenObsidian:
-		return model.modules[moduleObsidian]
-	case screenWelcome, screenModules, screenRoute, screenReview, screenInstall, screenConnections, screenHub:
-		return true
-	}
-	return false
+	path, isModule := strings.CutPrefix(string(screen), moduleScreenPrefix)
+	return !isModule || model.modules[path]
 }
 
 func (model *setupModel) returnTarget() (setupScreen, bool) {
@@ -369,7 +382,7 @@ func (model *setupModel) next() tea.Cmd {
 	if target, ok := model.returnTarget(); ok {
 		return model.goTo(target)
 	}
-	order := flowOrder()
+	order := model.flowOrder()
 	for idx, screen := range order {
 		if screen != model.screen {
 			continue
@@ -398,12 +411,12 @@ func (model *setupModel) back() tea.Cmd {
 			return model.openHub()
 		}
 		return nil
-	case screenModules, screenDiscord, screenTelegram, screenClaude, screenCodex, screenCursor, screenGrok, screenAntigravity, screenObsidian, screenRoute, screenReview, screenConnections:
+	case screenModules, screenRoute, screenReview, screenConnections:
 	}
 	if target, ok := model.returnTarget(); ok {
 		return model.goTo(target)
 	}
-	order := flowOrder()
+	order := model.flowOrder()
 	for idx := len(order) - 1; idx >= 0; idx-- {
 		if order[idx] != model.screen {
 			continue
@@ -434,175 +447,94 @@ func openSection(screen setupScreen) func(*setupModel) tea.Cmd {
 
 func (model *setupModel) enter(screen setupScreen) tea.Cmd {
 	switch screen {
-	case screenClaude:
-		return model.statusCheck(probeClaude)
-	case screenCodex:
-		return model.statusCheck(probeCodex)
-	case screenGrok:
-		return model.statusCheck(probeGrok)
-	case screenAntigravity:
-		return model.statusCheck(probeAntigravity)
 	case screenRoute:
 		return model.loadCatalog()
 	case screenHub:
-		return tea.Batch(model.statusCheck(probeClaude), model.statusCheck(probeCodex), model.statusCheck(probeGrok), model.statusCheck(probeAntigravity), model.githubStatus())
+		return model.checkEverything()
 	case screenInstall:
 		return model.startInstall()
 	case screenConnections:
-		return model.githubStatus()
-	case screenWelcome, screenModules, screenDiscord, screenTelegram, screenCursor, screenObsidian, screenReview:
+		return model.forgeStatus()
+	case screenWelcome, screenModules, screenReview:
+	}
+	if mod := model.screenModule(); mod != nil {
+		return model.statusCheck(mod)
 	}
 	return nil
 }
 
-func (model *setupModel) statusCheck(kind probeKind) tea.Cmd {
-	switch kind {
-	case probeClaude:
-		if !model.modules[moduleClaude] || model.claudeKey {
-			return nil
-		}
-	case probeCodex:
-		if !model.modules[moduleCodex] || model.codexKey {
-			return nil
-		}
-	case probeGrok:
-		if !model.modules[moduleGrok] || model.grokKey {
-			return nil
-		}
-	case probeAntigravity:
-		if !model.modules[moduleAntigravity] {
-			return nil
-		}
-	case probeDiscord, probeTelegram, probeCursor, probeVault:
+func (model *setupModel) checkEverything() tea.Cmd {
+	var checks []tea.Cmd
+	for _, mod := range model.available.configurable() {
+		checks = append(checks, model.statusCheck(mod))
+	}
+	return tea.Batch(append(checks, model.forgeStatus())...)
+}
+
+func (model *setupModel) statusCheck(mod *setupModule) tea.Cmd {
+	if !model.modules.has(mod) || !model.mode(mod).SignsIn() {
 		return nil
 	}
-	return model.vendorStatus(kind, false)
+	return model.probe(mod, false)
 }
 
-func (model *setupModel) probeInput(kind probeKind) string {
-	switch kind {
-	case probeDiscord:
-		return model.draft.value(envDiscordToken)
-	case probeTelegram:
-		return model.draft.value(envTelegramBot)
-	case probeClaude:
-		if model.claudeKey {
-			return model.draft.value(envAnthropicKey)
-		}
-	case probeCodex:
-		if model.codexKey {
-			return model.draft.value(fieldCodexKey)
-		}
-	case probeCursor:
-		return model.draft.value(envCursorKey)
-	case probeGrok:
-		if model.grokKey {
-			return model.draft.value(envXAIKey)
-		}
-	case probeVault:
-		return model.draft.value(envVault)
-	case probeAntigravity:
+func (model *setupModel) probeInput(mod *setupModule) string {
+	inputs := []string{strconv.Itoa(model.modes[mod.Path])}
+	for _, key := range model.checkedFields(mod) {
+		inputs = append(inputs, model.draft.value(key))
 	}
-	return ""
+	return strings.Join(inputs, "\x00")
 }
 
-func (model *setupModel) vendorStatus(kind probeKind, afterLogin bool) tea.Cmd {
-	prober := model.deps.prober
-	switch kind {
-	case probeCodex:
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.codex(ctx, afterLogin) })
-	case probeGrok:
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.grok(ctx, afterLogin) })
-	case probeAntigravity:
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.antigravity(ctx, afterLogin) })
-	case probeDiscord, probeTelegram, probeClaude, probeCursor, probeVault:
+func (model *setupModel) probeRequest(mod *setupModule) probeRequest {
+	mode := model.mode(mod)
+	request := probeRequest{check: mode.Check.Run, values: make(map[string]string), unset: mod.unsetVariables()}
+	for index := range mode.Fields {
+		field := &mode.Fields[index]
+		if !slices.Contains(mode.Check.Reads, field.Key) {
+			continue
+		}
+		value := model.draft.applied(mod.fieldID(field))
+		request.values[field.Key] = value
+		if field.Secret {
+			request.secrets = append(request.secrets, value)
+		}
 	}
-	return model.probe(kind, func(ctx context.Context) probeResult { return prober.claude(ctx, afterLogin) })
+	return request
 }
 
-func (model *setupModel) probe(kind probeKind, check func(context.Context) probeResult) tea.Cmd {
-	model.probes[kind] = probeResult{state: probeRunning}
-	input, parent := model.probeInput(kind), model.ctx
+func (model *setupModel) probe(mod *setupModule, afterLogin bool) tea.Cmd {
+	model.probes[mod.Path] = probeResult{state: probeRunning}
+	request, input, parent, prober := model.probeRequest(mod), model.probeInput(mod), model.ctx, model.deps.prober
+	request.loginExpected = afterLogin || model.mode(mod).Form == contracts.LoginKey
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(parent, probeTimeout)
-		defer cancel()
-		return probeDoneMsg{kind: kind, input: input, result: check(ctx)}
+		return probeDoneMsg{path: mod.Path, input: input, result: prober.ask(parent, request)}
 	}
 }
 
-func (model *setupModel) runProbe(kind probeKind) tea.Cmd {
-	prober := model.deps.prober
-	switch kind {
-	case probeDiscord:
-		token := model.draft.value(envDiscordToken)
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.discord(ctx, token) })
-	case probeTelegram:
-		token := model.draft.value(envTelegramBot)
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.telegram(ctx, token) })
-	case probeClaude:
-		if !model.claudeKey {
-			return model.login(kind)
-		}
-		key := model.draft.value(envAnthropicKey)
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.anthropicKey(ctx, key) })
-	case probeCodex:
-		if !model.codexKey {
-			return model.login(kind)
-		}
-		key := model.draft.value(fieldCodexKey)
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.codexKeyLogin(ctx, key) })
-	case probeCursor:
-		key := model.draft.value(envCursorKey)
-		return model.probe(kind, func(context.Context) probeResult { return prober.cursor(key) })
-	case probeGrok:
-		if !model.grokKey {
-			return model.login(kind)
-		}
-		key := model.draft.value(envXAIKey)
-		return model.probe(kind, func(ctx context.Context) probeResult { return prober.xaiKey(ctx, key) })
-	case probeAntigravity:
-		return model.login(kind)
-	case probeVault:
-		path := expandHome(model.draft.value(envVault))
-		return model.probe(kind, func(context.Context) probeResult { return vaultCheck(path) })
+func (model *setupModel) runProbe(mod *setupModule) tea.Cmd {
+	if model.mode(mod).SignsIn() {
+		model.probes[mod.Path] = probeResult{state: probeRunning}
+		return model.deps.login(model.ctx, mod.Path, mod.loginCommand())
 	}
-	return nil
-}
-
-func (model *setupModel) login(kind probeKind) tea.Cmd {
-	model.probes[kind] = probeResult{state: probeRunning}
-	return model.deps.login(model.ctx, kind)
+	return model.probe(mod, false)
 }
 
 func (model *setupModel) loginDone(done loginDoneMsg) tea.Cmd {
-	if errors.Is(done.err, exec.ErrNotFound) {
-		name := loginCLI(done.kind)
-		model.probes[done.kind] = failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: name})
+	mod := model.available.at(done.path)
+	if mod == nil {
 		return nil
 	}
-	return model.vendorStatus(done.kind, true)
-}
-
-func loginCLI(kind probeKind) string {
-	return loginCmd(context.Background(), kind).Args[0]
-}
-
-func loginCmd(ctx context.Context, kind probeKind) *exec.Cmd {
-	switch kind {
-	case probeCodex:
-		return exec.CommandContext(ctx, kindCodex, verbLogin)
-	case probeGrok:
-		return exec.CommandContext(ctx, grokCLI, verbLogin)
-	case probeAntigravity:
-		return exec.CommandContext(ctx, antigravityCLI)
-	case probeDiscord, probeTelegram, probeClaude, probeCursor, probeVault:
+	if errors.Is(done.err, exec.ErrNotFound) {
+		model.probes[mod.Path] = failed(clitext.SetupCLIMissing, clitext.Params{clitext.ParamName: mod.loginCommand()[0]})
+		return nil
 	}
-	return exec.CommandContext(ctx, kindClaude, "auth", verbLogin)
+	return model.probe(mod, true)
 }
 
-func execLogin(ctx context.Context, kind probeKind) tea.Cmd {
-	cmd := loginCmd(ctx, kind)
-	return tea.ExecProcess(cmd, func(err error) tea.Msg { return loginDoneMsg{kind: kind, err: err} })
+func execLogin(ctx context.Context, path string, argv []string) tea.Cmd {
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	return tea.ExecProcess(cmd, func(err error) tea.Msg { return loginDoneMsg{path: path, err: err} })
 }
 
 func (model *setupModel) loadCatalog() tea.Cmd {
@@ -626,10 +558,9 @@ func (model *setupModel) setPolicy(policy contracts.RoutePolicy) tea.Cmd {
 }
 
 func (model *setupModel) offeredModels() []host.CatalogEntry {
-	kinds := model.modules.backendKinds()
 	var offered []host.CatalogEntry
 	for idx := range model.route.entries {
-		if kinds[model.route.entries[idx].Vendor] {
+		if mod := model.available.find(catBackend, model.route.entries[idx].Vendor); mod != nil && model.modules.has(mod) {
 			offered = append(offered, model.route.entries[idx])
 		}
 	}
@@ -660,32 +591,10 @@ func gatewayPairError(policy contracts.RoutePolicy, url, token string) error {
 
 func (model *setupModel) failedChecks() int {
 	total := 0
-	for kind, result := range model.probes {
-		if result.state == probeFailed && model.shown(probeScreen(kind)) {
+	for path, result := range model.probes {
+		if result.state == probeFailed && model.modules[path] {
 			total++
 		}
 	}
 	return total
-}
-
-func probeScreen(kind probeKind) setupScreen {
-	switch kind {
-	case probeDiscord:
-		return screenDiscord
-	case probeTelegram:
-		return screenTelegram
-	case probeClaude:
-		return screenClaude
-	case probeCodex:
-		return screenCodex
-	case probeCursor:
-		return screenCursor
-	case probeGrok:
-		return screenGrok
-	case probeAntigravity:
-		return screenAntigravity
-	case probeVault:
-		return screenObsidian
-	}
-	return screenHub
 }

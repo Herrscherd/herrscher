@@ -3539,7 +3539,7 @@
   {
     "id": "cli.host.err.declaration",
     "description": "Réponse de la vérification au démarrage, erreur d'une déclaration de backend invalide",
-    "other": "la déclaration du backend {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
+    "other": "la déclaration du plugin {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
   },
   {
     "id": "cli.help.param.mcp.weight.role",
@@ -5643,64 +5643,9 @@
     "other": "compacteur"
   },
   {
-    "id": "cli.setup.module.terminal",
-    "description": "Description of the terminal gateway module",
-    "other": "application terminal locale"
-  },
-  {
-    "id": "cli.setup.module.chat_bot",
-    "description": "Description of a chat bot gateway module, Name is its platform",
-    "other": "bot {{.Name}}, MP et salons"
-  },
-  {
-    "id": "cli.setup.module.claude",
-    "description": "Description of the Claude backend module",
-    "other": "Claude Code, abonnement ou clé API"
-  },
-  {
-    "id": "cli.setup.module.codex",
-    "description": "Description of the Codex backend module",
-    "other": "OpenAI Codex CLI"
-  },
-  {
-    "id": "cli.setup.module.cursor",
-    "description": "Description of the Cursor backend module",
-    "other": "agent Cursor"
-  },
-  {
-    "id": "cli.setup.module.grok",
-    "description": "Description of the Grok backend module",
-    "other": "Grok Build CLI, compte grok.com ou clé API xAI"
-  },
-  {
-    "id": "cli.setup.module.antigravity",
-    "description": "Description of the Antigravity backend module",
-    "other": "CLI Google Antigravity (agy)"
-  },
-  {
-    "id": "cli.setup.module.obsidian",
-    "description": "Description of the Obsidian memory module",
-    "other": "notes dans un coffre Obsidian"
-  },
-  {
-    "id": "cli.setup.module.basic",
-    "description": "Description of the basic orchestrator module",
-    "other": "délégation de tâches simple"
-  },
-  {
-    "id": "cli.setup.module.llm",
-    "description": "Description of the LLM extractor module",
-    "other": "extrait faits et préférences des tours"
-  },
-  {
-    "id": "cli.setup.module.superset",
-    "description": "Description of the superset skills module",
-    "other": "skills Paradev pour l'agent"
-  },
-  {
-    "id": "cli.setup.module.jev",
-    "description": "Description of the jev compactor module",
-    "other": "résume les longues conversations"
+    "id": "cli.setup.module.later",
+    "description": "Tag of a module this binary does not hold, so it has no screen yet",
+    "other": "pas encore dans ce binaire, à configurer une fois installé"
   },
   {
     "id": "cli.setup.module.none",
@@ -5708,74 +5653,14 @@
     "other": "aucun"
   },
   {
-    "id": "cli.setup.bot.sub",
+    "id": "cli.setup.gateway.sub",
     "description": "Subtitle of the chat bot screen",
     "other": "passerelle"
-  },
-  {
-    "id": "cli.setup.bot.intro",
-    "description": "How to get a bot token, URL is the developer portal",
-    "other": "Créez un bot sur {{.URL}}, activez Message Content, puis collez son jeton."
-  },
-  {
-    "id": "cli.setup.bot.token",
-    "description": "Label of the bot token field",
-    "other": "jeton du bot"
-  },
-  {
-    "id": "cli.setup.bot.token_hint",
-    "description": "Hint of the bot token field",
-    "other": "masqué, écrit dans le fichier de réglages privé"
-  },
-  {
-    "id": "cli.setup.bot.user",
-    "description": "Label of the operator user id field",
-    "other": "votre ID utilisateur"
-  },
-  {
-    "id": "cli.setup.bot.user_hint",
-    "description": "Hint of the operator user id field",
-    "other": "clic droit sur votre profil, Copier l'identifiant"
-  },
-  {
-    "id": "cli.setup.bot.probe",
-    "description": "Action that checks the bot token",
-    "other": "vérifier le jeton"
-  },
-  {
-    "id": "cli.setup.bot.ok",
-    "description": "Probe result: the platform accepted the token, Name is the bot",
-    "other": "connecté comme {{.Name}}"
-  },
-  {
-    "id": "cli.setup.bot.refused",
-    "description": "Probe result: the platform refused the token, Name is the platform",
-    "other": "{{.Name}} refuse ce jeton"
-  },
-  {
-    "id": "cli.setup.bot.empty",
-    "description": "Probe result: no token was entered, Name is the platform",
-    "other": "aucun jeton : la passerelle {{.Name}} ne démarrera pas"
   },
   {
     "id": "cli.setup.backend.sub",
     "description": "Subtitle of a backend screen",
     "other": "backend"
-  },
-  {
-    "id": "cli.setup.claude.question",
-    "description": "Question of the Claude screen",
-    "other": "Comment l'agent se connecte à Claude ?"
-  },
-  {
-    "id": "cli.setup.claude.subscription",
-    "description": "Claude sign-in choice",
-    "other": "abonnement Claude"
-  },
-  {
-    "id": "cli.setup.claude.subscription_hint",
-    "description": "Hint of the Claude subscription choice",
-    "other": "connexion par claude auth login, sans clé"
   },
   {
     "id": "cli.setup.api_key",
@@ -5823,120 +5708,9 @@
     "other": "aucune clé saisie"
   },
   {
-    "id": "cli.setup.codex.question",
-    "description": "Question of the Codex screen",
-    "other": "Comment l'agent se connecte à Codex ?"
-  },
-  {
-    "id": "cli.setup.codex.account",
-    "description": "Codex sign-in choice",
-    "other": "compte ChatGPT"
-  },
-  {
-    "id": "cli.setup.codex.account_hint",
-    "description": "Hint of the ChatGPT account choice",
-    "other": "connexion par codex login"
-  },
-  {
-    "id": "cli.setup.grok.question",
-    "description": "Question of the Grok screen",
-    "other": "Comment l'agent se connecte à Grok ?"
-  },
-  {
-    "id": "cli.setup.grok.account",
-    "description": "Grok sign-in choice",
-    "other": "compte grok.com"
-  },
-  {
-    "id": "cli.setup.grok.account_hint",
-    "description": "Hint of the grok.com account choice",
-    "other": "connexion par grok login, sans clé"
-  },
-  {
-    "id": "cli.setup.grok.key_shadowed",
-    "description": "Grok key check when a grok.com login takes precedence over the key",
-    "other": "clé acceptée, mais grok passe par sa connexion grok.com avant toute clé : lancez {{.Name}} pour utiliser la clé"
-  },
-  {
-    "id": "cli.setup.cursor.key",
-    "description": "Label of the Cursor API key field",
-    "other": "clé API Cursor"
-  },
-  {
-    "id": "cli.setup.cursor.key_hint",
-    "description": "Hint of the Cursor API key field",
-    "other": "Cursor, Settings, Integrations"
-  },
-  {
-    "id": "cli.setup.cursor.probe",
-    "description": "Action that checks the Cursor setup",
-    "other": "vérifier agent"
-  },
-  {
-    "id": "cli.setup.cursor.ok",
-    "description": "Probe result: agent is installed and a key is set",
-    "other": "agent trouvé, clé saisie"
-  },
-  {
-    "id": "cli.setup.antigravity.intro",
-    "description": "Line of the Antigravity screen that says how the agent signs in",
-    "other": "L'agent se connecte à Antigravity avec votre compte Google, via agy."
-  },
-  {
-    "id": "cli.setup.antigravity.hint",
-    "description": "Hint of the Antigravity screen about the interactive sign in",
-    "other": "agy s'ouvre : connectez-vous, puis quittez-le pour revenir ici."
-  },
-  {
-    "id": "cli.setup.antigravity.login",
-    "description": "Action that opens agy to sign in",
-    "other": "se connecter avec agy"
-  },
-  {
-    "id": "cli.setup.antigravity.ok",
-    "description": "Probe result: agy is signed in and lists models, Count selects the plural form",
-    "one": "agy connecté · 1 modèle",
-    "other": "agy connecté · {{.Count}} modèles"
-  },
-  {
     "id": "cli.setup.memory.sub",
     "description": "Subtitle of the memory screen",
     "other": "mémoire"
-  },
-  {
-    "id": "cli.setup.vault",
-    "description": "Label of the Obsidian vault field",
-    "other": "coffre Obsidian"
-  },
-  {
-    "id": "cli.setup.vault_hint",
-    "description": "Hint of the Obsidian vault field",
-    "other": "chemin absolu du dossier du coffre"
-  },
-  {
-    "id": "cli.setup.vault.probe",
-    "description": "Action that checks the vault folder",
-    "other": "vérifier le dossier"
-  },
-  {
-    "id": "cli.setup.vault.ok",
-    "description": "Probe result: the vault folder is writable",
-    "other": "dossier accessible en écriture"
-  },
-  {
-    "id": "cli.setup.vault.create",
-    "description": "Probe result: the vault folder does not exist but its parent does",
-    "other": "le dossier sera créé à la première écriture"
-  },
-  {
-    "id": "cli.setup.vault.empty",
-    "description": "Probe result: no vault path was entered",
-    "other": "aucun chemin saisi"
-  },
-  {
-    "id": "cli.setup.vault.bad",
-    "description": "Probe result: the vault folder cannot be used",
-    "other": "dossier inutilisable : {{.Err}}"
   },
   {
     "id": "cli.setup.route.sub",
@@ -6187,54 +5961,49 @@
     "other": "Passer, tout reste en l'état"
   },
   {
-    "id": "cli.setup.github.title",
-    "description": "Connections screen: GitHub group title",
-    "other": "GitHub"
-  },
-  {
-    "id": "cli.setup.github.connected",
-    "description": "Connections screen: GitHub connected state",
+    "id": "cli.setup.forge.connected",
+    "description": "Connections screen: connected state",
     "other": "connecté en tant que {{.Login}}, origine du jeton : {{.Source}}"
   },
   {
-    "id": "cli.setup.github.not_connected",
-    "description": "Connections screen: GitHub not connected state",
+    "id": "cli.setup.forge.not_connected",
+    "description": "Connections screen: not connected state",
     "other": "non connecté"
   },
   {
-    "id": "cli.setup.github.connect",
-    "description": "Action that starts the GitHub device sign-in",
-    "other": "Connecter GitHub"
+    "id": "cli.setup.forge.connect",
+    "description": "Action that starts the forge device sign-in",
+    "other": "Connecter {{.Name}}"
   },
   {
-    "id": "cli.setup.github.install",
+    "id": "cli.setup.forge.install",
     "description": "Connections screen: hint with the app installation page",
     "other": "installer l'application sur votre compte : {{.URL}}"
   },
   {
-    "id": "cli.setup.github.failed",
-    "description": "Connections screen: the GitHub connection failed",
+    "id": "cli.setup.forge.failed",
+    "description": "Connections screen: the forge connection failed",
     "other": "la connexion a échoué : {{.Err}}"
   },
   {
-    "id": "cli.setup.github.status_failed",
-    "description": "Connections screen: the GitHub state could not be read",
+    "id": "cli.setup.forge.status_failed",
+    "description": "Connections screen: the forge state could not be read",
     "other": "la connexion n'a pas pu être vérifiée : {{.Err}}"
   },
   {
-    "id": "cli.setup.github.forge_refused",
-    "description": "Écran des connexions : la forge a refusé l'identifiant GitHub enregistré",
-    "other": "la connexion GitHub enregistrée a été refusée, relancez la commande de connexion"
+    "id": "cli.setup.forge.refused",
+    "description": "Écran des connexions : la forge a refusé l'identifiant enregistré",
+    "other": "la connexion {{.Name}} enregistrée a été refusée, relancez la commande de connexion"
   },
   {
-    "id": "cli.setup.github.forge_limited",
+    "id": "cli.setup.forge.limited",
     "description": "Écran des connexions : la limite de requêtes de la forge est atteinte",
-    "other": "la limite de requêtes GitHub est atteinte, le compte ne peut pas être vérifié pour l'instant"
+    "other": "la limite de requêtes {{.Name}} est atteinte, le compte ne peut pas être vérifié pour l'instant"
   },
   {
-    "id": "cli.setup.github.forge_failed",
+    "id": "cli.setup.forge.unreadable",
     "description": "Écran des connexions : la forge n'a pas pu indiquer qui est le compte",
-    "other": "le compte GitHub n'a pas pu être lu : {{.Err}}"
+    "other": "le compte {{.Name}} n'a pas pu être lu : {{.Err}}"
   },
   {
     "id": "cli.setup.keys.move",
@@ -7118,39 +6887,9 @@
     "other": "le serveur ne s'est pas arrêté proprement"
   },
   {
-    "id": "cli.setup.module.telegram",
-    "description": "Description of the Telegram gateway module",
-    "other": "bot Telegram, conversations privées et groupes"
-  },
-  {
-    "id": "cli.setup.telegram.intro",
-    "description": "Intro of the Telegram bot screen",
-    "other": "Envoyez /newbot à @BotFather sur Telegram, gardez son mode confidentialité activé, puis collez le jeton qu'il donne."
-  },
-  {
-    "id": "cli.setup.telegram.user",
-    "description": "Label of the Telegram user id field",
-    "other": "votre identifiant numérique Telegram"
-  },
-  {
-    "id": "cli.setup.telegram.user_hint",
-    "description": "Hint of the Telegram user id field",
-    "other": "un bot comme @userinfobot l'affiche ; personne d'autre ne peut parler au bot"
-  },
-  {
     "id": "cli.host.err.no_channel_admin",
     "description": "Error when setting the home while no gateway manages channels",
     "other": "aucune passerelle en marche ne gère de salons, donc pas de maison à définir : démarre une passerelle qui en gère"
-  },
-  {
-    "id": "cli.setup.telegram.user_missing",
-    "description": "Hub state of the Telegram module without a usable user id",
-    "other": "pas d'identifiant numérique : personne ne peut parler au bot, il ne démarrera pas"
-  },
-  {
-    "id": "cli.setup.telegram.malformed",
-    "description": "Hub state of the Telegram module when one of its settings cannot be parsed",
-    "other": "un réglage Telegram est mal formé (un identifiant qui n'est pas un nombre, ou un interrupteur autre que on, off, yes, no, true, false, 1 ou 0), la passerelle ne démarrera pas"
   },
   {
     "id": "cli.help.cmd.config.get",

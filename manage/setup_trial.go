@@ -20,7 +20,6 @@ const (
 )
 
 type trialSpec struct {
-	module  setupModule
 	command setupCommand
 	section string
 }
@@ -39,28 +38,30 @@ type trialStep struct {
 	state  probeState
 }
 
-func backendTrials(chosen moduleSet, value func(string) string) []trialSpec {
-	specs := []trialSpec{
-		{module: moduleClaude, section: kindClaude, command: setupCommand{name: kindClaude, args: []string{"-p", trialPrompt}, env: presentEnv(value, envAnthropicKey)}},
-		{module: moduleCodex, section: kindCodex, command: setupCommand{name: kindCodex, args: []string{"exec", "--skip-git-repo-check", trialPrompt}}},
-		{module: moduleCursor, section: kindCursor, command: setupCommand{name: cursorCLI, args: []string{"-p", trialPrompt}, env: presentEnv(value, envCursorKey)}},
-		{module: moduleGrok, section: kindGrok, command: setupCommand{name: grokCLI, args: []string{"-p", trialPrompt, "--no-auto-update"}, env: presentEnv(value, envXAIKey)}},
-		{module: moduleAntigravity, section: kindAntigravity, command: setupCommand{name: antigravityCLI, args: []string{"--print=" + trialPrompt, "--mode", "plan"}}},
-	}
-	picked := make([]trialSpec, 0, len(specs))
-	for index := range specs {
-		if chosen[specs[index].module] {
-			picked = append(picked, specs[index])
+func (modules setupModules) trials(chosen moduleSet, value func(string) string) []trialSpec {
+	var specs []trialSpec
+	for _, mod := range modules.compiledIn() {
+		trial := mod.plugin.Setup.Trial
+		if trial == nil || !chosen.has(mod) {
+			continue
 		}
+		argv := trial(trialPrompt)
+		specs = append(specs, trialSpec{section: mod.Kind, command: setupCommand{name: argv[0], args: argv[1:], env: secretEnv(mod, value)}})
 	}
-	return picked
+	return specs
 }
 
-func presentEnv(value func(string) string, key string) []string {
-	if found := value(key); found != "" {
-		return []string{key + "=" + found}
+func secretEnv(mod *setupModule, value func(string) string) []string {
+	var env []string
+	for _, field := range mod.fields() {
+		if !field.Secret || field.Env == "" {
+			continue
+		}
+		if found := value(field.Env); found != "" {
+			env = append(env, field.Env+"="+found)
+		}
 	}
-	return nil
+	return env
 }
 
 func trialLabel(messages *clitext.Messages, spec trialSpec) string {
@@ -105,7 +106,7 @@ func trialRemedy(messages *clitext.Messages, spec trialSpec, err error) string {
 
 func (model *setupModel) startTrials() tea.Cmd {
 	model.install.trials = nil
-	specs := backendTrials(model.modules, model.draft.value)
+	specs := model.available.trials(model.modules, model.draft.value)
 	for index := range specs {
 		model.install.trials = append(model.install.trials, trialStep{spec: specs[index], label: trialLabel(model.messages, specs[index])})
 	}

@@ -11,5 +11,7 @@ func init() {
 			Config:       settings(),
 		},
 		Gateway: newGatewaySet,
+		Catalog: setupCatalog{},
+		Setup:   setupDeclaration(),
 	})
 }

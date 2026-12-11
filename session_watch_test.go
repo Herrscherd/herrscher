@@ -236,6 +236,17 @@ func TestFollowSessionPrintsAReplyThatWasNotStreamed(t *testing.T) {
 	}
 }
 
+func TestFollowSessionPrintsAProjectChange(t *testing.T) {
+	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "a"), contracts.Text("Project", "lib")}}
+	out, err := followed(t, false,
+		watchEvent(1, "a", contracts.Event{T: eventwire.EventProject, Project: "lib", Notice: &notice}),
+		watchEvent(2, "a", contracts.Event{T: eventwire.EventClosed}),
+	)
+	if err != nil || !strings.Contains(out, "session a is now in project lib") {
+		t.Fatalf("project change missing (%v):\n%s", err, out)
+	}
+}
+
 func TestFollowSessionStopsWhenTheDaemonSpeaksAnotherProtocol(t *testing.T) {
 	refusal := errors.New("events socket: daemon speaks another protocol version")
 	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{{watchEvent(1, "a", contracts.Event{T: eventwire.EventChunk, Text: "hi"}), {Err: refusal}}}}

@@ -126,7 +126,7 @@ func (m *model) renderInto(target *tab, event contracts.Event) {
 		target.discardStreamed()
 		m.tsCache.valid = false
 		target.appendEntry(entry{role: roleNotice, text: m.tr.t("tui.render.turn_reset", nil)})
-	case eventwire.EventNotice:
+	case eventwire.EventNotice, eventwire.EventProject:
 		m.appendNotice(target, event)
 	case eventwire.EventBackendNotice:
 		m.appendBackendNotice(target, event)

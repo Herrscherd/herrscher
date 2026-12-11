@@ -16,7 +16,7 @@ func TestProjectEventRendersOneNoticeLinePerLanguage(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "api"), contracts.Text("Project", "acme")}}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		t.Run(lang.String(), func(t *testing.T) {
-			f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", Backend: "claude", AutoCompactPercent: 92}}}
+			f := &fakeBackend{sessions: []contracts.SessionInfo{{Name: "api", ChannelID: "c", AutoCompactPercent: 92}}}
 			m, _ := startModel(f)
 			m.notices = contracts.NewRenderer().Render
 			m.handleWindowSize(tea.WindowSizeMsg{Width: 120, Height: 30})

@@ -3,36 +3,41 @@ package host
 import (
 	"io"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
-	shared := newPersistWrites()
-	end := shared.begin()
-	t.Cleanup(end)
+	synctest.Test(t, func(t *testing.T) {
+		shared := newPersistWrites()
+		end := shared.begin()
+		t.Cleanup(end)
 
-	oneShot := shared.child()
-	messages := newHostMessages()
-	started := time.Now()
-	awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
-	if elapsed := time.Since(started); elapsed > time.Second {
-		t.Fatalf("the one-shot waited %v for a daemon write it did not start, want none", elapsed)
-	}
+		oneShot := shared.child()
+		messages := newHostMessages()
+		started := time.Now()
+		awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
+		if elapsed := time.Since(started); elapsed != 0 {
+			t.Fatalf("the one-shot waited %v for a daemon write it did not start, want none", elapsed)
+		}
+	})
 }
 
 func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	end := sessions.persists.begin()
-	t.Cleanup(end)
+	synctest.Test(t, func(t *testing.T) {
+		sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		end := sessions.persists.begin()
+		t.Cleanup(end)
 
-	oneShot := sessions.oneShotPersists()
-	started := time.Now()
-	awaitOneShotWrites(sessions.messages, oneShot, io.Discard, testLanguage())
-	if elapsed := time.Since(started); elapsed > time.Second {
-		t.Fatalf("the handoff brief waited %v for a daemon write it did not start, want none", elapsed)
-	}
+		oneShot := sessions.oneShotPersists()
+		started := time.Now()
+		awaitOneShotWrites(sessions.messages, oneShot, io.Discard, testLanguage())
+		if elapsed := time.Since(started); elapsed != 0 {
+			t.Fatalf("the handoff brief waited %v for a daemon write it did not start, want none", elapsed)
+		}
+	})
 }
 
 func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {

@@ -216,11 +216,12 @@ screen never stops the daemon: once the registry is complete, `herrscher ui
 contributions` loads every interface with `contracts.LoadUI` and checks its verbs.
 A verb belongs to a plugin when the plugin contributes it under its kind
 (`["drive", "list"]`) or when it is a verb of the plugin's connector, whatever the
-connector's family, as long as the daemon hosts that connector. A native verb belongs to no plugin, even when a plugin's kind
-is the native family. Every verb no plugin owns is shared: the native verbs, and
-the `memory` and `skill` verbs a plugin adds, unless a plugin is of that kind. A
-binding may read only a read-only verb of the plugin or a shared read-only verb,
-and an action may run only a verb of the plugin. A broken `ui.json`, an unsafe
+connector's family, as long as the daemon hosts that connector. A native verb
+belongs to no plugin, even when a plugin's kind is the native family. Every verb
+no plugin owns is shared: the native verbs, and the `memory` and `skill` verbs a
+plugin adds, unless a plugin is of that kind. A binding may read only a read-only
+verb of the plugin or a shared read-only verb, and an action may run only a verb
+of the plugin. A broken `ui.json`, an unsafe
 icon, a text missing from the catalog or a verb out of reach leaves that
 interface out, with a warning in the log the first time `ui contributions` runs,
 and the others are still served. The host names no plugin.

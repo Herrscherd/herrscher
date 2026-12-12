@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -15,7 +16,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -267,5 +270,33 @@ func TestInterfaceProfilesSweepTheStagingFilesAWriteLeftBehind(t *testing.T) {
 	newUIProfiles(dir, nil)
 	if _, err := os.Stat(staging); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("staging file still there: %v", err)
+	}
+}
+
+func TestUIContributionsSeeTheConnectorsTheDaemonHosts(t *testing.T) {
+	hosted := connectorstest.New(t, "alpha").Connector()
+	reg, _, err := buildRegistryWithConnectors(t, i18n.English, io.Discard, []*contracts.Connector{hosted}, nil, nil)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	var connectorVerb []string
+	for _, cmd := range reg.Commands() {
+		if familyOf(cmd.Path) == "alpha" {
+			connectorVerb = cmd.Path
+			break
+		}
+	}
+	if connectorVerb == nil {
+		t.Fatal("the hosted connector alpha registered no verb")
+	}
+	plugin := uiAction(t, "album", connectorVerb...)
+	plugin.Connector = hosted
+	contracts.Default.Register(plugin)
+	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"ui", "contributions"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"album"`) {
+		t.Fatalf("ui contributions = %s, want the interface of album, whose connector the daemon hosts", out)
 	}
 }

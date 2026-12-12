@@ -109,6 +109,36 @@ func TestLoadHostEnvExportsNothingWithoutAnImplicitEnvFile(t *testing.T) {
 	}
 }
 
+func TestLoadHostEnvReturnsTheErrorOfTheExplicitFile(t *testing.T) {
+	isolateHostEnv(t)
+	t.Setenv(envFileVar, t.TempDir())
+
+	if err := loadHostEnv(testMessages()); err == nil {
+		t.Fatal("loadHostEnv() = nil, want the read error of the explicit file")
+	}
+}
+
+func TestLoadHostEnvKeepsTheExplicitVariableOverTheImplicitFile(t *testing.T) {
+	isolateHostEnv(t)
+	explicit := filepath.Join(t.TempDir(), "daemon.env")
+	if err := os.WriteFile(explicit, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, ".env"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(project)
+	t.Setenv(envFileVar, explicit)
+
+	if err := loadHostEnv(testMessages()); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(envFileVar); got != explicit {
+		t.Fatalf("%s = %q, want the explicit file %q kept", envFileVar, got, explicit)
+	}
+}
+
 func TestAdoptEnvFileExportsTheAbsolutePathOfTheFile(t *testing.T) {
 	isolateHostEnv(t)
 	project := t.TempDir()

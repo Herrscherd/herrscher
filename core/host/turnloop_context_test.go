@@ -23,7 +23,7 @@ func recordedTurn(t *testing.T, events ...contracts.Event) state.TranscriptEntry
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries <- e; return nil }
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	select {
 	case in := <-toBridge:
@@ -73,4 +73,18 @@ func TestASingleMessageTurnRecordsItsOwnPrompt(t *testing.T) {
 	if got.CtxTokens != 40_511 {
 		t.Fatalf("ctx_tokens = %d, want the turn's only prompt (40511)", got.CtxTokens)
 	}
+}
+
+func startDriver(parent context.Context, t *testing.T, d *sessionDriver) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(parent)
+	stopped := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+	go func() {
+		defer close(stopped)
+		d.run(ctx)
+	}()
 }

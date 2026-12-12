@@ -36,7 +36,7 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	deadline := time.After(time.Second)
 loop:
@@ -71,7 +71,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	deadline := time.After(time.Second)
 	for {
@@ -105,7 +105,7 @@ func TestRefusedInputAcknowledgedNotSilentlyDropped(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	awaitRefusalAcknowledged(t, tap)
 }
@@ -170,7 +170,7 @@ func TestDispatchProceedsWhenNotPaused(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	select {
 	case in := <-toBridge:

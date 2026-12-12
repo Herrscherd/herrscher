@@ -66,7 +66,7 @@ func startBudgetedTurn(t *testing.T, headroom uint64) *budgetedTurn {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	b.stop = cancel
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	select {
 	case in := <-toBridge:

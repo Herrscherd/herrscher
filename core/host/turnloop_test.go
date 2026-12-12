@@ -116,7 +116,7 @@ func TestDriverFanOutToAllBoundGateways(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		synctest.Wait()
 		select {
@@ -152,7 +152,7 @@ func TestDriverPollsSessionChannel(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		requireSettled(t, func() bool {
 			a.mu.Lock()
@@ -190,7 +190,7 @@ func TestDriverDoesNotReplayHistoryWhenCursorInitFails(t *testing.T) {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		select {
 		case in := <-toBridge:
@@ -209,7 +209,7 @@ func TestDriverNonEventSinkPostsOnlyFinalReply(t *testing.T) {
 		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		if got := <-toBridge; got.T != eventwire.EventInput || got.Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
@@ -259,7 +259,7 @@ func TestDriverResolvesAttachmentsOntoInput(t *testing.T) {
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.run(ctx)
+	startDriver(ctx, t, d)
 
 	got := <-toBridge
 	if got.T != eventwire.EventInput || got.Text != "look" {
@@ -282,7 +282,7 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		if got := <-toBridge; got.T != eventwire.EventInput || got.Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
@@ -312,7 +312,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		d.Pick("2")
 		synctest.Wait()
@@ -429,7 +429,7 @@ func TestDriverJournalsParticipants(t *testing.T) {
 		d.participants = journal
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		requireSettled(t, func() bool {
 			ids := state.ReadParticipants(discardLogger(), journal)
@@ -448,7 +448,7 @@ func TestDriverFIFOSerializesTurns(t *testing.T) {
 		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		if got := <-toBridge; got.Text != "first" {
 			t.Fatalf("first frame = %+v", got)
@@ -479,7 +479,7 @@ func TestDriverResetMidTurnDoesNotEndTurn(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.run(ctx)
+		startDriver(ctx, t, d)
 
 		if got := <-toBridge; got.Text != "first" {
 			t.Fatalf("first frame = %+v", got)

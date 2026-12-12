@@ -142,6 +142,21 @@ func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 	}
 }
 
+func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
+	h := authzHub(t, st, []string{"session", "close"}, []string{"session", "archive"}, []string{"session", "interrupt"}, []string{"session", "end"})
+	ctx := withSessionPrincipal(context.Background(), "lead")
+	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
+		adm, err := h.authorize(ctx, []string{"session", verb, "--name", "worker"})
+		if err != nil {
+			t.Fatalf("steward was refused session %s on its worker: %v", verb, err)
+		}
+		if adm.how != admittedSteward {
+			t.Fatalf("steward session %s on its worker was admitted as %v, want steward", verb, adm.how)
+		}
+	}
+}
+
 func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 	h := authzHub(t, st, []string{"session", "close"})

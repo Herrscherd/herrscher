@@ -235,7 +235,7 @@ func (h *hub) admitted(session string, path []string, subject string, role authz
 		return admission{}, nil
 	}
 	how := admittedDirect
-	if role == authz.RoleSteward && !authz.AgentRuns(path, contributed, class) {
+	if authz.StewardAct(role, path, contributed, class) {
 		how = admittedSteward
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: how}, nil

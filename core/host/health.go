@@ -484,9 +484,9 @@ func compactionKey(name string) *health.CompactionKey {
 }
 
 func requiredEnv(settings []contracts.Setting) (string, bool) {
-	for _, setting := range settings {
-		if setting.Required && setting.Env != "" {
-			return setting.Env, true
+	for index := range settings {
+		if settings[index].Required && settings[index].Env != "" {
+			return settings[index].Env, true
 		}
 	}
 	return "", false

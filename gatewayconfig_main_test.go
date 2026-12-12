@@ -19,9 +19,9 @@ func declaredGatewayKeys(t *testing.T) []string {
 	gateways := contracts.Default.Gateways()
 	for i := range gateways {
 		p := &gateways[i]
-		for _, s := range p.Manifest.Config {
-			if s.Env != "" {
-				keys = append(keys, s.Env)
+		for index := range p.Manifest.Config {
+			if env := p.Manifest.Config[index].Env; env != "" {
+				keys = append(keys, env)
 			}
 		}
 	}

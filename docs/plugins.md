@@ -201,6 +201,37 @@ binary built without a module still offer it: the module shows by its path, and
 its screen appears once it is compiled in. A test compares the list with what the
 plugins of this build declare.
 
+## Declaring an interface
+
+A plugin that has something to show in the desktop app ships a `ui/` folder and
+hands it to the registry as `Plugin.UI`: a `ui.json` that places its views, rail
+entries, settings pages, panels, menus, palette actions, status items, notice
+categories and widgets, and an `icons/` folder of SVG files. A plugin with no
+screen sets nothing. The format and its rules are in the README of
+herrscher-contracts, under "Interface contributed by a plugin".
+
+The host checks it twice and names no plugin:
+
+- At startup, `contracts.ValidateUI` and `contracts.ValidateSettings` run on every
+  plugin next to the other declarations. A broken `ui.json`, an unsafe icon, a
+  text missing from the catalog or an invalid setting refuses the start, with the
+  plugin named.
+- Once the registry is complete, `herrscher ui contributions` loads every
+  interface and checks its verbs: a binding may read only a read-only verb of the
+  plugin or a native read-only verb of the host, and an action may run only a verb
+  of the plugin, its kind first (`["drive", "list"]`). An interface that fails is
+  left out with a warning in the log, and the others are still served.
+
+`herrscher ui contributions --json` prints the list, the `UIContributions` message
+of the protocol. Every role may read it.
+
+`herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
+keep the interface profile of the caller: one JSON value per person, at most
+256 KiB, that the app writes and reads back. The host checks that it is JSON and
+never reads it further. The local socket keeps the profile of the person it is
+linked to, `local` when it is linked to none; a remote caller linked to no person
+has no profile. A session agent may read the contributions but not the profile.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

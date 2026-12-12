@@ -9883,5 +9883,45 @@
     "id": "cli.host.fault.sign_in_kind_missing",
     "description": "Erreur de connect : le connecteur ne déclare aucune connexion interactive avec un réglage d'hôte",
     "other": "le connecteur ne déclare aucune connexion interactive avec un réglage d'hôte"
+  },
+  {
+    "id": "cli.help.cmd.ui.contributions",
+    "description": "Help of the command ui contributions",
+    "other": "afficher l'interface que chaque plugin déclare, en JSON, pour les apps qui la dessinent"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.get",
+    "description": "Help of the command ui prefs get",
+    "other": "afficher votre profil d'interface, tel que l'app l'a enregistré"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.set",
+    "description": "Help of the command ui prefs set",
+    "other": "enregistrer votre profil d'interface, une valeur JSON que le démon garde sans la lire"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.reset",
+    "description": "Help of the command ui prefs reset",
+    "other": "oublier votre profil d'interface, pour que l'app reparte de ses valeurs par défaut"
+  },
+  {
+    "id": "cli.help.param.ui.profile",
+    "description": "Help of the param profile of ui prefs set",
+    "other": "le profil à garder, une valeur JSON de 256 Kio au plus"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_too_large",
+    "description": "Error of a host command shown to the operator (interface profile too large)",
+    "other": "le profil d'interface dépasse 256 Kio"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_not_json",
+    "description": "Error of a host command shown to the operator (interface profile not JSON)",
+    "other": "le profil d'interface n'est pas une valeur JSON"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_no_person",
+    "description": "Error of a host command shown to the operator (caller linked to no person)",
+    "other": "cet appelant n'est relié à aucune personne, il n'a donc pas de profil d'interface : reliez-le avec `person link`"
   }
 ]

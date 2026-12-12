@@ -817,7 +817,8 @@ func registryEnvVars(translator *clitext.Translator) ([]EnvVar, error) {
 func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, seen map[string]bool) ([]EnvVar, []error) {
 	var out []EnvVar
 	var failures []error
-	for _, setting := range gateway.Manifest.Config {
+	for index := range gateway.Manifest.Config {
+		setting := &gateway.Manifest.Config[index]
 		if setting.Env == "" || seen[setting.Env] {
 			continue
 		}

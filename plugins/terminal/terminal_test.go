@@ -282,8 +282,9 @@ func (f *fakeSessionControl) Interrupt(name string) bool {
 	return true
 }
 
-func (f *fakeSessionControl) Submit(string, contracts.Inbound) bool { return true }
-func (f *fakeSessionControl) Pick(string, string) bool              { return true }
+func (f *fakeSessionControl) Submit(string, contracts.Inbound) bool                 { return true }
+func (f *fakeSessionControl) Send(context.Context, string, contracts.Inbound) error { return nil }
+func (f *fakeSessionControl) Pick(string, string) bool                              { return true }
 func (f *fakeSessionControl) Repos(context.Context) ([]contracts.RepoRef, error) {
 	return nil, nil
 }

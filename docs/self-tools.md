@@ -138,21 +138,22 @@ every instance connected and every write to one is asked; `approve rule` and `ap
 session answers to; `session create`, which opens a session outside the
 steward's subtree; and `config set|unset` and `env set|unset`, which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
-go (`keys.*`). Outside its subtree it keeps only the lifecycle verbs below. It
-is the one role a session can be granted, and granting it to a session does not
+go (`keys.*`). Outside its subtree it runs no verb, except that the three
+lifecycle verbs below are put to the operator. Inside its subtree it also runs
+`session resume`, `session switch` and `session set-budget`. It is the one role a session can be granted, and granting it to a session does not
 turn the humans of the gateways into viewers, as the first human grant does.
 
 ### Closing, archiving and interrupting sessions
 
 An agent, granted `steward` or not, runs `session close`, `session archive` and
 `session interrupt` on its own session and on the sessions it delegated, at
-once. Each run is posted to the gateways as a direct write. Aimed at a session
-outside its subtree, the same three verbs are put to the operator, who allows or
-refuses each one. A session that belongs to another person is refused and is
-never put to the operator. A lifecycle verb that names no session is refused,
-since the daemon cannot place its target in the subtree. Every other verb
-outside the subtree stays refused, and `session end` stays with the operator and
-a steward.
+once. Each run is posted to the gateways as a direct write for an agent and as
+a steward act for a steward. Aimed at a session outside its subtree, the same
+three verbs are put to the operator, who allows or refuses each one. A session
+that belongs to another person is refused and is never put to the operator,
+inside the subtree as outside it. A lifecycle verb that names no session is
+refused, since the daemon cannot place its target in the subtree. Every other
+verb outside the subtree is refused without asking.
 
 ## The configuration and settings files
 
@@ -293,8 +294,10 @@ forge, under the account `herrscher connect` connected. A forge plugin too old
 to write issues makes `open` and `comment` say so and name `herrscher update`.
 
 `session end` is not an agent verb: it closes the session and deletes its branches,
-which `session close` alone does not do, so the agent role refuses it even on its
-own subtree. The operator and a steward session run it.
+which `session close` alone does not do. An agent that runs it on its own subtree
+is put to the operator, who answers each call. A steward runs it on its subtree,
+and a call that names no session is refused as unnamed, as it is for the three
+lifecycle verbs.
 
 ## Where it is declared
 

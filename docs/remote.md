@@ -342,8 +342,9 @@ Limits:
   step.
 - The command socket forwarded to the host acts as the session's principal.
   `authz.Decide` (`core/internal/authz/authz.go`) bounds it to the session and the
-  subtree it delegated. The one exception is `session close`, `session archive` and
-  `session interrupt` aimed at another session, which the operator decides one by one
+  subtree it delegated. Two kinds of call go to the operator instead of being refused:
+  `session close`, `session archive` and `session interrupt` aimed at another session,
+  and `session end` run by an agent on its own subtree. The operator decides each call
   (`Escalable` in `core/internal/authz/authz.go`). The verbs that touch drives (`drive`), the environment
   (`env set/unset`, secret keys refused) and the budget (capped by the parent) are
   guarded by `guardSessionCall` (`core/host/session_guards.go`). A restart of the

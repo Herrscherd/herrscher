@@ -250,8 +250,11 @@ A session that uses a connection never receives the vendor key. The daemon
 grants the spawned CLI a proxy token (`hsk_` followed by random bytes) and a
 loopback base URL. The CLI sends its requests to that URL with the token; the
 proxy checks the token, swaps it for the real credential and forwards the call
-to the vendor. A call made with a provider key is journaled under
-`provider:<provider>`, a call made through a gateway under `gateway:<vendor>`.
+to the vendor. A call is journaled under the credential it spends: a call made
+with a provider key goes under `provider:<provider>`, even from a session bound
+to an account profile, and a call made through a gateway goes under
+`gateway:<vendor>`. `connection list` does not show gateways, but
+`connection log` and `connection revoke` accept their identifier.
 
 - **Lifetime.** A grant lasts 24 hours from its last use. Each turn of a session
   renews the grants of that session, so a conversation that keeps talking never

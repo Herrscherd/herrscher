@@ -172,6 +172,11 @@ func checkProvider(ctx context.Context, name string, provider config.ProviderKey
 	return nil
 }
 
+// Enabled tells whether the proxy has keys to serve.
+func (l Loaded) Enabled() bool {
+	return l.providers != nil
+}
+
 // Serve binds the loopback listener and starts forwarding with the loaded keys;
 // it returns ErrDisabled for the zero Loaded that a disabled Load leaves.
 func (l Loaded) Serve(ctx context.Context, log *slog.Logger, recorder Recorder) (*Proxy, error) {

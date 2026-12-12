@@ -436,12 +436,16 @@ func openConnectionJournal(messages *hostMessages, partDir string) (*connlog.Sto
 }
 
 func serveKeyProxy(ctx context.Context, messages *hostMessages, log *slog.Logger, loadedKeys keyproxy.Loaded, partDir string, sessions *sessionTable) (*keyproxy.Proxy, error) {
+	var disabled *keyproxy.Proxy
+	if !loadedKeys.Enabled() {
+		return disabled, nil
+	}
 	journal, err := openConnectionJournal(messages, partDir)
 	if err != nil {
 		return nil, err
 	}
 	keys, err := loadedKeys.Serve(ctx, log, callJournal{store: journal, log: log})
-	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
+	if err != nil {
 		return nil, wrapHost(messages, err, "serve.key_proxy", nil)
 	}
 	sessions.relay.attach(keys, journal)

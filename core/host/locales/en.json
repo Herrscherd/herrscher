@@ -884,6 +884,11 @@
     "other": "herrscher serve: session \"{{.Name}}\": compaction notice dropped, its note and figures are kept: {{.Detail}}"
   },
   {
+    "id": "warn.owner_link_failed",
+    "description": "The identity a gateway declares as its owner could not be linked to the local person; Name is the identity, Detail the cause",
+    "other": "herrscher serve: {{.Name}} is the owner a gateway declares, but linking it to the local person failed ({{.Detail}}); link it with `herrscher person link local {{.Name}}`"
+  },
+  {
     "id": "warn.role_undefined",
     "description": "A principal holds a role name herrscher does not define",
     "other": "herrscher serve: {{.Name}} holds role \"{{.Role}}\", which herrscher does not define; treating it as `viewer`"

@@ -28,6 +28,7 @@ const (
 	uiProfileMaxBytes = 256 << 10
 	uiProfileFileMode = 0o600
 	uiProfileDirMode  = 0o700
+	uiProfileSuffix   = ".json"
 )
 
 var (
@@ -37,7 +38,7 @@ var (
 )
 
 func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, store *state.State, stateDir string, log *slog.Logger) []contracts.Cmd {
-	profiles := uiProfiles{dir: filepath.Join(stateDir, uiProfilesDir), store: store}
+	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
 	return []contracts.Cmd{
 		uiContributionsVerb(reg, plugins, log),
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Reads().Do(profiles.get),
@@ -48,7 +49,7 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, store *state.
 
 func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, log *slog.Logger) contracts.Cmd {
 	contributions := sync.OnceValues(func() ([]byte, error) {
-		return json.Marshal(uiContributionsOf(reg.Commands(), reg.Contributed, plugins(), log))
+		return json.Marshal(uiContributionsOf(reg.Commands(), plugins(), log))
 	})
 	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
@@ -59,10 +60,14 @@ func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, l
 		})
 }
 
-func uiContributionsOf(cmds []contracts.Cmd, contributed func([]string) bool, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
+func uiContributionsOf(cmds []contracts.Cmd, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
+	kinds := make(map[string]bool, len(plugins))
+	for index := range plugins {
+		kinds[plugins[index].Manifest.Kind] = true
+	}
 	var shared []contracts.Cmd
 	for index := range cmds {
-		if !contributed(cmds[index].Path) {
+		if !kinds[familyOf(cmds[index].Path)] {
 			shared = append(shared, cmds[index])
 		}
 	}
@@ -74,7 +79,7 @@ func uiContributionsOf(cmds []contracts.Cmd, contributed func([]string) bool, pl
 		}
 		bundle, err := contracts.LoadUI(plugin)
 		if err == nil {
-			err = bundle.CheckVerbs(ownCommands(cmds, contributed, plugin.Manifest.Kind), shared)
+			err = bundle.CheckVerbs(commandsOf(cmds, plugin.Manifest.Kind), shared)
 		}
 		if err != nil {
 			log.Warn("plugin interface left out", "plugin", plugin.Manifest.Kind, "err", err)
@@ -85,20 +90,31 @@ func uiContributionsOf(cmds []contracts.Cmd, contributed func([]string) bool, pl
 	return bundles
 }
 
-func ownCommands(cmds []contracts.Cmd, contributed func([]string) bool, kind string) []contracts.Cmd {
+func commandsOf(cmds []contracts.Cmd, kind string) []contracts.Cmd {
 	var own []contracts.Cmd
 	for index := range cmds {
-		path := cmds[index].Path
-		if len(path) > 0 && path[0] == kind && contributed(path) {
+		if familyOf(cmds[index].Path) == kind {
 			own = append(own, cmds[index])
 		}
 	}
 	return own
 }
 
+func familyOf(path []string) string {
+	if len(path) == 0 {
+		return ""
+	}
+	return path[0]
+}
+
 type uiProfiles struct {
 	dir   string
 	store *state.State
+}
+
+func newUIProfiles(dir string, store *state.State) uiProfiles {
+	logCleanup(atomicfile.SweepDir(dir, uiProfileSuffix))
+	return uiProfiles{dir: dir, store: store}
 }
 
 func (p uiProfiles) get(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -147,7 +163,7 @@ func (p uiProfiles) pathOf(ctx context.Context) (string, error) {
 	if person == "" {
 		return "", errUIProfileNoPerson
 	}
-	return filepath.Join(p.dir, hex.EncodeToString([]byte(person))+".json"), nil
+	return filepath.Join(p.dir, hex.EncodeToString([]byte(person))+uiProfileSuffix), nil
 }
 
 func uiPersonOf(store *state.State, principal authz.Principal) string {

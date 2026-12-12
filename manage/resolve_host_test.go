@@ -50,6 +50,20 @@ func TestResolveHost(t *testing.T) {
 	}
 }
 
+func TestResolveHostWithoutAHostNamesTheConfigFileToEdit(t *testing.T) {
+	stateDir := t.TempDir()
+	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+	t.Chdir(t.TempDir())
+
+	_, err := resolveHost(clitext.NewMessages(), "")
+	if !errors.Is(err, errNoHostModule) {
+		t.Fatalf("error = %v, want errNoHostModule", err)
+	}
+	if configFile := filepath.Join(stateDir, "config.json"); !strings.Contains(err.Error(), configFile) {
+		t.Fatalf("error %q must name the config file %q", err, configFile)
+	}
+}
+
 func TestNoHostHintOffersTheHostFlagBeforeConfigSet(t *testing.T) {
 	cases := []struct {
 		name, daemon string

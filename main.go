@@ -220,13 +220,10 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
 	}
 	if firstRun {
-		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") + " setup"}))
-		if err := usage(messages, clitext.ClientLanguage()); err != nil {
-			return err
-		}
-		return exitStatusError{code: exitUsage}
+		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
+		return usageExit(messages)
 	}
-	return runDaemonStatus(ctx, messages, hostMessages)
+	return runDaemonStatus(ctx, messages, hostMessages, onTerminal)
 }
 
 func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) (int, bool) {
@@ -443,3 +440,11 @@ type renderedError struct {
 func (e renderedError) Error() string { return e.text }
 
 func (e renderedError) Unwrap() error { return e.cause }
+
+func commandName() string {
+	return strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
+}
+
+func setupCommand() string {
+	return commandName() + " setup"
+}

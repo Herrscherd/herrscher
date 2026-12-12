@@ -402,9 +402,9 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 	return nil
 }
 
-func adminForHome(gws []Deps, home state.HomeRef) contracts.ChannelAdmin {
+func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
 	if home.Type == kindTerminal {
-		return terminalChannelAdmin{}
+		return terminal
 	}
 	if gateway, ok := gatewayForHome(gws, home); ok {
 		return gateway.Admin

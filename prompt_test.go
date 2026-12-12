@@ -8,11 +8,11 @@ import (
 
 func TestPromptOf(t *testing.T) {
 	cases := []struct {
-		name      string
-		cmd       string
-		args      []string
-		want      string
-		wantOK    bool
+		name   string
+		cmd    string
+		args   []string
+		want   string
+		wantOK bool
 	}{
 		{"espace dans l'argument", "lis le thread X", nil, "lis le thread X", true},
 		{"argument à espace puis positionnels", "lis le thread", []string{"en", "entier"}, "lis le thread en entier", true},

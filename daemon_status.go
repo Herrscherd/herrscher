@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -24,7 +23,7 @@ const (
 
 var errDaemonExited = errors.New("the daemon process exited before taking the state lock")
 
-func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages) error {
+func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, mayStart bool) error {
 	lang := clitext.ClientLanguage()
 	statePath := host.DefaultStatePath()
 	running, err := daemonRunning(hostMessages, statePath)
@@ -33,13 +32,23 @@ func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessag
 	}
 	key := clitext.Key(clitext.BareDaemonRunning)
 	if !running {
-		if err := startDaemon(ctx, messages, hostMessages, lang, statePath); err != nil {
-			return err
+		if !mayStart {
+			return usageExit(messages)
+		}
+		if startErr := startDaemon(ctx, messages, hostMessages, lang, statePath); startErr != nil {
+			return startErr
 		}
 		key = clitext.Key(clitext.BareDaemonStarted)
 	}
-	fmt.Fprintln(os.Stdout, render(messages, lang, key, clitext.Params{clitext.ParamCommand: helpCommand()}))
-	return nil
+	_, err = fmt.Fprintln(os.Stdout, render(messages, lang, key, clitext.Params{clitext.ParamCommand: helpCommand()}))
+	return err
+}
+
+func usageExit(messages *clitext.Messages) error {
+	if err := usage(messages, clitext.ClientLanguage()); err != nil {
+		return err
+	}
+	return exitStatusError{code: exitUsage}
 }
 
 func daemonRunning(hostMessages *host.Messages, statePath string) (bool, error) {
@@ -62,7 +71,7 @@ func startDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *
 		failure[clitext.ParamErr] = err.Error()
 		return renderError(messages, lang, err, clitext.BareDaemonStartFailed, failure)
 	}
-	exited, err := launchDaemon(logFile)
+	exited, err := launchDaemon(ctx, logFile)
 	closeErr := logFile.Close()
 	if err != nil {
 		failure[clitext.ParamErr] = err.Error()
@@ -71,13 +80,14 @@ func startDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *
 	return awaitDaemon(ctx, messages, hostMessages, lang, statePath, logPath, exited)
 }
 
-func launchDaemon(logFile *os.File) (<-chan error, error) {
+func launchDaemon(ctx context.Context, logFile *os.File) (<-chan error, error) {
 	executable, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(executable, daemonServeVerb)
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), executable, daemonServeVerb)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
+	cmd.Env = append(os.Environ(), daemonLogEnv+"=1")
 	cmd.SysProcAttr = detachedProcess()
 	if err := cmd.Start(); err != nil {
 		return nil, err
@@ -119,5 +129,5 @@ func awaitDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *
 }
 
 func helpCommand() string {
-	return strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") + " --help"
+	return commandName() + " --help"
 }

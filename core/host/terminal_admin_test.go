@@ -7,7 +7,7 @@ import (
 )
 
 func TestTerminalChannelAdminCreatesUniqueTerminalChannels(t *testing.T) {
-	admin := terminalChannelAdmin{}
+	admin := newTerminalChannelAdmin()
 	first, err := admin.CreateUnder(context.Background(), "parent", "Ma Session!")
 	if err != nil {
 		t.Fatal(err)

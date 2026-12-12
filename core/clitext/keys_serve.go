@@ -27,12 +27,14 @@ const (
 	ServeGatewaySkipped     = "cli.serve.gateway_skipped"
 	ServeGatewayRetrying    = "cli.serve.gateway_retrying"
 	ServeGatewayUnavailable = "cli.serve.gateway_unavailable"
+	ServeGatewayNone        = "cli.serve.gateway_none"
 	ServeGatewayRefused     = "cli.serve.gateway_refused"
 	ServeGatewayCommands    = "cli.serve.gateway_commands"
 	ServeSessionStarted     = "cli.serve.session_started"
 	ServeSessionFailed      = "cli.serve.session_failed"
 )
 
+// Keys of the messages printed by a bare herrscher that reports or starts the daemon.
 const (
 	BareDaemonRunning      = "cli.bare.daemon_running"
 	BareDaemonStarted      = "cli.bare.daemon_started"
@@ -50,6 +52,7 @@ func serveKeys() map[Key][]string {
 		ServeGatewaySkipped:     {ParamFailure},
 		ServeGatewayRetrying:    {ParamFailure, ParamWait},
 		ServeGatewayUnavailable: {ParamFailure},
+		ServeGatewayNone:        {ParamCommand},
 		ServeGatewayRefused:     {ParamKind},
 		ServeGatewayCommands:    {ParamErr},
 		ServeSessionStarted:     {ParamName},

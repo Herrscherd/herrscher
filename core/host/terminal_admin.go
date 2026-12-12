@@ -9,16 +9,20 @@ import (
 
 const terminalChannelPrefix = "terminal/"
 
-var terminalChannelSeq atomic.Int64
+type terminalChannelAdmin struct {
+	seq *atomic.Int64
+}
 
-type terminalChannelAdmin struct{}
+func newTerminalChannelAdmin() terminalChannelAdmin {
+	return terminalChannelAdmin{seq: &atomic.Int64{}}
+}
 
 func (terminalChannelAdmin) Kind(context.Context, string) (string, error) {
 	return "text", nil
 }
 
 func (a terminalChannelAdmin) CreateUnder(_ context.Context, _, name string) (string, error) {
-	return terminalChannelPrefix + terminalSlug(name) + "-" + strconv.FormatInt(terminalChannelSeq.Add(1), 10), nil
+	return terminalChannelPrefix + terminalSlug(name) + "-" + strconv.FormatInt(a.seq.Add(1), 10), nil
 }
 
 func (a terminalChannelAdmin) ForumPost(ctx context.Context, parentID, name, _ string) (string, error) {

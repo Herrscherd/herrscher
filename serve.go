@@ -139,6 +139,15 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	withCompactionConfig(&opts, cfg)
 
 	models.StartBackground(ctx, contracts.Default.Backends())
+	restoreLog, err := captureDaemonLog(*parsed.state)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if restoreErr := restoreLog(); restoreErr != nil {
+			slog.Error("restore stderr", "err", restoreErr)
+		}
+	}()
 	return runHub(ctx, messages, hostMessages, started.gws, started.closers, opts)
 }
 
@@ -178,7 +187,7 @@ type startedGateways struct {
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, err.Error())))
+		fmt.Fprintln(os.Stderr, gatewayUnavailableLine(messages, lang, err))
 		return startedGateways{live: func() []host.Deps { return nil }}, nil
 	}
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
@@ -263,7 +272,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	if err != nil {
 		return nil, err
 	}
-	built := buildGateways(ctx)
+	built := buildGateways(ctx, messages, lang)
 	home := homeRef(cfg)
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
@@ -401,9 +410,10 @@ type builtGateways struct {
 	sets []host.Deps
 }
 
-func buildGateways(ctx context.Context) builtGateways {
+func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) builtGateways {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
+		fmt.Fprintln(os.Stderr, gatewayUnavailableLine(messages, lang, err))
 		return builtGateways{}
 	}
 	return builtGateways{sets: hubGateways(hub)}
@@ -529,4 +539,11 @@ func adoptEnvFile(ctx context.Context, messages *clitext.Messages, path string, 
 		return err
 	}
 	return os.Setenv(envFileVar, absolute)
+}
+
+func gatewayUnavailableLine(messages *clitext.Messages, lang i18n.Language, err error) string {
+	if host.IsNoGateway(err) {
+		return render(messages, lang, clitext.ServeGatewayNone, clitext.Params{clitext.ParamCommand: setupCommand()})
+	}
+	return render(messages, lang, clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, err.Error()))
 }

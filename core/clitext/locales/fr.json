@@ -395,6 +395,11 @@
     "other": "herrscher : passerelle indisponible : {{.Failure}}"
   },
   {
+    "id": "cli.serve.gateway_none",
+    "description": "Ligne d'information pour un démon lancé sans passerelle de discussion, un état normal",
+    "other": "herrscher : aucune passerelle de discussion n'est configurée, le démon tourne sans. Ajoutez-en une avec `{{.Command}}`."
+  },
+  {
     "id": "cli.serve.gateway_refused",
     "description": "Ligne d'erreur pour une passerelle refusée au démarrage parce qu'un plugin précédent déclare déjà son type",
     "other": "herrscher : passerelle refusée, le type {{.Kind}} est déjà déclaré par un plugin précédent"

@@ -53,7 +53,7 @@ func TestAdminForHomeMatchesGatewayKind(t *testing.T) {
 		{"category", "chat"},
 		{"forum", "chat"},
 	} {
-		got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: tc.homeType}).(labeledAdmin)
+		got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: tc.homeType}, terminalChannelAdmin{}).(labeledAdmin)
 		if !ok || got.id != tc.want {
 			t.Fatalf("home %q routed to %+v, want admin %q", tc.homeType, got, tc.want)
 		}
@@ -62,7 +62,7 @@ func TestAdminForHomeMatchesGatewayKind(t *testing.T) {
 
 func TestAdminForHomeFallsBackToFirst(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: "category"}).(labeledAdmin)
+	got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: "category"}, terminalChannelAdmin{}).(labeledAdmin)
 	if !ok || got.id != "chat" {
 		t.Fatalf("fallback routed to %+v, want admin %q", got, "chat")
 	}
@@ -70,7 +70,7 @@ func TestAdminForHomeFallsBackToFirst(t *testing.T) {
 
 func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	admin := adminForHome(gws, state.HomeRef{ID: homeTerminalID, Type: kindTerminal})
+	admin := adminForHome(gws, state.HomeRef{ID: homeTerminalID, Type: kindTerminal}, newTerminalChannelAdmin())
 	if _, ok := admin.(terminalChannelAdmin); !ok {
 		t.Fatalf("terminal home routed to %T, want terminalChannelAdmin", admin)
 	}

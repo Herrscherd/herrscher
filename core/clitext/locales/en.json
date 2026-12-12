@@ -395,6 +395,11 @@
     "other": "herrscher: gateway unavailable: {{.Failure}}"
   },
   {
+    "id": "cli.serve.gateway_none",
+    "description": "Stderr line for a daemon started with no chat gateway configured, a normal state",
+    "other": "herrscher: no chat gateway is set up, the daemon runs without one. Add one with `{{.Command}}`."
+  },
+  {
     "id": "cli.serve.gateway_refused",
     "description": "Stderr line for a gateway plugin refused at startup because an earlier plugin already declares its kind",
     "other": "herrscher: gateway refused, the kind {{.Kind}} is already declared by an earlier plugin"

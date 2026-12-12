@@ -196,6 +196,9 @@ linters:
       - path: ^tools/membench/runner\.go$
         linters: [gosec]
         text: "^G204:"
+      - path: ^daemon_status\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^tools/contextab/(herrscher|run)\.go$
         linters: [gosec]
         text: "^G204:"

@@ -757,3 +757,9 @@ type sealBelowCohortError struct {
 func (e *sealBelowCohortError) Error() string {
 	return fmt.Sprintf("expected %d below current cohort size %d", e.Expected, e.Cohort)
 }
+
+// IsNoGateway reports whether err says that no gateway could be built.
+func IsNoGateway(err error) bool {
+	_, ok := errors.AsType[*noGatewayError](err)
+	return ok
+}

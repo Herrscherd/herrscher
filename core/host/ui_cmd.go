@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -37,19 +38,20 @@ var (
 	errUIProfileNoPerson = errors.New("this caller is linked to no person, so it has no interface profile: link it with `person link`")
 )
 
-func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, store *state.State, stateDir string, log *slog.Logger) []contracts.Cmd {
+func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, log *slog.Logger) []contracts.Cmd {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
 	return []contracts.Cmd{
-		uiContributionsVerb(reg, plugins, log),
+		uiContributionsVerb(reg, plugins, hostedConnectors, log),
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Reads().Do(profiles.get),
 		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).Do(profiles.set),
 		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).Do(profiles.reset),
 	}
 }
 
-func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, log *slog.Logger) contracts.Cmd {
+func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, log *slog.Logger) contracts.Cmd {
 	contributions := sync.OnceValues(func() ([]byte, error) {
-		return json.Marshal(uiContributionsOf(reg.Commands(), reg.Contributed, plugins(), log))
+		owners := verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
+		return json.Marshal(uiContributionsOf(reg.Commands(), owners, plugins(), log))
 	})
 	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
@@ -60,8 +62,13 @@ func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, l
 		})
 }
 
-func uiContributionsOf(cmds []contracts.Cmd, contributed func([]string) bool, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
-	ownedBy, shared := verbsByOwner(cmds, contributed, plugins)
+type verbOwners struct {
+	contributed      func([]string) bool
+	hostedConnectors []string
+}
+
+func uiContributionsOf(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
+	ownedBy, shared := owners.split(cmds, plugins)
 	bundles := protocol.UIContributions{}
 	for index := range plugins {
 		plugin := &plugins[index]
@@ -81,12 +88,12 @@ func uiContributionsOf(cmds []contracts.Cmd, contributed func([]string) bool, pl
 	return bundles
 }
 
-func verbsByOwner(cmds []contracts.Cmd, contributed func([]string) bool, plugins []contracts.Plugin) ([][]contracts.Cmd, []contracts.Cmd) {
+func (o verbOwners) split(cmds []contracts.Cmd, plugins []contracts.Plugin) ([][]contracts.Cmd, []contracts.Cmd) {
 	owned := make([]bool, len(cmds))
 	ownedBy := make([][]contracts.Cmd, len(plugins))
 	for index := range plugins {
 		for cmd := range cmds {
-			if ownedByPlugin(&plugins[index], cmds[cmd].Path, contributed) {
+			if o.owns(&plugins[index], cmds[cmd].Path) {
 				owned[cmd] = true
 				ownedBy[index] = append(ownedBy[index], cmds[cmd])
 			}
@@ -101,12 +108,12 @@ func verbsByOwner(cmds []contracts.Cmd, contributed func([]string) bool, plugins
 	return ownedBy, shared
 }
 
-func ownedByPlugin(plugin *contracts.Plugin, path []string, contributed func([]string) bool) bool {
+func (o verbOwners) owns(plugin *contracts.Plugin, path []string) bool {
 	family := familyOf(path)
-	if plugin.Connector != nil && family == plugin.Connector.Family() {
+	if plugin.Connector != nil && family == plugin.Connector.Family() && slices.Contains(o.hostedConnectors, family) {
 		return true
 	}
-	return family == plugin.Manifest.Kind && contributed(path)
+	return family == plugin.Manifest.Kind && o.contributed(path)
 }
 
 func familyOf(path []string) string {

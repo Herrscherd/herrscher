@@ -103,7 +103,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
-	if err := addVerbs(reg, uiVerbs(reg, contracts.Default.Plugins, hostState, partDir, operatorLogger(options.Warnings))...); err != nil {
+	var hosted *connectorHost
+	if err := addVerbs(reg, uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, operatorLogger(options.Warnings))...); err != nil {
 		return nil, hostDeps{}, err
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()

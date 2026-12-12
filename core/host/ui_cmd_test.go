@@ -139,9 +139,10 @@ func uiAction(t *testing.T, kind string, verb ...string) contracts.Plugin {
 	})
 }
 
-func uiContributionKinds(cmds []contracts.Cmd, contributed []string, plugins []contracts.Plugin) string {
+func uiContributionKinds(cmds []contracts.Cmd, contributed, hostedConnectors []string, plugins []contracts.Plugin) string {
 	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
-	got := uiContributionsOf(cmds, isContributed, plugins, slog.New(slog.DiscardHandler))
+	owners := verbOwners{contributed: isContributed, hostedConnectors: hostedConnectors}
+	got := uiContributionsOf(cmds, owners, plugins, slog.New(slog.DiscardHandler))
 	kinds := make([]string, 0, len(got))
 	for index := range got {
 		kinds = append(kinds, got[index].Kind)
@@ -165,7 +166,7 @@ func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrASharedReadVerb(t *testing
 		uiBinding(t, "recall", "memory", "search"),
 		{Manifest: contracts.Manifest{Kind: "plain"}},
 	}
-	if got := uiContributionKinds(cmds, []string{"album count", "memory search"}, plugins); got != "album,native,recall" {
+	if got := uiContributionKinds(cmds, []string{"album count", "memory search"}, nil, plugins); got != "album,native,recall" {
 		t.Fatalf("contributions = %q, want album, native and recall", got)
 	}
 }
@@ -176,7 +177,7 @@ func TestUIContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.
 		{Manifest: contracts.Manifest{Kind: "album"}},
 		uiBinding(t, "thief", "album", "count"),
 	}
-	if got := uiContributionKinds(cmds, []string{"album count"}, plugins); got != "" {
+	if got := uiContributionKinds(cmds, []string{"album count"}, nil, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none", got)
 	}
 }
@@ -184,7 +185,7 @@ func TestUIContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.
 func TestUIContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing.T) {
 	cmds := []contracts.Cmd{contracts.New("session", "new").Do(uiNoop)}
 	plugins := []contracts.Plugin{uiAction(t, "session", "session", "new")}
-	if got := uiContributionKinds(cmds, nil, plugins); got != "" {
+	if got := uiContributionKinds(cmds, nil, nil, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none: a native verb belongs to no plugin", got)
 	}
 }
@@ -193,8 +194,17 @@ func TestUIContributionsKeepAnActionOnTheConnectorOfThePlugin(t *testing.T) {
 	cmds := []contracts.Cmd{contracts.New("gdrive", "connect").Do(uiNoop)}
 	plugin := uiAction(t, "drive", "gdrive", "connect")
 	plugin.Connector = contracts.NewConnector[struct{}]("gdrive", nil, nil)
-	if got := uiContributionKinds(cmds, nil, []contracts.Plugin{plugin}); got != "drive" {
+	if got := uiContributionKinds(cmds, nil, []string{"gdrive"}, []contracts.Plugin{plugin}); got != "drive" {
 		t.Fatalf("contributions = %q, want drive", got)
+	}
+}
+
+func TestUIContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(t *testing.T) {
+	cmds := []contracts.Cmd{contracts.New("session", "new").Do(uiNoop)}
+	plugin := uiAction(t, "drive", "session", "new")
+	plugin.Connector = contracts.NewConnector[struct{}]("session", nil, nil)
+	if got := uiContributionKinds(cmds, nil, nil, []contracts.Plugin{plugin}); got != "" {
+		t.Fatalf("contributions = %q, want none: a refused connector owns no verb", got)
 	}
 }
 

@@ -72,6 +72,9 @@ func TestSecretRouteCallIsJournaledUnderTheConnectionWithoutTheSecret(t *testing
 	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
 	grant := mustGrant(t, proxy, secretRouteTo(t, server), leaseFor("tokkind:work", "session-1", contracts.LevelWrite, time.Hour))
 	postCall(t, grant)
+	if err := proxy.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
 	calls := recorder.all()
 	if len(calls) != 1 || calls[0].Connection != "tokkind:work" {

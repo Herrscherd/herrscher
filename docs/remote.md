@@ -342,7 +342,9 @@ Limits:
   step.
 - The command socket forwarded to the host acts as the session's principal.
   `authz.Decide` (`core/internal/authz/authz.go`) bounds it to the session and the
-  subtree it delegated. The verbs that touch drives (`drive`), the environment
+  subtree it delegated. The one exception is `session close`, `session archive` and
+  `session interrupt` aimed at another session, which the operator decides one by one
+  (`Escalable` in `core/internal/authz/authz.go`). The verbs that touch drives (`drive`), the environment
   (`env set/unset`, secret keys refused) and the budget (capped by the parent) are
   guarded by `guardSessionCall` (`core/host/session_guards.go`). A restart of the
   daemon by a session is limited to once per window. A process on the host can act on

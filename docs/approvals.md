@@ -238,8 +238,9 @@ an agent may run, shows every name. Any process of the same user can connect to
 any session's socket, and the daemon serves that connection with the rights of
 the session that owns the socket, not the caller's. A shell of any session can
 therefore send a message or seed a session as session B. Those rights reach B
-itself and the sessions B delegated for every verb that names a session; the
-verbs that name none, such as `session info`
+itself and the sessions B delegated for every verb that names a session, and
+`session close`, `session archive` and `session interrupt` on any other session
+once the operator allows each one; the verbs that name none, such as `session info`
 (`core/host/session_cmd.go:144-151`) and `session list`
 (`core/internal/manager/session_query.go:88`), show every session. The check
 runs in `subjectOf` (`core/host/authz.go:149-165`) over the verbs of

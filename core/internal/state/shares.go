@@ -80,14 +80,7 @@ func (s *State) ShareOf(connID, person string) (Share, bool) {
 func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	live, err := s.liveLocked(computed)
-	if err != nil {
-		return err
-	}
-	if !live[share.Connection] {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, share.Connection)
-	}
-	if err = s.checkShareTargetLocked(share.Kind, share.Target); err != nil {
+	if err := s.checkShareLocked(share, computed); err != nil {
 		return err
 	}
 	share.ID = ShareID(share.Connection, share.Kind, share.Target)
@@ -100,6 +93,24 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 		s.Shares = append(s.Shares, share)
 	}
 	return s.saveOrRevertLocked(func() { s.Shares = previous })
+}
+
+// CheckShare reports whether PutShare would accept the share, without storing it.
+func (s *State) CheckShare(share Share, computed func() (map[string]bool, error)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.checkShareLocked(share, computed)
+}
+
+func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, error)) error {
+	live, err := s.liveLocked(computed)
+	if err != nil {
+		return err
+	}
+	if !live[share.Connection] {
+		return fmt.Errorf("%w: %q", ErrConnectionUnknown, share.Connection)
+	}
+	return s.checkShareTargetLocked(share.Kind, share.Target)
 }
 
 // RemoveShare forgets a share by its identifier.

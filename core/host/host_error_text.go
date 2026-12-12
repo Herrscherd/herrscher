@@ -228,7 +228,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionType, clitext.HostFaultConnectionType},
 		{errConnectionRight, clitext.HostFaultConnectionRight},
 		{errConnectionNotShared, clitext.HostFaultConnectionNotShared},
-		{errConnectionRawTokenLevel, clitext.HostFaultConnectionRawTokenLevel},
+		{errConnectionRawTokenLevel, clitext.HostFaultConnectionRawLevel},
 		{errConnectionShareTarget, clitext.HostFaultConnectionShareTarget},
 		{errConnectionShareLevel, clitext.HostFaultConnectionShareLevel},
 		{state.ErrShareKindUnsupported, clitext.HostFaultConnectionShareKind},

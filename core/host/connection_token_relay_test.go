@@ -200,7 +200,7 @@ func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) 
 	return BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
 }
 
-func TestRawConnectionTokenIsRefusedBelowTheAdministrerLevel(t *testing.T) {
+func TestRawConnectionTokenIsRefusedBelowTheAdminLevel(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
 	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
@@ -218,7 +218,7 @@ func TestRawConnectionTokenIsRefusedBelowTheAdministrerLevel(t *testing.T) {
 	}
 }
 
-func TestRawConnectionTokenReachesAnAdministrerShare(t *testing.T) {
+func TestRawConnectionTokenReachesAnAdminShare(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
 	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
@@ -231,7 +231,7 @@ func TestRawConnectionTokenReachesAnAdministrerShare(t *testing.T) {
 	}
 	defer release()
 	if env[relayTokenEnv] != tokenSentinel {
-		t.Fatalf("%s = %q, want the raw token for an administrer share", relayTokenEnv, env[relayTokenEnv])
+		t.Fatalf("%s = %q, want the raw token for an admin share", relayTokenEnv, env[relayTokenEnv])
 	}
 }
 

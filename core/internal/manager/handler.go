@@ -467,7 +467,7 @@ func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt W
 	return handler
 }
 
-// SetTerminalAdmin wires the terminal (TUI) channel admin used to route
+// SetTerminalAdmin wires the terminal channel admin used to route
 // terminal-only sessions to a local terminal channel instead of the operator's
 // home gateway. nil-safe: until set, terminal-only sessions fall back to the
 // home gateway's admin.

@@ -21,8 +21,8 @@
   },
   {
     "id": "cli.usage.start.task",
-    "description": "Usage line: open a session on a task in the TUI",
-    "other": "open a session on this task, in the TUI"
+    "description": "Usage line: open a session on a task in the terminal",
+    "other": "open a session on this task, in the terminal"
   },
   {
     "id": "cli.usage.start.print",
@@ -30,9 +30,9 @@
     "other": "same, but run one turn and print the reply"
   },
   {
-    "id": "cli.usage.start.tui",
-    "description": "Usage line: open the multi-session terminal TUI",
-    "other": "open the multi-session terminal TUI"
+    "id": "cli.usage.start.status",
+    "description": "Usage line: show the daemon status and point to the help",
+    "other": "show the daemon status, then point to the help"
   },
   {
     "id": "cli.usage.start.version",
@@ -3418,7 +3418,7 @@
   {
     "id": "cli.host.handoff.pointer",
     "description": "Reply of a host command, handoff pointer",
-    "other": "Nothing was created: {{.Where}} is already running, and its bound gateways share the same conversation. To open it in the TUI, run `herrscher` on the running daemon, which shows it as a tab. For a new session with a brief of this conversation, pass --{{.To}} <name>."
+    "other": "Nothing was created: {{.Where}} is already running, and its bound gateways share the same conversation. To find it, run `herrscher session list`. For a new session with a brief of this conversation, pass --{{.To}} <name>."
   },
   {
     "id": "cli.host.handoff.report",

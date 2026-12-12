@@ -51,6 +51,7 @@ require (
 
 require (
 	filippo.io/hpke v0.4.0 // indirect
+	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/Herrscherd/dctl v1.13.0 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect

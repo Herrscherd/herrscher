@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -177,7 +178,8 @@ type startedGateways struct {
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		return startedGateways{}, err
+		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, err.Error())))
+		return startedGateways{live: func() []host.Deps { return nil }}, nil
 	}
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
 		fmt.Fprintln(os.Stderr, render(messages, lang, key, params))

@@ -21,8 +21,8 @@
   },
   {
     "id": "cli.usage.start.task",
-    "description": "Ligne d'aide : ouvrir une session sur une tâche dans le TUI",
-    "other": "ouvre une session sur cette tâche, dans le TUI"
+    "description": "Ligne d'aide : ouvrir une session sur une tâche dans le terminal",
+    "other": "ouvre une session sur cette tâche, dans le terminal"
   },
   {
     "id": "cli.usage.start.print",
@@ -30,9 +30,9 @@
     "other": "idem, mais joue un seul tour et affiche la réponse"
   },
   {
-    "id": "cli.usage.start.tui",
-    "description": "Ligne d'aide : ouvrir le TUI terminal multi-sessions",
-    "other": "ouvre le TUI terminal multi-sessions"
+    "id": "cli.usage.start.status",
+    "description": "Ligne d'aide : afficher l'état du démon et renvoyer à l'aide",
+    "other": "affiche l'état du démon, puis renvoie à l'aide"
   },
   {
     "id": "cli.usage.start.version",
@@ -3418,7 +3418,7 @@
   {
     "id": "cli.host.handoff.pointer",
     "description": "Reply of a host command, handoff pointer",
-    "other": "Rien n'a été créé : {{.Where}} tourne déjà, et ses passerelles liées partagent la même conversation. Pour l'ouvrir dans la TUI, lancez `herrscher` sur le démon en cours, qui l'affiche dans un onglet. Pour une nouvelle session avec un brief de cette conversation, passez --{{.To}} <nom>."
+    "other": "Rien n'a été créé : {{.Where}} tourne déjà, et ses passerelles liées partagent la même conversation. Pour la retrouver, lancez `herrscher session list`. Pour une nouvelle session avec un brief de cette conversation, passez --{{.To}} <nom>."
   },
   {
     "id": "cli.host.handoff.report",

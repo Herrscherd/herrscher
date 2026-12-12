@@ -13,7 +13,7 @@ const (
 	UsageGroupSetup       = "cli.usage.group.setup"
 	UsageStartTask        = "cli.usage.start.task"
 	UsageStartPrint       = "cli.usage.start.print"
-	UsageStartTUI         = "cli.usage.start.tui"
+	UsageStartStatus      = "cli.usage.start.status"
 	UsageStartVersion     = "cli.usage.start.version"
 	UsageStartSetup       = "cli.usage.start.setup"
 	UsageSessionVerbs     = "cli.usage.session.verbs"
@@ -69,7 +69,7 @@ func usageKeys() map[Key][]string {
 		UsageGroupSetup:       nil,
 		UsageStartTask:        nil,
 		UsageStartPrint:       nil,
-		UsageStartTUI:         nil,
+		UsageStartStatus:      nil,
 		UsageStartVersion:     nil,
 		UsageStartSetup:       nil,
 		UsageSessionVerbs:     nil,

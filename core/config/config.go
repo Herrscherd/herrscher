@@ -442,7 +442,7 @@ func Template(cmd, healthAddr string) string {
   // "sessionMaxIdleDays": 14,
 
   // Context window size in tokens, per vendor, for the compaction threshold and
-  // the TUI gauge. HERRSCHER_CONTEXT_LIMIT overrides every entry. Omit to use the
+  // the /context gauge. HERRSCHER_CONTEXT_LIMIT overrides every entry. Omit to use the
   // size each backend declares.
   // "contextLimits": { "<backend>": 400000 },
 

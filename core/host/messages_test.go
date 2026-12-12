@@ -241,6 +241,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"warn.session_seed_transcript":       {"Detail", "Name"},
 		"warn.session_usage":                 {"Detail", "Name"},
 		"warn.session_compaction_notice":     {"Detail", "Name"},
+		"warn.owner_link_failed":             {"Detail", "Name"},
 		"warn.role_undefined":                {"Name", "Role"},
 		"warn.plugin_writes_unknown":         {"Name", "Value"},
 		"warn.config_ignored":                {"Fallback", "Name", "Reason", "Value"},

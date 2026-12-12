@@ -171,10 +171,14 @@ const (
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	principal := principalOf(ctx)
+	h.linkDeclaredOwner(principal)
 	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+		if h.answersPlainChoice(principal, args) {
+			return admission{}, nil
+		}
 		return admission{}, h.localized(errIdentityUnlinked)
 	}
-	role := authz.RoleOf(principal, h.roleNames())
+	role := h.roleOf(principal)
 	if role == authz.RoleNone {
 		return admission{}, h.refuseWithoutRoles(principal, args)
 	}
@@ -189,6 +193,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
 			return admission{}, err
 		}
+	}
+	if principal.Session == "" {
+		path = choiceAnsweredAsMessage(path, input)
 	}
 	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
@@ -480,7 +487,7 @@ func (h *hub) deviceCommands(who deviceIdentity) asDevice {
 }
 
 func (h *hub) mayWatchEvents(principal authz.Principal) bool {
-	role := authz.RoleOf(principal, h.roleNames())
+	role := h.roleOf(principal)
 	if role == authz.RoleNone {
 		return false
 	}

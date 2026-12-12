@@ -181,24 +181,37 @@ func envPrefixReasonKeys() map[contracts.EnvPrefixRule]clitext.Key {
 }
 
 func loadHostEnv(messages *clitext.Messages) error {
-	envPath, explicit := os.Getenv("HERRSCHER_ENV_FILE"), true
-	if envPath == "" {
-		envPath, explicit = ".env", false
-	}
-	if abs, err := filepath.Abs(envPath); err == nil {
-		envPath = abs
-	}
-	if err := os.Setenv("HERRSCHER_ENV_FILE", envPath); err != nil {
-		return err
-	}
 	lang := clitext.ClientLanguage()
-	if err := loadEnvFile(context.Background(), messages, envPath, lang); err != nil {
-		if explicit {
-			return err
-		}
-		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
+	if explicitPath := os.Getenv(envFileVar); explicitPath != "" {
+		return loadEnvFile(context.Background(), messages, absoluteOrSame(explicitPath), lang)
+	}
+	return loadImplicitEnvFile(messages, lang)
+}
+
+func loadImplicitEnvFile(messages *clitext.Messages, lang i18n.Language) error {
+	path := absoluteOrSame(implicitEnvFile)
+	if loadErr := loadEnvFile(context.Background(), messages, path, lang); loadErr != nil {
+		warnEnvContinuing(messages, lang, loadErr)
+	} else if fileExists(path) {
+		return os.Setenv(envFileVar, path)
 	}
 	return nil
+}
+
+func warnEnvContinuing(messages *clitext.Messages, lang i18n.Language, loadErr error) {
+	fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: loadErr.Error()})))
+}
+
+func absoluteOrSame(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(filepath.Clean(path))
+	return err == nil
 }
 
 func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {

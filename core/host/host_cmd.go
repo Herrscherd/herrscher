@@ -172,10 +172,10 @@ func hostCheckVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 }
 
 func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (string, error) {
-	name := hostNameOf(input)
+	name := targetHostName(store, input)
 	host, ok := store.FindHost(name)
 	if !ok {
-		return "", unknownHost(store, name)
+		return "", unknownHost(store, name, "check")
 	}
 	run, err := runnerFor(messages, lang, warn, layout, host)
 	if err != nil {
@@ -190,7 +190,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	rep.Notes = append(rep.Notes, probe.notes...)
 	host, err = store.UpdateHost(name, probe.apply)
 	if err != nil {
-		return "", hostLookupError(store, name, err)
+		return "", hostLookupError(store, name, "check", err)
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
@@ -237,10 +237,10 @@ func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 }
 
 func provisionRegisteredHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, in contracts.Input) (string, error) {
-	name := hostNameOf(in)
+	name := targetHostName(store, in)
 	host, ok := store.FindHost(name)
 	if !ok {
-		return "", unknownHost(store, name)
+		return "", unknownHost(store, name, "provision")
 	}
 	run, err := runnerFor(messages, lang, warn, layout, host)
 	if err != nil {
@@ -251,7 +251,7 @@ func provisionRegisteredHost(ctx context.Context, messages *hostMessages, cliMes
 		return "", err
 	}
 	if _, err := store.UpdateHost(name, recordProvisioned(provisioned)); err != nil {
-		return "", hostLookupError(store, name, err)
+		return "", hostLookupError(store, name, "provision", err)
 	}
 	return fmt.Sprintf("provisioned %s with herrscher %s (%s/%s)", provisioned.Name, provisioned.Version, provisioned.GOOS, provisioned.GOARCH), nil
 }
@@ -274,12 +274,12 @@ func hostRmVerb(store *state.State) contracts.Cmd {
 }
 
 func forgetHost(store *state.State, in contracts.Input) (string, error) {
-	name := hostNameOf(in)
+	name := targetHostName(store, in)
 	if _, ok := store.FindHost(name); !ok {
-		return "", unknownHost(store, name)
+		return "", unknownHost(store, name, "rm")
 	}
 	if carried := sessionsOnHost(store, name); len(carried) > 0 {
-		return "", &hostCarriesError{Name: name, Sessions: strings.Join(carried, ", ")}
+		return "", &hostCarriesError{Name: name, Sessions: carried}
 	}
 	host, _ := store.FindHost(name)
 	if _, err := store.RemoveHost(name); err != nil {
@@ -304,9 +304,19 @@ func sessionsOnHost(store *state.State, name string) []string {
 
 func hostNameOf(in contracts.Input) string { return firstOf(in.Get(paramName), in.Rest) }
 
-func unknownHost(hostState *state.State, name string) error {
-	var known []string
+func targetHostName(store *state.State, in contracts.Input) string {
+	if name := hostNameOf(in); name != "" {
+		return name
+	}
+	if hosts := store.SnapshotHosts(); len(hosts) == 1 {
+		return hosts[0].Name
+	}
+	return ""
+}
+
+func unknownHost(hostState *state.State, name, verb string) error {
 	hosts := hostState.SnapshotHosts()
+	known := make([]string, 0, len(hosts))
 	for idx := range hosts {
 		known = append(known, hosts[idx].Name)
 	}
@@ -314,10 +324,7 @@ func unknownHost(hostState *state.State, name string) error {
 		if len(known) == 0 {
 			return errHostNoneRegistered
 		}
-		return &hostNameRequiredError{Known: strings.Join(known, ", ")}
-	}
-	if len(known) == 0 {
-		return &hostNotFoundError{Name: name}
+		return &hostNameRequiredError{Verb: verb, Known: strings.Join(known, ", ")}
 	}
 	return &hostNotFoundError{Name: name, Known: strings.Join(known, ", ")}
 }

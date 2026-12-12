@@ -105,7 +105,7 @@ func TestHostRmDropsAFreeHost(t *testing.T) {
 	}
 }
 
-func TestHostRmWithNoNameAsksForOne(t *testing.T) {
+func TestHostRmWithNoNameTargetsTheOnlyHostAndIgnoresLocalSessions(t *testing.T) {
 	reg, st := hostRegistry(t)
 	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
@@ -113,12 +113,11 @@ func TestHostRmWithNoNameAsksForOne(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "here", ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := runHostVerb(t, reg, "rm", nil)
-	if err == nil || !strings.Contains(err.Error(), "name a host") {
-		t.Fatalf("want a refusal asking for a name, got %v", err)
+	if _, err := runHostVerb(t, reg, "rm", nil); err != nil {
+		t.Fatalf("rm with one registered host and no name must target it, got %v", err)
 	}
-	if strings.Contains(err.Error(), "here") {
-		t.Fatalf("the refusal must not report local sessions as carried, got %v", err)
+	if _, ok := st.FindHost("build1"); ok {
+		t.Fatal("the only registered host must be removed")
 	}
 }
 

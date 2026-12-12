@@ -112,16 +112,16 @@ func TestDispatchBoolFlagAndRest(t *testing.T) {
 
 func TestDispatchOptionalValueParamRequiresValueWhenPresent(t *testing.T) {
 	r := build(t, contracts.New("session", "seed").
-		ValueParam("turn_id", "", false).
+		ValueParam("turn-id", "", false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return contracts.DataResult(in.Get("turn_id")), nil
+			return contracts.DataResult(in.Get("turn-id")), nil
 		}))
 
-	if _, err := dispatchText(r, []string{"session", "seed", "--turn_id"}); err == nil ||
-		!strings.Contains(err.Error(), "flag --turn_id needs a value") {
+	if _, err := dispatchText(r, []string{"session", "seed", "--turn-id"}); err == nil ||
+		!strings.Contains(err.Error(), "flag --turn-id needs a value") {
 		t.Fatalf("valueless optional parameter error = %v", err)
 	}
-	got, err := dispatchText(r, []string{"session", "seed", "--turn_id", "true"})
+	got, err := dispatchText(r, []string{"session", "seed", "--turn-id", "true"})
 	if err != nil || got != "true" {
 		t.Fatalf("explicit value true = %q, %v; want preserved", got, err)
 	}
@@ -480,4 +480,26 @@ func mustText(t *testing.T, key clitext.Key) string {
 		t.Fatal(err)
 	}
 	return text
+}
+
+func TestUnderscoreFlagSpellingParsesAsItsHyphenatedParam(t *testing.T) {
+	var in contracts.Input
+	r := build(t, contracts.New("session", "set-budget").
+		ValueParam("cost-cap", "", false).Param("dry-run", "", false).
+		Do(func(_ context.Context, got contracts.Input) (contracts.Result, error) {
+			in = got
+			return contracts.Result{}, nil
+		}))
+	for _, args := range [][]string{
+		{"session", "set-budget", "--cost_cap", "5", "--dry_run"},
+		{"session", "set-budget", "--cost_cap=5", "--dry_run"},
+		{"session", "set-budget", "--cost-cap", "5", "--dry-run"},
+	} {
+		if _, err := dispatchText(r, args); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if in.Get("cost-cap") != "5" || !in.Bool("dry-run") {
+			t.Fatalf("%v: args = %+v", args, in.Args)
+		}
+	}
 }

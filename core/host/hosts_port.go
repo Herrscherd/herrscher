@@ -102,7 +102,7 @@ func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang l
 func (p hostPlacer) resolve(name string) (state.Host, *worktree.Remote, error) {
 	host, ok := p.st.FindHost(name)
 	if !ok {
-		return state.Host{}, nil, unknownHost(p.st, name)
+		return state.Host{}, nil, unknownHost(p.st, name, "")
 	}
 	if host.Bin == "" {
 		return state.Host{}, nil, &hostNotProvisionedError{Name: name}
@@ -276,7 +276,7 @@ func (p hostPlacer) CheckProject(name, project string) error {
 	}
 	host, ok := p.st.FindHost(name)
 	if !ok {
-		return unknownHost(p.st, name)
+		return unknownHost(p.st, name, "")
 	}
 	return checkProject(host, project)
 }

@@ -71,6 +71,45 @@ only by a write to the connections, never by a session start: a session that
 resolves a connection leaves every other mark in place, including the default of
 a connector.
 
+## Sharing
+
+The owner of a connection, and any person holding the `administrer` level on
+it, holds the Gérer right: they can share the connection, end its grants and
+read its journal. The super admin and the local principal of the daemon's own
+socket always hold it too. The `connection` verbs are also gated by role, so
+for now only a person with the `owner` or `operator` role reaches them, even
+when they hold `administrer` on a connection.
+
+`connection share <type:name> <person> [--access <level>]` gives a person,
+named by their identifier, a level on the connection. The level is one of
+`lire`, `écrire`, `envoyer` and `administrer`, `lire` by default. A share is kept
+in the daemon state with the person who granted it and the time it was made.
+Sharing again with the same person replaces the level, and a changed level ends
+the grants the old one gave, so the next turn of their session leases at the new
+level.
+
+`connection unshare <type:name> <person>` removes the share and ends the grants
+that person holds on the connection, then prints how many it ended.
+`connection list --shared` lists the shares the caller can see: every share for
+the super admin, and for anyone else the shares of the connections they hold the
+Gérer right on.
+
+A share belongs to the connection it names. Removing the connection, or a
+connection that is no longer listed when the marks are tidied, drops its shares,
+and so does attaching the connection to another owner.
+
+A person without a share on a connection gets no lease on it and no token from
+it, relayed or not, so their session is refused with a message naming the
+connection and saying the owner shares it with `connection share`.
+The same refusal comes before the daemon reads the limits of a token connection,
+so a person without a share learns nothing of the token's state.
+The owner leases the connection at the `administrer` level. Another person
+leases it at the level of their share, and the share's last use is written when
+a lease is issued from it, not on each call.
+Provider keys (`provider:<provider>`) and gateways (`gateway:<vendor>`) belong to
+the daemon configuration, not to a person: they are not shared, and every
+session leases them at the `écrire` level.
+
 ## Commands
 
 | Command | What it does | Who runs it |
@@ -79,8 +118,11 @@ a connector.
 | `connection add <type[:name]> [--owner <person>] [--default] [--token]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. `--token` reads a Claude OAuth token from the prompt and stores it in the vault (see [Claude tokens](#claude-tokens)). | `owner`, `operator` |
 | `connection remove <type:name>` | Deletes a declared connection and its token, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
-| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | `owner`, `operator` |
-| `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | `owner`, `operator` |
+| `connection list [--shared] [--json]` | With `--shared`, lists the shares the caller can see (see [Sharing](#sharing)). | `owner`, `operator` |
+| `connection share <type:name> <person> [--access <level>]` | Gives a person a level on a connection. | Gérer right on the connection |
+| `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
+| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
+| `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
 
 A computed connection is created by the verb of its source:
 
@@ -264,7 +306,9 @@ and the proxy substitutes the stored OAuth token as `Authorization: Bearer` on t
 way to the upstream. The journal names the connection, never the token. This
 applies when the key proxy runs and the backend declares both its upstream and its
 gateway; without the proxy, or for a backend that declares no upstream, the token
-goes into the session environment as before. `connection remove` ends the grants
+goes into the session environment as before, and only for the owner or an
+`administrer` share: the proxy cannot narrow a raw token, so a narrower share is
+refused there with a message naming the connection. `connection remove` ends the grants
 of the connection, so a session that still holds the old grant is refused with a
 401.
 
@@ -278,8 +322,10 @@ of the connection, so a session that still holds the old grant is refused with a
   A revoked token is refused with a 401 saying it was revoked. The daemon keeps
   the last 256 ended tokens to tell a revoked token from an unknown one; older
   ones are reported as unknown.
-- **Levels.** Each grant carries a level, and each route tells which level a
-  request needs from its HTTP method. By default `GET`, `HEAD` and `OPTIONS`
+- **Levels.** Each grant carries a level: on a connection a person owns, the
+  owner's grants are `administrer` and a grant made for another person takes the
+  level of their share; provider keys and gateways grant `écrire`. Each route
+  tells which level a request needs from its HTTP method. By default `GET`, `HEAD` and `OPTIONS`
   need `lire`, and every other method needs `écrire`. The levels are ordered
   `lire` < `écrire` < `envoyer` < `administrer`; a grant reaches a level when
   it is at least that high. A request below its level gets a 403 naming the
@@ -299,5 +345,8 @@ of the connection, so a session that still holds the old grant is refused with a
 
 Not covered yet:
 
-- Owner control and sharing of a connection with another person (see issue #436).
+- The access request flow of issue #436 (a session asks, the owner answers
+  once, always or no), shares toward an agent or a project, and the per-type
+  levels such as read, write or use.
+- Sharing with an organization, issue #438.
 - The OAuth relay for connectors is a separate issue.

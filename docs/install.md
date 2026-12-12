@@ -20,9 +20,14 @@ it with a `.old` suffix until the next rebuild. On Windows a previous binary tha
 still runs cannot be deleted, so the rebuild moves it aside under a `.old-parked-`
 name and removes it on a later rebuild, once it has stopped.
 
-Settings live in the `.env` of the directory you run from, or in the file
-`HERRSCHER_ENV_FILE` names. Run `setup` and `herrscher` from the same directory,
-or export `HERRSCHER_ENV_FILE`, so the host finds what `setup` wrote.
+`setup` writes the settings to `./.env` of the directory you run it from, unless
+`HERRSCHER_ENV_FILE` is set to a path. Export `HERRSCHER_ENV_FILE` to the file
+the daemon reads (for the service, `~/.config/herrscher/herrscher.env`), so that
+`herrscher env` edits the same file the daemon uses:
+
+```sh
+export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env
+```
 
 Once the settings are written, `setup` sends each chosen backend CLI one short
 prompt and waits for its answer. A backend that does not answer is shown with its

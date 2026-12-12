@@ -2,77 +2,111 @@ package clitext
 
 // Keys of the connection command: its usage, its listing, and the messages of add, remove and default.
 const (
-	CmdHelpConnectionList           = "cli.help.cmd.connection.list"
-	CmdHelpConnectionAdd            = "cli.help.cmd.connection.add"
-	CmdHelpConnectionRemove         = "cli.help.cmd.connection.remove"
-	CmdHelpConnectionDefault        = "cli.help.cmd.connection.default"
-	CmdParamConnectionRef           = "cli.help.param.connection.ref"
-	CmdParamConnectionOwner         = "cli.help.param.connection.owner"
-	CmdParamConnectionDefault       = "cli.help.param.connection.default"
-	CmdParamConnectionOAuth         = "cli.help.param.connection.token"
-	CmdHelpConnectionRevoke         = "cli.help.cmd.connection.revoke"
-	CmdHelpConnectionLog            = "cli.help.cmd.connection.log"
-	CmdParamConnectionSession       = "cli.help.param.connection.session"
-	CmdParamConnectionLimit         = "cli.help.param.connection.limit"
-	HostConnectionRevoked           = "cli.host.connection.revoked"
-	HostConnectionLogEmpty          = "cli.host.connection.log_empty"
-	HostConnectionLogRow            = "cli.host.connection.log_row"
-	HostConnectionAdded             = "cli.host.connection.added"
-	HostConnectionDefault           = "cli.host.connection.default"
-	HostConnectionRow               = "cli.host.connection.row"
-	HostConnectionListEmpty         = "cli.host.connection.list_empty"
-	HostConnectionNever             = "cli.host.connection.never_used"
-	HostFaultConnectionOperator     = "cli.host.fault.connection_operator"
-	HostFaultConnectionRefMissing   = "cli.host.fault.connection_ref_missing"
-	HostFaultConnectionManaged      = "cli.host.fault.connection_managed"
-	HostFaultConnectionType         = "cli.host.fault.connection_type"
-	HostFaultConnectionAuthVendor   = "cli.host.fault.connection_token_vendor"
-	HostFaultConnectionBlankInput   = "cli.host.fault.connection_token_empty"
-	HostFaultSignInConnectorMissing = "cli.host.fault.sign_in_connector_missing"
-	HostFaultSignInKindMissing      = "cli.host.fault.sign_in_kind_missing"
-	HostFaultConnectionNoAuth       = "cli.host.fault.connection_no_token"
-	HostFaultConnectionLimit        = "cli.host.fault.connection_limit"
-	HostFaultAuthExhausted          = "cli.host.fault.token_exhausted"
-	HostFaultAuthRefused            = "cli.host.fault.token_refused"
-	ParamType                       = "Type"
-	ParamDefault                    = "Default"
-	ParamLastUsed                   = "LastUsed"
-	ParamMethod                     = "Method"
+	CmdHelpConnectionList                 = "cli.help.cmd.connection.list"
+	CmdHelpConnectionAdd                  = "cli.help.cmd.connection.add"
+	CmdHelpConnectionRemove               = "cli.help.cmd.connection.remove"
+	CmdHelpConnectionDefault              = "cli.help.cmd.connection.default"
+	CmdParamConnectionRef                 = "cli.help.param.connection.ref"
+	CmdParamConnectionOwner               = "cli.help.param.connection.owner"
+	CmdParamConnectionDefault             = "cli.help.param.connection.default"
+	CmdParamConnectionOAuth               = "cli.help.param.connection.token"
+	CmdHelpConnectionRevoke               = "cli.help.cmd.connection.revoke"
+	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
+	CmdParamConnectionSession             = "cli.help.param.connection.session"
+	CmdParamConnectionLimit               = "cli.help.param.connection.limit"
+	HostConnectionRevoked                 = "cli.host.connection.revoked"
+	HostConnectionLogEmpty                = "cli.host.connection.log_empty"
+	HostConnectionLogRow                  = "cli.host.connection.log_row"
+	HostConnectionAdded                   = "cli.host.connection.added"
+	HostConnectionDefault                 = "cli.host.connection.default"
+	HostConnectionRow                     = "cli.host.connection.row"
+	HostConnectionListEmpty               = "cli.host.connection.list_empty"
+	HostConnectionNever                   = "cli.host.connection.never_used"
+	HostFaultConnectionOperator           = "cli.host.fault.connection_operator"
+	HostFaultConnectionRefMissing         = "cli.host.fault.connection_ref_missing"
+	HostFaultConnectionManaged            = "cli.host.fault.connection_managed"
+	HostFaultConnectionType               = "cli.host.fault.connection_type"
+	HostFaultConnectionAuthVendor         = "cli.host.fault.connection_token_vendor"
+	HostFaultConnectionBlankInput         = "cli.host.fault.connection_token_empty"
+	HostFaultSignInConnectorMissing       = "cli.host.fault.sign_in_connector_missing"
+	HostFaultSignInKindMissing            = "cli.host.fault.sign_in_kind_missing"
+	HostFaultConnectionNoAuth             = "cli.host.fault.connection_no_token"
+	HostFaultConnectionLimit              = "cli.host.fault.connection_limit"
+	HostFaultAuthExhausted                = "cli.host.fault.token_exhausted"
+	HostFaultAuthRefused                  = "cli.host.fault.token_refused"
+	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
+	CmdHelpConnectionUnshare              = "cli.help.cmd.connection.unshare"
+	CmdParamConnectionAccess              = "cli.help.param.connection.access"
+	CmdParamConnectionShared              = "cli.help.param.connection.shared"
+	HostConnectionShareAdded              = "cli.host.connection.share_added"
+	HostConnectionShareRemoved            = "cli.host.connection.share_removed"
+	HostConnectionShareRow                = "cli.host.connection.share_row"
+	HostConnectionShareListEmpty          = "cli.host.connection.share_list_empty"
+	HostFaultConnectionRight              = "cli.host.fault.connection_right"
+	HostFaultConnectionNotShared          = "cli.host.fault.connection_not_shared"
+	HostFaultConnectionRawLevel           = "cli.host.fault.connection_raw_level"
+	HostFaultConnectionShareTarget        = "cli.host.fault.connection_share_target"
+	HostFaultConnectionShareLevel         = "cli.host.fault.connection_share_level"
+	HostFaultConnectionShareKind          = "cli.host.fault.connection_share_kind"
+	HostFaultConnectionShareUnknown       = "cli.host.fault.connection_share_unknown"
+	HostFaultConnectionShareTargetUnknown = "cli.host.fault.connection_share_target_unknown"
+	ParamType                             = "Type"
+	ParamDefault                          = "Default"
+	ParamLastUsed                         = "LastUsed"
+	ParamMethod                           = "Method"
+	ParamGrantedBy                        = "GrantedBy"
+	ParamCreated                          = "Created"
 )
 
 func connectionKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpConnectionList:           nil,
-		CmdHelpConnectionAdd:            nil,
-		CmdHelpConnectionRemove:         nil,
-		CmdHelpConnectionDefault:        nil,
-		CmdParamConnectionRef:           nil,
-		CmdParamConnectionOwner:         nil,
-		CmdParamConnectionDefault:       nil,
-		CmdParamConnectionOAuth:         nil,
-		CmdHelpConnectionRevoke:         nil,
-		CmdHelpConnectionLog:            nil,
-		CmdParamConnectionSession:       nil,
-		CmdParamConnectionLimit:         nil,
-		HostConnectionRevoked:           {ParamCount},
-		HostConnectionLogEmpty:          nil,
-		HostConnectionLogRow:            {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},
-		HostConnectionAdded:             {ParamID},
-		HostConnectionDefault:           {ParamID},
-		HostConnectionRow:               {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
-		HostConnectionListEmpty:         nil,
-		HostConnectionNever:             nil,
-		HostFaultConnectionOperator:     nil,
-		HostFaultConnectionRefMissing:   nil,
-		HostFaultConnectionManaged:      nil,
-		HostFaultConnectionType:         nil,
-		HostFaultConnectionAuthVendor:   nil,
-		HostFaultConnectionBlankInput:   nil,
-		HostFaultSignInConnectorMissing: nil,
-		HostFaultSignInKindMissing:      nil,
-		HostFaultConnectionNoAuth:       nil,
-		HostFaultConnectionLimit:        nil,
-		HostFaultAuthExhausted:          nil,
-		HostFaultAuthRefused:            nil,
+		CmdHelpConnectionList:                 nil,
+		CmdHelpConnectionAdd:                  nil,
+		CmdHelpConnectionRemove:               nil,
+		CmdHelpConnectionDefault:              nil,
+		CmdParamConnectionRef:                 nil,
+		CmdParamConnectionOwner:               nil,
+		CmdParamConnectionDefault:             nil,
+		CmdParamConnectionOAuth:               nil,
+		CmdHelpConnectionRevoke:               nil,
+		CmdHelpConnectionLog:                  nil,
+		CmdParamConnectionSession:             nil,
+		CmdParamConnectionLimit:               nil,
+		HostConnectionRevoked:                 {ParamCount},
+		HostConnectionLogEmpty:                nil,
+		HostConnectionLogRow:                  {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},
+		HostConnectionAdded:                   {ParamID},
+		HostConnectionDefault:                 {ParamID},
+		HostConnectionRow:                     {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
+		HostConnectionShareRow:                {ParamID, ParamTarget, ParamLevel, ParamOrigin, ParamGrantedBy, ParamCreated, ParamLastUsed},
+		HostConnectionShareAdded:              {ParamID, ParamLevel},
+		HostConnectionShareRemoved:            {ParamID, ParamCount},
+		HostConnectionListEmpty:               nil,
+		HostConnectionNever:                   nil,
+		HostFaultConnectionOperator:           nil,
+		HostFaultConnectionRefMissing:         nil,
+		HostFaultConnectionManaged:            nil,
+		HostFaultConnectionType:               nil,
+		HostFaultConnectionAuthVendor:         nil,
+		HostFaultConnectionBlankInput:         nil,
+		HostFaultSignInConnectorMissing:       nil,
+		HostFaultSignInKindMissing:            nil,
+		HostFaultConnectionNoAuth:             nil,
+		HostFaultConnectionLimit:              nil,
+		HostFaultAuthExhausted:                nil,
+		HostFaultAuthRefused:                  nil,
+		CmdHelpConnectionShare:                nil,
+		CmdHelpConnectionUnshare:              nil,
+		CmdParamConnectionAccess:              nil,
+		CmdParamConnectionShared:              nil,
+		HostConnectionShareListEmpty:          nil,
+		HostFaultConnectionRight:              nil,
+		HostFaultConnectionNotShared:          nil,
+		HostFaultConnectionRawLevel:           nil,
+		HostFaultConnectionShareTarget:        nil,
+		HostFaultConnectionShareLevel:         nil,
+		HostFaultConnectionShareKind:          nil,
+		HostFaultConnectionShareUnknown:       nil,
+		HostFaultConnectionShareTargetUnknown: nil,
 	}
 }

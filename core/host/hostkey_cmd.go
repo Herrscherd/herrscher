@@ -51,10 +51,10 @@ func hostSetVerb(cliMessages *clitext.Messages, lang languageSource, store *stat
 }
 
 func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
-	name := hostNameOf(input)
+	name := targetHostName(store, input)
 	host, ok := store.FindHost(name)
 	if !ok {
-		return "", unknownHost(store, name)
+		return "", unknownHost(store, name, "trust")
 	}
 	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
 	if err != nil {
@@ -74,7 +74,7 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	}
 	defer runner.DiscardPin(staged)
 	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
-		return "", hostLookupError(store, name, updateErr)
+		return "", hostLookupError(store, name, "trust", updateErr)
 	}
 	if commitErr := runner.CommitPin(staged, knownHosts); commitErr != nil {
 		if _, restoreErr := store.UpdateHost(name, restorePin(host)); restoreErr != nil {
@@ -109,23 +109,23 @@ func checkGivenKey(given string, key runner.HostKey) error {
 	return nil
 }
 
-func hostLookupError(store *state.State, name string, err error) error {
+func hostLookupError(store *state.State, name, verb string, err error) error {
 	if errors.Is(err, state.ErrUnknownHost) {
-		return unknownHost(store, name)
+		return unknownHost(store, name, verb)
 	}
 	return err
 }
 
 func setHost(cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
-	name := hostNameOf(input)
+	name := targetHostName(store, input)
 	if _, ok := store.FindHost(name); !ok {
-		return "", unknownHost(store, name)
+		return "", unknownHost(store, name, "set")
 	}
 	if !settingsRequested(input) {
 		return "", errSetNothing
 	}
 	if _, err := store.UpdateHost(name, func(host *state.Host) error { return applySettings(host, input) }); err != nil {
-		return "", hostLookupError(store, name, err)
+		return "", hostLookupError(store, name, "set", err)
 	}
 	return cliMessages.Text(lang(), clitext.HostSetDone, clitext.Params{clitext.ParamHost: name})
 }

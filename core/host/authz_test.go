@@ -29,6 +29,9 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 		if path[0] == "session" || path[0] == "schedule" {
 			cmd = cmd.ValueParam("name", "session name", false)
 		}
+		if slices.Equal(path, []string{"session", "pick"}) {
+			cmd = cmd.ValueParam("value", "picked value", false)
+		}
 		if path[0] == "approve" {
 			cmd = cmd.ValueParam("session", "session name", false)
 		}

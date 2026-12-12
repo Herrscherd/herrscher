@@ -104,8 +104,8 @@
   },
   {
     "id": "gateway.model",
-    "description": "A model needs the Neublox gateway, Model names the model and Detail carries the cause",
-    "other": "le modèle \"{{.Model}}\" exige la passerelle Neublox : {{.Detail}}"
+    "description": "A model needs a gateway, Model names the model and Detail carries the cause",
+    "other": "le modèle \"{{.Model}}\" exige une passerelle : {{.Detail}}"
   },
   {
     "id": "gateway.base_url",
@@ -884,6 +884,11 @@
     "other": "herrscher serve : session \"{{.Name}}\" : avis de compaction perdu, sa note et ses chiffres sont conservés : {{.Detail}}"
   },
   {
+    "id": "warn.owner_link_failed",
+    "description": "L'identité qu'une passerelle déclare comme propriétaire n'a pas pu être liée à la personne locale ; Name est l'identité, Detail la cause",
+    "other": "herrscher serve : {{.Name}} est le propriétaire qu'une passerelle déclare, mais le lier à la personne locale a échoué ({{.Detail}}) ; liez-le avec `herrscher person link local {{.Name}}`"
+  },
+  {
     "id": "warn.role_undefined",
     "description": "A principal holds a role name herrscher does not define",
     "other": "herrscher serve : {{.Name}} porte le rôle \"{{.Role}}\", que herrscher ne définit pas ; il est traité comme `viewer`"
@@ -1553,5 +1558,30 @@
     "id": "mcp.relay_too_many_redirects",
     "description": "mcp relay tells the provider that the MCP server redirected too many times",
     "other": "le serveur MCP a redirigé trop de fois"
+  },
+  {
+    "id": "host.name_required",
+    "description": "Une commande d'hôte est lancée sans nom alors que plusieurs hôtes sont enregistrés, elle indique donc celui à viser",
+    "other": "indiquez un hôte : lancez `herrscher host {{.Verb}} --name <nom>` (connus : {{.Known}})"
+  },
+  {
+    "id": "host.name_required_plain",
+    "description": "Une recherche d'hôte est faite sans nom alors que plusieurs hôtes sont enregistrés",
+    "other": "indiquez un hôte (connus : {{.Known}})"
+  },
+  {
+    "id": "host.not_found",
+    "description": "Une commande d'hôte vise un hôte non enregistré, Known liste les hôtes enregistrés",
+    "other": "aucun hôte nommé {{.Name}} (connus : {{.Known}})"
+  },
+  {
+    "id": "host.not_found_none",
+    "description": "Une commande d'hôte vise un hôte alors qu'aucun n'est enregistré, elle indique comment en ajouter un",
+    "other": "aucun hôte nommé {{.Name}}, et aucun n'est enregistré : ajoutez-en un avec `herrscher host add <nom> --ssh <cible> --workspace <chemin>`"
+  },
+  {
+    "id": "host.carries",
+    "description": "Un hôte ne peut pas être retiré tant que des sessions y tournent, Commands liste la commande de fermeture de chaque session",
+    "other": "l'hôte {{.Name}} porte encore ces sessions, fermez-les d'abord :\n{{.Commands}}"
   }
 ]

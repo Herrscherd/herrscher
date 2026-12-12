@@ -16,12 +16,12 @@ github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261211054941-be9e3be6
 github.com/Herrscherd/herrscher-claude-backend v0.25.2-0.20261211054941-be9e3be6b094/go.mod h1:pKlUKfCrrH3OnavohirHsZDZP/3zLKmTXFpi65nEWcI=
 github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261211051451-985d907a3ee1 h1:KUZmFVPzdaG0QLNABDS138P0FkLhYOKjfhb2kgPxqLI=
 github.com/Herrscherd/herrscher-codex-backend v0.12.3-0.20261211051451-985d907a3ee1/go.mod h1:OJn72l/aHWcv2/vS2Fgo/PiEqRf3JhdyqvK9L/7lLhs=
-github.com/Herrscherd/herrscher-contracts v0.77.0 h1:WC5J4t9w8reGDRyiKWzA4Ib3fK7ClNz9VH636U7M2zM=
-github.com/Herrscherd/herrscher-contracts v0.77.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.78.0 h1:NKwdBVZ5I2vztK8TNs6dMGoKhfPEsXaH1efKQPcj9LM=
+github.com/Herrscherd/herrscher-contracts v0.78.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261211051456-0d94eddc700a h1:QkaL81F1PncVRLst2mmSgcExURh0VJqvDEH91k04ZYY=
 github.com/Herrscherd/herrscher-cursor-backend v0.9.2-0.20261211051456-0d94eddc700a/go.mod h1:S4CudZt5apFTD4Qinwp7nOkwFEhdO4afIwvSiPVipFs=
-github.com/Herrscherd/herrscher-discord-gateway v0.36.1-0.20261211052020-76b331ef3670 h1:BfKBrsdaH8HSsiuFuB740UZhTFb21aR+BJ5TpdXNgX4=
-github.com/Herrscherd/herrscher-discord-gateway v0.36.1-0.20261211052020-76b331ef3670/go.mod h1:Uc9lfJjsgMpYWXeV4/4eCCD/F+GzcZWT5RUT9jvzMck=
+github.com/Herrscherd/herrscher-discord-gateway v0.37.0 h1:ply8tPw1EKKEFwjouL9stJGbvLllONOxlCUacBDJYNI=
+github.com/Herrscherd/herrscher-discord-gateway v0.37.0/go.mod h1:Q6btmCzImuO+sD60I9Cp2PkXzcW9NAcPspWoGvnyusE=
 github.com/Herrscherd/herrscher-github-forge v0.10.1-0.20261211052051-6ab098de5e04 h1:wTCPtEOcOlhRp0yx9KJZ8N5Bv/7570N0u0gQgBJD0Bw=
 github.com/Herrscherd/herrscher-github-forge v0.10.1-0.20261211052051-6ab098de5e04/go.mod h1:DA3yux5JzNPKP8nL5PxXM2TlzhxOmPU+GEIH0ztv2WU=
 github.com/Herrscherd/herrscher-grok-backend v0.2.2-0.20261211051453-c8bdd000f116 h1:nO8b1mjNI0MdenrJALMh4qEXnXT9stHogUF4ku1ual8=

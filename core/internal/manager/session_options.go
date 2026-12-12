@@ -36,15 +36,15 @@ func checkParentCycle(name, parent string, all []state.Session) error {
 func (h *Handler) parseSessionOptions(input contracts.Input, terminalOnly bool) (sessionOptions, error) {
 	var options sessionOptions
 	options.parent, _ = input.Lookup("parent")
-	options.memProject, _ = input.Lookup("memory_project")
+	options.memProject, _ = input.Lookup("memory-project")
 	if options.memProject != "" && !projectRe.MatchString(options.memProject) {
-		return sessionOptions{}, &InvalidValueError{Field: "memory_project", Value: options.memProject, Hint: "use a single name (no /, spaces, or ..)"}
+		return sessionOptions{}, &InvalidValueError{Field: "memory-project", Value: options.memProject, Hint: "use a single name (no /, spaces, or ..)"}
 	}
-	options.memAgent, _ = input.Lookup("memory_agent")
-	options.projectPinned = input.Bool("project_pinned")
+	options.memAgent, _ = input.Lookup("memory-agent")
+	options.projectPinned = input.Bool("project-pinned")
 	options.extractor, _ = input.Lookup("extractor")
 	options.journal, _ = input.Lookup("journal")
-	every, err := optionalNonNegative(input, "consolidate_every")
+	every, err := optionalNonNegative(input, "consolidate-every")
 	if err != nil {
 		return sessionOptions{}, err
 	}
@@ -62,18 +62,18 @@ func (h *Handler) parseSessionOptions(input contracts.Input, terminalOnly bool) 
 func parseBudgetCaps(input contracts.Input) (budgetCaps, error) {
 	var caps budgetCaps
 	var err error
-	if caps.cost, err = optionalFloat(input, "cost_cap"); err != nil {
+	if caps.cost, err = optionalFloat(input, "cost-cap"); err != nil {
 		return budgetCaps{}, err
 	}
-	tokens, err := optionalNonNegative(input, "token_cap")
+	tokens, err := optionalNonNegative(input, "token-cap")
 	if err != nil {
 		return budgetCaps{}, err
 	}
 	caps.tokens = nonNegativeCount(tokens)
-	if caps.cohortCost, err = optionalFloat(input, "cohort_cost_cap"); err != nil {
+	if caps.cohortCost, err = optionalFloat(input, "cohort-cost-cap"); err != nil {
 		return budgetCaps{}, err
 	}
-	cohortTokens, err := optionalNonNegative(input, "cohort_token_cap")
+	cohortTokens, err := optionalNonNegative(input, "cohort-token-cap")
 	if err != nil {
 		return budgetCaps{}, err
 	}

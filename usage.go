@@ -3,19 +3,31 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/platformtext"
 )
 
+const (
+	usageColumn         = 38
+	usageShownOperation = 4
+)
+
 func usage(messages *clitext.Messages, lang i18n.Language) error {
-	renderer := lipgloss.NewRenderer(os.Stderr)
+	return writeTopUsage(os.Stderr, messages, lang)
+}
+
+func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language) error {
+	renderer := lipgloss.NewRenderer(out)
 	var (
 		banner  = renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("13"))
 		tagline = renderer.NewStyle().Faint(true)
@@ -26,9 +38,8 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 	translator := messages.For(lang)
 	platform := platformtext.For(lang)
 
-	const col = 34
 	row := func(value string, help clitext.Key) string {
-		pad := col - len([]rune(value))
+		pad := usageColumn - len([]rune(value))
 		if pad < 1 {
 			pad = 1
 		}
@@ -39,7 +50,7 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 		return "  " + section.Render(translator.Text(title, nil)) + "\n" + strings.Join(rows, "\n")
 	}
 
-	blocks := []string{
+	head := []string{
 		"  " + banner.Render("⛧ HERRSCHER"),
 		"  " + tagline.Render(platform.Text(platformtext.UsageTagline)),
 		"",
@@ -54,12 +65,33 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 		"",
 		group(
 			clitext.UsageGroupSessions,
-			row("session <create|close|list|who>", clitext.UsageSessionVerbs),
-			row("agent   <create|list|show|set-soul|set-reply>", clitext.UsageAgentVerbs),
-			row("host    <add|list|check|provision|rm>", clitext.UsageHostVerbs),
-			row("approve <list|allow|deny|rule|mode>", clitext.UsageApproveVerbs),
-			row("memory  <locate|forget|record>", clitext.UsageMemoryVerbs),
-			row("models  list", clitext.UsageModelsVerbs),
+			row("session  <create|close|list|who>", clitext.UsageSessionVerbs),
+			row("agent    <create|list|show|set-soul|set-reply>", clitext.UsageAgentVerbs),
+			row("person   <add|link|list>", clitext.UsagePersonVerbs),
+			row("project  <create|list|show|…>", clitext.UsageProjectVerbs),
+			row("schedule <add|list|run|…>", clitext.UsageScheduleVerbs),
+			row("worktree <list|branches>", clitext.UsageWorktreeVerbs),
+			row("skill    list", clitext.UsageSkillVerbs),
+			row("memory   <locate|forget|record>", clitext.UsageMemoryVerbs),
+			row("models   list", clitext.UsageModelsVerbs),
+		),
+		"",
+		group(
+			clitext.UsageGroupAccess,
+			row("host       <add|list|check|provision|rm>", clitext.UsageHostVerbs),
+			row("connection <add|list|remove|…>", clitext.UsageConnectionVerbs),
+			row("device     <pair|list|revoke|…>", clitext.UsageDeviceVerbs),
+			row("role       <list|show|grant|revoke>", clitext.UsageRoleVerbs),
+			row("approve    <list|allow|deny|rule|mode>", clitext.UsageApproveVerbs),
+		),
+		"",
+		group(
+			clitext.UsageGroupSettings,
+			row("env    <get|set|unset|request>", clitext.UsageEnvVerbs),
+			row("config <get|set|unset>", clitext.UsageConfigVerbs),
+			row("set    <home|lang|source>", clitext.UsageSetVerbs),
+			row("vault  <list|set|rm|rotate|export>", clitext.UsageVaultVerbs),
+			row("mcp    <add|list|connect|…>", clitext.UsageMCPVerbs),
 		),
 		"",
 		group(
@@ -67,10 +99,24 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 			row("serve", clitext.UsageServe),
 			row("bridge  --cmd '<command>'", clitext.UsageBridge),
 			row("service <install|uninstall|…>", clitext.UsageService),
-			row("commands", clitext.UsageCommands),
 			row("proxy   <command|events>", clitext.UsageProxy),
 		),
 		"",
+		group(
+			clitext.UsageGroupDiagnostics,
+			row("commands", clitext.UsageCommands),
+			row("health", clitext.UsageHealth),
+			row("routes", clitext.UsageRoutes),
+			row("whoami", clitext.UsageWhoami),
+			row("usage", clitext.UsageUsage),
+		),
+		"",
+	}
+	plugins := pluginFamilyRows(row)
+	if len(plugins) > 0 {
+		head = append(head, group(clitext.UsageGroupPlugins, plugins...), "")
+	}
+	tail := []string{
 		group(
 			clitext.UsageGroupSetup,
 			row("plugin  <list|add|remove|rm|pin|unpin>", clitext.UsagePluginVerbs),
@@ -91,6 +137,36 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 		return messages.Failure(lang, err, clitext.UsageWrap, clitext.Params{clitext.ParamDetail: err.Error()})
 	}
 
-	fmt.Fprintln(os.Stderr, strings.Join(blocks, "\n"))
-	return nil
+	_, err := fmt.Fprintln(out, strings.Join(slices.Concat(head, tail), "\n"))
+	return err
+}
+
+func pluginFamilyRows(row func(string, clitext.Key) string) []string {
+	plugins := contracts.Default.Connectors()
+	connectors := make([]*contracts.Connector, 0, len(plugins))
+	for index := range plugins {
+		connectors = append(connectors, plugins[index].Connector)
+	}
+	slices.SortFunc(connectors, func(a, b *contracts.Connector) int { return strings.Compare(a.Family(), b.Family()) })
+	rows := make([]string, 0, len(connectors))
+	for _, connector := range connectors {
+		rows = append(rows, row(pluginCommandSummary(connector), clitext.UsageConnectorFamily))
+	}
+	return rows
+}
+
+func pluginCommandSummary(connector *contracts.Connector) string {
+	operations := connector.Operations()
+	if len(operations) == 0 {
+		return connector.Family()
+	}
+	names := []string{}
+	for index, operation := range operations {
+		if index == usageShownOperation {
+			names = append(names, "…")
+			break
+		}
+		names = append(names, operation.Name)
+	}
+	return connector.Family() + " <" + strings.Join(names, "|") + ">"
 }

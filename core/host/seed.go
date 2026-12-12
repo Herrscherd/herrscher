@@ -46,6 +46,7 @@ type oneShotSeedRuntime struct {
 	localRun        bool
 	persists        *persistWrites
 	joinGrace       time.Duration
+	shares          *shareLedger
 }
 
 func (r oneShotSeedRuntime) grace() time.Duration {
@@ -60,7 +61,7 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 		return r.backend
 	}
 	return func(ctx context.Context, sess state.Session) (contracts.Backend, error) {
-		return newSeedBackend(ctx, r.messages, sess, nil, r.models)
+		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, newLimitsCache(), "", sessionMCPConfig{}, r.shares)
 	}
 }
 
@@ -86,7 +87,7 @@ func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, ta
 	}
 	if runtime.coordinator == nil && forward != nil {
 		argv := append([]string{nsSession, verbSeed, "--name", name}, cli.FlagArg("task", task)...)
-		argv = append(argv, "--turn_id", turnID)
+		argv = append(argv, "--turn-id", turnID)
 		if runtime.timeout > 0 {
 			argv = append(argv, "--timeout", runtime.timeout.String())
 		}
@@ -97,8 +98,8 @@ func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, ta
 	return runOneShotSeedIDWithRuntime(ctx, hostState, name, task, turnID, runtime)
 }
 
-func runOneShotSeedIDWithRuntime(ctx context.Context, st *state.State, name, task, turnID string, runtime oneShotSeedRuntime) (string, error) {
-	sess, ok := st.FindSession(name)
+func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, task, turnID string, runtime oneShotSeedRuntime) (string, error) {
+	sess, ok := store.FindSession(name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
@@ -107,6 +108,9 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, st *state.State, name, tas
 	}
 	if err := requireApprovalDesk(runtime); err != nil {
 		return "", err
+	}
+	if runtime.shares == nil {
+		runtime.shares = newShareLedger(store)
 	}
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess)
 	if err != nil {

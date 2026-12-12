@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -121,6 +122,92 @@ func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 	}
 	if _, err := h.authorize(ctx, []string{"session", "send", "--name", "stranger"}); err == nil {
 		t.Fatal("lead must not alpha a session it did not delegate")
+	}
+}
+
+func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, nil)
+	h := authzHub(t, st, []string{"session", "close"}, []string{"session", "archive"}, []string{"session", "interrupt"})
+	ctx := withSessionPrincipal(context.Background(), "lead")
+	for _, verb := range []string{"close", "archive", "interrupt"} {
+		for _, target := range []string{"lead", "worker"} {
+			adm, err := h.authorize(ctx, []string{"session", verb, "--name", target})
+			if err != nil {
+				t.Fatalf("lead was refused session %s on %q: %v", verb, target, err)
+			}
+			if adm.how != admittedDirect {
+				t.Fatalf("session %s on %q was admitted as %v, want direct", verb, target, adm.how)
+			}
+		}
+	}
+}
+
+func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
+	h := authzHub(t, st, []string{"session", "close"})
+	_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "close", "--name", "release"})
+	refusal, typed := errors.AsType[*accessDeniedError](err)
+	if !typed || refusal.Refusal.Kind != authz.RefusalOtherSession {
+		t.Fatalf("closing a session outside the subtree without a desk: err = %v, want an other-session refusal", err)
+	}
+}
+
+func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
+		approvalTab := newApprovalTable(io.Discard)
+		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		h := authzHub(t, st, []string{"session", "close"})
+		h.desk = hubDesk(st, approvalTab, sessionTab)
+		results := make(chan error, 1)
+		go func() {
+			_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "close", "--name", "release"})
+			results <- err
+		}()
+		id := awaitPending(t, approvalTab, 1)[0].ID
+		if !answerApproval(approvalTab, id, approval.Allow) {
+			t.Fatal("the operator's allow did not reach the pending approval")
+		}
+		if err := <-results; err != nil {
+			t.Fatalf("session close outside the subtree, allowed by the operator, was refused: %v", err)
+		}
+	})
+}
+
+func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
+		approvalTab := newApprovalTable(io.Discard)
+		sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		h := authzHub(t, st, []string{"session", "close"})
+		h.desk = hubDesk(st, approvalTab, sessionTab)
+		results := make(chan error, 1)
+		go func() {
+			_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "close", "--name", "release"})
+			results <- err
+		}()
+		synctest.Wait()
+		select {
+		case err := <-results:
+			if err == nil {
+				t.Fatal("a session closed another person's session")
+			}
+		default:
+			t.Fatal("a session asked the operator about another person's session")
+		}
+		if pending := pendingApprovals(approvalTab); len(pending) != 0 {
+			t.Fatalf("another person's session put %d approval(s) to the operator", len(pending))
+		}
+	})
+}
+
+func TestANamelessSessionCloseIsRefusedAsUnnamed(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
+	h := authzHub(t, st, []string{"session", "close"})
+	_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "close"})
+	refusal, typed := errors.AsType[*accessDeniedError](err)
+	if !typed || refusal.Refusal.Kind != authz.RefusalSessionUnnamed {
+		t.Fatalf("session close without a name: err = %v, want an unnamed refusal", err)
 	}
 }
 

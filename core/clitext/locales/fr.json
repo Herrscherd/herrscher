@@ -9434,6 +9434,11 @@
     "other": "herrscher : `{{.Verb}}` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous."
   },
   {
+    "id": "cli.host.fault.refusal_session_unnamed",
+    "description": "Erreur d'une commande de l'hôte : une session demande à fermer, archiver ou interrompre une session sans la nommer ; nomme le verbe",
+    "other": "herrscher : `{{.Verb}}` ne nomme aucune session. Une session nomme la session sur laquelle elle agit, pour que le démon distingue les siennes des autres."
+  },
+  {
     "id": "cli.host.fault.person_id_missing",
     "description": "Erreur d'une commande de l'hôte : person add ou link ne nomme aucune personne",
     "other": "herrscher : nommez la personne, par exemple `herrscher person add sam`"

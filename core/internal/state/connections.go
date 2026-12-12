@@ -75,12 +75,12 @@ func (s *State) SetDefaultConnection(connID, connectionType string, computed fun
 	if !live[connID] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	previous := slices.Clone(s.ConnectionMarks)
+	previous, previousShares := slices.Clone(s.ConnectionMarks), slices.Clone(s.Shares)
 	idx := s.ensureMarkLocked(connID, connectionType)
 	s.clearDefaultLocked(s.ConnectionMarks[idx].Owner, connectionType)
 	s.ConnectionMarks[idx].Default = true
 	s.pruneMarksLocked(live)
-	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks, s.Shares = previous, previousShares })
 }
 
 // AddDeclaredConnection stores a connection the daemon itself lists, owned by a registered person, and makes it the default of its owner and type when asked.
@@ -97,14 +97,15 @@ func (s *State) AddDeclaredConnection(connID, connectionType, owner string, make
 	if s.personIndexLocked(owner) < 0 {
 		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
 	}
-	previous := slices.Clone(s.ConnectionMarks)
+	previous, previousShares := slices.Clone(s.ConnectionMarks), slices.Clone(s.Shares)
 	mark := ConnectionMark{ID: connID, Type: connectionType, Owner: owner, Declared: true}
 	if makeDefault {
 		s.clearDefaultLocked(owner, connectionType)
 		mark.Default = true
 	}
 	s.ConnectionMarks = append(s.ConnectionMarks, mark)
-	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
+	s.dropSharesOfLocked(connID)
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks, s.Shares = previous, previousShares })
 }
 
 // CheckNewConnection reports whether an owner the daemon holds may take a connection identifier that no declared connection holds.
@@ -121,15 +122,18 @@ func (s *State) AttachConnection(connID, connectionType, owner string, makeDefau
 	if err := s.checkNewLocked(connID, owner); err != nil {
 		return err
 	}
-	previous := slices.Clone(s.ConnectionMarks)
+	previous, previousShares := slices.Clone(s.ConnectionMarks), slices.Clone(s.Shares)
 	idx := s.ensureMarkLocked(connID, connectionType)
+	if s.ConnectionMarks[idx].Owner != owner {
+		s.dropSharesOfLocked(connID)
+	}
 	if makeDefault {
 		s.clearDefaultLocked(owner, connectionType)
 	}
 	s.ConnectionMarks[idx].Owner = owner
 	s.ConnectionMarks[idx].Default = makeDefault
 	s.ConnectionMarks[idx].LastUsed = nil
-	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
+	return s.saveOrRevertLocked(func() { s.ConnectionMarks, s.Shares = previous, previousShares })
 }
 
 // HasDeclaredConnection reports whether connID is a connection the daemon holds as declared.
@@ -249,6 +253,13 @@ func (s *State) pruneMarksLocked(live map[string]bool) {
 		}
 	}
 	s.ConnectionMarks = kept
+	liveShares := s.Shares[:0]
+	for _, share := range s.Shares {
+		if live[share.Connection] {
+			liveShares = append(liveShares, share)
+		}
+	}
+	s.Shares = liveShares
 }
 
 func (s *State) clearDefaultLocked(owner, connectionType string) {

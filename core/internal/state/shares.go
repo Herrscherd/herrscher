@@ -7,25 +7,19 @@ import (
 	"time"
 )
 
-// Kinds of target a share can name, and the origins a share records.
+// The kind of target a share names, and the origin of a share made by a command.
 const (
-	ShareToPerson  = "person"
-	ShareToProject = "project"
-	ShareToAgent   = "agent"
-	ShareToOrg     = "org"
-
+	ShareToPerson      = "person"
 	ShareOriginCommand = "command"
-	ShareOriginAlways  = "always"
-	ShareOriginChat    = "chat"
 )
 
 var (
 	// ErrShareUnknown reports a share that no store holds.
 	ErrShareUnknown = errors.New("herrscher: no share of this connection with this target")
-	// ErrShareTargetUnknown reports a share whose person or project no store holds.
-	ErrShareTargetUnknown = errors.New("herrscher: no person or project of that name: the share is not created")
+	// ErrShareTargetUnknown reports a share whose person no store holds.
+	ErrShareTargetUnknown = errors.New("herrscher: no person with that identifier: the share is not created")
 	// ErrShareKindUnsupported reports a share toward a kind of target the daemon does not keep yet.
-	ErrShareKindUnsupported = errors.New("herrscher: the daemon does not share with an organization yet")
+	ErrShareKindUnsupported = errors.New("herrscher: the daemon only shares a connection with a person")
 )
 
 // Share lets a target use a connection at a level, within a scope. It is not a secret: it lives beside the connection marks.
@@ -35,7 +29,6 @@ type Share struct {
 	Kind       string     `json:"kind"`
 	Target     string     `json:"target"`
 	Level      string     `json:"level"`
-	Scope      string     `json:"scope,omitempty"`
 	Origin     string     `json:"origin"`
 	GrantedBy  string     `json:"grantedBy"`
 	CreatedAt  time.Time  `json:"createdAt"`
@@ -96,13 +89,6 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 	return s.saveOrRevertLocked(func() { s.Shares = previous })
 }
 
-// CheckShare reports whether PutShare would accept the share, without storing it.
-func (s *State) CheckShare(share Share, computed func() (map[string]bool, error)) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.checkShareLocked(share, computed)
-}
-
 func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, error)) error {
 	live, err := s.liveLocked(computed)
 	if err != nil {
@@ -158,11 +144,6 @@ func (s *State) checkShareTargetLocked(kind, target string) error {
 		if s.personIndexLocked(target) < 0 {
 			return fmt.Errorf("%w: %q", ErrShareTargetUnknown, target)
 		}
-	case ShareToProject:
-		if !slices.ContainsFunc(s.Projects, func(project Project) bool { return project.Name == target }) {
-			return fmt.Errorf("%w: %q", ErrShareTargetUnknown, target)
-		}
-	case ShareToAgent:
 	default:
 		return fmt.Errorf("%w: %q", ErrShareKindUnsupported, kind)
 	}

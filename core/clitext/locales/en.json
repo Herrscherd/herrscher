@@ -9758,42 +9758,17 @@
   {
     "id": "cli.help.cmd.connection.share",
     "description": "Partage : cli.help.cmd.connection.share",
-    "other": "give a person, an agent or a project the use of a connection: only its owner or a holder of Gérer does it"
+    "other": "give a person the use of a connection at a level: only its owner or a holder of Gérer does it"
   },
   {
     "id": "cli.help.cmd.connection.unshare",
     "description": "Partage : cli.help.cmd.connection.unshare",
-    "other": "remove a share: a session started afterwards no longer reaches the connection"
-  },
-  {
-    "id": "cli.help.param.connection.agent",
-    "description": "Partage : cli.help.param.connection.agent",
-    "other": "the agent that receives the share"
-  },
-  {
-    "id": "cli.help.param.connection.project",
-    "description": "Partage : cli.help.param.connection.project",
-    "other": "the project that receives the share"
+    "other": "remove a share and end the grants it gave"
   },
   {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
     "other": "the level granted: lire, écrire, envoyer or administrer"
-  },
-  {
-    "id": "cli.help.param.connection.scope",
-    "description": "Partage : cli.help.param.connection.scope",
-    "other": "the scope of the share, free text"
-  },
-  {
-    "id": "cli.help.param.connection.once",
-    "description": "Partage : cli.help.param.connection.once",
-    "other": "grant once, keeping no share row"
-  },
-  {
-    "id": "cli.help.param.connection.always",
-    "description": "Partage : cli.help.param.connection.always",
-    "other": "keep the share, which is the default"
   },
   {
     "id": "cli.help.param.connection.shared",
@@ -9806,19 +9781,15 @@
     "other": "{{.ID}} is shared at level {{.Level}}"
   },
   {
-    "id": "cli.host.connection.share_once",
-    "description": "Partage : cli.host.connection.share_once",
-    "other": "access granted once at level {{.Level}}: no share row is kept"
-  },
-  {
     "id": "cli.host.connection.share_removed",
     "description": "Partage : cli.host.connection.share_removed",
-    "other": "{{.ID}} is no longer shared"
+    "one": "{{.ID}} is no longer shared: 1 grant ended",
+    "other": "{{.ID}} is no longer shared: {{.Count}} grants ended"
   },
   {
     "id": "cli.host.connection.share_row",
     "description": "Partage : cli.host.connection.share_row",
-    "other": "{{.ID}}  target {{.Target}}  level {{.Level}}  scope {{.Scope}}  origin {{.Origin}}  granted by {{.GrantedBy}}  created {{.Created}}  last used {{.LastUsed}}"
+    "other": "{{.ID}}  person {{.Target}}  level {{.Level}}  origin {{.Origin}}  granted by {{.GrantedBy}}  created {{.Created}}  last used {{.LastUsed}}"
   },
   {
     "id": "cli.host.connection.share_list_empty",
@@ -9838,7 +9809,7 @@
   {
     "id": "cli.host.fault.connection_share_target",
     "description": "Partage : cli.host.fault.connection_share_target",
-    "other": "herrscher: a share names one target: a person, --agent or --project"
+    "other": "herrscher: a share names one person by identifier"
   },
   {
     "id": "cli.host.fault.connection_share_level",
@@ -9848,7 +9819,7 @@
   {
     "id": "cli.host.fault.connection_share_kind",
     "description": "Partage : cli.host.fault.connection_share_kind",
-    "other": "herrscher: the daemon does not share with an organization yet"
+    "other": "herrscher: the daemon only shares a connection with a person"
   },
   {
     "id": "cli.host.fault.connection_share_unknown",
@@ -9858,7 +9829,7 @@
   {
     "id": "cli.host.fault.connection_share_target_unknown",
     "description": "Partage : cli.host.fault.connection_share_target_unknown",
-    "other": "herrscher: no person or project of that name: the share is not created"
+    "other": "herrscher: no person with that identifier: the share is not created"
   },
   {
     "id": "cli.host.fault.connection_ref_missing",

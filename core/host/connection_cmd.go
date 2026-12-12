@@ -62,8 +62,8 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
 		connectionRevokeVerb(cliMessages, lang, relay, store),
 		connectionLogVerb(messages, cliMessages, lang, relay, store),
-		connectionShareVerb(messages, cliMessages, lang, store, catalog),
-		connectionUnshareVerb(cliMessages, lang, store),
+		connectionShareVerb(messages, cliMessages, lang, store, catalog, relay),
+		connectionUnshareVerb(cliMessages, lang, store, relay),
 	)
 }
 
@@ -83,7 +83,7 @@ func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lan
 	if connID == "" && session == "" {
 		return "", errConnectionRefMissing
 	}
-	if err := requireManage(ctx, store, connID); err != nil {
+	if err := requireRevoke(ctx, store, connID, session); err != nil {
 		return "", err
 	}
 	ended := relay.revoke(connID, session)

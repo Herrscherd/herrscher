@@ -36,15 +36,9 @@ const (
 	HostFaultAuthRefused                  = "cli.host.fault.token_refused"
 	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
 	CmdHelpConnectionUnshare              = "cli.help.cmd.connection.unshare"
-	CmdParamConnectionAgent               = "cli.help.param.connection.agent"
-	CmdParamConnectionProject             = "cli.help.param.connection.project"
 	CmdParamConnectionAccess              = "cli.help.param.connection.access"
-	CmdParamConnectionScope               = "cli.help.param.connection.scope"
-	CmdParamConnectionOnce                = "cli.help.param.connection.once"
-	CmdParamConnectionAlways              = "cli.help.param.connection.always"
 	CmdParamConnectionShared              = "cli.help.param.connection.shared"
 	HostConnectionShareAdded              = "cli.host.connection.share_added"
-	HostConnectionShareOnce               = "cli.host.connection.share_once"
 	HostConnectionShareRemoved            = "cli.host.connection.share_removed"
 	HostConnectionShareRow                = "cli.host.connection.share_row"
 	HostConnectionShareListEmpty          = "cli.host.connection.share_list_empty"
@@ -83,10 +77,9 @@ func connectionKeys() map[Key][]string {
 		HostConnectionAdded:                   {ParamID},
 		HostConnectionDefault:                 {ParamID},
 		HostConnectionRow:                     {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
-		HostConnectionShareRow:                {ParamID, ParamTarget, ParamLevel, ParamScope, ParamOrigin, ParamGrantedBy, ParamCreated, ParamLastUsed},
+		HostConnectionShareRow:                {ParamID, ParamTarget, ParamLevel, ParamOrigin, ParamGrantedBy, ParamCreated, ParamLastUsed},
 		HostConnectionShareAdded:              {ParamID, ParamLevel},
-		HostConnectionShareOnce:               {ParamLevel},
-		HostConnectionShareRemoved:            {ParamID},
+		HostConnectionShareRemoved:            {ParamID, ParamCount},
 		HostConnectionListEmpty:               nil,
 		HostConnectionNever:                   nil,
 		HostFaultConnectionOperator:           nil,
@@ -103,12 +96,7 @@ func connectionKeys() map[Key][]string {
 		HostFaultAuthRefused:                  nil,
 		CmdHelpConnectionShare:                nil,
 		CmdHelpConnectionUnshare:              nil,
-		CmdParamConnectionAgent:               nil,
-		CmdParamConnectionProject:             nil,
 		CmdParamConnectionAccess:              nil,
-		CmdParamConnectionScope:               nil,
-		CmdParamConnectionOnce:                nil,
-		CmdParamConnectionAlways:              nil,
 		CmdParamConnectionShared:              nil,
 		HostConnectionShareListEmpty:          nil,
 		HostFaultConnectionRight:              nil,

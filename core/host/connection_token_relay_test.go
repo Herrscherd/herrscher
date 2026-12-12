@@ -171,3 +171,20 @@ func TestConnectionTokenWithoutADeclaredUpstreamStaysInTheSession(t *testing.T) 
 		t.Fatalf("%s is set without an upstream, want the gateway left alone", relayBaseURLEnv)
 	}
 }
+
+func TestRawConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
+	registerTokenKind(t, "")
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	env, _, err := relaySessionAs(t, fx, relayTestProxy(t, nil), "ana")
+	if !errors.Is(err, errConnectionNotShared) {
+		t.Fatalf("err = %v, want errConnectionNotShared", err)
+	}
+	for name, value := range env {
+		if strings.Contains(value, tokenSentinel) {
+			t.Fatalf("refused session env %s carries the connection token", name)
+		}
+	}
+}

@@ -37,11 +37,11 @@ func TestPutShareRefusesUnknownTargetsAndConnections(t *testing.T) {
 	if err := s.PutShare(unknownPerson, computed("banyan:max-1")); !errors.Is(err, ErrShareTargetUnknown) {
 		t.Fatalf("unknown person: err = %v, want ErrShareTargetUnknown", err)
 	}
-	unknownConnection := Share{Connection: "banyan:ghost", Kind: ShareToAgent, Target: "reviewer", Level: "lire"}
+	unknownConnection := Share{Connection: "banyan:ghost", Kind: ShareToPerson, Target: LocalPersonID, Level: "lire"}
 	if err := s.PutShare(unknownConnection, computed("banyan:max-1")); !errors.Is(err, ErrConnectionUnknown) {
 		t.Fatalf("unknown connection: err = %v, want ErrConnectionUnknown", err)
 	}
-	orgShare := Share{Connection: "banyan:max-1", Kind: ShareToOrg, Target: "vsk", Level: "lire"}
+	orgShare := Share{Connection: "banyan:max-1", Kind: "org", Target: "vsk", Level: "lire"}
 	if err := s.PutShare(orgShare, computed("banyan:max-1")); !errors.Is(err, ErrShareKindUnsupported) {
 		t.Fatalf("org share: err = %v, want ErrShareKindUnsupported", err)
 	}
@@ -127,5 +127,51 @@ func TestConnectionOwnerDefaultsToTheLocalPerson(t *testing.T) {
 	s := newConnectionState(t)
 	if got := s.ConnectionOwner("banyan:max-1"); got != LocalPersonID {
 		t.Fatalf("owner = %q, want %q", got, LocalPersonID)
+	}
+}
+
+func TestPrunedConnectionLosesItsShares(t *testing.T) {
+	s := newConnectionState(t)
+	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("banyan:gone", "banyan", LocalPersonID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutShare(Share{Connection: "banyan:gone", Kind: ShareToPerson, Target: "sam", Level: "lire"}, computed("banyan:gone", "banyan:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.SnapshotShares(); len(got) != 0 {
+		t.Fatalf("shares of a vanished connection survived the prune: %+v", got)
+	}
+}
+
+func TestReattachedConnectionUnderAnotherOwnerLosesItsShares(t *testing.T) {
+	s := newConnectionState(t)
+	for _, id := range []string{"sam", "lea"} {
+		if err := s.AddPerson(Person{ID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AttachConnection("banyan:max-1", "banyan", LocalPersonID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: "lire"}, computed("banyan:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachConnection("banyan:max-1", "banyan", LocalPersonID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := s.ShareOf("banyan:max-1", "sam"); !found {
+		t.Fatal("re-attaching under the same owner dropped the share")
+	}
+	if err := s.AttachConnection("banyan:max-1", "banyan", "lea", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := s.ShareOf("banyan:max-1", "sam"); found {
+		t.Fatal("a share survived a change of owner")
 	}
 }

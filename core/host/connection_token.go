@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"slices"
@@ -126,25 +127,26 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	if !found {
 		return nil, noRelease, false, nil
 	}
+	owner := relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares}
+	lease, err := relayLease(req.Connection, owner)
+	if err != nil {
+		return nil, noRelease, false, fmt.Errorf("%w: %q", err, req.Connection)
+	}
 	upstream, upstreamDeclared := declaration.UpstreamOf(vendor)
 	gateway, routed := declaration.Gateway(vendor)
 	if req.Keys == nil || !upstreamDeclared || !routed {
 		return tokenEnv(decl, token), noRelease, true, nil
 	}
-	env, release, err := relayedTokenEnv(messages, req, decl, gateway, upstream, token)
+	env, release, err := relayedTokenEnv(messages, req, lease, decl, gateway, upstream, token)
 	return env, release, true, err
 }
 
-func relayedTokenEnv(messages *hostMessages, req BackendRequest, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
+func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease keyproxy.Lease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
-	lease, err := relayLease(req.Connection, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
-	if err != nil {
-		return nil, noRelease, err
-	}
 	grant, err := req.Keys.Grant(route, lease)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)

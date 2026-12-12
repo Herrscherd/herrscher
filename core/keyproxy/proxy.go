@@ -358,6 +358,16 @@ func (p *Proxy) RevokeLease(connection, session string) int {
 	})
 }
 
+// RevokePerson ends every grant of connection leased to person and returns how many it ended.
+func (p *Proxy) RevokePerson(connection, person string) int {
+	if connection == "" || person == "" {
+		return 0
+	}
+	return p.revokeWhere(func(lease Lease) bool {
+		return lease.Connection == connection && lease.Person == person
+	})
+}
+
 // RevokeConnection ends every grant of connection and returns how many it ended.
 func (p *Proxy) RevokeConnection(connection string) int {
 	return p.RevokeLease(connection, "")

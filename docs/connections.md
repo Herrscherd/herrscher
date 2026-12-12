@@ -76,27 +76,34 @@ a connector.
 The owner of a connection, and any person holding the `administrer` level on
 it, holds the Gérer right: they can share the connection, end its grants and
 read its journal. The super admin and the local principal of the daemon's own
-socket always hold it too.
+socket always hold it too. The `connection` verbs are also gated by role, so
+for now only a person with the `owner` or `operator` role reaches them, even
+when they hold `administrer` on a connection.
 
-`connection share <type:name> <person> [--access <level>] [--scope <text>]`
-gives a person a level on the connection. The level is one of `lire`, `écrire`,
-`envoyer` and `administrer`, `lire` by default. `--agent <agent>` and
-`--project <project>` name the other two targets instead of a person; a share
-names exactly one target. `--once` checks the share without recording it. A
-share is kept in the daemon state with the person who granted it and the time it
-was made.
+`connection share <type:name> <person> [--access <level>]` gives a person,
+named by their identifier, a level on the connection. The level is one of
+`lire`, `écrire`, `envoyer` and `administrer`, `lire` by default. A share is kept
+in the daemon state with the person who granted it and the time it was made.
+Sharing again with the same person replaces the level, and a changed level ends
+the grants the old one gave, so the next turn of their session leases at the new
+level.
 
-`connection unshare <type:name> <person>` removes the share, with the same
-targets as `share`. `connection list --shared` lists the shares the caller can
-see: every share for the super admin, and for anyone else the shares of the
-connections they hold the Gérer right on.
+`connection unshare <type:name> <person>` removes the share and ends the grants
+that person holds on the connection, then prints how many it ended.
+`connection list --shared` lists the shares the caller can see: every share for
+the super admin, and for anyone else the shares of the connections they hold the
+Gérer right on.
 
-A person without a share on a connection gets no lease on it, so their session
-is refused with a message saying the owner shares it with `connection share`.
+A share belongs to the connection it names. Removing the connection, or a
+connection that is no longer listed when the marks are tidied, drops its shares,
+and so does attaching the connection to another owner.
+
+A person without a share on a connection gets no lease on it and no token from
+it, relayed or not, so their session is refused with a message naming the
+connection and saying the owner shares it with `connection share`.
 The owner leases the connection at the `administrer` level. Another person
 leases it at the level of their share, and the share's last use is written when
-a lease is issued from it, not on each call. A share that names a kind of
-target the daemon does not handle yet, such as an organization, is refused.
+a lease is issued from it, not on each call.
 Provider keys (`provider:<provider>`) and gateways (`gateway:<vendor>`) belong to
 the daemon configuration, not to a person: they are not shared, and every
 session leases them at the `écrire` level.
@@ -110,9 +117,9 @@ session leases them at the `écrire` level.
 | `connection remove <type:name>` | Deletes a declared connection and its token, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
 | `connection list [--shared] [--json]` | With `--shared`, lists the shares the caller can see (see [Sharing](#sharing)). | `owner`, `operator` |
-| `connection share <type:name> <person>` | Gives a person a level on a connection, or `--agent` or `--project` as the target. | Gérer right on the connection |
-| `connection unshare <type:name> <person>` | Removes a share. | Gérer right on the connection |
-| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection, or `--session` for the owner |
+| `connection share <type:name> <person> [--access <level>]` | Gives a person a level on a connection. | Gérer right on the connection |
+| `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
+| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin |
 | `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
 
 A computed connection is created by the verb of its source:
@@ -335,8 +342,7 @@ of the connection, so a session that still holds the old grant is refused with a
 Not covered yet:
 
 - The access request flow of issue #436 (a session asks, the owner answers
-  once, always or no), and the per-type levels such as read, write or use.
-- Sharing with an organization: the target is refused until issue #438.
-- A grant made before a share was removed keeps its level until its lifetime
-  ends or it is revoked.
+  once, always or no), shares toward an agent or a project, and the per-type
+  levels such as read, write or use.
+- Sharing with an organization, issue #438.
 - The OAuth relay for connectors is a separate issue.

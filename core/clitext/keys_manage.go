@@ -133,7 +133,7 @@ func manageKeys() map[Key][]string {
 		ManageAbortedPinned:             nil,
 		ManageFindingMovesBack:          {ParamModule, ParamCurrent, ParamVersion},
 		ManageFindingContracts:          {ParamModule, ParamVersion, ParamWant, ParamHave},
-		ManageNoHostModule:              nil,
+		ManageNoHostModule:              {ParamPath},
 		ManageHostNotFound:              {ParamPath},
 		ManageNotCompiledIn:             {ParamModule},
 		ManageNoVersions:                nil,

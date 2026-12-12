@@ -923,7 +923,7 @@
   {
     "id": "cli.manage.no_host_module",
     "description": "Error: no host module was found where the command looked",
-    "other": "aucun module hôte trouvé : lancez la commande depuis le checkout de herrscher, ou passez --host DIR à chaque fois. Pour le fixer une fois, `herrscher config set --key source --value <chemin du checkout>` passe par le démon (il doit tourner), sinon écrivez la clé source dans config.json"
+    "other": "aucun module hôte trouvé : lancez la commande depuis le checkout de herrscher, ou passez --host DIR à chaque fois. Pour le fixer une fois, `herrscher config set --key source --value <chemin du checkout>` passe par le démon (il doit tourner), sinon écrivez la clé source dans {{.Path}}"
   },
   {
     "id": "cli.manage.not_compiled_in",

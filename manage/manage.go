@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
@@ -262,7 +263,7 @@ func resolveHost(messages *clitext.Messages, explicit string) (string, error) {
 			return candidate, nil
 		}
 	}
-	return "", failure(messages, errNoHostModule, clitext.ManageNoHostModule, nil)
+	return "", failure(messages, errNoHostModule, clitext.ManageNoHostModule, clitext.Params{clitext.ParamPath: config.DefaultPath()})
 }
 
 func hostCandidates() []string {

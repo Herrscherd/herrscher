@@ -60,11 +60,15 @@ func TestNoHostHintOffersTheHostFlagBeforeConfigSet(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			hint := clitext.NewMessages().For(tc.lang).Text(clitext.ManageNoHostModule, nil)
+			configFile := filepath.Join(t.TempDir(), "config.json")
+			hint := clitext.NewMessages().For(tc.lang).Text(clitext.ManageNoHostModule, clitext.Params{clitext.ParamPath: configFile})
 			hostAt := strings.Index(hint, "--host")
 			setAt := strings.Index(hint, "config set")
 			if hostAt < 0 || setAt < 0 || hostAt > setAt {
 				t.Fatalf("hint %q must name --host before the config set command", hint)
+			}
+			if !strings.Contains(hint, configFile) {
+				t.Fatalf("hint %q must name the config file %q to edit", hint, configFile)
 			}
 			if !strings.Contains(hint, tc.daemon) {
 				t.Fatalf("hint %q must say that config set goes through the daemon", hint)

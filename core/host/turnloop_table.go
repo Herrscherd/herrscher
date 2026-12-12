@@ -35,6 +35,7 @@ type sessionTable struct {
 	signIns     *signInWaits
 	ledger      *operatorPostLedger
 	keeper      *mcpregistry.Keeper
+	relay       relayHub
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
@@ -109,6 +110,13 @@ func (t *sessionTable) observe(name string, driver *sessionDriver) {
 		t.watchers = make(map[string]*sessionDriver)
 	}
 	t.watchers[name] = driver
+}
+
+func (t *sessionTable) renewLease(session string) {
+	if t == nil {
+		return
+	}
+	t.relay.renewSession(session)
 }
 
 func (t *sessionTable) forget(name string, driver *sessionDriver) {

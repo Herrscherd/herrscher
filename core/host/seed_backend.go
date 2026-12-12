@@ -33,6 +33,7 @@ type BackendRequest struct {
 	Keys         *keyproxy.Proxy
 	Models       *ModelDiscovery
 	Session      string
+	Person       string
 	SessionToken string
 	SkillRoot    string
 
@@ -83,7 +84,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if err != nil {
 		return nil, noRelease, err
 	}
-	route, err := routeFor(messages, req.ModelID, entry, req.Keys)
+	route, err := routeFor(messages, req.ModelID, entry, req.Keys, relayOwner{Session: req.Session, Person: req.Person})
 	if err != nil {
 		return nil, noRelease, err
 	}
@@ -168,11 +169,11 @@ func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, mo
 	return vendor, entry, nil
 }
 
-func routeFor(messages *hostMessages, modelID string, entry CatalogEntry, keys *keyproxy.Proxy) (modelRoute, error) {
+func routeFor(messages *hostMessages, modelID string, entry CatalogEntry, keys *keyproxy.Proxy, owner relayOwner) (modelRoute, error) {
 	if modelID == "" {
 		return modelRoute{}, nil
 	}
-	env, release, err := spawnEnvVia(messages, entry, os.Getenv, keys)
+	env, release, err := spawnEnvVia(messages, entry, os.Getenv, keys, owner)
 	if err != nil {
 		return modelRoute{}, err
 	}
@@ -256,6 +257,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess s
 		Keys:         keys,
 		Models:       models,
 		Session:      sess.Name,
+		Person:       sess.Person,
 		SessionToken: token,
 		mcpConfig:    mcpConfig,
 	})

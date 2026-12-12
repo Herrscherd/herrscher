@@ -204,7 +204,7 @@ func TestVaultSecretNeverLeaksThroughOutputsOrEvents(t *testing.T) {
 		BaseURL: server.URL,
 		Sources: []config.KeySource{{Name: "main", Vault: "arbor-main"}},
 	}}}
-	proxy, err := Open(t.Context(), keys, loader, log)
+	proxy, err := Open(t.Context(), keys, loader, log, nil)
 	if err != nil {
 		t.Fatalf("Open with a vault source: %v", err)
 	}

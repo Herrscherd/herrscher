@@ -718,6 +718,11 @@
     "other": "proxy de clés : {{.Detail}}"
   },
   {
+    "id": "serve.connection_log",
+    "description": "Le journal des connexions ne s’ouvre pas, Detail porte la cause",
+    "other": "journal des connexions : {{.Detail}}"
+  },
+  {
     "id": "serve.device_listen",
     "description": "L'écoute réseau des appareils ne démarre pas, Detail donne la cause",
     "other": "écoute des appareils impossible : {{.Detail}}"
@@ -1438,6 +1443,11 @@
     "id": "connection.type_unknown",
     "description": "connection add nomme un type qui ne peut pas être déclaré ; Name est ce type",
     "other": "herrscher : {{.Name}} n’est pas un type qu’une connexion déclarée peut avoir : un backend ou une famille de connecteur"
+  },
+  {
+    "id": "connection.limit_invalid",
+    "description": "connection log nomme une limite qui n’est pas un entier positif ; Name est la valeur donnée",
+    "other": "herrscher : {{.Name}} n’est pas une limite valide : donner un nombre entier positif"
   },
   {
     "id": "connection.name_invalid",

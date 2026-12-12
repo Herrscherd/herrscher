@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/config"
 )
 
@@ -50,6 +52,11 @@ func openProxy(t *testing.T, upstreamURL string, provider config.ProviderKeys, k
 
 func openProxyWithLog(t *testing.T, upstreamURL string, provider config.ProviderKeys, log *slog.Logger, keys ...string) *Proxy {
 	t.Helper()
+	return openProxyRecorded(t, upstreamURL, provider, log, nil, keys...)
+}
+
+func openProxyRecorded(t *testing.T, upstreamURL string, provider config.ProviderKeys, log *slog.Logger, recorder Recorder, keys ...string) *Proxy {
+	t.Helper()
 	env := make(map[string]string)
 	sources := make([]config.KeySource, 0, len(keys))
 	for index, value := range keys {
@@ -61,7 +68,7 @@ func openProxyWithLog(t *testing.T, upstreamURL string, provider config.Provider
 	provider.Sources = sources
 	loader := Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
 	keysConfig := &config.KeysConfig{Providers: map[string]config.ProviderKeys{testPool: provider}}
-	proxy, err := Open(context.Background(), keysConfig, loader, log)
+	proxy, err := Open(context.Background(), keysConfig, loader, log, recorder)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -75,15 +82,30 @@ func openProxyWithLog(t *testing.T, upstreamURL string, provider config.Provider
 
 func grantFor(t *testing.T, proxy *Proxy) Grant {
 	t.Helper()
+	return grantWith(t, proxy, testLease(contracts.LevelWrite))
+}
+
+func grantWith(t *testing.T, proxy *Proxy, lease Lease) Grant {
+	t.Helper()
 	route, ok := proxy.Provider(testPool)
 	if !ok {
 		t.Fatal("arbor route missing")
 	}
-	grant, err := proxy.Grant(route)
+	grant, err := proxy.Grant(route, lease)
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
 	return grant
+}
+
+func testLease(level contracts.Level) Lease {
+	return Lease{
+		Connection: "provider:" + testPool,
+		Session:    "session-1",
+		Person:     "person-1",
+		Level:      level,
+		TTL:        time.Hour,
+	}
 }
 
 func post(t *testing.T, grant Grant, body string) (int, string) {

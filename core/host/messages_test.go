@@ -368,6 +368,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"account.proxy_home_create":          nil,
 		"connection.unknown_owner":           {"Name"},
 		"connection.connectors_unreadable":   {"Family"},
+		"connection.limit_invalid":           {"Name"},
+		"serve.connection_log":               {"Detail"},
 		"connector.add_requested":            {"Family", "Instance", "Kind", "Command"},
 		"connector.link_unrecorded":          nil,
 		"operator.ledger_unreadable":         {"Family"},

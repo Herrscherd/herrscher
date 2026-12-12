@@ -22,7 +22,7 @@ func keysWithUpstream(t *testing.T, upstream string, env map[string]string) *key
 		backendfixture.Provider: {BaseURL: upstream, Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger())
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger(), nil)
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)
 	}

@@ -4,6 +4,7 @@ package keyproxy
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
@@ -37,6 +38,7 @@ const (
 const (
 	tokenBytes        = 32
 	tokenPrefix       = "hsk_"
+	tombstoneLimit    = 256
 	readHeaderTimeout = 10 * time.Second
 	shutdownTimeout   = 5 * time.Second
 	dialTimeout       = 30 * time.Second
@@ -55,11 +57,20 @@ var (
 	ErrNoListener = errors.New("key proxy could not bind a loopback port")
 )
 
-// Route is what a grant forwards to: upstream, key header and key pool.
+// Route is what a grant forwards to: upstream, key header and key pool. LevelOf names the level a
+// request needs; when nil, reads need the read level and every other method needs the write level.
 type Route struct {
 	Upstream *url.URL
 	Auth     AuthStyle
 	Pool     *Pool
+	LevelOf  func(*http.Request) contracts.Level
+}
+
+func (r Route) levelOf(request *http.Request) contracts.Level {
+	if r.LevelOf != nil {
+		return r.LevelOf(request)
+	}
+	return defaultLevel(request)
 }
 
 // Grant is the base URL and token a spawned CLI receives in place of its key.
@@ -77,8 +88,16 @@ func (g Grant) Release() {
 }
 
 type grant struct {
-	route Route
-	token string
+	route   Route
+	lease   Lease
+	expires time.Time
+}
+
+type tombstone struct {
+	digest  [sha256.Size]byte
+	route   Route
+	lease   Lease
+	outcome Outcome
 }
 
 // Proxy is the running reverse proxy, created by Open and closed by Close.
@@ -89,21 +108,25 @@ type Proxy struct {
 	listener  net.Listener
 	server    *http.Server
 	served    chan struct{}
+	recorder  Recorder
+	now       func() time.Time
 
 	budget *bodyBudget
 
 	mu     sync.Mutex
 	grants map[string]*grant
+	tombs  []tombstone
 	closed bool
 }
 
 // Open loads every configured key and starts serving; it returns ErrDisabled when the proxy is off.
-func Open(ctx context.Context, keys *config.KeysConfig, loader Loader, log *slog.Logger) (*Proxy, error) {
+// The recorder, when not nil, keeps every call the proxy relays or refuses.
+func Open(ctx context.Context, keys *config.KeysConfig, loader Loader, log *slog.Logger, recorder Recorder) (*Proxy, error) {
 	loaded, err := Load(ctx, keys, loader)
 	if err != nil {
 		return nil, err
 	}
-	return loaded.Serve(ctx, log)
+	return loaded.Serve(ctx, log, recorder)
 }
 
 // Loaded holds every configured key, read and checked, before the proxy listens.
@@ -149,9 +172,14 @@ func checkProvider(ctx context.Context, name string, provider config.ProviderKey
 	return nil
 }
 
+// Enabled tells whether the proxy has keys to serve.
+func (l Loaded) Enabled() bool {
+	return l.providers != nil
+}
+
 // Serve binds the loopback listener and starts forwarding with the loaded keys;
 // it returns ErrDisabled for the zero Loaded that a disabled Load leaves.
-func (l Loaded) Serve(ctx context.Context, log *slog.Logger) (*Proxy, error) {
+func (l Loaded) Serve(ctx context.Context, log *slog.Logger, recorder Recorder) (*Proxy, error) {
 	providers := l.providers
 	if providers == nil {
 		return nil, ErrDisabled
@@ -166,6 +194,8 @@ func (l Loaded) Serve(ctx context.Context, log *slog.Logger) (*Proxy, error) {
 		transport: newTransport(),
 		listener:  listener,
 		served:    make(chan struct{}),
+		recorder:  recorder,
+		now:       time.Now,
 		budget:    &bodyBudget{limit: maxBufferedBytes},
 		grants:    make(map[string]*grant),
 	}
@@ -274,8 +304,12 @@ func GatewayRoute(upstream *url.URL, auth AuthStyle, key Secret) Route {
 	return Route{Upstream: upstream, Auth: auth, Pool: SingleKeyPool(key.Name(), key)}
 }
 
-// Grant mints a token for one spawn, valid until Revoke or Close.
-func (p *Proxy) Grant(route Route) (Grant, error) {
+// Grant mints a token for one spawn, valid for the lease: it expires once its time to live passes
+// without a call, and every admitted call or RenewSession pushes that deadline back.
+func (p *Proxy) Grant(route Route, lease Lease) (Grant, error) {
+	if err := lease.validate(); err != nil {
+		return Grant{}, err
+	}
 	token, err := newToken()
 	if err != nil {
 		return Grant{}, err
@@ -285,7 +319,7 @@ func (p *Proxy) Grant(route Route) (Grant, error) {
 	if p.closed {
 		return Grant{}, ErrProxyClosed
 	}
-	p.grants[token] = &grant{route: route, token: token}
+	p.grants[token] = &grant{route: route, lease: lease, expires: p.now().Add(lease.TTL)}
 	return Grant{
 		BaseURL: "http://" + p.listener.Addr().String(),
 		Token:   token,
@@ -301,11 +335,86 @@ func newToken() (string, error) {
 	return tokenPrefix + base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// Revoke ends the grant that owns token.
+// Revoke ends the grant that owns token; the next call presenting it is refused as revoked.
 func (p *Proxy) Revoke(token string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	entry, found := p.grants[token]
+	if !found {
+		return
+	}
 	delete(p.grants, token)
+	p.bury(token, entry, OutcomeRevoked)
+}
+
+// RevokeLease ends every grant of connection, or only those of session when session is not empty,
+// and returns how many it ended.
+func (p *Proxy) RevokeLease(connection, session string) int {
+	if connection == "" {
+		return 0
+	}
+	return p.revokeWhere(func(lease Lease) bool {
+		return lease.Connection == connection && (session == "" || lease.Session == session)
+	})
+}
+
+// RevokeConnection ends every grant of connection and returns how many it ended.
+func (p *Proxy) RevokeConnection(connection string) int {
+	return p.RevokeLease(connection, "")
+}
+
+// RevokeSession ends every grant of session and returns how many it ended.
+func (p *Proxy) RevokeSession(session string) int {
+	if session == "" {
+		return 0
+	}
+	return p.revokeWhere(func(lease Lease) bool { return lease.Session == session })
+}
+
+// RenewSession pushes the deadline of every grant of session to now plus its time to live, lapsed or
+// not, and returns how many grants it renewed.
+func (p *Proxy) RenewSession(session string) int {
+	if session == "" {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	renewed := 0
+	for _, entry := range p.grants {
+		if entry.lease.Session == session {
+			entry.expires = now.Add(entry.lease.TTL)
+			renewed++
+		}
+	}
+	return renewed
+}
+
+func (p *Proxy) revokeWhere(match func(Lease) bool) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	ended := 0
+	for token, entry := range p.grants {
+		if !match(entry.lease) {
+			continue
+		}
+		delete(p.grants, token)
+		p.bury(token, entry, OutcomeRevoked)
+		ended++
+	}
+	return ended
+}
+
+func (p *Proxy) bury(token string, entry *grant, outcome Outcome) {
+	p.tombs = append(p.tombs, tombstone{
+		digest:  sha256.Sum256([]byte(token)),
+		route:   entry.route,
+		lease:   entry.lease,
+		outcome: outcome,
+	})
+	if excess := len(p.tombs) - tombstoneLimit; excess > 0 {
+		p.tombs = slices.Delete(p.tombs, 0, excess)
+	}
 }
 
 // Close revokes every grant and stops the listener.
@@ -325,16 +434,67 @@ func (p *Proxy) Close(ctx context.Context) error {
 	return err
 }
 
-func (p *Proxy) lookup(presented string) (*grant, bool) {
+type standing int
+
+const (
+	standingUnknown standing = iota
+	standingAdmitted
+	standingLevelRefused
+	standingDead
+)
+
+type verdict struct {
+	standing standing
+	route    Route
+	lease    Lease
+	required contracts.Level
+	outcome  Outcome
+}
+
+func (p *Proxy) currentTime() time.Time {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.now()
+}
+
+func (p *Proxy) admit(presented string, request *http.Request, now time.Time) verdict {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if entry, found := p.grantFor(presented); found {
+		required := entry.route.levelOf(request)
+		if !now.Before(entry.expires) {
+			return verdict{standing: standingDead, route: entry.route, lease: entry.lease, required: required, outcome: OutcomeExpired}
+		}
+		if !levelReaches(entry.lease.Level, required) {
+			return verdict{standing: standingLevelRefused, route: entry.route, lease: entry.lease, required: required}
+		}
+		entry.expires = now.Add(entry.lease.TTL)
+		return verdict{standing: standingAdmitted, route: entry.route, lease: entry.lease, required: required}
+	}
+	if stone, found := p.tombstoneFor(presented); found {
+		return verdict{standing: standingDead, route: stone.route, lease: stone.lease, required: stone.route.levelOf(request), outcome: stone.outcome}
+	}
+	return verdict{standing: standingUnknown}
+}
+
+func (p *Proxy) grantFor(presented string) (*grant, bool) {
 	var found *grant
-	for _, entry := range p.grants {
-		if subtle.ConstantTimeCompare([]byte(presented), []byte(entry.token)) == 1 {
+	for token, entry := range p.grants {
+		if subtle.ConstantTimeCompare([]byte(presented), []byte(token)) == 1 {
 			found = entry
 		}
 	}
 	return found, found != nil
+}
+
+func (p *Proxy) tombstoneFor(presented string) (tombstone, bool) {
+	digest := sha256.Sum256([]byte(presented))
+	for index := range p.tombs {
+		if subtle.ConstantTimeCompare(digest[:], p.tombs[index].digest[:]) == 1 {
+			return p.tombs[index], true
+		}
+	}
+	return tombstone{}, false
 }
 
 func presentedToken(header http.Header) string {
@@ -348,13 +508,85 @@ func presentedToken(header http.Header) string {
 	return ""
 }
 
-// ServeHTTP authenticates the spawn that made the request and forwards it.
+// ServeHTTP authenticates the spawn that made the request, checks its level, forwards it, and
+// records the call under the connection it belongs to.
 func (p *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	entry, ok := p.lookup(presentedToken(request.Header))
-	if !ok {
-		p.log.Warn("key proxy refused a request without a valid token", "path", request.URL.Path)
-		http.Error(writer, "unknown or revoked proxy token", http.StatusUnauthorized)
-		return
+	now := p.currentTime()
+	result := p.admit(presentedToken(request.Header), request, now)
+	call := Call{
+		Time:       now,
+		Connection: result.lease.Connection,
+		Person:     result.lease.Person,
+		Session:    result.lease.Session,
+		Method:     request.Method,
+		Path:       request.URL.Path,
+		Level:      result.required,
 	}
-	p.forward(writer, request, entry.route)
+	switch result.standing {
+	case standingUnknown:
+		p.log.Warn("key proxy refused a request without a valid token", "path", request.URL.Path)
+		http.Error(writer, unknownGrantMessage, http.StatusUnauthorized)
+	case standingDead:
+		call.Outcome, call.Status = result.outcome, http.StatusUnauthorized
+		p.record(call)
+		http.Error(writer, deadTokenMessage(result.lease.Connection, result.outcome), http.StatusUnauthorized)
+	case standingLevelRefused:
+		call.Outcome, call.Status = OutcomeRefusedLevel, http.StatusForbidden
+		p.record(call)
+		http.Error(writer, levelMessage(result.lease, result.required), http.StatusForbidden)
+	case standingAdmitted:
+		relayed := &statusWriter{ResponseWriter: writer}
+		p.forward(relayed, request, result.route)
+		call.Status = relayed.code()
+		call.Outcome = outcomeOf(call.Status)
+		p.record(call)
+	}
+}
+
+const unknownGrantMessage = "unknown or revoked proxy token"
+
+func deadTokenMessage(connection string, outcome Outcome) string {
+	return fmt.Sprintf("the proxy token of connection %s is %s", connection, outcome)
+}
+
+func levelMessage(lease Lease, required contracts.Level) string {
+	return fmt.Sprintf("connection %s: the token holds level %s, the call needs level %s", lease.Connection, lease.Level, required)
+}
+
+func outcomeOf(status int) Outcome {
+	if status >= http.StatusInternalServerError {
+		return OutcomeFailed
+	}
+	return OutcomeDone
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+
+	status int
+}
+
+func (w *statusWriter) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusWriter) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(data)
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *statusWriter) code() int {
+	if w.status == 0 {
+		return http.StatusOK
+	}
+	return w.status
 }

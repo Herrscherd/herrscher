@@ -77,6 +77,9 @@ func (d *sessionDriver) enterTurn(ctx context.Context) bool {
 	select {
 	case d.turn <- struct{}{}:
 		d.running.Store(true)
+		if d.renewLease != nil {
+			d.renewLease(d.name)
+		}
 		return true
 	case <-ctx.Done():
 		return false

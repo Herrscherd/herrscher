@@ -95,3 +95,23 @@ func TestAnUnlinkedMemberAnswersTheAgentsQuestionButNotAnApproval(t *testing.T) 
 		t.Fatal("an unlinked member answered an approval")
 	}
 }
+
+func TestALinkedViewerCannotAnswerTheAgentsQuestionButAMemberCan(t *testing.T) {
+	h, st := ownedHub(t)
+	if _, err := st.LinkIdentities(state.LocalPersonID, []string{"chat:8", "chat:9"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetRole("chat:8", "viewer", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetRole("chat:9", "member", ""); err != nil {
+		t.Fatal(err)
+	}
+	pick := []string{"session", "pick", "--name=revue", "--value=yes"}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:8"), pick); err == nil {
+		t.Fatal("a linked viewer answered the agent's question")
+	}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), pick); err != nil {
+		t.Fatalf("a linked member could not answer the agent's question: %v", err)
+	}
+}

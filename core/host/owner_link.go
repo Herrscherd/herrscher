@@ -1,6 +1,7 @@
 package host
 
 import (
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -49,8 +50,16 @@ func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool 
 		return false
 	}
 	path, input, ok := h.reg.Resolve(args)
-	if !ok || len(path) != 2 || path[0] != nsSession || path[1] != "pick" {
-		return false
+	return ok && isPlainChoice(path, input)
+}
+
+func isPlainChoice(path []string, input contracts.Input) bool {
+	return slices.Equal(path, []string{nsSession, "pick"}) && !strings.HasPrefix(input.Get("value"), approvalPickPrefix)
+}
+
+func choiceAnsweredAsMessage(path []string, input contracts.Input) []string {
+	if isPlainChoice(path, input) {
+		return []string{nsSession, "send"}
 	}
-	return !strings.HasPrefix(input.Get("value"), approvalPickPrefix)
+	return path
 }

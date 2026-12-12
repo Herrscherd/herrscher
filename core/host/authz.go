@@ -172,10 +172,10 @@ const (
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	principal := principalOf(ctx)
 	h.linkDeclaredOwner(principal)
-	if h.answersPlainChoice(principal, args) {
-		return admission{}, nil
-	}
 	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+		if h.answersPlainChoice(principal, args) {
+			return admission{}, nil
+		}
 		return admission{}, h.localized(errIdentityUnlinked)
 	}
 	role := h.roleOf(principal)
@@ -194,6 +194,7 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 			return admission{}, err
 		}
 	}
+	path = choiceAnsweredAsMessage(path, input)
 	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
 		Principal:   principal,

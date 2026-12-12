@@ -496,19 +496,14 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 }
 
 func (h *hub) admitChat(ctx context.Context, name string) error {
-	principal := principalOf(ctx)
-	if principal.ID == "" {
-		return nil
-	}
-	h.linkDeclaredOwner(principal)
-	if h.unlinkedIdentity(principal) != "" {
-		return nil
-	}
-	_, err := h.authorize(ctx, []string{nsSession, "send", "--" + paramName, name})
-	return err
+	return h.admitSpeaker(ctx, "send", name)
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) error {
+	return h.admitSpeaker(ctx, "create", name)
+}
+
+func (h *hub) admitSpeaker(ctx context.Context, verb, name string) error {
 	principal := principalOf(ctx)
 	if principal.ID == "" {
 		return nil
@@ -517,6 +512,6 @@ func (h *hub) admitCreate(ctx context.Context, name string) error {
 	if h.unlinkedIdentity(principal) != "" {
 		return nil
 	}
-	_, err := h.authorize(ctx, []string{nsSession, "create", "--" + paramName, name})
+	_, err := h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})
 	return err
 }

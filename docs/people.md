@@ -38,9 +38,10 @@ local operator acts for everyone.
 The person is the principal of a chat identity: a chat message reaches a session
 through the same check as `session send`, and creating a session from a linked
 identity checks `session create` the same way. A session an unlinked identity
-opens still belongs to `local` for now, so its own tools act with the local
-person's grants. Giving such a session a person of its own needs a person state
-the model does not express yet.
+opens still belongs to `local`, since no person holds that identity, but it is
+marked a guest: its own tools act with viewer rights, so it can read and never
+create, write or escalate. Linking the identity to a person later does not
+change a session already open.
 
 ## Roles
 

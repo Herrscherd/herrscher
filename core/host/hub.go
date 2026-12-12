@@ -568,7 +568,7 @@ func (h *hub) Send(ctx context.Context, name string, in contracts.Inbound) error
 	if err := h.admitChat(ctx, name); err != nil {
 		return err
 	}
-	if !h.sessions.Submit(ctx, name, in) {
+	if !h.sessions.Submit(context.WithoutCancel(ctx), name, in) {
 		return contracts.ErrNoSession
 	}
 	return nil

@@ -34,6 +34,9 @@ func (h *hub) roleOf(principal authz.Principal) authz.Role {
 	if h.actsAsDeclaredOwner(principal) {
 		return authz.RoleOwner
 	}
+	if principal.Session != "" && h.st != nil && h.st.IsGuestSession(principal.Session) {
+		return authz.RoleViewer
+	}
 	return authz.RoleOf(principal, h.roleNames())
 }
 

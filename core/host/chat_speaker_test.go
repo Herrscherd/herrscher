@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -34,7 +35,7 @@ func TestSendRefusesAGatewayWhoseRoleMayNotSend(t *testing.T) {
 	linkedGateway(t, st, "alex", "chat:1", "viewer")
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
-	if err == nil || err == contracts.ErrNoSession {
+	if err == nil || errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a viewer's message was let through to the session: %v", err)
 	}
 }
@@ -44,7 +45,7 @@ func TestSendRefusesAGatewayIdentityOnAnotherPersonsSession(t *testing.T) {
 	linkedGateway(t, st, "alex", "chat:1", "operator")
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
-	if err == nil || err == contracts.ErrNoSession {
+	if err == nil || errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("an identity linked to alex wrote into sam's session: %v", err)
 	}
 }
@@ -56,7 +57,7 @@ func TestSendAdmitsAnUnlinkedIdentityEvenWhenRolesExist(t *testing.T) {
 	}
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
-	if err != contracts.ErrNoSession {
+	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("an unlinked identity was not admitted to talk: %v", err)
 	}
 }
@@ -65,7 +66,7 @@ func TestSendToAnAbsentSessionGivesErrNoSession(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(withLocalPrincipal(context.Background()), "absente", contracts.Inbound{Text: "x"})
-	if err != contracts.ErrNoSession {
+	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a message to an absent session gave %v, want ErrNoSession", err)
 	}
 }
@@ -73,7 +74,7 @@ func TestSendToAnAbsentSessionGivesErrNoSession(t *testing.T) {
 func TestSendWithoutAPrincipalTrustsTheCallerAndGivesErrNoSessionWhenAbsent(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := chatHub(t, st, []string{"session", "send"})
-	if err := h.Send(context.Background(), "absente", contracts.Inbound{Text: "x"}); err != contracts.ErrNoSession {
+	if err := h.Send(context.Background(), "absente", contracts.Inbound{Text: "x"}); !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a call without a principal gave %v, want ErrNoSession", err)
 	}
 }

@@ -494,3 +494,29 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, role)
 	return allowed
 }
+
+func (h *hub) admitChat(ctx context.Context, name string) error {
+	principal := principalOf(ctx)
+	if principal.ID == "" {
+		return nil
+	}
+	h.linkDeclaredOwner(principal)
+	if h.unlinkedIdentity(principal) != "" {
+		return nil
+	}
+	_, err := h.authorize(ctx, []string{nsSession, "send", "--" + paramName, name})
+	return err
+}
+
+func (h *hub) admitCreate(ctx context.Context, name string) error {
+	principal := principalOf(ctx)
+	if principal.ID == "" {
+		return nil
+	}
+	h.linkDeclaredOwner(principal)
+	if h.unlinkedIdentity(principal) != "" {
+		return nil
+	}
+	_, err := h.authorize(ctx, []string{nsSession, "create", "--" + paramName, name})
+	return err
+}

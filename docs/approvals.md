@@ -324,7 +324,8 @@ addressed to. See [People](people.md#approvals).
 An identity that no person holds is refused as well, whatever its role, because
 it acts for no one and so cannot answer for the person a request is addressed
 to. The refusal gives the remedy, `herrscher person link <person> <identity>`
-([People](people.md#unlinked-identities)).
+([People](people.md#unlinked-identities)). Talking to a session is the one verb
+it may run, since the gateway decides who speaks.
 
 Locally this is a guardrail rather than a wall: the agent and the daemon run
 under one account, so nothing stops a determined agent from looking for the

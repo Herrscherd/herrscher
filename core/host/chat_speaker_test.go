@@ -1,0 +1,131 @@
+package host
+
+import (
+	"context"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func chatHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
+	t.Helper()
+	h := authzHub(t, st, verbs...)
+	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	return h
+}
+
+func linkedGateway(t *testing.T, st *state.State, person, identity, role string) {
+	t.Helper()
+	if err := st.AddPerson(state.Person{ID: person}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkIdentities(person, []string{identity}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetRole(identity, role, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSendRefusesAGatewayWhoseRoleMayNotSend(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	linkedGateway(t, st, "alex", "chat:1", "viewer")
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
+	if err == nil || err == contracts.ErrNoSession {
+		t.Fatalf("a viewer's message was let through to the session: %v", err)
+	}
+}
+
+func TestSendRefusesAGatewayIdentityOnAnotherPersonsSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	linkedGateway(t, st, "alex", "chat:1", "operator")
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
+	if err == nil || err == contracts.ErrNoSession {
+		t.Fatalf("an identity linked to alex wrote into sam's session: %v", err)
+	}
+}
+
+func TestSendAdmitsAnUnlinkedIdentityEvenWhenRolesExist(t *testing.T) {
+	st := authzState(t, nil, nil)
+	if _, err := st.SetRole("chat:9", "viewer", ""); err != nil {
+		t.Fatal(err)
+	}
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
+	if err != contracts.ErrNoSession {
+		t.Fatalf("an unlinked identity was not admitted to talk: %v", err)
+	}
+}
+
+func TestSendToAnAbsentSessionGivesErrNoSession(t *testing.T) {
+	st := authzState(t, nil, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(withLocalPrincipal(context.Background()), "absente", contracts.Inbound{Text: "x"})
+	if err != contracts.ErrNoSession {
+		t.Fatalf("a message to an absent session gave %v, want ErrNoSession", err)
+	}
+}
+
+func TestSendWithoutAPrincipalTrustsTheCallerAndGivesErrNoSessionWhenAbsent(t *testing.T) {
+	st := authzState(t, nil, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	if err := h.Send(context.Background(), "absente", contracts.Inbound{Text: "x"}); err != contracts.ErrNoSession {
+		t.Fatalf("a call without a principal gave %v, want ErrNoSession", err)
+	}
+}
+
+func TestCreateFromAGatewayWhoseRoleMayNotCreateIsRefused(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{"session", "create"}, &got)
+	linkedGateway(t, h.st, "alex", "chat:1", "member")
+	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:1"), contracts.CreateSession{Name: "main"}); err == nil {
+		t.Fatal("a member created a session")
+	}
+	if got.Get("name") != "" {
+		t.Fatalf("a refused create still ran with %+v", got.Args)
+	}
+}
+
+func TestCreateFromALinkedOwnerRunsAndKeepsItsName(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{"session", "create"}, &got)
+	linkedGateway(t, h.st, "alex", "chat:1", "owner")
+	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:1"), contracts.CreateSession{Name: "main"}); err != nil {
+		t.Fatalf("an owner's create was refused: %v", err)
+	}
+	if got.Get("name") != "main" {
+		t.Fatalf("an owner's create did not run: %+v", got.Args)
+	}
+}
+
+func TestCreateArgsCarriesHostModelAccountAndEffort(t *testing.T) {
+	args := createArgs(contracts.CreateSession{Name: "main", Host: "box", Model: "spec-model", Account: "acct", Effort: "high"}, "", "")
+	for key, want := range map[string]string{"host": "box", "model": "spec-model", "account": "acct", "effort": "high"} {
+		if args[key] != want {
+			t.Fatalf("%s = %q, want %q (args %+v)", key, args[key], want, args)
+		}
+	}
+}
+
+func TestCreateArgsKeepsTheCoordinatedModelOverTheSpecModel(t *testing.T) {
+	args := createArgs(contracts.CreateSession{Name: "main", Model: "spec-model"}, "claude", "coordinated-model")
+	if args["model"] != "coordinated-model" {
+		t.Fatalf("model = %q, the coordinated model must win over the spec model", args["model"])
+	}
+	if args["vendor"] != "claude" {
+		t.Fatalf("vendor = %q, want claude", args["vendor"])
+	}
+}
+
+func TestCreateArgsOmitsUnsetHostModelAccountAndEffort(t *testing.T) {
+	args := createArgs(contracts.CreateSession{Name: "main"}, "", "")
+	for _, key := range []string{"host", "model", "account", "effort"} {
+		if _, ok := args[key]; ok {
+			t.Fatalf("unset %s must be absent: %+v", key, args)
+		}
+	}
+}

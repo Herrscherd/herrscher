@@ -329,6 +329,9 @@ func (h *hub) CreateCoordinated(ctx context.Context, spec contracts.CreateSessio
 }
 
 func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+	if err := h.admitCreate(ctx, spec.Name); err != nil {
+		return contracts.Result{}, err
+	}
 	args := createArgs(spec, vendor, model)
 	return h.reconciling(ctx, func() (contracts.Result, error) {
 		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
@@ -349,7 +352,13 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 	setStr("cmd", spec.Cmd)
 	setStr("backend", spec.Backend)
 	setStr("vendor", vendor)
+	if model == "" {
+		model = spec.Model
+	}
 	setStr("model", model)
+	setStr("host", spec.Host)
+	setStr("account", spec.Account)
+	setStr("effort", spec.Effort)
 	setStr(paramAgent, spec.Agent)
 	setStr("memory_project", spec.MemoryProject)
 	setStr("memory_agent", spec.MemoryAgent)
@@ -553,6 +562,16 @@ func (h *hub) Interrupt(name string) bool {
 
 func (h *hub) Submit(name string, in contracts.Inbound) bool {
 	return h.sessions.Submit(context.Background(), name, in)
+}
+
+func (h *hub) Send(ctx context.Context, name string, in contracts.Inbound) error {
+	if err := h.admitChat(ctx, name); err != nil {
+		return err
+	}
+	if !h.sessions.Submit(ctx, name, in) {
+		return contracts.ErrNoSession
+	}
+	return nil
 }
 
 func (h *hub) Pick(name, value string) bool {

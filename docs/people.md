@@ -35,6 +35,13 @@ An identity acts for its own person only. An identity linked to `alex` that
 asks for a session of `sam` is refused, and the refusal names both people. The
 local operator acts for everyone.
 
+The person is the principal of a chat identity: a chat message reaches a session
+through the same check as `session send`, and creating a session from a linked
+identity checks `session create` the same way. A session an unlinked identity
+opens still belongs to `local` for now, so its own tools act with the local
+person's grants. Giving such a session a person of its own needs a person state
+the model does not express yet.
+
 ## Roles
 
 Each identity holds a role through `role grant`, as before. The roles are:
@@ -65,7 +72,9 @@ Grant more on purpose with `device pair --role operator` (or another role).
 ## Unlinked identities
 
 A chat identity that no person holds is refused every verb, even while no role
-is granted, and the refusal gives the remedy:
+is granted, and the refusal gives the remedy. The one exception is talking to a
+session: a message from such an identity is admitted, because the gateway's own
+filter decides who may talk, as it does for a plain choice:
 
     herrscher person link <person> <identity>
 

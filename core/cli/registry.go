@@ -394,6 +394,15 @@ func isParam(c contracts.Cmd, name string) (contracts.Param, bool) {
 	return contracts.Param{}, false
 }
 
+func flagParam(c contracts.Cmd, typed string) (string, contracts.Param, bool) {
+	if param, ok := isParam(c, typed); ok {
+		return typed, param, true
+	}
+	hyphenated := strings.ReplaceAll(typed, "_", "-")
+	param, ok := isParam(c, hyphenated)
+	return hyphenated, param, ok
+}
+
 func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, error) {
 	input := contracts.Input{Args: make(map[string]string)}
 	for index := 0; index < len(rest); index++ {
@@ -415,10 +424,10 @@ func (r *Registry) parse(cmd contracts.Cmd, rest []string) (contracts.Input, err
 }
 
 func (r *Registry) parseFlag(cmd contracts.Cmd, rest []string, index int, input contracts.Input) (int, error) {
-	name, inline, isInline := strings.Cut(strings.TrimPrefix(rest[index], "--"), "=")
-	param, ok := isParam(cmd, name)
+	typed, inline, isInline := strings.Cut(strings.TrimPrefix(rest[index], "--"), "=")
+	name, param, ok := flagParam(cmd, typed)
 	if !ok {
-		return 0, usageFailure(r.messages, errUnknownFlag, clitext.Params{clitext.ParamCommand: strings.Join(cmd.Path, " "), clitext.ParamName: name})
+		return 0, usageFailure(r.messages, errUnknownFlag, clitext.Params{clitext.ParamCommand: strings.Join(cmd.Path, " "), clitext.ParamName: typed})
 	}
 	if isInline {
 		input.Args[name] = inline

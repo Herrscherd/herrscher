@@ -238,10 +238,6 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{}, nil)
-}
-
 func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{

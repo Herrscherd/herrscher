@@ -441,7 +441,7 @@ func seedBackendSettings(t *testing.T, sess state.Session) contracts.PluginConfi
 		got = cfg
 		return seedBackend{}, nil
 	})
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	return got

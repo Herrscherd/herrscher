@@ -44,6 +44,7 @@ const (
 	HostConnectionShareListEmpty          = "cli.host.connection.share_list_empty"
 	HostFaultConnectionRight              = "cli.host.fault.connection_right"
 	HostFaultConnectionNotShared          = "cli.host.fault.connection_not_shared"
+	HostFaultConnectionRawTokenLevel      = "cli.host.fault.connection_raw_token_level"
 	HostFaultConnectionShareTarget        = "cli.host.fault.connection_share_target"
 	HostFaultConnectionShareLevel         = "cli.host.fault.connection_share_level"
 	HostFaultConnectionShareKind          = "cli.host.fault.connection_share_kind"
@@ -101,6 +102,7 @@ func connectionKeys() map[Key][]string {
 		HostConnectionShareListEmpty:          nil,
 		HostFaultConnectionRight:              nil,
 		HostFaultConnectionNotShared:          nil,
+		HostFaultConnectionRawTokenLevel:      nil,
 		HostFaultConnectionShareTarget:        nil,
 		HostFaultConnectionShareLevel:         nil,
 		HostFaultConnectionShareKind:          nil,

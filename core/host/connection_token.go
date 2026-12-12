@@ -127,18 +127,28 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	if !found {
 		return nil, noRelease, false, nil
 	}
-	owner := relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares}
-	lease, err := relayLease(req.Connection, owner)
+	lease, err := req.connectionLease()
 	if err != nil {
-		return nil, noRelease, false, fmt.Errorf("%w: %q", err, req.Connection)
+		return nil, noRelease, false, err
 	}
 	upstream, upstreamDeclared := declaration.UpstreamOf(vendor)
 	gateway, routed := declaration.Gateway(vendor)
 	if req.Keys == nil || !upstreamDeclared || !routed {
+		if lease.Level != contracts.LevelAdmin {
+			return nil, noRelease, false, fmt.Errorf("%w: %q", errConnectionRawTokenLevel, req.Connection)
+		}
 		return tokenEnv(decl, token), noRelease, true, nil
 	}
 	env, release, err := relayedTokenEnv(messages, req, lease, decl, gateway, upstream, token)
 	return env, release, true, err
+}
+
+func (req BackendRequest) connectionLease() (keyproxy.Lease, error) {
+	lease, err := relayLease(req.Connection, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
+	if err != nil {
+		return keyproxy.Lease{}, fmt.Errorf("%w: %q", err, req.Connection)
+	}
+	return lease, nil
 }
 
 func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease keyproxy.Lease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
@@ -158,6 +168,9 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	decl, declared := declaration.Token(plugin.Manifest.Kind)
 	if !declared || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
 		return nil
+	}
+	if _, err := req.connectionLease(); err != nil {
+		return err
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {

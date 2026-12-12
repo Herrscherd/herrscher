@@ -9792,6 +9792,11 @@
     "other": "herrscher : la connexion n'est pas partagée avec cette personne : son propriétaire la partage avec `herrscher connection share`"
   },
   {
+    "id": "cli.host.fault.connection_raw_token_level",
+    "description": "Partage : cli.host.fault.connection_raw_token_level",
+    "other": "herrscher : cette connexion ne remet son jeton brut qu'au niveau administrer, et ne déclare aucun upstream que le proxy de clés pourrait restreindre"
+  },
+  {
     "id": "cli.host.fault.connection_share_target",
     "description": "Partage : cli.host.fault.connection_share_target",
     "other": "herrscher : un partage vise une seule personne, par son identifiant"

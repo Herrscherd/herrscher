@@ -68,8 +68,10 @@ func grantorOf(ctx context.Context, store *state.State) string {
 	return state.LocalPersonID
 }
 
+const shareArgCount = 2
+
 func sharePersonOf(input contracts.Input) (string, error) {
-	if len(input.Rest) != 2 {
+	if len(input.Rest) != shareArgCount {
 		return "", errConnectionShareTarget
 	}
 	person := strings.TrimSpace(input.Rest[1])

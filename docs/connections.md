@@ -101,6 +101,8 @@ and so does attaching the connection to another owner.
 A person without a share on a connection gets no lease on it and no token from
 it, relayed or not, so their session is refused with a message naming the
 connection and saying the owner shares it with `connection share`.
+The same refusal comes before the daemon reads the limits of a token connection,
+so a person without a share learns nothing of the token's state.
 The owner leases the connection at the `administrer` level. Another person
 leases it at the level of their share, and the share's last use is written when
 a lease is issued from it, not on each call.
@@ -119,7 +121,7 @@ session leases them at the `écrire` level.
 | `connection list [--shared] [--json]` | With `--shared`, lists the shares the caller can see (see [Sharing](#sharing)). | `owner`, `operator` |
 | `connection share <type:name> <person> [--access <level>]` | Gives a person a level on a connection. | Gérer right on the connection |
 | `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
-| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin |
+| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
 | `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
 
 A computed connection is created by the verb of its source:
@@ -304,7 +306,9 @@ and the proxy substitutes the stored OAuth token as `Authorization: Bearer` on t
 way to the upstream. The journal names the connection, never the token. This
 applies when the key proxy runs and the backend declares both its upstream and its
 gateway; without the proxy, or for a backend that declares no upstream, the token
-goes into the session environment as before. `connection remove` ends the grants
+goes into the session environment as before, and only for the owner or an
+`administrer` share: the proxy cannot narrow a raw token, so a narrower share is
+refused there with a message naming the connection. `connection remove` ends the grants
 of the connection, so a session that still holds the old grant is refused with a
 401.
 

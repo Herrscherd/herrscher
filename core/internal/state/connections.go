@@ -254,9 +254,9 @@ func (s *State) pruneMarksLocked(live map[string]bool) {
 	}
 	s.ConnectionMarks = kept
 	liveShares := s.Shares[:0]
-	for _, share := range s.Shares {
-		if live[share.Connection] {
-			liveShares = append(liveShares, share)
+	for idx := range s.Shares {
+		if live[s.Shares[idx].Connection] {
+			liveShares = append(liveShares, s.Shares[idx])
 		}
 	}
 	s.Shares = liveShares

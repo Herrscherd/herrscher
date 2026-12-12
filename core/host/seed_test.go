@@ -20,8 +20,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
+
+func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy) (contracts.Backend, error) {
+	return newSeedBackendWithToken(ctx, messages, sess, keys, nil, newLimitsCache(), "", sessionMCPConfig{}, nil)
+}
 
 func vendorPrecedencePlugins() []contracts.Plugin {
 	return []contracts.Plugin{
@@ -171,7 +176,7 @@ func TestNewSeedBackendResolvesRelativeWorktreeOnce(t *testing.T) {
 	})
 
 	sess := state.Session{Vendor: "otherkind", Worktree: relative}
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	if gotDir != worker {
@@ -282,7 +287,7 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "")
 
 	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}
-	_, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil, nil)
+	_, err := newSeedBackend(context.Background(), newHostMessages(), sess, nil)
 	if err == nil {
 		t.Fatal("newSeedBackend succeeded with a gateway-route model and no gateway credentials; want fail-closed error")
 	}
@@ -291,7 +296,7 @@ func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
 	}
 
 	legacy := state.Session{Vendor: backendfixture.Kind}
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), legacy, nil, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), legacy, nil); err != nil {
 		t.Fatalf("legacy path (no ModelID) failed: %v", err)
 	}
 }
@@ -447,7 +452,7 @@ func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
 	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
 	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, Account: "perso"}, keys, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, Account: "perso"}, keys); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	env := contracts.ParseEnvSetting(settings()["env"])
@@ -481,7 +486,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 		settings = cfg.Settings
 		return seedBackend{}, nil
 	})
-	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys, nil); err != nil {
+	if _, err := newSeedBackend(context.Background(), newHostMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	for name, value := range contracts.ParseEnvSetting(settings["env"]) {

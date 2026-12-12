@@ -98,8 +98,8 @@ func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, ta
 	return runOneShotSeedIDWithRuntime(ctx, hostState, name, task, turnID, runtime)
 }
 
-func runOneShotSeedIDWithRuntime(ctx context.Context, st *state.State, name, task, turnID string, runtime oneShotSeedRuntime) (string, error) {
-	sess, ok := st.FindSession(name)
+func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, task, turnID string, runtime oneShotSeedRuntime) (string, error) {
+	sess, ok := store.FindSession(name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
@@ -110,7 +110,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, st *state.State, name, tas
 		return "", err
 	}
 	if runtime.shares == nil {
-		runtime.shares = newShareLedger(st)
+		runtime.shares = newShareLedger(store)
 	}
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess)
 	if err != nil {

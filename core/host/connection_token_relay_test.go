@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -186,5 +188,72 @@ func TestRawConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 		if strings.Contains(value, tokenSentinel) {
 			t.Fatalf("refused session env %s carries the connection token", name)
 		}
+	}
+}
+
+func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) BackendRequest {
+	t.Helper()
+	if err := fx.store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
+		t.Fatal(err)
+	}
+	putShareTest(t, fx.store, relayConnection, string(level))
+	return BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
+}
+
+func TestRawConnectionTokenIsRefusedBelowTheAdministrerLevel(t *testing.T) {
+	registerTokenKind(t, "")
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	req := shareRelayConnection(t, fx, contracts.LevelRead)
+	env, _, err := sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+	if !errors.Is(err, errConnectionRawTokenLevel) {
+		t.Fatalf("err = %v, want errConnectionRawTokenLevel", err)
+	}
+	for name, value := range env {
+		if strings.Contains(value, tokenSentinel) {
+			t.Fatalf("refused session env %s carries the connection token", name)
+		}
+	}
+}
+
+func TestRawConnectionTokenReachesAnAdministrerShare(t *testing.T) {
+	registerTokenKind(t, "")
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	req := shareRelayConnection(t, fx, contracts.LevelAdmin)
+	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+	if err != nil {
+		t.Fatalf("sessionEnv: %v", err)
+	}
+	defer release()
+	if env[relayTokenEnv] != tokenSentinel {
+		t.Fatalf("%s = %q, want the raw token for an administrer share", relayTokenEnv, env[relayTokenEnv])
+	}
+}
+
+func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
+	registerTokenKind(t, "")
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	probed := false
+	plugin := contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: relayTokenKind},
+		Limits: func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+			probed = true
+			return contracts.LimitReport{}, nil
+		},
+	}
+	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
+	if err := req.connectionTokenRefusal(t.Context(), newHostMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
+		t.Fatalf("err = %v, want errConnectionNotShared", err)
+	}
+	if probed {
+		t.Fatal("the limits probe ran with a token the person holds no share of")
 	}
 }

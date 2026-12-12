@@ -372,14 +372,14 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	if Undeclared(req, role) {
 		return false, Refusal{}
 	}
+	if req.Principal.Session != "" && isUnnamedRefused(verb) && req.Subject.Session == "" {
+		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
+	}
 	if !permits(role, verb, req.Contributed, req.class()) {
 		return false, refusal(req, role, verb)
 	}
 	if levelRefused(req, role) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: role, Level: req.Access.Level}
-	}
-	if req.Principal.Session != "" && isUnnamedRefused(verb) && req.Subject.Session == "" {
-		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}

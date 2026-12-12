@@ -348,10 +348,10 @@ Limits:
   operator decides each call (`Escalable` in
   `core/internal/authz/authz.go`). The verbs that touch drives (`drive`), the
   environment (`env set/unset`, secret keys refused) and the budget (capped by
-  the parent) are guarded by `guardSessionCall` (`core/host/session_guards.go`). A
-  restart of the daemon by a session is limited to once per window. A process on
-  the host can act on its own session and on the sessions it delegated, and on
-  nothing else.
+  the parent) are guarded by `guardSessionCall`
+  (`core/host/session_guards.go`). A restart of the daemon by a session is
+  limited to once per window. A process on the host can act on its own session
+  and on the sessions it delegated, and on nothing else.
 
 ## Route ssh
 

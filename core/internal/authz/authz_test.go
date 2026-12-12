@@ -372,7 +372,7 @@ func TestALifecycleVerbOnAnotherPersonsSessionIsNeverPutToTheOperator(t *testing
 
 func TestALifecycleVerbThatNamesNoSessionIsRefusedOutright(t *testing.T) {
 	for _, role := range []Role{RoleAgent, RoleSteward} {
-		for _, verb := range []string{"close", "archive", "interrupt"} {
+		for _, verb := range []string{"close", "archive", "interrupt", "end"} {
 			request := Request{Principal: SessionPrincipal("revue"), Path: []string{"session", verb}}
 			ok, why := Decide(request, role)
 			if ok || why.Kind != RefusalSessionUnnamed {

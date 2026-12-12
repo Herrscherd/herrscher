@@ -4,7 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -42,6 +45,29 @@ func TestResolveHost(t *testing.T) {
 			}
 			if got != tc.want {
 				t.Fatalf("resolveHost = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNoHostHintOffersTheHostFlagBeforeConfigSet(t *testing.T) {
+	cases := []struct {
+		name, daemon string
+		lang         i18n.Language
+	}{
+		{name: "french", lang: i18n.French, daemon: "démon"},
+		{name: "english", lang: i18n.English, daemon: "daemon"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hint := clitext.NewMessages().For(tc.lang).Text(clitext.ManageNoHostModule, nil)
+			hostAt := strings.Index(hint, "--host")
+			setAt := strings.Index(hint, "config set")
+			if hostAt < 0 || setAt < 0 || hostAt > setAt {
+				t.Fatalf("hint %q must name --host before the config set command", hint)
+			}
+			if !strings.Contains(hint, tc.daemon) {
+				t.Fatalf("hint %q must say that config set goes through the daemon", hint)
 			}
 		})
 	}

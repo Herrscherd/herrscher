@@ -923,7 +923,7 @@
   {
     "id": "cli.manage.no_host_module",
     "description": "Error: no host module was found where the command looked",
-    "other": "no host module found: run the command from the herrscher checkout, or set it once with `herrscher config set --key source --value <checkout path>` (or pass --host DIR)"
+    "other": "no host module found: run the command from the herrscher checkout, or pass --host DIR each time. To set it once, `herrscher config set --key source --value <checkout path>` goes through the daemon (it must be running), otherwise write the source key in config.json"
   },
   {
     "id": "cli.manage.not_compiled_in",

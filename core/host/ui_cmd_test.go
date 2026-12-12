@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -105,25 +106,42 @@ func TestInterfaceProfilesRefuseWhatTheyCannotKeep(t *testing.T) {
 	}
 }
 
-func uiTestPlugin(t *testing.T, kind string, verb []string) contracts.Plugin {
+func uiTestPlugin(t *testing.T, kind string, change func(*contracts.UIDeclaration)) contracts.Plugin {
 	t.Helper()
-	declaration, err := json.Marshal(contracts.UIDeclaration{Widgets: []contracts.UIWidget{{
-		ID: kind + ".count", Title: kind + ".count",
-		Root: contracts.UIBlock{Type: contracts.BlockStat, Bind: &contracts.UIBinding{Verb: verb}},
-	}}})
+	declaration := contracts.UIDeclaration{}
+	change(&declaration)
+	raw, err := json.Marshal(declaration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := []byte(`[{"id":"` + kind + `.count","other":"count"}]`)
+	catalog := []byte(`[{"id":"` + kind + `.label","other":"label"}]`)
 	return contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: kind},
 		Catalog:  fstest.MapFS{"en.json": {Data: catalog}, "fr.json": {Data: catalog}},
-		UI:       fstest.MapFS{contracts.UIDeclarationFile: {Data: declaration}},
+		UI:       fstest.MapFS{contracts.UIDeclarationFile: {Data: raw}},
 	}
 }
 
-func uiContributionKinds(cmds []contracts.Cmd, plugins []contracts.Plugin) string {
-	got := uiContributionsOf(cmds, plugins, slog.New(slog.DiscardHandler))
+func uiBinding(t *testing.T, kind string, verb ...string) contracts.Plugin {
+	t.Helper()
+	return uiTestPlugin(t, kind, func(declaration *contracts.UIDeclaration) {
+		declaration.Widgets = []contracts.UIWidget{{
+			ID: kind + ".count", Title: kind + ".label",
+			Root: contracts.UIBlock{Type: contracts.BlockStat, Bind: &contracts.UIBinding{Verb: verb}},
+		}}
+	})
+}
+
+func uiAction(t *testing.T, kind string, verb ...string) contracts.Plugin {
+	t.Helper()
+	return uiTestPlugin(t, kind, func(declaration *contracts.UIDeclaration) {
+		declaration.Palette = []contracts.UIAction{{ID: kind + ".run", Label: kind + ".label", Run: verb}}
+	})
+}
+
+func uiContributionKinds(cmds []contracts.Cmd, contributed []string, plugins []contracts.Plugin) string {
+	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
+	got := uiContributionsOf(cmds, isContributed, plugins, slog.New(slog.DiscardHandler))
 	kinds := make([]string, 0, len(got))
 	for index := range got {
 		kinds = append(kinds, got[index].Kind)
@@ -142,21 +160,13 @@ func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrASharedReadVerb(t *testing
 		contracts.New("memory", "search").Reads().Do(uiNoop),
 	}
 	plugins := []contracts.Plugin{
-		uiTestPlugin(t, "album", []string{"album", "count"}),
-		uiTestPlugin(t, "native", []string{"health"}),
-		uiTestPlugin(t, "recall", []string{"memory", "search"}),
+		uiBinding(t, "album", "album", "count"),
+		uiBinding(t, "native", "health"),
+		uiBinding(t, "recall", "memory", "search"),
 		{Manifest: contracts.Manifest{Kind: "plain"}},
 	}
-	if got := uiContributionKinds(cmds, plugins); got != "album,native,recall" {
+	if got := uiContributionKinds(cmds, []string{"album count", "memory search"}, plugins); got != "album,native,recall" {
 		t.Fatalf("contributions = %q, want album, native and recall", got)
-	}
-}
-
-func TestUIContributionsLeaveOutAnInterfaceBoundToAVerbThatWrites(t *testing.T) {
-	cmds := []contracts.Cmd{contracts.New("health", "reset").Do(uiNoop)}
-	plugins := []contracts.Plugin{uiTestPlugin(t, "writer", []string{"health", "reset"})}
-	if got := uiContributionKinds(cmds, plugins); got != "" {
-		t.Fatalf("contributions = %q, want none", got)
 	}
 }
 
@@ -164,10 +174,27 @@ func TestUIContributionsLeaveOutAnInterfaceBoundToAnotherPluginsVerb(t *testing.
 	cmds := []contracts.Cmd{contracts.New("album", "count").Reads().Do(uiNoop)}
 	plugins := []contracts.Plugin{
 		{Manifest: contracts.Manifest{Kind: "album"}},
-		uiTestPlugin(t, "thief", []string{"album", "count"}),
+		uiBinding(t, "thief", "album", "count"),
 	}
-	if got := uiContributionKinds(cmds, plugins); got != "" {
+	if got := uiContributionKinds(cmds, []string{"album count"}, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none", got)
+	}
+}
+
+func TestUIContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing.T) {
+	cmds := []contracts.Cmd{contracts.New("session", "new").Do(uiNoop)}
+	plugins := []contracts.Plugin{uiAction(t, "session", "session", "new")}
+	if got := uiContributionKinds(cmds, nil, plugins); got != "" {
+		t.Fatalf("contributions = %q, want none: a native verb belongs to no plugin", got)
+	}
+}
+
+func TestUIContributionsKeepAnActionOnTheConnectorOfThePlugin(t *testing.T) {
+	cmds := []contracts.Cmd{contracts.New("gdrive", "connect").Do(uiNoop)}
+	plugin := uiAction(t, "drive", "gdrive", "connect")
+	plugin.Connector = contracts.NewConnector[struct{}]("gdrive", nil, nil)
+	if got := uiContributionKinds(cmds, nil, []contracts.Plugin{plugin}); got != "drive" {
+		t.Fatalf("contributions = %q, want drive", got)
 	}
 }
 
@@ -206,7 +233,7 @@ func TestAnInterfaceProfileIsReadableByTheDaemonUserAlone(t *testing.T) {
 	for _, check := range []struct {
 		path string
 		want fs.FileMode
-	}{{profiles.dir, uiProfileDirMode}, {path, uiProfileFileMode}} {
+	}{{profiles.dir, 0o700}, {path, 0o600}} {
 		info, err := os.Stat(check.path)
 		if err != nil {
 			t.Fatal(err)

@@ -49,7 +49,7 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, store *state.
 
 func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, log *slog.Logger) contracts.Cmd {
 	contributions := sync.OnceValues(func() ([]byte, error) {
-		return json.Marshal(uiContributionsOf(reg.Commands(), plugins(), log))
+		return json.Marshal(uiContributionsOf(reg.Commands(), reg.Contributed, plugins(), log))
 	})
 	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
@@ -60,17 +60,8 @@ func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, l
 		})
 }
 
-func uiContributionsOf(cmds []contracts.Cmd, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
-	kinds := make(map[string]bool, len(plugins))
-	for index := range plugins {
-		kinds[plugins[index].Manifest.Kind] = true
-	}
-	var shared []contracts.Cmd
-	for index := range cmds {
-		if !kinds[familyOf(cmds[index].Path)] {
-			shared = append(shared, cmds[index])
-		}
-	}
+func uiContributionsOf(cmds []contracts.Cmd, contributed func([]string) bool, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
+	ownedBy, shared := verbsByOwner(cmds, contributed, plugins)
 	bundles := protocol.UIContributions{}
 	for index := range plugins {
 		plugin := &plugins[index]
@@ -79,7 +70,7 @@ func uiContributionsOf(cmds []contracts.Cmd, plugins []contracts.Plugin, log *sl
 		}
 		bundle, err := contracts.LoadUI(plugin)
 		if err == nil {
-			err = bundle.CheckVerbs(commandsOf(cmds, plugin.Manifest.Kind), shared)
+			err = bundle.CheckVerbs(ownedBy[index], shared)
 		}
 		if err != nil {
 			log.Warn("plugin interface left out", "plugin", plugin.Manifest.Kind, "err", err)
@@ -90,14 +81,32 @@ func uiContributionsOf(cmds []contracts.Cmd, plugins []contracts.Plugin, log *sl
 	return bundles
 }
 
-func commandsOf(cmds []contracts.Cmd, kind string) []contracts.Cmd {
-	var own []contracts.Cmd
-	for index := range cmds {
-		if familyOf(cmds[index].Path) == kind {
-			own = append(own, cmds[index])
+func verbsByOwner(cmds []contracts.Cmd, contributed func([]string) bool, plugins []contracts.Plugin) ([][]contracts.Cmd, []contracts.Cmd) {
+	owned := make([]bool, len(cmds))
+	ownedBy := make([][]contracts.Cmd, len(plugins))
+	for index := range plugins {
+		for cmd := range cmds {
+			if ownedByPlugin(&plugins[index], cmds[cmd].Path, contributed) {
+				owned[cmd] = true
+				ownedBy[index] = append(ownedBy[index], cmds[cmd])
+			}
 		}
 	}
-	return own
+	var shared []contracts.Cmd
+	for index := range cmds {
+		if !owned[index] {
+			shared = append(shared, cmds[index])
+		}
+	}
+	return ownedBy, shared
+}
+
+func ownedByPlugin(plugin *contracts.Plugin, path []string, contributed func([]string) bool) bool {
+	family := familyOf(path)
+	if plugin.Connector != nil && family == plugin.Connector.Family() {
+		return true
+	}
+	return family == plugin.Manifest.Kind && contributed(path)
 }
 
 func familyOf(path []string) string {

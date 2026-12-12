@@ -34,6 +34,9 @@ func (h *hub) roleOf(principal authz.Principal) authz.Role {
 	if h.actsAsDeclaredOwner(principal) {
 		return authz.RoleOwner
 	}
+	if principal.Session != "" && h.st != nil && h.st.IsGuestSession(principal.Session) {
+		return authz.RoleViewer
+	}
 	return authz.RoleOf(principal, h.roleNames())
 }
 
@@ -46,11 +49,11 @@ func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
 }
 
 func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool {
-	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) {
+	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) || strings.HasPrefix(principal.ID, unverifiedPrefix) {
 		return false
 	}
 	path, input, ok := h.reg.Resolve(args)
-	return ok && isPlainChoice(path, input)
+	return ok && isPlainChoice(path, input) && h.guestMayTalkTo(input.Get(paramName))
 }
 
 func isPlainChoice(path []string, input contracts.Input) bool {

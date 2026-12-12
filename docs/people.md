@@ -35,6 +35,13 @@ An identity acts for its own person only. An identity linked to `alex` that
 asks for a session of `sam` is refused, and the refusal names both people. The
 local operator acts for everyone.
 
+The person is the principal of a chat identity: a message from a linked
+identity reaches a session through the same check as `session send`, and
+creating a session from a linked identity checks `session create` the same way.
+A gateway that claims a reserved principal (`local`, `session:<name>`,
+`device:<id>`) is treated as an unlinked identity that may do nothing, so it can
+neither talk, answer a choice nor create.
+
 ## Roles
 
 Each identity holds a role through `role grant`, as before. The roles are:
@@ -68,6 +75,22 @@ A chat identity that no person holds is refused every verb, even while no role
 is granted, and the refusal gives the remedy:
 
     herrscher person link <person> <identity>
+
+Two exceptions keep a support channel working, because the gateway's own filter
+decides who may talk there, as it does for a plain choice:
+
+- It may talk to a session that belongs to `local`, and answer a plain choice
+  there. A session of another person refuses it with the same remedy.
+- It may open a session. Only the name, channel, project of this machine picked
+  in the channel, the shared flag, the agent and the budget caps are kept; the
+  repository to clone or to work in, machine, model, account, effort, command,
+  backend, parent, base, memory, extractor and journal it asks for are dropped,
+  so the session runs on the defaults and never clones with the forge token of
+  the host. The session belongs to `local`,
+  since no person holds that identity, but it is marked a guest: its own tools
+  act with viewer rights, so it reads and never creates, writes or escalates.
+  Linking the identity to a person later does not change a session already
+  open.
 
 A device that no person holds is refused as well, once a role is granted. Until
 then a device keeps the rules it had. Only the local shell, the `local` identity,

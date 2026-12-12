@@ -56,6 +56,7 @@ func (f *countingPRForge) PullRequest(ctx context.Context, ref contracts.PullReq
 
 func newPRWatchTestWatcher(t *testing.T, st *state.State, client contracts.Forge, clock *prWatchTestClock) *prWatcher {
 	t.Helper()
+	registerTestForgeHost(t)
 	lang := fixedLanguage(i18n.English)
 	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(clock))
 	w.clock = clock
@@ -65,8 +66,6 @@ func newPRWatchTestWatcher(t *testing.T, st *state.State, client contracts.Forge
 }
 
 func prWatchTestContext(t *testing.T) context.Context {
-	t.Helper()
-	registerTestForgeHost(t)
 	t.Helper()
 	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
 	t.Cleanup(cancel)

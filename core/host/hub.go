@@ -334,12 +334,30 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 		return contracts.Result{}, err
 	}
 	if guest {
-		spec.Host, spec.Model, spec.Account, spec.Effort = "", "", "", ""
+		spec, vendor, model = guestSpec(spec), "", ""
 	}
 	args := createArgs(spec, vendor, model)
 	return h.reconciling(ctx, func() (contracts.Result, error) {
 		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
 	})
+}
+
+func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
+	return contracts.CreateSession{
+		Name:           spec.Name,
+		ChannelID:      spec.ChannelID,
+		Project:        spec.Project,
+		Repo:           spec.Repo,
+		Clone:          spec.Clone,
+		Gateways:       spec.Gateways,
+		Shared:         spec.Shared,
+		Agent:          spec.Agent,
+		ProjectPinned:  spec.ProjectPinned,
+		CostCap:        spec.CostCap,
+		TokenCap:       spec.TokenCap,
+		CohortCostCap:  spec.CohortCostCap,
+		CohortTokenCap: spec.CohortTokenCap,
+	}
 }
 
 func createArgs(spec contracts.CreateSession, vendor, model string) map[string]string {

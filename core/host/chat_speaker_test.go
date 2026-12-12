@@ -165,16 +165,61 @@ func TestCreateRefusesAReservedPrincipalForgedByAGateway(t *testing.T) {
 func TestCreateFromAnUnlinkedIdentityDropsItsMachineAndAccountChoices(t *testing.T) {
 	var got contracts.Input
 	h := hubWith(t, []string{"session", "create"}, &got)
-	spec := contracts.CreateSession{Name: "support", Host: "box", Model: "big", Account: "autre", Effort: "high"}
+	spec := contracts.CreateSession{Name: "support", Project: "aide", Host: "box", Model: "big", Account: "autre", Effort: "high", Cmd: "sh", Backend: "autre", Parent: "revue", Base: "dev", Extractor: "x", Journal: "j"}
 	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), spec); err != nil {
 		t.Fatalf("an unlinked identity could not open a session: %v", err)
 	}
 	if got.Get("name") != "support" {
 		t.Fatalf("the create did not run: %+v", got.Args)
 	}
-	for _, key := range []string{"host", "model", "account", "effort"} {
+	if got.Get("project") != "aide" {
+		t.Fatalf("the project picked in the channel was lost: %+v", got.Args)
+	}
+	for _, key := range []string{"host", "model", "account", "effort", "cmd", "backend", "parent", "base", "extractor", "journal"} {
 		if got.Get(key) != "" {
 			t.Fatalf("an unlinked identity chose %s=%q", key, got.Get(key))
+		}
+	}
+}
+
+func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{"session", "create"}, &got)
+	if _, err := h.CreateCoordinated(contracts.WithPrincipal(context.Background(), "chat:9"), contracts.CreateSession{Name: "support"}, "acme", "big"); err != nil {
+		t.Fatalf("an unlinked identity could not open a session: %v", err)
+	}
+	if got.Get("model") != "" || got.Get("vendor") != "" {
+		t.Fatalf("a guest session kept a chosen model: %+v", got.Args)
+	}
+}
+
+func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "support"}}, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
+	if !errors.Is(err, contracts.ErrNoSession) {
+		t.Fatalf("an unlinked identity was refused on a session of local: %v", err)
+	}
+}
+
+func TestAPlainChoiceFromAnUnlinkedIdentityReachesOnlyALocalSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "support"}, {Name: "revue", Person: "sam"}}, nil)
+	h := authzHub(t, st, []string{"session", "pick"})
+	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
+	if _, err := h.authorize(ctx, []string{"session", "pick", "--name=support", "--value=oui"}); err != nil {
+		t.Fatalf("a plain choice on a session of local was refused: %v", err)
+	}
+	if _, err := h.authorize(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}); err == nil {
+		t.Fatal("an identity nobody holds answered a choice in sam's session")
+	}
+}
+
+func TestAPlainChoiceFromAForgedReservedPrincipalIsRefused(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "support"}}, nil)
+	h := authzHub(t, st, []string{"session", "pick"})
+	for _, forged := range []string{"local", "session:autre", "device:phone"} {
+		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), forged), []string{"session", "pick", "--name=support", "--value=oui"}); err == nil {
+			t.Fatalf("a gateway claiming %q answered a choice", forged)
 		}
 	}
 }

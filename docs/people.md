@@ -40,7 +40,7 @@ identity reaches a session through the same check as `session send`, and
 creating a session from a linked identity checks `session create` the same way.
 A gateway that claims a reserved principal (`local`, `session:<name>`,
 `device:<id>`) is treated as an unlinked identity that may do nothing, so it can
-neither talk nor create.
+neither talk, answer a choice nor create.
 
 ## Roles
 
@@ -79,10 +79,13 @@ is granted, and the refusal gives the remedy:
 Two exceptions keep a support channel working, because the gateway's own filter
 decides who may talk there, as it does for a plain choice:
 
-- It may talk to a session that belongs to `local`. A session of another person
-  refuses it with the same remedy.
-- It may open a session. The machine, model, account and effort it asks for are
-  dropped, so the session runs on the defaults. The session belongs to `local`,
+- It may talk to a session that belongs to `local`, and answer a plain choice
+  there. A session of another person refuses it with the same remedy.
+- It may open a session. Only the name, channel, project or repository picked in
+  the channel, the shared flag, the agent and the budget caps are kept; the
+  machine, model, account, effort, command, backend, parent, base, memory,
+  extractor and journal it asks for are dropped, so the session runs on the
+  defaults. The session belongs to `local`,
   since no person holds that identity, but it is marked a guest: its own tools
   act with viewer rights, so it reads and never creates, writes or escalates.
   Linking the identity to a person later does not change a session already

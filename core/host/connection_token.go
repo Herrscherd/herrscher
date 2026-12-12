@@ -120,16 +120,16 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	if !declared || req.Account != "" || req.Connection == "" {
 		return nil, noRelease, false, nil
 	}
+	lease, err := req.connectionLease()
+	if err != nil {
+		return nil, noRelease, false, err
+	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
 		return nil, noRelease, false, wrapHost(messages, err, "account.token_read", nil)
 	}
 	if !found {
 		return nil, noRelease, false, nil
-	}
-	lease, err := req.connectionLease()
-	if err != nil {
-		return nil, noRelease, false, err
 	}
 	upstream, upstreamDeclared := declaration.UpstreamOf(vendor)
 	gateway, routed := declaration.Gateway(vendor)

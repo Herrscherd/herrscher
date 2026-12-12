@@ -9794,7 +9794,7 @@
   {
     "id": "cli.host.fault.connection_raw_token_level",
     "description": "Partage : cli.host.fault.connection_raw_token_level",
-    "other": "herrscher : cette connexion ne remet son jeton brut qu'au niveau administrer, et ne déclare aucun upstream que le proxy de clés pourrait restreindre"
+    "other": "herrscher : cette connexion ne remet son jeton brut qu'au niveau administrer : le proxy de clés ne tourne pas, ou le backend ne déclare aucun upstream qu'il pourrait restreindre"
   },
   {
     "id": "cli.host.fault.connection_share_target",

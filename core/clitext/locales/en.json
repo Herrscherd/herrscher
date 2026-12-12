@@ -9809,7 +9809,7 @@
   {
     "id": "cli.host.fault.connection_raw_token_level",
     "description": "Partage : cli.host.fault.connection_raw_token_level",
-    "other": "herrscher: this connection hands its raw token only at the administrer level, and declares no upstream the key proxy could narrow"
+    "other": "herrscher: this connection hands its raw token only at the administrer level: the key proxy does not run, or the backend declares no upstream it could narrow"
   },
   {
     "id": "cli.host.fault.connection_share_target",

@@ -9756,6 +9756,111 @@
     "other": "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
   },
   {
+    "id": "cli.help.cmd.connection.share",
+    "description": "Partage : cli.help.cmd.connection.share",
+    "other": "give a person, an agent or a project the use of a connection: only its owner or a holder of Gérer does it"
+  },
+  {
+    "id": "cli.help.cmd.connection.unshare",
+    "description": "Partage : cli.help.cmd.connection.unshare",
+    "other": "remove a share: a session started afterwards no longer reaches the connection"
+  },
+  {
+    "id": "cli.help.param.connection.agent",
+    "description": "Partage : cli.help.param.connection.agent",
+    "other": "the agent that receives the share"
+  },
+  {
+    "id": "cli.help.param.connection.project",
+    "description": "Partage : cli.help.param.connection.project",
+    "other": "the project that receives the share"
+  },
+  {
+    "id": "cli.help.param.connection.access",
+    "description": "Partage : cli.help.param.connection.access",
+    "other": "the level granted: lire, écrire, envoyer or administrer"
+  },
+  {
+    "id": "cli.help.param.connection.scope",
+    "description": "Partage : cli.help.param.connection.scope",
+    "other": "the scope of the share, free text"
+  },
+  {
+    "id": "cli.help.param.connection.once",
+    "description": "Partage : cli.help.param.connection.once",
+    "other": "grant once, keeping no share row"
+  },
+  {
+    "id": "cli.help.param.connection.always",
+    "description": "Partage : cli.help.param.connection.always",
+    "other": "keep the share, which is the default"
+  },
+  {
+    "id": "cli.help.param.connection.shared",
+    "description": "Partage : cli.help.param.connection.shared",
+    "other": "list the shares instead of the connections"
+  },
+  {
+    "id": "cli.host.connection.share_added",
+    "description": "Partage : cli.host.connection.share_added",
+    "other": "{{.ID}} is shared at level {{.Level}}"
+  },
+  {
+    "id": "cli.host.connection.share_once",
+    "description": "Partage : cli.host.connection.share_once",
+    "other": "access granted once at level {{.Level}}: no share row is kept"
+  },
+  {
+    "id": "cli.host.connection.share_removed",
+    "description": "Partage : cli.host.connection.share_removed",
+    "other": "{{.ID}} is no longer shared"
+  },
+  {
+    "id": "cli.host.connection.share_row",
+    "description": "Partage : cli.host.connection.share_row",
+    "other": "{{.ID}}  target {{.Target}}  level {{.Level}}  scope {{.Scope}}  origin {{.Origin}}  granted by {{.GrantedBy}}  created {{.Created}}  last used {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.share_list_empty",
+    "description": "Partage : cli.host.connection.share_list_empty",
+    "other": "no share"
+  },
+  {
+    "id": "cli.host.fault.connection_right",
+    "description": "Partage : cli.host.fault.connection_right",
+    "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
+  },
+  {
+    "id": "cli.host.fault.connection_not_shared",
+    "description": "Partage : cli.host.fault.connection_not_shared",
+    "other": "herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`"
+  },
+  {
+    "id": "cli.host.fault.connection_share_target",
+    "description": "Partage : cli.host.fault.connection_share_target",
+    "other": "herrscher: a share names one target: a person, --agent or --project"
+  },
+  {
+    "id": "cli.host.fault.connection_share_level",
+    "description": "Partage : cli.host.fault.connection_share_level",
+    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
+  },
+  {
+    "id": "cli.host.fault.connection_share_kind",
+    "description": "Partage : cli.host.fault.connection_share_kind",
+    "other": "herrscher: the daemon does not share with an organization yet"
+  },
+  {
+    "id": "cli.host.fault.connection_share_unknown",
+    "description": "Partage : cli.host.fault.connection_share_unknown",
+    "other": "herrscher: no share of this connection with this target"
+  },
+  {
+    "id": "cli.host.fault.connection_share_target_unknown",
+    "description": "Partage : cli.host.fault.connection_share_target_unknown",
+    "other": "herrscher: no person or project of that name: the share is not created"
+  },
+  {
     "id": "cli.host.fault.connection_ref_missing",
     "description": "Error of a connection verb: no connection named",
     "other": "herrscher: name the connection, for example `herrscher connection list` shows the identifiers"

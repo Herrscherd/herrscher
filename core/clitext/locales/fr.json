@@ -9741,6 +9741,111 @@
     "other": "herrscher : les verbes de connexion sont réservés au propriétaire ou à l'opérateur ; tant qu'aucun rôle n'est accordé, seul le propriétaire local les exécute"
   },
   {
+    "id": "cli.help.cmd.connection.share",
+    "description": "Partage : cli.help.cmd.connection.share",
+    "other": "donner à une personne, un agent ou un projet l'usage d'une connexion : seul le propriétaire ou un détenteur de Gérer le fait"
+  },
+  {
+    "id": "cli.help.cmd.connection.unshare",
+    "description": "Partage : cli.help.cmd.connection.unshare",
+    "other": "retirer un partage : une session lancée ensuite n'a plus accès à la connexion"
+  },
+  {
+    "id": "cli.help.param.connection.agent",
+    "description": "Partage : cli.help.param.connection.agent",
+    "other": "l'agent qui reçoit le partage"
+  },
+  {
+    "id": "cli.help.param.connection.project",
+    "description": "Partage : cli.help.param.connection.project",
+    "other": "le projet qui reçoit le partage"
+  },
+  {
+    "id": "cli.help.param.connection.access",
+    "description": "Partage : cli.help.param.connection.access",
+    "other": "le niveau accordé : lire, écrire, envoyer ou administrer"
+  },
+  {
+    "id": "cli.help.param.connection.scope",
+    "description": "Partage : cli.help.param.connection.scope",
+    "other": "la portée du partage, un texte libre"
+  },
+  {
+    "id": "cli.help.param.connection.once",
+    "description": "Partage : cli.help.param.connection.once",
+    "other": "accorder une seule fois, sans garder de ligne de partage"
+  },
+  {
+    "id": "cli.help.param.connection.always",
+    "description": "Partage : cli.help.param.connection.always",
+    "other": "garder le partage, ce qui est le défaut"
+  },
+  {
+    "id": "cli.help.param.connection.shared",
+    "description": "Partage : cli.help.param.connection.shared",
+    "other": "lister les partages au lieu des connexions"
+  },
+  {
+    "id": "cli.host.connection.share_added",
+    "description": "Partage : cli.host.connection.share_added",
+    "other": "partage {{.ID}} accordé au niveau {{.Level}}"
+  },
+  {
+    "id": "cli.host.connection.share_once",
+    "description": "Partage : cli.host.connection.share_once",
+    "other": "accès accordé une fois au niveau {{.Level}} : aucune ligne de partage n'est gardée"
+  },
+  {
+    "id": "cli.host.connection.share_removed",
+    "description": "Partage : cli.host.connection.share_removed",
+    "other": "partage {{.ID}} retiré"
+  },
+  {
+    "id": "cli.host.connection.share_row",
+    "description": "Partage : cli.host.connection.share_row",
+    "other": "{{.ID}}  cible {{.Target}}  niveau {{.Level}}  portée {{.Scope}}  origine {{.Origin}}  accordé par {{.GrantedBy}}  créé {{.Created}}  dernier usage {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.share_list_empty",
+    "description": "Partage : cli.host.connection.share_list_empty",
+    "other": "aucun partage"
+  },
+  {
+    "id": "cli.host.fault.connection_right",
+    "description": "Partage : cli.host.fault.connection_right",
+    "other": "herrscher : ce verbe demande le droit Gérer sur la connexion : son propriétaire, un détenteur du niveau administrer, ou le super administrateur"
+  },
+  {
+    "id": "cli.host.fault.connection_not_shared",
+    "description": "Partage : cli.host.fault.connection_not_shared",
+    "other": "herrscher : la connexion n'est pas partagée avec cette personne : son propriétaire la partage avec `herrscher connection share`"
+  },
+  {
+    "id": "cli.host.fault.connection_share_target",
+    "description": "Partage : cli.host.fault.connection_share_target",
+    "other": "herrscher : un partage vise une seule cible : une personne, --agent ou --project"
+  },
+  {
+    "id": "cli.host.fault.connection_share_level",
+    "description": "Partage : cli.host.fault.connection_share_level",
+    "other": "herrscher : niveau inconnu ; les niveaux possibles sont lire, écrire, envoyer et administrer"
+  },
+  {
+    "id": "cli.host.fault.connection_share_kind",
+    "description": "Partage : cli.host.fault.connection_share_kind",
+    "other": "herrscher : le démon ne partage pas encore avec une organisation"
+  },
+  {
+    "id": "cli.host.fault.connection_share_unknown",
+    "description": "Partage : cli.host.fault.connection_share_unknown",
+    "other": "herrscher : aucun partage de cette connexion avec cette cible"
+  },
+  {
+    "id": "cli.host.fault.connection_share_target_unknown",
+    "description": "Partage : cli.host.fault.connection_share_target_unknown",
+    "other": "herrscher : aucune personne ou aucun projet de ce nom : le partage n'est pas créé"
+  },
+  {
     "id": "cli.host.fault.connection_ref_missing",
     "description": "Erreur d'un verbe de connexion : aucune connexion nommée",
     "other": "herrscher : nommez la connexion, `herrscher connection list` affiche les identifiants"

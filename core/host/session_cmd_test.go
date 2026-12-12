@@ -41,7 +41,7 @@ func TestCompactQueuesAManualCompactionWithItsInstruction(t *testing.T) {
 	store, sessions, queue := compactCmdFixture(t, backendfixture.Kind)
 	input := contracts.Input{Args: map[string]string{paramName: "api", "instruction": "garde les décisions", "origin": "terminal"}}
 
-	if _, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
+	if _, err := compactSession(withLocalPrincipal(context.Background()), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
 		t.Fatalf("compactSession: %v", err)
 	}
 	got := <-queue

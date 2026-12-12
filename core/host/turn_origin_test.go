@@ -120,7 +120,7 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	sessionTab.register("s1", d)
 	defer sessionTab.unregister("s1", d)
 
-	if _, err := reg.Dispatch(ctx, []string{"session", "send", "--name", "s1", "--text", "reprends ici", "--origin", "terminal"}); err != nil {
+	if _, err := reg.Dispatch(withLocalPrincipal(ctx), []string{"session", "send", "--name", "s1", "--text", "reprends ici", "--origin", "terminal"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
 	select {

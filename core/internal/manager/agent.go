@@ -52,11 +52,12 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 	}
 	if input.JSON {
 		type row struct {
-			Name    string   `json:"name"`
-			Home    string   `json:"home"`
-			Tags    []string `json:"tags"`
-			Backend string   `json:"backend"`
-			Soul    string   `json:"soul"`
+			Name      string   `json:"name"`
+			Home      string   `json:"home"`
+			Tags      []string `json:"tags"`
+			Backend   string   `json:"backend"`
+			Soul      string   `json:"soul"`
+			SoulError string   `json:"soul_error,omitempty"`
 		}
 		rows := make([]row, 0, len(agents))
 		for i := range agents {
@@ -65,11 +66,12 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 			if tags == nil {
 				tags = []string{}
 			}
-			soul, err := h.agents.Soul(listed.Name)
-			if err != nil {
-				return contracts.Result{}, err
+			soul, soulErr := h.agents.Soul(listed.Name)
+			item := row{Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul}
+			if soulErr != nil {
+				item.SoulError = soulErr.Error()
 			}
-			rows = append(rows, row{Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul})
+			rows = append(rows, item)
 		}
 		buf, err := json.Marshal(rows)
 		if err != nil {

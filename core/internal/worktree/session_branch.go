@@ -3,9 +3,12 @@ package worktree
 import (
 	"context"
 	"path/filepath"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 )
+
+const branchReadTimeout = 2 * time.Second
 
 // BranchReader reads which branch a session worktree has checked out.
 type BranchReader interface {
@@ -29,11 +32,13 @@ func SessionBranch(ctx context.Context, worktrees BranchReader, path string) (st
 	return branch, nil
 }
 
-// CheckedOutBranch returns the branch checked out in the worktree at path, or an empty name when it cannot be read.
+// CheckedOutBranch returns the branch checked out in the worktree at path, or an empty name when it cannot be read or does not answer in time.
 func CheckedOutBranch(ctx context.Context, branches BranchReader, path string) string {
 	if path == "" {
 		return ""
 	}
+	ctx, cancel := context.WithTimeout(ctx, branchReadTimeout)
+	defer cancel()
 	branch, err := branches.BranchAt(ctx, path)
 	if err != nil {
 		return ""

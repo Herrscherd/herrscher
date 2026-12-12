@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -137,8 +138,24 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 		})
 }
 
+var errSessionOriginForged = errors.New("only the operator names the gateway a message comes from: a session or a device sends it without origin")
+
+func messageOrigin(ctx context.Context, requested string) (contracts.Conversation, error) {
+	if requested == "" {
+		return contracts.Conversation{}, nil
+	}
+	if principalOf(ctx).ID != authz.LocalPrincipal {
+		return contracts.Conversation{}, errSessionOriginForged
+	}
+	return contracts.Conversation{Gateway: requested}, nil
+}
+
 func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.Input) error {
 	atts, err := parseAttachmentPaths(sessions.messages, input.Get("attachments"))
+	if err != nil {
+		return err
+	}
+	origin, err := messageOrigin(ctx, input.Get("origin"))
 	if err != nil {
 		return err
 	}
@@ -151,7 +168,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 		AuthorID:     "local",
 		Text:         input.Get("text"),
 		Attachments:  atts,
-		Conversation: contracts.Conversation{Gateway: input.Get("origin")},
+		Conversation: origin,
 	}) {
 		return &NotFoundError{Kind: liveSessionKind, Name: input.Get(paramName)}
 	}
@@ -235,7 +252,7 @@ func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, stor
 		})
 }
 
-func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
+func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
 	name := input.Get(paramName)
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -247,7 +264,11 @@ func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.
 	if !driver.compactSupported() {
 		return "", unsupportedCompaction(name, driver.modelNow().vendor)
 	}
-	merged, accepted := driver.requestCompaction(input.Get("instruction"), contracts.Conversation{Gateway: input.Get("origin")})
+	origin, err := messageOrigin(ctx, input.Get("origin"))
+	if err != nil {
+		return "", err
+	}
+	merged, accepted := driver.requestCompaction(input.Get("instruction"), origin)
 	if !accepted {
 		return "", queueFullCompaction(name)
 	}

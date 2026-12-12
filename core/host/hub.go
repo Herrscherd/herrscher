@@ -386,8 +386,12 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 	})
 }
 
+const sessionsBranchBudget = 5 * time.Second
+
 func (h *hub) Sessions() []contracts.SessionInfo {
-	return sessionInfos(context.Background(), h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, modelTermsFor(h.models))
+	ctx, cancel := context.WithTimeout(context.Background(), sessionsBranchBudget)
+	defer cancel()
+	return sessionInfos(ctx, h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, modelTermsFor(h.models))
 }
 
 func sessionInfos(ctx context.Context, st *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {

@@ -7241,6 +7241,11 @@
     "other": "a session never writes a secret or a variable it cannot read back: ask the operator with `env request`"
   },
   {
+    "id": "cli.host.fault.session_origin_forged",
+    "description": "Error of session send or session compact: a session or a device named the gateway of a message",
+    "other": "only the operator names the gateway a message comes from: a session or a device sends it without origin"
+  },
+  {
     "id": "cli.help.cmd.env.request",
     "description": "Help of the command env request",
     "other": "ask the operator to set a secret in the daemon's settings file; no value is sent"
@@ -7334,6 +7339,11 @@
     "id": "cli.host.key.trusted",
     "description": "Reply of host trust, the host key pinned",
     "other": "pinned the host key of {{.Host}}: {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.host.resources.unreadable",
+    "description": "Warning of host check, the CPU and RAM of a host could not be read",
+    "other": "host {{.Host}}: the CPU and RAM could not be read, the last measured figures are kept"
   },
   {
     "id": "cli.host.key.unpinned",

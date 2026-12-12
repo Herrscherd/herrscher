@@ -109,6 +109,8 @@ func (probe *hostProbe) record(cliMessages *clitext.Messages, lang i18n.Language
 	if readings.resourcesErr == nil {
 		resources := readings.resources
 		probe.resources = &resources
+	} else {
+		probe.notes = append(probe.notes, textOrError(cliMessages.Text(lang, clitext.HostResourcesUnreadable, clitext.Params{clitext.ParamHost: host.Name})))
 	}
 }
 

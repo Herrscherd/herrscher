@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -406,7 +407,7 @@ func ParseResources(out string) (Resources, error) {
 			res.MemoryBytes, haveMemory = memory, true
 		}
 	}
-	if !haveCPUs || !haveMemory || res.CPUs == 0 {
+	if !haveCPUs || !haveMemory {
 		return Resources{}, fmt.Errorf("%w: %q", ErrResourcesUnreadable, out)
 	}
 	return res, nil
@@ -417,7 +418,7 @@ func parseCPUs(fields []string) (int, bool) {
 		return 0, false
 	}
 	cpus, err := strconv.Atoi(fields[1])
-	return cpus, err == nil
+	return cpus, err == nil && cpus > 0
 }
 
 func parseMemory(fields []string) (uint64, bool) {
@@ -431,5 +432,8 @@ func parseMemory(fields []string) (uint64, bool) {
 		return 0, false
 	}
 	value, err := strconv.ParseUint(fields[1], decimalBase, uintBitSize)
-	return value * unit, err == nil
+	if err != nil || value > math.MaxUint64/unit {
+		return 0, false
+	}
+	return value * unit, true
 }

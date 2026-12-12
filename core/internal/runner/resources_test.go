@@ -25,6 +25,31 @@ func TestParseResourcesReadsMacOSOutput(t *testing.T) {
 	}
 }
 
+func TestParseResourcesRefusesAFigureOutOfRange(t *testing.T) {
+	for _, out := range []string{
+		"cpus -4\nmemory_kb 16384\n",
+		"cpus 0\nmemory_kb 16384\n",
+		"cpus 99999999999999999999999\nmemory_kb 16384\n",
+		"cpus 8\nmemory_kb -1\n",
+		"cpus 8\nmemory_kb 18014398509481984\n",
+		"cpus 8\nmemory_kb 18446744073709551615\n",
+	} {
+		if _, err := ParseResources(out); !errors.Is(err, ErrResourcesUnreadable) {
+			t.Fatalf("ParseResources(%q) error = %v, want ErrResourcesUnreadable", out, err)
+		}
+	}
+}
+
+func TestParseResourcesAcceptsTheLargestMemoryInKiB(t *testing.T) {
+	got, err := ParseResources("cpus 8\nmemory_kb 18014398509481983\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.MemoryBytes != 18014398509481983*1024 {
+		t.Fatalf("ParseResources memory = %d, want the largest KiB figure in bytes", got.MemoryBytes)
+	}
+}
+
 func TestParseResourcesRefusesAnOutputMissingAFigure(t *testing.T) {
 	for _, out := range []string{"", "cpus 8\n", "memory_kb 16384\n", "cpus \nmemory_kb 16384\n", "cpus 0\nmemory_kb 16384\n"} {
 		if _, err := ParseResources(out); !errors.Is(err, ErrResourcesUnreadable) {

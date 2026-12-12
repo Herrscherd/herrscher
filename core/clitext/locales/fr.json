@@ -7226,6 +7226,11 @@
     "other": "une session n'écrit jamais un secret ni une variable qu'elle ne peut pas relire : demandez à l'opérateur avec `env request`"
   },
   {
+    "id": "cli.host.fault.session_origin_forged",
+    "description": "Error of session send or session compact: a session or a device named the gateway of a message",
+    "other": "seul l'opérateur nomme la passerelle d'où vient un message : une session ou un appareil l'envoie sans origin"
+  },
+  {
     "id": "cli.help.cmd.env.request",
     "description": "Help of the command env request",
     "other": "demander à l'opérateur de régler un secret du fichier de réglages du démon ; aucune valeur n'est envoyée"
@@ -7319,6 +7324,11 @@
     "id": "cli.host.key.trusted",
     "description": "Reply of host trust, the host key pinned",
     "other": "clé d'hôte de {{.Host}} épinglée : {{.Fingerprint}}"
+  },
+  {
+    "id": "cli.host.resources.unreadable",
+    "description": "Warning of host check, the CPU and RAM of a host could not be read",
+    "other": "l'hôte {{.Host}} : le processeur et la RAM n'ont pas pu être lus, les derniers chiffres mesurés sont conservés"
   },
   {
     "id": "cli.host.key.unpinned",

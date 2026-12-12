@@ -94,3 +94,23 @@ func TestHostCheckReportNamesTheCPUAndRAM(t *testing.T) {
 		t.Fatalf("host check report must name the hardware:\n%s", report)
 	}
 }
+
+type unreadableResourcesRunner struct {
+	resourcesRunner
+}
+
+func (unreadableResourcesRunner) Command(ctx context.Context, _ string, argv ...string) *exec.Cmd {
+	if slices.Equal(argv, runner.ResourcesArgv()) {
+		return exec.CommandContext(ctx, "printf", "%s", "no figures here")
+	}
+	return exec.CommandContext(ctx, "false")
+}
+
+func TestProbeWarnsWhenTheCPUAndRAMCannotBeRead(t *testing.T) {
+	host := state.Host{Name: "build1", SSH: "me@build1"}
+	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, unreadableResourcesRunner{}, 0)
+	notes := strings.Join(probe.notes, "\n")
+	if !strings.Contains(notes, "the CPU and RAM could not be read") {
+		t.Fatalf("host check must warn that the CPU and RAM were not read:\n%s", notes)
+	}
+}

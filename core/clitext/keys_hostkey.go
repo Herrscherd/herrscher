@@ -16,6 +16,7 @@ const (
 	HostLoadUnknown           = "cli.host.load.unknown"
 	HostResourcesLine         = "cli.host.resources.line"
 	HostResourcesUnknown      = "cli.host.resources.unknown"
+	HostResourcesUnreadable   = "cli.host.resources.unreadable"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
 	HostWarnUnpinned          = "cli.host.warn.unpinned"
@@ -100,6 +101,7 @@ func hostKeyKeys() map[Key][]string {
 		HostLoadUnknown:           nil,
 		HostResourcesLine:         {ParamCores, ParamMemory},
 		HostResourcesUnknown:      nil,
+		HostResourcesUnreadable:   {ParamHost},
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnUnpinned:          {ParamHost},

@@ -65,6 +65,7 @@ func SetupCmd(ctx context.Context, messages *clitext.Messages, hostMessages *hos
 
 func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, args []string) int {
 	flags := flag.NewFlagSet("setup", flag.ContinueOnError)
+	usageFlags(flags, messages, clitext.SetupUsage, clitext.Params{clitext.ParamName: sectionList(available)})
 	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
 	noBuild := flags.Bool("no-build", false, msg(messages, clitext.ManageFlagSetupNoBuild, nil))
 	noTrial := flags.Bool("no-trial", false, msg(messages, clitext.ManageFlagSetupNoTrial, nil))

@@ -140,8 +140,8 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if n := len(h.st.SnapshotSessions()); n >= maxSessions {
 		return createRequest{}, NewSessionLimitError(h.messages, maxSessions)
 	}
-	terminalOnly := input.Bool("terminal_only")
-	adopted, _ := input.Lookup("channel_id")
+	terminalOnly := input.Bool("terminal-only")
+	adopted, _ := input.Lookup("channel-id")
 	home, admin, err := h.chooseHome(ctx, input, adopted, terminalOnly)
 	if err != nil {
 		return createRequest{}, err
@@ -223,7 +223,7 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 		return state.HomeRef{}, nil, h.labelled("inspect channel", clitext.HostErrInspectChannel, err)
 	}
 	if kind != categoryKind && kind != forumKind {
-		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel_id)"}
+		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel-id)"}
 	}
 	return state.HomeRef{ID: under, Type: kind}, admin, nil
 }

@@ -253,7 +253,7 @@ func TestSessionCreateTerminalHome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "alpha", "terminal_only", "true", "shared", "true")))
+	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "alpha", "terminal-only", "true", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -319,8 +319,8 @@ func TestSessionCreateUnderRejectsAPlainChannel(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected a plain text channel to be refused")
 	}
-	if !strings.Contains(err.Error(), "channel_id") {
-		t.Errorf("error should point at channel_id, got %q", err)
+	if !strings.Contains(err.Error(), "channel-id") {
+		t.Errorf("error should point at channel-id, got %q", err)
 	}
 	if _, ok := st.FindSession("nope"); ok {
 		t.Error("no session may be persisted when under is invalid")
@@ -333,8 +333,8 @@ func TestSessionCreateRefusesUnderWithTerminalOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "clash", "under", "a-cat", "terminal_only", "true", "shared", "true"))
-	if err == nil || !strings.Contains(err.Error(), "terminal_only") {
+	_, err := h.sessionCreateRun(context.Background(), args("name", "clash", "under", "a-cat", "terminal-only", "true", "shared", "true"))
+	if err == nil || !strings.Contains(err.Error(), "terminal-only") {
 		t.Fatalf("err = %v, want the contradiction named", err)
 	}
 }
@@ -346,9 +346,9 @@ func TestSessionCreateRefusesUnderWithChannelID(t *testing.T) {
 	}
 	d.kinds = map[string]string{"a-cat": "category"}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "both", "under", "a-cat", "channel_id", "c1", "shared", "true"))
+	_, err := h.sessionCreateRun(context.Background(), args("name", "both", "under", "a-cat", "channel-id", "c1", "shared", "true"))
 	if err == nil {
-		t.Fatal("expected under + channel_id to be refused")
+		t.Fatal("expected under + channel-id to be refused")
 	}
 }
 

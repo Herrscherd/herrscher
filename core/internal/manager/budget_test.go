@@ -141,7 +141,7 @@ func TestNonNegativeCountClampsNegativeTotals(t *testing.T) {
 
 func TestSessionSetBudgetReportsAnUnknownSession(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "category")
-	_, err := h.sessionSetBudgetRun(context.Background(), args("name", "ghost", "cost_cap", "5"))
+	_, err := h.sessionSetBudgetRun(context.Background(), args("name", "ghost", "cost-cap", "5"))
 	if _, ok := errors.AsType[*SessionNotFoundError](err); !ok {
 		t.Fatalf("err = %v, want a *SessionNotFoundError", err)
 	}

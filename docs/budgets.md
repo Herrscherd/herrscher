@@ -35,25 +35,25 @@ At creation, on `session create`:
 
 ```text
 herrscher session create --name refactor --project app \
-    --cost_cap 5 --token_cap 2000000
+    --cost-cap 5 --token-cap 2000000
 ```
 
 Or on a live session, with `session set-budget`:
 
 ```text
 herrscher session set-budget --name refactor
-    [--cost_cap USD] [--token_cap N]
-    [--cohort_cost_cap USD] [--cohort_token_cap N]
+    [--cost-cap USD] [--token-cap N]
+    [--cohort-cost-cap USD] [--cohort-token-cap N]
     [--scope session|cohort]
 ```
 
 | Param | Meaning |
 |-------|---------|
 | `--name N` | The session to patch (required). |
-| `--cost_cap USD` | USD cap (`0` = uncapped). |
-| `--token_cap N` | Token cap (`0` = uncapped). |
-| `--cohort_cost_cap USD` | Cohort USD cap (`0` = uncapped). |
-| `--cohort_token_cap N` | Cohort token cap (`0` = uncapped). |
+| `--cost-cap USD` | USD cap (`0` = uncapped). |
+| `--token-cap N` | Token cap (`0` = uncapped). |
+| `--cohort-cost-cap USD` | Cohort USD cap (`0` = uncapped). |
+| `--cohort-token-cap N` | Cohort token cap (`0` = uncapped). |
 | `--scope session\|cohort` | `session` (default) patches this session; `cohort` patches **every member** of its cohort. |
 
 Only the params you actually supply are patched: an omitted (or empty) flag leaves that
@@ -144,13 +144,13 @@ is live again.
 
 ```text
 # raise the ceiling and resume
-herrscher session set-budget --name refactor --cost_cap 10
+herrscher session set-budget --name refactor --cost-cap 10
 
 # or remove the ceiling entirely
-herrscher session set-budget --name refactor --cost_cap 0
+herrscher session set-budget --name refactor --cost-cap 0
 
 # a cohort-wide trip: patch the whole forest at once
-herrscher session set-budget --name refactor --cohort_cost_cap 50 --scope cohort
+herrscher session set-budget --name refactor --cohort-cost-cap 50 --scope cohort
 ```
 
 The re-evaluation is per-reason: only a `paused_reason` matching the cap you changed is

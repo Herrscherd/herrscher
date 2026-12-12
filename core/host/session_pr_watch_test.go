@@ -73,10 +73,10 @@ func prWatchTestContext(t *testing.T) context.Context {
 	return ctx
 }
 
-func openPRSession(t *testing.T, st *state.State, name, dir string, number int) {
+func openPRSession(t *testing.T, st *state.State, name, dir string) {
 	t.Helper()
 	registerTestForgeHost(t)
-	addPRSession(t, st, name, dir, number)
+	addPRSession(t, st, name, dir, prTestNumber)
 }
 
 func addPRSession(t *testing.T, st *state.State, name, dir string, number int) {
@@ -129,7 +129,7 @@ func waitForPRWatch(t *testing.T, what string, condition func() bool) {
 func TestScanWatchesOnlyOpenSessionsWithAPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	if err := st.AddSession(state.Session{Name: "gamma", ChannelID: "chan-gamma", Dir: dir, PullRequest: 43, PullRequestState: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestScanWatchesOnlyOpenSessionsWithAPullRequest(t *testing.T) {
 func TestRemovedSessionStopsItsWatch(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
@@ -187,7 +187,7 @@ func TestRemovedSessionStopsItsWatch(t *testing.T) {
 func TestStartingTwiceKeepsOneWatchPerSession(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
@@ -215,7 +215,7 @@ func TestStartingTwiceKeepsOneWatchPerSession(t *testing.T) {
 func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
@@ -229,7 +229,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 	if err := st.RemoveSession("beta"); err != nil {
 		t.Fatal(err)
 	}
-	openPRSession(t, st, "beta", dir, prTestNumber+1)
+	addPRSession(t, st, "beta", dir, prTestNumber+1)
 	w.scan(ctx)
 
 	select {
@@ -246,7 +246,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 func TestPullRequestStateIsPersistedThroughRefresh(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestMerged, Draft: false, Revision: "r7"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
@@ -262,7 +262,7 @@ func TestPullRequestStateIsPersistedThroughRefresh(t *testing.T) {
 func TestRefusedTargetIsRetriedAtTheNextScanWithAGrowingCooldown(t *testing.T) {
 	st := prState(t, t.TempDir(), "")
 	missing := filepath.Join(t.TempDir(), "missing")
-	openPRSession(t, st, "beta", missing, prTestNumber)
+	openPRSession(t, st, "beta", missing)
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
 	client := &countingPRForge{}
 	w := newPRWatchTestWatcher(t, st, client, clock)
@@ -301,7 +301,7 @@ func TestRefusedTargetIsRetriedAtTheNextScanWithAGrowingCooldown(t *testing.T) {
 func TestMemberJoiningAReadGroupGetsTheCurrentStateWithoutANewRead(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
@@ -347,7 +347,7 @@ func (f *unchangedSinceForge) ReviewThreads(_ context.Context, _ contracts.PullR
 func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	if err := st.RefreshPullRequest("beta", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: "u", Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +370,7 @@ func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *te
 func TestRunReturnsOnlyAfterEveryWatchEnds(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
@@ -437,7 +437,7 @@ func TestPullRequestFeedPassesTheForgetestCheck(t *testing.T) {
 func TestFeedSignalTriggersARead(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &feedPRForge{
 		countingPRForge: countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}},
 		signals:         make(chan contracts.PullRequestSignal),

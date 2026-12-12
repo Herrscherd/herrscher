@@ -17,7 +17,7 @@ func TestSessionCreatePersistsLearningConfig(t *testing.T) {
 		"name", "demo",
 		"extractor", "roblox",
 		"journal", ".neublox/calls.log",
-		"consolidate_every", "5",
+		"consolidate-every", "5",
 	)); err != nil {
 		t.Fatal(err)
 	}
@@ -53,13 +53,13 @@ func TestSessionCreateRejectsBadConsolidateEvery(t *testing.T) {
 	}
 
 	if _, err := h.sessionCreateRun(context.Background(), args(
-		"name", "demo", "consolidate_every", "-1",
+		"name", "demo", "consolidate-every", "-1",
 	)); err == nil {
-		t.Fatal("expected error on negative consolidate_every")
+		t.Fatal("expected error on negative consolidate-every")
 	}
 	if _, err := h.sessionCreateRun(context.Background(), args(
-		"name", "demo2", "consolidate_every", "abc",
+		"name", "demo2", "consolidate-every", "abc",
 	)); err == nil {
-		t.Fatal("expected error on non-integer consolidate_every")
+		t.Fatal("expected error on non-integer consolidate-every")
 	}
 }

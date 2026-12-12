@@ -28,7 +28,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"checkpoint.index", map[string]any{"Detail": "boom", "Got": "x"}, `boom, reçu "x"`, `boom, got "x"`},
 		},
 		"gateway": {
-			{"gateway.model", map[string]any{"Model": "m1", "Detail": "boom"}, `le modèle "m1" exige la passerelle Neublox : boom`, `model "m1" needs the Neublox gateway: boom`},
+			{"gateway.model", map[string]any{"Model": "m1", "Detail": "boom"}, `le modèle "m1" exige une passerelle : boom`, `model "m1" needs a gateway: boom`},
 			{"gateway.base_url", map[string]any{"Detail": "boom"}, "URL de base de la passerelle : boom", "gateway base URL: boom"},
 		},
 		"coordination": {

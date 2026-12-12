@@ -38,7 +38,8 @@ starts that path, so run `herrscher service install` again after the upgrade.
 
 A prebuilt binary carries the default stack. Changing the compiled modules
 (`herrscher plugin`, `herrscher update`, the modules screen of `setup`) rebuilds
-from source and needs Go 1.27 and a checkout:
+from source and needs Go 1.27 and a checkout. Run the command from the checkout, or
+point herrscher at it once with `herrscher config set --key source --value <checkout path>`:
 
 ```bash
 git clone git@github.com:Herrscherd/herrscher.git

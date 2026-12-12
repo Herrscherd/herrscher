@@ -380,7 +380,7 @@ func TestTheAccountNoticeOfAnAdoptedSessionNamesItsGateway(t *testing.T) {
 	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "tg-42", "vendor", "banyan", "channel_id", "42", "gateways", "wireless", "shared", "true")); err != nil {
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "tg-42", "vendor", "banyan", "channel-id", "42", "gateways", "wireless", "shared", "true")); err != nil {
 		t.Fatal(err)
 	}
 

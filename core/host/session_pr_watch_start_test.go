@@ -12,7 +12,7 @@ import (
 func TestWatchThatCannotStartRefusesTheSessionWithoutAGroup(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	w.limit = nil

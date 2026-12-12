@@ -17,7 +17,7 @@ func TestSessionCreateTerminalOnlyIgnoresWorkspaceProject(t *testing.T) {
 	}
 
 	if _, err := h.sessionCreateRun(context.Background(),
-		args("name", "main", "terminal_only", "true", "shared", "true")); err != nil {
+		args("name", "main", "terminal-only", "true", "shared", "true")); err != nil {
 		t.Fatalf("terminal-only create with workspace root should succeed, got: %v", err)
 	}
 
@@ -76,7 +76,7 @@ func TestSessionCreateTerminalOnlyRoutesToTerminalAdmin(t *testing.T) {
 	h.SetTerminalAdmin(term)
 
 	if _, err := h.sessionCreateRun(context.Background(),
-		args("name", "main", "terminal_only", "true", "shared", "true")); err != nil {
+		args("name", "main", "terminal-only", "true", "shared", "true")); err != nil {
 		t.Fatalf("terminal-only create should succeed, got: %v", err)
 	}
 	if len(term.created) != 1 || term.created[0] != "inst__main" {

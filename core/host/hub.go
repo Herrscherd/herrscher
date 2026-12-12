@@ -345,7 +345,7 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 			args[key] = value
 		}
 	}
-	setStr("channel_id", spec.ChannelID)
+	setStr("channel-id", spec.ChannelID)
 	setStr("project", spec.Project)
 	setStr("repo", spec.Repo)
 	setStr("clone", spec.Clone)
@@ -360,8 +360,8 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 	setStr("account", spec.Account)
 	setStr("effort", spec.Effort)
 	setStr(paramAgent, spec.Agent)
-	setStr("memory_project", spec.MemoryProject)
-	setStr("memory_agent", spec.MemoryAgent)
+	setStr("memory-project", spec.MemoryProject)
+	setStr("memory-agent", spec.MemoryAgent)
 	setStr("extractor", spec.Extractor)
 	setStr("journal", spec.Journal)
 	setStr("base", spec.Base)
@@ -370,16 +370,16 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 		args["gateways"] = strings.Join(spec.Gateways, ",")
 	}
 	if spec.TerminalOnly {
-		args["terminal_only"] = valueTrue
+		args["terminal-only"] = valueTrue
 	}
 	if spec.Shared {
 		args["shared"] = valueTrue
 	}
 	if spec.ProjectPinned {
-		args["project_pinned"] = valueTrue
+		args["project-pinned"] = valueTrue
 	}
 	if spec.ConsolidateEvery != 0 {
-		args["consolidate_every"] = strconv.Itoa(spec.ConsolidateEvery)
+		args["consolidate-every"] = strconv.Itoa(spec.ConsolidateEvery)
 	}
 	return args
 }

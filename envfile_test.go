@@ -73,3 +73,84 @@ func TestLoadEnvFileMissingIsOK(t *testing.T) {
 		t.Errorf("missing env file should be a no-op, got %v", err)
 	}
 }
+
+func isolateHostEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv(envFileVar, "")
+}
+
+func TestLoadHostEnvExportsTheImplicitEnvFileAsAbsolutePath(t *testing.T) {
+	isolateHostEnv(t)
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, ".env"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(project)
+
+	if err := loadHostEnv(testMessages()); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := os.Getenv(envFileVar), filepath.Join(project, ".env"); got != want {
+		t.Fatalf("%s = %q, want the absolute implicit file %q", envFileVar, got, want)
+	}
+}
+
+func TestLoadHostEnvExportsNothingWithoutAnImplicitEnvFile(t *testing.T) {
+	isolateHostEnv(t)
+	t.Chdir(t.TempDir())
+
+	if err := loadHostEnv(testMessages()); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(envFileVar); got != "" {
+		t.Fatalf("%s = %q, want unset when no .env was loaded", envFileVar, got)
+	}
+}
+
+func TestLoadHostEnvReturnsTheErrorOfTheExplicitFile(t *testing.T) {
+	isolateHostEnv(t)
+	t.Setenv(envFileVar, t.TempDir())
+
+	if err := loadHostEnv(testMessages()); err == nil {
+		t.Fatal("loadHostEnv() = nil, want the read error of the explicit file")
+	}
+}
+
+func TestLoadHostEnvKeepsTheExplicitVariableOverTheImplicitFile(t *testing.T) {
+	isolateHostEnv(t)
+	explicit := filepath.Join(t.TempDir(), "daemon.env")
+	if err := os.WriteFile(explicit, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, ".env"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(project)
+	t.Setenv(envFileVar, explicit)
+
+	if err := loadHostEnv(testMessages()); err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(envFileVar); got != explicit {
+		t.Fatalf("%s = %q, want the explicit file %q kept", envFileVar, got, explicit)
+	}
+}
+
+func TestAdoptEnvFileExportsTheAbsolutePathOfTheFile(t *testing.T) {
+	isolateHostEnv(t)
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, "daemon.env"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(project)
+
+	if err := adoptEnvFile(t.Context(), testMessages(), "daemon.env", testLang()); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := os.Getenv(envFileVar), filepath.Join(project, "daemon.env"); got != want {
+		t.Fatalf("%s = %q, want the absolute adopted file %q", envFileVar, got, want)
+	}
+}

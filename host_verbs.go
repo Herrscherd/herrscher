@@ -20,6 +20,7 @@ const (
 	paramModule       = "module"
 	paramProbe        = "probe"
 	paramNoBuild      = "no_build"
+	paramNoBuildFlag  = "no-build"
 	familySetup       = "setup"
 	familyConnect     = "connect"
 	familyPlugin      = "plugin"
@@ -141,7 +142,14 @@ func pluginArgv(input contracts.Input, sub string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(append([]string{familyPlugin, sub, flagYes}, flagIf(input, paramNoBuild, flagNoBuild)...), modules...), nil
+	return append(append([]string{familyPlugin, sub, flagYes}, noBuildFlag(input)...), modules...), nil
+}
+
+func noBuildFlag(input contracts.Input) []string {
+	if input.Bool(paramNoBuildFlag) || input.Bool(paramNoBuild) {
+		return []string{flagNoBuild}
+	}
+	return nil
 }
 
 func hostVerbs() []contracts.Cmd {
@@ -157,9 +165,17 @@ func hostVerbs() []contracts.Cmd {
 		}}.declare(),
 		selfExec{path: []string{familyPlugin, verbAdd}, help: clitext.CmdHelpPluginAdd, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
 			return pluginArgv(input, verbAdd)
-		}}.declare(contracts.Param{Name: paramModule, Help: clitext.CmdParamPluginModule, ValueRequired: true}, contracts.Param{Name: paramNoBuild, Help: clitext.CmdParamPluginNoBuild}),
+		}}.declare(pluginParams()...),
 		selfExec{path: []string{familyPlugin, verbRm}, help: clitext.CmdHelpPluginRemove, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
 			return pluginArgv(input, verbRemove)
-		}}.declare(contracts.Param{Name: paramModule, Help: clitext.CmdParamPluginModule, ValueRequired: true}, contracts.Param{Name: paramNoBuild, Help: clitext.CmdParamPluginNoBuild}),
+		}}.declare(pluginParams()...),
+	}
+}
+
+func pluginParams() []contracts.Param {
+	return []contracts.Param{
+		{Name: paramModule, Help: clitext.CmdParamPluginModule, ValueRequired: true},
+		{Name: paramNoBuildFlag, Help: clitext.CmdParamPluginNoBuild},
+		{Name: paramNoBuild, Help: clitext.CmdParamPluginNoBuild},
 	}
 }

@@ -2,69 +2,113 @@ package clitext
 
 // Keys of the usage text.
 const (
-	UsageGroupStart      = "cli.usage.group.start"
-	UsageGroupSessions   = "cli.usage.group.sessions"
-	UsageGroupDaemon     = "cli.usage.group.daemon"
-	UsageGroupSetup      = "cli.usage.group.setup"
-	UsageStartTask       = "cli.usage.start.task"
-	UsageStartPrint      = "cli.usage.start.print"
-	UsageStartTUI        = "cli.usage.start.tui"
-	UsageStartVersion    = "cli.usage.start.version"
-	UsageStartSetup      = "cli.usage.start.setup"
-	UsageSessionVerbs    = "cli.usage.session.verbs"
-	UsageAgentVerbs      = "cli.usage.agent.verbs"
-	UsageHostVerbs       = "cli.usage.host.verbs"
-	UsageApproveVerbs    = "cli.usage.approve.verbs"
-	UsageMemoryVerbs     = "cli.usage.memory.verbs"
-	UsageModelsVerbs     = "cli.usage.models.verbs"
-	UsageServe           = "cli.usage.serve"
-	UsageBridge          = "cli.usage.bridge"
-	UsageService         = "cli.usage.service"
-	UsageProxy           = "cli.usage.proxy"
-	UsageCommands        = "cli.usage.commands"
-	UsagePluginVerbs     = "cli.usage.plugin.verbs"
-	UsageUpdate          = "cli.usage.update"
-	UsageInstall         = "cli.usage.install"
-	UsageHelpFooter      = "cli.usage.help.footer"
-	UsageWrap            = "cli.usage.wrap"
-	UsageEnvOwner        = "cli.usage.env.owner"
-	UsageEnvRoute        = "cli.usage.env.route"
-	UsageEnvGateway      = "cli.usage.env.gateway"
-	UsageEnvDefaultModel = "cli.usage.env.default_model"
-	UsageEnvSetupRoute   = "cli.usage.env.setup_route"
+	UsageGroupStart       = "cli.usage.group.start"
+	UsageGroupSessions    = "cli.usage.group.sessions"
+	UsageGroupAccess      = "cli.usage.group.access"
+	UsageGroupSettings    = "cli.usage.group.settings"
+	UsageGroupDaemon      = "cli.usage.group.daemon"
+	UsageGroupDiagnostics = "cli.usage.group.diagnostics"
+	UsageGroupPlugins     = "cli.usage.group.plugins"
+	UsageConnectorFamily  = "cli.usage.connector.family"
+	UsageGroupSetup       = "cli.usage.group.setup"
+	UsageStartTask        = "cli.usage.start.task"
+	UsageStartPrint       = "cli.usage.start.print"
+	UsageStartTUI         = "cli.usage.start.tui"
+	UsageStartVersion     = "cli.usage.start.version"
+	UsageStartSetup       = "cli.usage.start.setup"
+	UsageSessionVerbs     = "cli.usage.session.verbs"
+	UsageAgentVerbs       = "cli.usage.agent.verbs"
+	UsagePersonVerbs      = "cli.usage.person.verbs"
+	UsageProjectVerbs     = "cli.usage.project.verbs"
+	UsageScheduleVerbs    = "cli.usage.schedule.verbs"
+	UsageWorktreeVerbs    = "cli.usage.worktree.verbs"
+	UsageSkillVerbs       = "cli.usage.skill.verbs"
+	UsageMemoryVerbs      = "cli.usage.memory.verbs"
+	UsageModelsVerbs      = "cli.usage.models.verbs"
+	UsageHostVerbs        = "cli.usage.host.verbs"
+	UsageConnectionVerbs  = "cli.usage.connection.verbs"
+	UsageDeviceVerbs      = "cli.usage.device.verbs"
+	UsageRoleVerbs        = "cli.usage.role.verbs"
+	UsageApproveVerbs     = "cli.usage.approve.verbs"
+	UsageEnvVerbs         = "cli.usage.env.verbs"
+	UsageConfigVerbs      = "cli.usage.config.verbs"
+	UsageSetVerbs         = "cli.usage.set.verbs"
+	UsageVaultVerbs       = "cli.usage.vault.verbs"
+	UsageMCPVerbs         = "cli.usage.mcp.verbs"
+	UsageServe            = "cli.usage.serve"
+	UsageBridge           = "cli.usage.bridge"
+	UsageService          = "cli.usage.service"
+	UsageProxy            = "cli.usage.proxy"
+	UsageCommands         = "cli.usage.commands"
+	UsageHealth           = "cli.usage.health"
+	UsageRoutes           = "cli.usage.routes"
+	UsageWhoami           = "cli.usage.whoami"
+	UsageUsage            = "cli.usage.usage"
+	UsagePluginVerbs      = "cli.usage.plugin.verbs"
+	UsageUpdate           = "cli.usage.update"
+	UsageInstall          = "cli.usage.install"
+	UsageHelpFooter       = "cli.usage.help.footer"
+	UsageWrap             = "cli.usage.wrap"
+	UsageEnvOwner         = "cli.usage.env.owner"
+	UsageEnvRoute         = "cli.usage.env.route"
+	UsageEnvGateway       = "cli.usage.env.gateway"
+	UsageEnvDefaultModel  = "cli.usage.env.default_model"
+	UsageEnvSetupRoute    = "cli.usage.env.setup_route"
 )
 
 func usageKeys() map[Key][]string {
 	return map[Key][]string{
-		UsageGroupStart:      nil,
-		UsageGroupSessions:   nil,
-		UsageGroupDaemon:     nil,
-		UsageGroupSetup:      nil,
-		UsageStartTask:       nil,
-		UsageStartPrint:      nil,
-		UsageStartTUI:        nil,
-		UsageStartVersion:    nil,
-		UsageStartSetup:      nil,
-		UsageSessionVerbs:    nil,
-		UsageAgentVerbs:      nil,
-		UsageHostVerbs:       nil,
-		UsageApproveVerbs:    nil,
-		UsageMemoryVerbs:     nil,
-		UsageModelsVerbs:     nil,
-		UsageServe:           nil,
-		UsageBridge:          nil,
-		UsageService:         nil,
-		UsageProxy:           nil,
-		UsageCommands:        nil,
-		UsagePluginVerbs:     nil,
-		UsageUpdate:          nil,
-		UsageInstall:         nil,
-		UsageHelpFooter:      nil,
-		UsageWrap:            {ParamDetail},
-		UsageEnvOwner:        nil,
-		UsageEnvRoute:        nil,
-		UsageEnvGateway:      nil,
-		UsageEnvDefaultModel: nil,
-		UsageEnvSetupRoute:   nil,
+		UsageGroupStart:       nil,
+		UsageGroupSessions:    nil,
+		UsageGroupAccess:      nil,
+		UsageGroupSettings:    nil,
+		UsageGroupDaemon:      nil,
+		UsageGroupDiagnostics: nil,
+		UsageGroupPlugins:     nil,
+		UsageConnectorFamily:  nil,
+		UsageGroupSetup:       nil,
+		UsageStartTask:        nil,
+		UsageStartPrint:       nil,
+		UsageStartTUI:         nil,
+		UsageStartVersion:     nil,
+		UsageStartSetup:       nil,
+		UsageSessionVerbs:     nil,
+		UsageAgentVerbs:       nil,
+		UsagePersonVerbs:      nil,
+		UsageProjectVerbs:     nil,
+		UsageScheduleVerbs:    nil,
+		UsageWorktreeVerbs:    nil,
+		UsageSkillVerbs:       nil,
+		UsageMemoryVerbs:      nil,
+		UsageModelsVerbs:      nil,
+		UsageHostVerbs:        nil,
+		UsageConnectionVerbs:  nil,
+		UsageDeviceVerbs:      nil,
+		UsageRoleVerbs:        nil,
+		UsageApproveVerbs:     nil,
+		UsageEnvVerbs:         nil,
+		UsageConfigVerbs:      nil,
+		UsageSetVerbs:         nil,
+		UsageVaultVerbs:       nil,
+		UsageMCPVerbs:         nil,
+		UsageServe:            nil,
+		UsageBridge:           nil,
+		UsageService:          nil,
+		UsageProxy:            nil,
+		UsageCommands:         nil,
+		UsageHealth:           nil,
+		UsageRoutes:           nil,
+		UsageWhoami:           nil,
+		UsageUsage:            nil,
+		UsagePluginVerbs:      nil,
+		UsageUpdate:           nil,
+		UsageInstall:          nil,
+		UsageHelpFooter:       nil,
+		UsageWrap:             {ParamDetail},
+		UsageEnvOwner:         nil,
+		UsageEnvRoute:         nil,
+		UsageEnvGateway:       nil,
+		UsageEnvDefaultModel:  nil,
+		UsageEnvSetupRoute:    nil,
 	}
 }

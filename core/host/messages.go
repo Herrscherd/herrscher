@@ -22,6 +22,7 @@ var hostLocales embed.FS
 const (
 	detailParam  = "Detail"
 	nameParam    = "Name"
+	knownParam   = "Known"
 	pathParam    = "Path"
 	numberParam  = "Number"
 	subjectParam = "Subject"
@@ -169,6 +170,12 @@ func localizedPart(messages *hostMessages, lang i18n.Language, err error) (strin
 func isNilLocalizable(localizable localizableError) bool {
 	switch typed := localizable.(type) {
 	case *hostWrapError:
+		return typed == nil
+	case *hostNameRequiredError:
+		return typed == nil
+	case *hostNotFoundError:
+		return typed == nil
+	case *hostCarriesError:
 		return typed == nil
 	case *pluginKindReservedError:
 		return typed == nil

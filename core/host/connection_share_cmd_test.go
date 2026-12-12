@@ -1,0 +1,193 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const shareTestOwnedByAna = "testbackend:ana"
+
+func principalCtx(t *testing.T, id string) context.Context {
+	t.Helper()
+	return context.WithValue(t.Context(), corePrincipalKey{}, authz.Principal{ID: id})
+}
+
+func addShareTestPerson(t *testing.T, store *state.State, id string) {
+	t.Helper()
+	if err := store.AddPerson(state.Person{ID: id, Name: id, Identities: []string{id}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connection, owner string) {
+	t.Helper()
+	live := func() (map[string]bool, error) { return map[string]bool{}, nil }
+	if err := store.AddDeclaredConnection(connection, "testbackend", owner, false, live); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func shareTestRelay(t *testing.T, connections ...string) *relayHub {
+	t.Helper()
+	proxy := relayTestProxy(t, nil)
+	for _, connection := range connections {
+		grantRelayed(t, proxy, connection, "s1")
+	}
+	relay := &relayHub{}
+	relay.attach(proxy, nil)
+	return relay
+}
+
+func TestRevokeRefusesAUserWithoutTheManageRight(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	relay := shareTestRelay(t, shareTestConnection)
+	_, err := revokeRelayedGrants(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
+	if !errors.Is(err, errConnectionRight) {
+		t.Fatalf("err = %v, want errConnectionRight", err)
+	}
+	if !strings.Contains(err.Error(), "Gérer") {
+		t.Fatalf("refusal %q does not name the Gérer right", err)
+	}
+}
+
+func TestRevokeRefusesAShareHolderBelowAdministrator(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelWrite))
+	relay := shareTestRelay(t, shareTestConnection)
+	_, err := revokeRelayedGrants(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
+	if !errors.Is(err, errConnectionRight) {
+		t.Fatalf("err = %v, want errConnectionRight", err)
+	}
+}
+
+func TestRevokeAllowsTheOwnerAndTheAdministrator(t *testing.T) {
+	store := shareTestStore(t)
+	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
+	addShareTestConnectionOwnedBy(t, store, shareTestConnection, state.LocalPersonID)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelAdmin))
+	relay := shareTestRelay(t, shareTestOwnedByAna, shareTestConnection)
+	if _, err := revokeRelayedGrants(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection})); err != nil {
+		t.Fatalf("administrator refused: %v", err)
+	}
+	if _, err := revokeRelayedGrants(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestOwnedByAna})); err != nil {
+		t.Fatalf("owner refused: %v", err)
+	}
+}
+
+func TestRevokeAllowsTheLocalPrincipalAndTheSuperAdmin(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	relay := shareTestRelay(t, shareTestConnection)
+	if _, err := revokeRelayedGrants(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection})); err != nil {
+		t.Fatalf("local principal refused: %v", err)
+	}
+}
+
+func TestLogRefusesAUserWithoutTheManageRight(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	relay := shareTestRelay(t, shareTestConnection)
+	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
+	if !errors.Is(err, errConnectionRight) {
+		t.Fatalf("err = %v, want errConnectionRight", err)
+	}
+}
+
+func TestLogAllowsTheOwner(t *testing.T) {
+	store := shareTestStore(t)
+	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
+	relay := shareTestRelay(t, shareTestOwnedByAna)
+	if _, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestOwnedByAna})); err != nil {
+		t.Fatalf("owner refused: %v", err)
+	}
+}
+
+func TestShareRecordsTheShareForTheOwner(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	catalog := connectionTestCatalog(t, "")
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: string(contracts.LevelWrite)}}
+	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, input); err != nil {
+		t.Fatal(err)
+	}
+	share, found := store.ShareOf(shareTestConnection, "ana")
+	if !found {
+		t.Fatal("share not recorded")
+	}
+	if share.Level != string(contracts.LevelWrite) || share.GrantedBy != state.LocalPersonID {
+		t.Fatalf("share = %+v", share)
+	}
+}
+
+func TestShareOnceRecordsNoRow(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	catalog := connectionTestCatalog(t, "")
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connOnceParam: "true"}}
+	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, input); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := store.ShareOf(shareTestConnection, "ana"); found {
+		t.Fatal("--once recorded a share")
+	}
+}
+
+func TestShareRefusesAUserWithoutTheManageRight(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	catalog := connectionTestCatalog(t, "")
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}}
+	_, err := shareConnection(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, input)
+	if !errors.Is(err, errConnectionRight) {
+		t.Fatalf("err = %v, want errConnectionRight", err)
+	}
+}
+
+func TestShareNeedsExactlyOneTarget(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	catalog := connectionTestCatalog(t, "")
+	input := contracts.Input{Rest: []string{shareTestConnection}}
+	_, err := shareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, input)
+	if !errors.Is(err, errConnectionShareTarget) {
+		t.Fatalf("err = %v, want errConnectionShareTarget", err)
+	}
+}
+
+func TestShareRefusesAnUnknownLevel(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	catalog := connectionTestCatalog(t, "")
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: "lecture"}}
+	_, err := shareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, input)
+	if !errors.Is(err, errConnectionShareLevel) {
+		t.Fatalf("err = %v, want errConnectionShareLevel", err)
+	}
+}
+
+func TestUnshareRemovesTheShare(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}}
+	if _, err := unshareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, input); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := store.ShareOf(shareTestConnection, "ana"); found {
+		t.Fatal("share still present after unshare")
+	}
+}
+
+func TestSharedListHidesConnectionsTheCallerDoesNotManage(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	text, err := listShares(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, contracts.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, shareTestConnection) {
+		t.Fatalf("list leaks a share the caller cannot manage: %q", text)
+	}
+}

@@ -19,7 +19,7 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 	if err := store.AddPerson(state.Person{ID: state.LocalPersonID, Name: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddPerson(state.Person{ID: "ana"}); err != nil {
+	if err := store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
 	live := func() (map[string]bool, error) { return map[string]bool{}, nil }

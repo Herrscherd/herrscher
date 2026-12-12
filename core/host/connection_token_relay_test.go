@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -60,12 +61,32 @@ func registerTokenKind(t *testing.T, upstream string) {
 
 func relaySession(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy) (map[string]string, func()) {
 	t.Helper()
-	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: "ana"}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+	env, release, err := relaySessionAs(t, fx, proxy, "")
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
 	return env, release
+}
+
+func relaySessionAs(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy, person string) (map[string]string, func(), error) {
+	t.Helper()
+	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: person}
+	return sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+}
+
+func TestConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
+	registerTokenKind(t, "https://api.tokkind.example")
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	proxy := relayTestProxy(t, nil)
+	if _, _, err := relaySessionAs(t, fx, proxy, "ana"); !errors.Is(err, errConnectionNotShared) {
+		t.Fatalf("err = %v, want errConnectionNotShared", err)
+	}
+	if n := proxy.RevokeConnection(relayConnection); n != 0 {
+		t.Fatalf("grants left behind = %d, want 0", n)
+	}
 }
 
 func TestConnectionTokenReachesTheUpstreamThroughTheProxyAndNeverTheSession(t *testing.T) {

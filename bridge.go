@@ -87,7 +87,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 	if err != nil {
 		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
-	keys, err := keyproxy.Open(ctx, cfg.Keys, keyproxy.OSLoader(), log)
+	keys, err := keyproxy.Open(ctx, cfg.Keys, keyproxy.OSLoader(), log, nil)
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
 		return err
 	}

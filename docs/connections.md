@@ -79,6 +79,8 @@ a connector.
 | `connection add <type[:name]> [--owner <person>] [--default] [--token]` | Declares a connection of a vendor type or of a connector family for an owner. The name defaults to the owner's identifier. `--default` makes it the default of its owner and type, and drops the default it replaces. `--token` reads a Claude OAuth token from the prompt and stores it in the vault (see [Claude tokens](#claude-tokens)). | `owner`, `operator` |
 | `connection remove <type:name>` | Deletes a declared connection and its token, unless a live session uses it. Refuses a computed connection and names the path that removes it. | `owner`, `operator` |
 | `connection default <type:name>` | Makes a connection the default of its owner and type. | `owner`, `operator` |
+| `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | `owner`, `operator` |
+| `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | `owner`, `operator` |
 
 A computed connection is created by the verb of its source:
 
@@ -241,3 +243,51 @@ usage display does not list token connections.
 The `connection` verbs manage the declared connections and the marks. They
 never create or delete a computed connection: adding a profile, a provider pool
 or a connector stays with the verb that owns it.
+
+## Relayed calls
+
+A session that uses a connection never receives the vendor key. The daemon
+grants the spawned CLI a proxy token (`hsk_` followed by random bytes) and a
+loopback base URL. The CLI sends its requests to that URL with the token; the
+proxy checks the token, swaps it for the real credential and forwards the call
+to the vendor. A call is journaled under the credential it spends: a call made
+with a provider key goes under `provider:<provider>`, even from a session bound
+to an account profile, and a call made through a gateway goes under
+`gateway:<vendor>`. `connection list` does not show gateways, but
+`connection log` and `connection revoke` accept their identifier.
+
+- **Lifetime.** A grant lasts 24 hours from its last use. Each turn of a session
+  renews the grants of that session, so a conversation that keeps talking never
+  loses its access. A grant that stays idle for 24 hours lapses: its calls are
+  refused with a 401 saying the proxy token of the connection expired, until the
+  next turn of its session renews it. Closing the session ends its grants.
+- **Revocation.** `connection remove` ends every grant of the connection. `connection revoke`
+  ends the grants of a connection, or with `--session` the grants of one session.
+  A revoked token is refused with a 401 saying it was revoked. The daemon keeps
+  the last 256 ended tokens to tell a revoked token from an unknown one; older
+  ones are reported as unknown.
+- **Levels.** Each grant carries a level, and each route tells which level a
+  request needs from its HTTP method. By default `GET`, `HEAD` and `OPTIONS`
+  need `lire`, and every other method needs `écrire`. The levels are ordered
+  `lire` < `écrire` < `envoyer` < `administrer`; a grant reaches a level when
+  it is at least that high. A request below its level gets a 403 naming the
+  connection, the level the grant holds and the level the request needs.
+- **Journal.** Every admitted call, every refused one and every call with an
+  expired or revoked token is written as one JSON line. A line holds `time`,
+  `connection`, `person`, `session`, `method`, `path`, `level` (the level the
+  request needed), `outcome` and `status`. The outcome is `done`, `failed` (the
+  vendor answered 5xx or the call broke), `refused-level`, `expired` or `revoked`.
+  A call whose token the daemon does not know is refused without a journal line.
+- **Storage.** The journal lives in `connlog/` next to the daemon state file.
+  The directory is `0700`, the files are `0600`, and each connection has its own
+  file, named with its identifier escaped for the file system. A file grows to
+  1 MiB, then moves to a single `.1` generation that the next rotation replaces.
+- **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
+  records as a JSON array, and `--limit N` keeps only the last `N`.
+
+Not covered yet:
+
+- Owner control and sharing of a connection with another person (see issue #436).
+- Connections of a token type still put their token in the child environment,
+  because that path does not go through the proxy yet.
+- The OAuth relay for connectors is a separate issue.

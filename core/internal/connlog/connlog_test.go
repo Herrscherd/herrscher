@@ -1,0 +1,189 @@
+package connlog
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type entry struct {
+	Seq     int    `json:"seq"`
+	Padding string `json:"padding,omitempty"`
+}
+
+func openStore(t *testing.T) (*Store, string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "journals")
+	store, err := Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	return store, dir
+}
+
+func appendAll(t *testing.T, store *Store, connection string, records ...any) {
+	t.Helper()
+	for _, record := range records {
+		if err := store.Append(connection, record); err != nil {
+			t.Fatalf("Append: %v", err)
+		}
+	}
+}
+
+func decodeSeqs(t *testing.T, records []json.RawMessage) []int {
+	t.Helper()
+	seqs := make([]int, 0, len(records))
+	for _, raw := range records {
+		var decoded entry
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatalf("record %s is not JSON: %v", raw, err)
+		}
+		seqs = append(seqs, decoded.Seq)
+	}
+	return seqs
+}
+
+func TestReadReturnsRecordsInWrittenOrder(t *testing.T) {
+	store, _ := openStore(t)
+	appendAll(t, store, "provider:arbor", entry{Seq: 1}, entry{Seq: 2}, entry{Seq: 3})
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 3 || got[0] != 1 || got[2] != 3 {
+		t.Fatalf("read %v, want [1 2 3]", got)
+	}
+}
+
+func TestReadKeepsTheLastLimitRecords(t *testing.T) {
+	store, _ := openStore(t)
+	appendAll(t, store, "provider:arbor", entry{Seq: 1}, entry{Seq: 2}, entry{Seq: 3})
+
+	records, err := store.Read("provider:arbor", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 2 || got[1] != 3 {
+		t.Fatalf("read %v with limit 2, want [2 3]", got)
+	}
+}
+
+func TestUnknownConnectionReadsEmpty(t *testing.T) {
+	store, _ := openStore(t)
+
+	records, err := store.Read("provider:never", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("read %d records of an unknown connection", len(records))
+	}
+}
+
+func TestJournalsArePrivate(t *testing.T) {
+	store, dir := openStore(t)
+	appendAll(t, store, "provider:arbor", entry{Seq: 1})
+
+	dirInfo, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := dirInfo.Mode().Perm(); mode != 0o700 {
+		t.Fatalf("directory mode %o, want 0700", mode)
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("journal directory holds %d files (%v), want 1", len(files), err)
+	}
+	fileInfo, err := files[0].Info()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := fileInfo.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("journal mode %o, want 0600", mode)
+	}
+}
+
+func TestHostileConnectionNamesStayInsideTheDirectory(t *testing.T) {
+	store, dir := openStore(t)
+	outside := filepath.Dir(dir)
+	for _, connection := range []string{"../escape", "a/b", "gateway:..", "provider:arbor"} {
+		appendAll(t, store, connection, entry{Seq: 1})
+	}
+
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 4 {
+		t.Fatalf("directory holds %d journals, want 4", len(files))
+	}
+	for _, file := range files {
+		if strings.ContainsAny(file.Name(), "/") {
+			t.Fatalf("journal name %q holds a separator", file.Name())
+		}
+	}
+	if _, statErr := os.Stat(filepath.Join(outside, "escape.jsonl")); statErr == nil {
+		t.Fatal("a journal escaped the directory")
+	}
+	records, err := store.Read("../escape", 0)
+	if err != nil || len(records) != 1 {
+		t.Fatalf("read of a hostile name returned %d records (%v), want 1", len(records), err)
+	}
+}
+
+func TestJournalRotatesOnceAndKeepsOneGeneration(t *testing.T) {
+	store, dir := openStore(t)
+	padding := strings.Repeat("x", 400<<10)
+	appendAll(t, store, "provider:arbor",
+		entry{Seq: 1, Padding: padding},
+		entry{Seq: 2, Padding: padding},
+		entry{Seq: 3, Padding: padding},
+		entry{Seq: 4, Padding: padding},
+	)
+
+	names := make(map[string]bool)
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		names[file.Name()] = true
+	}
+	if len(files) != 2 || !names["provider%3Aarbor.jsonl"] || !names["provider%3Aarbor.jsonl.1"] {
+		t.Fatalf("journal files %v, want the current journal and one rotated generation", names)
+	}
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 4 || got[0] != 1 || got[3] != 4 {
+		t.Fatalf("read %v across the rotation, want [1 2 3 4]", got)
+	}
+}
+
+func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
+	store, _ := openStore(t)
+	padding := strings.Repeat("x", 400<<10)
+	entries := make([]any, 0, 8)
+	for seq := 1; seq <= 8; seq++ {
+		entries = append(entries, entry{Seq: seq, Padding: padding})
+	}
+	appendAll(t, store, "provider:arbor", entries...)
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seqs := decodeSeqs(t, records)
+	if len(seqs) >= 8 || seqs[len(seqs)-1] != 8 {
+		t.Fatalf("read %v, want the newest records only after a second rotation", seqs)
+	}
+	if seqs[0] == 1 {
+		t.Fatalf("read %v kept the oldest generation past its rotation", seqs)
+	}
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
@@ -276,9 +277,9 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
-	keys, err := loadedKeys.Serve(ctx, log)
-	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
-		return wrapHost(messages, err, "serve.key_proxy", nil)
+	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
+	if err != nil {
+		return err
 	}
 	defer CloseKeyProxy(ctx, log, keys)
 	forges, err := deps.connectors.forgeConnections(ctx)
@@ -424,4 +425,29 @@ func awaitStopsWithin(budget time.Duration, stops ...namedStop) []string {
 		}
 	}
 	return unfinished
+}
+
+func openConnectionJournal(messages *hostMessages, partDir string) (*connlog.Store, error) {
+	journal, err := connlog.Open(filepath.Join(partDir, connectionLogDir))
+	if err != nil {
+		return nil, wrapHost(messages, err, "serve.connection_log", map[string]any{detailParam: err})
+	}
+	return journal, nil
+}
+
+func serveKeyProxy(ctx context.Context, messages *hostMessages, log *slog.Logger, loadedKeys keyproxy.Loaded, partDir string, sessions *sessionTable) (*keyproxy.Proxy, error) {
+	var disabled *keyproxy.Proxy
+	if !loadedKeys.Enabled() {
+		return disabled, nil
+	}
+	journal, err := openConnectionJournal(messages, partDir)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := loadedKeys.Serve(ctx, log, callJournal{store: journal, log: log})
+	if err != nil {
+		return nil, wrapHost(messages, err, "serve.key_proxy", nil)
+	}
+	sessions.relay.attach(keys, journal)
+	return keys, nil
 }

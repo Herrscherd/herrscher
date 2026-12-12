@@ -1,0 +1,335 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/connlog"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+)
+
+type journalSpy struct {
+	mu    sync.Mutex
+	calls []keyproxy.Call
+}
+
+func (s *journalSpy) Record(call keyproxy.Call) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, call)
+}
+
+func (s *journalSpy) all() []keyproxy.Call {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]keyproxy.Call(nil), s.calls...)
+}
+
+func relayTestRoute(t *testing.T) keyproxy.Route {
+	t.Helper()
+	upstream, err := url.Parse("https://upstream.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keyproxy.Route{Upstream: upstream}
+}
+
+func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
+	t.Helper()
+	keys := &config.KeysConfig{Providers: map[string]config.ProviderKeys{
+		backendfixture.Provider: {Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
+	}}
+	loader := keyproxy.Loader{Vault: func(_ context.Context, _ string) (string, error) { return "sk-main", nil }}
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger(), recorder)
+	if err != nil {
+		t.Fatalf("keyproxy.Open: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := proxy.Close(context.Background()); closeErr != nil {
+			t.Errorf("close key proxy: %v", closeErr)
+		}
+	})
+	return proxy
+}
+
+func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
+	t.Helper()
+	grant, err := proxy.Grant(relayTestRoute(t), relayLease(connection, relayOwner{Session: session, Person: "ana"}))
+	if err != nil {
+		t.Fatalf("Grant: %v", err)
+	}
+	return grant
+}
+
+func TestRevokeByConnectionEndsOnlyItsGrants(t *testing.T) {
+	proxy := relayTestProxy(t, nil)
+	grantRelayed(t, proxy, "testbackend:work", "s1")
+	grantRelayed(t, proxy, "testbackend:work", "s2")
+	grantRelayed(t, proxy, "testbackend:other", "s1")
+	relay := &relayHub{}
+	relay.attach(proxy, nil)
+
+	if ended := relay.revoke("testbackend:work", ""); ended != 2 {
+		t.Fatalf("revoke by connection ended %d grants, want 2", ended)
+	}
+	if again := relay.revoke("testbackend:work", ""); again != 0 {
+		t.Fatalf("second revoke ended %d grants, want 0", again)
+	}
+	if left := relay.revoke("testbackend:other", ""); left != 1 {
+		t.Fatalf("the other connection ended %d grants, want its 1 untouched", left)
+	}
+}
+
+func TestRevokeBySessionEndsOnlyThatSessionsGrants(t *testing.T) {
+	proxy := relayTestProxy(t, nil)
+	grantRelayed(t, proxy, "testbackend:work", "s1")
+	grantRelayed(t, proxy, "testbackend:other", "s1")
+	grantRelayed(t, proxy, "testbackend:work", "s2")
+	relay := &relayHub{}
+	relay.attach(proxy, nil)
+
+	if ended := relay.revoke("", "s1"); ended != 2 {
+		t.Fatalf("revoke by session ended %d grants, want 2", ended)
+	}
+	if kept := relay.revoke("testbackend:work", "s2"); kept != 1 {
+		t.Fatalf("session s2 kept %d grants, want 1", kept)
+	}
+}
+
+func TestRevokeVerbReportsTheCountAndNeedsAReference(t *testing.T) {
+	proxy := relayTestProxy(t, nil)
+	grantRelayed(t, proxy, "testbackend:work", "s1")
+	grantRelayed(t, proxy, "testbackend:work", "s2")
+	relay := &relayHub{}
+	relay.attach(proxy, nil)
+	messages := clitext.NewMessages()
+
+	text, err := revokeRelayedGrants(messages, i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text != "2 grants ended" {
+		t.Fatalf("reply = %q, want %q", text, "2 grants ended")
+	}
+	if _, err := revokeRelayedGrants(messages, i18n.English, relay, connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+		t.Fatalf("no reference: err = %v, want errConnectionRefMissing", err)
+	}
+}
+
+func TestRemovingAConnectionThroughItsVerbEndsItsGrants(t *testing.T) {
+	fx := isolateTokenTest(t)
+	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	proxy := relayTestProxy(t, nil)
+	grantRelayed(t, proxy, "testbackend:work", "s1")
+	relay := &relayHub{}
+	relay.attach(proxy, nil)
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := reg.Dispatch(t.Context(), []string{"connection", "remove", "testbackend:work"}); err != nil {
+		t.Fatalf("connection remove: %v", err)
+	}
+	if left := relay.revoke("testbackend:work", ""); left != 0 {
+		t.Fatalf("after remove %d grants still live, want 0", left)
+	}
+}
+
+func TestConnectionLogShowsTheCallsOldestFirst(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/first")
+	appendCall(t, journal, "/second")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := strings.Index(text, "/first"), strings.Index(text, "/second")
+	if first < 0 || second < 0 || first > second {
+		t.Fatalf("log = %q, want /first then /second", text)
+	}
+}
+
+func TestConnectionLogJSONIsTheRecords(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/only")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
+	input.JSON = true
+
+	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls []keyproxy.Call
+	if err := json.Unmarshal([]byte(text), &calls); err != nil {
+		t.Fatalf("JSON log %q: %v", text, err)
+	}
+	if len(calls) != 1 || calls[0].Path != "/only" {
+		t.Fatalf("calls = %+v, want the one /only call", calls)
+	}
+}
+
+func TestConnectionLogLimitKeepsTheLatestCalls(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/older")
+	appendCall(t, journal, "/latest")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "/older") || !strings.Contains(text, "/latest") {
+		t.Fatalf("limit 1 log = %q, want only /latest", text)
+	}
+}
+
+func TestConnectionLogRefusesALimitThatIsNotAPositiveNumber(t *testing.T) {
+	relay := &relayHub{}
+	relay.attach(nil, nil)
+	for _, raw := range []string{"0", "-3", "many"} {
+		input := connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: raw})
+		if _, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, input); !errors.Is(err, errConnectionLimit) {
+			t.Fatalf("limit %q: err = %v, want errConnectionLimit", raw, err)
+		}
+	}
+}
+
+func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text == "" || strings.Contains(text, "/") {
+		t.Fatalf("empty log = %q, want the no-call message", text)
+	}
+}
+
+func TestConnectionLogNeedsAReference(t *testing.T) {
+	relay := &relayHub{}
+	relay.attach(nil, nil)
+	if _, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+		t.Fatalf("err = %v, want errConnectionRefMissing", err)
+	}
+}
+
+func TestAReadOnlyLeaseRefusesAWriteAndTheJournalSaysWhy(t *testing.T) {
+	spy := &journalSpy{}
+	proxy := relayTestProxy(t, spy)
+	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(upstream.Close)
+	route := keyproxy.Route{Upstream: mustParseURL(t, upstream.URL)}
+	grant, err := proxy.Grant(route, keyproxy.Lease{Connection: "testbackend:work", Session: "s1", Person: "ana", Level: contracts.LevelRead, TTL: relayLeaseTTL})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if status := askProxy(t, grant.BaseURL, grant.Token); status != http.StatusForbidden {
+		t.Fatalf("write with a read lease: status %d, want 403", status)
+	}
+	calls := spy.all()
+	if len(calls) != 1 || calls[0].Outcome != keyproxy.OutcomeRefusedLevel || calls[0].Connection != "testbackend:work" {
+		t.Fatalf("calls = %+v, want one refused-level call on testbackend:work", calls)
+	}
+}
+
+func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtWriteLevel(t *testing.T) {
+	spy := &journalSpy{}
+	proxy := relayTestProxy(t, spy)
+	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(upstream.Close)
+	getenv := func(name string) string {
+		return map[string]string{EnvGatewayURL: upstream.URL + "/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
+	}
+	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
+
+	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana"})
+	if err != nil {
+		t.Fatalf("spawnEnvVia: %v", err)
+	}
+	if status := askProxy(t, env[backendfixture.BaseURLEnv], env[backendfixture.GatewayKeyEnv]); status != http.StatusOK {
+		t.Fatalf("spawn call: status %d, want 200", status)
+	}
+	calls := spy.all()
+	if len(calls) != 1 {
+		t.Fatalf("calls = %+v, want one call", calls)
+	}
+	call := calls[0]
+	if call.Connection != connectionGatewayPrefix+backendfixture.Kind || call.Session != "s1" || call.Person != "ana" || call.Level != contracts.LevelWrite {
+		t.Fatalf("call = %+v, want gateway connection, session s1, person ana, level écrire", call)
+	}
+}
+
+func appendCall(t *testing.T, journal *connlog.Store, path string) {
+	t.Helper()
+	if err := journal.Append("testbackend:work", keyproxy.Call{Method: http.MethodPost, Path: path, Connection: "testbackend:work", Outcome: keyproxy.OutcomeDone, Status: http.StatusOK, Level: contracts.LevelWrite}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustParseURL(t *testing.T, raw string) *url.URL {
+	t.Helper()
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed
+}
+
+func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
+	root, _ := profileRoot(t)
+	proxy := relayTestProxy(t, &journalSpy{})
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: "ana"}
+
+	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
+		t.Fatalf("sessionEnv: %v", err)
+	}
+
+	if ended := proxy.RevokeConnection("testbackend:work"); ended != 0 {
+		t.Fatalf("account connection held %d grants, want none", ended)
+	}
+	if ended := proxy.RevokeConnection(connectionProviderPrefix + backendfixture.Provider); ended != 1 {
+		t.Fatalf("provider connection held %d grants, want 1", ended)
+	}
+}

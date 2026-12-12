@@ -1,0 +1,146 @@
+// Package connlog keeps one append-only JSON Lines journal per connection, rotated once it grows past a megabyte.
+package connlog
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+)
+
+const (
+	dirMode        = 0o700
+	fileMode       = 0o600
+	maxJournal     = 1 << 20
+	journalSuffix  = ".jsonl"
+	rotatedSuffix  = ".1"
+	maxJournalLine = 2 * maxJournal
+)
+
+// ErrEncode reports a record that could not be written as one JSON line.
+var ErrEncode = errors.New("connection journal record is not encodable")
+
+// Store is a directory holding one journal per connection.
+type Store struct {
+	dir string
+	mu  sync.Mutex
+}
+
+// Open prepares dir as a private journal directory, creating it when missing.
+func Open(dir string) (*Store, error) {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return nil, fmt.Errorf("create connection journal directory: %w", err)
+	}
+	if err := os.Chmod(dir, dirMode); err != nil {
+		return nil, fmt.Errorf("restrict connection journal directory: %w", err)
+	}
+	return &Store{dir: dir}, nil
+}
+
+// Append writes record as one JSON line to the journal of connection, rotating that journal first
+// when the line would take it past a megabyte.
+func (s *Store) Append(connection string, record any) error {
+	line, err := json.Marshal(record)
+	if err != nil {
+		return errors.Join(ErrEncode, err)
+	}
+	line = append(line, '\n')
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := s.path(connection)
+	size, err := fileSize(path)
+	if err != nil {
+		return err
+	}
+	if size > 0 && size+int64(len(line)) > maxJournal {
+		if err := os.Rename(path, path+rotatedSuffix); err != nil {
+			return fmt.Errorf("rotate connection journal: %w", err)
+		}
+	}
+	return appendLine(path, line)
+}
+
+// Read returns the last limit records of connection in the order they were written, across the
+// rotated and the current journal. A limit of zero or less returns every record.
+func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := s.path(connection)
+	older, err := readLines(path + rotatedSuffix)
+	if err != nil {
+		return nil, err
+	}
+	current, err := readLines(path)
+	if err != nil {
+		return nil, err
+	}
+	records := slices.Concat(older, current)
+	if limit > 0 && len(records) > limit {
+		records = records[len(records)-limit:]
+	}
+	return records, nil
+}
+
+func (s *Store) path(connection string) string {
+	return filepath.Join(s.dir, url.QueryEscape(connection)+journalSuffix)
+}
+
+func fileSize(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("inspect connection journal: %w", err)
+	}
+	return info.Size(), nil
+}
+
+func appendLine(path string, line []byte) error {
+	file, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	if err != nil {
+		return fmt.Errorf("open connection journal: %w", err)
+	}
+	_, writeErr := file.Write(line)
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		return fmt.Errorf("write connection journal: %w", err)
+	}
+	return nil
+}
+
+func readLines(path string) ([]json.RawMessage, error) {
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("open connection journal: %w", err)
+	}
+	records, scanErr := scanJournal(file)
+	closeErr := file.Close()
+	return records, errors.Join(scanErr, closeErr)
+}
+
+func scanJournal(file *os.File) ([]json.RawMessage, error) {
+	var records []json.RawMessage
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 0, maxJournal), maxJournalLine)
+	for scanner.Scan() {
+		if line := bytes.TrimSpace(scanner.Bytes()); len(line) > 0 {
+			records = append(records, json.RawMessage(bytes.Clone(line)))
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("read connection journal: %w", err)
+	}
+	return records, nil
+}

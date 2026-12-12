@@ -67,6 +67,7 @@ type sessionSink struct {
 
 type sessionDriver struct {
 	name          string
+	renewLease    func(session string)
 	incarnation   string
 	agent         string
 	activeTurnID  string

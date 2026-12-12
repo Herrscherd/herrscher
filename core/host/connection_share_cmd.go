@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -28,12 +27,10 @@ const (
 )
 
 var (
-	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin")
+	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
 	errConnectionShareTarget = errors.New("herrscher: a share names one target: a person, --agent or --project")
-	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and administrer")
+	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
 )
-
-var shareLevels = []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {
 	principal := principalOf(ctx)
@@ -90,11 +87,12 @@ func shareLevelOf(input contracts.Input) (contracts.Level, error) {
 	if raw == "" {
 		return contracts.LevelRead, nil
 	}
-	level := contracts.Level(raw)
-	if !slices.Contains(shareLevels, level) {
+	switch level := contracts.Level(raw); level {
+	case contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin:
+		return level, nil
+	default:
 		return "", errConnectionShareLevel
 	}
-	return level, nil
 }
 
 func connectionOperands(input contracts.Input) (string, error) {
@@ -123,7 +121,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
-	if err := requireManage(ctx, store, connID); err != nil {
+	if err = requireManage(ctx, store, connID); err != nil {
 		return "", err
 	}
 	target, err := shareTargetOf(input)
@@ -158,33 +156,33 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: id, clitext.ParamLevel: string(level)}), nil
 }
 
-func connectionUnshareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("connection", "unshare").
 		Help(clitext.CmdHelpConnectionUnshare).
 		ValueParam(connAgentParam, clitext.CmdParamConnectionAgent, false).
 		ValueParam(connProjectParam, clitext.CmdParamConnectionProject, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(unshareConnection(ctx, messages, cliMessages, lang(), store, input))
+			return cli.Data(unshareConnection(ctx, cliMessages, lang(), store, input))
 		})
 }
 
-func unshareConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func unshareConnection(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
 	}
-	if err := requireManage(ctx, store, connID); err != nil {
+	if err = requireManage(ctx, store, connID); err != nil {
 		return "", err
 	}
 	target, err := shareTargetOf(input)
 	if err != nil {
 		return "", err
 	}
-	id := state.ShareID(connID, target.kind, target.target)
-	if err := store.RemoveShare(id); err != nil {
+	shareID := state.ShareID(connID, target.kind, target.target)
+	if err = store.RemoveShare(shareID); err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareRemoved, clitext.Params{clitext.ParamID: id}), nil
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareRemoved, clitext.Params{clitext.ParamID: shareID}), nil
 }
 
 func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
@@ -194,12 +192,14 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 	}
 	visible := visibleShares(ctx, store)
 	var shares []state.Share
-	for _, share := range store.SnapshotShares() {
+	snapshot := store.SnapshotShares()
+	for idx := range snapshot {
+		share := &snapshot[idx]
 		if connID != "" && share.Connection != connID {
 			continue
 		}
 		if visible(share.Connection) {
-			shares = append(shares, share)
+			shares = append(shares, *share)
 		}
 	}
 	if input.JSON {
@@ -210,7 +210,8 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionShareListEmpty, nil), nil
 	}
 	var body strings.Builder
-	for _, share := range shares {
+	for idx := range shares {
+		share := &shares[idx]
 		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionShareRow, clitext.Params{
 			clitext.ParamID:        share.Connection,
 			clitext.ParamTarget:    share.Kind + ":" + share.Target,

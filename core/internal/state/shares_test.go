@@ -37,7 +37,7 @@ func TestPutShareRefusesUnknownTargetsAndConnections(t *testing.T) {
 	if err := s.PutShare(unknownPerson, computed("banyan:max-1")); !errors.Is(err, ErrShareTargetUnknown) {
 		t.Fatalf("unknown person: err = %v, want ErrShareTargetUnknown", err)
 	}
-	unknownConnection := Share{Connection: "banyan:ghost", Kind: ShareToAgent, Target: "claude", Level: "lire"}
+	unknownConnection := Share{Connection: "banyan:ghost", Kind: ShareToAgent, Target: "reviewer", Level: "lire"}
 	if err := s.PutShare(unknownConnection, computed("banyan:max-1")); !errors.Is(err, ErrConnectionUnknown) {
 		t.Fatalf("unknown connection: err = %v, want ErrConnectionUnknown", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// Kinds of target a share can name, and the origins a share records.
 const (
 	ShareToPerson  = "person"
 	ShareToProject = "project"
@@ -20,11 +21,11 @@ const (
 
 var (
 	// ErrShareUnknown reports a share that no store holds.
-	ErrShareUnknown = errors.New("no such share")
+	ErrShareUnknown = errors.New("herrscher: no share of this connection with this target")
 	// ErrShareTargetUnknown reports a share whose person or project no store holds.
-	ErrShareTargetUnknown = errors.New("no such share target")
+	ErrShareTargetUnknown = errors.New("herrscher: no person or project of that name: the share is not created")
 	// ErrShareKindUnsupported reports a share toward a kind of target the daemon does not keep yet.
-	ErrShareKindUnsupported = errors.New("the daemon does not share with this kind of target yet")
+	ErrShareKindUnsupported = errors.New("herrscher: the daemon does not share with an organization yet")
 )
 
 // Share lets a target use a connection at a level, within a scope. It is not a secret: it lives beside the connection marks.
@@ -114,12 +115,12 @@ func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, 
 }
 
 // RemoveShare forgets a share by its identifier.
-func (s *State) RemoveShare(id string) error {
+func (s *State) RemoveShare(shareID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx := s.shareIndexLocked(id)
+	idx := s.shareIndexLocked(shareID)
 	if idx < 0 {
-		return fmt.Errorf("%w: %q", ErrShareUnknown, id)
+		return fmt.Errorf("%w: %q", ErrShareUnknown, shareID)
 	}
 	previous := slices.Clone(s.Shares)
 	s.Shares = append(s.Shares[:idx], s.Shares[idx+1:]...)
@@ -127,12 +128,12 @@ func (s *State) RemoveShare(id string) error {
 }
 
 // TouchShare records that a lease was issued from a share, writing at most once per minute.
-func (s *State) TouchShare(id string, now time.Time) error {
+func (s *State) TouchShare(shareID string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx := s.shareIndexLocked(id)
+	idx := s.shareIndexLocked(shareID)
 	if idx < 0 {
-		return fmt.Errorf("%w: %q", ErrShareUnknown, id)
+		return fmt.Errorf("%w: %q", ErrShareUnknown, shareID)
 	}
 	if !touched(s.Shares[idx].LastUsed, now) {
 		return nil
@@ -142,9 +143,9 @@ func (s *State) TouchShare(id string, now time.Time) error {
 	return s.saveOrRevertLocked(func() { s.Shares = previous })
 }
 
-func (s *State) shareIndexLocked(id string) int {
+func (s *State) shareIndexLocked(shareID string) int {
 	for idx := range s.Shares {
-		if s.Shares[idx].ID == id {
+		if s.Shares[idx].ID == shareID {
 			return idx
 		}
 	}
@@ -170,9 +171,9 @@ func (s *State) checkShareTargetLocked(kind, target string) error {
 
 func (s *State) dropSharesOfLocked(connID string) {
 	kept := s.Shares[:0]
-	for _, share := range s.Shares {
-		if share.Connection != connID {
-			kept = append(kept, share)
+	for idx := range s.Shares {
+		if s.Shares[idx].Connection != connID {
+			kept = append(kept, s.Shares[idx])
 		}
 	}
 	s.Shares = kept

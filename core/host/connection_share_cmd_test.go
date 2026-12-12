@@ -21,16 +21,9 @@ func principalCtx(t *testing.T, id string) context.Context {
 	return context.WithValue(t.Context(), corePrincipalKey{}, authz.Principal{ID: id})
 }
 
-func addShareTestPerson(t *testing.T, store *state.State, id string) {
-	t.Helper()
-	if err := store.AddPerson(state.Person{ID: id, Name: id, Identities: []string{id}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connection, owner string) {
 	t.Helper()
-	live := func() (map[string]bool, error) { return map[string]bool{}, nil }
+	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	if err := store.AddDeclaredConnection(connection, "testbackend", owner, false, live); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +165,7 @@ func TestUnshareRemovesTheShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}}
-	if _, err := unshareConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, input); err != nil {
+	if _, err := unshareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, input); err != nil {
 		t.Fatal(err)
 	}
 	if _, found := store.ShareOf(shareTestConnection, "ana"); found {

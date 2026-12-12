@@ -22,7 +22,7 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 	if err := store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
-	live := func() (map[string]bool, error) { return map[string]bool{}, nil }
+	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	for _, connection := range connections {
 		if err := store.AddDeclaredConnection(connection, "testbackend", state.LocalPersonID, false, live); err != nil {
 			t.Fatal(err)
@@ -33,7 +33,7 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 
 func putShareTest(t *testing.T, store *state.State, connection, level string) {
 	t.Helper()
-	live := func() (map[string]bool, error) { return map[string]bool{}, nil }
+	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	share := state.Share{Connection: connection, Kind: state.ShareToPerson, Target: "ana", Level: level, Origin: state.ShareOriginCommand, GrantedBy: state.LocalPersonID}
 	if err := store.PutShare(share, live); err != nil {
 		t.Fatal(err)

@@ -63,7 +63,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 		connectionRevokeVerb(cliMessages, lang, relay, store),
 		connectionLogVerb(messages, cliMessages, lang, relay, store),
 		connectionShareVerb(messages, cliMessages, lang, store, catalog),
-		connectionUnshareVerb(messages, cliMessages, lang, store),
+		connectionUnshareVerb(cliMessages, lang, store),
 	)
 }
 
@@ -95,8 +95,8 @@ func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		Help(clitext.CmdHelpConnectionLog).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(connectionLogText(ctx, messages, cliMessages, lang(), relay, store, in))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(connectionLogText(ctx, messages, cliMessages, lang(), relay, store, input))
 		})
 }
 
@@ -177,11 +177,11 @@ func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, l
 	return contracts.New("connection", "list").Reads().
 		Help(clitext.CmdHelpConnectionList).
 		Param(connSharedParam, clitext.CmdParamConnectionShared, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			if in.Bool(connSharedParam) {
-				return cli.Data(listShares(ctx, cliMessages, lang(), store, in))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			if input.Bool(connSharedParam) {
+				return cli.Data(listShares(ctx, cliMessages, lang(), store, input))
 			}
-			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, in.JSON))
+			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, input.JSON))
 		})
 }
 

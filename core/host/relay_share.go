@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var errConnectionNotShared = errors.New("herrscher: the connection is not shared with this person: the owner shares it with `herrscher connection share`")
+var errConnectionNotShared = errors.New("herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`")
 
 type shareLedger struct {
 	store *state.State

@@ -233,7 +233,10 @@ able to delete a file someone wrote by hand. And a repository skill always beats
 a learned one.
 
 A skill writes and revises itself freely in its agent's private scope, but
-crosses to the shared project scope only on a `herrscher skill approve`. Its body
+crosses to the shared project scope only on a `herrscher skill approve --key <key>`, the
+orchestrator's verb (`--revoke` takes it back), which marks the learned skill approved and
+keeps its fields. `herrscher skill list --json` lists the learned and the installed skills,
+each with its origin and its `approved` state. Its body
 comes from the journal, which carries chat messages and web pages, and promotion
 is the one place where the blast radius goes from what this agent believes to
 what every agent executes.
@@ -328,6 +331,12 @@ host's default command (the `cmd` of `config.json`, then the one of
 default instead, so `--vendor grok` runs `grok` without a `--cmd`. With `--model`, the model names its
 vendor: `--vendor` or `HERRSCHER_BACKEND`, when set, must agree with it, and
 without either the model's vendor is used.
+
+`--effort <level>` sets the reasoning effort of a new session. The level must be one of the
+efforts the resolved model offers, and a model that offers none refuses `--effort`. The check
+runs before anything is created, and the level is appended to the session's command as
+`--effort <level>`. A `--cmd` that already sets `--effort` refuses it too, so only one of the
+two decides.
 
 
 ## Agents that start their own turns

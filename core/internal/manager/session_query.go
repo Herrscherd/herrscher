@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 type sessionJSON struct {
@@ -19,6 +20,9 @@ type sessionJSON struct {
 	Incarnation  string            `json:"incarnation"`
 	Name         string            `json:"name"`
 	Agent        string            `json:"agent"`
+	Host         string            `json:"host"`
+	Branch       string            `json:"branch"`
+	Account      string            `json:"account"`
 	Project      string            `json:"project"`
 	Repo         string            `json:"repo"`
 	Status       string            `json:"status"`
@@ -104,6 +108,7 @@ func sessionJSONRow(session state.Session) sessionJSON {
 	row := sessionJSON{
 		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Repo: session.RepoName(), Status: status,
 		Worktree: session.Worktree, Gateways: gateways, Parent: session.Parent,
+		Host: session.Host, Account: session.Account,
 		Resumable: session.ResumeToken != "",
 	}
 	if session.PullRequest != 0 {
@@ -112,15 +117,18 @@ func sessionJSONRow(session state.Session) sessionJSON {
 	return row
 }
 
-func (h *Handler) sessionListRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
 	if input.JSON {
+		branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+		defer cancel()
 		rows := make([]sessionJSON, 0, len(sessions))
 		for i := range sessions {
 			session := sessions[i]
 			row := sessionJSONRow(session)
 			h.attachUsage(&row)
 			h.stampBudget(&row, session)
+			h.stampBranch(branchCtx, &row, session)
 			if h.coord != nil {
 				if view, ok := h.coord.CoordinationView(session.Name); ok {
 					row.Coordination = &coordinationJSON{
@@ -143,6 +151,13 @@ func (h *Handler) sessionListRun(_ context.Context, input contracts.Input) (cont
 		h.writeSessionLine(&out, sessions[i])
 	}
 	return contracts.DataResult(out.String()), nil
+}
+
+func (h *Handler) stampBranch(ctx context.Context, row *sessionJSON, session state.Session) {
+	if session.Host != "" {
+		return
+	}
+	row.Branch = worktree.CheckedOutBranch(ctx, h.wt, session.Worktree)
 }
 
 func (h *Handler) writeSessionLine(out *strings.Builder, session state.Session) {

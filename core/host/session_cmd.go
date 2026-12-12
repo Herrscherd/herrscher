@@ -16,8 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 var (
@@ -39,14 +41,15 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 
 func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) error {
 	seen := newSeenTable(time.Now())
+	branches := worktree.NewWorktreer(cliMessages, instID)
 	return addVerbs(
 		reg,
 		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendVerb(sessions),
 		sessionPickVerb(cliMessages, lang, approvals, sessions),
-		sessionInfoVerb(store, partDir, sessions, models, folds),
+		sessionInfoVerb(store, partDir, sessions, models, folds, branches),
 		sessionChangesVerb(cliMessages, lang, store),
-		sessionOverviewVerb(overviewSource{st: store, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
+		sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
 		sessionSeenVerb(seen),
 		sessionScrollbackVerb(store.Log(), partDir, lang),
 		sessionWatchVerb(sessions.messages, store, sessions.journal),
@@ -135,8 +138,24 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 		})
 }
 
+var errSessionOriginForged = errors.New("only the operator names the gateway a message comes from: a session or a device sends it without origin")
+
+func messageOrigin(ctx context.Context, requested string) (contracts.Conversation, error) {
+	if requested == "" {
+		return contracts.Conversation{}, nil
+	}
+	if principalOf(ctx).ID != authz.LocalPrincipal {
+		return contracts.Conversation{}, errSessionOriginForged
+	}
+	return contracts.Conversation{Gateway: requested}, nil
+}
+
 func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.Input) error {
 	atts, err := parseAttachmentPaths(sessions.messages, input.Get("attachments"))
+	if err != nil {
+		return err
+	}
+	origin, err := messageOrigin(ctx, input.Get("origin"))
 	if err != nil {
 		return err
 	}
@@ -149,18 +168,20 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 		AuthorID:     "local",
 		Text:         input.Get("text"),
 		Attachments:  atts,
-		Conversation: contracts.Conversation{Gateway: input.Get("origin")},
+		Conversation: origin,
 	}) {
 		return &NotFoundError{Kind: liveSessionKind, Name: input.Get(paramName)}
 	}
 	return nil
 }
 
-func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache) contracts.Cmd {
+func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery, folds *transcripts.Cache, branches worktree.BranchReader) contracts.Cmd {
 	return contracts.New(nsSession, "info").
 		Help(clitext.CmdHelpSessionInfo).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(sessionInfos(store, partDir, folds, sessions.compaction, modelTermsFor(models)))
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+			defer cancel()
+			b, err := json.Marshal(sessionInfos(budgeted, store, partDir, folds, branches, sessions.compaction, modelTermsFor(models)))
 			return contracts.DataResult(string(b)), err
 		})
 }
@@ -168,8 +189,10 @@ func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable,
 func sessionOverviewVerb(src overviewSource) contracts.Cmd {
 	return contracts.New(nsSession, "overview").Reads().
 		Help(clitext.CmdHelpSessionOverview).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(src.overviews())
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+			defer cancel()
+			b, err := json.Marshal(src.overviews(budgeted))
 			return contracts.DataResult(string(b)), err
 		})
 }
@@ -233,7 +256,7 @@ func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, stor
 		})
 }
 
-func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
+func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
 	name := input.Get(paramName)
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -245,7 +268,11 @@ func compactSession(_ context.Context, cliMessages *clitext.Messages, lang i18n.
 	if !driver.compactSupported() {
 		return "", unsupportedCompaction(name, driver.modelNow().vendor)
 	}
-	merged, accepted := driver.requestCompaction(input.Get("instruction"), contracts.Conversation{Gateway: input.Get("origin")})
+	origin, err := messageOrigin(ctx, input.Get("origin"))
+	if err != nil {
+		return "", err
+	}
+	merged, accepted := driver.requestCompaction(input.Get("instruction"), origin)
 	if !accepted {
 		return "", queueFullCompaction(name)
 	}

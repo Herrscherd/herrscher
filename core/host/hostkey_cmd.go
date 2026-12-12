@@ -17,6 +17,8 @@ import (
 )
 
 const (
+	bytesPerGiB = 1 << 30
+
 	paramHostKey      = "host-key"
 	paramAllowProject = "allow-project"
 	paramAllowAll     = "allow-all-projects"
@@ -244,6 +246,14 @@ func sessionsText(cliMessages *clitext.Messages, lang i18n.Language, host state.
 		maxText = text
 	}
 	return cliMessages.Text(lang, clitext.HostSessionsLine, clitext.Params{clitext.ParamSessions: running, clitext.ParamMax: maxText})
+}
+
+func resourcesText(cliMessages *clitext.Messages, lang i18n.Language, cores int, memoryBytes uint64) string {
+	if cores == 0 {
+		return textOrError(cliMessages.Text(lang, clitext.HostResourcesUnknown, nil))
+	}
+	params := clitext.Params{clitext.ParamCores: strconv.Itoa(cores), clitext.ParamMemory: fmt.Sprintf("%.1f", float64(memoryBytes)/bytesPerGiB)}
+	return textOrError(cliMessages.Text(lang, clitext.HostResourcesLine, params))
 }
 
 func loadText(cliMessages *clitext.Messages, lang i18n.Language, host state.Host) (string, error) {

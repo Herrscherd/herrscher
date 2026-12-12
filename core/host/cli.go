@@ -238,6 +238,9 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetModelValidator(func(vendor, modelID string) error {
 		return validateModelChoice(models, vendor, modelID)
 	})
+	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
+		return validateEffortChoice(models, cmd, modelID, effort)
+	})
 	hdl.SetGateResolver(GateFor)
 	if sessions != nil {
 		hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
@@ -281,6 +284,27 @@ func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
 	}
 	if vendor != "" && vendor != entry.Vendor {
 		return &modelBackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
+	}
+	return nil
+}
+
+func validateEffortChoice(models *ModelDiscovery, cmd, modelID, effort string) error {
+	return validateEffortWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), cmd, modelID, effort)
+}
+
+func validateEffortWith(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, cmd, modelID, effort string) error {
+	if invocationFlag(cmd, "--effort") != "" {
+		return &effortAlreadySetError{}
+	}
+	if modelID == "" {
+		return &effortNeedsModelError{Effort: effort}
+	}
+	entry, err := LookupModelWith(plugins, policy, sources, modelID)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(entry.Efforts, effort) {
+		return &unsupportedEffortError{Model: modelID, Effort: effort, Offered: entry.Efforts}
 	}
 	return nil
 }

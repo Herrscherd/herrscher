@@ -1394,6 +1394,11 @@
     "other": "hôte de destination (local pour cette machine)"
   },
   {
+    "id": "cli.help.param.session.move.wait",
+    "description": "Aide du param\u00e8tre --wait de la commande session move",
+    "other": "attendre que la session soit entre deux tours au lieu de refuser pendant qu'elle travaille"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Erreur de session move sans --name",
     "other": "nommer la session à déplacer avec --name"
@@ -2683,6 +2688,11 @@
     "id": "cli.help.param.session.create.vendor",
     "description": "Help of the --vendor param of the command session create",
     "other": "fournisseur du backend d'agent, l'un des backends installés"
+  },
+  {
+    "id": "cli.help.param.session.create.effort",
+    "description": "Aide de session create, l'effort de raisonnement, parmi ceux que le modèle propose",
+    "other": "Effort de raisonnement de la session, parmi ceux que le modèle propose"
   },
   {
     "id": "cli.help.param.session.create.model",
@@ -7216,6 +7226,11 @@
     "other": "une session n'écrit jamais un secret ni une variable qu'elle ne peut pas relire : demandez à l'opérateur avec `env request`"
   },
   {
+    "id": "cli.host.fault.session_origin_forged",
+    "description": "Error of session send or session compact: a session or a device named the gateway of a message",
+    "other": "seul l'opérateur nomme la passerelle d'où vient un message : une session ou un appareil l'envoie sans origin"
+  },
+  {
     "id": "cli.help.cmd.env.request",
     "description": "Help of the command env request",
     "other": "demander à l'opérateur de régler un secret du fichier de réglages du démon ; aucune valeur n'est envoyée"
@@ -7311,6 +7326,11 @@
     "other": "clé d'hôte de {{.Host}} épinglée : {{.Fingerprint}}"
   },
   {
+    "id": "cli.host.resources.unreadable",
+    "description": "Warning of host check, the CPU and RAM of a host could not be read",
+    "other": "l'hôte {{.Host}} : le processeur et la RAM n'ont pas pu être lus, les derniers chiffres mesurés sont conservés"
+  },
+  {
     "id": "cli.host.key.unpinned",
     "description": "Reply of host check, a host without a pinned key",
     "other": "l'hôte {{.Host}} n'a pas de clé d'hôte épinglée : vérifiez {{.Fingerprint}} sur la machine, puis lancez `host trust {{.Host}} --host-key {{.Fingerprint}}`"
@@ -7359,6 +7379,16 @@
     "id": "cli.host.load.unknown",
     "description": "Reply of host list, a host whose load was never measured",
     "other": "charge non mesurée"
+  },
+  {
+    "id": "cli.host.resources.line",
+    "description": "Reply of host list and host check, the CPU count and the RAM of a host",
+    "other": "{{.Cores}} CPU, {{.Memory}} Gio de RAM"
+  },
+  {
+    "id": "cli.host.resources.unknown",
+    "description": "Reply of host list and host check, a host whose CPU and RAM were never measured",
+    "other": "CPU et RAM non mesurés"
   },
   {
     "id": "cli.host.list.detail",
@@ -7639,6 +7669,11 @@
     "id": "cli.host.report.git",
     "description": "Line of the host check report: cli.host.report.git",
     "other": "- git: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.resources",
+    "description": "Line of the host check report: cli.host.report.resources",
+    "other": "- matériel: {{.Value}}"
   },
   {
     "id": "cli.whoami.row",

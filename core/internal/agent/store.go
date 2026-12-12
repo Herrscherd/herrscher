@@ -372,6 +372,26 @@ func (s *Store) SetSoul(name, soul string) error {
 	return os.WriteFile(filepath.Join(home, soulFile), []byte(soul), fileMode)
 }
 
+// Soul returns the persona text of an existing agent, read from <home>/SOUL.md.
+// An agent whose SOUL.md is missing has an empty persona.
+func (s *Store) Soul(name string) (string, error) {
+	if !validateName(name) {
+		return "", &InvalidNameError{Name: name}
+	}
+	home := filepath.Join(s.root, name)
+	if info, err := os.Stat(home); err != nil || !info.IsDir() {
+		return "", &NotFoundError{Name: name}
+	}
+	buf, err := os.ReadFile(filepath.Join(home, soulFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", soulFile, err)
+	}
+	return string(buf), nil
+}
+
 // SetUser overwrites <home>/USER.md for an existing agent, rejecting content
 // over the store's user budget (contracts.EnforceBudget) before touching disk.
 // It never creates a home. An absent agent is an error.

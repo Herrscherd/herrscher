@@ -118,7 +118,10 @@ func (r mcpRegistry) listVerb() contracts.Cmd {
 	return contracts.New(nsMCP, verbMCPList).
 		Help(clitext.CmdHelpMCPList).
 		Reads().
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			if input.JSON {
+				return jsonDataResult(r.store.SnapshotMCPServers())
+			}
 			return cli.Data(r.list(), nil)
 		})
 }

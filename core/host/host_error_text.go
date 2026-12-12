@@ -234,6 +234,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errEnvNoSuchKey, "cli.host.fault.env_no_such_key"},
 		{errEnvNoSuchSecret, "cli.host.fault.env_no_such_secret"},
 		{errSecretSession, "cli.host.fault.secret_from_session"},
+		{errSessionOriginForged, "cli.host.fault.session_origin_forged"},
 		{errEnvRequestOutside, "cli.host.fault.env_request_outside"},
 		{errEnvRequestUnheard, "cli.host.fault.env_request_unheard"},
 		{errEnvQuote, "cli.host.fault.env_quote"},

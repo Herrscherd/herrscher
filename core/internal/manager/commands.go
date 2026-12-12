@@ -22,6 +22,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("backend", clitext.CmdParamSessionCreateBackend, false).
 			Param("vendor", clitext.CmdParamSessionCreateVendor, false).
 			Param("model", clitext.CmdParamSessionCreateModel, false).
+			Param("effort", clitext.CmdParamSessionCreateEffort, false).
 			Param("gateways", clitext.CmdParamSessionCreateGateways, false).
 			Param("terminal_only", clitext.CmdParamSessionCreateTerminalOnly, false).
 			Param("shared", clitext.CmdParamSessionCreateShared, false).

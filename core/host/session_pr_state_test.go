@@ -61,7 +61,7 @@ func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(discardLogger()), compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
 	want := contracts.SessionPullRequest{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}
 	if len(infos) != 1 || infos[0].PullRequest != want {
 		t.Fatalf("session info pull request = %+v, want %+v", infos, want)
@@ -77,7 +77,7 @@ func TestSessionInfoOmitsAPullRequestWhoseStateIsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(st, t.TempDir(), transcripts.NewCache(discardLogger()), compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
 	if len(infos) != 1 || infos[0].PullRequest != (contracts.SessionPullRequest{}) {
 		t.Fatalf("session info pull request = %+v, want none for an unknown state", infos)
 	}

@@ -1394,6 +1394,11 @@
     "other": "destination host (local for this machine)"
   },
   {
+    "id": "cli.help.param.session.move.wait",
+    "description": "Help of the --wait param of the command session move",
+    "other": "wait for the session to be between two turns instead of refusing while it works"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Error of session move without --name",
     "other": "name the session to move with --name"
@@ -2683,6 +2688,11 @@
     "id": "cli.help.param.session.create.vendor",
     "description": "Help of the --vendor param of the command session create",
     "other": "agent backend vendor, one of the installed backends"
+  },
+  {
+    "id": "cli.help.param.session.create.effort",
+    "description": "Help of session create, the reasoning effort, one of the efforts the model offers",
+    "other": "Reasoning effort of the session, one of the efforts the model offers"
   },
   {
     "id": "cli.help.param.session.create.model",
@@ -7231,6 +7241,11 @@
     "other": "a session never writes a secret or a variable it cannot read back: ask the operator with `env request`"
   },
   {
+    "id": "cli.host.fault.session_origin_forged",
+    "description": "Error of session send or session compact: a session or a device named the gateway of a message",
+    "other": "only the operator names the gateway a message comes from: a session or a device sends it without origin"
+  },
+  {
     "id": "cli.help.cmd.env.request",
     "description": "Help of the command env request",
     "other": "ask the operator to set a secret in the daemon's settings file; no value is sent"
@@ -7326,6 +7341,11 @@
     "other": "pinned the host key of {{.Host}}: {{.Fingerprint}}"
   },
   {
+    "id": "cli.host.resources.unreadable",
+    "description": "Warning of host check, the CPU and RAM of a host could not be read",
+    "other": "host {{.Host}}: the CPU and RAM could not be read, the last measured figures are kept"
+  },
+  {
     "id": "cli.host.key.unpinned",
     "description": "Reply of host check, a host without a pinned key",
     "other": "host {{.Host}} has no pinned host key: check {{.Fingerprint}} on the machine, then run `host trust {{.Host}} --host-key {{.Fingerprint}}`"
@@ -7374,6 +7394,16 @@
     "id": "cli.host.load.unknown",
     "description": "Reply of host list, a host whose load was never measured",
     "other": "load not measured"
+  },
+  {
+    "id": "cli.host.resources.line",
+    "description": "Reply of host list and host check, the CPU count and the RAM of a host",
+    "other": "{{.Cores}} CPU, {{.Memory}} GiB RAM"
+  },
+  {
+    "id": "cli.host.resources.unknown",
+    "description": "Reply of host list and host check, a host whose CPU and RAM were never measured",
+    "other": "CPU and RAM not measured"
   },
   {
     "id": "cli.host.list.detail",
@@ -7654,6 +7684,11 @@
     "id": "cli.host.report.git",
     "description": "Line of the host check report: cli.host.report.git",
     "other": "- git: {{.Value}}"
+  },
+  {
+    "id": "cli.host.report.resources",
+    "description": "Line of the host check report: cli.host.report.resources",
+    "other": "- hardware: {{.Value}}"
   },
   {
     "id": "cli.whoami.row",

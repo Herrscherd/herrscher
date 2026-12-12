@@ -101,10 +101,13 @@ func checkNewSchedule(store *state.State, agents agentLookup, definition schedul
 func scheduleListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New(nsSchedule, "list").
 		Help(clitext.CmdHelpScheduleList).
-		Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			now, err := currentScheduleTime(messages)
 			if err != nil {
 				return contracts.Result{}, err
+			}
+			if input.JSON {
+				return jsonDataResult(store.SnapshotSchedules())
 			}
 			return contracts.DataResult(listSchedules(cliMessages, lang(), store, now)), nil
 		})

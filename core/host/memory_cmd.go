@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
@@ -172,9 +173,61 @@ func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		Param("limit", clitext.CmdParamSkillListLimit, false).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
+				if input.JSON {
+					return listSkillsJSON(cmdCtx, mem, input)
+				}
 				return cli.Data(listSkills(cmdCtx, cliMessages, lang(), mem, input))
 			})
 		})
+}
+
+const (
+	skillOriginLearned   = "learned"
+	skillOriginInstalled = "installed"
+)
+
+type skillRow struct {
+	Name        string `json:"name"`
+	Origin      string `json:"origin"`
+	State       string `json:"state,omitempty"`
+	Approved    bool   `json:"approved"`
+	LastSeen    string `json:"lastSeen,omitempty"`
+	Description string `json:"description,omitempty"`
+	Path        string `json:"path,omitempty"`
+}
+
+func listSkillsJSON(ctx context.Context, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+	hits, err := mem.Search(ctx, skillsQuery(input))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	rows := make([]skillRow, 0, len(hits))
+	for _, hit := range hits {
+		rows = append(rows, skillRow{
+			Name:     hit.Key,
+			Origin:   skillOriginLearned,
+			State:    skillStateOf(hit),
+			Approved: hit.Meta[contracts.MetaApproved] != "",
+			LastSeen: hit.Meta[contracts.MetaLastSeen],
+		})
+	}
+	for _, installed := range skills.Installed() {
+		rows = append(rows, skillRow{
+			Name:        installed.Name,
+			Origin:      skillOriginInstalled,
+			Description: installed.Description,
+			Path:        installed.Dir,
+		})
+	}
+	return jsonDataResult(rows)
+}
+
+func skillsQuery(input contracts.Input) contracts.Query {
+	return contracts.Query{
+		Kinds:           []contracts.NodeKind{contracts.KindSkill},
+		IncludeArchived: true,
+		Limit:           limitOf(input.Get("limit"), defaultListLimit),
+	}
 }
 
 const (
@@ -183,11 +236,7 @@ const (
 )
 
 func listSkills(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
-	hits, err := mem.Search(ctx, contracts.Query{
-		Kinds:           []contracts.NodeKind{contracts.KindSkill},
-		IncludeArchived: true,
-		Limit:           limitOf(input.Get("limit"), defaultListLimit),
-	})
+	hits, err := mem.Search(ctx, skillsQuery(input))
 	if err != nil {
 		return "", err
 	}

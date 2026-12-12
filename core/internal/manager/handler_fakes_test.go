@@ -106,6 +106,7 @@ func (f *fakeSup) RestartWithin(s state.Session, grace time.Duration) error {
 }
 
 type fakeWT struct {
+	branch       string
 	createdRepos []string
 	created      []string
 	removed      []string
@@ -146,6 +147,9 @@ func (f *fakeWT) Path(repo, name string) string {
 func (f *fakeWT) PreExisting(context.Context, string, string) bool { return f.preExisting }
 func (f *fakeWT) Branch(name string) string                        { return "session/inst/" + name }
 func (f *fakeWT) BranchAt(context.Context, string) (string, error) {
+	if f.branch != "" {
+		return f.branch, nil
+	}
 	return "", errors.New("no git in the fake")
 }
 

@@ -793,12 +793,42 @@
   {
     "id": "cli.manage.plugin.usage",
     "description": "Usage line: herrscher plugin, with its subcommands",
-    "other": "usage : herrscher plugin <list|add|remove|pin|unpin> [module[@version]]"
+    "other": "usage : herrscher plugin <list|add|remove|rm|pin|unpin> [module[@version]]"
   },
   {
     "id": "cli.manage.plugin.unknown_subcommand",
     "description": "Error: herrscher plugin got a subcommand it does not know",
     "other": "sous-commande de plugin inconnue {{.Name}}"
+  },
+  {
+    "id": "cli.manage.plugin.unknown",
+    "description": "Erreur : un nom de plugin ne correspond à aucune entrée du catalogue ; Name est le nom donné",
+    "other": "plugin inconnu {{.Name}} : herrscher plugin list affiche le catalogue"
+  },
+  {
+    "id": "cli.manage.plugin.ambiguous",
+    "description": "Erreur : un genre seul désigne des plugins de plusieurs catégories ; Choices liste les formes catégorie/genre",
+    "other": "{{.Name}} désigne plusieurs plugins, précisez lequel : {{.Choices}}"
+  },
+  {
+    "id": "cli.manage.catalog.compiled",
+    "description": "Étiquette : une entrée du catalogue est compilée dans le binaire ou l'hôte",
+    "other": "compilé"
+  },
+  {
+    "id": "cli.manage.catalog.not_compiled",
+    "description": "Étiquette : une entrée du catalogue n'est pas compilée dans le binaire ou l'hôte",
+    "other": "non compilé"
+  },
+  {
+    "id": "cli.manage.usage.update",
+    "description": "Ligne d'usage : herrscher update, avec ses options",
+    "other": "usage : herrscher update [options]"
+  },
+  {
+    "id": "cli.manage.usage.install",
+    "description": "Ligne d'usage : herrscher install, avec ses options et les arguments passés à go install",
+    "other": "usage : herrscher install [options] [arguments]"
   },
   {
     "id": "cli.manage.plugin.edit_usage",
@@ -893,7 +923,7 @@
   {
     "id": "cli.manage.no_host_module",
     "description": "Error: no host module was found where the command looked",
-    "other": "aucun module hôte trouvé (plugins.go recherché) ; passez --host DIR"
+    "other": "aucun module hôte trouvé : lancez la commande depuis le checkout de herrscher, ou passez --host DIR à chaque fois. Pour le fixer une fois, `herrscher config set --key source --value <chemin du checkout>` passe par le démon (il doit tourner), sinon écrivez la clé source dans {{.Path}}"
   },
   {
     "id": "cli.manage.not_compiled_in",

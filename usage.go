@@ -119,7 +119,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 	tail := []string{
 		group(
 			clitext.UsageGroupSetup,
-			row("plugin  <list|add|remove|pin|unpin>", clitext.UsagePluginVerbs),
+			row("plugin  <list|add|remove|rm|pin|unpin>", clitext.UsagePluginVerbs),
 			row("update", clitext.UsageUpdate),
 			row("install", clitext.UsageInstall),
 		),

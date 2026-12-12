@@ -65,3 +65,20 @@ func TestResolveModuleAmbiguityListsTheChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestEditTargetRefusesAVersionOnRemoveOnly(t *testing.T) {
+	catalog, err := joinModules(nil, []byte(ambiguousCatalog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := editTarget(clitext.NewMessages(), catalog, verbRemove, "beta@v0.3.0"); !errors.Is(err, errRemoveVersion) {
+		t.Fatalf("remove with a version: error = %v, want errRemoveVersion", err)
+	}
+	module, version, err := editTarget(clitext.NewMessages(), catalog, verbAdd, "beta@v0.3.0")
+	if err != nil {
+		t.Fatalf("add with a version: %v", err)
+	}
+	if module != "example.test/acme/beta" || version != "v0.3.0" {
+		t.Fatalf("add with a version = (%q, %q), want the module and its version", module, version)
+	}
+}

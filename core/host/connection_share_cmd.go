@@ -121,8 +121,8 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
-	if err = requireManage(ctx, store, connID); err != nil {
-		return "", err
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return "", manageErr
 	}
 	target, err := shareTargetOf(input)
 	if err != nil {
@@ -171,16 +171,16 @@ func unshareConnection(ctx context.Context, cliMessages *clitext.Messages, lang 
 	if err != nil {
 		return "", err
 	}
-	if err = requireManage(ctx, store, connID); err != nil {
-		return "", err
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return "", manageErr
 	}
 	target, err := shareTargetOf(input)
 	if err != nil {
 		return "", err
 	}
 	shareID := state.ShareID(connID, target.kind, target.target)
-	if err = store.RemoveShare(shareID); err != nil {
-		return "", err
+	if removeErr := store.RemoveShare(shareID); removeErr != nil {
+		return "", removeErr
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareRemoved, clitext.Params{clitext.ParamID: shareID}), nil
 }

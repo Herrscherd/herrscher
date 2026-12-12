@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -36,6 +37,17 @@ func (s *journalSpy) all() []keyproxy.Call {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]keyproxy.Call(nil), s.calls...)
+}
+
+func (s *journalSpy) awaitCalls(n int) []keyproxy.Call {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		calls := s.all()
+		if len(calls) >= n || time.Now().After(deadline) {
+			return calls
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func relayTestRoute(t *testing.T) keyproxy.Route {
@@ -298,7 +310,7 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *test
 	if status := askProxy(t, env[backendfixture.BaseURLEnv], env[backendfixture.GatewayKeyEnv]); status != http.StatusOK {
 		t.Fatalf("spawn call: status %d, want 200", status)
 	}
-	calls := spy.all()
+	calls := spy.awaitCalls(1)
 	if len(calls) != 1 {
 		t.Fatalf("calls = %+v, want one call", calls)
 	}

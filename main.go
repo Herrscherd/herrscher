@@ -194,8 +194,19 @@ func loadHostEnv(messages *clitext.Messages) error {
 			return err
 		}
 		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
+		return nil
 	}
-	return nil
+	if explicit {
+		return nil
+	}
+	return adoptImplicitEnvFile(envPath)
+}
+
+func adoptImplicitEnvFile(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return nil
+	}
+	return os.Setenv(envFileVar, path)
 }
 
 func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {

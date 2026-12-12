@@ -220,15 +220,15 @@ grant itself an approval or switch its session to `bypass`, which removes the
 hook. The variable is not needed on every path. `herrscher -p "<text>"` opens
 its session in a window while a daemon runs: that window sends the
 `session create` to the operator's socket as `owner`, whatever the variable says
-(`runPromptWindow`, `serve.go:358-366`, through `DaemonDispatch`,
-`core/host/daemonclient.go:82-89`). With `--print`, or without a window, the
+(`runPromptWindow` in `serve.go`, through `DaemonDispatch` in
+`core/host/daemonclient.go`). With `--print`, or without a window, the
 same command goes through the command registry and honours the variable
-(`runPrompt`, `serve.go:337-351`, and `forwardDaemonOwnedCommands`,
-`core/host/operator.go:36`, which reads the variable). Without the variable, any
+(`runPrompt` in `serve.go`, and `forwardDaemonOwnedCommands` in
+`core/host/operator.go`, which reads the variable). Without the variable, any
 `herrscher` subcommand on sessions, approvals, hosts or roles reaches the
 operator's socket as `owner` while a daemon runs, `herrscher approve allow <id>`
-included (`forwardDaemonOwnedCommands`, `core/host/operator.go:36`, through
-`commandSocketTarget`, `core/host/cmdsocket_remote.go:14-19`). The hook sees a
+included (`forwardDaemonOwnedCommands` in `core/host/operator.go`, through
+`commandSocketTarget` in `core/host/cmdsocket_remote.go`). The hook sees a
 command string, not what the command does, so it cannot tell those calls from
 any other.
 
@@ -238,16 +238,17 @@ an agent may run, shows every name. Any process of the same user can connect to
 any session's socket, and the daemon serves that connection with the rights of
 the session that owns the socket, not the caller's. A shell of any session can
 therefore send a message or seed a session as session B. Those rights reach B
-itself and the sessions B delegated for every verb that names a session; the
-verbs that name none, such as `session info`
-(`core/host/session_cmd.go:144-151`) and `session list`
-(`core/internal/manager/session_query.go:88`), show every session. The check
-runs in `subjectOf` (`core/host/authz.go:149-165`) over the verbs of
-`sessionArgs` (`core/host/authz.go:57-90`), through `inSubtree`
-(`core/host/authz.go:167-192`), and `Decide` enforces it
-(`core/internal/authz/authz.go:137`). The daemon checks no credential on a
-session socket except the token that `approve ask` requires, and only for that
-verb.
+itself and the sessions B delegated for every verb that names a session, and
+`session close`, `session archive` and `session interrupt` on any other session
+of the same person once the operator allows each one; a session of another
+person is refused and never put to the operator. The verbs that name none, such
+as `session info` (`sessionInfoVerb` in `core/host/session_cmd.go`) and
+`session list` (`sessionListRun` in `core/internal/manager/session_query.go`),
+show every session. The check runs in `subjectOf` over the verbs of
+`sessionArgs`, through `inSubtree`, all three in `core/host/authz.go`, and
+`Decide` and `Escalable` in `core/internal/authz/authz.go` enforce it. The
+daemon checks no credential on a session socket except the token that
+`approve ask` requires, and only for that verb.
 
 What #232 protects is narrower. Each session holds its own token, sent in
 `HERRSCHER_SESSION_TOKEN` and checked in constant time. `approve ask` answers only
@@ -324,7 +325,9 @@ addressed to. See [People](people.md#approvals).
 An identity that no person holds is refused as well, whatever its role, because
 it acts for no one and so cannot answer for the person a request is addressed
 to. The refusal gives the remedy, `herrscher person link <person> <identity>`
-([People](people.md#unlinked-identities)).
+([People](people.md#unlinked-identities)). Talking to a session of `local` and
+opening a guest session are the only things it may do, since the gateway
+decides who speaks.
 
 Locally this is a guardrail rather than a wall: the agent and the daemon run
 under one account, so nothing stops a determined agent from looking for the

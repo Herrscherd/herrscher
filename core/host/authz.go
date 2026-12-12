@@ -24,6 +24,8 @@ func withLocalPrincipal(ctx context.Context) context.Context {
 	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
 
+const unverifiedPrefix = "unverified:"
+
 func principalOf(ctx context.Context) authz.Principal {
 	if p, ok := ctx.Value(corePrincipalKey{}).(authz.Principal); ok {
 		return p
@@ -33,7 +35,7 @@ func principalOf(ctx context.Context) authz.Principal {
 		return authz.Principal{}
 	}
 	if authz.Reserved(raw) {
-		return authz.Principal{ID: "unverified:" + raw}
+		return authz.Principal{ID: unverifiedPrefix + raw}
 	}
 	return authz.Principal{ID: raw}
 }
@@ -171,10 +173,14 @@ const (
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	principal := principalOf(ctx)
+	h.linkDeclaredOwner(principal)
 	if unlinked := h.unlinkedIdentity(principal); unlinked != "" {
+		if h.answersPlainChoice(principal, args) {
+			return admission{}, nil
+		}
 		return admission{}, h.localized(errIdentityUnlinked)
 	}
-	role := authz.RoleOf(principal, h.roleNames())
+	role := h.roleOf(principal)
 	if role == authz.RoleNone {
 		return admission{}, h.refuseWithoutRoles(principal, args)
 	}
@@ -189,6 +195,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		if err := h.guardSessionCall(ctx, principal.Session, path, input, args); err != nil {
 			return admission{}, err
 		}
+	}
+	if principal.Session == "" {
+		path = choiceAnsweredAsMessage(path, input)
 	}
 	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
@@ -235,7 +244,7 @@ func (h *hub) admitted(session string, path []string, subject string, role authz
 		return admission{}, nil
 	}
 	how := admittedDirect
-	if role == authz.RoleSteward && !authz.AgentRuns(path, contributed, class) {
+	if authz.StewardAct(role, path, contributed, class) {
 		how = admittedSteward
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: subject, how: how}, nil
@@ -480,10 +489,43 @@ func (h *hub) deviceCommands(who deviceIdentity) asDevice {
 }
 
 func (h *hub) mayWatchEvents(principal authz.Principal) bool {
-	role := authz.RoleOf(principal, h.roleNames())
+	role := h.roleOf(principal)
 	if role == authz.RoleNone {
 		return false
 	}
 	allowed, _ := authz.Decide(authz.Request{Principal: principal, Path: []string{nsSession, "watch"}}, role)
 	return allowed
+}
+
+func (h *hub) admitChat(ctx context.Context, name string) error {
+	guest, err := h.admitSpeaker(ctx, "send", name)
+	if err != nil {
+		return err
+	}
+	if guest && !h.guestMayTalkTo(name) {
+		return h.localized(errIdentityUnlinked)
+	}
+	return nil
+}
+
+func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
+	return h.admitSpeaker(ctx, "create", name)
+}
+
+func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
+	principal := principalOf(ctx)
+	if principal.ID == "" {
+		return false, nil
+	}
+	h.linkDeclaredOwner(principal)
+	if h.unlinkedIdentity(principal) != "" && !strings.HasPrefix(principal.ID, unverifiedPrefix) {
+		return true, nil
+	}
+	_, err := h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})
+	return false, err
+}
+
+func (h *hub) guestMayTalkTo(name string) bool {
+	person := h.st.PersonOfSession(name)
+	return person == "" || person == state.LocalPersonID
 }

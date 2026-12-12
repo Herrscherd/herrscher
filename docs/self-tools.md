@@ -88,7 +88,11 @@ The daemon decides each call under the role of the session, as it decides the
   `approve deny` and `drive grant` are refused outright, even with the operator's approval: a
   session does not grant itself rights and does not answer its own questions.
 - **The subtree still binds.** A verb that names another session than the
-  caller or one it delegated is refused, asked or not.
+  caller or one it delegated is refused, asked or not, with one exception:
+  `session close`, `session archive` and `session interrupt` aimed at another
+  session are put to the operator (see [A trusted agent](#a-trusted-agent)). A
+  session of another person is refused and never put to the operator, and a
+  lifecycle verb that names no session is refused as unnamed.
 - **Each write is announced.** Every verb a session runs that changes
   something (`session send`, `session issue open`, `session pr reply`,
   `memory record`, a verb run after an approval or as steward, ...) is posted
@@ -134,9 +138,24 @@ every instance connected and every write to one is asked; `approve rule` and `ap
 session answers to; `session create`, which opens a session outside the
 steward's subtree; and `config set|unset` and `env set|unset`, which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
-go (`keys.*`). It stays inside its subtree. It is the one role a session
-can be granted, and granting it to a session does not turn the humans of the
-gateways into viewers, as the first human grant does.
+go (`keys.*`). Aimed at a session outside its subtree, it runs no verb except
+the three lifecycle verbs below, which are put to the operator. Inside its
+subtree it also runs `session resume`, `session switch` and
+`session set-budget`. It is the one role a session can be granted, and granting
+it to a session does not turn the humans of the gateways into viewers, as the
+first human grant does.
+
+### Closing, archiving and interrupting sessions
+
+An agent, granted `steward` or not, runs `session close`, `session archive` and
+`session interrupt` on its own session and on the sessions it delegated, at
+once. Each run is posted to the gateways as a direct write for an agent and as
+a steward act for a steward. Aimed at a session outside its subtree, the same
+three verbs are put to the operator, who allows or refuses each one. A session
+that belongs to another person is refused and is never put to the operator,
+inside the subtree as outside it. A lifecycle verb that names no session is
+refused, since the daemon cannot place its target in the subtree. Every other
+verb outside the subtree is refused without asking.
 
 ## The configuration and settings files
 
@@ -220,9 +239,9 @@ Both files are read at start: a change takes effect at the next
 
 ## Modules, connections and setup
 
-`plugin list`, `plugin add --module <path[@version]>` and
-`plugin rm --module <path>` run `herrscher plugin` in the daemon's environment:
-`add` and `rm` rebuild the binary (`--no_build` only edits the module list),
+`plugin list`, `plugin add <path[@version]>` and `plugin rm <path>` run
+`herrscher plugin` in the daemon's environment: `add` and `rm` rebuild the
+binary (`--no-build` only edits the module list; `--no_build` is accepted too),
 within fifteen minutes. A module path never starts with `-`. A call that waits
 for the operator and then for a build still fits in one tool call: the self
 tools wait for the approval deadline plus twenty minutes.
@@ -276,9 +295,11 @@ pull request with `session pr open`: what it writes there is public on the
 forge, under the account `herrscher connect` connected. A forge plugin too old
 to write issues makes `open` and `comment` say so and name `herrscher update`.
 
-`session end` is not an agent verb: it closes the session and deletes its branches,
-so the agent role refuses it, as it refuses `session close`. The operator and a
-steward session run it.
+`session end` is not an agent verb: it closes the session and deletes its
+branches, which `session close` alone does not do. An agent that runs it on its
+own subtree is put to the operator, who answers each call. A steward runs it on
+its subtree, and a call that names no session is refused as unnamed, as it is
+for the three lifecycle verbs.
 
 ## Where it is declared
 

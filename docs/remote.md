@@ -342,11 +342,16 @@ Limits:
   step.
 - The command socket forwarded to the host acts as the session's principal.
   `authz.Decide` (`core/internal/authz/authz.go`) bounds it to the session and the
-  subtree it delegated. The verbs that touch drives (`drive`), the environment
-  (`env set/unset`, secret keys refused) and the budget (capped by the parent) are
-  guarded by `guardSessionCall` (`core/host/session_guards.go`). A restart of the
-  daemon by a session is limited to once per window. A process on the host can act on
-  its own session and on the sessions it delegated, and on nothing else.
+  subtree it delegated. Two kinds of call go to the operator instead of being
+  refused: `session close`, `session archive` and `session interrupt` aimed at
+  another session, and `session end` run by an agent on its own subtree. The
+  operator decides each call (`Escalable` in
+  `core/internal/authz/authz.go`). The verbs that touch drives (`drive`), the
+  environment (`env set/unset`, secret keys refused) and the budget (capped by
+  the parent) are guarded by `guardSessionCall`
+  (`core/host/session_guards.go`). A restart of the daemon by a session is
+  limited to once per window. A process on the host can act on its own session
+  and on the sessions it delegated, and on nothing else.
 
 ## Route ssh
 
@@ -713,8 +718,9 @@ Not covered. These are the limits of this model:
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
   that points to `role grant` from the local shell. A gateway account that no
-  person holds is refused every verb, with the remedy `person link` (see
-  [People](people.md)); a linked one keeps the verbs it always had, except that
+  person holds is refused every verb, with the remedy `person link`, except
+  talking to a session of `local` and opening a guest session (see
+  [People](people.md#unlinked-identities)); a linked one keeps the verbs it always had, except that
   it cannot leave a standing answer or answer a request about devices or roles
   (see below).
 - **Who runs what.** `device pair`, `device list`, `device deny` and `device

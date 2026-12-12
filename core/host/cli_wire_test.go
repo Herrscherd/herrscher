@@ -90,7 +90,7 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind, Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	setBudget := mustCommand(t, hdl.Commands(), "session", "set-budget")
-	result, err := setBudget.Run(t.Context(), contracts.Input{Args: map[string]string{"name": "budget-fr", "cost_cap": "5"}})
+	result, err := setBudget.Run(t.Context(), contracts.Input{Args: map[string]string{"name": "budget-fr", "cost-cap": "5"}})
 	if err != nil {
 		t.Fatalf("set-budget: %v", err)
 	}
@@ -205,11 +205,11 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	create := mustCommand(t, hdl.Commands(), "session", "create")
-	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory_project": "a/b"}}
+	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory-project": "a/b"}}
 	_, runErr := create.Run(t.Context(), input)
 	var invalid *manager.InvalidValueError
-	if !errors.As(runErr, &invalid) || invalid.Field != "memory_project" {
-		t.Fatalf("err %v, want the memory_project validation before the account check", runErr)
+	if !errors.As(runErr, &invalid) || invalid.Field != "memory-project" {
+		t.Fatalf("err %v, want the memory-project validation before the account check", runErr)
 	}
 }
 

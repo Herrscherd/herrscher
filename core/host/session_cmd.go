@@ -86,7 +86,7 @@ func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, 
 		Help(clitext.CmdHelpSessionSeed).
 		Param(paramName, clitext.CmdParamSessionSeedName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
-		ValueParam("turn_id", clitext.CmdParamSessionSeedTurnID, false).
+		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
 		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, ledger))
@@ -94,7 +94,7 @@ func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, 
 }
 
 func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, ledger usageLedger) (string, error) {
-	rawTurnID, supplied := input.Lookup("turn_id")
+	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
 		return "", err

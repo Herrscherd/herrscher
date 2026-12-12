@@ -1,0 +1,233 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	connAccessParam = "access"
+	connSharedParam = "shared"
+)
+
+var (
+	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
+	errConnectionShareTarget = errors.New("herrscher: a share names one person by identifier")
+	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
+)
+
+func requireManage(ctx context.Context, store *state.State, connID string) error {
+	principal := principalOf(ctx)
+	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
+		return nil
+	}
+	person := personOf(store, principal)
+	if person == "" {
+		return errConnectionRight
+	}
+	if store.ConnectionOwner(connID) == person {
+		return nil
+	}
+	if share, found := store.ShareOf(connID, person); found && contracts.Level(share.Level) == contracts.LevelAdmin {
+		return nil
+	}
+	return errConnectionRight
+}
+
+func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
+	if connID != "" {
+		return requireManage(ctx, store, connID)
+	}
+	principal := principalOf(ctx)
+	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
+		return nil
+	}
+	person := personOf(store, principal)
+	if person != "" && store.PersonOfSession(session) == person {
+		return nil
+	}
+	return errConnectionRight
+}
+
+func grantorOf(ctx context.Context, store *state.State) string {
+	principal := principalOf(ctx)
+	if person := personOf(store, principal); person != "" {
+		return person
+	}
+	return state.LocalPersonID
+}
+
+const shareArgCount = 2
+
+func sharePersonOf(input contracts.Input) (string, error) {
+	if len(input.Rest) != shareArgCount {
+		return "", errConnectionShareTarget
+	}
+	person := strings.TrimSpace(input.Rest[1])
+	if person == "" {
+		return "", errConnectionShareTarget
+	}
+	return person, nil
+}
+
+func shareLevelOf(input contracts.Input) (contracts.Level, error) {
+	raw := strings.TrimSpace(input.Get(connAccessParam))
+	if raw == "" {
+		return contracts.LevelRead, nil
+	}
+	switch level := contracts.Level(raw); level {
+	case contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin:
+		return level, nil
+	default:
+		return "", errConnectionShareLevel
+	}
+}
+
+func connectionOperands(input contracts.Input) (string, error) {
+	if len(input.Rest) == 0 || strings.TrimSpace(input.Rest[0]) == "" {
+		return "", errConnectionRefMissing
+	}
+	return strings.TrimSpace(input.Rest[0]), nil
+}
+
+func connectionShareVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) contracts.Cmd {
+	return contracts.New("connection", "share").
+		Help(clitext.CmdHelpConnectionShare).
+		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(shareConnection(ctx, messages, cliMessages, lang(), store, catalog, relay, input))
+		})
+}
+
+func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, relay *relayHub, input contracts.Input) (string, error) {
+	connID, err := connectionOperands(input)
+	if err != nil {
+		return "", err
+	}
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return "", manageErr
+	}
+	person, err := sharePersonOf(input)
+	if err != nil {
+		return "", err
+	}
+	level, err := shareLevelOf(input)
+	if err != nil {
+		return "", err
+	}
+	share := state.Share{
+		Connection: connID,
+		Kind:       state.ShareToPerson,
+		Target:     person,
+		Level:      string(level),
+		Origin:     state.ShareOriginCommand,
+		GrantedBy:  grantorOf(ctx, store),
+		CreatedAt:  time.Now(),
+	}
+	previous, held := store.ShareOf(connID, person)
+	if err := store.PutShare(share, catalog.liveness(messages)); err != nil {
+		return "", connectionStoreError(messages, err, connID)
+	}
+	if held && previous.Level != share.Level {
+		relay.revokePerson(connID, person)
+	}
+	id := state.ShareID(connID, state.ShareToPerson, person)
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: id, clitext.ParamLevel: string(level)}), nil
+}
+
+func connectionUnshareVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
+	return contracts.New("connection", "unshare").
+		Help(clitext.CmdHelpConnectionUnshare).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(unshareConnection(ctx, cliMessages, lang(), store, relay, input))
+		})
+}
+
+func unshareConnection(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
+	connID, err := connectionOperands(input)
+	if err != nil {
+		return "", err
+	}
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return "", manageErr
+	}
+	person, err := sharePersonOf(input)
+	if err != nil {
+		return "", err
+	}
+	shareID := state.ShareID(connID, state.ShareToPerson, person)
+	if removeErr := store.RemoveShare(shareID); removeErr != nil {
+		return "", removeErr
+	}
+	ended := relay.revokePerson(connID, person)
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareRemoved, clitext.Params{clitext.ParamID: shareID, clitext.ParamCount: ended}), nil
+}
+
+func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+	connID := ""
+	if len(input.Rest) > 0 {
+		connID = strings.TrimSpace(input.Rest[0])
+	}
+	visible := visibleShares(ctx, store)
+	shares := []state.Share{}
+	snapshot := store.SnapshotShares()
+	for idx := range snapshot {
+		share := &snapshot[idx]
+		if connID != "" && share.Connection != connID {
+			continue
+		}
+		if visible(share.Connection) {
+			shares = append(shares, *share)
+		}
+	}
+	if input.JSON {
+		body, err := json.Marshal(shares)
+		return string(body), err
+	}
+	if len(shares) == 0 {
+		return replyText(cliMessages, lang).Text(clitext.HostConnectionShareListEmpty, nil), nil
+	}
+	var body strings.Builder
+	for idx := range shares {
+		share := &shares[idx]
+		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionShareRow, clitext.Params{
+			clitext.ParamID:        share.Connection,
+			clitext.ParamTarget:    share.Kind + ":" + share.Target,
+			clitext.ParamLevel:     share.Level,
+			clitext.ParamOrigin:    share.Origin,
+			clitext.ParamGrantedBy: share.GrantedBy,
+			clitext.ParamCreated:   share.CreatedAt.Format(connTimeLayout),
+			clitext.ParamLastUsed:  lastUsedText(cliMessages, lang, share.LastUsed),
+		}) + "\n")
+	}
+	return strings.TrimRight(body.String(), "\n"), nil
+}
+
+func visibleShares(ctx context.Context, store *state.State) func(connID string) bool {
+	principal := principalOf(ctx)
+	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
+		return func(string) bool { return true }
+	}
+	person := personOf(store, principal)
+	return func(connID string) bool {
+		if person == "" {
+			return false
+		}
+		if store.ConnectionOwner(connID) == person {
+			return true
+		}
+		share, found := store.ShareOf(connID, person)
+		return found && contracts.Level(share.Level) == contracts.LevelAdmin
+	}
+}

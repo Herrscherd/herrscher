@@ -21,9 +21,9 @@ the version installed, whether it is pinned, and the newest published. That last
 one needs the network and reads `?` without it.
 
 ```bash
-herrscher plugin add <module>@<version>   # install a chosen version
-herrscher plugin pin <module> [<version>] # move there first if given, then pin
-herrscher plugin unpin <module>           # drop the record
+herrscher plugin add grok@<version>       # install a chosen version
+herrscher plugin pin grok [<version>]     # move there first if given, then pin
+herrscher plugin unpin grok               # drop the record
 ```
 
 `herrscher update` skips every pinned module and names each one it skipped, so a
@@ -443,16 +443,24 @@ Passing any stack flag (`--gateway/--backend/--memory/--orchestrator/--extractor
 ### `plugin`: list / add / remove
 
 ```bash
-herrscher plugin list                              # compiled-in plugins
+herrscher plugin list                              # catalogue, grouped by category
 herrscher plugin add github.com/acme/slack-gateway # blank-import, go get, tidy, build
-herrscher plugin remove github.com/acme/slack-gateway
+herrscher plugin rm github.com/acme/slack-gateway
+herrscher plugin add backend/grok                  # the same, by category and kind
 ```
 
 | Subcommand | Effect |
 |------------|--------|
-| `list` | Print the currently compiled-in plugins. |
+| `list` | Print the catalogue of installable plugins grouped by category, each marked compiled in or not. With a host, it lists the plugins in `plugins.go` and then the catalogue entries not in it. Works without a host. |
 | `add MODULE` | Add the blank import, `go get`, `go mod tidy`, rebuild. |
-| `remove MODULE` | Remove the blank import and rebuild. |
+| `remove MODULE` (alias `rm`) | Remove the blank import and rebuild. |
+| `pin` / `unpin MODULE` | Record or drop the pin that `herrscher update` respects. |
+
+`MODULE` takes three spellings. The full module path (`github.com/acme/slack-gateway`) is used as it is. `category/kind` (`backend/grok`) names a catalogue entry, and a bare kind (`grok`) does too. A bare kind that two catalogue entries share is refused, and the error lists the `category/kind` choices to pick from. An unknown name is refused and points to `herrscher plugin list`. Each form takes an optional `@version`, except `remove`.
+
+Commands that edit `plugins.go` need a host. The host is the herrscher checkout in the current directory, or the one named by `--host DIR`, or the one set once with `herrscher config set --key source --value <checkout path>`. When none is found, the error prints that command.
+
+`--no-build` writes `plugins.go` without rebuilding the binary.
 
 ### `update`: refresh the plugin modules
 

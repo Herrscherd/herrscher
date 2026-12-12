@@ -45,7 +45,7 @@ func TestServiceUpdatePullsBuildsRestarts(t *testing.T) {
 
 func TestServiceUpdateNoPull(t *testing.T) {
 	h, up, _, _, _, _, _ := newTestHandlerWithUpdater(t, "")
-	if _, err := h.serviceUpdateRun(context.Background(), args("no_pull", "true")); err != nil {
+	if _, err := h.serviceUpdateRun(context.Background(), args("no-pull", "true")); err != nil {
 		t.Fatal(err)
 	}
 	if len(up.builds) != 1 || up.builds[0] != false {

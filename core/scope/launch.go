@@ -125,17 +125,17 @@ func (l Launch) Args() []string {
 		return nil
 	}
 	if l.Project != "" {
-		args = append(args, "--memory_project", l.Project)
+		args = append(args, "--memory-project", l.Project)
 	}
 	if l.Agent != "" {
-		args = append(args, "--memory_agent", l.Agent)
+		args = append(args, "--memory-agent", l.Agent)
 	}
 	if l.Pinned {
-		args = append(args, "--project_pinned")
+		args = append(args, "--project-pinned")
 	}
 	args = append(args, "--extractor", l.Extractor)
 	if l.Every > 0 {
-		args = append(args, "--consolidate_every", strconv.Itoa(l.Every))
+		args = append(args, "--consolidate-every", strconv.Itoa(l.Every))
 	}
 	return args
 }

@@ -162,7 +162,7 @@
   },
   {
     "description": "A channel of an unsuitable kind is given as the placement of a session",
-    "other": "channel {{.Channel}} is {{.Kind}}: under must be a category or forum (to run in an existing conversation, pass channel_id)",
+    "other": "channel {{.Channel}} is {{.Kind}}: under must be a category or forum (to run in an existing conversation, pass channel-id)",
     "id": "terminal.notice.channel.kind_under"
   },
   {

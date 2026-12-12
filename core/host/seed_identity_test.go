@@ -80,8 +80,8 @@ func TestResolveTurnIDRejectsInvalidSuppliedValues(t *testing.T) {
 			if !errors.As(err, &typed) {
 				t.Fatalf("resolveTurnID(%q) error = %T %v, want *TurnIDError", tt.value, err, err)
 			}
-			if !strings.Contains(err.Error(), "turn_id") {
-				t.Fatalf("error %q does not name turn_id", err)
+			if !strings.Contains(err.Error(), "turn-id") {
+				t.Fatalf("error %q does not name turn-id", err)
 			}
 		})
 	}
@@ -203,7 +203,7 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 
 	const shellTurnID = "shell.turn-01"
 	out, err := cli.Plain(reg.Dispatch(ctx, []string{
-		"session", "seed", "--name", "solo", "--task", "first", "--turn_id", shellTurnID,
+		"session", "seed", "--name", "solo", "--task", "first", "--turn-id", shellTurnID,
 	}))
 	if err != nil || out != "seeded" {
 		t.Fatalf("shell seed = %q, %v", out, err)
@@ -213,7 +213,7 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 	*events = nil
 	const socketTurnID = "socket_turn-02"
 	response := dispatchCommandPipe(ctx, t, textDispatch(reg), []string{
-		"session", "seed", "--name", "solo", "--task", "second", "--turn_id", socketTurnID,
+		"session", "seed", "--name", "solo", "--task", "second", "--turn-id", socketTurnID,
 	})
 	if response.Err != nil {
 		t.Fatalf("socket seed error = %q", *response.Err)
@@ -263,7 +263,7 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 		"session", "seed",
 		"--name", "orchestrator",
 		"--task", "Délègue une inspection strictement en lecture seule.",
-		"--turn_id", "turn-live-safe",
+		"--turn-id", "turn-live-safe",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -304,9 +304,9 @@ func TestDaemonSeedCoordinatesPersistsAndDoesNotHoldDispatchLock(t *testing.T) {
 func TestSeedCommandSocketReportsInvalidTurnIDClearly(t *testing.T) {
 	reg, _, _, ctx := identitySeedRegistry(t)
 	response := dispatchCommandPipe(ctx, t, textDispatch(reg), []string{
-		"session", "seed", "--name", "solo", "--task", "bad", "--turn_id", "not safe",
+		"session", "seed", "--name", "solo", "--task", "bad", "--turn-id", "not safe",
 	})
-	if response.Err == nil || !strings.Contains(*response.Err, "invalid turn_id") {
+	if response.Err == nil || !strings.Contains(*response.Err, "invalid turn-id") {
 		t.Fatalf("socket invalid turn id response = %+v", response)
 	}
 }
@@ -315,16 +315,16 @@ func TestSeedRequiresValueAfterTurnIDFlag(t *testing.T) {
 	reg, _, _, ctx := identitySeedRegistry(t)
 
 	if _, err := reg.Dispatch(context.Background(), []string{
-		"session", "seed", "--name", "solo", "--task", "bad", "--turn_id",
-	}); err == nil || !strings.Contains(err.Error(), "flag --turn_id needs a value") {
-		t.Fatalf("shell valueless turn_id error = %v", err)
+		"session", "seed", "--name", "solo", "--task", "bad", "--turn-id",
+	}); err == nil || !strings.Contains(err.Error(), "flag --turn-id needs a value") {
+		t.Fatalf("shell valueless turn-id error = %v", err)
 	}
 
 	response := dispatchCommandPipe(ctx, t, textDispatch(reg), []string{
-		"session", "seed", "--name", "solo", "--task", "bad", "--turn_id",
+		"session", "seed", "--name", "solo", "--task", "bad", "--turn-id",
 	})
-	if response.Err == nil || !strings.Contains(*response.Err, "flag --turn_id needs a value") {
-		t.Fatalf("socket valueless turn_id response = %+v", response)
+	if response.Err == nil || !strings.Contains(*response.Err, "flag --turn-id needs a value") {
+		t.Fatalf("socket valueless turn-id response = %+v", response)
 	}
 }
 

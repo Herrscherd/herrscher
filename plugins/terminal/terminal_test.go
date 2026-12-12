@@ -282,8 +282,9 @@ func (f *fakeSessionControl) Interrupt(name string) bool {
 	return true
 }
 
-func (f *fakeSessionControl) Submit(string, contracts.Inbound) bool { return true }
-func (f *fakeSessionControl) Pick(string, string) bool              { return true }
+func (f *fakeSessionControl) Submit(string, contracts.Inbound) bool                 { return true }
+func (f *fakeSessionControl) Send(context.Context, string, contracts.Inbound) error { return nil }
+func (f *fakeSessionControl) Pick(string, string) bool                              { return true }
 func (f *fakeSessionControl) Repos(context.Context) ([]contracts.RepoRef, error) {
 	return nil, nil
 }
@@ -327,11 +328,11 @@ func TestDispatchDefaultsSessionCreateToTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range fake.lastArgs {
-		if a == "--terminal_only" {
+		if a == "--terminal-only" {
 			return
 		}
 	}
-	t.Fatalf("--terminal_only not appended: %v", fake.lastArgs)
+	t.Fatalf("--terminal-only not appended: %v", fake.lastArgs)
 }
 
 func TestDispatchRespectsExplicitGateways(t *testing.T) {
@@ -342,8 +343,8 @@ func TestDispatchRespectsExplicitGateways(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range fake.lastArgs {
-		if a == "--terminal_only" {
-			t.Fatalf("--terminal_only must NOT be appended when --gateways given: %v", fake.lastArgs)
+		if a == "--terminal-only" {
+			t.Fatalf("--terminal-only must NOT be appended when --gateways given: %v", fake.lastArgs)
 		}
 	}
 }

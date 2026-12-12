@@ -92,7 +92,7 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
-			openPRSession(t, st, "beta", dir, prTestNumber)
+			openPRSession(t, st, "beta", dir)
 			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}
 			sightings := newPRSightings(clock)
@@ -113,13 +113,14 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	openPRSession(t, st, "beta", dir, prTestNumber)
+	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
 	sightings := newPRSightings(clock)
 	lang := fixedLanguage(i18n.English)
 	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
 	w.stagger = func() time.Duration { return 0 }
+	registerTestForgeHost(t)
 	ctx := prWatchTestContext(t)
 
 	w.scan(ctx)

@@ -57,7 +57,7 @@ func testRequest(layout host.RuntimeLayout, instance string) attach.Request {
 }
 
 func testLaunch(_ context.Context, name string) []string {
-	return []string{verbSession, "create", argName, name, "--terminal_only"}
+	return []string{verbSession, "create", argName, name, "--terminal-only"}
 }
 
 func isolatedRuntimeRoot(t *testing.T) string {

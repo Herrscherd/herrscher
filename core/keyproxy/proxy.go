@@ -299,9 +299,9 @@ func (p *Proxy) Pools(now time.Time) []PoolState {
 	return states
 }
 
-// GatewayRoute builds a route to a single-key upstream such as the gateway.
-func GatewayRoute(upstream *url.URL, auth AuthStyle, key Secret) Route {
-	return Route{Upstream: upstream, Auth: auth, Pool: SingleKeyPool(key.Name(), key)}
+// SecretRoute builds a route to an upstream that one secret authenticates, such as the gateway or a connection token.
+func SecretRoute(upstream *url.URL, auth AuthStyle, secret Secret) Route {
+	return Route{Upstream: upstream, Auth: auth, Pool: SingleKeyPool(secret.Name(), secret)}
 }
 
 // Grant mints a token for one spawn, valid for the lease: it expires once its time to live passes
@@ -355,6 +355,16 @@ func (p *Proxy) RevokeLease(connection, session string) int {
 	}
 	return p.revokeWhere(func(lease Lease) bool {
 		return lease.Connection == connection && (session == "" || lease.Session == session)
+	})
+}
+
+// RevokePerson ends every grant of connection leased to person and returns how many it ended.
+func (p *Proxy) RevokePerson(connection, person string) int {
+	if connection == "" || person == "" {
+		return 0
+	}
+	return p.revokeWhere(func(lease Lease) bool {
+		return lease.Connection == connection && lease.Person == person
 	})
 }
 

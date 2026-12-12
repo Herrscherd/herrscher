@@ -48,6 +48,11 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 			want:    "herrscher : `session create` n'est pas une action qu'une session peut lancer. Pour déléguer, terminez votre tour par `⟢ delegate: <agent>` et la tâche : le worker ouvert exécute un agent enregistré, donc il répond à une politique comme vous.",
 		},
 		{
+			name:    "session unnamed",
+			refusal: authz.Refusal{Kind: authz.RefusalSessionUnnamed, Verb: "session close"},
+			want:    "herrscher : `session close` ne nomme aucune session. Une session nomme la session sur laquelle elle agit, pour que le démon distingue les siennes des autres.",
+		},
+		{
 			name:    "session alone",
 			refusal: authz.Refusal{Kind: authz.RefusalSessionAlone, Verb: "approve rule"},
 			want:    "herrscher : `approve rule` n'est pas une action qu'une session peut lancer seule. Elle est soumise à l'opérateur quand le démon peut demander, l'opérateur peut accorder à cette session le rôle `steward`, ou la lancer pour vous.",

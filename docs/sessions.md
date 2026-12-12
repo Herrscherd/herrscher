@@ -8,7 +8,7 @@ token, so a restart is not a new conversation. If the backend refuses that token
 before it answers, the same turn runs on a fresh backend session instead of
 failing: the conversation goes on, without the backend's earlier history.
 
-A session can be created explicitly or adopt an existing one with `--channel_id`.
+A session can be created explicitly or adopt an existing one with `--channel-id`.
 On Discord it opens the first time its owner pings the bot in a channel, and on
 Telegram with the first message of a private chat, a group or a forum topic. A
 new session lands in the daemon's home unless `--under` names another category

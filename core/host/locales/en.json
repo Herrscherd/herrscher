@@ -104,8 +104,8 @@
   },
   {
     "id": "gateway.model",
-    "description": "A model needs the Neublox gateway, Model names the model and Detail carries the cause",
-    "other": "model \"{{.Model}}\" needs the Neublox gateway: {{.Detail}}"
+    "description": "A model needs a gateway, Model names the model and Detail carries the cause",
+    "other": "model \"{{.Model}}\" needs a gateway: {{.Detail}}"
   },
   {
     "id": "gateway.base_url",
@@ -884,6 +884,11 @@
     "other": "herrscher serve: session \"{{.Name}}\": compaction notice dropped, its note and figures are kept: {{.Detail}}"
   },
   {
+    "id": "warn.owner_link_failed",
+    "description": "The identity a gateway declares as its owner could not be linked to the local person; Name is the identity, Detail the cause",
+    "other": "herrscher serve: {{.Name}} is the owner a gateway declares, but linking it to the local person failed ({{.Detail}}); link it with `herrscher person link local {{.Name}}`"
+  },
+  {
     "id": "warn.role_undefined",
     "description": "A principal holds a role name herrscher does not define",
     "other": "herrscher serve: {{.Name}} holds role \"{{.Role}}\", which herrscher does not define; treating it as `viewer`"
@@ -1553,5 +1558,30 @@
     "id": "mcp.relay_too_many_redirects",
     "description": "mcp relay tells the provider that the MCP server redirected too many times",
     "other": "the MCP server redirected too many times"
+  },
+  {
+    "id": "host.name_required",
+    "description": "A host command was run without a name and several hosts are registered, so it names the one to act on",
+    "other": "name a host: run `herrscher host {{.Verb}} --name <name>` (known: {{.Known}})"
+  },
+  {
+    "id": "host.name_required_plain",
+    "description": "A host lookup was given no name and several hosts are registered",
+    "other": "name a host (known: {{.Known}})"
+  },
+  {
+    "id": "host.not_found",
+    "description": "A host command names a host that is not registered, Known lists the registered ones",
+    "other": "no host named {{.Name}} (known: {{.Known}})"
+  },
+  {
+    "id": "host.not_found_none",
+    "description": "A host command names a host while no host is registered, so it shows how to add one",
+    "other": "no host named {{.Name}}, and none is registered: add one with `herrscher host add <name> --ssh <target> --workspace <path>`"
+  },
+  {
+    "id": "host.carries",
+    "description": "A host cannot be removed while sessions run on it, Commands lists the close command of each session",
+    "other": "host {{.Name}} still carries these sessions, close each one first:\n{{.Commands}}"
   }
 ]

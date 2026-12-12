@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -53,6 +54,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
 	sess.Person = h.personOfCaller(ctx)
+	sess.Guest = h.openedByGuest(ctx)
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
@@ -95,6 +97,15 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 	return notices
 }
 
+func (h *Handler) openedByGuest(ctx context.Context) bool {
+	principal := contracts.PrincipalFrom(ctx)
+	if principal == "" || principal == authz.LocalPrincipal || strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
+		return false
+	}
+	_, linked := h.st.PersonOf(principal)
+	return !linked
+}
+
 func (h *Handler) personOfCaller(ctx context.Context) string {
 	if person, linked := h.st.PersonOf(contracts.PrincipalFrom(ctx)); linked {
 		return person
@@ -129,8 +140,8 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if n := len(h.st.SnapshotSessions()); n >= maxSessions {
 		return createRequest{}, NewSessionLimitError(h.messages, maxSessions)
 	}
-	terminalOnly := input.Bool("terminal_only")
-	adopted, _ := input.Lookup("channel_id")
+	terminalOnly := input.Bool("terminal-only")
+	adopted, _ := input.Lookup("channel-id")
 	home, admin, err := h.chooseHome(ctx, input, adopted, terminalOnly)
 	if err != nil {
 		return createRequest{}, err
@@ -212,7 +223,7 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 		return state.HomeRef{}, nil, h.labelled("inspect channel", clitext.HostErrInspectChannel, err)
 	}
 	if kind != categoryKind && kind != forumKind {
-		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel_id)"}
+		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel-id)"}
 	}
 	return state.HomeRef{ID: under, Type: kind}, admin, nil
 }

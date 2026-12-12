@@ -15,7 +15,7 @@ For an always-on deployment, don't run `serve` in the foreground: install a nati
 |------|---------|
 | `--cmd '…'` | The base bridged command baked into the unit. |
 | `--health-addr ADDR` | The health endpoint bind. |
-| `--env-file PATH` | The secrets file the service sources. |
+| `--env-file PATH` | The settings file the service sources. `serve` exports it as `HERRSCHER_ENV_FILE`, the file `herrscher env` edits (see [Environment](env.md)). |
 
 ## Per-OS units
 

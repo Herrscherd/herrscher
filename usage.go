@@ -73,7 +73,7 @@ func usage(messages *clitext.Messages, lang i18n.Language) error {
 		"",
 		group(
 			clitext.UsageGroupSetup,
-			row("plugin  <list|add|remove|pin|unpin>", clitext.UsagePluginVerbs),
+			row("plugin  <list|add|remove|rm|pin|unpin>", clitext.UsagePluginVerbs),
 			row("update", clitext.UsageUpdate),
 			row("install", clitext.UsageInstall),
 		),

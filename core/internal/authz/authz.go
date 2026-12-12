@@ -174,6 +174,8 @@ const (
 	RefusalNoRole
 	// RefusalNoLevel is a verb whose declared level the caller's role does not reach.
 	RefusalNoLevel
+	// RefusalSessionUnnamed is a session lifecycle verb that names no session, so its target cannot be placed in the subtree.
+	RefusalSessionUnnamed
 )
 
 // Refusal is the reason Decide gives for refusing a call, and the facts its wording names.
@@ -208,7 +210,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
-		return definition{allow: agentVerbs(), deny: agentDenies(), plugins: true}, true
+		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), plugins: true}, true
 	case RoleSteward:
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	case RoleNone:
@@ -240,9 +242,17 @@ func agentDenies() []string {
 		"service *", "set *", "plugin add", "plugin rm",
 		"memory forget",
 		sessionCreate,
-		"session close", "session archive", "session resume", "session interrupt",
+		"session resume",
 		"session switch", "session set-budget",
 	}, append(mcpWrites(), mcpHeader)...)
+}
+
+func sessionLifecycleVerbs() []string {
+	return []string{"session close", "session archive", "session interrupt"}
+}
+
+func isSessionLifecycle(verb string) bool {
+	return slices.Contains(sessionLifecycleVerbs(), verb)
 }
 
 func viewerVerbs() []string {
@@ -319,19 +329,24 @@ func isNeverForSessions(verb string, class ConnectorClass) bool {
 
 // Escalable reports whether a request the role refuses may be put to the operator instead:
 // a session asking for a verb its role does not run, inside its own subtree, and never a verb
-// that grants rights or answers an approval.
+// that grants rights or answers an approval. A session lifecycle verb (close, archive, interrupt)
+// aimed at a session outside its subtree is also put to the operator, unless that session belongs to another person.
 func Escalable(req Request, role Role) bool {
 	if (role != RoleAgent && role != RoleSteward) || req.Principal.Session == "" {
-		return false
-	}
-	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false
 	}
 	if Undeclared(req, role) {
 		return false
 	}
 	verb := strings.Join(req.Path, " ")
+	if req.Subject.Session != "" && !req.Subject.InSubtree {
+		return isSessionLifecycle(verb) && !req.Contributed && !otherPerson(req)
+	}
 	return !permits(role, verb, req.Contributed, req.class()) && !isNeverForSessions(verb, req.class())
+}
+
+func otherPerson(req Request) bool {
+	return req.Subject.Person != "" && req.Subject.Person != req.Person
 }
 
 // Decide answers whether the request may run, and why not when it may not.
@@ -350,6 +365,9 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	}
 	if levelRefused(req, role) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: role, Level: req.Access.Level}
+	}
+	if req.Principal.Session != "" && isSessionLifecycle(verb) && req.Subject.Session == "" {
+		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}

@@ -248,7 +248,7 @@ func agentDenies() []string {
 func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
-		"ui contributions", "ui prefs get", "ui prefs set", "ui prefs reset",
+		"ui contributions", "ui prefs get",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
@@ -263,7 +263,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return []string{"session changes"}
+	return []string{"session changes", "ui prefs set", "ui prefs reset"}
 }
 
 func levelsOf(role Role) []contracts.Level {
@@ -284,7 +284,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

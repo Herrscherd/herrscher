@@ -9756,6 +9756,87 @@
     "other": "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them"
   },
   {
+    "id": "cli.help.cmd.connection.share",
+    "description": "Partage : cli.help.cmd.connection.share",
+    "other": "give a person the use of a connection at a level: only its owner or a holder of Gérer does it"
+  },
+  {
+    "id": "cli.help.cmd.connection.unshare",
+    "description": "Partage : cli.help.cmd.connection.unshare",
+    "other": "remove a share and end the grants it gave"
+  },
+  {
+    "id": "cli.help.param.connection.access",
+    "description": "Partage : cli.help.param.connection.access",
+    "other": "the level granted: lire, écrire, envoyer or administrer"
+  },
+  {
+    "id": "cli.help.param.connection.shared",
+    "description": "Partage : cli.help.param.connection.shared",
+    "other": "list the shares instead of the connections"
+  },
+  {
+    "id": "cli.host.connection.share_added",
+    "description": "Partage : cli.host.connection.share_added",
+    "other": "{{.ID}} is shared at level {{.Level}}"
+  },
+  {
+    "id": "cli.host.connection.share_removed",
+    "description": "Partage : cli.host.connection.share_removed",
+    "one": "{{.ID}} is no longer shared: 1 grant ended",
+    "other": "{{.ID}} is no longer shared: {{.Count}} grants ended"
+  },
+  {
+    "id": "cli.host.connection.share_row",
+    "description": "Partage : cli.host.connection.share_row",
+    "other": "{{.ID}}  person {{.Target}}  level {{.Level}}  origin {{.Origin}}  granted by {{.GrantedBy}}  created {{.Created}}  last used {{.LastUsed}}"
+  },
+  {
+    "id": "cli.host.connection.share_list_empty",
+    "description": "Partage : cli.host.connection.share_list_empty",
+    "other": "no share"
+  },
+  {
+    "id": "cli.host.fault.connection_right",
+    "description": "Partage : cli.host.fault.connection_right",
+    "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
+  },
+  {
+    "id": "cli.host.fault.connection_not_shared",
+    "description": "Partage : cli.host.fault.connection_not_shared",
+    "other": "herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`"
+  },
+  {
+    "id": "cli.host.fault.connection_raw_level",
+    "description": "Partage : cli.host.fault.connection_raw_level",
+    "other": "herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow"
+  },
+  {
+    "id": "cli.host.fault.connection_share_target",
+    "description": "Partage : cli.host.fault.connection_share_target",
+    "other": "herrscher: a share names one person by identifier"
+  },
+  {
+    "id": "cli.host.fault.connection_share_level",
+    "description": "Partage : cli.host.fault.connection_share_level",
+    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
+  },
+  {
+    "id": "cli.host.fault.connection_share_kind",
+    "description": "Partage : cli.host.fault.connection_share_kind",
+    "other": "herrscher: the daemon only shares a connection with a person"
+  },
+  {
+    "id": "cli.host.fault.connection_share_unknown",
+    "description": "Partage : cli.host.fault.connection_share_unknown",
+    "other": "herrscher: no share of this connection with this target"
+  },
+  {
+    "id": "cli.host.fault.connection_share_target_unknown",
+    "description": "Partage : cli.host.fault.connection_share_target_unknown",
+    "other": "herrscher: no person with that identifier: the share is not created"
+  },
+  {
     "id": "cli.host.fault.connection_ref_missing",
     "description": "Error of a connection verb: no connection named",
     "other": "herrscher: name the connection, for example `herrscher connection list` shows the identifiers"

@@ -20,6 +20,7 @@ const (
 type relayOwner struct {
 	Session string
 	Person  string
+	Shares  *shareLedger
 }
 
 type relayHub struct {
@@ -53,6 +54,13 @@ func (h *relayHub) revokeConnection(connection string) {
 	}
 }
 
+func (h *relayHub) revokePerson(connection, person string) int {
+	if proxy := h.running(); proxy != nil {
+		return proxy.RevokePerson(connection, person)
+	}
+	return 0
+}
+
 func (h *relayHub) revoke(connection, session string) int {
 	proxy := h.running()
 	if proxy == nil {
@@ -81,7 +89,7 @@ func (j callJournal) Record(call keyproxy.Call) {
 	}
 }
 
-func relayLease(connection string, owner relayOwner) keyproxy.Lease {
+func daemonLease(connection string, owner relayOwner) keyproxy.Lease {
 	return keyproxy.Lease{
 		Connection: connection,
 		Session:    owner.Session,
@@ -89,4 +97,18 @@ func relayLease(connection string, owner relayOwner) keyproxy.Lease {
 		Level:      contracts.LevelWrite,
 		TTL:        relayLeaseTTL,
 	}
+}
+
+func relayLease(connection string, owner relayOwner) (keyproxy.Lease, error) {
+	level, err := owner.Shares.levelOf(connection, owner.Person)
+	if err != nil {
+		return keyproxy.Lease{}, err
+	}
+	return keyproxy.Lease{
+		Connection: connection,
+		Session:    owner.Session,
+		Person:     owner.Person,
+		Level:      level,
+		TTL:        relayLeaseTTL,
+	}, nil
 }

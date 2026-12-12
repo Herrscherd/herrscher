@@ -67,7 +67,11 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 
 func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
 	t.Helper()
-	grant, err := proxy.Grant(relayTestRoute(t), relayLease(connection, relayOwner{Session: session, Person: "ana"}))
+	lease, err := relayLease(connection, relayOwner{Session: session})
+	if err != nil {
+		t.Fatalf("relayLease: %v", err)
+	}
+	grant, err := proxy.Grant(relayTestRoute(t), lease)
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
@@ -117,14 +121,14 @@ func TestRevokeVerbReportsTheCountAndNeedsAReference(t *testing.T) {
 	relay.attach(proxy, nil)
 	messages := clitext.NewMessages()
 
-	text, err := revokeRelayedGrants(messages, i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := revokeRelayedGrants(withLocalPrincipal(t.Context()), messages, i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if text != "2 grants ended" {
 		t.Fatalf("reply = %q, want %q", text, "2 grants ended")
 	}
-	if _, err := revokeRelayedGrants(messages, i18n.English, relay, connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+	if _, err := revokeRelayedGrants(withLocalPrincipal(t.Context()), messages, i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
 		t.Fatalf("no reference: err = %v, want errConnectionRefMissing", err)
 	}
 }
@@ -161,7 +165,7 @@ func TestConnectionLogShowsTheCallsOldestFirst(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +186,7 @@ func TestConnectionLogJSONIsTheRecords(t *testing.T) {
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
 	input.JSON = true
 
-	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, input)
+	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +209,7 @@ func TestConnectionLogLimitKeepsTheLatestCalls(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
+	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +223,7 @@ func TestConnectionLogRefusesALimitThatIsNotAPositiveNumber(t *testing.T) {
 	relay.attach(nil, nil)
 	for _, raw := range []string{"0", "-3", "many"} {
 		input := connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: raw})
-		if _, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, input); !errors.Is(err, errConnectionLimit) {
+		if _, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input); !errors.Is(err, errConnectionLimit) {
 			t.Fatalf("limit %q: err = %v, want errConnectionLimit", raw, err)
 		}
 	}
@@ -233,7 +237,7 @@ func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
+	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +249,7 @@ func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
 func TestConnectionLogNeedsAReference(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, nil)
-	if _, err := connectionLogText(newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+	if _, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
 		t.Fatalf("err = %v, want errConnectionRefMissing", err)
 	}
 }
@@ -272,7 +276,7 @@ func TestAReadOnlyLeaseRefusesAWriteAndTheJournalSaysWhy(t *testing.T) {
 	}
 }
 
-func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtWriteLevel(t *testing.T) {
+func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *testing.T) {
 	spy := &journalSpy{}
 	proxy := relayTestProxy(t, spy)
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -284,7 +288,10 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtWriteLevel(t *testing
 	}
 	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
 
-	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana"})
+	gateway := connectionGatewayPrefix + backendfixture.Kind
+	store := shareTestStore(t, gateway)
+	putShareTest(t, store, gateway, string(contracts.LevelWrite))
+	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
@@ -320,7 +327,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, &journalSpy{})
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: "ana"}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1"}
 
 	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

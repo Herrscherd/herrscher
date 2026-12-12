@@ -60,45 +60,53 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 		connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens),
 		connectionRemoveVerb(messages, store, catalog, tokens, relay),
 		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
-		connectionRevokeVerb(cliMessages, lang, relay),
-		connectionLogVerb(messages, cliMessages, lang, relay),
+		connectionRevokeVerb(cliMessages, lang, relay, store),
+		connectionLogVerb(messages, cliMessages, lang, relay, store),
+		connectionShareVerb(messages, cliMessages, lang, store, catalog, relay),
+		connectionUnshareVerb(cliMessages, lang, store, relay),
 	)
 }
 
-func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub) contracts.Cmd {
+func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
 	return contracts.New("connection", "revoke").
 		Help(clitext.CmdHelpConnectionRevoke).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connSessionParam, clitext.CmdParamConnectionSession, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(revokeRelayedGrants(cliMessages, lang(), relay, input))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(revokeRelayedGrants(ctx, cliMessages, lang(), relay, store, input))
 		})
 }
 
-func revokeRelayedGrants(cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, input contracts.Input) (string, error) {
+func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
 	connID := optionalConnectionOperand(input)
 	session := strings.TrimSpace(input.Get(connSessionParam))
 	if connID == "" && session == "" {
 		return "", errConnectionRefMissing
 	}
+	if err := requireRevoke(ctx, store, connID, session); err != nil {
+		return "", err
+	}
 	ended := relay.revoke(connID, session)
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
 }
 
-func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub) contracts.Cmd {
+func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
 	return contracts.New("connection", "log").Reads().
 		Help(clitext.CmdHelpConnectionLog).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(connectionLogText(messages, cliMessages, lang(), relay, in))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(connectionLogText(ctx, messages, cliMessages, lang(), relay, store, input))
 		})
 }
 
-func connectionLogText(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, input contracts.Input) (string, error) {
+func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
 	connID := optionalConnectionOperand(input)
 	if connID == "" {
 		return "", errConnectionRefMissing
+	}
+	if err := requireManage(ctx, store, connID); err != nil {
+		return "", err
 	}
 	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
 	if err != nil {
@@ -168,8 +176,12 @@ func optionalConnectionOperand(input contracts.Input) string {
 func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
 	return contracts.New("connection", "list").Reads().
 		Help(clitext.CmdHelpConnectionList).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, in.JSON))
+		Param(connSharedParam, clitext.CmdParamConnectionShared, false).
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			if input.Bool(connSharedParam) {
+				return cli.Data(listShares(ctx, cliMessages, lang(), store, input))
+			}
+			return cli.Data(listConnections(messages, cliMessages, lang(), store, catalog, input.JSON))
 		})
 }
 

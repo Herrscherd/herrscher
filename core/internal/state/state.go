@@ -213,6 +213,7 @@ type State struct {
 	MCPPending      []string            `json:"mcpPending,omitempty"`
 	People          []Person            `json:"people,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
+	Shares          []Share             `json:"shares,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

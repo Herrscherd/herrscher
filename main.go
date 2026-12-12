@@ -181,32 +181,35 @@ func envPrefixReasonKeys() map[contracts.EnvPrefixRule]clitext.Key {
 }
 
 func loadHostEnv(messages *clitext.Messages) error {
-	envPath, explicit := os.Getenv(envFileVar), true
-	if envPath == "" {
-		envPath, explicit = ".env", false
-	}
-	if abs, err := filepath.Abs(envPath); err == nil {
-		envPath = abs
-	}
 	lang := clitext.ClientLanguage()
-	if err := loadEnvFile(context.Background(), messages, envPath, lang); err != nil {
-		if explicit {
-			return err
-		}
+	if explicitPath := os.Getenv(envFileVar); explicitPath != "" {
+		return loadEnvFile(context.Background(), messages, absoluteOrSame(explicitPath), lang)
+	}
+	return loadImplicitEnvFile(messages, lang)
+}
+
+func loadImplicitEnvFile(messages *clitext.Messages, lang i18n.Language) error {
+	path := absoluteOrSame(implicitEnvFile)
+	if err := loadEnvFile(context.Background(), messages, path, lang); err != nil {
 		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
 		return nil
 	}
-	if explicit {
-		return nil
-	}
-	return adoptImplicitEnvFile(envPath)
-}
-
-func adoptImplicitEnvFile(path string) error {
-	if _, err := os.Stat(path); err != nil {
+	if !fileExists(path) {
 		return nil
 	}
 	return os.Setenv(envFileVar, path)
+}
+
+func absoluteOrSame(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(filepath.Clean(path))
+	return err == nil
 }
 
 func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {

@@ -16,7 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-const envFileVar = "HERRSCHER_ENV_FILE"
+const (
+	envFileVar      = "HERRSCHER_ENV_FILE"
+	implicitEnvFile = ".env"
+)
 
 func loadEnvFile(ctx context.Context, messages *clitext.Messages, path string, lang i18n.Language) error {
 	defer hideGatewayKeys()

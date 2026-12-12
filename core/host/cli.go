@@ -434,7 +434,7 @@ func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Op
 	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.cliMessages))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
-	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog); err != nil {
+	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog, &sessions.relay); err != nil {
 		return nil, err
 	}
 	return hosted, nil

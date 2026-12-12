@@ -38,7 +38,7 @@ func keysWith(t *testing.T, env map[string]string) *keyproxy.Proxy {
 		backendfixture.Provider: {Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger())
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger(), nil)
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
 	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
-	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, keys)
+	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, keys, relayOwner{})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
 	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
-	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, nil)
+	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, nil, relayOwner{})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}

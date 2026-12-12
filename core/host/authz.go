@@ -114,6 +114,7 @@ func sessionArgs() map[string]string {
 		"approve mode":          paramSession,
 		"approve rules":         paramSession,
 		"schedule add":          paramSession,
+		"connection revoke":     paramSession,
 	}
 }
 

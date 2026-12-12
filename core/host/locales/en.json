@@ -718,6 +718,11 @@
     "other": "key proxy: {{.Detail}}"
   },
   {
+    "id": "serve.connection_log",
+    "description": "The connection journal does not open, Detail carries the cause",
+    "other": "connection journal: {{.Detail}}"
+  },
+  {
     "id": "serve.device_listen",
     "description": "The device listener does not start, Detail carries the cause",
     "other": "device listener: {{.Detail}}"
@@ -1438,6 +1443,11 @@
     "id": "connection.type_unknown",
     "description": "connection add names a type that cannot be declared; Name is that type",
     "other": "herrscher: {{.Name}} is not a type a declared connection can have: a backend or a connector family"
+  },
+  {
+    "id": "connection.limit_invalid",
+    "description": "connection log names a limit that is not a positive whole number; Name is the value given",
+    "other": "herrscher: {{.Name}} is not a valid limit: give a positive whole number"
   },
   {
     "id": "connection.name_invalid",

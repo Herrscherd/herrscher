@@ -10,6 +10,13 @@ const (
 	CmdParamConnectionOwner         = "cli.help.param.connection.owner"
 	CmdParamConnectionDefault       = "cli.help.param.connection.default"
 	CmdParamConnectionOAuth         = "cli.help.param.connection.token"
+	CmdHelpConnectionRevoke         = "cli.help.cmd.connection.revoke"
+	CmdHelpConnectionLog            = "cli.help.cmd.connection.log"
+	CmdParamConnectionSession       = "cli.help.param.connection.session"
+	CmdParamConnectionLimit         = "cli.help.param.connection.limit"
+	HostConnectionRevoked           = "cli.host.connection.revoked"
+	HostConnectionLogEmpty          = "cli.host.connection.log_empty"
+	HostConnectionLogRow            = "cli.host.connection.log_row"
 	HostConnectionAdded             = "cli.host.connection.added"
 	HostConnectionDefault           = "cli.host.connection.default"
 	HostConnectionRow               = "cli.host.connection.row"
@@ -24,11 +31,13 @@ const (
 	HostFaultSignInConnectorMissing = "cli.host.fault.sign_in_connector_missing"
 	HostFaultSignInKindMissing      = "cli.host.fault.sign_in_kind_missing"
 	HostFaultConnectionNoAuth       = "cli.host.fault.connection_no_token"
+	HostFaultConnectionLimit        = "cli.host.fault.connection_limit"
 	HostFaultAuthExhausted          = "cli.host.fault.token_exhausted"
 	HostFaultAuthRefused            = "cli.host.fault.token_refused"
 	ParamType                       = "Type"
 	ParamDefault                    = "Default"
 	ParamLastUsed                   = "LastUsed"
+	ParamMethod                     = "Method"
 )
 
 func connectionKeys() map[Key][]string {
@@ -41,6 +50,13 @@ func connectionKeys() map[Key][]string {
 		CmdParamConnectionOwner:         nil,
 		CmdParamConnectionDefault:       nil,
 		CmdParamConnectionOAuth:         nil,
+		CmdHelpConnectionRevoke:         nil,
+		CmdHelpConnectionLog:            nil,
+		CmdParamConnectionSession:       nil,
+		CmdParamConnectionLimit:         nil,
+		HostConnectionRevoked:           {ParamCount},
+		HostConnectionLogEmpty:          nil,
+		HostConnectionLogRow:            {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},
 		HostConnectionAdded:             {ParamID},
 		HostConnectionDefault:           {ParamID},
 		HostConnectionRow:               {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
@@ -55,6 +71,7 @@ func connectionKeys() map[Key][]string {
 		HostFaultSignInConnectorMissing: nil,
 		HostFaultSignInKindMissing:      nil,
 		HostFaultConnectionNoAuth:       nil,
+		HostFaultConnectionLimit:        nil,
 		HostFaultAuthExhausted:          nil,
 		HostFaultAuthRefused:            nil,
 	}

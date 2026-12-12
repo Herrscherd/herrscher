@@ -80,7 +80,11 @@ func accountEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if !configured {
 		return env, noRelease, nil
 	}
-	grant, err := req.Keys.Grant(upstream)
+	connection := req.Connection
+	if connection == "" {
+		connection = connectionProviderPrefix + provider
+	}
+	grant, err := req.Keys.Grant(upstream, relayLease(connection, relayOwner{Session: req.Session, Person: req.Person}))
 	if err != nil {
 		return nil, noRelease, err
 	}
@@ -200,7 +204,7 @@ func resumingUnder(sessions []state.Session, vendor string) []string {
 
 const neubloxKeyName = "neublox"
 
-func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string) string, keys *keyproxy.Proxy) (map[string]string, func(), error) {
+func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string) string, keys *keyproxy.Proxy, owner relayOwner) (map[string]string, func(), error) {
 	if entry.Route != contracts.RouteGateway || keys == nil {
 		env, err := spawnEnvFor(messages, entry, getenv)
 		return env, noRelease, err
@@ -218,7 +222,7 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
 	}
 	route := keyproxy.GatewayRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
-	grant, err := keys.Grant(route)
+	grant, err := keys.Grant(route, relayLease(connectionGatewayPrefix+entry.Vendor, owner))
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
 	}

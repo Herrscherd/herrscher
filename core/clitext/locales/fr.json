@@ -9660,6 +9660,42 @@
     "other": "retirer une connexion déclarée, refusé pendant qu’une session en cours l’utilise et pour une connexion qu’un compte, une clé fournisseur ou un connecteur conserve"
   },
   {
+    "id": "cli.help.cmd.connection.revoke",
+    "description": "Aide de la commande de révocation d’une connexion",
+    "other": "mettre fin aux accès relayés d’une connexion, ou à ceux d’une session avec --session : le CLI lancé perd son accès à son prochain appel"
+  },
+  {
+    "id": "cli.help.cmd.connection.log",
+    "description": "Aide de la commande de journal d’une connexion",
+    "other": "afficher les appels relayés pour une connexion, du plus ancien au plus récent, une ligne par appel ; --json les affiche en JSON"
+  },
+  {
+    "id": "cli.help.param.connection.session",
+    "description": "Aide de l’option de session de révocation",
+    "other": "ne mettre fin qu’aux accès de cette session"
+  },
+  {
+    "id": "cli.help.param.connection.limit",
+    "description": "Aide de l’option de limite du journal",
+    "other": "afficher au plus ce nombre d’appels, les plus récents (50 par défaut)"
+  },
+  {
+    "id": "cli.host.connection.revoked",
+    "description": "Réponse de la révocation ; Count est le nombre d’accès terminés",
+    "one": "1 accès terminé",
+    "other": "{{.Count}} accès terminés"
+  },
+  {
+    "id": "cli.host.connection.log_empty",
+    "description": "Réponse du journal quand aucun appel n’est enregistré pour la connexion",
+    "other": "aucun appel enregistré pour cette connexion"
+  },
+  {
+    "id": "cli.host.connection.log_row",
+    "description": "Un appel du journal ; Time, Method, Path, Status, Outcome, Level, Person et Session s’affichent dans cet ordre",
+    "other": "{{.Time}}  {{.Method}} {{.Path}}  {{.Status}}  {{.Outcome}}  niveau {{.Level}}  personne {{.Person}}  session {{.Session}}"
+  },
+  {
     "id": "cli.help.param.connection.ref",
     "description": "Help of the connection reference parameter",
     "other": "la connexion sous la forme type:nom, par exemple fournisseur:travail, telle que `herrscher connection list` l’affiche"
@@ -9723,6 +9759,11 @@
     "id": "cli.host.fault.connection_no_token",
     "description": "Erreur de démarrage de session : la connexion ne détient aucun jeton dans le coffre",
     "other": "herrscher : cette connexion ne détient aucun jeton dans le coffre"
+  },
+  {
+    "id": "cli.host.fault.connection_limit",
+    "description": "Erreur du journal de connexion : la limite donnée n'est pas un nombre entier positif",
+    "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif"
   },
   {
     "id": "cli.host.fault.token_exhausted",

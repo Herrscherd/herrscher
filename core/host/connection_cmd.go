@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,20 +14,26 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
 const (
-	sessionParam     = "Session"
-	connRefParam     = "ref"
-	connOwnerParam   = "owner"
-	connDefaultParam = "default"
-	connTokenParam   = "token"
-	connEntryParam   = "Entry"
-	connTimeLayout   = "2006-01-02 15:04"
+	sessionParam         = "Session"
+	connRefParam         = "ref"
+	connOwnerParam       = "owner"
+	connDefaultParam     = "default"
+	connTokenParam       = "token"
+	connEntryParam       = "Entry"
+	connTimeLayout       = "2006-01-02 15:04"
+	connSessionParam     = "session"
+	connLimitParam       = "limit"
+	connectionLogDefault = 50
 )
 
 var (
+	errConnectionLimit         = errors.New("herrscher: the connection log limit must be a positive whole number")
 	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
@@ -44,16 +51,118 @@ type connectionRow struct {
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
 }
 
-func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) error {
+func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
 	secrets := consoleSecrets()
 	tokens := defaultConnectionTokens()
 	return addVerbs(
 		reg,
 		connectionListVerb(messages, cliMessages, lang, store, catalog),
 		connectionAddVerb(messages, cliMessages, lang, store, catalog, secrets, tokens),
-		connectionRemoveVerb(messages, store, catalog, tokens),
+		connectionRemoveVerb(messages, store, catalog, tokens, relay),
 		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
+		connectionRevokeVerb(cliMessages, lang, relay),
+		connectionLogVerb(messages, cliMessages, lang, relay),
 	)
+}
+
+func connectionRevokeVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub) contracts.Cmd {
+	return contracts.New("connection", "revoke").
+		Help(clitext.CmdHelpConnectionRevoke).
+		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
+		ValueParam(connSessionParam, clitext.CmdParamConnectionSession, false).
+		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			return cli.Data(revokeRelayedGrants(cliMessages, lang(), relay, input))
+		})
+}
+
+func revokeRelayedGrants(cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, input contracts.Input) (string, error) {
+	connID := optionalConnectionOperand(input)
+	session := strings.TrimSpace(input.Get(connSessionParam))
+	if connID == "" && session == "" {
+		return "", errConnectionRefMissing
+	}
+	ended := relay.revoke(connID, session)
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
+}
+
+func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub) contracts.Cmd {
+	return contracts.New("connection", "log").Reads().
+		Help(clitext.CmdHelpConnectionLog).
+		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
+		ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
+		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(connectionLogText(messages, cliMessages, lang(), relay, in))
+		})
+}
+
+func connectionLogText(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, input contracts.Input) (string, error) {
+	connID := optionalConnectionOperand(input)
+	if connID == "" {
+		return "", errConnectionRefMissing
+	}
+	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
+	if err != nil {
+		return "", err
+	}
+	records, err := readJournal(relay.journalOf(), connID, limit)
+	if err != nil {
+		return "", err
+	}
+	if input.JSON {
+		body, marshalErr := json.Marshal(records)
+		return string(body), marshalErr
+	}
+	if len(records) == 0 {
+		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil), nil
+	}
+	var body strings.Builder
+	for _, raw := range records {
+		var call keyproxy.Call
+		if err := json.Unmarshal(raw, &call); err != nil {
+			return "", err
+		}
+		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
+			clitext.ParamTime:    call.Time.Format(connTimeLayout),
+			clitext.ParamMethod:  call.Method,
+			clitext.ParamPath:    call.Path,
+			clitext.ParamStatus:  call.Status,
+			clitext.ParamOutcome: string(call.Outcome),
+			clitext.ParamLevel:   string(call.Level),
+			clitext.ParamPerson:  call.Person,
+			clitext.ParamSession: call.Session,
+		}) + "\n")
+	}
+	return strings.TrimRight(body.String(), "\n"), nil
+}
+
+func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMessage, error) {
+	if journal == nil {
+		return []json.RawMessage{}, nil
+	}
+	records, err := journal.Read(connID, limit)
+	if err != nil {
+		return nil, err
+	}
+	if records == nil {
+		return []json.RawMessage{}, nil
+	}
+	return records, nil
+}
+
+func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return connectionLogDefault, nil
+	}
+	limit, err := strconv.Atoi(value)
+	if err != nil || limit <= 0 {
+		return 0, wrapHost(messages, errConnectionLimit, "connection.limit_invalid", map[string]any{nameParam: value})
+	}
+	return limit, nil
+}
+
+func optionalConnectionOperand(input contracts.Input) string {
+	return strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
 }
 
 func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
@@ -234,12 +343,18 @@ func declarableType(connType string, families []string) bool {
 	return slices.Contains(declaredConnectionKinds(), connType) || slices.Contains(families, connType)
 }
 
-func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens) contracts.Cmd {
+func connectionRemoveVerb(messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, relay *relayHub) contracts.Cmd {
 	return contracts.New("connection", "remove").
 		Help(clitext.CmdHelpConnectionRemove).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return contracts.Result{}, removeConnectionWithToken(ctx, messages, store, catalog, tokens, in)
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			if err := removeConnectionWithToken(ctx, messages, store, catalog, tokens, input); err != nil {
+				return contracts.Result{}, err
+			}
+			if connID, err := connectionIDOperand(input); err == nil {
+				relay.revokeConnection(connID)
+			}
+			return contracts.Result{}, nil
 		})
 }
 

@@ -9675,6 +9675,42 @@
     "other": "remove a declared connection, refused while a live session uses it and for a connection that an account, a provider key or a connector stores"
   },
   {
+    "id": "cli.help.cmd.connection.revoke",
+    "description": "Help of the connection revoke command",
+    "other": "end the relayed grants of a connection, or those of one session with --session: the spawned CLI loses its access at its next call"
+  },
+  {
+    "id": "cli.help.cmd.connection.log",
+    "description": "Help of the connection log command",
+    "other": "show the calls relayed for a connection, oldest first, one line each; --json prints them as JSON"
+  },
+  {
+    "id": "cli.help.param.connection.session",
+    "description": "Help of the connection session flag of revoke",
+    "other": "end only the grants of this session"
+  },
+  {
+    "id": "cli.help.param.connection.limit",
+    "description": "Help of the connection limit flag of log",
+    "other": "show at most this many of the latest calls (50 by default)"
+  },
+  {
+    "id": "cli.host.connection.revoked",
+    "description": "Reply of connection revoke; Count is the number of grants ended",
+    "one": "1 grant ended",
+    "other": "{{.Count}} grants ended"
+  },
+  {
+    "id": "cli.host.connection.log_empty",
+    "description": "Reply of connection log when no call was recorded for the connection",
+    "other": "no call recorded for this connection"
+  },
+  {
+    "id": "cli.host.connection.log_row",
+    "description": "One call of connection log; Time, Method, Path, Status, Outcome, Level, Person and Session are shown in that order",
+    "other": "{{.Time}}  {{.Method}} {{.Path}}  {{.Status}}  {{.Outcome}}  level {{.Level}}  person {{.Person}}  session {{.Session}}"
+  },
+  {
     "id": "cli.help.param.connection.ref",
     "description": "Help of the connection reference parameter",
     "other": "the connection as type:name, such as vendor:work, as `herrscher connection list` shows it"
@@ -9748,6 +9784,11 @@
     "id": "cli.host.fault.connection_no_token",
     "description": "Error of a session start: the connection holds no token in the vault",
     "other": "herrscher: this connection holds no token in the vault"
+  },
+  {
+    "id": "cli.host.fault.connection_limit",
+    "description": "Error of connection log: the limit given is not a positive whole number",
+    "other": "herrscher: the connection log limit must be a positive whole number"
   },
   {
     "id": "cli.host.fault.token_exhausted",

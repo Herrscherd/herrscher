@@ -210,17 +210,18 @@ categories and widgets, and an `icons/` folder of SVG files. A plugin with no
 screen sets nothing. The format and its rules are in the README of
 herrscher-contracts, under "Interface contributed by a plugin".
 
-The host checks it twice and names no plugin:
-
-- At startup, `contracts.ValidateUI` and `contracts.ValidateSettings` run on every
-  plugin next to the other declarations. A broken `ui.json`, an unsafe icon, a
-  text missing from the catalog or an invalid setting refuses the start, with the
-  plugin named.
-- Once the registry is complete, `herrscher ui contributions` loads every
-  interface and checks its verbs: a binding may read only a read-only verb of the
-  plugin or a native read-only verb of the host, and an action may run only a verb
-  of the plugin, its kind first (`["drive", "list"]`). An interface that fails is
-  left out with a warning in the log, and the others are still served.
+At startup, `contracts.ValidateSettings` runs on every plugin next to the other
+declarations, and an invalid setting refuses the start with the plugin named. A
+screen never stops the daemon: once the registry is complete, `herrscher ui
+contributions` loads every interface with `contracts.LoadUI` and checks its verbs.
+A verb belongs to a plugin when its first word is the plugin's kind
+(`["drive", "list"]`), and every verb whose first word is no plugin's kind is
+shared, the native verbs and the `memory` and `skill` verbs a plugin adds among
+them. A binding may read only a read-only verb of the plugin or a shared
+read-only verb, and an action may run only a verb of the plugin. A broken
+`ui.json`, an unsafe icon, a text missing from the catalog or a verb out of reach
+leaves that interface out with a warning in the log, and the others are still
+served. The host names no plugin.
 
 `herrscher ui contributions --json` prints the list, the `UIContributions` message
 of the protocol. Every role may read it.
@@ -230,7 +231,10 @@ keep the interface profile of the caller: one JSON value per person, at most
 256 KiB, that the app writes and reads back. The host checks that it is JSON and
 never reads it further. The local socket keeps the profile of the person it is
 linked to, `local` when it is linked to none; a remote caller linked to no person
-has no profile. A session agent may read the contributions but not the profile.
+has no profile. A viewer reads the profile, a member and above also write it,
+and a session agent or steward may read the contributions but never touches a
+profile, not even through an approval. Staging files a crash left in the
+`interface` folder of the state directory are swept at startup.
 
 ## Registration order
 

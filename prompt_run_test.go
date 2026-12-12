@@ -71,8 +71,8 @@ func TestRunPromptCreatesATerminalOnlySession(t *testing.T) {
 	if err := runPromptWith(context.Background(), testMessages(), d, "n-a3fq", "x y", i18n.English, &out, &errOut); err != nil {
 		t.Fatalf("runPromptWith: %v", err)
 	}
-	if !slicesContain(d.seen[0], "--terminal_only") {
-		t.Fatalf("create argv = %v, want --terminal_only", d.seen[0])
+	if !slicesContain(d.seen[0], "--terminal-only") {
+		t.Fatalf("create argv = %v, want --terminal-only", d.seen[0])
 	}
 }
 
@@ -129,17 +129,17 @@ func TestATaskLaunchAsksToLearn(t *testing.T) {
 	}
 	create := d.seen[0]
 	for flag, want := range map[string]string{
-		"--memory_project":    "mon-projet",
-		"--memory_agent":      "tui",
+		"--memory-project":    "mon-projet",
+		"--memory-agent":      "tui",
 		"--extractor":         "default",
-		"--consolidate_every": "10",
+		"--consolidate-every": "10",
 	} {
 		got, ok := argOf(create, flag)
 		if !ok || got != want {
 			t.Errorf("%s = %q (present=%v); want %q", flag, got, ok, want)
 		}
 	}
-	if !slices.Contains(create, "--project_pinned") {
+	if !slices.Contains(create, "--project-pinned") {
 		t.Errorf("a named project must be pinned; got %v", create)
 	}
 }
@@ -151,7 +151,7 @@ func TestATaskLaunchToldNotToLearnSaysNothing(t *testing.T) {
 	if err := runPromptWith(context.Background(), testMessages(), d, "n-a3fq", "x y", i18n.English, &out, &errOut); err != nil {
 		t.Fatalf("runPromptWith: %v", err)
 	}
-	want := []string{"session", "create", "--name", "n-a3fq", "--terminal_only"}
+	want := []string{"session", "create", "--name", "n-a3fq", "--terminal-only"}
 	if !slices.Equal(d.seen[0], want) {
 		t.Fatalf("create argv = %v; want %v", d.seen[0], want)
 	}

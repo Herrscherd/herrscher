@@ -86,7 +86,7 @@ func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, ta
 	}
 	if runtime.coordinator == nil && forward != nil {
 		argv := append([]string{nsSession, verbSeed, "--name", name}, cli.FlagArg("task", task)...)
-		argv = append(argv, "--turn_id", turnID)
+		argv = append(argv, "--turn-id", turnID)
 		if runtime.timeout > 0 {
 			argv = append(argv, "--timeout", runtime.timeout.String())
 		}

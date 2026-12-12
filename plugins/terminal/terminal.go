@@ -493,14 +493,14 @@ func withTerminalDefault(args []string) []string {
 	}
 	for _, arg := range args {
 		if arg == "--gateways" || strings.HasPrefix(arg, "--gateways=") ||
-			arg == "--terminal_only" || strings.HasPrefix(arg, "--terminal_only=") ||
-			strings.HasPrefix(arg, "terminal_only:") {
+			arg == "--terminal-only" || strings.HasPrefix(arg, "--terminal-only=") ||
+			strings.HasPrefix(arg, "terminal-only:") {
 			return args
 		}
 	}
 	out := make([]string, len(args), len(args)+1)
 	copy(out, args)
-	return append(out, "--terminal_only")
+	return append(out, "--terminal-only")
 }
 
 const sessionNameFlag = "--name"
@@ -588,7 +588,7 @@ func (t *Terminal) Commands() []tui.CommandSpec {
 }
 
 // Dispatch forwards an operator argv to the bound SessionControl, prepending
-// --terminal_only when creating a session without an explicit gateway selector
+// --terminal-only when creating a session without an explicit gateway selector
 // so TUI-created sessions bind to this terminal and appear as tabs. The first
 // token is gated against terminalVerbs() before it ever reaches the registry.
 func (t *Terminal) Dispatch(args []string) (string, error) {

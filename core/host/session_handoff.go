@@ -21,7 +21,7 @@ import (
 const (
 	verbHandoff         = "handoff"
 	paramUnder          = "under"
-	paramChannel        = "channel_id"
+	paramChannel        = "channel-id"
 	paramParent         = "parent"
 	handoffBriefTimeout = "10m"
 	shellSafeChars      = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:=+-"
@@ -34,8 +34,8 @@ const (
 )
 
 var (
-	errHandoffTargets      = errors.New("--under and --channel_id are exclusive: a category holds a new conversation, a channel adopts an existing one")
-	errHandoffAgentTargets = errors.New("an agent hands off only under its own session: --under and --channel_id are the operator's to choose")
+	errHandoffTargets      = errors.New("--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one")
+	errHandoffAgentTargets = errors.New("an agent hands off only under its own session: --under and --channel-id are the operator's to choose")
 	errHandoffNoCreate     = errors.New("session create is not registered, so session handoff has nothing to create the new session with")
 	errHandoffNoSource     = errors.New("name the session to hand off with --name")
 	errHandoffBusy         = errors.New("a handoff from this session is already running: wait for it to finish")

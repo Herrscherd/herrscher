@@ -249,7 +249,7 @@ func TestAttachedFrontendReachesTheHealthAndUsageOverlays(t *testing.T) {
 }
 
 func TestAttachedFrontendBindsANewSessionToTheTerminal(t *testing.T) {
-	if got := strings.Join(withTerminalOnly([]string{"session", "create", "--name", "x"}), " "); got != "session create --name x --terminal_only" {
+	if got := strings.Join(withTerminalOnly([]string{"session", "create", "--name", "x"}), " "); got != "session create --name x --terminal-only" {
 		t.Errorf("got %q", got)
 	}
 	if got := strings.Join(withTerminalOnly([]string{"session", "create", "--name", "x", "--gateways", "chat"}), " "); got != "session create --name x --gateways chat" {

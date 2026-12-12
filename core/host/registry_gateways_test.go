@@ -25,7 +25,7 @@ func TestNewRegistryWiresTheTerminalAdmin(t *testing.T) {
 		t.Fatalf("NewRegistry: %v", err)
 	}
 	_, err = reg.Dispatch(context.Background(),
-		[]string{"session", "create", "--name", "x", "--terminal_only", "--shared"})
+		[]string{"session", "create", "--name", "x", "--terminal-only", "--shared"})
 	if err == nil {
 		t.Fatal("create should have stopped at the channel admin")
 	}
@@ -43,7 +43,7 @@ func TestNewRegistryWithoutTerminalGatewayStillNeedsAHome(t *testing.T) {
 		t.Fatalf("NewRegistry: %v", err)
 	}
 	_, err = reg.Dispatch(context.Background(),
-		[]string{"session", "create", "--name", "x", "--terminal_only", "--shared"})
+		[]string{"session", "create", "--name", "x", "--terminal-only", "--shared"})
 	if err == nil || !strings.Contains(err.Error(), "no home set") {
 		t.Fatalf("err = %v, want the no-home refusal", err)
 	}

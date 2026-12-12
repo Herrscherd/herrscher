@@ -14,7 +14,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Help(clitext.CmdHelpSessionCreate).
 			Access("session", contracts.LevelWrite).
 			Param("name", clitext.CmdParamSessionCreateName, true).
-			Param("channel_id", clitext.CmdParamSessionCreateChannelID, false).
+			Param("channel-id", clitext.CmdParamSessionCreateChannelID, false).
 			Param("under", clitext.CmdParamSessionCreateUnder, false).
 			Param("project", clitext.CmdParamSessionCreateProject, false).
 			Param("clone", clitext.CmdParamSessionCreateClone, false).
@@ -24,26 +24,26 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("model", clitext.CmdParamSessionCreateModel, false).
 			Param("effort", clitext.CmdParamSessionCreateEffort, false).
 			Param("gateways", clitext.CmdParamSessionCreateGateways, false).
-			Param("terminal_only", clitext.CmdParamSessionCreateTerminalOnly, false).
+			Param("terminal-only", clitext.CmdParamSessionCreateTerminalOnly, false).
 			Param("shared", clitext.CmdParamSessionCreateShared, false).
 			Param("agent", clitext.CmdParamSessionCreateAgent, false).
 			Param("account", clitext.CmdParamSessionCreateAccount, false).
 			Param("host", clitext.CmdParamSessionCreateHost, false).
 			Param("approvals", clitext.CmdParamSessionCreateApprovals, false).
-			Param("memory_project", clitext.CmdParamSessionCreateMemoryProject, false).
-			Param("memory_agent", clitext.CmdParamSessionCreateMemoryAgent, false).
-			Param("project_pinned", clitext.CmdParamSessionCreateProjectPinned, false).
+			Param("memory-project", clitext.CmdParamSessionCreateMemoryProject, false).
+			Param("memory-agent", clitext.CmdParamSessionCreateMemoryAgent, false).
+			Param("project-pinned", clitext.CmdParamSessionCreateProjectPinned, false).
 			Param("extractor", clitext.CmdParamSessionCreateExtractor, false).
 			Param("journal", clitext.CmdParamSessionCreateJournal, false).
-			Param("consolidate_every", clitext.CmdParamSessionCreateConsolidateEvery, false).
+			Param("consolidate-every", clitext.CmdParamSessionCreateConsolidateEvery, false).
 			Param(langParam, clitext.CmdParamSessionCreateLang, false).
 			Param("base", clitext.CmdParamSessionCreateBase, false).
 			Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
 			Param("parent", clitext.CmdParamSessionCreateParent, false).
-			Param("cost_cap", clitext.CmdParamSessionCreateCostCap, false).
-			Param("token_cap", clitext.CmdParamSessionCreateTokCap, false).
-			Param("cohort_cost_cap", clitext.CmdParamSessionCreateCohortCostCap, false).
-			Param("cohort_token_cap", clitext.CmdParamSessionCreateCohortTokCap, false).
+			Param("cost-cap", clitext.CmdParamSessionCreateCostCap, false).
+			Param("token-cap", clitext.CmdParamSessionCreateTokCap, false).
+			Param("cohort-cost-cap", clitext.CmdParamSessionCreateCohortCostCap, false).
+			Param("cohort-token-cap", clitext.CmdParamSessionCreateCohortTokCap, false).
 			Do(h.sessionCreateRun),
 		contracts.New("session", "set-project").
 			Help(clitext.CmdHelpSessionSetProject).
@@ -117,10 +117,10 @@ func (h *Handler) Commands() []contracts.Cmd {
 		contracts.New("session", "set-budget").
 			Help(clitext.CmdHelpSessionSetBudget).
 			Param("name", clitext.CmdParamSessionSetBudgetName, true).
-			Param("cost_cap", clitext.CmdParamSessionSetBudgetCostCap, false).
-			Param("token_cap", clitext.CmdParamSessionSetBudgetTokCap, false).
-			Param("cohort_cost_cap", clitext.CmdParamSessionSetBudgetCohortCostCap, false).
-			Param("cohort_token_cap", clitext.CmdParamSessionSetBudgetCohortTokCap, false).
+			Param("cost-cap", clitext.CmdParamSessionSetBudgetCostCap, false).
+			Param("token-cap", clitext.CmdParamSessionSetBudgetTokCap, false).
+			Param("cohort-cost-cap", clitext.CmdParamSessionSetBudgetCohortCostCap, false).
+			Param("cohort-token-cap", clitext.CmdParamSessionSetBudgetCohortTokCap, false).
 			Param("scope", clitext.CmdParamSessionSetBudgetScope, false).
 			Do(h.sessionSetBudgetRun),
 		contracts.New("session", "set-mode").
@@ -176,7 +176,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Do(h.serviceRestartRun),
 		contracts.New("service", "update").
 			Help(clitext.CmdHelpServiceUpdate).
-			Param("no_pull", clitext.CmdParamServiceUpdateNoPull, false).
+			Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false).
 			Do(h.serviceUpdateRun),
 	}
 }

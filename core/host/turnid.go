@@ -15,7 +15,7 @@ type TurnIDError struct {
 }
 
 func (e *TurnIDError) Error() string {
-	return "invalid turn_id: " + e.Reason
+	return "invalid turn-id: " + e.Reason
 }
 
 func newTurnID() string {

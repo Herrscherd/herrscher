@@ -261,7 +261,7 @@ func TestRunOneShotSeedCommandForwardsToLiveCoordinator(t *testing.T) {
 	if want := CommandSocketPathIn(layout, "instance-test"); gotPath != want {
 		t.Fatalf("command path = %q, want %q", gotPath, want)
 	}
-	wantArgv := []string{"session", "seed", "--name", "orchestrator", "--task", "lecture seule", "--turn_id", "turn-test"}
+	wantArgv := []string{"session", "seed", "--name", "orchestrator", "--task", "lecture seule", "--turn-id", "turn-test"}
 	if len(gotArgv) != len(wantArgv) {
 		t.Fatalf("argv = %v, want %v", gotArgv, wantArgv)
 	}

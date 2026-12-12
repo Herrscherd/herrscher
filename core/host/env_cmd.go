@@ -35,7 +35,7 @@ const (
 var (
 	errEnvKey            = errors.New("not a variable name: letters, digits and _, not starting with a digit")
 	errEnvValue          = errors.New("a value holds no line break")
-	errEnvNoFile         = errors.New("the daemon was started without a settings file, so there is none to edit")
+	errEnvNoFile         = errors.New("no settings file to edit: run `export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env`, or start serve with --env-file pointing at yours")
 	errEnvNoSuchKey      = errors.New("the settings file does not set this variable")
 	errEnvNoSuchSecret   = errors.New("the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written")
 	errEnvQuote          = errors.New("a value holding a single quote cannot also hold a double quote, a dollar, a backquote or a backslash")
@@ -455,5 +455,20 @@ func editEnv(cliMessages *clitext.Messages, lang languageSource, path, key strin
 }
 
 func daemonEnvFile() string {
-	return strings.TrimSpace(os.Getenv(envFileVar))
+	if explicit := strings.TrimSpace(os.Getenv(envFileVar)); explicit != "" {
+		return explicit
+	}
+	return serviceEnvFileIfPresent()
+}
+
+func serviceEnvFileIfPresent() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(home, ".config", "herrscher", "herrscher.env")
+	if _, statErr := os.Stat(path); statErr != nil {
+		return ""
+	}
+	return path
 }

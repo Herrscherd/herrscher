@@ -9,7 +9,7 @@ const maxGateways = 16
 
 var gatewayKindRe = regexp.MustCompile(`^[a-z0-9_-]+$`)
 
-// ParseGateways turns the `--gateways a,b` flag (and the `--terminal_only`
+// ParseGateways turns the `--gateways a,b` flag (and the `--terminal-only`
 // shorthand) into the ordered, de-duplicated gateway set stored on a session.
 // Entries are lowercased and must match [a-z0-9_-]; invalid entries are dropped.
 // An explicit list always wins; an empty list with terminalOnly yields

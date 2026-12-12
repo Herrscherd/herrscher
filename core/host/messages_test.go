@@ -373,6 +373,11 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"connector.add_requested":            {"Family", "Instance", "Kind", "Command"},
 		"connector.link_unrecorded":          nil,
 		"operator.ledger_unreadable":         {"Family"},
+		"host.name_required":                 {"Verb", "Known"},
+		"host.name_required_plain":           {"Known"},
+		"host.not_found":                     {"Name", "Known"},
+		"host.not_found_none":                {"Name"},
+		"host.carries":                       {"Name", "Commands"},
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

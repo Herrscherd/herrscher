@@ -188,9 +188,6 @@ func loadHostEnv(messages *clitext.Messages) error {
 	if abs, err := filepath.Abs(envPath); err == nil {
 		envPath = abs
 	}
-	if err := os.Setenv("HERRSCHER_ENV_FILE", envPath); err != nil {
-		return err
-	}
 	lang := clitext.ClientLanguage()
 	if err := loadEnvFile(context.Background(), messages, envPath, lang); err != nil {
 		if explicit {

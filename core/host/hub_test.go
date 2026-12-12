@@ -133,17 +133,17 @@ func TestHubCreateMapsSpecToTypedInput(t *testing.T) {
 	if got.Get("gateways") != "chat,terminal" {
 		t.Fatalf("gateways not joined: %q", got.Get("gateways"))
 	}
-	if !got.Bool("terminal_only") || !got.Bool("shared") {
+	if !got.Bool("terminal-only") || !got.Bool("shared") {
 		t.Fatalf("bool flags not mapped: %+v", got.Args)
 	}
-	if got.Get("consolidate_every") != "3" {
-		t.Fatalf("consolidate_every not mapped: %q", got.Get("consolidate_every"))
+	if got.Get("consolidate-every") != "3" {
+		t.Fatalf("consolidate_every not mapped: %q", got.Get("consolidate-every"))
 	}
-	if got.Get("memory_project") != "neublox" || got.Get("memory_agent") != "tui" {
+	if got.Get("memory-project") != "neublox" || got.Get("memory-agent") != "tui" {
 		t.Fatalf("memory roots not mapped: %+v", got.Args)
 	}
-	if !got.Bool("project_pinned") {
-		t.Fatalf("project_pinned not mapped: %+v", got.Args)
+	if !got.Bool("project-pinned") {
+		t.Fatalf("project-pinned not mapped: %+v", got.Args)
 	}
 }
 
@@ -153,7 +153,7 @@ func TestHubCreateOmitsUnsetFields(t *testing.T) {
 	if _, err := h.Create(context.Background(), contracts.CreateSession{Name: "main"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"project", "gateways", "agent", "shared", "terminal_only", "consolidate_every", "base", "memory_project", "memory_agent", "project_pinned"} {
+	for _, k := range []string{"project", "gateways", "agent", "shared", "terminal-only", "consolidate-every", "base", "memory-project", "memory-agent", "project-pinned"} {
 		if _, ok := got.Args[k]; ok {
 			t.Fatalf("unset field %q must be absent, got %q", k, got.Args[k])
 		}

@@ -68,16 +68,16 @@ func (h *Handler) sessionSetBudgetRun(_ context.Context, input contracts.Input) 
 
 func parseBudgetPatch(input contracts.Input) (budgetPatch, error) {
 	var patch budgetPatch
-	if err := setFloatCap(input, "cost_cap", &patch.costCap); err != nil {
+	if err := setFloatCap(input, "cost-cap", &patch.costCap); err != nil {
 		return budgetPatch{}, err
 	}
-	if err := setCountCap(input, "token_cap", &patch.tokenCap); err != nil {
+	if err := setCountCap(input, "token-cap", &patch.tokenCap); err != nil {
 		return budgetPatch{}, err
 	}
-	if err := setFloatCap(input, "cohort_cost_cap", &patch.cohortCostCap); err != nil {
+	if err := setFloatCap(input, "cohort-cost-cap", &patch.cohortCostCap); err != nil {
 		return budgetPatch{}, err
 	}
-	if err := setCountCap(input, "cohort_token_cap", &patch.cohortTokenCap); err != nil {
+	if err := setCountCap(input, "cohort-token-cap", &patch.cohortTokenCap); err != nil {
 		return budgetPatch{}, err
 	}
 	return patch, nil

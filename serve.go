@@ -98,6 +98,13 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		if loadErr := loadEnvFile(ctx, messages, *parsed.envFile, langs.Operator); loadErr != nil {
 			return loadErr
 		}
+		envPath, absErr := filepath.Abs(*parsed.envFile)
+		if absErr != nil {
+			return absErr
+		}
+		if setErr := os.Setenv("HERRSCHER_ENV_FILE", envPath); setErr != nil {
+			return setErr
+		}
 	}
 	defaultCmd, err := defaultCommand(messages, hostMessages, langs.Operator, *parsed.cmd)
 	if err != nil {
@@ -448,7 +455,7 @@ func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages 
 }
 
 func createTaskSession(ctx context.Context, name string) []string {
-	return append([]string{verbSession, "create", argName, name, "--terminal_only"},
+	return append([]string{verbSession, "create", argName, name, "--terminal-only"},
 		scope.LaunchFromEnv(ctx).Args()...)
 }
 

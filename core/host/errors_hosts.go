@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -59,11 +60,22 @@ func (e *hostNotProvisionedError) Error() string {
 }
 
 type hostNameRequiredError struct {
+	Verb  string
 	Known string
 }
 
 func (e *hostNameRequiredError) Error() string {
-	return fmt.Sprintf("name a host (known: %s)", e.Known)
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(newHostMessages(), i18n.English)
+}
+
+func (e *hostNameRequiredError) render(messages *hostMessages, lang i18n.Language) string {
+	if e.Verb == "" {
+		return messages.text(lang, "host.name_required_plain", map[string]any{"Known": e.Known})
+	}
+	return messages.text(lang, "host.name_required", map[string]any{"Verb": e.Verb, "Known": e.Known})
 }
 
 type hostNotFoundError struct {
@@ -72,19 +84,37 @@ type hostNotFoundError struct {
 }
 
 func (e *hostNotFoundError) Error() string {
-	if e.Known == "" {
-		return fmt.Sprintf("no host named %q, and none is registered: add one with `host add <name> --ssh <target> --workspace <path>`", e.Name)
+	if e == nil {
+		return nilErrorText
 	}
-	return fmt.Sprintf("no host named %q (known: %s)", e.Name, e.Known)
+	return e.render(newHostMessages(), i18n.English)
+}
+
+func (e *hostNotFoundError) render(messages *hostMessages, lang i18n.Language) string {
+	if e.Known == "" {
+		return messages.text(lang, "host.not_found_none", map[string]any{"Name": e.Name})
+	}
+	return messages.text(lang, "host.not_found", map[string]any{"Name": e.Name, "Known": e.Known})
 }
 
 type hostCarriesError struct {
 	Name     string
-	Sessions string
+	Sessions []string
 }
 
 func (e *hostCarriesError) Error() string {
-	return fmt.Sprintf("host %q still carries %s: close them first", e.Name, e.Sessions)
+	if e == nil {
+		return nilErrorText
+	}
+	return e.render(newHostMessages(), i18n.English)
+}
+
+func (e *hostCarriesError) render(messages *hostMessages, lang i18n.Language) string {
+	commands := make([]string, 0, len(e.Sessions))
+	for _, session := range e.Sessions {
+		commands = append(commands, "  herrscher session close --name "+session)
+	}
+	return messages.text(lang, "host.carries", map[string]any{"Name": e.Name, "Commands": strings.Join(commands, "\n")})
 }
 
 type hostVersionMismatchError struct {

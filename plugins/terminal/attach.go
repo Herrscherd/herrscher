@@ -285,11 +285,11 @@ func withTerminalOnly(args []string) []string {
 		return args
 	}
 	for _, a := range args {
-		if a == "--gateways" || a == "--terminal_only" {
+		if a == "--gateways" || a == "--terminal-only" {
 			return args
 		}
 	}
-	return append(append([]string(nil), args...), "--terminal_only")
+	return append(append([]string(nil), args...), "--terminal-only")
 }
 
 func (a *attachedDaemon) Close(name string, force bool) (string, error) {

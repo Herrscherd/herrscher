@@ -77,10 +77,10 @@ type budgetCap struct {
 
 func budgetCaps() []budgetCap {
 	return []budgetCap{
-		{"cost_cap", func(s state.Session) float64 { return s.CostCap }},
-		{"token_cap", func(s state.Session) float64 { return float64(s.TokenCap) }},
-		{"cohort_cost_cap", func(s state.Session) float64 { return s.CohortCostCap }},
-		{"cohort_token_cap", func(s state.Session) float64 { return float64(s.CohortTokenCap) }},
+		{"cost-cap", func(s state.Session) float64 { return s.CostCap }},
+		{"token-cap", func(s state.Session) float64 { return float64(s.TokenCap) }},
+		{"cohort-cost-cap", func(s state.Session) float64 { return s.CohortCostCap }},
+		{"cohort-token-cap", func(s state.Session) float64 { return float64(s.CohortTokenCap) }},
 	}
 }
 

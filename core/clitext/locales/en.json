@@ -793,12 +793,42 @@
   {
     "id": "cli.manage.plugin.usage",
     "description": "Usage line: herrscher plugin, with its subcommands",
-    "other": "usage: herrscher plugin <list|add|remove|pin|unpin> [module[@version]]"
+    "other": "usage: herrscher plugin <list|add|remove|rm|pin|unpin> [module[@version]]"
   },
   {
     "id": "cli.manage.plugin.unknown_subcommand",
     "description": "Error: herrscher plugin got a subcommand it does not know",
     "other": "unknown plugin subcommand {{.Name}}"
+  },
+  {
+    "id": "cli.manage.plugin.unknown",
+    "description": "Error: a plugin name matches no catalogue entry; Name is the name given",
+    "other": "unknown plugin {{.Name}}: herrscher plugin list shows the catalogue"
+  },
+  {
+    "id": "cli.manage.plugin.ambiguous",
+    "description": "Error: a bare kind names plugins of several categories; Choices lists the category/kind forms",
+    "other": "{{.Name}} names more than one plugin, say which one: {{.Choices}}"
+  },
+  {
+    "id": "cli.manage.catalog.compiled",
+    "description": "Label: a catalogue entry is compiled into the binary or the host",
+    "other": "compiled in"
+  },
+  {
+    "id": "cli.manage.catalog.not_compiled",
+    "description": "Label: a catalogue entry is not compiled into the binary or the host",
+    "other": "not compiled in"
+  },
+  {
+    "id": "cli.manage.usage.update",
+    "description": "Usage line: herrscher update, with its flags",
+    "other": "usage: herrscher update [flags]"
+  },
+  {
+    "id": "cli.manage.usage.install",
+    "description": "Usage line: herrscher install, with its flags and the arguments passed to go install",
+    "other": "usage: herrscher install [flags] [arguments]"
   },
   {
     "id": "cli.manage.plugin.edit_usage",
@@ -893,7 +923,7 @@
   {
     "id": "cli.manage.no_host_module",
     "description": "Error: no host module was found where the command looked",
-    "other": "no host module found (looked for plugins.go); pass --host DIR"
+    "other": "no host module found: run the command from the herrscher checkout, or set it once with `herrscher config set --key source --value <checkout path>` (or pass --host DIR)"
   },
   {
     "id": "cli.manage.not_compiled_in",

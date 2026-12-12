@@ -220,9 +220,9 @@ Both files are read at start: a change takes effect at the next
 
 ## Modules, connections and setup
 
-`plugin list`, `plugin add --module <path[@version]>` and
-`plugin rm --module <path>` run `herrscher plugin` in the daemon's environment:
-`add` and `rm` rebuild the binary (`--no_build` only edits the module list),
+`plugin list`, `plugin add <path[@version]>` and `plugin rm <path>` run
+`herrscher plugin` in the daemon's environment: `add` and `rm` rebuild the
+binary (`--no-build` only edits the module list; `--no_build` is accepted too),
 within fifteen minutes. A module path never starts with `-`. A call that waits
 for the operator and then for a build still fits in one tool call: the self
 tools wait for the approval deadline plus twenty minutes.

@@ -15,12 +15,19 @@ const (
 	ParamLine    = "Line"
 	ParamMarker  = "Marker"
 	ParamAction  = "Action"
+	ParamChoices = "Choices"
 )
 
 // Message keys of the manage CLI.
 const (
 	ManagePluginUsage               = "cli.manage.plugin.usage"
 	ManagePluginUnknownSubcommand   = "cli.manage.plugin.unknown_subcommand"
+	ManagePluginUnknown             = "cli.manage.plugin.unknown"
+	ManagePluginAmbiguous           = "cli.manage.plugin.ambiguous"
+	ManageCatalogCompiled           = "cli.manage.catalog.compiled"
+	ManageCatalogNotCompiled        = "cli.manage.catalog.not_compiled"
+	ManageUsageUpdate               = "cli.manage.usage.update"
+	ManageUsageInstall              = "cli.manage.usage.install"
 	ManagePluginEditUsage           = "cli.manage.plugin.edit_usage"
 	ManagePluginPinUsage            = "cli.manage.plugin.pin_usage"
 	ManagePluginAdded               = "cli.manage.plugin.added"
@@ -103,6 +110,12 @@ func manageKeys() map[Key][]string {
 	return map[Key][]string{
 		ManagePluginUsage:               nil,
 		ManagePluginUnknownSubcommand:   {ParamName},
+		ManagePluginUnknown:             {ParamName},
+		ManagePluginAmbiguous:           {ParamName, ParamChoices},
+		ManageCatalogCompiled:           nil,
+		ManageCatalogNotCompiled:        nil,
+		ManageUsageUpdate:               nil,
+		ManageUsageInstall:              nil,
 		ManagePluginEditUsage:           {ParamVerb},
 		ManagePluginPinUsage:            nil,
 		ManagePluginAdded:               {ParamModule, ParamPath},

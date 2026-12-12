@@ -21,6 +21,7 @@ func UpdateCmd(ctx context.Context, messages *clitext.Messages, args []string) i
 
 func updateHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, args []string) int {
 	flags := flag.NewFlagSet("update", flag.ContinueOnError)
+	usageFlags(flags, messages, clitext.ManageUsageUpdate, nil)
 	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
 	noBuild := flags.Bool("no-build", false, msg(messages, clitext.ManageFlagUpdateNoBuild, nil))
 	yes := flags.Bool("yes", false, msg(messages, clitext.ManageFlagYes, nil))
@@ -127,6 +128,7 @@ func InstallCmd(ctx context.Context, messages *clitext.Messages, args []string) 
 
 func installHost(ctx context.Context, messages *clitext.Messages, _, errOut *errwriter.Writer, args []string) int {
 	flags := flag.NewFlagSet("install", flag.ContinueOnError)
+	usageFlags(flags, messages, clitext.ManageUsageInstall, nil)
 	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
 	if err := flags.Parse(args); err != nil {
 		return parseExit(err)

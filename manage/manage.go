@@ -15,10 +15,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -44,12 +46,14 @@ func PluginCmd(ctx context.Context, messages *clitext.Messages, args []string) i
 type pluginEnv struct {
 	dir, manifest string
 	src           string
+	catalog       setupModules
 	out, errOut   *errwriter.Writer
 	yes, noBuild  bool
 }
 
 func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, args []string) int {
 	flags := flag.NewFlagSet("plugin", flag.ContinueOnError)
+	usageFlags(flags, messages, clitext.ManagePluginUsage, nil)
 	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
 	noBuild := flags.Bool("no-build", false, msg(messages, clitext.ManageFlagPluginNoBuild, nil))
 	yes := flags.Bool("yes", false, msg(messages, clitext.ManageFlagYes, nil))
@@ -72,8 +76,12 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		rem = rem[1:]
 	}
 
+	catalog := availableModules()
 	dir, err := resolveHost(messages, *hostDir)
 	if err != nil {
+		if sub == verbList && *hostDir == "" {
+			return catalogList(messages, catalog, out, errOut)
+		}
 		errOut.Println(err)
 		return 1
 	}
@@ -83,10 +91,10 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		errOut.Println(failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest, clitext.ParamErr: err.Error()}))
 		return 1
 	}
-	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), out: out, errOut: errOut, yes: *yes, noBuild: *noBuild}
+	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: *yes, noBuild: *noBuild}
 
 	switch sub {
-	case "list":
+	case verbList:
 		return pluginList(ctx, messages, env)
 	case verbAdd, verbRemove:
 		return pluginAddRemove(ctx, messages, env, sub, positionals)
@@ -98,8 +106,26 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 	}
 }
 
+func catalogList(messages *clitext.Messages, catalog setupModules, out, errOut *errwriter.Writer) int {
+	if err := writeModuleCatalog(messages, out, catalog); err != nil {
+		errOut.Println(err)
+		return 1
+	}
+	return 0
+}
+
 func pluginList(ctx context.Context, messages *clitext.Messages, env pluginEnv) int {
 	if err := listWithVersions(ctx, messages, env.dir, env.src, env.out); err != nil {
+		env.errOut.Println(err)
+		return 1
+	}
+	mods, err := listPlugins(messages, env.src)
+	if err != nil {
+		env.errOut.Println(err)
+		return 1
+	}
+	notCompiled := env.catalog.keep(func(mod *setupModule) bool { return !slices.Contains(mods, mod.Path) })
+	if err := writeModuleCatalog(messages, env.out, notCompiled); err != nil {
 		env.errOut.Println(err)
 		return 1
 	}
@@ -111,7 +137,11 @@ func pluginAddRemove(ctx context.Context, messages *clitext.Messages, env plugin
 		env.errOut.Println(msg(messages, clitext.ManagePluginEditUsage, clitext.Params{clitext.ParamVerb: sub}))
 		return exitUsage
 	}
-	module, version := moduleArg(sub, positionals[0])
+	module, version, err := editTarget(messages, env.catalog, sub, positionals[0])
+	if err != nil {
+		env.errOut.Println(err)
+		return exitUsage
+	}
 	rendered, changed, err := renderPluginEdit(messages, sub, env.src, module)
 	if err != nil {
 		env.errOut.Println(err)
@@ -167,7 +197,11 @@ func pluginPin(ctx context.Context, messages *clitext.Messages, env pluginEnv, s
 		env.errOut.Println(pinUsage(messages, sub))
 		return exitUsage
 	}
-	module, version := splitModuleVersion(positionals[0])
+	module, version, err := resolveModule(messages, env.catalog, positionals[0])
+	if err != nil {
+		env.errOut.Println(err)
+		return exitUsage
+	}
 	if len(positionals) == positionalsWithVersion {
 		version = positionals[1]
 	}
@@ -209,13 +243,6 @@ func pinChangeLine(messages *clitext.Messages, sub, module string) string {
 	return msg(messages, clitext.ManagePluginUnpinned, clitext.Params{clitext.ParamModule: module})
 }
 
-func moduleArg(sub, arg string) (string, string) {
-	if sub == verbRemove {
-		return arg, ""
-	}
-	return splitModuleVersion(arg)
-}
-
 func resolveHost(messages *clitext.Messages, explicit string) (string, error) {
 	if explicit != "" {
 		if _, err := os.Stat(filepath.Join(explicit, manifestFile)); err != nil {
@@ -223,12 +250,24 @@ func resolveHost(messages *clitext.Messages, explicit string) (string, error) {
 		}
 		return explicit, nil
 	}
-	for _, candidate := range []string{".", "herrscher"} {
+	for _, candidate := range hostCandidates() {
 		if _, err := os.Stat(filepath.Join(candidate, manifestFile)); err == nil {
 			return candidate, nil
 		}
 	}
 	return "", failure(messages, errNoHostModule, clitext.ManageNoHostModule, nil)
+}
+
+func hostCandidates() []string {
+	candidates := []string{".", "herrscher"}
+	source, err := host.ConfiguredSource()
+	if err != nil {
+		slog.Warn("read the configured source", "err", err)
+	}
+	if source != "" {
+		candidates = append(candidates, source)
+	}
+	return candidates
 }
 
 func buildCommands() [][]string {

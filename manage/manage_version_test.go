@@ -42,15 +42,6 @@ func TestManageVersionAddCommands(t *testing.T) {
 	}
 }
 
-func TestManageVersionRemoveKeepsTheArgumentWhole(t *testing.T) {
-	if mod, ver := moduleArg("add", "mod/a@v1.2.3"); mod != "mod/a" || ver != "v1.2.3" {
-		t.Fatalf("add = (%q, %q), want the version split off", mod, ver)
-	}
-	if mod, ver := moduleArg("remove", "mod/a@v1.2.3"); mod != "mod/a@v1.2.3" || ver != "" {
-		t.Fatalf("remove = (%q, %q), want the argument whole", mod, ver)
-	}
-}
-
 func TestManageVersionApplyForgetsTheEarlierSnapshot(t *testing.T) {
 	dir := hostDir(t, "mod/a")
 	ops := &PluginOps{messages: testMessages(), dir: dir}

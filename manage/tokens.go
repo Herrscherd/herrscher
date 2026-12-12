@@ -14,6 +14,7 @@ const (
 	verbPin         = "pin"
 	verbAdd         = "add"
 	verbRemove      = "remove"
+	verbList        = "list"
 	verbUnpin       = "unpin"
 )
 

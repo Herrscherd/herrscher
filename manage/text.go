@@ -1,9 +1,11 @@
 package manage
 
 import (
+	"flag"
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 func msg(messages *clitext.Messages, key clitext.Key, params clitext.Params) string {
@@ -35,4 +37,11 @@ func changeLine(messages *clitext.Messages, sub, module, path string) string {
 		return msg(messages, clitext.ManagePluginAdded, clitext.Params{clitext.ParamModule: module, clitext.ParamPath: path})
 	}
 	return msg(messages, clitext.ManagePluginRemoved, clitext.Params{clitext.ParamModule: module, clitext.ParamPath: path})
+}
+
+func usageFlags(flags *flag.FlagSet, messages *clitext.Messages, key clitext.Key, params clitext.Params) {
+	flags.Usage = func() {
+		errwriter.New(flags.Output()).Println(msg(messages, key, params))
+		flags.PrintDefaults()
+	}
 }

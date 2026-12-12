@@ -88,7 +88,7 @@ func reviewTestState(t *testing.T) *state.State {
 	registerTestForgeHost(t)
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	openPRSession(t, st, "main", "", prTestNumber)
+	openPRSession(t, st, "main", "")
 	return st
 }
 
@@ -97,7 +97,7 @@ func replyTestState(t *testing.T) *state.State {
 	registerTestForgeHost(t)
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	openPRSession(t, st, "alpha", prFixtureRepo(t), prTestNumber)
+	openPRSession(t, st, "alpha", prFixtureRepo(t))
 	return st
 }
 
@@ -196,7 +196,7 @@ func TestReviewLoopReturnsThePositionWhenNoSessionIsLive(t *testing.T) {
 func TestReviewLoopKeepsThePositionAcrossARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	openPRSession(t, st, "main", "", prTestNumber)
+	openPRSession(t, st, "main", "")
 	first := &seedRecorder{accept: true}
 	loop, ref := reviewTestLoop(t, st, first.seed)
 	client := &fakePRForge{threadPages: [][]contracts.ReviewThread{{trustedThread()}}}
@@ -326,7 +326,7 @@ func TestReplyInvisibleOnTheFirstReadIsRecognisedOnTheNextAndNeverDelivered(t *t
 func TestReplyPersistsAcrossARestartAndIsNotDeliveredAgain(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	openPRSession(t, st, "alpha", prFixtureRepo(t), prTestNumber)
+	openPRSession(t, st, "alpha", prFixtureRepo(t))
 	first := &seedRecorder{accept: true}
 	loop, ref := reviewTestLoop(t, st, first.seed)
 	fake := &fakePRForge{threadPages: [][]contracts.ReviewThread{{trustedThread()}}}

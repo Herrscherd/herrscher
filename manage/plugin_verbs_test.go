@@ -36,3 +36,17 @@ func TestPluginRmIsAnAutonomousAliasOfRemove(t *testing.T) {
 		t.Fatal("plugin rm removed a module it was not asked to remove")
 	}
 }
+
+func TestPluginListWithoutAHostShowsTheCatalog(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Chdir(t.TempDir())
+
+	code, out, errText := runPluginHost(t, "list")
+	if code != 0 {
+		t.Fatalf("plugin list without a host exited %d, want 0; stderr: %s", code, errText)
+	}
+	const entry = "gateway/terminal  github.com/Herrscherd/herrscher/plugins/terminal"
+	if !strings.Contains(out, entry) {
+		t.Fatalf("plugin list without a host printed %q, want the catalog entry %q", out, entry)
+	}
+}

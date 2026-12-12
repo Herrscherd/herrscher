@@ -137,15 +137,15 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 		return messages.Failure(lang, err, clitext.UsageWrap, clitext.Params{clitext.ParamDetail: err.Error()})
 	}
 
-	fmt.Fprintln(out, strings.Join(slices.Concat(head, tail), "\n"))
-	return nil
+	_, err := fmt.Fprintln(out, strings.Join(slices.Concat(head, tail), "\n"))
+	return err
 }
 
 func pluginFamilyRows(row func(string, clitext.Key) string) []string {
 	plugins := contracts.Default.Connectors()
 	connectors := make([]*contracts.Connector, 0, len(plugins))
-	for _, plugin := range plugins {
-		connectors = append(connectors, plugin.Connector)
+	for index := range plugins {
+		connectors = append(connectors, plugins[index].Connector)
 	}
 	slices.SortFunc(connectors, func(a, b *contracts.Connector) int { return strings.Compare(a.Family(), b.Family()) })
 	rows := make([]string, 0, len(connectors))

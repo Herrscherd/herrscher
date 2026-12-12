@@ -181,7 +181,7 @@ func envPrefixReasonKeys() map[contracts.EnvPrefixRule]clitext.Key {
 }
 
 func loadHostEnv(messages *clitext.Messages) error {
-	envPath, explicit := os.Getenv("HERRSCHER_ENV_FILE"), true
+	envPath, explicit := os.Getenv(envFileVar), true
 	if envPath == "" {
 		envPath, explicit = ".env", false
 	}

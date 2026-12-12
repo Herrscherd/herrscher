@@ -298,7 +298,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	}
 	listener, err := h.listen(context.WithoutCancel(ctx), controlPath)
 	if err != nil {
-		return wrapHost(h.messages, err, "session.go_live", map[string]any{"Name": sess.Name})
+		return wrapHost(h.messages, err, "session.go_live", map[string]any{nameParam: sess.Name})
 	}
 	acc := control.Serve(context.WithoutCancel(ctx), listener)
 	h.noteListened(sess.Name)
@@ -307,7 +307,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	if err != nil {
 		cancel()
 		logCleanup(acc.Close())
-		return wrapHost(h.messages, err, "session.go_live", map[string]any{"Name": sess.Name})
+		return wrapHost(h.messages, err, "session.go_live", map[string]any{nameParam: sess.Name})
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
 	terms := liveModelTerms(h.st, h.models, sess.Name)

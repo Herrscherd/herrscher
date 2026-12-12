@@ -73,9 +73,9 @@ func (e *hostNameRequiredError) Error() string {
 
 func (e *hostNameRequiredError) render(messages *hostMessages, lang i18n.Language) string {
 	if e.Verb == "" {
-		return messages.text(lang, "host.name_required_plain", map[string]any{"Known": e.Known})
+		return messages.text(lang, "host.name_required_plain", map[string]any{knownParam: e.Known})
 	}
-	return messages.text(lang, "host.name_required", map[string]any{"Verb": e.Verb, "Known": e.Known})
+	return messages.text(lang, "host.name_required", map[string]any{"Verb": e.Verb, knownParam: e.Known})
 }
 
 type hostNotFoundError struct {
@@ -92,9 +92,9 @@ func (e *hostNotFoundError) Error() string {
 
 func (e *hostNotFoundError) render(messages *hostMessages, lang i18n.Language) string {
 	if e.Known == "" {
-		return messages.text(lang, "host.not_found_none", map[string]any{"Name": e.Name})
+		return messages.text(lang, "host.not_found_none", map[string]any{nameParam: e.Name})
 	}
-	return messages.text(lang, "host.not_found", map[string]any{"Name": e.Name, "Known": e.Known})
+	return messages.text(lang, "host.not_found", map[string]any{nameParam: e.Name, knownParam: e.Known})
 }
 
 type hostCarriesError struct {
@@ -114,7 +114,7 @@ func (e *hostCarriesError) render(messages *hostMessages, lang i18n.Language) st
 	for _, session := range e.Sessions {
 		commands = append(commands, "  herrscher session close --name "+session)
 	}
-	return messages.text(lang, "host.carries", map[string]any{"Name": e.Name, "Commands": strings.Join(commands, "\n")})
+	return messages.text(lang, "host.carries", map[string]any{nameParam: e.Name, "Commands": strings.Join(commands, "\n")})
 }
 
 type hostVersionMismatchError struct {

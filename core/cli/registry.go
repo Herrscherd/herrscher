@@ -394,12 +394,12 @@ func isParam(c contracts.Cmd, name string) (contracts.Param, bool) {
 	return contracts.Param{}, false
 }
 
-func flagParam(c contracts.Cmd, typed string) (string, contracts.Param, bool) {
-	if param, ok := isParam(c, typed); ok {
+func flagParam(cmd contracts.Cmd, typed string) (string, contracts.Param, bool) {
+	if param, ok := isParam(cmd, typed); ok {
 		return typed, param, true
 	}
 	hyphenated := strings.ReplaceAll(typed, "_", "-")
-	param, ok := isParam(c, hyphenated)
+	param, ok := isParam(cmd, hyphenated)
 	return hyphenated, param, ok
 }
 

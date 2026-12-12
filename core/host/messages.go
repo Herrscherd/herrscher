@@ -22,6 +22,7 @@ var hostLocales embed.FS
 const (
 	detailParam  = "Detail"
 	nameParam    = "Name"
+	knownParam   = "Known"
 	pathParam    = "Path"
 	numberParam  = "Number"
 	subjectParam = "Subject"

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -466,7 +467,7 @@ func serviceEnvFileIfPresent() string {
 	if err != nil {
 		return ""
 	}
-	path := filepath.Join(home, ".config", "herrscher", "herrscher.env")
+	path := service.DefaultEnvFile(home)
 	if _, statErr := os.Stat(path); statErr != nil {
 		return ""
 	}

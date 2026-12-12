@@ -11,7 +11,7 @@ import (
 
 var (
 	errConnectionNotShared     = errors.New("herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`")
-	errConnectionRawTokenLevel = errors.New("herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream it could narrow")
+	errConnectionRawTokenLevel = errors.New("herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow")
 )
 
 type shareLedger struct {

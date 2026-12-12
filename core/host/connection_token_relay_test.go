@@ -257,3 +257,12 @@ func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 		t.Fatal("the limits probe ran with a token the person holds no share of")
 	}
 }
+
+func TestAConnectionWithoutTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
+	registerTokenKind(t, "")
+	isolateTokenTest(t)
+	req := BackendRequest{Connection: relayConnection, Session: "s1", Person: "ana"}
+	if _, _, _, err := connectionTokenEnv(t.Context(), newHostMessages(), req, relayTokenKind); !errors.Is(err, errConnectionNotShared) {
+		t.Fatalf("err = %v, want errConnectionNotShared before any token read", err)
+	}
+}

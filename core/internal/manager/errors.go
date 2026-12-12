@@ -17,9 +17,9 @@ var (
 	ErrWorkspaceTaken = clitext.SentinelError("the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
 	ErrWorkspaceShared = clitext.SentinelError("the session folder is also the folder of another session")
-	// ErrConflictingChannel is returned when channel_id and under are both given.
+	// ErrConflictingChannel is returned when channel-id and under are both given.
 	ErrConflictingChannel = clitext.SentinelError("pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
-	// ErrConflictingPlacement is returned when terminal_only and under are both given.
+	// ErrConflictingPlacement is returned when terminal-only and under are both given.
 	ErrConflictingPlacement = clitext.SentinelError("terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
 	// ErrExplicitCmdRefused is returned when a session names a cmd under the gateway-only route policy.
 	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}

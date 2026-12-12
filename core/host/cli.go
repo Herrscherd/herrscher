@@ -104,7 +104,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	var hosted *connectorHost
-	if err := addVerbs(reg, uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, operatorLogger(options.Warnings))...); err != nil {
+	if err := addVerbs(reg, uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))...); err != nil {
 		return nil, hostDeps{}, err
 	}
 	memoryVerbs := contracts.Default.MemoryVerbs()

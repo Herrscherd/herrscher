@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,7 +18,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -145,7 +148,7 @@ func uiAction(t *testing.T, kind string, verb ...string) contracts.Plugin {
 func uiContributionKinds(cmds []contracts.Cmd, contributed, hostedConnectors []string, plugins []contracts.Plugin) string {
 	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
 	owners := verbOwners{contributed: isContributed, hostedConnectors: hostedConnectors}
-	got := uiContributionsOf(cmds, owners, plugins, slog.New(slog.DiscardHandler))
+	got := uiBundlesOf(uiServedBy(cmds, owners, plugins, slog.New(slog.DiscardHandler)))
 	kinds := make([]string, 0, len(got))
 	for index := range got {
 		kinds = append(kinds, got[index].Kind)
@@ -298,5 +301,120 @@ func TestUIContributionsSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	}
 	if !strings.Contains(out, `"album"`) {
 		t.Fatalf("ui contributions = %s, want the interface of album, whose connector the daemon hosts", out)
+	}
+}
+
+func uiCatalogPlugin(t *testing.T, kind string, catalogs fstest.MapFS) contracts.Plugin {
+	t.Helper()
+	plugin := uiTestPlugin(t, kind, func(*contracts.UIDeclaration) {})
+	plugin.Catalog = catalogs
+	return plugin
+}
+
+func uiServedFor(cmds []contracts.Cmd, contributed []string, plugins []contracts.Plugin) []uiServed {
+	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
+	return uiServedBy(cmds, verbOwners{contributed: isContributed}, plugins, slog.New(slog.DiscardHandler))
+}
+
+func TestUICatalogAnswersInTheLanguageAsked(t *testing.T) {
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{
+		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)},
+		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums fr"}]`)},
+	})
+	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.DiscardHandler))
+	if len(got) != 1 || got[0].Language != "fr" || got[0].Messages["album.label"].Other != "Albums fr" {
+		t.Fatalf("ui catalog = %+v, want the French text of album.label", got)
+	}
+}
+
+func TestUICatalogFallsBackToEnglishForAKeyAbsentInTheLanguageAsked(t *testing.T) {
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{
+		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.total","other":"{{.Count}} albums"}]`)},
+		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums fr"}]`)},
+	})
+	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.DiscardHandler))
+	if len(got) != 1 || got[0].Messages["album.total"].Other != "{{.Count}} albums" {
+		t.Fatalf("ui catalog = %+v, want album.total in English, the French catalog lacks it", got)
+	}
+}
+
+func TestUICatalogCarriesEachPluralFormOfAMessage(t *testing.T) {
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{
+		"en.json": {Data: []byte(`[{"id":"album.count","zero":"no album","one":"{{.Count}} album","other":"{{.Count}} albums"}]`)},
+	})
+	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.DiscardHandler))
+	want := protocol.UIMessage{Zero: "no album", One: "{{.Count}} album", Other: "{{.Count}} albums"}
+	if len(got) != 1 || got[0].Messages["album.count"] != want {
+		t.Fatalf("ui catalog = %+v, want the zero, one and other forms of album.count", got)
+	}
+}
+
+func TestUICatalogLeavesOutAnInterfaceTheHostRefused(t *testing.T) {
+	cmds := []contracts.Cmd{contracts.New("album", "count").Reads().Do(uiNoop)}
+	plugins := []contracts.Plugin{
+		uiCatalogPlugin(t, "album", fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}}),
+		uiBinding(t, "thief", "album", "count"),
+	}
+	got := uiCatalogOf(uiServedFor(cmds, []string{"album count"}, plugins), i18n.English, slog.New(slog.DiscardHandler))
+	if len(got) != 1 || got[0].Kind != "album" {
+		t.Fatalf("ui catalog = %+v, want only album: thief's interface is refused", got)
+	}
+}
+
+func TestUICatalogIsAnEmptyArrayWithoutAPlugin(t *testing.T) {
+	got := uiCatalogOf(uiServedFor(nil, nil, nil), i18n.English, slog.New(slog.DiscardHandler))
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded) != "[]" {
+		t.Fatalf("ui catalog without a plugin = %s, want []", encoded)
+	}
+}
+
+func TestUICatalogLeavesOutACatalogOverTheLimit(t *testing.T) {
+	oversized := `[{"id":"album.label","other":"` + strings.Repeat("a", uiCatalogMaxBytes) + `"}]`
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{"en.json": {Data: []byte(oversized)}})
+	var logs bytes.Buffer
+	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)))
+	if len(got) != 0 {
+		t.Fatalf("ui catalog = %+v, want the oversized catalog left out", got)
+	}
+	if !strings.Contains(logs.String(), "plugin catalog left out") {
+		t.Fatalf("log = %q, want a warning for the oversized catalog", logs.String())
+	}
+}
+
+func TestUICatalogIsBuiltOncePerLanguage(t *testing.T) {
+	var built []i18n.Language
+	catalogs := newUICatalogs(func(lang i18n.Language) ([]byte, error) {
+		built = append(built, lang)
+		return []byte(lang.String()), nil
+	})
+	for _, lang := range []i18n.Language{i18n.French, i18n.French, i18n.English, i18n.French} {
+		if _, err := catalogs.of(lang); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(built, []i18n.Language{i18n.French, i18n.English}) {
+		t.Fatalf("built %v, want French then English, each once", built)
+	}
+}
+
+func TestUICatalogVerbAnswersInTheLanguageOfItsCaller(t *testing.T) {
+	reg, _, err := buildRegistryWithConnectors(t, i18n.English, io.Discard, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	contracts.Default.Register(uiCatalogPlugin(t, "catalogdemo", fstest.MapFS{
+		"en.json": {Data: []byte(`[{"id":"catalogdemo.label","other":"Demo"}]`)},
+		"fr.json": {Data: []byte(`[{"id":"catalogdemo.label","other":"Demonstration"}]`)},
+	}))
+	out, err := cli.Plain(reg.Dispatch(clitext.WithCallerLanguage(t.Context(), "fr"), []string{"ui", "catalog"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"Demonstration"`) {
+		t.Fatalf("ui catalog = %s, want the French text of catalogdemo", out)
 	}
 }

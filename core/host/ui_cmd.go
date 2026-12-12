@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -30,6 +31,7 @@ const (
 	uiProfileFileMode = 0o600
 	uiProfileDirMode  = 0o700
 	uiProfileSuffix   = ".json"
+	uiCatalogMaxBytes = 256 << 10
 )
 
 var (
@@ -38,20 +40,24 @@ var (
 	errUIProfileNoPerson = errors.New("this caller is linked to no person, so it has no interface profile: link it with `person link`")
 )
 
-func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, log *slog.Logger) []contracts.Cmd {
+func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) []contracts.Cmd {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
+	served := sync.OnceValue(func() []uiServed {
+		owners := verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
+		return uiServedBy(reg.Commands(), owners, plugins(), log)
+	})
 	return []contracts.Cmd{
-		uiContributionsVerb(reg, plugins, hostedConnectors, log),
+		uiContributionsVerb(served),
+		uiCatalogVerb(served, operator, log),
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Reads().Do(profiles.get),
 		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).Do(profiles.set),
 		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).Do(profiles.reset),
 	}
 }
 
-func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, log *slog.Logger) contracts.Cmd {
+func uiContributionsVerb(served func() []uiServed) contracts.Cmd {
 	contributions := sync.OnceValues(func() ([]byte, error) {
-		owners := verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
-		return json.Marshal(uiContributionsOf(reg.Commands(), owners, plugins(), log))
+		return json.Marshal(uiBundlesOf(served()))
 	})
 	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
@@ -62,14 +68,32 @@ func uiContributionsVerb(reg *cli.Registry, plugins func() []contracts.Plugin, h
 		})
 }
 
+func uiCatalogVerb(served func() []uiServed, operator func() i18n.Language, log *slog.Logger) contracts.Cmd {
+	catalogs := newUICatalogs(func(lang i18n.Language) ([]byte, error) {
+		return json.Marshal(uiCatalogOf(served(), lang, log))
+	})
+	return contracts.New(uiFamily, "catalog").
+		Help(clitext.CmdHelpUICatalog).
+		Reads().
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			raw, err := catalogs.of(clitext.CallerLanguage(ctx, operator))
+			return contracts.DataResult(string(raw)), err
+		})
+}
+
 type verbOwners struct {
 	contributed      func([]string) bool
 	hostedConnectors []string
 }
 
-func uiContributionsOf(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) protocol.UIContributions {
+type uiServed struct {
+	plugin *contracts.Plugin
+	bundle contracts.UIBundle
+}
+
+func uiServedBy(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) []uiServed {
 	ownedBy, shared := owners.split(cmds, plugins)
-	bundles := protocol.UIContributions{}
+	served := []uiServed{}
 	for index := range plugins {
 		plugin := &plugins[index]
 		if plugin.UI == nil {
@@ -83,9 +107,107 @@ func uiContributionsOf(cmds []contracts.Cmd, owners verbOwners, plugins []contra
 			log.Warn("plugin interface left out", "plugin", plugin.Manifest.Kind, "err", err)
 			continue
 		}
-		bundles = append(bundles, bundle)
+		served = append(served, uiServed{plugin: plugin, bundle: bundle})
+	}
+	return served
+}
+
+func uiBundlesOf(served []uiServed) protocol.UIContributions {
+	bundles := protocol.UIContributions{}
+	for index := range served {
+		bundles = append(bundles, served[index].bundle)
 	}
 	return bundles
+}
+
+func uiCatalogOf(served []uiServed, lang i18n.Language, log *slog.Logger) protocol.UICatalog {
+	catalog := protocol.UICatalog{}
+	for index := range served {
+		entry := served[index]
+		size, err := uiCatalogSize(entry.plugin.Catalog)
+		if err != nil {
+			log.Warn("plugin catalog left out", "plugin", entry.bundle.Kind, "err", err)
+			continue
+		}
+		if size > uiCatalogMaxBytes {
+			log.Warn("plugin catalog left out", "plugin", entry.bundle.Kind, "size", size, "limit", uiCatalogMaxBytes)
+			continue
+		}
+		bundle, err := uiBundleOf(entry.bundle.Kind, entry.plugin.Catalog, lang)
+		if err != nil {
+			log.Warn("plugin catalog left out", "plugin", entry.bundle.Kind, "err", err)
+			continue
+		}
+		catalog = append(catalog, bundle)
+	}
+	return catalog
+}
+
+func uiBundleOf(kind string, source fs.FS, lang i18n.Language) (protocol.UICatalogBundle, error) {
+	english, err := i18n.Messages(i18n.English, source)
+	if err != nil {
+		return protocol.UICatalogBundle{}, err
+	}
+	requested, err := i18n.Messages(lang, source)
+	if err != nil {
+		return protocol.UICatalogBundle{}, err
+	}
+	messages := make(map[string]protocol.UIMessage, len(english))
+	for messageID, fallback := range english {
+		text := fallback
+		if localized, found := requested[messageID]; found {
+			text = localized
+		}
+		messages[messageID] = uiMessageOf(text)
+	}
+	return protocol.UICatalogBundle{Kind: kind, Language: lang.String(), Messages: messages}, nil
+}
+
+func uiMessageOf(plurals i18n.Plurals) protocol.UIMessage {
+	return protocol.UIMessage{Zero: plurals.Zero, One: plurals.One, Two: plurals.Two, Few: plurals.Few, Many: plurals.Many, Other: plurals.Other}
+}
+
+func uiCatalogSize(source fs.FS) (int64, error) {
+	if source == nil {
+		return 0, nil
+	}
+	var size int64
+	err := fs.WalkDir(source, ".", func(_ string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		size += info.Size()
+		return nil
+	})
+	return size, err
+}
+
+type uiCatalogs struct {
+	build func(i18n.Language) ([]byte, error)
+	mu    sync.Mutex
+	done  map[i18n.Language]func() ([]byte, error)
+}
+
+func newUICatalogs(build func(i18n.Language) ([]byte, error)) *uiCatalogs {
+	return &uiCatalogs{build: build, done: make(map[i18n.Language]func() ([]byte, error))}
+}
+
+func (c *uiCatalogs) of(lang i18n.Language) ([]byte, error) {
+	c.mu.Lock()
+	once, found := c.done[lang]
+	if !found {
+		once = sync.OnceValues(func() ([]byte, error) { return c.build(lang) })
+		c.done[lang] = once
+	}
+	c.mu.Unlock()
+	return once()
 }
 
 func (o verbOwners) split(cmds []contracts.Cmd, plugins []contracts.Plugin) ([][]contracts.Cmd, []contracts.Cmd) {

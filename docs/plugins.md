@@ -229,6 +229,14 @@ still served. The host names no plugin.
 `herrscher ui contributions --json` prints the list, the `UIContributions` message
 of the protocol. Every role may read it.
 
+The client receives the catalogs of those plugins through `herrscher ui catalog
+--json`, which prints the `UICatalog` message: one bundle per plugin that
+`ui contributions` serves, holding its messages in the language of the caller
+(the language of the request, else the daemon's own). Each message gives the
+text of every plural form the catalog defines, and a key the caller's language
+lacks is given in English. A catalog larger than 256 KiB is left out with a
+warning in the log, as an interface is. Every role may read it.
+
 `herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
 keep the interface profile of the caller: one JSON value per person, at most
 256 KiB, that the app writes and reads back. The host checks that it is JSON and

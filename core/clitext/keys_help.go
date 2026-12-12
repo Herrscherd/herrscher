@@ -24,6 +24,7 @@ const (
 	CmdHelpHostDiscover                   = "cli.help.cmd.host.discover"
 	CmdParamDiscoverTailnetPort           = "cli.help.param.discover.tailnet_port"
 	CmdHelpUIContributions                = "cli.help.cmd.ui.contributions"
+	CmdHelpUICatalog                      = "cli.help.cmd.ui.catalog"
 	CmdHelpUIPrefsGet                     = "cli.help.cmd.ui.prefs.get"
 	CmdHelpUIPrefsSet                     = "cli.help.cmd.ui.prefs.set"
 	CmdHelpUIPrefsReset                   = "cli.help.cmd.ui.prefs.reset"
@@ -283,6 +284,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpHostDiscover:                   nil,
 		CmdParamDiscoverTailnetPort:           nil,
 		CmdHelpUIContributions:                nil,
+		CmdHelpUICatalog:                      nil,
 		CmdHelpUIPrefsGet:                     nil,
 		CmdHelpUIPrefsSet:                     nil,
 		CmdHelpUIPrefsReset:                   nil,

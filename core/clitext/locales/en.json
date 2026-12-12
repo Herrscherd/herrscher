@@ -9931,6 +9931,11 @@
     "other": "print the interface every plugin declares, as JSON, for the apps that draw it"
   },
   {
+    "id": "cli.help.cmd.ui.catalog",
+    "description": "Help of the command ui catalog",
+    "other": "print the messages of each plugin's catalog in your language, as JSON, for the apps that draw its interface"
+  },
+  {
     "id": "cli.help.cmd.ui.prefs.get",
     "description": "Help of the command ui prefs get",
     "other": "print your interface profile, as the app saved it"

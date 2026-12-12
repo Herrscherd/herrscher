@@ -17,12 +17,12 @@ func chatHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	return h
 }
 
-func linkedGateway(t *testing.T, st *state.State, person, identity, role string) {
+func linkedGateway(t *testing.T, st *state.State, identity, role string) {
 	t.Helper()
-	if err := st.AddPerson(state.Person{ID: person}); err != nil {
+	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.LinkIdentities(person, []string{identity}); err != nil {
+	if _, err := st.LinkIdentities("alex", []string{identity}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.SetRole(identity, role, ""); err != nil {
@@ -32,7 +32,7 @@ func linkedGateway(t *testing.T, st *state.State, person, identity, role string)
 
 func TestSendRefusesAGatewayWhoseRoleMayNotSend(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
-	linkedGateway(t, st, "alex", "chat:1", "viewer")
+	linkedGateway(t, st, "chat:1", "viewer")
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
 	if err == nil || errors.Is(err, contracts.ErrNoSession) {
@@ -42,7 +42,7 @@ func TestSendRefusesAGatewayWhoseRoleMayNotSend(t *testing.T) {
 
 func TestSendRefusesAGatewayIdentityOnAnotherPersonsSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
-	linkedGateway(t, st, "alex", "chat:1", "operator")
+	linkedGateway(t, st, "chat:1", "operator")
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
 	if err == nil || errors.Is(err, contracts.ErrNoSession) {
@@ -82,7 +82,7 @@ func TestSendWithoutAPrincipalTrustsTheCallerAndGivesErrNoSessionWhenAbsent(t *t
 func TestCreateFromAGatewayWhoseRoleMayNotCreateIsRefused(t *testing.T) {
 	var got contracts.Input
 	h := hubWith(t, []string{"session", "create"}, &got)
-	linkedGateway(t, h.st, "alex", "chat:1", "member")
+	linkedGateway(t, h.st, "chat:1", "member")
 	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:1"), contracts.CreateSession{Name: "main"}); err == nil {
 		t.Fatal("a member created a session")
 	}
@@ -94,7 +94,7 @@ func TestCreateFromAGatewayWhoseRoleMayNotCreateIsRefused(t *testing.T) {
 func TestCreateFromALinkedOwnerRunsAndKeepsItsName(t *testing.T) {
 	var got contracts.Input
 	h := hubWith(t, []string{"session", "create"}, &got)
-	linkedGateway(t, h.st, "alex", "chat:1", "owner")
+	linkedGateway(t, h.st, "chat:1", "owner")
 	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:1"), contracts.CreateSession{Name: "main"}); err != nil {
 		t.Fatalf("an owner's create was refused: %v", err)
 	}
@@ -113,12 +113,12 @@ func TestCreateArgsCarriesHostModelAccountAndEffort(t *testing.T) {
 }
 
 func TestCreateArgsKeepsTheCoordinatedModelOverTheSpecModel(t *testing.T) {
-	args := createArgs(contracts.CreateSession{Name: "main", Model: "spec-model"}, "claude", "coordinated-model")
+	args := createArgs(contracts.CreateSession{Name: "main", Model: "spec-model"}, "acme", "coordinated-model")
 	if args["model"] != "coordinated-model" {
 		t.Fatalf("model = %q, the coordinated model must win over the spec model", args["model"])
 	}
-	if args["vendor"] != "claude" {
-		t.Fatalf("vendor = %q, want claude", args["vendor"])
+	if args["vendor"] != "acme" {
+		t.Fatalf("vendor = %q, want acme", args["vendor"])
 	}
 }
 

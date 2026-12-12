@@ -568,11 +568,11 @@ func (h *hub) Submit(name string, in contracts.Inbound) bool {
 	return h.sessions.Submit(context.Background(), name, in)
 }
 
-func (h *hub) Send(ctx context.Context, name string, in contracts.Inbound) error {
+func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
 	if err := h.admitChat(ctx, name); err != nil {
 		return err
 	}
-	if !h.sessions.Submit(context.WithoutCancel(ctx), name, in) {
+	if !h.sessions.Submit(context.WithoutCancel(ctx), name, inbound) {
 		return contracts.ErrNoSession
 	}
 	return nil

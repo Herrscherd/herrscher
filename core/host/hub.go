@@ -329,8 +329,12 @@ func (h *hub) CreateCoordinated(ctx context.Context, spec contracts.CreateSessio
 }
 
 func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
-	if err := h.admitCreate(ctx, spec.Name); err != nil {
+	guest, err := h.admitCreate(ctx, spec.Name)
+	if err != nil {
 		return contracts.Result{}, err
+	}
+	if guest {
+		spec.Host, spec.Model, spec.Account, spec.Effort = "", "", "", ""
 	}
 	args := createArgs(spec, vendor, model)
 	return h.reconciling(ctx, func() (contracts.Result, error) {

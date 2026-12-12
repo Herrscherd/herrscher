@@ -130,3 +130,51 @@ func TestCreateArgsOmitsUnsetHostModelAccountAndEffort(t *testing.T) {
 		}
 	}
 }
+
+func TestSendRefusesAnUnlinkedIdentityOnAPersonsSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
+	if err == nil || errors.Is(err, contracts.ErrNoSession) {
+		t.Fatalf("an identity nobody holds wrote into sam's session: %v", err)
+	}
+}
+
+func TestSendRefusesAReservedPrincipalForgedByAGateway(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	for _, forged := range []string{"local", "session:autre"} {
+		err := h.Send(contracts.WithPrincipal(context.Background(), forged), "revue", contracts.Inbound{Text: "salut"})
+		if err == nil || errors.Is(err, contracts.ErrNoSession) {
+			t.Fatalf("a gateway claiming %q wrote into the owner's session: %v", forged, err)
+		}
+	}
+}
+
+func TestCreateRefusesAReservedPrincipalForgedByAGateway(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{"session", "create"}, &got)
+	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "local"), contracts.CreateSession{Name: "main"}); err == nil {
+		t.Fatal("a gateway claiming local created a session")
+	}
+	if got.Get("name") != "" {
+		t.Fatalf("a refused create still ran with %+v", got.Args)
+	}
+}
+
+func TestCreateFromAnUnlinkedIdentityDropsItsMachineAndAccountChoices(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{"session", "create"}, &got)
+	spec := contracts.CreateSession{Name: "support", Host: "box", Model: "big", Account: "autre", Effort: "high"}
+	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), spec); err != nil {
+		t.Fatalf("an unlinked identity could not open a session: %v", err)
+	}
+	if got.Get("name") != "support" {
+		t.Fatalf("the create did not run: %+v", got.Args)
+	}
+	for _, key := range []string{"host", "model", "account", "effort"} {
+		if got.Get(key) != "" {
+			t.Fatalf("an unlinked identity chose %s=%q", key, got.Get(key))
+		}
+	}
+}

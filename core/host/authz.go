@@ -24,6 +24,8 @@ func withLocalPrincipal(ctx context.Context) context.Context {
 	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
 
+const unverifiedPrefix = "unverified:"
+
 func principalOf(ctx context.Context) authz.Principal {
 	if p, ok := ctx.Value(corePrincipalKey{}).(authz.Principal); ok {
 		return p
@@ -33,7 +35,7 @@ func principalOf(ctx context.Context) authz.Principal {
 		return authz.Principal{}
 	}
 	if authz.Reserved(raw) {
-		return authz.Principal{ID: "unverified:" + raw}
+		return authz.Principal{ID: unverifiedPrefix + raw}
 	}
 	return authz.Principal{ID: raw}
 }
@@ -496,22 +498,34 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 }
 
 func (h *hub) admitChat(ctx context.Context, name string) error {
-	return h.admitSpeaker(ctx, "send", name)
+	guest, err := h.admitSpeaker(ctx, "send", name)
+	if err != nil {
+		return err
+	}
+	if guest && !h.guestMayTalkTo(name) {
+		return h.localized(errIdentityUnlinked)
+	}
+	return nil
 }
 
-func (h *hub) admitCreate(ctx context.Context, name string) error {
+func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
 	return h.admitSpeaker(ctx, "create", name)
 }
 
-func (h *hub) admitSpeaker(ctx context.Context, verb, name string) error {
+func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
 	principal := principalOf(ctx)
 	if principal.ID == "" {
-		return nil
+		return false, nil
 	}
 	h.linkDeclaredOwner(principal)
-	if h.unlinkedIdentity(principal) != "" {
-		return nil
+	if h.unlinkedIdentity(principal) != "" && !strings.HasPrefix(principal.ID, unverifiedPrefix) {
+		return true, nil
 	}
 	_, err := h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})
-	return err
+	return false, err
+}
+
+func (h *hub) guestMayTalkTo(name string) bool {
+	person := h.st.PersonOfSession(name)
+	return person == "" || person == state.LocalPersonID
 }

@@ -718,8 +718,9 @@ Not covered. These are the limits of this model:
 - **No role table.** While nothing holds a role, the device verbs and the role
   verbs are refused to every principal except the local operator, with a message
   that points to `role grant` from the local shell. A gateway account that no
-  person holds is refused every verb, with the remedy `person link` (see
-  [People](people.md)); a linked one keeps the verbs it always had, except that
+  person holds is refused every verb, with the remedy `person link`, except
+  talking to a session of `local` and opening a guest session (see
+  [People](people.md#unlinked-identities)); a linked one keeps the verbs it always had, except that
   it cannot leave a standing answer or answer a request about devices or roles
   (see below).
 - **Who runs what.** `device pair`, `device list`, `device deny` and `device

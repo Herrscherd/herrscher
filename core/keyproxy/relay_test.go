@@ -367,3 +367,30 @@ func TestTombstonesAreBounded(t *testing.T) {
 		t.Fatal("the newest tombstone was dropped")
 	}
 }
+
+func TestLapsedGrantRevivesOnRenewalAndOtherSessionsLeaveItAlone(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	proxy := openProxy(t, server.URL, config.ProviderKeys{}, relayKey)
+	clock := newFakeClock()
+	setClock(proxy, clock)
+	route, _ := proxy.Provider(testPool)
+	idle := mustGrant(t, proxy, route, leaseFor("provider:"+testPool, "idle", contracts.LevelWrite, time.Minute))
+	busy := mustGrant(t, proxy, route, leaseFor("provider:"+testPool, "busy", contracts.LevelWrite, time.Hour))
+
+	clock.advance(5 * time.Minute)
+	if status, _ := postCall(t, busy); status != http.StatusOK {
+		t.Fatalf("busy session call: status %d, want 200", status)
+	}
+	if status, _ := postCall(t, idle); status != http.StatusUnauthorized {
+		t.Fatalf("idle session call past its deadline: status %d, want 401", status)
+	}
+	if renewed := proxy.RenewSession("idle"); renewed != 1 {
+		t.Fatalf("RenewSession renewed %d grants of the idle session, want 1", renewed)
+	}
+
+	if status, body := postCall(t, idle); status != http.StatusOK {
+		t.Fatalf("idle session call after its next turn: got %d %q, want 200", status, body)
+	}
+}

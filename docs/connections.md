@@ -250,12 +250,14 @@ A session that uses a connection never receives the vendor key. The daemon
 grants the spawned CLI a proxy token (`hsk_` followed by random bytes) and a
 loopback base URL. The CLI sends its requests to that URL with the token; the
 proxy checks the token, swaps it for the real credential and forwards the call
-to the vendor.
+to the vendor. A call made with a provider key is journaled under
+`provider:<provider>`, a call made through a gateway under `gateway:<vendor>`.
 
 - **Lifetime.** A grant lasts 24 hours from its last use. Each turn of a session
   renews the grants of that session, so a conversation that keeps talking never
-  loses its access. A grant that stays idle for 24 hours expires, and its calls
-  are then refused with a 401 saying the proxy token of the connection expired.
+  loses its access. A grant that stays idle for 24 hours lapses: its calls are
+  refused with a 401 saying the proxy token of the connection expired, until the
+  next turn of its session renews it. Closing the session ends its grants.
 - **Revocation.** `connection remove` ends every grant of the connection. `connection revoke`
   ends the grants of a connection, or with `--session` the grants of one session.
   A revoked token is refused with a 401 saying it was revoked. The daemon keeps

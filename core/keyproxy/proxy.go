@@ -366,8 +366,8 @@ func (p *Proxy) RevokeSession(session string) int {
 	return p.revokeWhere(func(lease Lease) bool { return lease.Session == session })
 }
 
-// RenewSession pushes the deadline of every live grant of session to now plus its time to live,
-// and returns how many grants it renewed.
+// RenewSession pushes the deadline of every grant of session to now plus its time to live, lapsed or
+// not, and returns how many grants it renewed.
 func (p *Proxy) RenewSession(session string) int {
 	if session == "" {
 		return 0
@@ -375,7 +375,6 @@ func (p *Proxy) RenewSession(session string) int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
-	p.expireLocked(now)
 	renewed := 0
 	for _, entry := range p.grants {
 		if entry.lease.Session == session {
@@ -399,16 +398,6 @@ func (p *Proxy) revokeWhere(match func(Lease) bool) int {
 		ended++
 	}
 	return ended
-}
-
-func (p *Proxy) expireLocked(now time.Time) {
-	for token, entry := range p.grants {
-		if now.Before(entry.expires) {
-			continue
-		}
-		delete(p.grants, token)
-		p.bury(token, entry, OutcomeExpired)
-	}
 }
 
 func (p *Proxy) bury(token string, entry *grant, outcome Outcome) {
@@ -466,9 +455,11 @@ func (p *Proxy) currentTime() time.Time {
 func (p *Proxy) admit(presented string, request *http.Request, now time.Time) verdict {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.expireLocked(now)
 	if entry, found := p.grantFor(presented); found {
 		required := entry.route.levelOf(request)
+		if !now.Before(entry.expires) {
+			return verdict{standing: standingDead, route: entry.route, lease: entry.lease, required: required, outcome: OutcomeExpired}
+		}
 		if !levelReaches(entry.lease.Level, required) {
 			return verdict{standing: standingLevelRefused, route: entry.route, lease: entry.lease, required: required}
 		}

@@ -316,3 +316,20 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 	}
 	return parsed
 }
+
+func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
+	root, _ := profileRoot(t)
+	proxy := relayTestProxy(t, &journalSpy{})
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: "ana"}
+
+	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
+		t.Fatalf("sessionEnv: %v", err)
+	}
+
+	if ended := proxy.RevokeConnection("testbackend:work"); ended != 0 {
+		t.Fatalf("account connection held %d grants, want none", ended)
+	}
+	if ended := proxy.RevokeConnection(connectionProviderPrefix + backendfixture.Provider); ended != 1 {
+		t.Fatalf("provider connection held %d grants, want 1", ended)
+	}
+}

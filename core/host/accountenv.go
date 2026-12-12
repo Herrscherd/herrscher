@@ -80,11 +80,7 @@ func accountEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if !configured {
 		return env, noRelease, nil
 	}
-	connection := req.Connection
-	if connection == "" {
-		connection = connectionProviderPrefix + provider
-	}
-	grant, err := req.Keys.Grant(upstream, relayLease(connection, relayOwner{Session: req.Session, Person: req.Person}))
+	grant, err := req.Keys.Grant(upstream, relayLease(connectionProviderPrefix+provider, relayOwner{Session: req.Session, Person: req.Person}))
 	if err != nil {
 		return nil, noRelease, err
 	}

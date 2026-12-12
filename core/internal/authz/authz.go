@@ -348,6 +348,9 @@ func Escalable(req Request, role Role) bool {
 		return false
 	}
 	verb := strings.Join(req.Path, " ")
+	if isUnnamedRefused(verb) && req.Subject.Session == "" {
+		return false
+	}
 	if req.Subject.Session != "" && !req.Subject.InSubtree {
 		return isSessionLifecycle(verb) && !req.Contributed && !otherPerson(req)
 	}

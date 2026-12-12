@@ -138,10 +138,12 @@ every instance connected and every write to one is asked; `approve rule` and `ap
 session answers to; `session create`, which opens a session outside the
 steward's subtree; and `config set|unset` and `env set|unset`, which decide who
 commands the daemon (the owner, the gateway allow lists) and where the API keys
-go (`keys.*`). Outside its subtree it runs no verb, except that the three
-lifecycle verbs below are put to the operator. Inside its subtree it also runs
-`session resume`, `session switch` and `session set-budget`. It is the one role a session can be granted, and granting it to a session does not
-turn the humans of the gateways into viewers, as the first human grant does.
+go (`keys.*`). Aimed at a session outside its subtree, it runs no verb except
+the three lifecycle verbs below, which are put to the operator. Inside its
+subtree it also runs `session resume`, `session switch` and
+`session set-budget`. It is the one role a session can be granted, and granting
+it to a session does not turn the humans of the gateways into viewers, as the
+first human grant does.
 
 ### Closing, archiving and interrupting sessions
 
@@ -293,11 +295,11 @@ pull request with `session pr open`: what it writes there is public on the
 forge, under the account `herrscher connect` connected. A forge plugin too old
 to write issues makes `open` and `comment` say so and name `herrscher update`.
 
-`session end` is not an agent verb: it closes the session and deletes its branches,
-which `session close` alone does not do. An agent that runs it on its own subtree
-is put to the operator, who answers each call. A steward runs it on its subtree,
-and a call that names no session is refused as unnamed, as it is for the three
-lifecycle verbs.
+`session end` is not an agent verb: it closes the session and deletes its
+branches, which `session close` alone does not do. An agent that runs it on its
+own subtree is put to the operator, who answers each call. A steward runs it on
+its subtree, and a call that names no session is refused as unnamed, as it is
+for the three lifecycle verbs.
 
 ## Where it is declared
 

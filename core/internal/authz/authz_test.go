@@ -431,14 +431,27 @@ func TestALifecycleVerbOnAnotherPersonsSessionInTheSubtreeIsRefusedWithoutEscala
 	}
 }
 
-func TestASessionEndWithoutANameIsRefusedAsUnnamedAndNotPutToTheOperator(t *testing.T) {
-	request := Request{Principal: SessionPrincipal("revue"), Path: []string{"session", "end"}}
-	ok, why := Decide(request, RoleSteward)
-	if ok || why.Kind != RefusalSessionUnnamed {
-		t.Fatalf("steward session end without a name: Decide = %v, %+v; want refused as unnamed", ok, why)
+func TestANamelessLifecycleVerbIsNeverPutToTheOperatorForAnyRole(t *testing.T) {
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		for _, verb := range []string{"close", "archive", "interrupt", "end"} {
+			request := Request{Principal: SessionPrincipal("revue"), Path: []string{"session", verb}}
+			if ok, why := Decide(request, role); ok {
+				t.Fatalf("%s session %s without a name ran: %+v", role, verb, why)
+			}
+			if Escalable(request, role) {
+				t.Fatalf("%s session %s without a name is put to the operator", role, verb)
+			}
+		}
 	}
-	if Escalable(request, RoleSteward) {
-		t.Fatal("steward session end without a name is put to the operator")
+}
+
+func TestAnAgentsSessionEndOnItsSubtreeIsPutToTheOperator(t *testing.T) {
+	request := Request{Principal: SessionPrincipal("revue"), Path: []string{"session", "end"}, Subject: Subject{Session: "revue-worker", InSubtree: true}}
+	if ok, _ := Decide(request, RoleAgent); ok {
+		t.Fatal("an agent ran session end on its own subtree")
+	}
+	if !Escalable(request, RoleAgent) {
+		t.Fatal("an agent's session end on its own subtree is not put to the operator")
 	}
 }
 

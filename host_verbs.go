@@ -165,9 +165,17 @@ func hostVerbs() []contracts.Cmd {
 		}}.declare(),
 		selfExec{path: []string{familyPlugin, verbAdd}, help: clitext.CmdHelpPluginAdd, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
 			return pluginArgv(input, verbAdd)
-		}}.declare(contracts.Param{Name: paramModule, Help: clitext.CmdParamPluginModule, ValueRequired: true}, contracts.Param{Name: paramNoBuild, Help: clitext.CmdParamPluginNoBuild}),
+		}}.declare(pluginParams()...),
 		selfExec{path: []string{familyPlugin, verbRm}, help: clitext.CmdHelpPluginRemove, wait: hostVerbBuildWait, argv: func(input contracts.Input) ([]string, error) {
 			return pluginArgv(input, verbRemove)
-		}}.declare(contracts.Param{Name: paramNoBuildFlag, Help: clitext.CmdParamPluginNoBuild}, contracts.Param{Name: paramNoBuild, Help: clitext.CmdParamPluginNoBuild}),
+		}}.declare(pluginParams()...),
+	}
+}
+
+func pluginParams() []contracts.Param {
+	return []contracts.Param{
+		{Name: paramModule, Help: clitext.CmdParamPluginModule, ValueRequired: true},
+		{Name: paramNoBuildFlag, Help: clitext.CmdParamPluginNoBuild},
+		{Name: paramNoBuild, Help: clitext.CmdParamPluginNoBuild},
 	}
 }

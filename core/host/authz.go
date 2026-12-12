@@ -194,7 +194,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 			return admission{}, err
 		}
 	}
-	path = choiceAnsweredAsMessage(path, input)
+	if principal.Session == "" {
+		path = choiceAnsweredAsMessage(path, input)
+	}
 	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
 		Principal:   principal,

@@ -115,3 +115,29 @@ func TestALinkedViewerCannotAnswerTheAgentsQuestionButAMemberCan(t *testing.T) {
 		t.Fatalf("a linked member could not answer the agent's question: %v", err)
 	}
 }
+
+func TestALinkedMemberCannotAnswerAQuestionOnSomeoneElsesSession(t *testing.T) {
+	h, st := ownedHub(t)
+	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkIdentities("sam", []string{"chat:9"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetRole("chat:9", "member", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), []string{"session", "pick", "--name=revue", "--value=yes"}); err == nil {
+		t.Fatal("sam's member identity answered a question on the local person's session")
+	}
+}
+
+func TestASessionCannotAnswerItsChildsQuestion(t *testing.T) {
+	h, st := ownedHub(t)
+	if err := st.AddSession(state.Session{Name: "helper", Person: state.LocalPersonID, Parent: "revue"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"session", "pick", "--name=helper", "--value=yes"}); err == nil {
+		t.Fatal("a session answered its child's question")
+	}
+}

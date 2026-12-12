@@ -151,9 +151,14 @@ func (s *State) RemoveDeclaredConnection(connID string) error {
 	if user, inUse := s.connectionUserLocked(connID); inUse {
 		return &ConnectionInUseError{Connection: connID, Session: user}
 	}
-	previous := slices.Clone(s.ConnectionMarks)
+	previousMarks := slices.Clone(s.ConnectionMarks)
+	previousShares := slices.Clone(s.Shares)
 	s.ConnectionMarks = append(s.ConnectionMarks[:idx], s.ConnectionMarks[idx+1:]...)
-	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
+	s.dropSharesOfLocked(connID)
+	return s.saveOrRevertLocked(func() {
+		s.ConnectionMarks = previousMarks
+		s.Shares = previousShares
+	})
 }
 
 // TouchConnection records a resolution of a live connection, writing at most once per minute.

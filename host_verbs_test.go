@@ -16,7 +16,7 @@ func TestPluginArgvNoBuildAcceptsBothSpellings(t *testing.T) {
 	}{
 		{name: "the flag spelling", args: map[string]string{paramNoBuildFlag: "true"}, want: true},
 		{name: "the parameter spelling", args: map[string]string{paramNoBuild: "true"}, want: true},
-		{name: "neither spelling", args: map[string]string{}, want: false},
+		{name: "neither spelling", args: make(map[string]string), want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -32,7 +32,7 @@ func TestPluginArgvNoBuildAcceptsBothSpellings(t *testing.T) {
 }
 
 func TestPluginAddAndRemoveDeclareTheSameParameters(t *testing.T) {
-	declared := map[string]contracts.Cmd{}
+	declared := make(map[string]contracts.Cmd)
 	for _, cmd := range hostVerbs() {
 		declared[strings.Join(cmd.Path, " ")] = cmd
 	}

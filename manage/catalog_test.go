@@ -71,8 +71,8 @@ func TestEditTargetRefusesAVersionOnRemoveOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := editTarget(clitext.NewMessages(), catalog, verbRemove, "beta@v0.3.0"); !errors.Is(err, errRemoveVersion) {
-		t.Fatalf("remove with a version: error = %v, want errRemoveVersion", err)
+	if _, _, removeErr := editTarget(clitext.NewMessages(), catalog, verbRemove, "beta@v0.3.0"); !errors.Is(removeErr, errRemoveVersion) {
+		t.Fatalf("remove with a version: error = %v, want errRemoveVersion", removeErr)
 	}
 	module, version, err := editTarget(clitext.NewMessages(), catalog, verbAdd, "beta@v0.3.0")
 	if err != nil {

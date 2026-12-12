@@ -124,7 +124,7 @@ func refuseBrokenCatalogs(messages *clitext.Messages, stderr io.Writer) bool {
 
 func refuseBrokenPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
 	refused := refuseRefusedPlugins(messages, lang, stderr)
-	if err := cmp.Or(declaration.ValidateDeclarations(), manage.ValidateSetups(contracts.Default.Plugins())); err != nil {
+	if err := cmp.Or(declaration.ValidateDeclarations(), declaration.ValidatePlugins(contracts.Default.Plugins()), manage.ValidateSetups(contracts.Default.Plugins())); err != nil {
 		errwriter.New(stderr).Println(localizeDeclarationError(messages, lang, err))
 		return true
 	}

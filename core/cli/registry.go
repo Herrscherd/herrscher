@@ -637,3 +637,8 @@ func Plain(res contracts.Result, err error) (string, error) {
 	}
 	return Text(res, i18n.English)
 }
+
+// Commands returns a copy of the commands the registry holds, in registration order.
+func (r *Registry) Commands() []contracts.Cmd {
+	return slices.Clone(r.cmds)
+}

@@ -218,7 +218,7 @@ func definitionOf(role Role) (definition, bool) {
 
 func agentVerbs() []string {
 	return []string{
-		"commands", "whoami",
+		"commands", "whoami", "ui contributions",
 		"session send", "session seed", "session handoff",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
@@ -248,6 +248,7 @@ func agentDenies() []string {
 func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
+		"ui contributions", "ui prefs get",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
@@ -262,7 +263,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return []string{"session changes"}
+	return []string{"session changes", "ui prefs set", "ui prefs reset"}
 }
 
 func levelsOf(role Role) []contracts.Level {
@@ -283,7 +284,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

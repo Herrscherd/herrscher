@@ -18,9 +18,9 @@ func gatewayConfigKeys(plugins []contracts.Plugin) []string {
 		if plugin.Gateway == nil {
 			continue
 		}
-		for _, field := range plugin.Manifest.Config {
-			if field.Env != "" {
-				keys = append(keys, field.Env)
+		for index := range plugin.Manifest.Config {
+			if env := plugin.Manifest.Config[index].Env; env != "" {
+				keys = append(keys, env)
 			}
 		}
 	}

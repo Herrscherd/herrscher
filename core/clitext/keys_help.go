@@ -23,6 +23,11 @@ const (
 	CmdHelpHostRm                         = "cli.help.cmd.host.rm"
 	CmdHelpHostDiscover                   = "cli.help.cmd.host.discover"
 	CmdParamDiscoverTailnetPort           = "cli.help.param.discover.tailnet_port"
+	CmdHelpUIContributions                = "cli.help.cmd.ui.contributions"
+	CmdHelpUIPrefsGet                     = "cli.help.cmd.ui.prefs.get"
+	CmdHelpUIPrefsSet                     = "cli.help.cmd.ui.prefs.set"
+	CmdHelpUIPrefsReset                   = "cli.help.cmd.ui.prefs.reset"
+	CmdParamUIProfile                     = "cli.help.param.ui.profile"
 	CmdHelpMemoryForget                   = "cli.help.cmd.memory.forget"
 	CmdHelpMemoryLocate                   = "cli.help.cmd.memory.locate"
 	CmdHelpMemoryRecord                   = "cli.help.cmd.memory.record"
@@ -277,6 +282,11 @@ func helpKeys() map[Key][]string {
 		CmdHelpHostRm:                         nil,
 		CmdHelpHostDiscover:                   nil,
 		CmdParamDiscoverTailnetPort:           nil,
+		CmdHelpUIContributions:                nil,
+		CmdHelpUIPrefsGet:                     nil,
+		CmdHelpUIPrefsSet:                     nil,
+		CmdHelpUIPrefsReset:                   nil,
+		CmdParamUIProfile:                     nil,
 		CmdHelpMemoryForget:                   nil,
 		CmdHelpMemoryLocate:                   nil,
 		CmdHelpMemoryRecord:                   nil,

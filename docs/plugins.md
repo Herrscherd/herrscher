@@ -201,6 +201,44 @@ binary built without a module still offer it: the module shows by its path, and
 its screen appears once it is compiled in. A test compares the list with what the
 plugins of this build declare.
 
+## Declaring an interface
+
+A plugin that has something to show in the desktop app ships a `ui/` folder and
+hands it to the registry as `Plugin.UI`: a `ui.json` that places its views, rail
+entries, settings pages, panels, menus, palette actions, status items, notice
+categories and widgets, and an `icons/` folder of SVG files. A plugin with no
+screen sets nothing. The format and its rules are in the README of
+herrscher-contracts, under "Interface contributed by a plugin".
+
+At startup, `contracts.ValidateSettings` runs on every plugin next to the other
+declarations, and an invalid setting refuses the start with the plugin named. A
+screen never stops the daemon: once the registry is complete, `herrscher ui
+contributions` loads every interface with `contracts.LoadUI` and checks its
+verbs. A verb belongs to a plugin when the plugin contributes it under its kind
+(`["drive", "list"]`) or when it is a verb of the plugin's connector, whatever
+the connector's family, as long as the daemon hosts that connector. A native
+verb belongs to no plugin, even when a plugin's kind is the native family. Every
+verb no plugin owns is shared: the native verbs, and the `memory` and `skill`
+verbs a plugin adds, unless a plugin is of that kind. A binding may read only a
+read-only verb of the plugin or a shared read-only verb, and an action may run
+only a verb of the plugin. A broken `ui.json`, an unsafe icon, a text missing
+from the catalog or a verb out of reach leaves that interface out, with a
+warning in the log the first time `ui contributions` runs, and the others are
+still served. The host names no plugin.
+
+`herrscher ui contributions --json` prints the list, the `UIContributions` message
+of the protocol. Every role may read it.
+
+`herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
+keep the interface profile of the caller: one JSON value per person, at most
+256 KiB, that the app writes and reads back. The host checks that it is JSON and
+never reads it further. The local socket keeps the profile of the person it is
+linked to, `local` when it is linked to none; a remote caller linked to no person
+has no profile. A viewer reads the profile, a member and above also write it,
+and a session agent or steward may read the contributions but never touches a
+profile, not even through an approval. Staging files a crash left in the
+`interface` folder of the state directory are swept at startup.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

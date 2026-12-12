@@ -760,6 +760,9 @@ func (e *sealBelowCohortError) Error() string {
 
 // IsNoGateway reports whether err says that no gateway could be built.
 func IsNoGateway(err error) bool {
+	if errors.Is(err, errNoGatewayPlugin) {
+		return true
+	}
 	_, ok := errors.AsType[*noGatewayError](err)
 	return ok
 }

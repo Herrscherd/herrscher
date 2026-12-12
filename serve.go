@@ -272,7 +272,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	if err != nil {
 		return nil, err
 	}
-	built := buildGateways(ctx, messages, lang)
+	built := buildGateways(ctx)
 	home := homeRef(cfg)
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
@@ -410,10 +410,9 @@ type builtGateways struct {
 	sets []host.Deps
 }
 
-func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) builtGateways {
+func buildGateways(ctx context.Context) builtGateways {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, gatewayUnavailableLine(messages, lang, err))
 		return builtGateways{}
 	}
 	return builtGateways{sets: hubGateways(hub)}

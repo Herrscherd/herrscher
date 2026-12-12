@@ -190,14 +190,16 @@ func loadHostEnv(messages *clitext.Messages) error {
 
 func loadImplicitEnvFile(messages *clitext.Messages, lang i18n.Language) error {
 	path := absoluteOrSame(implicitEnvFile)
-	if err := loadEnvFile(context.Background(), messages, path, lang); err != nil {
-		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: err.Error()})))
-		return nil
+	if loadErr := loadEnvFile(context.Background(), messages, path, lang); loadErr != nil {
+		warnEnvContinuing(messages, lang, loadErr)
+	} else if fileExists(path) {
+		return os.Setenv(envFileVar, path)
 	}
-	if !fileExists(path) {
-		return nil
-	}
-	return os.Setenv(envFileVar, path)
+	return nil
+}
+
+func warnEnvContinuing(messages *clitext.Messages, lang i18n.Language, loadErr error) {
+	fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: loadErr.Error()})))
 }
 
 func absoluteOrSame(path string) string {

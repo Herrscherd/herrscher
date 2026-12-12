@@ -120,7 +120,7 @@ func TestConnectionTokenReachesTheUpstreamThroughTheProxyAndNeverTheSession(t *t
 	if got := upstream.received(); len(got) != 1 || got[0] != "Bearer "+tokenSentinel {
 		t.Fatalf("upstream Authorization = %q, want the connection token as Bearer", got)
 	}
-	calls := journal.all()
+	calls := journal.awaitCalls(1)
 	if len(calls) != 1 || calls[0].Connection != relayConnection {
 		t.Fatalf("journal = %+v, want one call under %s", calls, relayConnection)
 	}

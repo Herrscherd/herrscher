@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -53,6 +54,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	}
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
 	sess.Person = h.personOfCaller(ctx)
+	sess.Guest = h.openedByGuest(ctx)
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
@@ -93,6 +95,15 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 		notices = append(notices, notice)
 	}
 	return notices
+}
+
+func (h *Handler) openedByGuest(ctx context.Context) bool {
+	principal := contracts.PrincipalFrom(ctx)
+	if principal == "" || principal == authz.LocalPrincipal || strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
+		return false
+	}
+	_, linked := h.st.PersonOf(principal)
+	return !linked
 }
 
 func (h *Handler) personOfCaller(ctx context.Context) string {

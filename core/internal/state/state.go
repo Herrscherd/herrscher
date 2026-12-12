@@ -62,6 +62,7 @@ type Session struct {
 	Repo       string `json:"repo,omitempty"`
 	Agent      string `json:"agent,omitempty"`
 	Person     string `json:"person,omitempty"`
+	Guest      bool   `json:"guest,omitempty"`
 	Account    string `json:"account,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	// Host names the place this session's process runs, as registered by

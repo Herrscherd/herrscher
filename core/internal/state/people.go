@@ -83,6 +83,16 @@ func (s *State) PersonOfSession(name string) string {
 	return ""
 }
 
+// IsGuestSession reports whether the session was opened by a gateway identity linked to no person.
+func (s *State) IsGuestSession(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if idx, ok := s.sessionIndexLocked(name); ok {
+		return s.Sessions[idx].Guest
+	}
+	return false
+}
+
 // AddPerson registers a person whose identities no other person holds.
 func (s *State) AddPerson(person Person) error {
 	s.mu.Lock()

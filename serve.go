@@ -185,13 +185,27 @@ type startedGateways struct {
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
-	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+	return startGatewaysWith(ctx, messages, lang, os.Stderr, buildConfiguredHub)
+}
+
+func buildConfiguredHub(ctx context.Context) (*host.GatewayHub, error) {
+	return host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+}
+
+func reportGatewayLine(stderr io.Writer, line string) {
+	if _, err := fmt.Fprintln(stderr, line); err != nil {
+		slog.Warn("write gateway notice", "err", err)
+	}
+}
+
+func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18n.Language, stderr io.Writer, buildHub func(context.Context) (*host.GatewayHub, error)) (startedGateways, error) {
+	hub, err := buildHub(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, gatewayUnavailableLine(messages, lang, err))
+		reportGatewayLine(stderr, gatewayUnavailableLine(messages, lang, err))
 		return startedGateways{live: func() []host.Deps { return nil }}, nil
 	}
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
-		fmt.Fprintln(os.Stderr, render(messages, lang, key, params))
+		reportGatewayLine(stderr, render(messages, lang, key, params))
 	})
 	return startedFrom(messages, hub, lang)
 }

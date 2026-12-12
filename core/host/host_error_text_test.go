@@ -252,3 +252,25 @@ func TestASessionWithoutAPersistedIdentityIsTold(t *testing.T) {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}
 }
+
+func TestTurnIDErrorIsWrittenInTheCommandLanguage(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{name: "empty", value: "", want: "turn-id invalide : ne doit pas être vide"},
+		{name: "command flag", value: "--other", want: "turn-id invalide : ne doit pas ressembler à un drapeau de commande"},
+		{name: "too long", value: strings.Repeat("a", maxTurnIDLength+1), want: "turn-id invalide : 128 octets au plus"},
+		{name: "unsafe character", value: "turn/one", want: "turn-id invalide : contient le caractère '/' non autorisé"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := resolveTurnID(tt.value, true)
+			french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+			if french.Error() != tt.want {
+				t.Fatalf("french = %q, want %q", french.Error(), tt.want)
+			}
+		})
+	}
+}

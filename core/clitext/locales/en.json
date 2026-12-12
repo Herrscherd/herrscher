@@ -3426,6 +3426,26 @@
     "other": "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container"
   },
   {
+    "id": "cli.host.err.turn_id_empty",
+    "description": "Reply of a host command, err turn-id empty",
+    "other": "invalid turn-id: must not be empty"
+  },
+  {
+    "id": "cli.host.err.turn_id_flag",
+    "description": "Reply of a host command, err turn-id looks like a flag",
+    "other": "invalid turn-id: must not look like a command flag"
+  },
+  {
+    "id": "cli.host.err.turn_id_length",
+    "description": "Reply of a host command, err turn-id too long",
+    "other": "invalid turn-id: must be at most {{.Max}} bytes"
+  },
+  {
+    "id": "cli.host.err.turn_id_unsafe",
+    "description": "Reply of a host command, err turn-id unsafe character",
+    "other": "invalid turn-id: contains unsafe character {{.Value}}"
+  },
+  {
     "id": "cli.host.err.clone_unsupported",
     "description": "Reply of a host command, err clone unsupported",
     "other": "clone is not supported on host \"{{.Host}}\": create the project locally first, then create the session with --host"

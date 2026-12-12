@@ -3426,6 +3426,26 @@
     "other": "terminal-only et under se contredisent : l'un garde la session dans le terminal, l'autre la place dans un conteneur de passerelle"
   },
   {
+    "id": "cli.host.err.turn_id_empty",
+    "description": "Reply of a host command, err turn-id empty",
+    "other": "turn-id invalide : ne doit pas être vide"
+  },
+  {
+    "id": "cli.host.err.turn_id_flag",
+    "description": "Reply of a host command, err turn-id looks like a flag",
+    "other": "turn-id invalide : ne doit pas ressembler à un drapeau de commande"
+  },
+  {
+    "id": "cli.host.err.turn_id_length",
+    "description": "Reply of a host command, err turn-id too long",
+    "other": "turn-id invalide : {{.Max}} octets au plus"
+  },
+  {
+    "id": "cli.host.err.turn_id_unsafe",
+    "description": "Reply of a host command, err turn-id unsafe character",
+    "other": "turn-id invalide : contient le caractère {{.Value}} non autorisé"
+  },
+  {
     "id": "cli.host.err.clone_unsupported",
     "description": "Reply of a host command, err clone unsupported",
     "other": "le clonage n'est pas pris en charge sur l'hôte \"{{.Host}}\" : créez d'abord le projet localement, puis la session avec --host"

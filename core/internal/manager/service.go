@@ -22,7 +22,7 @@ func (h *Handler) serviceUpdateRun(ctx context.Context, input contracts.Input) (
 	if h.up == nil {
 		return contracts.Result{}, ErrServiceControlUnavailable
 	}
-	pull := !input.Bool("no_pull")
+	pull := !input.Bool("no-pull")
 	version, err := h.up.Build(ctx, pull)
 	if err != nil {
 		return contracts.Result{}, h.keyed(clitext.HostServiceUpdateFailed, clitext.Params{clitext.ParamErr: err.Error()}, err)

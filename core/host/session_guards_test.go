@@ -62,11 +62,11 @@ func TestASessionNeverSetsABudgetAboveItsParent(t *testing.T) {
 		args   map[string]string
 		ok     bool
 	}{
-		{"worker", map[string]string{"cost_cap": "4"}, true},
-		{"worker", map[string]string{"cost_cap": "6"}, false},
-		{"worker", map[string]string{"cost_cap": "0"}, false},
-		{"worker", map[string]string{"token_cap": "2000"}, false},
-		{"free", map[string]string{"cost_cap": "100"}, true},
+		{"worker", map[string]string{"cost-cap": "4"}, true},
+		{"worker", map[string]string{"cost-cap": "6"}, false},
+		{"worker", map[string]string{"cost-cap": "0"}, false},
+		{"worker", map[string]string{"token-cap": "2000"}, false},
+		{"free", map[string]string{"cost-cap": "100"}, true},
 	}
 	for _, tc := range cases {
 		args := map[string]string{paramName: tc.target}

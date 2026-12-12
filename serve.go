@@ -95,7 +95,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return parseErr
 	}
 	if *parsed.envFile != "" {
-		if loadErr := loadEnvFile(ctx, messages, *parsed.envFile, langs.Operator); loadErr != nil {
+		if loadErr := adoptEnvFile(ctx, messages, *parsed.envFile, langs.Operator); loadErr != nil {
 			return loadErr
 		}
 	}
@@ -448,7 +448,7 @@ func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages 
 }
 
 func createTaskSession(ctx context.Context, name string) []string {
-	return append([]string{verbSession, "create", argName, name, "--terminal_only"},
+	return append([]string{verbSession, "create", argName, name, "--terminal-only"},
 		scope.LaunchFromEnv(ctx).Args()...)
 }
 
@@ -675,4 +675,15 @@ func splitFlagArg(arg string) (flagArg, bool) {
 	}
 	name, value, inline := strings.Cut(trimmed, "=")
 	return flagArg{name: name, value: value, inline: inline}, true
+}
+
+func adoptEnvFile(ctx context.Context, messages *clitext.Messages, path string, lang i18n.Language) error {
+	if err := loadEnvFile(ctx, messages, path, lang); err != nil {
+		return err
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	return os.Setenv(envFileVar, absolute)
 }

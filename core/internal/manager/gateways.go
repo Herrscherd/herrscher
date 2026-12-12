@@ -9,13 +9,7 @@ const maxGateways = 16
 
 var gatewayKindRe = regexp.MustCompile(`^[a-z0-9_-]+$`)
 
-// ParseGateways turns the `--gateways a,b` flag (and the `--terminal_only`
-// shorthand) into the ordered, de-duplicated gateway set stored on a session.
-// Entries are lowercased and must match [a-z0-9_-]; invalid entries are dropped.
-// An explicit list always wins; an empty list with terminalOnly yields
-// ["terminal"]; an empty list otherwise falls back to defaults. The primary
-// gateway kinds the composition root injects (it names the concrete platform,
-// the core never does). A nil/empty defaults yields the same, i.e. nothing.
+// ParseGateways turns the gateways flag into the ordered gateway set of a session.
 func ParseGateways(list string, terminalOnly bool, defaults []string) []string {
 	if strings.TrimSpace(list) == "" {
 		return gatewayDefault(terminalOnly, defaults)

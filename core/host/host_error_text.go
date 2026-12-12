@@ -362,7 +362,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 	text := errorTextIn(messages, resolved, err)
 	isLocal := isLocalized(err)
 	translated := false
-	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase} {
+	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase, turnIDPhrase} {
 		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
 			text = strings.Replace(text, original, phrase, 1)
 			translated = true
@@ -397,6 +397,18 @@ func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error)
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
+}
+
+func turnIDPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+	turnErr, found := errors.AsType[*TurnIDError](err)
+	if !found {
+		return "", "", false
+	}
+	phrase, textErr := cliMessages.Text(lang, turnErr.key, turnErr.params)
+	if textErr != nil {
+		return "", "", false
+	}
+	return phrase, turnErr.Error(), true
 }
 
 func tlsHalfConfiguredPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {

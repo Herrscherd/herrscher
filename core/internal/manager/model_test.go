@@ -130,7 +130,7 @@ func TestSessionCreateAdoptedChannelPersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "channel_id", "123", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "channel-id", "123", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create with an adopted channel: %v", err)
 	}
 	sess, ok := st.FindSession("demo")

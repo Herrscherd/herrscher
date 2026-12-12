@@ -127,7 +127,7 @@
   {
     "id": "cli.usage.env.gateway",
     "description": "Environment line: the gateway URL and token",
-    "other": "     NEUBLOX_GATEWAY_URL + NEUBLOX_GATEWAY_TOKEN (both, or a gateway session fails)"
+    "other": "     the gateway URL and token variables, both or a gateway session fails (docs/env.md)"
   },
   {
     "id": "cli.usage.env.default_model",
@@ -1741,7 +1741,7 @@
   {
     "id": "cli.help.cmd.session.handoff",
     "description": "Help of the command session handoff",
-    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --under or --channel_id, and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
+    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --under or --channel-id, and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
   },
   {
     "id": "cli.help.param.session.handoff.name",
@@ -1779,8 +1779,8 @@
     "other": "create the new conversation under this category/forum instead of the daemon's home (operator only)"
   },
   {
-    "id": "cli.help.param.session.handoff.channel_id",
-    "description": "Help of the --channel_id param of the command session handoff",
+    "id": "cli.help.param.session.handoff.channel-id",
+    "description": "Help of the --channel-id param of the command session handoff",
     "other": "adopt this existing conversation for the new session (operator only)"
   },
   {
@@ -2109,8 +2109,8 @@
     "other": "opening task"
   },
   {
-    "id": "cli.help.param.session.seed.turn_id",
-    "description": "Help of the --turn_id param of the command session seed",
+    "id": "cli.help.param.session.seed.turn-id",
+    "description": "Help of the --turn-id param of the command session seed",
     "other": "optional caller-supplied turn identity"
   },
   {
@@ -2612,7 +2612,7 @@
   {
     "id": "cli.help.cmd.agent.show",
     "description": "Help of the command agent show",
-    "other": "show one agent's catalog record (name, tags, backend, soul); --json for Neublox"
+    "other": "show one agent's catalog record (name, tags, backend, soul); --json for machine-readable output"
   },
   {
     "id": "cli.help.cmd.agent.set_soul",
@@ -2655,8 +2655,8 @@
     "other": "session name (slugified to a safe slug)"
   },
   {
-    "id": "cli.help.param.session.create.channel_id",
-    "description": "Help of the --channel_id param of the command session create",
+    "id": "cli.help.param.session.create.channel-id",
+    "description": "Help of the --channel-id param of the command session create",
     "other": "adopt this existing conversation instead of creating a channel (no home needed)"
   },
   {
@@ -2705,8 +2705,8 @@
     "other": "comma-separated gateway kinds to bind (e.g. chat,terminal)"
   },
   {
-    "id": "cli.help.param.session.create.terminal_only",
-    "description": "Help of the --terminal_only param of the command session create",
+    "id": "cli.help.param.session.create.terminal-only",
+    "description": "Help of the --terminal-only param of the command session create",
     "other": "bind the session to the terminal gateway only"
   },
   {
@@ -2735,18 +2735,18 @@
     "other": "approval stance: ask (default), accept-edits, plan, auto, bypass, strict (see `approve rule`)"
   },
   {
-    "id": "cli.help.param.session.create.memory_project",
-    "description": "Help of the --memory_project param of the command session create",
+    "id": "cli.help.param.session.create.memory-project",
+    "description": "Help of the --memory-project param of the command session create",
     "other": "memory project this session files what it learns under (does NOT move the session: see project)"
   },
   {
-    "id": "cli.help.param.session.create.memory_agent",
-    "description": "Help of the --memory_agent param of the command session create",
+    "id": "cli.help.param.session.create.memory-agent",
+    "description": "Help of the --memory-agent param of the command session create",
     "other": "memory agent root for this session's private learned skills (does NOT provision an agent: see agent)"
   },
   {
-    "id": "cli.help.param.session.create.project_pinned",
-    "description": "Help of the --project_pinned param of the command session create",
+    "id": "cli.help.param.session.create.project-pinned",
+    "description": "Help of the --project-pinned param of the command session create",
     "other": "the memory project is a human's choice, not a guess: never revise it"
   },
   {
@@ -2760,8 +2760,8 @@
     "other": "call-journal path Consolidate reads (worktree-relative ok); only used with extractor"
   },
   {
-    "id": "cli.help.param.session.create.consolidate_every",
-    "description": "Help of the --consolidate_every param of the command session create",
+    "id": "cli.help.param.session.create.consolidate-every",
+    "description": "Help of the --consolidate-every param of the command session create",
     "other": "run Consolidate every N turns (0 = manual only); only used with extractor"
   },
   {
@@ -2780,23 +2780,23 @@
     "other": "lead session that delegated this one (result-back P3); empty = none"
   },
   {
-    "id": "cli.help.param.session.create.cost_cap",
-    "description": "Help of the --cost_cap param of the command session create",
+    "id": "cli.help.param.session.create.cost-cap",
+    "description": "Help of the --cost-cap param of the command session create",
     "other": "pause this session after spending this many USD (0 = uncapped)"
   },
   {
-    "id": "cli.help.param.session.create.token_cap",
-    "description": "Help of the --token_cap param of the command session create",
+    "id": "cli.help.param.session.create.token-cap",
+    "description": "Help of the --token-cap param of the command session create",
     "other": "pause this session after this many total tokens (0 = uncapped)"
   },
   {
-    "id": "cli.help.param.session.create.cohort_cost_cap",
-    "description": "Help of the --cohort_cost_cap param of the command session create",
+    "id": "cli.help.param.session.create.cohort-cost-cap",
+    "description": "Help of the --cohort-cost-cap param of the command session create",
     "other": "pause the whole cohort after this many USD (0 = uncapped)"
   },
   {
-    "id": "cli.help.param.session.create.cohort_token_cap",
-    "description": "Help of the --cohort_token_cap param of the command session create",
+    "id": "cli.help.param.session.create.cohort-token-cap",
+    "description": "Help of the --cohort-token-cap param of the command session create",
     "other": "pause the whole cohort after this many tokens (0 = uncapped)"
   },
   {
@@ -2875,23 +2875,23 @@
     "other": "session name"
   },
   {
-    "id": "cli.help.param.session.set_budget.cost_cap",
-    "description": "Help of the --cost_cap param of the command session set-budget",
+    "id": "cli.help.param.session.set_budget.cost-cap",
+    "description": "Help of the --cost-cap param of the command session set-budget",
     "other": "USD cap (0 = uncapped)"
   },
   {
-    "id": "cli.help.param.session.set_budget.token_cap",
-    "description": "Help of the --token_cap param of the command session set-budget",
+    "id": "cli.help.param.session.set_budget.token-cap",
+    "description": "Help of the --token-cap param of the command session set-budget",
     "other": "token cap (0 = uncapped)"
   },
   {
-    "id": "cli.help.param.session.set_budget.cohort_cost_cap",
-    "description": "Help of the --cohort_cost_cap param of the command session set-budget",
+    "id": "cli.help.param.session.set_budget.cohort-cost-cap",
+    "description": "Help of the --cohort-cost-cap param of the command session set-budget",
     "other": "cohort USD cap (0 = uncapped)"
   },
   {
-    "id": "cli.help.param.session.set_budget.cohort_token_cap",
-    "description": "Help of the --cohort_token_cap param of the command session set-budget",
+    "id": "cli.help.param.session.set_budget.cohort-token-cap",
+    "description": "Help of the --cohort-token-cap param of the command session set-budget",
     "other": "cohort token cap (0 = uncapped)"
   },
   {
@@ -2990,8 +2990,8 @@
     "other": "en, fr or auto"
   },
   {
-    "id": "cli.help.param.service.update.no_pull",
-    "description": "Help of the --no_pull param of the command service update",
+    "id": "cli.help.param.service.update.no-pull",
+    "description": "Help of the --no-pull param of the command service update",
     "other": "skip the git pull before building"
   },
   {
@@ -3418,12 +3418,32 @@
   {
     "id": "cli.host.err.conflicting_channel",
     "description": "Reply of a host command, err conflicting channel",
-    "other": "pass either channel_id or under, not both: one adopts a conversation that exists, the other creates one"
+    "other": "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one"
   },
   {
     "id": "cli.host.err.conflicting_placement",
     "description": "Reply of a host command, err conflicting placement",
-    "other": "terminal_only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container"
+    "other": "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container"
+  },
+  {
+    "id": "cli.host.err.turn_id_empty",
+    "description": "Reply of a host command, err turn-id empty",
+    "other": "invalid turn-id: must not be empty"
+  },
+  {
+    "id": "cli.host.err.turn_id_flag",
+    "description": "Reply of a host command, err turn-id looks like a flag",
+    "other": "invalid turn-id: must not look like a command flag"
+  },
+  {
+    "id": "cli.host.err.turn_id_length",
+    "description": "Reply of a host command, err turn-id too long",
+    "other": "invalid turn-id: must be at most {{.Max}} bytes"
+  },
+  {
+    "id": "cli.host.err.turn_id_unsafe",
+    "description": "Reply of a host command, err turn-id unsafe character",
+    "other": "invalid turn-id: contains unsafe character {{.Value}}"
   },
   {
     "id": "cli.host.err.clone_unsupported",
@@ -4049,12 +4069,12 @@
   {
     "id": "cli.host.fault.handoff_targets",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff targets)",
-    "other": "--under and --channel_id are exclusive: a category holds a new conversation, a channel adopts an existing one"
+    "other": "--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one"
   },
   {
     "id": "cli.host.fault.handoff_agent_targets",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff agent targets)",
-    "other": "an agent hands off only under its own session: --under and --channel_id are the operator's to choose"
+    "other": "an agent hands off only under its own session: --under and --channel-id are the operator's to choose"
   },
   {
     "id": "cli.host.fault.handoff_no_create",
@@ -7223,7 +7243,7 @@
   {
     "id": "cli.host.fault.env_no_file",
     "description": "Error of env: the daemon has no settings file",
-    "other": "the daemon was started without a settings file, so there is none to edit"
+    "other": "no settings file to edit: run `export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env`, or start serve with --env-file pointing at yours"
   },
   {
     "id": "cli.host.fault.env_no_such_key",
@@ -10005,5 +10025,115 @@
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
     "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
+  },
+  {
+    "id": "cli.usage.group.access",
+    "description": "Usage title: the commands on hosts and access",
+    "other": "HOSTS AND ACCESS"
+  },
+  {
+    "id": "cli.usage.group.settings",
+    "description": "Usage title: the commands on settings and secrets",
+    "other": "SETTINGS AND SECRETS"
+  },
+  {
+    "id": "cli.usage.group.diagnostics",
+    "description": "Usage title: the diagnostic commands",
+    "other": "DIAGNOSTICS"
+  },
+  {
+    "id": "cli.usage.person.verbs",
+    "description": "Usage line: the person verbs",
+    "other": "people the daemon names"
+  },
+  {
+    "id": "cli.usage.project.verbs",
+    "description": "Usage line: the project verbs",
+    "other": "projects and their repositories"
+  },
+  {
+    "id": "cli.usage.schedule.verbs",
+    "description": "Usage line: the schedule verbs",
+    "other": "wake a session on a cadence"
+  },
+  {
+    "id": "cli.usage.worktree.verbs",
+    "description": "Usage line: the worktree verbs",
+    "other": "worktrees herrscher manages"
+  },
+  {
+    "id": "cli.usage.skill.verbs",
+    "description": "Usage line: the skill verbs",
+    "other": "skills agents wrote for themselves"
+  },
+  {
+    "id": "cli.usage.connection.verbs",
+    "description": "Usage line: the connection verbs",
+    "other": "connections of a vendor type for an owner"
+  },
+  {
+    "id": "cli.usage.device.verbs",
+    "description": "Usage line: the device verbs",
+    "other": "pairing windows and paired devices"
+  },
+  {
+    "id": "cli.usage.role.verbs",
+    "description": "Usage line: the role verbs",
+    "other": "roles given to principals"
+  },
+  {
+    "id": "cli.usage.env.verbs",
+    "description": "Usage line: the env verbs",
+    "other": "variables of the daemon's settings file, secrets hidden"
+  },
+  {
+    "id": "cli.usage.config.verbs",
+    "description": "Usage line: the config verbs",
+    "other": "config.json values of the host"
+  },
+  {
+    "id": "cli.usage.set.verbs",
+    "description": "Usage line: the set verbs",
+    "other": "home category, language and source"
+  },
+  {
+    "id": "cli.usage.vault.verbs",
+    "description": "Usage line: the vault verbs",
+    "other": "vault entries, never their values"
+  },
+  {
+    "id": "cli.usage.mcp.verbs",
+    "description": "Usage line: the mcp verbs",
+    "other": "MCP servers in the daemon's registry"
+  },
+  {
+    "id": "cli.usage.health",
+    "description": "Usage line: health",
+    "other": "health of the daemon services"
+  },
+  {
+    "id": "cli.usage.routes",
+    "description": "Usage line: routes",
+    "other": "routes the daemon serves to devices"
+  },
+  {
+    "id": "cli.usage.whoami",
+    "description": "Usage line: whoami",
+    "other": "who git on this machine says you are"
+  },
+  {
+    "id": "cli.usage.usage",
+    "description": "Usage line: usage",
+    "other": "limits, spend, tokens and compaction of a period"
+  },
+  {
+    "id": "cli.usage.group.plugins",
+    "description": "Usage title: the commands the plugins declare",
+    "other": "PLUGIN COMMANDS"
+  },
+  {
+    "id": "cli.usage.connector.family",
+    "description": "Usage line: a plugin's command family, as it declares it",
+    "other": "commands declared by this plugin, see `herrscher commands`"
   }
 ]

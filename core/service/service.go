@@ -790,7 +790,7 @@ func DefaultConfig(messages *clitext.Messages) (Config, error) {
 		BinPath:    bin,
 		Home:       home,
 		User:       uname,
-		EnvFile:    filepath.Join(home, ".config", "herrscher", "herrscher.env"),
+		EnvFile:    DefaultEnvFile(home),
 		ConfigPath: filepath.Join(home, ".config", "herrscher", "config.json"),
 		HealthAddr: "127.0.0.1:8787",
 		EnvVars:    envVars,
@@ -945,4 +945,9 @@ func runCommand(ctx context.Context, cmd Command) error {
 		return fmt.Errorf("%s: %w", strings.Join(cmd.Argv, " "), err)
 	}
 	return nil
+}
+
+// DefaultEnvFile is the settings file the installed service passes to serve for the given home directory.
+func DefaultEnvFile(home string) string {
+	return filepath.Join(home, ".config", "herrscher", "herrscher.env")
 }

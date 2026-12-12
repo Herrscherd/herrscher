@@ -284,7 +284,7 @@ func TestCreateMarksWhoOwnsTheChannel(t *testing.T) {
 		t.Fatal("a session that created its channel owns it")
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "guest", "channel_id", "99")); err != nil {
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "guest", "channel-id", "99")); err != nil {
 		t.Fatalf("create adopted: %v", err)
 	}
 	guest, _ := st.FindSession("guest")

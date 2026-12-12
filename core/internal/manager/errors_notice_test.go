@@ -125,21 +125,21 @@ func TestSessionLimitKeepsItsEnglishTextAndItsSentinel(t *testing.T) {
 }
 
 func TestInvalidValueWithoutHintUsesTheHintlessCode(t *testing.T) {
-	err := &InvalidValueError{Field: "terminal_only", Value: "maybe"}
+	err := &InvalidValueError{Field: "terminal-only", Value: "maybe"}
 	if got := err.Notice().Code; got != contracts.CodeInvalidValue {
 		t.Fatalf("code = %s, want %s", got.Key(), contracts.CodeInvalidValue.Key())
 	}
-	if got, want := renderNotice(t, i18n.French, err), "valeur invalide maybe pour terminal_only"; got != want {
+	if got, want := renderNotice(t, i18n.French, err), "valeur invalide maybe pour terminal-only"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}
 }
 
 func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
-	err := &InvalidValueError{Field: "terminal_only", Value: "maybe", Hint: "use true or false"}
+	err := &InvalidValueError{Field: "terminal-only", Value: "maybe", Hint: "use true or false"}
 	if got := err.Notice().Code; got != contracts.CodeInvalidValueHint {
 		t.Fatalf("code = %s, want %s", got.Key(), contracts.CodeInvalidValueHint.Key())
 	}
-	if got, want := renderNotice(t, i18n.French, err), "valeur invalide maybe pour terminal_only : use true or false"; got != want {
+	if got, want := renderNotice(t, i18n.French, err), "valeur invalide maybe pour terminal-only : use true or false"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}
 }

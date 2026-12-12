@@ -145,7 +145,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if destination != "" {
 		host, ok := d.store.FindHost(destination)
 		if !ok {
-			return "", unknownHost(d.store, destination)
+			return "", unknownHost(d.store, destination, "")
 		}
 		if err := checkProject(host, sess.Project); err != nil {
 			return "", err

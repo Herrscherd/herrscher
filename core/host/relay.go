@@ -5,8 +5,6 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -20,6 +18,7 @@ const (
 type relayOwner struct {
 	Session string
 	Person  string
+	Shares  *shareLedger
 }
 
 type relayHub struct {
@@ -81,12 +80,16 @@ func (j callJournal) Record(call keyproxy.Call) {
 	}
 }
 
-func relayLease(connection string, owner relayOwner) keyproxy.Lease {
+func relayLease(connection string, owner relayOwner) (keyproxy.Lease, error) {
+	level, err := owner.Shares.levelOf(connection, owner.Person)
+	if err != nil {
+		return keyproxy.Lease{}, err
+	}
 	return keyproxy.Lease{
 		Connection: connection,
 		Session:    owner.Session,
 		Person:     owner.Person,
-		Level:      contracts.LevelWrite,
+		Level:      level,
 		TTL:        relayLeaseTTL,
-	}
+	}, nil
 }

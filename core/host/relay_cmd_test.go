@@ -67,7 +67,11 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 
 func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
 	t.Helper()
-	grant, err := proxy.Grant(relayTestRoute(t), relayLease(connection, relayOwner{Session: session, Person: "ana"}))
+	lease, err := relayLease(connection, relayOwner{Session: session})
+	if err != nil {
+		t.Fatalf("relayLease: %v", err)
+	}
+	grant, err := proxy.Grant(relayTestRoute(t), lease)
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
@@ -272,7 +276,7 @@ func TestAReadOnlyLeaseRefusesAWriteAndTheJournalSaysWhy(t *testing.T) {
 	}
 }
 
-func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtWriteLevel(t *testing.T) {
+func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *testing.T) {
 	spy := &journalSpy{}
 	proxy := relayTestProxy(t, spy)
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -284,7 +288,10 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtWriteLevel(t *testing
 	}
 	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
 
-	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana"})
+	gateway := connectionGatewayPrefix + backendfixture.Kind
+	store := shareTestStore(t, gateway)
+	putShareTest(t, store, gateway, string(contracts.LevelWrite))
+	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
@@ -320,7 +327,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, &journalSpy{})
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: "ana"}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1"}
 
 	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

@@ -80,7 +80,11 @@ func accountEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if !configured {
 		return env, noRelease, nil
 	}
-	grant, err := req.Keys.Grant(upstream, relayLease(connectionProviderPrefix+provider, relayOwner{Session: req.Session, Person: req.Person}))
+	lease, err := relayLease(connectionProviderPrefix+provider, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
+	if err != nil {
+		return nil, noRelease, err
+	}
+	grant, err := req.Keys.Grant(upstream, lease)
 	if err != nil {
 		return nil, noRelease, err
 	}
@@ -218,7 +222,11 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
 	}
 	route := keyproxy.GatewayRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
-	grant, err := keys.Grant(route, relayLease(connectionGatewayPrefix+entry.Vendor, owner))
+	lease, err := relayLease(connectionGatewayPrefix+entry.Vendor, owner)
+	if err != nil {
+		return nil, noRelease, err
+	}
+	grant, err := keys.Grant(route, lease)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
 	}

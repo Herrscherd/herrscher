@@ -34,6 +34,7 @@ type BackendRequest struct {
 	Models       *ModelDiscovery
 	Session      string
 	Person       string
+	Shares       *shareLedger
 	SessionToken string
 	SkillRoot    string
 
@@ -84,7 +85,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	if err != nil {
 		return nil, noRelease, err
 	}
-	route, err := routeFor(messages, req.ModelID, entry, req.Keys, relayOwner{Session: req.Session, Person: req.Person})
+	route, err := routeFor(messages, req.ModelID, entry, req.Keys, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
 	if err != nil {
 		return nil, noRelease, err
 	}
@@ -238,10 +239,10 @@ func setIfPresent(settings map[string]string, key, value string) {
 }
 
 func newSeedBackend(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{})
+	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{}, nil)
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
@@ -258,6 +259,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess s
 		Models:       models,
 		Session:      sess.Name,
 		Person:       sess.Person,
+		Shares:       shares,
 		SessionToken: token,
 		mcpConfig:    mcpConfig,
 	})

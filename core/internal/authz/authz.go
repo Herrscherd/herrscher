@@ -255,6 +255,15 @@ func isSessionLifecycle(verb string) bool {
 	return slices.Contains(sessionLifecycleVerbs(), verb)
 }
 
+func isUnnamedRefused(verb string) bool {
+	return isSessionLifecycle(verb) || verb == "session end"
+}
+
+// StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
+func StewardAct(role Role, path []string, contributed bool, class ConnectorClass) bool {
+	return role == RoleSteward && (!AgentRuns(path, contributed, class) || isSessionLifecycle(strings.Join(path, " ")))
+}
+
 func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
@@ -366,7 +375,7 @@ func Decide(req Request, role Role) (bool, Refusal) {
 	if levelRefused(req, role) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: role, Level: req.Access.Level}
 	}
-	if req.Principal.Session != "" && isSessionLifecycle(verb) && req.Subject.Session == "" {
+	if req.Principal.Session != "" && isUnnamedRefused(verb) && req.Subject.Session == "" {
 		return false, Refusal{Kind: RefusalSessionUnnamed, Verb: verb, Principal: req.Principal.ID}
 	}
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {

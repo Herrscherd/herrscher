@@ -411,6 +411,51 @@ func TestResumeSwitchAndSetBudgetInItsOwnSubtreeStayPutToTheOperatorForAnAgent(t
 	}
 }
 
+func TestALifecycleVerbOnAnotherPersonsSessionInTheSubtreeIsRefusedWithoutEscalation(t *testing.T) {
+	for _, role := range []Role{RoleAgent, RoleSteward} {
+		for _, verb := range []string{"close", "archive", "interrupt"} {
+			request := Request{
+				Principal: SessionPrincipal("revue"),
+				Path:      []string{"session", verb},
+				Person:    "alex",
+				Subject:   Subject{Session: "revue-worker", InSubtree: true, Person: "sam"},
+			}
+			ok, why := Decide(request, role)
+			if ok || why.Kind != RefusalOtherPerson {
+				t.Fatalf("%s session %s on another person's session in its subtree: Decide = %v, %+v; want refused as another person", role, verb, ok, why)
+			}
+			if Escalable(request, role) {
+				t.Fatalf("%s session %s on another person's session in its subtree is put to the operator", role, verb)
+			}
+		}
+	}
+}
+
+func TestASessionEndWithoutANameIsRefusedAsUnnamedAndNotPutToTheOperator(t *testing.T) {
+	request := Request{Principal: SessionPrincipal("revue"), Path: []string{"session", "end"}}
+	ok, why := Decide(request, RoleSteward)
+	if ok || why.Kind != RefusalSessionUnnamed {
+		t.Fatalf("steward session end without a name: Decide = %v, %+v; want refused as unnamed", ok, why)
+	}
+	if Escalable(request, RoleSteward) {
+		t.Fatal("steward session end without a name is put to the operator")
+	}
+}
+
+func TestAStewardsLifecycleActsAreAnnouncedAsStewardActs(t *testing.T) {
+	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
+		if !StewardAct(RoleSteward, []string{"session", verb}, false, NotConnector) {
+			t.Fatalf("steward session %s is announced as a direct act", verb)
+		}
+	}
+	if StewardAct(RoleSteward, []string{"session", "send"}, false, NotConnector) {
+		t.Fatal("steward session send is announced as a steward act, but an agent runs it")
+	}
+	if StewardAct(RoleAgent, []string{"session", "close"}, false, NotConnector) {
+		t.Fatal("agent session close is announced as a steward act")
+	}
+}
+
 func TestAHumanMemberNeverRunsASessionLifecycleVerb(t *testing.T) {
 	for _, verb := range []string{"close", "archive", "interrupt"} {
 		if ok, _ := Decide(req(Principal{ID: "chat:1"}, "session", verb), RoleMember); ok {
@@ -647,8 +692,10 @@ func TestSessionEndIsRefusedToAgentAndFollowsSessionClose(t *testing.T) {
 	if ok, why := Decide(req(Principal{ID: "chat:1"}, path...), RoleOperator); !ok {
 		t.Fatalf("operator refused session end: %+v", why)
 	}
-	if ok, why := Decide(req(SessionPrincipal("revue"), path...), RoleSteward); !ok {
-		t.Fatalf("steward refused session end: %+v", why)
+	namedEnd := req(SessionPrincipal("revue"), path...)
+	namedEnd.Subject = Subject{Session: "revue-worker", InSubtree: true}
+	if ok, why := Decide(namedEnd, RoleSteward); !ok {
+		t.Fatalf("steward refused session end on its subtree: %+v", why)
 	}
 	closePath := []string{"session", "close"}
 	for _, c := range []struct {

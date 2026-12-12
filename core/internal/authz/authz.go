@@ -220,7 +220,7 @@ func definitionOf(role Role) (definition, bool) {
 
 func agentVerbs() []string {
 	return []string{
-		"commands", "whoami", "ui contributions",
+		"commands", "whoami", "ui contributions", "ui catalog",
 		"session send", "session seed", "session handoff",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"session pr open", "session pr status", "session pr checks", "session pr comments", "session pr reply",
@@ -267,7 +267,7 @@ func StewardAct(role Role, path []string, contributed bool, class ConnectorClass
 func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
-		"ui contributions", "ui prefs get",
+		"ui contributions", "ui catalog", "ui prefs get",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",

@@ -152,6 +152,10 @@ func uiBundleOf(kind string, source fs.FS, lang i18n.Language) (protocol.UICatal
 	if err != nil {
 		return protocol.UICatalogBundle{}, err
 	}
+	served := lang
+	if len(requested) == 0 {
+		served = i18n.English
+	}
 	messages := make(map[string]protocol.UIMessage, len(english))
 	for messageID, fallback := range english {
 		text := fallback
@@ -160,7 +164,7 @@ func uiBundleOf(kind string, source fs.FS, lang i18n.Language) (protocol.UICatal
 		}
 		messages[messageID] = uiMessageOf(text)
 	}
-	return protocol.UICatalogBundle{Kind: kind, Language: lang.String(), Messages: messages}, nil
+	return protocol.UICatalogBundle{Kind: kind, Language: served.String(), Messages: messages}, nil
 }
 
 func uiMessageOf(plurals i18n.Plurals) protocol.UIMessage {

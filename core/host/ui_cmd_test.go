@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -345,7 +346,26 @@ func TestUICatalogCarriesEachPluralFormOfAMessage(t *testing.T) {
 	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.DiscardHandler))
 	want := protocol.UIMessage{Zero: "no album", One: "{{.Count}} album", Other: "{{.Count}} albums"}
 	if len(got) != 1 || got[0].Messages["album.count"] != want {
-		t.Fatalf("ui catalog = %+v, want the zero, one and other forms of album.count", got)
+		t.Fatalf("ui catalog = %s, want the zero, one and other forms of album.count", catalogSummary(got))
+	}
+}
+
+func TestUICatalogNamesEnglishWhenTheLanguageAskedHasNoFile(t *testing.T) {
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}})
+	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.DiscardHandler))
+	if len(got) != 1 || got[0].Language != i18n.English.String() {
+		t.Fatalf("ui catalog = %s, want the bundle named English when French has no file", catalogSummary(got))
+	}
+}
+
+func TestUICatalogNamesTheRequestedLanguageWhenItsFileIsPartial(t *testing.T) {
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{
+		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.count","other":"Count"}]`)},
+		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums FR"}]`)},
+	})
+	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.DiscardHandler))
+	if len(got) != 1 || got[0].Language != i18n.French.String() {
+		t.Fatalf("ui catalog = %s, want the bundle named French when its file is partial", catalogSummary(got))
 	}
 }
 
@@ -357,18 +377,14 @@ func TestUICatalogLeavesOutAnInterfaceTheHostRefused(t *testing.T) {
 	}
 	got := uiCatalogOf(uiServedFor(cmds, []string{"album count"}, plugins), i18n.English, slog.New(slog.DiscardHandler))
 	if len(got) != 1 || got[0].Kind != "album" {
-		t.Fatalf("ui catalog = %+v, want only album: thief's interface is refused", got)
+		t.Fatalf("ui catalog = %s, want only album: thief's interface is refused", catalogSummary(got))
 	}
 }
 
 func TestUICatalogIsAnEmptyArrayWithoutAPlugin(t *testing.T) {
 	got := uiCatalogOf(uiServedFor(nil, nil, nil), i18n.English, slog.New(slog.DiscardHandler))
-	encoded, err := json.Marshal(got)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(encoded) != "[]" {
-		t.Fatalf("ui catalog without a plugin = %s, want []", encoded)
+	if got == nil || len(got) != 0 {
+		t.Fatalf("ui catalog without a plugin holds %d bundles, want an empty array", len(got))
 	}
 }
 
@@ -378,7 +394,7 @@ func TestUICatalogLeavesOutACatalogOverTheLimit(t *testing.T) {
 	var logs bytes.Buffer
 	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)))
 	if len(got) != 0 {
-		t.Fatalf("ui catalog = %+v, want the oversized catalog left out", got)
+		t.Fatalf("ui catalog = %s, want the oversized catalog left out", catalogSummary(got))
 	}
 	if !strings.Contains(logs.String(), "plugin catalog left out") {
 		t.Fatalf("log = %q, want a warning for the oversized catalog", logs.String())
@@ -415,6 +431,14 @@ func TestUICatalogVerbAnswersInTheLanguageOfItsCaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, `"Demonstration"`) {
-		t.Fatalf("ui catalog = %s, want the French text of catalogdemo", out)
+		t.Fatalf("ui catalog answered %d bytes, want the French text of catalogdemo", len(out))
 	}
+}
+
+func catalogSummary(catalog protocol.UICatalog) string {
+	parts := make([]string, 0, len(catalog))
+	for _, bundle := range catalog {
+		parts = append(parts, fmt.Sprintf("%s/%s/%d messages", bundle.Kind, bundle.Language, len(bundle.Messages)))
+	}
+	return fmt.Sprintf("%d bundles [%s]", len(catalog), strings.Join(parts, ", "))
 }

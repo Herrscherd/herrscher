@@ -1108,6 +1108,29 @@ func TestTheLevelCheckOfSessionCreateReachesMemberAndAgentAtWriteAndRefusesAdmin
 	}
 }
 
+func TestTheCatalogIsReadByEveryRoleThatReadsTheContributions(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	session := SessionPrincipal("revue")
+	cases := []struct {
+		principal Principal
+		role      Role
+	}{
+		{human, RoleViewer},
+		{human, RoleMember},
+		{human, RoleOperator},
+		{human, RoleOwner},
+		{session, RoleAgent},
+		{session, RoleSteward},
+	}
+	for _, tc := range cases {
+		contributions, _ := Decide(req(tc.principal, "ui", "contributions"), tc.role)
+		catalog, _ := Decide(req(tc.principal, "ui", "catalog"), tc.role)
+		if !contributions || catalog != contributions {
+			t.Errorf("%s ui catalog = %v, ui contributions = %v", tc.role, catalog, contributions)
+		}
+	}
+}
+
 func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	session := SessionPrincipal("revue")

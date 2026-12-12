@@ -61,7 +61,7 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		errOut.Println(msg(messages, clitext.ManagePluginUsage, nil))
 		return exitUsage
 	}
-	sub := args[0]
+	sub := canonicalVerb(args[0])
 	var positionals []string
 	rem := args[1:]
 	for len(rem) > 0 {
@@ -104,6 +104,13 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		errOut.Println(msg(messages, clitext.ManagePluginUnknownSubcommand, clitext.Params{clitext.ParamName: strconv.Quote(sub)}))
 		return exitUsage
 	}
+}
+
+func canonicalVerb(sub string) string {
+	if sub == verbRm {
+		return verbRemove
+	}
+	return sub
 }
 
 func catalogList(messages *clitext.Messages, catalog setupModules, out, errOut *errwriter.Writer) int {

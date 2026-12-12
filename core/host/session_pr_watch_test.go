@@ -229,7 +229,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 	if err := st.RemoveSession("beta"); err != nil {
 		t.Fatal(err)
 	}
-	openPRSession(t, st, "beta", dir, prTestNumber+1)
+	addPRSession(t, st, "beta", dir, prTestNumber+1)
 	w.scan(ctx)
 
 	select {

@@ -111,10 +111,6 @@ type Options struct {
 	// spawns and supervises a plugin-host child per entry. Empty => all in-proc.
 	RemoteCategories map[contracts.Category]bool
 
-	// ForegroundBound is true when a foreground (TUI) gateway is bound to the
-	// process. Set by the caller (serve.go runServe) where fg != nil is computed.
-	ForegroundBound bool
-
 	// DefaultGateways is the primary gateway set a new session binds to when it
 	// names none. The caller derives it from the built gateways (the concrete
 	// platform kinds), so the manager package never names a gateway itself.
@@ -246,7 +242,7 @@ func applyHubDefaults(store *state.State, opts Options) {
 		home = &state.HomeRef{ID: opts.Home.ID, Type: opts.Home.Type}
 	}
 	store.ApplyDefaults(home, opts.Workspace, opts.Source)
-	seedTerminalHome(store, opts.ForegroundBound)
+	seedTerminalHome(store)
 }
 
 func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
@@ -342,8 +338,8 @@ func startHubProbes(ctx context.Context, messages *hostMessages, gws []Deps, opt
 	}
 }
 
-func seedTerminalHome(hostState *state.State, hasForeground bool) {
-	if !hasForeground || hostState.Home.ID != "" {
+func seedTerminalHome(hostState *state.State) {
+	if hostState.Home.ID != "" {
 		return
 	}
 	logCleanup(hostState.SetHome(state.HomeRef{ID: homeTerminalID, Type: kindTerminal}))
@@ -407,6 +403,9 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 }
 
 func adminForHome(gws []Deps, home state.HomeRef) contracts.ChannelAdmin {
+	if home.Type == kindTerminal {
+		return terminalChannelAdmin{}
+	}
 	if gateway, ok := gatewayForHome(gws, home); ok {
 		return gateway.Admin
 	}
@@ -424,18 +423,6 @@ func gatewayForHome(gws []Deps, home state.HomeRef) (Deps, bool) {
 		}
 	}
 	return Deps{}, false
-}
-
-func terminalAdmin(gws []Deps) contracts.ChannelAdmin {
-	for _, dep := range gws {
-		if dep.Admin == nil || dep.Gateway == nil {
-			continue
-		}
-		if dep.Gateway.Manifest().Kind == kindTerminal {
-			return dep.Admin
-		}
-	}
-	return nil
 }
 
 func firstReader(gws []Deps) contracts.ChannelReader {

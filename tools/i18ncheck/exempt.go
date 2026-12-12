@@ -75,9 +75,6 @@ const (
 	cliDirectory       = "core/cli"
 	managerDirectory   = "core/internal/manager"
 	cliRegistry        = "registry.go"
-	tuiDirectory       = "plugins/terminal/tui"
-	imageDecodeFile    = "image_decode.go"
-	imageFetchFile     = "image_fetch.go"
 	membenchDirectory  = "tools/membench"
 	contextabDirectory = "tools/contextab"
 	catalogFile        = "catalog.go"
@@ -95,14 +92,6 @@ func exemptions() []exemption {
 		{directory: cliDirectory, file: cliRegistry, text: "cli: duplicate command", why: programmerError},
 		{directory: cliDirectory, file: cliRegistry, text: "command %q: %w", why: programmerError},
 		{directory: cliDirectory, file: cliRegistry, text: "param %q: %w", why: programmerError},
-		{directory: tuiDirectory, file: imageDecodeFile, text: "read image header: %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageDecodeFile, text: "decode image: %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageDecodeFile, text: "encode png: %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageFetchFile, text: "parse image url: %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageFetchFile, text: "image url scheme %q %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageFetchFile, text: "image url %q %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageFetchFile, text: "image host %s %w", why: technicalWrap},
-		{directory: tuiDirectory, file: imageFetchFile, text: "fetch %s: %w", why: technicalWrap},
 		{directory: managerDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
 		{directory: managerDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},

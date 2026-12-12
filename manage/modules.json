@@ -1,5 +1,4 @@
 [
-  {"module": "github.com/Herrscherd/herrscher/plugins/terminal", "category": "gateway", "kind": "terminal", "recommended": true},
   {"module": "github.com/Herrscherd/herrscher-discord-gateway", "category": "gateway", "kind": "discord", "order": 1, "recommended": true},
   {"module": "github.com/Herrscherd/herrscher-telegram-gateway", "category": "gateway", "kind": "telegram", "order": 2},
   {"module": "github.com/Herrscherd/herrscher-claude-backend", "category": "backend", "kind": "claude", "recommended": true},

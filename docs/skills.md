@@ -125,15 +125,6 @@ session language before the answer. The parse error itself goes to the host log 
 channel never sees the path of the config file. The notice goes away on the first turn after
 the file is fixed.
 
-## The `/skills` panel in the TUI
-
-In the terminal TUI, **`/skills`** opens a read-only modal panel listing the discovered
-skills: name and description per row, `↑↓` to move the selection, `Esc` to close. It
-shows at most 12 rows (a third of the window height, at least 5) and then a `… +N more` line.
-
-The panel lists the roots of the session it is shown for, from the same function the menu
-scans (`skills.Roots`): the session's repository skills, its learned skills, `~/.claude/skills`
-and the configured extra roots. So it lists every skill the menu can hide. Rows are sorted by name.
 
 ## Config
 

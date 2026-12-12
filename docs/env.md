@@ -194,7 +194,7 @@ These settings are read by the herrscher-pixellab-backend plugin, and only when 
 | `PIXELLAB_TIMEOUT` | `10m` | Time limit of one request, a Go duration. |
 | `PIXELLAB_TURN_TIMEOUT` | `30m` | Time limit of a whole turn, a Go duration. |
 
-## Terminal (TUI)
+## Session launch
 
 The session a launch opens **learns** by default: what it distils is filed under
 the project it is standing in and under its own agent root, so the window you
@@ -203,12 +203,12 @@ stop it: a session that records nothing, as before.
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|
-| `TERMINAL_LEARN` | `true` | Whether the default session mounts a memory scope and an extractor at all. `false` restores a session that records nothing; the five settings below then have no effect. | Terminal gateway plugin |
-| `TERMINAL_EXTRACTOR` | `default` | Registered curation extractor that distils the transcript. `default` takes the first one registered, by name. A name no plugin registered means nothing is ever recorded, and `herrscher serve` says so on stderr. | Terminal gateway plugin |
-| `TERMINAL_CONSOLIDATE_EVERY` | `10` | Turns between consolidation passes. `0` leaves consolidation to the manual verb and the idle trigger. A one-shot run (`--print` or a seed) that completes and has an orchestrator consolidates at its end, unless the cadence already did on its single turn, which happens only at `1`. A run that fails or leaves its bridge unjoined does not. An unparseable or negative value falls back to the default rather than switching consolidation off. | Terminal gateway plugin |
-| `TERMINAL_MEMORY_AGENT` | `tui` | Memory root for what the window learns *as itself*, beside the project root. Empty means no agent scope. | Terminal gateway plugin |
-| `TERMINAL_PROJECT` | none (⇒ resolved from the directory) | Force the memory project instead of resolving one. Naming it also **pins** it: the session's first prompt will not revise it. The value is folded to a scope segment (`Mon Projet` ⇒ `mon-projet`) rather than refused, so a typed setting cannot be the reason a window opens on nothing. | Terminal gateway plugin |
-| `TERMINAL_PROJECT_PIN` | `first-turn` | When the project is settled. `first-turn` takes the directory as a guess the first prompt may revise against the projects the vault already holds; `launch` takes the directory as final. | Terminal gateway plugin |
+| `TERMINAL_LEARN` | `true` | Whether the default session mounts a memory scope and an extractor at all. `false` restores a session that records nothing; the five settings below then have no effect. | Session launch (`core/scope`) |
+| `TERMINAL_EXTRACTOR` | `default` | Registered curation extractor that distils the transcript. `default` takes the first one registered, by name. A name no plugin registered means nothing is ever recorded, and `herrscher serve` says so on stderr. | Session launch (`core/scope`) |
+| `TERMINAL_CONSOLIDATE_EVERY` | `10` | Turns between consolidation passes. `0` leaves consolidation to the manual verb and the idle trigger. A one-shot run (`--print` or a seed) that completes and has an orchestrator consolidates at its end, unless the cadence already did on its single turn, which happens only at `1`. A run that fails or leaves its bridge unjoined does not. An unparseable or negative value falls back to the default rather than switching consolidation off. | Session launch (`core/scope`) |
+| `TERMINAL_MEMORY_AGENT` | `tui` | Memory root for what the session learns *as itself*, beside the project root. Empty means no agent scope. | Session launch (`core/scope`) |
+| `TERMINAL_PROJECT` | none (⇒ resolved from the directory) | Force the memory project instead of resolving one. Naming it also **pins** it: the session's first prompt will not revise it. The value is folded to a scope segment (`Mon Projet` ⇒ `mon-projet`) rather than refused, so a typed setting cannot be the reason a window opens on nothing. | Session launch (`core/scope`) |
+| `TERMINAL_PROJECT_PIN` | `first-turn` | When the project is settled. `first-turn` takes the directory as a guess the first prompt may revise against the projects the vault already holds; `launch` takes the directory as final. | Session launch (`core/scope`) |
 
 The directory's answer comes from `git rev-parse --git-common-dir`, so every
 worktree of one repository lands in the same project rather than one project per

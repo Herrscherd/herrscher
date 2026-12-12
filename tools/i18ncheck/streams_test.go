@@ -85,8 +85,8 @@ func TestStandardStreamAndLogPrintsAreSinks(t *testing.T) {
 
 func TestErrorfShownByPrintlnIsReportedInItsDirectory(t *testing.T) {
 	t.Parallel()
-	found := collectMutant(t, "plugins/terminal/tui", "image_fetch.go", "package tui\n\nfunc mutant(x string, err error) {\n\tfmt.Println(fmt.Errorf(\"fetch %s: %w\", x, err))\n}\n")
-	if got := textsOf(found["plugins/terminal/tui"]); !slices.Equal(got, []string{"fetch %s: %w"}) {
+	found := collectMutant(t, "manage", "mutant.go", "package manage\n\nfunc mutant(x string, err error) {\n\tfmt.Println(fmt.Errorf(\"fetch %s: %w\", x, err))\n}\n")
+	if got := textsOf(found["manage"]); !slices.Equal(got, []string{"fetch %s: %w"}) {
 		t.Fatalf("an Errorf shown by Println was not reported once: got %q", got)
 	}
 }

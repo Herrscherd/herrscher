@@ -30,7 +30,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -75,7 +74,7 @@ func runWith(layout host.RuntimeLayout) int {
 	defer stop()
 
 	if len(os.Args) < minArgsWithCommand {
-		return reportOutcome(ctx, messages, runWithoutCommand(ctx, layout, messages, hostMessages))
+		return reportOutcome(ctx, messages, runWithoutCommand(ctx, messages, hostMessages))
 	}
 
 	cmd := os.Args[1]
@@ -214,22 +213,20 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-func runWithoutCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) error {
+func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages) error {
 	onTerminal := term.IsTerminal(int(os.Stdout.Fd()))
 	firstRun := manage.FirstRun()
 	if firstRun && onTerminal && term.IsTerminal(int(os.Stdin.Fd())) {
 		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
 	}
-	if onTerminal && hasAttachedFrontend() {
-		return runServe(ctx, layout, messages, hostMessages, nil, serveDaemon)
-	}
 	if firstRun {
 		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") + " setup"}))
+		if err := usage(messages, clitext.ClientLanguage()); err != nil {
+			return err
+		}
+		return exitStatusError{code: exitUsage}
 	}
-	if err := usage(messages, clitext.ClientLanguage()); err != nil {
-		return err
-	}
-	return exitStatusError{code: exitUsage}
+	return runDaemonStatus(ctx, messages, hostMessages)
 }
 
 func runManageCmd(messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) (int, bool) {
@@ -397,11 +394,6 @@ func channelFlag(messages *clitext.Messages, flags *flag.FlagSet) *string {
 		slog.Error("channel flag help", "err", err)
 	}
 	return channel
-}
-
-func hasAttachedFrontend() bool {
-	_, err := attach.Current()
-	return err == nil
 }
 
 func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) error {

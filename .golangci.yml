@@ -268,38 +268,7 @@ linters:
       - path: ^core/internal/redact/redact\.go$
         linters: [gochecknoglobals]
         text: "^(rules|shapeMemo) is a global variable"
-      - path: ^plugins/terminal/register\.go$
-        linters: [gochecknoinits]
-      - path: ^plugins/terminal/attach\.go$
-        linters: [gochecknoinits]
-      - path: ^core/attach/attach\.go$
-        linters: [gochecknoglobals]
-        text: "^frontend is a global"
-      - path: ^plugins/terminal/tui/image_decode\.go$
-        linters: [revive]
-        text: "blank-imports"
-      - path: ^plugins/terminal/tui/(clipboard|open|editor|sidebar_git|statusline_script|diff_git)\.go$
-        linters: [gosec]
-        text: "^G204:"
-      - path: ^plugins/terminal/tui/keylog\.go$
-        linters: [gosec]
-        text: "^G703:"
-      - path: ^plugins/terminal/tui/
-        linters: [misspell]
-        text: "`(commandes|marrage)` is a misspelling"
-      - path: ^plugins/terminal/tui/
-        linters: [exhaustive]
-        text: "missing cases in expression switch: tea\\.Key"
-      - path: ^plugins/terminal/tui/image_sixel\.go$
-        linters: [nonamedreturns]
-        text: 'named return "(indices|palette)"'
-      - path: ^plugins/terminal/tui/palette\.go$
-        linters: [nonamedreturns]
-        text: 'named return "(from|to)"'
-      - path: ^plugins/terminal/tui/open\.go$
-        linters: [nonamedreturns]
-        text: 'named return "(file|line)"'
-      - path: ^(plugins/terminal/(terminal|tui/tui)|manage/setup_(model|apply))\.go$
+      - path: ^manage/setup_(model|apply)\.go$
         linters: [containedctx]
         text: "found a struct that contains a context.Context field"
       - path: ^core/internal/supervisor/supervisor\.go$

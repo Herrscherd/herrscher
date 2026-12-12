@@ -24,16 +24,20 @@ const (
 	ServeFlagCmd            = "cli.serve.flag.cmd"
 	ServeFlagHealthAddr     = "cli.serve.flag.health_addr"
 	ServeFlagStatusChannel  = "cli.serve.flag.status_channel"
-	ServeAttachFailed       = "cli.serve.attach_failed"
 	ServeGatewaySkipped     = "cli.serve.gateway_skipped"
 	ServeGatewayRetrying    = "cli.serve.gateway_retrying"
 	ServeGatewayUnavailable = "cli.serve.gateway_unavailable"
 	ServeGatewayRefused     = "cli.serve.gateway_refused"
 	ServeGatewayCommands    = "cli.serve.gateway_commands"
-	ServeNoGateway          = "cli.serve.no_gateway"
 	ServeSessionStarted     = "cli.serve.session_started"
 	ServeSessionFailed      = "cli.serve.session_failed"
-	ServeHubStopped         = "cli.serve.hub_stopped"
+)
+
+const (
+	BareDaemonRunning      = "cli.bare.daemon_running"
+	BareDaemonStarted      = "cli.bare.daemon_started"
+	BareDaemonStartFailed  = "cli.bare.daemon_start_failed"
+	BareDaemonStartTimeout = "cli.bare.daemon_start_timeout"
 )
 
 func serveKeys() map[Key][]string {
@@ -43,16 +47,17 @@ func serveKeys() map[Key][]string {
 		ServeFlagCmd:            nil,
 		ServeFlagHealthAddr:     nil,
 		ServeFlagStatusChannel:  nil,
-		ServeAttachFailed:       {ParamErr},
 		ServeGatewaySkipped:     {ParamFailure},
 		ServeGatewayRetrying:    {ParamFailure, ParamWait},
 		ServeGatewayUnavailable: {ParamFailure},
 		ServeGatewayRefused:     {ParamKind},
 		ServeGatewayCommands:    {ParamErr},
-		ServeNoGateway:          nil,
 		ServeSessionStarted:     {ParamName},
 		ServeSessionFailed:      {ParamName, ParamErr},
-		ServeHubStopped:         {ParamErr},
+		BareDaemonRunning:       {ParamCommand},
+		BareDaemonStarted:       {ParamCommand},
+		BareDaemonStartFailed:   {ParamErr, ParamPath},
+		BareDaemonStartTimeout:  {ParamWait, ParamPath},
 		SkillsRetireFailed:      {ParamErr},
 		SkillRemoved:            {ParamName},
 		SkillRetiredDiverged:    {ParamName, ParamPath},

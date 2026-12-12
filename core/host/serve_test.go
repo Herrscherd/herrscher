@@ -44,14 +44,12 @@ func (labeledAdmin) ChannelRef(id string) string                { return id }
 
 func TestAdminForHomeMatchesGatewayKind(t *testing.T) {
 	chat := Deps{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}
-	terminal := Deps{Gateway: kindGateway{"terminal"}, Admin: labeledAdmin{"terminal"}}
-	gws := []Deps{chat, terminal}
+	gws := []Deps{chat}
 
 	for _, tc := range []struct {
 		homeType string
 		want     string
 	}{
-		{"terminal", "terminal"},
 		{"category", "chat"},
 		{"forum", "chat"},
 	} {
@@ -64,21 +62,29 @@ func TestAdminForHomeMatchesGatewayKind(t *testing.T) {
 
 func TestAdminForHomeFallsBackToFirst(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: "terminal"}).(labeledAdmin)
+	got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: "category"}).(labeledAdmin)
 	if !ok || got.id != "chat" {
 		t.Fatalf("fallback routed to %+v, want admin %q", got, "chat")
 	}
 }
 
-func TestSeedTerminalHomeWhenForeground(t *testing.T) {
+func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
+	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
+	admin := adminForHome(gws, state.HomeRef{ID: homeTerminalID, Type: kindTerminal})
+	if _, ok := admin.(terminalChannelAdmin); !ok {
+		t.Fatalf("terminal home routed to %T, want terminalChannelAdmin", admin)
+	}
+}
+
+func TestSeedTerminalHome(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	seedTerminalHome(st, true)
-	if st.Home.Type != "terminal" || st.Home.ID == "" {
+	seedTerminalHome(st)
+	if st.Home.Type != kindTerminal || st.Home.ID != homeTerminalID {
 		t.Fatalf("home not seeded: %+v", st.Home)
 	}
 	st2 := state.NewState(filepath.Join(t.TempDir(), "s2.json"))
 	logCleanup(st2.SetHome(state.HomeRef{ID: "disc", Type: "category"}))
-	seedTerminalHome(st2, true)
+	seedTerminalHome(st2)
 	if st2.Home.Type != "category" {
 		t.Fatalf("existing home overwritten: %+v", st2.Home)
 	}

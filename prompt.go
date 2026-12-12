@@ -12,18 +12,13 @@ import (
 )
 
 type task struct {
-	Text  string
-	Print bool
+	Text string
 }
-
-func (t task) printsTo(canDrawWindow bool) bool { return t.Print || !canDrawWindow }
 
 func promptOf(cmd string, args []string) (task, bool) {
 	switch cmd {
-	case "-p", "--prompt":
+	case "-p", "--prompt", "--print":
 		return task{Text: strings.TrimSpace(strings.Join(args, " "))}, true
-	case "--print":
-		return task{Text: strings.TrimSpace(strings.Join(args, " ")), Print: true}, true
 	}
 	if strings.HasPrefix(cmd, "-") {
 		return task{}, false

@@ -7,7 +7,7 @@ import (
 
 func TestExtendedFixtureFindsExactlyTheSentences(t *testing.T) {
 	t.Parallel()
-	found, err := collect("testdata/extended", []string{"manage", "core/cli", "core/host", "core/internal/manager", "plugins/terminal"})
+	found, err := collect("testdata/extended", []string{"manage", "core/cli", "core/host", "core/internal/manager"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,6 @@ func TestExtendedFixtureFindsExactlyTheSentences(t *testing.T) {
 		"core/cli":              {"cli: programmer message outside the list", "needs a value", "unknown command"},
 		"core/host":             {"no session is running here"},
 		"core/internal/manager": {"manager has no active lease"},
-		"plugins/terminal":      {"plugin has no terminal surface"},
 	}
 	for key, texts := range want {
 		if got := textsOf(found[key]); !slices.Equal(got, texts) {

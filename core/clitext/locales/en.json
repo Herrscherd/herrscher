@@ -380,11 +380,6 @@
     "other": "if set, maintain a self-updating status embed there"
   },
   {
-    "id": "cli.serve.attach_failed",
-    "description": "Stderr line when serve cannot attach to the daemon already running",
-    "other": "herrscher: could not attach to the running daemon: {{.Err}}"
-  },
-  {
     "id": "cli.serve.gateway_skipped",
     "description": "Stderr line for a gateway left out because its config is absent",
     "other": "herrscher: gateway not configured, skipping: {{.Failure}}"
@@ -405,24 +400,34 @@
     "other": "herrscher: gateway refused, the kind {{.Kind}} is already declared by an earlier plugin"
   },
   {
-    "id": "cli.serve.hub_stopped",
-    "description": "Error when the in-process hub stops while the terminal window is open",
-    "other": "the hub stopped, so the window closed: {{.Err}}"
-  },
-  {
     "id": "cli.serve.gateway_commands",
     "description": "Error when the commands of the gateways cannot be bound",
     "other": "gateway commands: {{.Err}}"
   },
   {
-    "id": "cli.serve.no_gateway",
-    "description": "Error when no gateway could be built for an operator command",
-    "other": "no gateway built"
-  },
-  {
     "id": "cli.serve.session_started",
     "description": "Stderr line naming the session a prompt opened",
     "other": "session: {{.Name}}"
+  },
+  {
+    "id": "cli.bare.daemon_running",
+    "description": "Printed by a bare herrscher when the daemon already holds the state",
+    "other": "The herrscher daemon is already running. Run `{{.Command}}` to see the commands."
+  },
+  {
+    "id": "cli.bare.daemon_started",
+    "description": "Printed by a bare herrscher once it has started the daemon in the background",
+    "other": "The herrscher daemon started in the background. Run `{{.Command}}` to see the commands."
+  },
+  {
+    "id": "cli.bare.daemon_start_failed",
+    "description": "Error when the daemon started by a bare herrscher exits or cannot be launched",
+    "other": "The herrscher daemon did not start: {{.Err}}. Details are in {{.Path}}."
+  },
+  {
+    "id": "cli.bare.daemon_start_timeout",
+    "description": "Error when the daemon started by a bare herrscher does not take the state in time",
+    "other": "The herrscher daemon did not start within {{.Wait}}. Details are in {{.Path}}."
   },
   {
     "id": "cli.serve.session_failed",

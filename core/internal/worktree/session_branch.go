@@ -10,9 +10,7 @@ import (
 
 const branchReadTimeout = 2 * time.Second
 
-// SessionsBranchBudget bounds the branch reads of one listing of sessions, so a
-// stuck worktree cannot hold a whole listing for as long as it takes each of
-// its reads to give up.
+// SessionsBranchBudget bounds the branch reads of one listing of sessions.
 const SessionsBranchBudget = 5 * time.Second
 
 // BranchReader reads which branch a session worktree has checked out.

@@ -10,8 +10,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
+
+const listingBranchBudget = 5 * time.Second
 
 type hangingWT struct{ *fakeWT }
 
@@ -34,8 +35,8 @@ func TestSessionListJSONGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 		if _, err := h.sessionListRun(context.Background(), contracts.Input{JSON: true}); err != nil {
 			t.Fatalf("session list: %v", err)
 		}
-		if elapsed := time.Since(start); elapsed > worktree.SessionsBranchBudget {
-			t.Fatalf("session list took %s, want its branch reads bounded by %s", elapsed, worktree.SessionsBranchBudget)
+		if elapsed := time.Since(start); elapsed > listingBranchBudget {
+			t.Fatalf("session list took %s, want its branch reads bounded by %s", elapsed, listingBranchBudget)
 		}
 	})
 }

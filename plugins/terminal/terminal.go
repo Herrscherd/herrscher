@@ -1,9 +1,4 @@
-// Package terminal is the terminal gateway plugin: a chat gateway whose
-// "channels" are tabs in the local TUI. It self-registers like any gateway (init →
-// contracts.Register) and implements Gateway + ChannelReader + EventSink so the
-// daemon hub drives it exactly like any other, polling Read for typed lines and
-// fanning the live event stream to it via Emit. The TUI binds to the active
-// instance through Active().
+// Package terminal is the terminal gateway plugin.
 package terminal
 
 import (
@@ -123,8 +118,7 @@ func openDefaultSession(ctx context.Context, control contracts.SessionControl, c
 
 var sessionNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
-// DefaultSessionName names a session after the launch directory, suffixed past
-// the names already taken, so a window opened in a project lands on its name.
+// DefaultSessionName names a session after the launch directory.
 func DefaultSessionName(taken []contracts.SessionInfo) string {
 	workdir, err := os.Getwd()
 	if err != nil {
@@ -159,8 +153,7 @@ const (
 	startBudget     = 30 * time.Second
 )
 
-// StartSession opens a fresh session in the launch directory for a message typed
-// while no session is open, and returns its name.
+// StartSession opens a session in the launch directory and returns its name.
 func (t *Terminal) StartSession() (string, error) {
 	control := t.Control()
 	if control == nil {
@@ -587,10 +580,7 @@ func (t *Terminal) Commands() []tui.CommandSpec {
 	return specs
 }
 
-// Dispatch forwards an operator argv to the bound SessionControl, prepending
-// --terminal-only when creating a session without an explicit gateway selector
-// so TUI-created sessions bind to this terminal and appear as tabs. The first
-// token is gated against terminalVerbs() before it ever reaches the registry.
+// Dispatch forwards an operator argv to the bound SessionControl.
 func (t *Terminal) Dispatch(args []string) (string, error) {
 	if len(args) == 0 || (!terminalVerbs()[args[0]] && !ReadOnlyCommand(args)) {
 		verb := ""

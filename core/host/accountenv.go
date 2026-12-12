@@ -49,8 +49,8 @@ func sessionEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if len(route.env) > 0 {
 		return route.env, route.lease(), nil
 	}
-	if env, found, err := connectionTokenEnv(ctx, messages, req, vendor); found || err != nil {
-		return env, noRelease, err
+	if env, release, found, err := connectionTokenEnv(ctx, messages, req, vendor); found || err != nil {
+		return env, release, err
 	}
 	return accountEnv(ctx, messages, req, vendor)
 }
@@ -217,7 +217,7 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
 	}
-	route := keyproxy.GatewayRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
+	route := keyproxy.SecretRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
 	grant, err := keys.Grant(route, relayLease(connectionGatewayPrefix+entry.Vendor, owner))
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)

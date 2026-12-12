@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -113,19 +114,38 @@ func holdsStoredToken(ctx context.Context, connID string) bool {
 	return err == nil && found
 }
 
-func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, bool, error) {
+func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, func(), bool, error) {
 	decl, declared := declaration.Token(vendor)
 	if !declared || req.Account != "" || req.Connection == "" {
-		return nil, false, nil
+		return nil, noRelease, false, nil
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return nil, false, wrapHost(messages, err, "account.token_read", nil)
+		return nil, noRelease, false, wrapHost(messages, err, "account.token_read", nil)
 	}
 	if !found {
-		return nil, false, nil
+		return nil, noRelease, false, nil
 	}
-	return tokenEnv(decl, token), true, nil
+	upstream, upstreamDeclared := declaration.UpstreamOf(vendor)
+	gateway, routed := declaration.Gateway(vendor)
+	if req.Keys == nil || !upstreamDeclared || !routed {
+		return tokenEnv(decl, token), noRelease, true, nil
+	}
+	env, release, err := relayedTokenEnv(messages, req, decl, gateway, upstream, token)
+	return env, release, true, err
+}
+
+func relayedTokenEnv(messages *hostMessages, req BackendRequest, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
+	target, err := url.Parse(upstream.BaseURL)
+	if err != nil {
+		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
+	}
+	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
+	grant, err := req.Keys.Grant(route, relayLease(req.Connection, relayOwner{Session: req.Session, Person: req.Person}))
+	if err != nil {
+		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
+	}
+	return map[string]string{decl.Env: grant.Token, gateway.BaseURLEnv: grant.BaseURL + gateway.BaseURLSuffix}, grant.Release, nil
 }
 
 func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {

@@ -81,11 +81,12 @@ decides who may talk there, as it does for a plain choice:
 
 - It may talk to a session that belongs to `local`, and answer a plain choice
   there. A session of another person refuses it with the same remedy.
-- It may open a session. Only the name, channel, project or repository picked in
-  the channel, the shared flag, the agent and the budget caps are kept; the
-  machine, model, account, effort, command, backend, parent, base, memory,
-  extractor and journal it asks for are dropped, so the session runs on the
-  defaults. The session belongs to `local`,
+- It may open a session. Only the name, channel, project of this machine picked
+  in the channel, the shared flag, the agent and the budget caps are kept; the
+  repository to clone or to work in, machine, model, account, effort, command,
+  backend, parent, base, memory, extractor and journal it asks for are dropped,
+  so the session runs on the defaults and never clones with the forge token of
+  the host. The session belongs to `local`,
   since no person holds that identity, but it is marked a guest: its own tools
   act with viewer rights, so it reads and never creates, writes or escalates.
   Linking the identity to a person later does not change a session already

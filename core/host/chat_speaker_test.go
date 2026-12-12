@@ -167,7 +167,7 @@ func TestCreateRefusesAReservedPrincipalForgedByAGateway(t *testing.T) {
 func TestCreateFromAnUnlinkedIdentityDropsItsMachineAndAccountChoices(t *testing.T) {
 	var got contracts.Input
 	h := hubWith(t, []string{"session", "create"}, &got)
-	spec := contracts.CreateSession{Name: "support", Project: "aide", Host: "box", Model: "big", Account: "autre", Effort: "high", Cmd: "sh", Backend: "autre", Parent: "revue", Base: "dev", Extractor: "x", Journal: "j"}
+	spec := contracts.CreateSession{Name: "support", Project: "aide", Repo: "/srv/secret", Clone: "acme/private", Host: "box", Model: "big", Account: "autre", Effort: "high", Cmd: "sh", Backend: "autre", Parent: "revue", Base: "dev", Extractor: "x", Journal: "j"}
 	if _, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), spec); err != nil {
 		t.Fatalf("an unlinked identity could not open a session: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestCreateFromAnUnlinkedIdentityDropsItsMachineAndAccountChoices(t *testing
 	if got.Get("project") != "aide" {
 		t.Fatalf("the project picked in the channel was lost: %+v", got.Args)
 	}
-	for _, key := range []string{"host", "model", "account", "effort", "cmd", "backend", "parent", "base", "extractor", "journal"} {
+	for _, key := range []string{"repo", "clone", "host", "model", "account", "effort", "cmd", "backend", "parent", "base", "extractor", "journal"} {
 		if got.Get(key) != "" {
 			t.Fatalf("an unlinked identity chose %s=%q", key, got.Get(key))
 		}
@@ -196,7 +196,7 @@ func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *test
 }
 
 func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "support"}}, nil)
+	st := authzState(t, []state.Session{{Name: "support", Person: state.LocalPersonID}}, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {

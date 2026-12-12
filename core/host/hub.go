@@ -347,8 +347,6 @@ func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
 		Name:           spec.Name,
 		ChannelID:      spec.ChannelID,
 		Project:        spec.Project,
-		Repo:           spec.Repo,
-		Clone:          spec.Clone,
 		Gateways:       spec.Gateways,
 		Shared:         spec.Shared,
 		Agent:          spec.Agent,

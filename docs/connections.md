@@ -97,6 +97,9 @@ The owner leases the connection at the `administrer` level. Another person
 leases it at the level of their share, and the share's last use is written when
 a lease is issued from it, not on each call. A share that names a kind of
 target the daemon does not handle yet, such as an organization, is refused.
+Provider keys (`provider:<provider>`) and gateways (`gateway:<vendor>`) belong to
+the daemon configuration, not to a person: they are not shared, and every
+session leases them at the `écrire` level.
 
 ## Commands
 
@@ -220,9 +223,11 @@ configuration. It is stored in the vault under `claude-oauth.<identifier>`, wher
 the identifier is the part after the colon (`claude-oauth.work`). `--token` applies
 only to a `claude` connection and refuses an empty value.
 
-A session bound to a token connection receives `CLAUDE_CODE_OAUTH_TOKEN` in its
-process environment only. A session without a token connection keeps the local
-profile, as before. `connection remove` deletes the connection, then its token from
+A session bound to a token connection receives the token through the relayed
+calls described below, never in its environment, when the key proxy runs and the
+backend declares its upstream. Without the proxy, the session receives
+`CLAUDE_CODE_OAUTH_TOKEN` in its process environment. A session without a token
+connection keeps the local profile, as before. `connection remove` deletes the connection, then its token from
 the vault; a refused removal keeps both. If the token cannot be deleted, the
 connection stays removed, the token stays in the vault, and the error prints the
 `herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
@@ -286,6 +291,16 @@ to an account profile, and a call made through a gateway goes under
 `gateway:<vendor>`. `connection list` does not show gateways, but
 `connection log` and `connection revoke` accept their identifier.
 
+A connection of a token type joins the same path. Its session receives a grant
+token in its token variable and the loopback base URL in its gateway variable,
+and the proxy substitutes the stored OAuth token as `Authorization: Bearer` on the
+way to the upstream. The journal names the connection, never the token. This
+applies when the key proxy runs and the backend declares both its upstream and its
+gateway; without the proxy, or for a backend that declares no upstream, the token
+goes into the session environment as before. `connection remove` ends the grants
+of the connection, so a session that still holds the old grant is refused with a
+401.
+
 - **Lifetime.** A grant lasts 24 hours from its last use. Each turn of a session
   renews the grants of that session, so a conversation that keeps talking never
   loses its access. A grant that stays idle for 24 hours lapses: its calls are
@@ -296,9 +311,10 @@ to an account profile, and a call made through a gateway goes under
   A revoked token is refused with a 401 saying it was revoked. The daemon keeps
   the last 256 ended tokens to tell a revoked token from an unknown one; older
   ones are reported as unknown.
-- **Levels.** Each grant carries a level: the owner's grants are `administrer`,
-  and a grant made for another person takes the level of their share. Each route tells which level a
-  request needs from its HTTP method. By default `GET`, `HEAD` and `OPTIONS`
+- **Levels.** Each grant carries a level: on a connection a person owns, the
+  owner's grants are `administrer` and a grant made for another person takes the
+  level of their share; provider keys and gateways grant `écrire`. Each route
+  tells which level a request needs from its HTTP method. By default `GET`, `HEAD` and `OPTIONS`
   need `lire`, and every other method needs `écrire`. The levels are ordered
   `lire` < `écrire` < `envoyer` < `administrer`; a grant reaches a level when
   it is at least that high. A request below its level gets a 403 naming the
@@ -323,6 +339,4 @@ Not covered yet:
 - Sharing with an organization: the target is refused until issue #438.
 - A grant made before a share was removed keeps its level until its lifetime
   ends or it is revoked.
-- Connections of a token type still put their token in the child environment,
-  because that path does not go through the proxy yet.
 - The OAuth relay for connectors is a separate issue.

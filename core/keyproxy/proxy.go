@@ -299,9 +299,9 @@ func (p *Proxy) Pools(now time.Time) []PoolState {
 	return states
 }
 
-// GatewayRoute builds a route to a single-key upstream such as the gateway.
-func GatewayRoute(upstream *url.URL, auth AuthStyle, key Secret) Route {
-	return Route{Upstream: upstream, Auth: auth, Pool: SingleKeyPool(key.Name(), key)}
+// SecretRoute builds a route to an upstream that one secret authenticates, such as the gateway or a connection token.
+func SecretRoute(upstream *url.URL, auth AuthStyle, secret Secret) Route {
+	return Route{Upstream: upstream, Auth: auth, Pool: SingleKeyPool(secret.Name(), secret)}
 }
 
 // Grant mints a token for one spawn, valid for the lease: it expires once its time to live passes

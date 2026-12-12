@@ -81,6 +81,15 @@ func Upstream(provider string) (contracts.UpstreamDeclaration, bool) {
 	return contracts.UpstreamDeclaration{}, false
 }
 
+// UpstreamOf returns the service the backend of the given kind reaches, when it declares one.
+func UpstreamOf(kind string) (contracts.UpstreamDeclaration, bool) {
+	decl, ok := Of(kind)
+	if !ok || decl.Upstream.BaseURL == "" {
+		return contracts.UpstreamDeclaration{}, false
+	}
+	return decl.Upstream, true
+}
+
 // ContextWindow returns the context window the backend of the given kind declares, whatever the case of kind.
 func ContextWindow(kind string) (int, bool) {
 	decl, ok := Of(strings.ToLower(kind))

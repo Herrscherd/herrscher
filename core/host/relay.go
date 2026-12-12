@@ -5,6 +5,8 @@ import (
 	"sync"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -77,6 +79,16 @@ type callJournal struct {
 func (j callJournal) Record(call keyproxy.Call) {
 	if err := j.store.Append(call.Connection, call); err != nil {
 		j.log.Warn("connection journal write failed", "connection", call.Connection, "err", err)
+	}
+}
+
+func daemonLease(connection string, owner relayOwner) keyproxy.Lease {
+	return keyproxy.Lease{
+		Connection: connection,
+		Session:    owner.Session,
+		Person:     owner.Person,
+		Level:      contracts.LevelWrite,
+		TTL:        relayLeaseTTL,
 	}
 }
 

@@ -49,8 +49,8 @@ func sessionEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if len(route.env) > 0 {
 		return route.env, route.lease(), nil
 	}
-	if env, found, err := connectionTokenEnv(ctx, messages, req, vendor); found || err != nil {
-		return env, noRelease, err
+	if env, release, found, err := connectionTokenEnv(ctx, messages, req, vendor); found || err != nil {
+		return env, release, err
 	}
 	return accountEnv(ctx, messages, req, vendor)
 }
@@ -80,11 +80,7 @@ func accountEnv(ctx context.Context, messages *hostMessages, req BackendRequest,
 	if !configured {
 		return env, noRelease, nil
 	}
-	lease, err := relayLease(connectionProviderPrefix+provider, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
-	if err != nil {
-		return nil, noRelease, err
-	}
-	grant, err := req.Keys.Grant(upstream, lease)
+	grant, err := req.Keys.Grant(upstream, daemonLease(connectionProviderPrefix+provider, relayOwner{Session: req.Session, Person: req.Person}))
 	if err != nil {
 		return nil, noRelease, err
 	}
@@ -221,12 +217,8 @@ func spawnEnvVia(messages *hostMessages, entry CatalogEntry, getenv func(string)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
 	}
-	route := keyproxy.GatewayRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
-	lease, err := relayLease(connectionGatewayPrefix+entry.Vendor, owner)
-	if err != nil {
-		return nil, noRelease, err
-	}
-	grant, err := keys.Grant(route, lease)
+	route := keyproxy.SecretRoute(upstream, gatewayAuthStyle(entry.Vendor), keyproxy.NewSecret(neubloxKeyName, creds.Token()))
+	grant, err := keys.Grant(route, daemonLease(connectionGatewayPrefix+entry.Vendor, owner))
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
 	}

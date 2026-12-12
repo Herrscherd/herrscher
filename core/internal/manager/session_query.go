@@ -120,13 +120,15 @@ func sessionJSONRow(session state.Session) sessionJSON {
 func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
 	if input.JSON {
+		branchCtx, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+		defer cancel()
 		rows := make([]sessionJSON, 0, len(sessions))
 		for i := range sessions {
 			session := sessions[i]
 			row := sessionJSONRow(session)
 			h.attachUsage(&row)
 			h.stampBudget(&row, session)
-			h.stampBranch(ctx, &row, session)
+			h.stampBranch(branchCtx, &row, session)
 			if h.coord != nil {
 				if view, ok := h.coord.CoordinationView(session.Name); ok {
 					row.Coordination = &coordinationJSON{

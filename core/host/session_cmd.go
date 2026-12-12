@@ -179,7 +179,9 @@ func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable,
 	return contracts.New(nsSession, "info").
 		Help(clitext.CmdHelpSessionInfo).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(sessionInfos(ctx, store, partDir, folds, branches, sessions.compaction, modelTermsFor(models)))
+			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+			defer cancel()
+			b, err := json.Marshal(sessionInfos(budgeted, store, partDir, folds, branches, sessions.compaction, modelTermsFor(models)))
 			return contracts.DataResult(string(b)), err
 		})
 }
@@ -188,7 +190,9 @@ func sessionOverviewVerb(src overviewSource) contracts.Cmd {
 	return contracts.New(nsSession, "overview").Reads().
 		Help(clitext.CmdHelpSessionOverview).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			b, err := json.Marshal(src.overviews(ctx))
+			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
+			defer cancel()
+			b, err := json.Marshal(src.overviews(budgeted))
 			return contracts.DataResult(string(b)), err
 		})
 }

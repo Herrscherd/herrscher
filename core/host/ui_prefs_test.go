@@ -439,16 +439,17 @@ func TestUIPrefsResetGuardRunsUnderTheLock(t *testing.T) {
 	current := uiPrefsGet(alex, t, profiles).Revision
 	const rewritten = `{"theme":"light"}`
 	profiles.mu.Lock()
+	release := sync.OnceFunc(profiles.mu.Unlock)
+	defer release()
 	done := make(chan error, 1)
 	go func() {
 		done <- uiPrefsReset(alex, profiles, uiPrefsRef(current))
 	}()
-	waitUntilParkedOn(t, "(*uiProfiles).reset", "sync.(*Mutex).lockSlow")
+	waitUntilParkedIn(t, "(*uiProfiles).reset", "sync.Mutex.Lock")
 	if err = os.WriteFile(path, []byte(rewritten), uiProfileFileMode); err != nil {
-		profiles.mu.Unlock()
 		t.Fatalf("rewrite under the lock = %v", err)
 	}
-	profiles.mu.Unlock()
+	release()
 	if refused := <-done; !errors.Is(refused, errUIProfileRevisionStale) {
 		t.Fatalf("reset = %v, want the stale refusal", refused)
 	}
@@ -458,24 +459,23 @@ func TestUIPrefsResetGuardRunsUnderTheLock(t *testing.T) {
 	}
 }
 
-func waitUntilParkedOn(t *testing.T, frames ...string) {
+func waitUntilParkedIn(t *testing.T, frame, state string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
+	buf := make([]byte, 64<<10)
 	for {
-		buf := make([]byte, 1<<20)
-		stack := string(buf[:runtime.Stack(buf, true)])
-		parked := true
-		for _, frame := range frames {
-			if !strings.Contains(stack, frame) {
-				parked = false
-				break
+		n := runtime.Stack(buf, true)
+		if n == len(buf) {
+			buf = make([]byte, 2*len(buf))
+			continue
+		}
+		for _, block := range strings.Split(string(buf[:n]), "\n\n") {
+			if strings.Contains(block, frame) && strings.Contains(block, "["+state+"]") {
+				return
 			}
 		}
-		if parked {
-			return
-		}
 		if time.Now().After(deadline) {
-			t.Fatalf("no goroutine parked in %v", frames)
+			t.Fatalf("no goroutine parked in %s with state [%s]", frame, state)
 		}
 		runtime.Gosched()
 	}

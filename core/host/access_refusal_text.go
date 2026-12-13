@@ -66,7 +66,7 @@ func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (
 		if err == nil {
 			return text, nil
 		}
-		failures = append(failures, fmt.Errorf("%s in %s: %w", attempt.key, attempt.lang.String(), err))
+		failures = append(failures, fmt.Errorf("%s/%s: %w", attempt.key, attempt.lang.String(), err))
 	}
 	return "", errors.Join(failures...)
 }

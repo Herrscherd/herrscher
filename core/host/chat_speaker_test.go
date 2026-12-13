@@ -225,3 +225,57 @@ func TestAPlainChoiceFromAForgedReservedPrincipalIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestSendRefusedToAGatewayGivesAccessRefusedWithAReason(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	linkedGateway(t, st, "viewer")
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
+	if !errors.Is(err, contracts.ErrAccessRefused) {
+		t.Fatalf("a viewer's refused message gave %v, want ErrAccessRefused", err)
+	}
+	if err.Error() == "" {
+		t.Fatal("the refusal given to the gateway has no reason")
+	}
+	if got := contracts.NoticeOf(err).Code; got != contracts.CodeAccessRefused {
+		t.Fatalf("the refusal notice is %v, want CodeAccessRefused", got)
+	}
+}
+
+func TestCreateRefusedToAGatewayGivesAccessRefusedWithAReason(t *testing.T) {
+	var got contracts.Input
+	h := hubWith(t, []string{"session", "create"}, &got)
+	linkedGateway(t, h.st, "member")
+	_, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:1"), contracts.CreateSession{Name: "main"})
+	if !errors.Is(err, contracts.ErrAccessRefused) {
+		t.Fatalf("a member's refused create gave %v, want ErrAccessRefused", err)
+	}
+	if err.Error() == "" {
+		t.Fatal("the refusal given to the gateway has no reason")
+	}
+	if contracts.NoticeOf(err).Code != contracts.CodeAccessRefused {
+		t.Fatalf("the refusal notice is not CodeAccessRefused: %v", err)
+	}
+}
+
+func TestSendFromAnUnlinkedIdentityOnAPersonsSessionKeepsItsCauseUnderAccessRefused(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
+	if !errors.Is(err, contracts.ErrAccessRefused) {
+		t.Fatalf("an unlinked identity's refusal gave %v, want ErrAccessRefused", err)
+	}
+	if !errors.Is(err, errIdentityUnlinked) {
+		t.Fatalf("the refusal lost its cause: %v", err)
+	}
+}
+
+func TestSendToAnAbsentSessionByALinkedOperatorGivesErrNoSession(t *testing.T) {
+	st := authzState(t, nil, nil)
+	linkedGateway(t, st, "operator")
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "absente", contracts.Inbound{Text: "x"})
+	if !errors.Is(err, contracts.ErrNoSession) {
+		t.Fatalf("a message to an absent session gave %v, want ErrNoSession", err)
+	}
+}

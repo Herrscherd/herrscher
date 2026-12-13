@@ -42,6 +42,11 @@ A gateway that claims a reserved principal (`local`, `session:<name>`,
 `device:<id>`) is treated as an unlinked identity that may do nothing, so it can
 neither talk, answer a choice nor create.
 
+A refusal of `session send` or `session create` reaches the gateway as an access
+refusal carrying the reason the host wrote, in the host's language, with its
+remedy, so the channel can say why it was refused. A session that does not exist
+still answers as it did: the gateway gets no session.
+
 ## Roles
 
 Each identity holds a role through `role grant`, as before. The roles are:

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -500,17 +501,49 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 func (h *hub) admitChat(ctx context.Context, name string) error {
 	guest, err := h.admitSpeaker(ctx, "send", name)
 	if err != nil {
-		return err
+		return accessRefused(err)
 	}
 	if guest && !h.guestMayTalkTo(name) {
-		return h.localized(errIdentityUnlinked)
+		return accessRefused(h.localized(errIdentityUnlinked))
 	}
 	return nil
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
-	return h.admitSpeaker(ctx, "create", name)
+	guest, err := h.admitSpeaker(ctx, "create", name)
+	return guest, accessRefused(err)
 }
+
+const maxAccessReasonRunes = 1000
+
+func accessRefused(err error) error {
+	if err == nil || !isAccessRefusal(err) {
+		return err
+	}
+	return refusedAccessError{notice: contracts.AccessRefused(accessReason(err)), cause: err}
+}
+
+func isAccessRefusal(err error) bool {
+	_, denied := errors.AsType[*accessDeniedError](err)
+	return denied || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared)
+}
+
+func accessReason(err error) string {
+	reason := err.Error()
+	if runes := []rune(reason); len(runes) > maxAccessReasonRunes {
+		return string(runes[:maxAccessReasonRunes])
+	}
+	return reason
+}
+
+type refusedAccessError struct {
+	notice error
+	cause  error
+}
+
+func (e refusedAccessError) Error() string { return e.notice.Error() }
+
+func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
 
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
 	principal := principalOf(ctx)

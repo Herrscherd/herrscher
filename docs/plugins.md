@@ -278,9 +278,9 @@ itself holds for an agent, which sees no `agents`. The agent view carries
 
 Every connector family serves this same listing. Each declared connector gets its own
 `list` verb (registered in `connectorVerbs.commands`, `core/host/connector_cmd.go`),
-which calls `connectorVerbs.list` (`core/host/connector_cmd.go`), which encodes the `[]connectors.Listing` of
-`Service.Visible` (`core/connectors/service.go`, type `Listing` in
-`core/connectors/instance.go`).
+which calls `connectorVerbs.list` (`core/host/connector_cmd.go`), which encodes the
+`[]connectors.Listing` of `Service.Visible` (`core/connectors/service.go`, type
+`Listing` in `core/connectors/instance.go`).
 
 `core/host/connector_list_json_test.go` pins the text: a renamed field, a `null` for
 the empty listing, a dropped `omitempty` on `folders` or `default`, a reordered

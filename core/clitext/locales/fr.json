@@ -9892,6 +9892,41 @@
     "other": "retirer un partage et couper les accès qu'il donnait"
   },
   {
+    "id": "cli.help.cmd.connection.request",
+    "description": "Partage : cli.help.cmd.connection.request",
+    "other": "demander au propriétaire d'une connexion de la partager avec vous"
+  },
+  {
+    "id": "cli.host.connection.access_once",
+    "description": "Partage : cli.host.connection.access_once",
+    "other": "{{.Person}} peut utiliser {{.Connection}} pour cet usage unique"
+  },
+  {
+    "id": "cli.host.connection.access_always",
+    "description": "Partage : cli.host.connection.access_always",
+    "other": "{{.Connection}} est désormais partagée avec {{.Person}} au niveau lire"
+  },
+  {
+    "id": "cli.host.connection.access_held",
+    "description": "Partage : cli.host.connection.access_held",
+    "other": "{{.Person}} détient déjà {{.Connection}}"
+  },
+  {
+    "id": "cli.host.fault.access_unanswered",
+    "description": "Partage : cli.host.fault.access_unanswered",
+    "other": "herrscher : personne n'a répondu à la demande d'accès à cette connexion, elle reste non partagée"
+  },
+  {
+    "id": "cli.host.fault.access_denied",
+    "description": "Partage : cli.host.fault.access_denied",
+    "other": "herrscher : le propriétaire de cette connexion a refusé de la partager"
+  },
+  {
+    "id": "cli.host.fault.access_not_owner",
+    "description": "Partage : cli.host.fault.access_not_owner",
+    "other": "herrscher : seul le propriétaire de cette connexion répond à sa demande d'accès"
+  },
+  {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
     "other": "le niveau accordé : lire, écrire, envoyer ou administrer"

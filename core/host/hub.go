@@ -612,6 +612,9 @@ func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) 
 }
 
 func (h *hub) Pick(name, value string) bool {
+	if strings.HasPrefix(value, accessPickPrefix) {
+		return false
+	}
 	if answerApprovalPick(h.approvals, name, value) {
 		return true
 	}

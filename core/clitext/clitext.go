@@ -190,6 +190,7 @@ const (
 	ParamCategory   = "Category"
 	ParamOwner      = "Owner"
 	ParamPerson     = "Person"
+	ParamConnection = "Connection"
 	ParamLevel      = "Level"
 	ParamResource   = "Resource"
 	ParamFailure    = "Failure"

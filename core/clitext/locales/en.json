@@ -9907,6 +9907,41 @@
     "other": "remove a share and end the grants it gave"
   },
   {
+    "id": "cli.help.cmd.connection.request",
+    "description": "Partage : cli.help.cmd.connection.request",
+    "other": "ask the owner of a connection to share it with you"
+  },
+  {
+    "id": "cli.host.connection.access_once",
+    "description": "Partage : cli.host.connection.access_once",
+    "other": "{{.Person}} may use {{.Connection}} for this one use"
+  },
+  {
+    "id": "cli.host.connection.access_always",
+    "description": "Partage : cli.host.connection.access_always",
+    "other": "{{.Connection}} is now shared with {{.Person}} at read level"
+  },
+  {
+    "id": "cli.host.connection.access_held",
+    "description": "Partage : cli.host.connection.access_held",
+    "other": "{{.Person}} already holds {{.Connection}}"
+  },
+  {
+    "id": "cli.host.fault.access_unanswered",
+    "description": "Partage : cli.host.fault.access_unanswered",
+    "other": "herrscher: nobody answered the access question for this connection, so it stays unshared"
+  },
+  {
+    "id": "cli.host.fault.access_denied",
+    "description": "Partage : cli.host.fault.access_denied",
+    "other": "herrscher: the owner of this connection refused to share it"
+  },
+  {
+    "id": "cli.host.fault.access_not_owner",
+    "description": "Partage : cli.host.fault.access_not_owner",
+    "other": "herrscher: only the owner of this connection answers its access question"
+  },
+  {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
     "other": "the level granted: lire, écrire, envoyer or administrer"

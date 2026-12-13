@@ -21,6 +21,7 @@ var errLinkUnconfirmed = errors.New("a sign in link was posted with an error, so
 
 type sessionTable struct {
 	mu          sync.Mutex
+	access      *accessTable
 	onRegister  func(name string)
 	m           map[string]*sessionDriver
 	watchers    map[string]*sessionDriver
@@ -65,7 +66,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), access: newAccessTable(), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
 	table.prSightings = newPRSightings(prwatch.SystemClock())
 	return table

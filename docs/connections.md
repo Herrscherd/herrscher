@@ -116,6 +116,36 @@ Provider keys (`provider:<provider>`) and gateways (`gateway:<vendor>`) belong t
 the daemon configuration, not to a person: they are not shared, and every
 session leases them at the `écrire` level.
 
+## Access questions
+
+When a session leases a connection for a person who holds no share on it, the
+lease does not always refuse at once. If the owner has a running session, that
+session shows the person's name and the connection, with three answers on its
+gateway buttons:
+
+- `once`: one lease is issued from this answer, and it is spent by the first
+  lease. Nothing is written to the shares.
+- `always`: a share at the `lire` level is written with the origin `always`, and
+  the lease is issued from it. Later leases come from the share.
+- `deny`: the lease is refused.
+
+Only the owner of the connection, or a person holding the Gérer right on it, can
+answer. Another person pressing a button is refused and the question stays open.
+The question waits for five minutes. If nobody answers in that time, or the owner
+has no running session to receive it, the lease is refused as unanswered and the
+connection stays unshared. An answer that arrives after the question has expired
+is refused.
+
+`connection request <type:name>` asks the same question on behalf of the caller,
+from a chat or a terminal. A person who already owns the connection or holds a
+share on it gets a message saying so, without a question. The answers are the
+same: `once` records a single use, `always` writes a `chat` share at the `lire`
+level. An agent may run `connection request`, and only that: it cannot share,
+unshare, add or revoke a connection.
+
+A `once` answer lives in the daemon's memory, so a restart drops it before it is
+spent. An `always` answer is written to the state like any share.
+
 ## Commands
 
 | Command | What it does | Who runs it |
@@ -128,6 +158,7 @@ session leases them at the `écrire` level.
 | `connection share <type:name> <person> [--access <level>]` | Gives a person a level on a connection. | Gérer right on the connection |
 | `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
 | `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
+| `connection request <type:name>` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
 | `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
 
 A computed connection is created by the verb of its source:

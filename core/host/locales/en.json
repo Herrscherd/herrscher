@@ -508,6 +508,11 @@
     "other": "allow {{.Request}}?"
   },
   {
+    "id": "access.prompt",
+    "description": "The question the owner of a connection answers when someone asks to use it, Person names who asks and Connection the connection",
+    "other": "{{.Person}} asks to use {{.Connection}}: once, always, or deny?"
+  },
+  {
     "id": "approval.hint",
     "description": "The line that tells the operator how to answer an approval from the command line, Command is the approve command and Help the help command",
     "other": " (answer with `{{.Command}}`, see `{{.Help}}`)"

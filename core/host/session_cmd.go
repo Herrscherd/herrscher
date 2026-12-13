@@ -46,7 +46,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 		reg,
 		seedVerb(sessions, store, layout, instID, seedCoord, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendVerb(sessions),
-		sessionPickVerb(cliMessages, lang, approvals, sessions),
+		sessionPickVerb(cliMessages, lang, store, approvals, sessions),
 		sessionInfoVerb(store, partDir, sessions, models, folds, branches),
 		sessionChangesVerb(cliMessages, lang, store),
 		sessionOverviewVerb(overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen}),
@@ -217,13 +217,19 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 	return lines
 }
 
-func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
+func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "pick").
 		Help(clitext.CmdHelpSessionPick).
 		Param(paramName, clitext.CmdParamSessionPickName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			name, value := input.Get(paramName), input.Get("value")
+			if strings.HasPrefix(value, accessPickPrefix) {
+				if err := answerAccessPick(ctx, store, sessions.access, value); err != nil {
+					return contracts.Result{}, err
+				}
+				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+			}
 			if answerApprovalPick(approvals, name, value) || sessions.pick(name, value) {
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}

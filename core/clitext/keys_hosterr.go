@@ -88,6 +88,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.ui_profile_too_large":            nil,
 		"cli.host.fault.ui_profile_not_json":             nil,
 		"cli.host.fault.ui_profile_no_person":            nil,
+		"cli.host.fault.ui_profile_revision_stale":       nil,
 		"cli.host.fault.env_key":                         nil,
 		"cli.host.fault.env_value":                       nil,
 		"cli.host.fault.env_no_file":                     nil,

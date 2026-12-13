@@ -10106,6 +10106,8 @@
     "description": "Help of the param profile of ui prefs set",
     "other": "the profile to keep, a JSON value of at most 256 KiB"
   },
+  {"id": "cli.help.param.ui.revision", "description": "Help of the param revision of ui prefs get", "other": "print the profile in a JSON object with its revision: {\"revision\": ..., \"profile\": ...}"},
+  {"id": "cli.help.param.ui.if_revision", "description": "Help of the param if-revision of ui prefs set", "other": "save only if the stored profile still has this revision, the one ui prefs get printed"},
   {
     "id": "cli.host.fault.ui_profile_too_large",
     "description": "Error of a host command shown to the operator (interface profile too large)",
@@ -10121,6 +10123,7 @@
     "description": "Error of a host command shown to the operator (caller linked to no person)",
     "other": "this caller is linked to no person, so it has no interface profile: link it with `person link`"
   },
+  {"id": "cli.host.fault.ui_profile_revision_stale", "description": "Error of a host command shown to the operator (interface profile changed since it was read)", "other": "the interface profile changed since it was read: read it again, merge your changes, then retry"},
   {
     "id": "cli.usage.group.access",
     "description": "Usage title: the commands on hosts and access",

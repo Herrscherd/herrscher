@@ -29,6 +29,8 @@ const (
 	CmdHelpUIPrefsSet                     = "cli.help.cmd.ui.prefs.set"
 	CmdHelpUIPrefsReset                   = "cli.help.cmd.ui.prefs.reset"
 	CmdParamUIProfile                     = "cli.help.param.ui.profile"
+	CmdParamUIRevision                    = "cli.help.param.ui.revision"
+	CmdParamUIIfRevision                  = "cli.help.param.ui.if_revision"
 	CmdHelpMemoryForget                   = "cli.help.cmd.memory.forget"
 	CmdHelpMemoryLocate                   = "cli.help.cmd.memory.locate"
 	CmdHelpMemoryRecord                   = "cli.help.cmd.memory.record"
@@ -289,6 +291,8 @@ func helpKeys() map[Key][]string {
 		CmdHelpUIPrefsSet:                     nil,
 		CmdHelpUIPrefsReset:                   nil,
 		CmdParamUIProfile:                     nil,
+		CmdParamUIRevision:                    nil,
+		CmdParamUIIfRevision:                  nil,
 		CmdHelpMemoryForget:                   nil,
 		CmdHelpMemoryLocate:                   nil,
 		CmdHelpMemoryRecord:                   nil,

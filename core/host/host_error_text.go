@@ -148,6 +148,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errUIProfileTooLarge, "cli.host.fault.ui_profile_too_large"},
 		{errUIProfileNotJSON, "cli.host.fault.ui_profile_not_json"},
 		{errUIProfileNoPerson, "cli.host.fault.ui_profile_no_person"},
+		{errUIProfileRevisionStale, "cli.host.fault.ui_profile_revision_stale"},
 		{errSourceNotSet, "cli.host.fault.source_not_set"},
 		{errWorktreeSubcommand, "cli.host.fault.worktree_subcommand"},
 		{errWorktreeMaterializeRequired, "cli.host.fault.worktree_materialize_required"},

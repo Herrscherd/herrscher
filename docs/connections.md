@@ -169,8 +169,9 @@ by default; any other value is refused with the list of levels. An unknown
 connection is refused at once. An agent may run `connection request`, and only
 that: it cannot share, unshare, add or revoke a connection.
 
-A session started by a seed refuses its lease directly, without a question,
-because no owner is present to answer one.
+A one-shot seed (`herrscher session seed` run without the daemon) refuses its lease
+directly, without a question, because no owner is present to answer one. A
+seed started by the daemon asks the owner like any other session.
 
 The four levels are global to the contracts: the list of levels a connection
 offers is therefore this same list, for every connection type.

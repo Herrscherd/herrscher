@@ -442,7 +442,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	if _, held := store.ShareOf(connID, person); held {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
-	if store.AccessDenied(connID, person, time.Now()) {
+	if store.AccessDenied(connID, person, sessions.accessNow()) {
 		return "", errAccessDenied
 	}
 	if err := sessions.askAccess(ctx, store, connID, person, level, state.ShareOriginChat); err != nil && !errors.Is(err, errAccessAsked) {
@@ -498,4 +498,11 @@ func accessPendingEntries(ctx context.Context, store *state.State, sessions *ses
 		entries = append(entries, PendingApproval{ID: question.id, Session: question.session, Tool: accessTool, Subject: question.connection + " " + question.person, Age: now.Sub(question.asked)})
 	}
 	return entries
+}
+
+func (s *sessionTable) accessNow() time.Time {
+	if s == nil || s.access == nil {
+		return time.Now()
+	}
+	return s.access.now()
 }

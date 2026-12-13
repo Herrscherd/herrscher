@@ -10,8 +10,10 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func addManagerOfConnection(t *testing.T, store *state.State, person string) {
@@ -168,5 +170,33 @@ func requireNoToken(t *testing.T, where, text string) {
 	t.Helper()
 	if strings.Contains(text, tokenSentinel) {
 		t.Fatalf("%s carries the connection token", where)
+	}
+}
+
+func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.T) {
+	isolateTokenTest(t)
+	store := shareTestStore(t, shareTestConnection)
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	sessions := accessTestSessions(&clock)
+	req := accessTestRequest(store, sessions)
+	req.Vendor = backendfixture.Kind
+	level := tokenLeaseLevel(req, backendfixture.Kind)
+	if _, err := accessLease(context.Background(), req, level); !errors.Is(err, errAccessAsked) {
+		t.Fatalf("lease err = %v, want errAccessAsked", err)
+	}
+	id := accessTestPending(t, sessions).id
+	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+		t.Fatalf("once: %v", err)
+	}
+
+	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
+	build := req
+	build.Plugins = []contracts.Plugin{fixturePlugin(reader.read)}
+	build.Limits = &usage.LimitsCache{Now: time.Now, Timeout: time.Second}
+	if _, _, err := buildBackend(t.Context(), newHostMessages(), build); !errors.Is(err, errBackendStarted) {
+		t.Fatalf("build err = %v, want the plugin failure after the lease", err)
+	}
+	if _, err := accessLease(context.Background(), req, level); err != nil {
+		t.Fatalf("lease after the failed build: %v, want the once grant given back", err)
 	}
 }

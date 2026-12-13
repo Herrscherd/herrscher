@@ -171,6 +171,16 @@ busy session still refuses at once. A caller that goes away stops the wait too.
 operator asks for it, and it runs only between two turns. A turn in progress, or messages still queued
 for the session, refuses the move before anything is touched.
 
+A session can ask to move itself: when `--name` is the session the call runs in, the daemon checks the
+request as usual, replies at once that the move runs when this turn ends, and performs it after the turn,
+waiting at most 30 minutes as `--wait` does. An agent's `session move` still waits for the operator's
+approval first. If the deferred move fails, the session stays on its origin host, the daemon logs the
+reason, and the session receives a notice of it at its next turn.
+
+`herrscher session handoff --name <session> --to <new> --host <host>` starts the new session on another
+host. An agent uses this to choose the machine of the conversation it hands off, within the same limit of
+three handoffs an hour for its session tree.
+
 What travels:
 
 - the unpublished work of the worktree: local commits, tracked changes, and untracked files that are

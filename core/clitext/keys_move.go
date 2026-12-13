@@ -5,6 +5,8 @@ const (
 	SessionMoved                      = "cli.session.move.done"
 	SessionMovedNoResume              = "cli.session.move.no_resume"
 	SessionMoveOriginLeft             = "cli.session.move.origin_left"
+	SessionMoveDeferred               = "cli.session.move.deferred"
+	SessionMoveDeferredFailed         = "cli.session.move.deferred_failed"
 	CmdHelpSessionMove                = "cli.help.cmd.session.move"
 	CmdParamSessionMoveName           = "cli.help.param.session.move.name"
 	CmdParamSessionMoveHost           = "cli.help.param.session.move.host"
@@ -46,6 +48,8 @@ func moveKeys() map[Key][]string {
 		SessionMoved:                      {ParamName, ParamHost},
 		SessionMovedNoResume:              {ParamName, ParamHost},
 		SessionMoveOriginLeft:             {ParamName, ParamErr},
+		SessionMoveDeferred:               {ParamName, ParamHost},
+		SessionMoveDeferredFailed:         {ParamName, ParamHost, ParamErr},
 		CmdHelpSessionMove:                nil,
 		CmdParamSessionMoveName:           nil,
 		CmdParamSessionMoveHost:           nil,

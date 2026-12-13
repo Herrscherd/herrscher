@@ -180,6 +180,7 @@ func sessionHandoffVerb(deps handoffDeps) contracts.Cmd {
 		Param("project", clitext.CmdParamSessionHandoffProject, false).
 		Param("model", clitext.CmdParamSessionHandoffModel, false).
 		Param("vendor", clitext.CmdParamSessionHandoffVendor, false).
+		Param(paramMoveHost, clitext.CmdParamSessionHandoffHost, false).
 		Param("account", clitext.CmdParamSessionHandoffAccount, false).
 		Param(paramUnder, clitext.CmdParamSessionHandoffUnder, false).
 		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false).
@@ -302,7 +303,7 @@ func inheritedAccountError(messages *hostMessages, input contracts.Input, source
 
 func retryCommand(source string, input contracts.Input) string {
 	parts := []string{"herrscher", paramSession, verbHandoff, retryFlag(paramName, source)}
-	for _, key := range []string{paramTo, paramProject, "model", "vendor", paramUnder, paramChannel} {
+	for _, key := range []string{paramTo, paramProject, "model", "vendor", paramMoveHost, paramUnder, paramChannel} {
 		if value := input.Get(key); value != "" {
 			parts = append(parts, retryFlag(key, value))
 		}
@@ -338,7 +339,7 @@ func newSessionArgs(target, account string, input contracts.Input, parent string
 	if account != "" {
 		args["account"] = account
 	}
-	for _, key := range []string{"project", "model", "vendor", paramUnder, paramChannel} {
+	for _, key := range []string{"project", "model", "vendor", paramMoveHost, paramUnder, paramChannel} {
 		if value := input.Get(key); value != "" {
 			args[key] = value
 		}

@@ -193,6 +193,7 @@ const (
 	CmdParamSessionHandoffAccount         = "cli.help.param.session.handoff.account"
 	CmdParamSessionHandoffChannelID       = "cli.help.param.session.handoff.channel-id"
 	CmdParamSessionHandoffModel           = "cli.help.param.session.handoff.model"
+	CmdParamSessionHandoffHost            = "cli.help.param.session.handoff.host"
 	CmdParamSessionHandoffName            = "cli.help.param.session.handoff.name"
 	CmdParamSessionHandoffProject         = "cli.help.param.session.handoff.project"
 	CmdParamSessionHandoffTo              = "cli.help.param.session.handoff.to"
@@ -449,6 +450,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionHandoffAccount:         nil,
 		CmdParamSessionHandoffChannelID:       nil,
 		CmdParamSessionHandoffModel:           nil,
+		CmdParamSessionHandoffHost:            nil,
 		CmdParamSessionHandoffName:            nil,
 		CmdParamSessionHandoffProject:         nil,
 		CmdParamSessionHandoffTo:              nil,

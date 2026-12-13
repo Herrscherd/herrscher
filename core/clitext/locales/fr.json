@@ -1449,6 +1449,16 @@
     "other": "l'ancien worktree de {{.Name}} reste sur son hôte d'origine : {{.Err}}"
   },
   {
+    "id": "cli.session.move.deferred",
+    "description": "Reply of a session move that a session asked for on itself: it runs when the current turn ends",
+    "other": "la session {{.Name}} migrera vers {{.Host}} à la fin de ce tour"
+  },
+  {
+    "id": "cli.session.move.deferred_failed",
+    "description": "Notice seeded into a session whose deferred move failed: it stayed on its origin host, and why",
+    "other": "le déplacement de {{.Name}} vers {{.Host}} n'a pas eu lieu, la session reste sur son hôte d'origine : {{.Err}}"
+  },
+  {
     "id": "cli.help.cmd.session.move",
     "description": "Aide de la commande session move",
     "other": "déplacer une session entre deux tours vers un autre hôte"
@@ -1811,7 +1821,7 @@
   {
     "id": "cli.help.cmd.session.handoff",
     "description": "Help of the command session handoff",
-    "other": "démarrer une nouvelle session dont le premier message est un brief que cette session rédige ; sans --to, rien n'est créé et la commande indique comment ouvrir cette session à la place. Ce n'est pas le transfert ⟢ handoff: trailer, qui passe une tâche à un autre agent dans le flux de coordination. Un appelant agent rattache la nouvelle session sous sa source, ne peut pas choisir --under ni --channel-id, et obtient au plus 3 transmissions par heure pour toute son arborescence de sessions, une à la fois ; une transmission compte dès que son brief démarre, même si elle échoue ensuite ; un compte refusé ne coûte ni brief ni place, sauf si son profil est retiré entre la vérification et la création ; l'opérateur n'a pas cette limite. Quand l'opérateur ferme une session, ses enfants directs deviennent des racines et leur quota repart. Cette limite est un garde-fou local, pas une frontière de sécurité : le socket de l'opérateur est accessible au même utilisateur, et son état se réinitialise au redémarrage du démon"
+    "other": "démarrer une nouvelle session dont le premier message est un brief que cette session rédige ; sans --to, rien n'est créé et la commande indique comment ouvrir cette session à la place. Ce n'est pas le transfert ⟢ handoff: trailer, qui passe une tâche à un autre agent dans le flux de coordination. Un appelant agent rattache la nouvelle session sous sa source, peut choisir sa machine avec --host, ne peut pas choisir --under ni --channel-id, et obtient au plus 3 transmissions par heure pour toute son arborescence de sessions, une à la fois ; une transmission compte dès que son brief démarre, même si elle échoue ensuite ; un compte refusé ne coûte ni brief ni place, sauf si son profil est retiré entre la vérification et la création ; l'opérateur n'a pas cette limite. Quand l'opérateur ferme une session, ses enfants directs deviennent des racines et leur quota repart. Cette limite est un garde-fou local, pas une frontière de sécurité : le socket de l'opérateur est accessible au même utilisateur, et son état se réinitialise au redémarrage du démon"
   },
   {
     "id": "cli.help.param.session.handoff.name",
@@ -1837,6 +1847,11 @@
     "id": "cli.help.param.session.handoff.vendor",
     "description": "Help of the --vendor param of the command session handoff",
     "other": "fournisseur du backend d'agent pour la nouvelle session, l'un des backends installés"
+  },
+  {
+    "id": "cli.help.param.session.handoff.host",
+    "description": "Help of the --host param of the command session handoff",
+    "other": "machine où tourne la nouvelle session, telle que listée par host list ; un agent la nomme pour choisir sa machine"
   },
   {
     "id": "cli.help.param.session.handoff.account",

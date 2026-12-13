@@ -132,6 +132,11 @@ func DeliverHandoff(ctx context.Context, log *slog.Logger, seed func(name, task 
 	return deliverSeed(ctx, seed, name, text)
 }
 
+// DeliverSeed hands a task to a session, retrying while the session is not ready to take it.
+func DeliverSeed(ctx context.Context, seed func(name, task string) bool, name, task string) bool {
+	return deliverSeed(ctx, seed, name, task)
+}
+
 func deliverSeed(ctx context.Context, seed func(name, task string) bool, name, task string) bool {
 	for range 20 {
 		if seed(name, task) {

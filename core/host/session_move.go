@@ -51,6 +51,7 @@ type moveWaitPolicy struct {
 
 type moveDeps struct {
 	cliMessages *clitext.Messages
+	messages    *hostMessages
 	lang        languageSource
 	store       *state.State
 	wait        moveWaitPolicy
@@ -60,19 +61,24 @@ type moveDeps struct {
 	setMoved    func(name, host, worktree, token string) error
 	restart     func(sess state.Session) error
 	handoff     func(ctx context.Context, name string) bool
+	seed        func(name, task string) bool
+	spawn       func(run func())
 }
 
 type moveServices struct {
-	reserve func(ctx context.Context, host string) (*state.HostSlot, error)
-	sides   func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
-	claim   func(session string) (func(), bool)
-	restart func(sess state.Session) error
-	handoff func(ctx context.Context, name string) bool
+	messages *hostMessages
+	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
+	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	claim    func(session string) (func(), bool)
+	restart  func(sess state.Session) error
+	handoff  func(ctx context.Context, name string) bool
+	seed     func(name, task string) bool
 }
 
 func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *state.State, services moveServices) moveDeps {
 	return moveDeps{
 		cliMessages: cliMessages,
+		messages:    services.messages,
 		lang:        lang,
 		store:       store,
 		wait:        moveWaitPolicy{poll: moveWaitPoll, limit: moveWaitLimit},
@@ -82,6 +88,8 @@ func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *stat
 		setMoved:    store.SetMovedSession,
 		restart:     services.restart,
 		handoff:     services.handoff,
+		seed:        services.seed,
+		spawn:       func(run func()) { go run() },
 	}
 }
 
@@ -98,15 +106,17 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 
 func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string) contracts.Cmd {
 	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, moveServices{
-		reserve: placer.reserveMoveSlot,
-		sides:   placer.moveSidesFor,
-		claim:   sessions.claimIdle,
+		messages: placer.messages,
+		reserve:  placer.reserveMoveSlot,
+		sides:    placer.moveSidesFor,
+		claim:    sessions.claimIdle,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},
 		handoff: func(ctx context.Context, name string) bool {
 			return manager.DeliverHandoff(ctx, store.Log(), sessions.Seed, state.TranscriptPath(partDir, name), name)
 		},
+		seed: sessions.Seed,
 	}))
 }
 
@@ -151,11 +161,23 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 			return "", err
 		}
 	}
-	release, err := d.claimTurn(ctx, name, input.Bool(paramMoveWait))
+	if principalOf(ctx).Session == name {
+		d.spawn(d.deferred(ctx, name, destination))
+		return d.deferredReply(name, destination), nil
+	}
+	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))
+}
+
+func (d moveDeps) execute(ctx context.Context, name, destination string, wait bool) (string, error) {
+	release, err := d.claimTurn(ctx, name, wait)
 	if err != nil {
 		return "", err
 	}
 	defer release()
+	sess, found := d.store.FindSession(name)
+	if !found {
+		return "", &NotFoundError{Kind: kindSession, Name: name}
+	}
 	slot, err := d.reserve(ctx, destination)
 	if err != nil {
 		return "", err
@@ -177,6 +199,45 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 		return "", moveFailure(err)
 	}
 	return d.reply(name, destination, outcome, sess), nil
+}
+
+func (d moveDeps) deferred(ctx context.Context, name, destination string) func() {
+	detached := context.WithoutCancel(ctx)
+	return func() {
+		if _, err := d.execute(detached, name, destination, true); err != nil {
+			d.reportDeferred(detached, name, destination, err)
+		}
+	}
+}
+
+func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, err error) {
+	host := hostLabel(destination)
+	lang := namedSessionLanguage(d.store, name, d.lang())
+	d.store.Log().Warn("session move deferred to the end of its turn failed", "session", name, "host", host, "err", err)
+	reason := localizeHostError(d.messages, d.cliMessages, lang, err).Error()
+	notice := replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
+		clitext.ParamName: name,
+		clitext.ParamHost: host,
+		clitext.ParamErr:  reason,
+	})
+	if !manager.DeliverSeed(ctx, d.seed, name, notice) {
+		d.store.Log().Warn("session move notice not delivered", "session", name)
+	}
+}
+
+func (d moveDeps) deferredReply(name, destination string) string {
+	lang := namedSessionLanguage(d.store, name, d.lang())
+	return replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferred, clitext.Params{
+		clitext.ParamName: name,
+		clitext.ParamHost: hostLabel(destination),
+	})
+}
+
+func hostLabel(destination string) string {
+	if destination == "" {
+		return state.LocalHost
+	}
+	return destination
 }
 
 func (d moveDeps) claimTurn(ctx context.Context, name string, wait bool) (func(), error) {
@@ -482,10 +543,7 @@ func createAt(ctx context.Context, want string, create func(context.Context) (st
 func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, sess state.Session) string {
 	lang := namedSessionLanguage(d.store, sess.Name, d.lang())
 	text := replyText(d.cliMessages, lang)
-	host := destination
-	if host == "" {
-		host = state.LocalHost
-	}
+	host := hostLabel(destination)
 	key := clitext.Key(clitext.SessionMoved)
 	if !outcome.Resumed {
 		key = clitext.Key(clitext.SessionMovedNoResume)

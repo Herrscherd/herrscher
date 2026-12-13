@@ -23,7 +23,7 @@ require (
 	github.com/Herrscherd/herrscher-pixellab-backend v0.1.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.2.1-0.20261209042816-88db2115cea5
 	github.com/Herrscherd/herrscher-superset-skills v0.4.1-0.20261211052040-134dce318635
-	github.com/Herrscherd/herrscher-telegram-gateway v0.6.1-0.20261211052025-0b92639f1a6c
+	github.com/Herrscherd/herrscher-telegram-gateway v0.7.0
 	github.com/Herrscherd/herrscher-transport v0.8.1
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1

@@ -261,7 +261,9 @@ func (h *hub) displaySubject(path []string, input contracts.Input, subject strin
 func (h *hub) escalate(ctx context.Context, session string, path []string, subject, shown string) (admission, error) {
 	decision, reason := h.desk.decideVerb(ctx, session, approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown})
 	if decision != approval.Allow {
-		h.announce(session, contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, shown), contracts.Text(detailParam, reason)}})
+		verb := strings.Join(path, " ")
+		detail := h.desk.approvals.text("approval.denied", requestParams(approval.Request{Tool: approval.VerbTool, Subject: verb}))
+		h.announce(session, contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, verb), contracts.Text(detailParam, detail)}})
 		return admission{}, &accessDeniedError{Reason: reason}
 	}
 	if err := h.selfRestarts.admit(session, strings.Join(path, " ")); err != nil {
@@ -533,9 +535,6 @@ func isChatPrincipal(ctx context.Context) bool {
 }
 
 func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) error {
-	if !isChatPrincipal(ctx) {
-		return err
-	}
 	return h.accessRefused(ctx, h.targetSessionOf(args), err)
 }
 

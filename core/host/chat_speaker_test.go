@@ -381,7 +381,7 @@ func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	h := chatHub(t, st)
 	guard := &accessDeniedError{Reason: `herrscher: session "sam" already restarted the daemon`}
-	err := h.accessRefused(context.Background(), "revue", guard)
+	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", guard)
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a guard refusal gave %v, want ErrAccessRefused", err)
 	}
@@ -430,7 +430,7 @@ func TestSendRefusalForAnUnlinkedIdentityGivesItsRemedy(t *testing.T) {
 func TestAccessRefusalWithAnUnmappedKindGivesTheGenericText(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	h := chatHub(t, st)
-	err := h.accessRefused(context.Background(), "revue", &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
+	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
 	if got := err.Error(); got != accessGenericEN {
 		t.Fatalf("reason = %q, want the generic text %q", got, accessGenericEN)
 	}

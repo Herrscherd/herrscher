@@ -392,3 +392,27 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 		t.Fatal("a refused verb must come back as an error")
 	}
 }
+
+func TestAnEscalatedVerbNoticeCarriesItsVerbAndNoArguments(t *testing.T) {
+	rig := newEscalationRig(t)
+	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Bash(marker-alex)"})
+	pending := onlyPending(t, rig.approvals)
+	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {
+		t.Fatal("the question vanished before the operator answered")
+	}
+	if err := <-done; err == nil {
+		t.Fatal("a refused verb must come back as an error")
+	}
+	notices := rig.events.all()
+	if len(notices) == 0 {
+		t.Fatal("no notice of the refused verb reached the session")
+	}
+	for _, notice := range notices {
+		if strings.Contains(notice, "marker-alex") {
+			t.Fatalf("the notice to the session carries the arguments of the verb: %q", notice)
+		}
+	}
+	if !slices.ContainsFunc(notices, func(notice string) bool { return strings.Contains(notice, "approve rule") }) {
+		t.Fatalf("the notice does not name the verb: %q", notices)
+	}
+}

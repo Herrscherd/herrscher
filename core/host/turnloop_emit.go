@@ -44,13 +44,12 @@ func languageTag(lang i18n.Language) string {
 }
 
 func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
+	event.SessionIncarnation = d.incarnation
 	if d.activeTurnID != "" {
-		event.SessionIncarnation = d.incarnation
 		event.TurnID = d.activeTurnID
 		event.Agent = d.agent
 		return event
 	}
-	event.SessionIncarnation = ""
 	event.TurnID = d.pickTurnID
 	event.Agent = ""
 	return event

@@ -69,8 +69,8 @@ func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 	if _, err := rig.catalog.Find("box"); err == nil {
 		t.Fatal("the catalogue still holds box: the add was not undone")
 	}
-	if len(tokens.slots) != 0 {
-		t.Fatalf("tokens of the undone add were kept: %d slot(s)", len(tokens.slots))
+	if tokens.count() != 0 {
+		t.Fatalf("tokens of the undone add were kept: %d slot(s)", tokens.count())
 	}
 	assertDeclaredOwnedBy(t, rig.store)
 }
@@ -297,8 +297,8 @@ func TestAnOAuthAddOverADeclaredConnectionPostsNoSignInLink(t *testing.T) {
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("%d sign-in message(s) posted for a connection already declared, want none", len(private))
 	}
-	if len(tokens.slots) != 0 {
-		t.Fatalf("tokens were saved for a refused add: %d slot(s)", len(tokens.slots))
+	if tokens.count() != 0 {
+		t.Fatalf("tokens were saved for a refused add: %d slot(s)", tokens.count())
 	}
 	assertDeclaredOwnedBy(t, rig.store)
 }

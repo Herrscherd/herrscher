@@ -18,10 +18,13 @@ import (
 type corePrincipalKey struct{}
 
 func withSessionPrincipal(ctx context.Context, session string) context.Context {
-	return context.WithValue(ctx, corePrincipalKey{}, authz.SessionPrincipal(session))
+	principal := authz.SessionPrincipal(session)
+	ctx = contracts.WithPrincipal(ctx, principal.ID)
+	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 
 func withLocalPrincipal(ctx context.Context) context.Context {
+	ctx = contracts.WithPrincipal(ctx, authz.LocalPrincipal)
 	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
 

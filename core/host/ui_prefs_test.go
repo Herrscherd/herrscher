@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -175,6 +176,17 @@ func TestUIPrefsAbsentProfileHasADocumentedRevision(t *testing.T) {
 	absent := uiPrefsGet(alex, t, profiles)
 	if absent.Revision != uiAbsentRevision || string(absent.Profile) != "null" {
 		t.Fatalf("get --revision on an absent profile = %+v, want revision %s and a null profile", absent, uiAbsentRevision)
+	}
+	res, err := profiles.get(alex, contracts.Input{Args: map[string]string{uiRevisionParam: "true"}})
+	if err != nil {
+		t.Fatalf("get --revision = %v", err)
+	}
+	envelope, isText := res.Data().(string)
+	if !isText {
+		t.Fatalf("get --revision carries %T, want text", res.Data())
+	}
+	if strings.Contains(envelope, "unreadable") {
+		t.Fatalf("envelope %q of an absent profile carries unreadable", envelope)
 	}
 	if _, err := uiPrefsSet(alex, profiles, `{"theme":"dark"}`, uiPrefsRef(uiAbsentRevision)); err != nil {
 		t.Fatalf("the first set guarded by the absent revision = %v", err)
@@ -411,5 +423,60 @@ func TestUIPrefsResetWithIfRevisionRefusesAStaleRevision(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("profile after reset: %v, want it removed", err)
+	}
+}
+
+func TestUIPrefsResetGuardRunsUnderTheLock(t *testing.T) {
+	profiles := uiTestProfiles(t)
+	alex := contracts.WithPrincipal(context.Background(), "chat:alex")
+	if _, err := uiPrefsSet(alex, profiles, `{"theme":"dark"}`, nil); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	path, err := profiles.pathOf(alex)
+	if err != nil {
+		t.Fatalf("pathOf = %v", err)
+	}
+	current := uiPrefsGet(alex, t, profiles).Revision
+	const rewritten = `{"theme":"light"}`
+	profiles.mu.Lock()
+	done := make(chan error, 1)
+	go func() {
+		done <- uiPrefsReset(alex, profiles, uiPrefsRef(current))
+	}()
+	waitUntilParkedOn(t, "(*uiProfiles).reset", "sync.(*Mutex).lockSlow")
+	if err = os.WriteFile(path, []byte(rewritten), uiProfileFileMode); err != nil {
+		profiles.mu.Unlock()
+		t.Fatalf("rewrite under the lock = %v", err)
+	}
+	profiles.mu.Unlock()
+	if refused := <-done; !errors.Is(refused, errUIProfileRevisionStale) {
+		t.Fatalf("reset = %v, want the stale refusal", refused)
+	}
+	kept, err := os.ReadFile(path)
+	if err != nil || string(kept) != rewritten {
+		t.Fatalf("profile after the refused reset = %q, %v; want the rewritten bytes intact", kept, err)
+	}
+}
+
+func waitUntilParkedOn(t *testing.T, frames ...string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		buf := make([]byte, 1<<20)
+		stack := string(buf[:runtime.Stack(buf, true)])
+		parked := true
+		for _, frame := range frames {
+			if !strings.Contains(stack, frame) {
+				parked = false
+				break
+			}
+		}
+		if parked {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no goroutine parked in %v", frames)
+		}
+		runtime.Gosched()
 	}
 }

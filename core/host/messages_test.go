@@ -146,6 +146,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"serve.config":                  {"Detail"},
 		"serve.key_proxy":               {"Detail"},
 		"session.percent":               {"Detail", "Raw"},
+		"session.tail_lines":            {"Max", "Raw"},
 		"handoff.brief_from":            {"Detail", "Source"},
 		"handoff.account_inherited":     {"Account", "Command", "Detail", "Source"},
 		"handoff.not_delivered":         {"Detail", "Name"},

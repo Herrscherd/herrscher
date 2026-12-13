@@ -66,6 +66,7 @@ func sessionArgs() map[string]string {
 		"session seen":        paramName,
 		"session who":         paramName,
 		"session log":         paramName,
+		"session tail":        paramName,
 		"session close":       paramName,
 		"session archive":     paramName,
 		"session rename":      paramName,

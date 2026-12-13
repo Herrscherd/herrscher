@@ -1242,6 +1242,66 @@
     "other": "Participants observed in **{{.Name}}**:"
   },
   {
+    "id": "cli.session.tail.kind.human",
+    "description": "Label of a message from a human in session tail",
+    "other": "human"
+  },
+  {
+    "id": "cli.session.tail.kind.text",
+    "description": "Label of an answer line in session tail",
+    "other": "answer"
+  },
+  {
+    "id": "cli.session.tail.kind.status",
+    "description": "Label of a tool or status line in session tail",
+    "other": "status"
+  },
+  {
+    "id": "cli.session.tail.kind.paused",
+    "description": "Label of a pause line in session tail",
+    "other": "paused"
+  },
+  {
+    "id": "cli.session.tail.kind.abandoned",
+    "description": "Label of an abandoned turn line in session tail",
+    "other": "abandoned"
+  },
+  {
+    "id": "cli.session.tail.kind.done",
+    "description": "Label of an end of turn line in session tail",
+    "other": "done"
+  },
+  {
+    "id": "cli.session.tail.empty",
+    "description": "Shown by session tail when the session has no event yet",
+    "other": "No activity yet."
+  },
+  {
+    "id": "cli.session.tail.following",
+    "description": "Shown on stderr when session tail starts following a session",
+    "other": "following {{.Name}}, Ctrl-C to stop"
+  },
+  {
+    "id": "cli.session.tail.stopped",
+    "description": "Shown on stderr when session tail stops following a session",
+    "other": "stopped following {{.Name}}"
+  },
+  {
+    "id": "cli.session.tail.daemon_down",
+    "description": "Error when session tail cannot reach the herrscher daemon",
+    "other": "the herrscher daemon is not running (socket {{.Socket}})"
+  },
+  {
+    "id": "cli.session.tail.needs_name",
+    "description": "Error when session tail runs without --name",
+    "other": "session tail needs --name <session>"
+  },
+  {
+    "id": "cli.session.tail.lines_range",
+    "description": "Error when the --lines value is out of range",
+    "other": "--lines must be between 1 and {{.Max}}"
+  },
+  {
     "id": "cli.session.log.empty",
     "description": "Shown by session log when the session has no transcript yet",
     "other": "No transcript yet."
@@ -2203,6 +2263,11 @@
     "other": "dump a session's recorded transcript (scrollback); --json for the app"
   },
   {
+    "id": "cli.help.cmd.session.tail",
+    "description": "Help of the command session tail",
+    "other": "follow a session live: its recent events, then new ones; --follow=false stops after the history; --json for the app"
+  },
+  {
     "id": "cli.help.cmd.session.resume",
     "description": "Help of the command session resume",
     "other": "resume an archived session: clear archived + restart the bridge (revives with its stored transcript + resume token)"
@@ -2451,6 +2516,16 @@
     "id": "cli.help.param.session.log.name",
     "description": "Help of the --name param of the command session log",
     "other": "session name"
+  },
+  {
+    "id": "cli.help.param.session.tail.name",
+    "description": "Help of the --name param of the command session tail",
+    "other": "session name"
+  },
+  {
+    "id": "cli.help.param.session.tail.lines",
+    "description": "Help of the --lines param of the command session tail",
+    "other": "events of history to show (default 20, max 500)"
   },
   {
     "id": "cli.help.param.session.log.limit",

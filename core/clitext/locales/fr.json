@@ -1242,6 +1242,66 @@
     "other": "Participants observés dans **{{.Name}}** :"
   },
   {
+    "id": "cli.session.tail.kind.human",
+    "description": "Libellé d'un message humain dans session tail",
+    "other": "humain"
+  },
+  {
+    "id": "cli.session.tail.kind.text",
+    "description": "Libellé d'une ligne de réponse dans session tail",
+    "other": "réponse"
+  },
+  {
+    "id": "cli.session.tail.kind.status",
+    "description": "Libellé d'une ligne d'outil ou de statut dans session tail",
+    "other": "statut"
+  },
+  {
+    "id": "cli.session.tail.kind.paused",
+    "description": "Libellé d'une ligne de pause dans session tail",
+    "other": "en pause"
+  },
+  {
+    "id": "cli.session.tail.kind.abandoned",
+    "description": "Libellé d'une ligne de tour abandonné dans session tail",
+    "other": "abandonnée"
+  },
+  {
+    "id": "cli.session.tail.kind.done",
+    "description": "Libellé d'une ligne de fin de tour dans session tail",
+    "other": "terminé"
+  },
+  {
+    "id": "cli.session.tail.empty",
+    "description": "Affiché par session tail quand la session n'a encore aucun événement",
+    "other": "Aucune activité pour l'instant."
+  },
+  {
+    "id": "cli.session.tail.following",
+    "description": "Affiché sur stderr quand session tail commence à suivre une session",
+    "other": "suivi de {{.Name}}, Ctrl-C pour arrêter"
+  },
+  {
+    "id": "cli.session.tail.stopped",
+    "description": "Affiché sur stderr quand session tail arrête de suivre une session",
+    "other": "suivi de {{.Name}} arrêté"
+  },
+  {
+    "id": "cli.session.tail.daemon_down",
+    "description": "Erreur quand session tail ne joint pas le daemon herrscher",
+    "other": "le daemon herrscher ne tourne pas (socket {{.Socket}})"
+  },
+  {
+    "id": "cli.session.tail.needs_name",
+    "description": "Erreur quand session tail est lancé sans --name",
+    "other": "session tail demande --name <session>"
+  },
+  {
+    "id": "cli.session.tail.lines_range",
+    "description": "Erreur quand la valeur de --lines est hors bornes",
+    "other": "--lines doit être compris entre 1 et {{.Max}}"
+  },
+  {
     "id": "cli.session.log.empty",
     "description": "Affiché par session log quand la session n'a pas encore de transcription",
     "other": "Aucune transcription pour l'instant."
@@ -2203,6 +2263,11 @@
     "other": "afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app"
   },
   {
+    "id": "cli.help.cmd.session.tail",
+    "description": "Help of the command session tail",
+    "other": "suivre une session en direct : ses derniers événements, puis les nouveaux ; --follow=false s'arrête après l'historique ; --json pour l'app"
+  },
+  {
     "id": "cli.help.cmd.session.resume",
     "description": "Help of the command session resume",
     "other": "reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)"
@@ -2451,6 +2516,16 @@
     "id": "cli.help.param.session.log.name",
     "description": "Help of the --name param of the command session log",
     "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.tail.name",
+    "description": "Help of the --name param of the command session tail",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.tail.lines",
+    "description": "Help of the --lines param of the command session tail",
+    "other": "événements d'historique à afficher (défaut 20, maximum 500)"
   },
   {
     "id": "cli.help.param.session.log.limit",

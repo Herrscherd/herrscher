@@ -172,6 +172,7 @@ const (
 	ParamNote      = "Note"
 	ParamBranch    = "Branch"
 	ParamCommand   = "Command"
+	ParamMax       = "Max"
 	ParamRepo      = "Repo"
 	ParamChannel   = "Channel"
 	ParamBanner    = "Banner"

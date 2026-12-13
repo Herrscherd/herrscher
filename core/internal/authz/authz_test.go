@@ -239,3 +239,15 @@ func TestAgentIsNotGrantable(t *testing.T) {
 		t.Fatalf("RoleOf = %q, want observer: agent hand-written into the table is not a grant", got)
 	}
 }
+
+func TestSessionTailIsReadableByObserverAndAgent(t *testing.T) {
+	p := Principal{ID: "chat:1"}
+	for _, role := range []Role{RoleObserver, RoleAgent} {
+		if ok, why := Decide(req(p, "session", "tail"), role); !ok {
+			t.Fatalf("%s must run session tail: %s", role, why)
+		}
+	}
+	if ok, _ := Decide(req(p, "session", "send"), RoleObserver); ok {
+		t.Fatal("observer must still not send to a session")
+	}
+}

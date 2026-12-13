@@ -80,6 +80,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		"session": {
 			{"session.percent", map[string]any{"Raw": "x", "Detail": "boom"}, `pourcentage "x" : boom`, `percent "x": boom`},
 			{"session.read", map[string]any{"Detail": "boom"}, "lecture des sessions impossible : boom", "read sessions: boom"},
+			{"session.tail_lines", map[string]any{"Raw": "0", "Max": 500}, `nombre de lignes "0" hors bornes, de 1 à 500`, `lines "0" out of range, 1 to 500`},
 		},
 	}
 	for family, messages := range families {

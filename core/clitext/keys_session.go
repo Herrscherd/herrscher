@@ -52,6 +52,18 @@ const (
 	SessionAccountVendorDefault   = "cli.session.account.vendor_default"
 	SessionAccountNative          = "cli.session.account.native"
 	SessionAccountThis            = "cli.session.account.this"
+	SessionTailKindHuman          = "cli.session.tail.kind.human"
+	SessionTailKindText           = "cli.session.tail.kind.text"
+	SessionTailKindStatus         = "cli.session.tail.kind.status"
+	SessionTailKindPaused         = "cli.session.tail.kind.paused"
+	SessionTailKindAbandoned      = "cli.session.tail.kind.abandoned"
+	SessionTailKindDone           = "cli.session.tail.kind.done"
+	SessionTailEmpty              = "cli.session.tail.empty"
+	SessionTailFollowing          = "cli.session.tail.following"
+	SessionTailStopped            = "cli.session.tail.stopped"
+	SessionTailDaemonDown         = "cli.session.tail.daemon_down"
+	SessionTailNeedsName          = "cli.session.tail.needs_name"
+	SessionTailLinesRange         = "cli.session.tail.lines_range"
 )
 
 func sessionKeys() map[Key][]string {
@@ -106,5 +118,17 @@ func sessionKeys() map[Key][]string {
 		SessionAccountVendorDefault:   nil,
 		SessionAccountNative:          nil,
 		SessionAccountThis:            nil,
+		SessionTailKindHuman:          nil,
+		SessionTailKindText:           nil,
+		SessionTailKindStatus:         nil,
+		SessionTailKindPaused:         nil,
+		SessionTailKindAbandoned:      nil,
+		SessionTailKindDone:           nil,
+		SessionTailEmpty:              nil,
+		SessionTailFollowing:          {ParamName},
+		SessionTailStopped:            {ParamName},
+		SessionTailDaemonDown:         {ParamSocket},
+		SessionTailNeedsName:          nil,
+		SessionTailLinesRange:         {ParamMax},
 	}
 }

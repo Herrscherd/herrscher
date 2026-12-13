@@ -435,6 +435,11 @@
     "other": "pourcentage \"{{.Raw}}\" : {{.Detail}}"
   },
   {
+    "id": "session.tail_lines",
+    "description": "Le nombre de lignes n'est pas compris entre 1 et {{.Max}} : \"{{.Raw}}\"",
+    "other": "nombre de lignes \"{{.Raw}}\" hors bornes, de 1 à {{.Max}}"
+  },
+  {
     "id": "handoff.brief_from",
     "description": "The brief of a source session cannot be read, Source names the session and Detail carries the cause",
     "other": "le brief de \"{{.Source}}\" : {{.Detail}}"

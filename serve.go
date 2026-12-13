@@ -269,6 +269,9 @@ func bindGateways(sets []host.Deps, lang i18n.Language) ([]host.Deps, []contract
 }
 
 func runSession(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == sessionTailSubcommand {
+		return runSessionTail(ctx, args[1:])
+	}
 	return runRegistryVerb(ctx, verbSession, args)
 }
 

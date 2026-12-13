@@ -52,6 +52,7 @@ const (
 	CmdHelpSessionInterrupt               = "cli.help.cmd.session.interrupt"
 	CmdHelpSessionList                    = "cli.help.cmd.session.list"
 	CmdHelpSessionLog                     = "cli.help.cmd.session.log"
+	CmdHelpSessionTail                    = "cli.help.cmd.session.tail"
 	CmdHelpSessionOverview                = "cli.help.cmd.session.overview"
 	CmdHelpSessionPick                    = "cli.help.cmd.session.pick"
 	CmdHelpSessionRename                  = "cli.help.cmd.session.rename"
@@ -188,6 +189,8 @@ const (
 	CmdParamSessionHandoffVendor          = "cli.help.param.session.handoff.vendor"
 	CmdParamSessionInterruptName          = "cli.help.param.session.interrupt.name"
 	CmdParamSessionLogLimit               = "cli.help.param.session.log.limit"
+	CmdParamSessionTailLines              = "cli.help.param.session.tail.lines"
+	CmdParamSessionTailName               = "cli.help.param.session.tail.name"
 	CmdParamSessionLogName                = "cli.help.param.session.log.name"
 	CmdParamSessionPickName               = "cli.help.param.session.pick.name"
 	CmdParamSessionPickValue              = "cli.help.param.session.pick.value"
@@ -292,6 +295,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionInterrupt:               nil,
 		CmdHelpSessionList:                    nil,
 		CmdHelpSessionLog:                     nil,
+		CmdHelpSessionTail:                    nil,
 		CmdHelpSessionOverview:                nil,
 		CmdHelpSessionPick:                    nil,
 		CmdHelpSessionRename:                  nil,
@@ -428,6 +432,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionHandoffVendor:          nil,
 		CmdParamSessionInterruptName:          nil,
 		CmdParamSessionLogLimit:               nil,
+		CmdParamSessionTailLines:              nil,
+		CmdParamSessionTailName:               nil,
 		CmdParamSessionLogName:                nil,
 		CmdParamSessionPickName:               nil,
 		CmdParamSessionPickValue:              nil,

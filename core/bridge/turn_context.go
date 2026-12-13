@@ -1,6 +1,8 @@
 package bridge
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -10,6 +12,9 @@ import (
 )
 
 const blockSeparator = "\n\n"
+
+const endOfTurnRule = "The turn ends with this reply: nothing keeps running in the background after it. " +
+	"Do the work now and report the result, or say what blocks you. Never announce work as \"started\" or \"in progress\" for later."
 
 type injectedBlock struct {
 	part    contracts.ContextPart
@@ -34,6 +39,90 @@ func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, mess
 		return turnContext{blocks: append(stable, skillBlock, memoryBlock), selfToolsBytes: aff.selfTools}
 	}
 	return turnContext{blocks: append([]injectedBlock{memoryBlock, skillBlock}, stable...), selfToolsBytes: aff.selfTools}
+}
+
+func (c turnContext) withTurn(turn *contracts.TurnContext) turnContext {
+	if turn == nil {
+		return c
+	}
+	blocks := append(slices.Clone(c.blocks), injectedBlock{part: contracts.ContextTurn, text: turnBlock(*turn)})
+	return turnContext{blocks: blocks, selfToolsBytes: c.selfToolsBytes}
+}
+
+func turnBlock(turn contracts.TurnContext) string {
+	lines := []string{"<conversation>", "Where: " + placeOf(turn.Place) + "."}
+	if speaker := speakerOf(turn.Speaker); speaker != "" {
+		lines = append(lines, "Speaker: "+speaker+".")
+	}
+	if turn.Shared {
+		lines = append(lines, "Several people write in this conversation. Answer the speaker of this turn, not whoever spoke last.")
+	}
+	if len(turn.Capabilities) > 0 {
+		lines = append(lines, "Capabilities here: "+strings.Join(turn.Capabilities, ", ")+".")
+	}
+	if turn.Playbook != "" {
+		lines = append(lines, fmt.Sprintf("To finish this work, follow the skill %q.", turn.Playbook))
+	}
+	lines = append(lines, endOfTurnRule, "Answer in the language the speaker wrote in.")
+	if len(turn.Recent) > 0 {
+		lines = append(lines, "Earlier messages in this conversation (all authors):")
+		for _, message := range turn.Recent {
+			lines = append(lines, prefixLines(message.Author+": ", message.Text)...)
+		}
+	}
+	if quoted := turn.Quoted; quoted != nil {
+		lines = append(lines, "Message being replied to, from "+quoted.Author+":")
+		lines = append(lines, prefixLines("> ", quoted.Text)...)
+	}
+	lines = append(lines, "</conversation>")
+	return strings.Join(lines, "\n")
+}
+
+func placeOf(place contracts.TurnPlace) string {
+	var parts []string
+	if place.Platform != "" {
+		parts = append(parts, place.Platform)
+	}
+	if place.Server != "" {
+		parts = append(parts, "server "+place.Server)
+	}
+	return strings.Join(append(parts, roomOf(place)), ", ")
+}
+
+func roomOf(place contracts.TurnPlace) string {
+	if place.RoomKind == contracts.RoomDirect {
+		return "direct message"
+	}
+	kind := place.RoomKind
+	if kind == "" {
+		kind = "room"
+	}
+	if place.Room == "" {
+		return kind
+	}
+	return kind + " " + place.Room
+}
+
+func speakerOf(speaker contracts.TurnSpeaker) string {
+	switch {
+	case speaker.Name != "" && speaker.ID != "":
+		return speaker.Name + " (id " + speaker.ID + ")"
+	case speaker.Name != "":
+		return speaker.Name
+	default:
+		return speaker.ID
+	}
+}
+
+func prefixLines(prefix, text string) []string {
+	if text == "" {
+		return nil
+	}
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = prefix + lines[i]
+	}
+	return lines
 }
 
 func (c turnContext) String() string {

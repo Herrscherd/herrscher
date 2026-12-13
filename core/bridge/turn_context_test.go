@@ -113,3 +113,76 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 func nothingInjected() []contracts.InjectedPart {
 	return composeTurnContext("", nil, affordances{log: testLogger()}, "", i18n.English).sizes()
 }
+
+func TestTurnBlockRendersTheWholeConversation(t *testing.T) {
+	turn := contracts.TurnContext{
+		Place:        contracts.TurnPlace{Platform: "Discord", PlatformKind: "discord", Server: "herrscher", Room: "general", RoomKind: contracts.RoomChannel},
+		Speaker:      contracts.TurnSpeaker{Name: "jane", ID: "42"},
+		Shared:       true,
+		Capabilities: []string{"dm", "reactions"},
+		Recent:       []contracts.TurnMessage{{Author: "leo", Text: "hello"}},
+		Quoted:       &contracts.TurnMessage{Author: "leo", Text: "earlier"},
+		Playbook:     "pr-job",
+	}
+	aff := affordances{log: testLogger()}
+	got := composeTurnContext("", nil, aff, "", i18n.English).withTurn(&turn).String()
+	want := strings.Join([]string{
+		"<conversation>",
+		"Where: Discord, server herrscher, channel general.",
+		"Speaker: jane (id 42).",
+		"Several people write in this conversation. Answer the speaker of this turn, not whoever spoke last.",
+		"Capabilities here: dm, reactions.",
+		`To finish this work, follow the skill "pr-job".`,
+		endOfTurnRule,
+		"Answer in the language the speaker wrote in.",
+		"Earlier messages in this conversation (all authors):",
+		"leo: hello",
+		"Message being replied to, from leo:",
+		"> earlier",
+		"</conversation>",
+	}, "\n")
+	if got != want {
+		t.Fatalf("turn block:\n got %q\nwant %q", got, want)
+	}
+	if strings.Contains(got, "Reminder") {
+		t.Fatalf("the end-of-turn rule still reads as a reminder:\n%s", got)
+	}
+}
+
+func TestTurnBlockOmitsWhatTheGatewayDidNotSend(t *testing.T) {
+	turn := contracts.TurnContext{
+		Place:   contracts.TurnPlace{Platform: "Discord", RoomKind: contracts.RoomDirect},
+		Speaker: contracts.TurnSpeaker{Name: "jane"},
+	}
+	got := turnBlock(turn)
+	for _, absent := range []string{"Several people", "Capabilities here", "follow the skill", "Earlier messages", "replied to"} {
+		if strings.Contains(got, absent) {
+			t.Fatalf("minimal block carries %q:\n%s", absent, got)
+		}
+	}
+	for _, present := range []string{"Where: Discord, direct message.", "Speaker: jane.", endOfTurnRule} {
+		if !strings.Contains(got, present) {
+			t.Fatalf("minimal block lacks %q:\n%s", present, got)
+		}
+	}
+}
+
+func TestTurnBlockIsAbsentWithoutAGatewayContext(t *testing.T) {
+	aff := affordances{log: testLogger(), caps: "  session: list"}
+	base := composeTurnContext("MEM", nil, aff, "", i18n.English)
+	if got := base.withTurn(nil).String(); got != base.String() {
+		t.Fatalf("nil turn changed the context:\n got %q\nwant %q", got, base.String())
+	}
+	if got := len(base.withTurn(nil).sizes()); got != len(base.sizes()) {
+		t.Fatalf("nil turn added a size part: %d, want %d", got, len(base.sizes()))
+	}
+}
+
+func TestTurnBlockIsSizedAsItsOwnPart(t *testing.T) {
+	turn := contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane"}}
+	parts := composeTurnContext("", nil, affordances{log: testLogger()}, "", i18n.English).withTurn(&turn).sizes()
+	last := parts[len(parts)-1]
+	if last.Part != contracts.ContextTurn || last.Tokens != contextwindow.EstimateTokens(turnBlock(turn)) {
+		t.Fatalf("last size part = %+v, want the turn block", last)
+	}
+}

@@ -21,6 +21,7 @@ The bridge composes `Prompt.Context` for each turn from named blocks:
 | delegation | The agents a lead can delegate to, with their worker roles | Estimated from the text |
 | capabilities | The summary of the daemon's verbs, from `HERRSCHER_CAPABILITIES` | Estimated from the text |
 | identity | The user identity block | Estimated from the text |
+| turn | The conversation the gateway describes: place, speaker, shared or opening, capabilities, recent messages, quoted message and playbook, with the end-of-turn rule. Absent when the gateway sends no turn context | Estimated from the text |
 | self tools | The `herrscher` MCP server declaration | Its size in bytes, from `HERRSCHER_SELF_TOOLS_BYTES` |
 
 One-shot claude turns go out once. Before herrscher-claude-backend v0.20.0, a

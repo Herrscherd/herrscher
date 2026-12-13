@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -100,7 +101,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	}
 	failWith := func(err error) (contracts.Backend, func(), error) {
 		route.lease()()
-		return nil, noRelease, err
+		return nil, noRelease, errors.Join(err, req.refundOnceGrant())
 	}
 	remote, err := req.remoteResolver(messages)
 	if err != nil {
@@ -140,7 +141,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	backend, err = plugin.Backend(ctx, cfg)
 	if err != nil {
 		release()
-		return nil, noRelease, err
+		return nil, noRelease, errors.Join(err, req.refundOnceGrant())
 	}
 	return backend, release, nil
 }

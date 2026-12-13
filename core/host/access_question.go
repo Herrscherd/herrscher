@@ -132,10 +132,22 @@ func (t *accessTable) lookup(id string) (*accessQuestion, bool) {
 	return question, ok
 }
 
-func (t *accessTable) close(questionID string) {
+func (t *accessTable) take(questionID string) (*accessQuestion, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.pruneLocked()
+	question, ok := t.questions[questionID]
+	if !ok {
+		return nil, false
+	}
 	delete(t.questions, questionID)
+	return question, true
+}
+
+func (t *accessTable) restore(question *accessQuestion) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.questions[question.id] = question
 }
 
 func (t *accessTable) pending() []*accessQuestion {
@@ -262,17 +274,26 @@ func answerAccessQuestion(ctx context.Context, store *state.State, sessions *ses
 	if sessions == nil || sessions.access == nil || store == nil {
 		return errNoPendingChoice
 	}
-	question, pending := sessions.access.lookup(questionID)
-	if !pending {
+	question, taken := sessions.access.take(questionID)
+	if !taken {
 		return errNoPendingChoice
 	}
+	answered := false
+	defer func() {
+		if !answered {
+			sessions.access.restore(question)
+		}
+	}()
 	if err := requireManage(ctx, store, question.connection); err != nil {
-		return errAccessNotOwner
+		if errors.Is(err, errConnectionRight) {
+			return errAccessNotOwner
+		}
+		return err
 	}
 	if err := applyAccessAnswer(ctx, store, sessions, question, scope); err != nil {
 		return err
 	}
-	sessions.access.close(questionID)
+	answered = true
 	answerPublisher(sessions, question.session, questionID)(scope.String())
 	return nil
 }
@@ -281,11 +302,11 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	now := sessions.access.now()
 	switch scope {
 	case accessOnce:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: string(question.level), Expires: now.Add(accessOnceTTL)})
+		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: string(question.level), Expires: now.Add(accessOnceTTL)}, now)
 	case accessAlways:
-		return putAccessShare(store, sessions.liveness, shareOffer{connection: question.connection, person: question.person, level: question.level, origin: question.origin, grantedBy: grantorOf(ctx, store)})
+		return putAccessShare(store, sessions.liveness, shareOffer{connection: question.connection, person: question.person, level: question.level, origin: question.origin, grantedBy: grantorOf(ctx, store), at: now})
 	case accessDeny:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)})
+		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)}, now)
 	}
 	return errNoPendingChoice
 }
@@ -300,9 +321,25 @@ func tokenLeaseLevel(req BackendRequest, vendor string) contracts.Level {
 }
 
 type leaseMemo struct {
-	ready bool
-	lease keyproxy.Lease
-	err   error
+	ready  bool
+	lease  keyproxy.Lease
+	err    error
+	refund func() error
+}
+
+func (req BackendRequest) keepOnceGrant(refund func() error) {
+	if req.leases != nil {
+		req.leases.refund = refund
+	}
+}
+
+func (req BackendRequest) refundOnceGrant() error {
+	if req.leases == nil || req.leases.refund == nil {
+		return nil
+	}
+	refund := req.leases.refund
+	req.leases.refund = nil
+	return refund()
 }
 
 func accessLease(ctx context.Context, req BackendRequest, level contracts.Level) (keyproxy.Lease, error) {
@@ -315,11 +352,14 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 		person = state.LocalPersonID
 	}
 	now := ledger.sessions.access.now()
-	spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
+	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
 	if err != nil {
 		return keyproxy.Lease{}, err
 	}
 	if spent {
+		req.keepOnceGrant(func() error {
+			return ledger.store.PutAccessGrant(grant, ledger.sessions.access.now())
+		})
 		return sharedLease(req, level), nil
 	}
 	if ledger.store.AccessDenied(req.Connection, person, now) {
@@ -344,6 +384,7 @@ type shareOffer struct {
 	level      contracts.Level
 	origin     string
 	grantedBy  string
+	at         time.Time
 }
 
 func putAccessShare(store *state.State, live func() (map[string]bool, error), offer shareOffer) error {
@@ -357,7 +398,7 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 		Level:      string(offer.level),
 		Origin:     offer.origin,
 		GrantedBy:  offer.grantedBy,
-		CreatedAt:  time.Now(),
+		CreatedAt:  offer.at,
 	}
 	return store.PutShare(share, live)
 }
@@ -422,6 +463,25 @@ func requestLevelOf(messages *hostMessages, input contracts.Input) (contracts.Le
 
 func offeredLevels() []contracts.Level {
 	return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+}
+
+func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {
+	questionID, answers := accessAnswerTarget(path, input)
+	return answers && isAccessQuestion(h.sessions, questionID)
+}
+
+func accessAnswerTarget(path []string, input contracts.Input) (string, bool) {
+	switch {
+	case slices.Equal(path, []string{nsApprove, verbAllow}):
+		questionID, _, err := allowOperands(input)
+		return questionID, err == nil
+	case slices.Equal(path, []string{nsApprove, verbDeny}):
+		return firstOf(input.Get("id"), input.Rest), true
+	case slices.Equal(path, []string{nsSession, "pick"}):
+		questionID, _, ok := parseAccessPick(input.Get("value"))
+		return questionID, ok
+	}
+	return "", false
 }
 
 func accessPendingEntries(ctx context.Context, store *state.State, sessions *sessionTable, now time.Time) []PendingApproval {

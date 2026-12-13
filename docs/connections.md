@@ -94,10 +94,10 @@ that person holds on the connection, then prints how many it ended.
 the super admin, and for anyone else the shares of the connections they hold the
 Gérer right on.
 
-Each share records its origin: `command` for a share made with `connection share`
-(the only origin written today), `always` for an answer of "always" to an access
-question, and `chat` for an answer to a `connection request`. A share read from a state
-written before origins existed reads as `command`. `connection list --shared`
+Each share records its origin: `command` for a share made with `connection share`,
+`always` for an answer of "always" to an access question, and `chat` for an
+answer to a `connection request`. A share read from a state written before
+origins existed reads as `command`. `connection list --shared`
 prints the origin in its text and JSON forms, and never a token.
 
 A share belongs to the connection it names. Removing the connection, or a
@@ -121,8 +121,10 @@ session leases them at the `écrire` level.
 A lease for a person who holds no share on a connection is refused at once, with
 a message naming the connection and the missing share. The lease never waits for
 the owner. In the same instant the daemon opens an access question for that
-person, that connection and the level the lease needs: `administrer` for the raw
-token of a connection, `lire` otherwise.
+person and that connection, at the level the lease needs: `administrer` for the
+raw token of a connection. A lease routed through a gateway asks for `lire`
+whatever the backend will do with it, because the daemon does not know the level
+of a routed lease when it launches the backend.
 
 The question is posted in the owner's most recently active live session, as an
 approval prompt with three buttons: `once`, `always` and `deny`. It also appears
@@ -145,13 +147,16 @@ command. Anyone else is refused, and the question stays open.
 The answers persist in the state:
 
 - `once` grants that person the connection at that level for one hour. The first
-  lease of that person at that level spends the grant. A grant not spent in an
-  hour expires.
+  lease of that person at that level spends the grant. If the backend cannot be
+  built after the grant was spent, the grant is given back. A grant not spent in
+  an hour expires. A later `once` at the same level replaces an earlier one, and
+  a `once` at another level leaves it in place.
 - `always` writes a share at the requested level, with the origin `always` and
   the answerer as the person who granted it. Later leases come from the share.
 - `deny` refuses that person the connection for 24 hours. While it lasts, the
-  question is not asked again and leases are refused. Creating a share for that
-  person clears the denial.
+  question is not asked again and leases are refused. A denial also drops the
+  `once` grant that person still holds on the connection. Creating a share for
+  that person clears the denial.
 
 A question that expires without an answer persists nothing: the next refusal
 asks again.
@@ -182,7 +187,7 @@ offers is therefore this same list, for every connection type.
 | `connection share <type:name> <person> [--access <level>]` | Gives a person a level on a connection. | Gérer right on the connection |
 | `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
 | `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
-| `connection request <type:name>` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
+| `connection request <type:name> [--access <level>]` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
 | `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
 
 A computed connection is created by the verb of its source:

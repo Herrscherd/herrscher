@@ -205,13 +205,14 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	}
 	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
-		Principal:   principal,
-		Path:        path,
-		Contributed: contributed,
-		Access:      h.reg.AccessOf(path),
-		Connector:   h.verbClass(path),
-		Subject:     h.subjectOf(principal, path, input),
-		Person:      personOf(h.st, principal),
+		Principal:    principal,
+		Path:         path,
+		Contributed:  contributed,
+		Access:       h.reg.AccessOf(path),
+		Connector:    h.verbClass(path),
+		Subject:      h.subjectOf(principal, path, input),
+		Person:       personOf(h.st, principal),
+		AccessAnswer: h.answersAccessQuestion(path, input),
 	}
 	return h.verdict(ctx, args, role, path, input, req)
 }
@@ -228,8 +229,10 @@ func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path 
 	if !allowed && !escalable {
 		return admission{}, h.localized(&accessDeniedError{Refusal: why})
 	}
-	if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
-		return admission{}, err
+	if !req.AccessAnswer {
+		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
+			return admission{}, err
+		}
 	}
 	if allowed {
 		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)

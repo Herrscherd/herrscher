@@ -89,6 +89,7 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 		s.Shares = append(s.Shares, share)
 	}
 	s.clearDenialLocked(share.Connection, share.Target)
+	s.AccessGrants = liveGrants(s.AccessGrants, time.Now())
 	return s.saveOrRevertLocked(func() { s.Shares, s.AccessGrants = previous, previousGrants })
 }
 

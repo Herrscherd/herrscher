@@ -132,13 +132,14 @@ const (
 
 // Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
-	Principal   Principal
-	Path        []string
-	Contributed bool
-	Access      *contracts.Access
-	Connector   ConnectorClass
-	Subject     Subject
-	Person      string
+	Principal    Principal
+	Path         []string
+	Contributed  bool
+	Access       *contracts.Access
+	Connector    ConnectorClass
+	Subject      Subject
+	Person       string
+	AccessAnswer bool
 }
 
 func (req Request) class() ConnectorClass {
@@ -372,6 +373,12 @@ func Decide(req Request, role Role) (bool, Refusal) {
 		return true, Refusal{}
 	}
 	verb := strings.Join(req.Path, " ")
+	if req.AccessAnswer {
+		if req.Principal.Session == "" {
+			return true, Refusal{}
+		}
+		return false, Refusal{Kind: RefusalNeverForSession, Verb: verb}
+	}
 	if Undeclared(req, role) {
 		return false, Refusal{}
 	}

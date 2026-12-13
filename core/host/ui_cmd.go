@@ -134,6 +134,10 @@ func uiCatalogOf(served []uiServed, lang i18n.Language, log *slog.Logger) protoc
 			continue
 		}
 		bundle, err := uiBundleOf(entry.bundle.Kind, entry.plugin.Catalog, lang)
+		if errors.Is(err, i18n.ErrMessageWithoutOther) && lang != i18n.English {
+			log.Warn("plugin catalog answered in English", "plugin", entry.bundle.Kind, "language", lang.String(), "err", err)
+			bundle, err = uiBundleOf(entry.bundle.Kind, entry.plugin.Catalog, i18n.English)
+		}
 		if err != nil {
 			log.Warn("plugin catalog left out", "plugin", entry.bundle.Kind, "err", err)
 			continue

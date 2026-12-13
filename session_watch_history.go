@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -24,6 +25,8 @@ const (
 var (
 	errWatchBadHistory  = errors.New("session watch --history needs a number of turns")
 	errWatchConflict    = errors.New("session watch takes one of --since, --since-turn and --history")
+	errWatchEmptyValue  = errors.New("session watch flag needs a value")
+	errWatchRunningTurn = errors.New("session watch --since-turn names the running turn")
 	errWatchUnknownTurn = errors.New("session watch --since-turn names no turn of the session")
 )
 
@@ -32,12 +35,17 @@ type historyLine struct {
 	Turn sessionturns.Turn `json:"turn"`
 }
 
-type turnSelector func([]sessionturns.Turn) ([]sessionturns.Turn, error)
+type replayPlan struct {
+	shown  []sessionturns.Turn
+	hidden []string
+}
+
+type turnSelector func([]sessionturns.Turn) (replayPlan, error)
 
 func (o *watchOptions) conflicts() bool {
 	given := 0
-	for _, value := range []string{o.since, o.history, o.sinceTurn} {
-		if value != "" {
+	for _, value := range []*string{o.since, o.history, o.sinceTurn} {
+		if value != nil {
 			given++
 		}
 	}
@@ -45,27 +53,47 @@ func (o *watchOptions) conflicts() bool {
 }
 
 func (o *watchOptions) replays() bool {
-	return o.history != "" || o.sinceTurn != ""
+	return o.history != nil || o.sinceTurn != nil
 }
 
 func (o *watchOptions) turnSelector() (turnSelector, error) {
-	if o.history == "" {
-		sinceTurn := o.sinceTurn
-		return func(turns []sessionturns.Turn) ([]sessionturns.Turn, error) {
-			after, found := sessionturns.After(turns, sinceTurn)
-			if !found {
-				return nil, errWatchUnknownTurn
+	if o.history == nil {
+		sinceTurn := *o.sinceTurn
+		return func(turns []sessionturns.Turn) (replayPlan, error) {
+			after, err := finishedAfter(turns, sinceTurn)
+			if err != nil {
+				return replayPlan{}, err
 			}
-			return sessionturns.Settled(after), nil
+			return planReplay(turns, sessionturns.Settled(after)), nil
 		}, nil
 	}
-	count, err := strconv.Atoi(o.history)
+	count, err := strconv.Atoi(*o.history)
 	if err != nil || count < 1 {
 		return nil, errWatchBadHistory
 	}
-	return func(turns []sessionturns.Turn) ([]sessionturns.Turn, error) {
-		return lastSettled(turns, count), nil
+	return func(turns []sessionturns.Turn) (replayPlan, error) {
+		return planReplay(turns, lastSettled(turns, count)), nil
 	}, nil
+}
+
+func finishedAfter(turns []sessionturns.Turn, id string) ([]sessionturns.Turn, error) {
+	index := slices.IndexFunc(turns, func(turn sessionturns.Turn) bool { return turn.TurnID == id })
+	switch {
+	case index < 0:
+		return nil, errWatchUnknownTurn
+	case !turns[index].Finished:
+		return nil, errWatchRunningTurn
+	}
+	return turns[index+1:], nil
+}
+
+func planReplay(turns, shown []sessionturns.Turn) replayPlan {
+	settled := sessionturns.Settled(turns)
+	hidden := make([]string, 0, len(settled))
+	for index := range settled {
+		hidden = append(hidden, settled[index].TurnID)
+	}
+	return replayPlan{shown: shown, hidden: hidden}
 }
 
 func lastSettled(turns []sessionturns.Turn, count int) []sessionturns.Turn {
@@ -76,17 +104,20 @@ func lastSettled(turns []sessionturns.Turn, count int) []sessionturns.Turn {
 	return settled
 }
 
-func historyReplay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, opts watchOptions, selector turnSelector) func() ([]sessionturns.Turn, error) {
-	return func() ([]sessionturns.Turn, error) {
+func historyReplay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, opts watchOptions, selector turnSelector) func() (replayPlan, error) {
+	return func() (replayPlan, error) {
 		turns, err := fetchTurns(ctx, layout, messages, hostMessages, opts.name)
 		if err != nil {
-			return nil, err
+			return replayPlan{}, err
 		}
-		picked, err := selector(turns)
-		if errors.Is(err, errWatchUnknownTurn) {
-			return nil, renderError(messages, lang, errWatchUnknownTurn, clitext.SessionWatchUnknownTurn, clitext.Params{clitext.ParamArg: strconv.Quote(opts.sinceTurn)})
+		plan, err := selector(turns)
+		switch {
+		case errors.Is(err, errWatchUnknownTurn):
+			return replayPlan{}, renderError(messages, lang, errWatchUnknownTurn, clitext.SessionWatchUnknownTurn, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.sinceTurn)})
+		case errors.Is(err, errWatchRunningTurn):
+			return replayPlan{}, renderError(messages, lang, errWatchRunningTurn, clitext.SessionWatchRunningTurn, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.sinceTurn)})
 		}
-		return picked, err
+		return plan, err
 	}
 }
 
@@ -112,14 +143,16 @@ func fetchTurns(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 }
 
 func (f *sessionFollow) replay() error {
-	turns, err := f.history()
+	plan, err := f.history()
 	f.history = nil
 	if err != nil {
 		return err
 	}
-	for index := range turns {
-		f.hide(turns[index].TurnID)
-		if err := f.view.history(turns[index]); err != nil {
+	for _, turnID := range plan.hidden {
+		f.hide(turnID)
+	}
+	for index := range plan.shown {
+		if err := f.view.history(plan.shown[index]); err != nil {
 			return err
 		}
 	}

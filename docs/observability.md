@@ -62,14 +62,18 @@ array and does not follow.
 `herrscher session watch --name <session> --history <n>` first replays the last `n` finished
 turns of the session from its transcript, in the form `session history` prints them, then follows
 live. `--since-turn <turn>` replays the finished turns after that turn instead, so a client that
-saved the id of the last turn it read resumes with nothing missing. Both read the transcript, not
-the events the daemon keeps in memory. The watch subscribes first, reads the transcript second, and
-then shows the live events of every turn it did not replay. A turn that finishes between the two is
-replayed once from the transcript and its live events are dropped, so no turn appears twice. The
-turn running at the switch is never replayed from the transcript: its events arrive live, from the
-start of the turn. `--history` and `--since-turn` cannot be combined with `--since` or with each
-other. With `--json`, each replayed turn is one line `{"t":"history","turn":{...}}`, the object
-`session history --json` prints for that turn, sent before the live events.
+saved the id of the last turn it read resumes with no turn missed and none shown twice. Both read
+the transcript, not the events the daemon keeps in memory. The watch subscribes first, reads the
+transcript second, then drops the live events of every finished turn in the transcript, replayed
+or not, and shows the rest. A turn that finishes between the two is replayed from the transcript
+and its live events are dropped. The turn running at the switch is never replayed from the
+transcript: its events arrive live, from the start of the turn. `--since-turn` refuses the id of
+the running turn. `--history` and `--since-turn` cannot be combined with `--since` or with each
+other, and an empty value is refused for any of the three. With `--json`, each replayed turn is one
+line `{"t":"history","turn":{...}}`, the object `session history --json` prints for that turn,
+sent before the live events. The `session watch` verb of the command socket, which another client
+calls, refuses `--history` and `--since-turn` with an error that names the local CLI: only the
+local CLI replays the transcript, and the socket returns the live events alone.
 
 `herrscher session history --name <session>` replays the past turns from the
 session's transcript, which survives restarts: for each turn its id and start time,
@@ -77,8 +81,8 @@ the prompt, the reply, the notices, and the duration, tokens and cost.
 `--since <turn>` keeps the turns after that one, and an id the transcript does not
 hold is an error, as is a session the daemon does not know. `--json` prints the
 turns as an array. Each turn carries `finished`, true when the transcript holds the end of the
-turn: its reply, or its interruption. Only the last turn of a session can be unfinished, while it
-runs. `session watch --since-turn` takes the id of a finished turn. Each turn carries a `tools` array, one entry per tool call in the
+turn: its reply, or its interruption. A turn without an end is not finished, which is the case of
+the last turn while it runs. Each turn carries a `tools` array, one entry per tool call in the
 order they started, with `id`, `tool`, `detail` (omitted when empty), `state`
 (`started`, `succeeded` or `failed`), `started_at`, `ended_at` and `duration_ms`
 (the last two omitted while the call is open), `error` (on a failed call) and

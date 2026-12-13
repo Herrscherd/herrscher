@@ -33,6 +33,8 @@ const (
 	SessionWatchBadHistory        = "cli.session.watch.bad_history"
 	SessionWatchConflict          = "cli.session.watch.conflict"
 	SessionWatchUnknownTurn       = "cli.session.watch.unknown_turn"
+	SessionWatchRunningTurn       = "cli.session.watch.running_turn"
+	SessionWatchEmptyValue        = "cli.session.watch.empty_value"
 	SessionClosed                 = "cli.session.closed"
 	SessionCloseBranchKept        = "cli.session.close.branch_kept"
 	SessionCloseUnsaved           = "cli.session.close.unsaved"
@@ -113,6 +115,8 @@ func sessionKeys() map[Key][]string {
 		SessionWatchBadHistory:        {ParamArg},
 		SessionWatchConflict:          nil,
 		SessionWatchUnknownTurn:       {ParamArg},
+		SessionWatchRunningTurn:       {ParamArg},
+		SessionWatchEmptyValue:        {ParamArg},
 		SessionClosed:                 {ParamName},
 		SessionCloseBranchKept:        {ParamBranch},
 		SessionCloseUnsaved:           {ParamName, ParamErr},

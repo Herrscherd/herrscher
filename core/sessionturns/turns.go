@@ -1,4 +1,4 @@
-// Package sessionturns groups the transcript of a session into turns and renders them, so that session history and session watch show a past turn the same way.
+// Package sessionturns groups a session transcript into turns and renders them for session history and session watch.
 package sessionturns
 
 import (
@@ -20,7 +20,7 @@ const (
 	moneyDecimals = 4
 )
 
-// Turn is one turn of a session as the transcript holds it. Finished reports whether the transcript holds the end of the turn: its reply, or its interruption. Only the last turn of a transcript can be unfinished, since the turns of a session run one after the other.
+// Turn is one turn of a session as its transcript holds it, Finished telling whether the transcript holds its end.
 type Turn struct {
 	TurnID      string                   `json:"turn_id"`
 	Started     string                   `json:"started,omitempty"`
@@ -120,12 +120,11 @@ func After(turns []Turn, id string) ([]Turn, bool) {
 	return turns[index+1:], true
 }
 
-// Settled keeps the turns whose end the transcript holds: every turn but the last, which may still be running, and the last one once it is finished. Those are the turns a watch shows from the transcript, and the turns whose live events it drops.
+// Settled keeps the finished turns, the only ones a watch replays from the transcript.
 func Settled(turns []Turn) []Turn {
-	last := len(turns) - 1
 	var settled []Turn
 	for index := range turns {
-		if index < last || turns[index].Finished {
+		if turns[index].Finished {
 			settled = append(settled, turns[index])
 		}
 	}
@@ -135,7 +134,7 @@ func Settled(turns []Turn) []Turn {
 // Texter renders the catalogue message of a key in the language the caller chose.
 type Texter func(key clitext.Key, params clitext.Params) (string, error)
 
-// RenderTurn renders one turn as the lines session history and session watch show for it, its tool calls included, and ends the block with an empty line.
+// RenderTurn renders one turn as session history and session watch show it, ending with an empty line.
 func RenderTurn(text Texter, lang i18n.Language, turn Turn) (string, error) {
 	var out strings.Builder
 	writer := turnWriter{text: text, lang: lang, out: &out}

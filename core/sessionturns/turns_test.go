@@ -60,6 +60,14 @@ func TestAfterTellsWhetherTheTurnExists(t *testing.T) {
 	}
 }
 
+func TestSettledLeavesOutATurnWithoutAnEndInTheMiddle(t *testing.T) {
+	turns := []Turn{{TurnID: "a"}, {TurnID: "b", Finished: true}}
+	settled := Settled(turns)
+	if len(settled) != 1 || settled[0].TurnID != "b" {
+		t.Fatalf("settled = %+v, want only b: a turn with no end must not be replayed as finished", settled)
+	}
+}
+
 func TestRenderTurnShowsToolLinesAsLiveTurnsDo(t *testing.T) {
 	messages := clitext.NewMessages()
 	texter := func(key clitext.Key, params clitext.Params) (string, error) {

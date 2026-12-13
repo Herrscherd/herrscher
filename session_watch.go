@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/core/sessionturns"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -35,9 +34,9 @@ var (
 
 type watchOptions struct {
 	name      string
-	since     string
-	history   string
-	sinceTurn string
+	since     *string
+	history   *string
+	sinceTurn *string
 	asJSON    bool
 }
 
@@ -52,18 +51,21 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if opts.name == "" {
 		return renderError(messages, lang, errWatchMissingName, clitext.HostErrMissingName, nil)
 	}
+	if flag := opts.blankFlag(); flag != "" {
+		return renderError(messages, lang, errWatchEmptyValue, clitext.SessionWatchEmptyValue, clitext.Params{clitext.ParamArg: flag})
+	}
 	if opts.conflicts() {
 		return renderError(messages, lang, errWatchConflict, clitext.SessionWatchConflict, nil)
 	}
 	cursor, err := opts.cursor()
 	if err != nil {
-		return renderError(messages, lang, errWatchBadSince, clitext.SessionWatchBadSince, clitext.Params{clitext.ParamArg: strconv.Quote(opts.since)})
+		return renderError(messages, lang, errWatchBadSince, clitext.SessionWatchBadSince, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.since)})
 	}
 	var selector turnSelector
 	if opts.replays() {
 		selector, err = opts.turnSelector()
 		if err != nil {
-			return renderError(messages, lang, err, clitext.SessionWatchBadHistory, clitext.Params{clitext.ParamArg: strconv.Quote(opts.history)})
+			return renderError(messages, lang, err, clitext.SessionWatchBadHistory, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.history)})
 		}
 	}
 	instance, err := host.ServedInstanceID(host.DefaultStatePath(), "")
@@ -117,20 +119,36 @@ func (o *watchOptions) set(key, value string) {
 	case argName:
 		o.name = value
 	case argHistory:
-		o.history = value
+		o.history = &value
 	case argSinceTurn:
-		o.sinceTurn = value
+		o.sinceTurn = &value
 	default:
-		o.since = value
+		o.since = &value
 	}
+}
+
+func (o *watchOptions) blankFlag() string {
+	switch {
+	case isBlank(o.since):
+		return argSince
+	case isBlank(o.history):
+		return argHistory
+	case isBlank(o.sinceTurn):
+		return argSinceTurn
+	}
+	return ""
+}
+
+func isBlank(value *string) bool {
+	return value != nil && *value == ""
 }
 
 func (o *watchOptions) cursor() (host.EventCursor, error) {
 	cursor := host.EventCursor{Session: host.SessionSlug(o.name)}
-	if o.since == "" {
+	if o.since == nil {
 		return cursor, nil
 	}
-	after, err := strconv.ParseUint(o.since, 10, 64)
+	after, err := strconv.ParseUint(*o.since, 10, 64)
 	if err != nil {
 		return cursor, err
 	}
@@ -153,7 +171,7 @@ type sessionFollow struct {
 	cursor    host.EventCursor
 	seen      uint64
 	overtaken map[uint64]bool
-	history   func() ([]sessionturns.Turn, error)
+	history   func() (replayPlan, error)
 	hidden    map[string]bool
 }
 

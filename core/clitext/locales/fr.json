@@ -1357,6 +1357,16 @@
     "other": "--since-turn {{.Arg}} n'est pas un tour de cette session : donne l'id d'un tour de session history"
   },
   {
+    "id": "cli.session.watch.running_turn",
+    "description": "Erreur de session watch quand --since-turn nomme le tour encore en cours",
+    "other": "--since-turn {{.Arg}} est le tour en cours : attends sa fin, ou donne l'id d'un tour terminé"
+  },
+  {
+    "id": "cli.session.watch.empty_value",
+    "description": "Erreur de session watch quand un drapeau reçoit une valeur vide",
+    "other": "{{.Arg}} demande une valeur"
+  },
+  {
     "id": "cli.session.log.empty",
     "description": "Affiché par session log quand la session n'a pas encore de transcription",
     "other": "Aucune transcription pour l'instant."
@@ -2212,6 +2222,16 @@
     "id": "cli.help.param.session.watch.since",
     "description": "Help of the --since param of the command session watch",
     "other": "numéro du dernier événement déjà vu"
+  },
+  {
+    "id": "cli.help.param.session.watch.history",
+    "description": "Aide du paramètre --history de la commande session watch",
+    "other": "nombre de tours terminés à rejouer depuis la transcription avant les événements en direct"
+  },
+  {
+    "id": "cli.help.param.session.watch.since_turn",
+    "description": "Aide du paramètre --since-turn de la commande session watch",
+    "other": "id du tour terminé après lequel rejouer les tours de la transcription"
   },
   {
     "id": "cli.help.param.session.history.name",
@@ -9715,6 +9735,7 @@
   {"id": "cli.host.fault.peer_not_permitted", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur quand le connecteur ne déclare pas l'instance", "other": "le connecteur ne déclare pas cette instance dans ses réglages"},
   {"id": "cli.host.fault.session_close_in_progress", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est en cours de fermeture et ne peut pas encore être reprise", "other": "la session est en cours de fermeture et ne peut pas être reprise tant que sa fermeture n'est pas terminée. Attendez la fin de la fermeture, puis reprenez-la"},
   {"id": "cli.host.fault.session_workdir_gone", "description": "Erreur d'un verbe de session montrée à l'opérateur quand le dossier de la session n'existe plus, donc elle ne peut pas être reprise", "other": "son dossier n'existe plus, donc la session ne peut pas être reprise. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier"},
+  {"id": "cli.host.fault.session_watch_local", "description": "Erreur du verbe session watch du démon quand il lui est demandé de rejouer la transcription, ce que seul le CLI local fait", "other": "session watch --history et --since-turn rejouent la transcription : lance-les depuis le CLI local, le démon ne suit que les événements en direct"},
   {"id": "cli.host.fault.session_close_unrecorded", "description": "Erreur d'un verbe de session montrée à l'opérateur quand la session est arrêtée parce que sa fermeture n'a pas été enregistrée", "other": "la session est arrêtée parce que sa fermeture n'a pas été enregistrée : sa suppression n'a pas pu être écrite, donc elle reste arrêtée tant que ce démon tourne. Rétablis l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."},
   {"id": "cli.host.fault.connector_proposal_operation", "description": "Error of a connector proposal whose operation the connector no longer proposes", "other": "la proposition nomme une opération que ce connecteur ne propose pas"},
   {"id": "cli.host.fault.connector_proposal_missing", "description": "Erreur d'un verbe de connecteur montrée à l'opérateur", "other": "aucune proposition de cet identifiant n'attend"},

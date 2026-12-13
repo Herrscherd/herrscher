@@ -38,6 +38,7 @@ var (
 	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
 	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
 	errMoveHandoffRefused = errors.New("the destination did not take the conversation handoff")
+	errMoveStopping       = errors.New("the daemon is stopping: ask for the move again once it is back")
 	errMovePending        = errors.New("a move of this session already waits for the end of its turn: wait for it to run before asking again")
 )
 
@@ -66,7 +67,7 @@ type moveDeps struct {
 	handoff     func(ctx context.Context, name string) bool
 	seed        func(name, task string) bool
 	runs        *moveRuns
-	spawn       func(run func(ctx context.Context))
+	spawn       func(run func(ctx context.Context)) bool
 }
 
 type moveServices struct {
@@ -83,6 +84,7 @@ type moveRuns struct {
 	begin   func() (context.Context, context.CancelFunc)
 	mu      sync.Mutex
 	pending map[string]bool
+	closed  bool
 	running sync.WaitGroup
 }
 
@@ -111,15 +113,24 @@ func (r *moveRuns) releaseDeferred(name string) {
 	delete(r.pending, name)
 }
 
-func (r *moveRuns) start(run func(ctx context.Context)) {
+func (r *moveRuns) start(run func(ctx context.Context)) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return false
+	}
 	r.running.Go(func() {
 		ctx, cancel := r.begin()
 		defer cancel()
 		run(ctx)
 	})
+	return true
 }
 
 func (r *moveRuns) stopped() <-chan struct{} {
+	r.mu.Lock()
+	r.closed = true
+	r.mu.Unlock()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -213,7 +224,10 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 		if !d.runs.claimDeferred(name) {
 			return "", errMovePending
 		}
-		d.spawn(d.deferred(name, destination))
+		if !d.spawn(d.deferred(name, destination)) {
+			d.runs.releaseDeferred(name)
+			return "", errMoveStopping
+		}
 		return d.deferredReply(name, destination), nil
 	}
 	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))

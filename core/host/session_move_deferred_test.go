@@ -22,7 +22,7 @@ func TestMoveFromItsOwnTurnReturnsAtOnceAndRunsAfterTheTurn(t *testing.T) {
 		return func() {}, true
 	}
 	var deferred []func(context.Context)
-	f.deps.spawn = func(run func(context.Context)) { deferred = append(deferred, run) }
+	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 
 	reply, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare"))
 	if err != nil {
@@ -52,7 +52,7 @@ func TestDeferredMoveFailureIsSeededIntoTheSession(t *testing.T) {
 		return moveTarget{}, errMoveScratch
 	}
 	var deferred []func(context.Context)
-	f.deps.spawn = func(run func(context.Context)) { deferred = append(deferred, run) }
+	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 
 	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
@@ -71,7 +71,7 @@ func TestDeferredMoveFailureIsSeededIntoTheSession(t *testing.T) {
 func TestSecondDeferredMoveOfASessionIsRefusedWhileOneWaits(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"), provisioned("third"))
 	var deferred []func(context.Context)
-	f.deps.spawn = func(run func(context.Context)) { deferred = append(deferred, run) }
+	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 	ctx := withSessionPrincipal(t.Context(), "alpha")
 
 	if _, err := f.deps.run(ctx, moveInput("alpha", "spare")); err != nil {
@@ -93,7 +93,7 @@ func TestSecondDeferredMoveOfASessionIsRefusedWhileOneWaits(t *testing.T) {
 func TestDeferredMoveRechecksTheHostAtExecution(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	var deferred []func(context.Context)
-	f.deps.spawn = func(run func(context.Context)) { deferred = append(deferred, run) }
+	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestDeferredMoveRechecksTheHostAtExecution(t *testing.T) {
 func TestDeferredMoveStopsWhenTheSessionIsGone(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	var deferred []func(context.Context)
-	f.deps.spawn = func(run func(context.Context)) { deferred = append(deferred, run) }
+	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}

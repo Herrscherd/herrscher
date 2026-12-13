@@ -352,7 +352,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	deps.schedSlot.sched = intake.sched
 	intake.startScheduler(ctx)
 	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, forgeRepositoryGate(options.StatePath, store), openForgeSession, sessions.notices, sessions.reviewLoopFor(), sessions.Seed, sessions.Notify, sessions.prSightings)
-	movesStopped := deps.moves.stopped()
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)
@@ -375,6 +374,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
+	movesStopped := deps.moves.stopped()
 	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: prWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}

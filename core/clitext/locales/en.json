@@ -1504,6 +1504,11 @@
     "other": "a move of this session already waits for the end of its turn: wait for it to run before asking again"
   },
   {
+    "id": "cli.host.fault.move_stopping",
+    "description": "Error of session move when the daemon is stopping and takes no new deferred move",
+    "other": "the daemon is stopping: ask for the move again once it is back"
+  },
+  {
     "id": "cli.host.fault.move_scratch",
     "description": "Error of session move of a scratch session, which has no worktree",
     "other": "a scratch session has no worktree to move"
@@ -1826,7 +1831,7 @@
   {
     "id": "cli.help.cmd.session.handoff",
     "description": "Help of the command session handoff",
-    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, may pick its machine with --host, cannot pick --under or --channel-id, and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
+    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --host, --under or --channel-id (to change machine it asks the operator through session move), and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
   },
   {
     "id": "cli.help.param.session.handoff.name",
@@ -1856,7 +1861,7 @@
   {
     "id": "cli.help.param.session.handoff.host",
     "description": "Help of the --host param of the command session handoff",
-    "other": "machine the new session runs on, as listed by host list; an agent names it to choose its machine"
+    "other": "machine the new session runs on, as listed by host list; the operator's to choose, an agent caller is refused"
   },
   {
     "id": "cli.help.param.session.handoff.account",

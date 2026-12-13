@@ -129,15 +129,7 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 			_, ok := store.FindSession(name)
 			return ok
 		},
-		checkHost: func(host string) error {
-			if host == "" {
-				return nil
-			}
-			if _, ok := store.FindHost(host); !ok {
-				return unknownHost(store, host, "")
-			}
-			return nil
-		},
+		checkHost: knownHost(store),
 		root: func(name string) string {
 			return state.TreeRoot(store.SnapshotSessions(), name)
 		},
@@ -171,6 +163,18 @@ func keepSourceConnection(store *state.State) func(source, target string) error 
 			return nil
 		}
 		return store.SetSessionConnection(target, connID)
+	}
+}
+
+func knownHost(store *state.State) func(host string) error {
+	return func(host string) error {
+		if host == "" {
+			return nil
+		}
+		if _, ok := store.FindHost(host); !ok {
+			return unknownHost(store, host, "")
+		}
+		return nil
 	}
 }
 

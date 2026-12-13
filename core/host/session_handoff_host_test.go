@@ -38,12 +38,7 @@ func TestOperatorHandoffUnknownHostIsRefusedBeforeTheBrief(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
-	deps.checkHost = func(host string) error {
-		if _, ok := st.FindHost(host); !ok {
-			return unknownHost(st, host, "")
-		}
-		return nil
-	}
+	deps.checkHost = knownHost(st)
 	_, err := runHandoff(context.Background(), deps,
 		map[string]string{paramName: "alpha", paramTo: "beta", "host": "nowhere"})
 	if err == nil {

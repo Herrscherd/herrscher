@@ -262,6 +262,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errMoveSameHost, clitext.HostFaultMoveSameHost},
 		{errMoveBusy, clitext.HostFaultMoveBusy},
 		{errMovePending, clitext.HostFaultMovePending},
+		{errMoveStopping, clitext.HostFaultMoveStopping},
 		{errMoveScratch, clitext.HostFaultMoveScratch},
 		{errMoveRunDir, clitext.HostFaultMoveRunDir},
 		{errMoveNotGit, clitext.HostFaultMoveNotGit},

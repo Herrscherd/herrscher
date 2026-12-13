@@ -31,11 +31,14 @@ const (
 	hiddenEnvValue = "(set, hidden)"
 	quotedMinimum  = 2
 	envQuotable    = " \t#\"'$`\\"
+	envLineFraming = 3
+	envFileLineMax = 1 << 20
 )
 
 var (
 	errEnvKey            = errors.New("not a variable name: letters, digits and _, not starting with a digit")
-	errEnvValue          = errors.New("a value holds no line break")
+	errEnvValue          = errors.New("a value holds no line break and no NUL byte")
+	errEnvValueTooLong   = errors.New("a value this long does not fit one line of the env file")
 	errEnvNoFile         = errors.New("no settings file to edit: run `export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env`, or start serve with --env-file pointing at yours")
 	errEnvNoSuchKey      = errors.New("the settings file does not set this variable")
 	errEnvNoSuchSecret   = errors.New("the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written")
@@ -165,6 +168,16 @@ func (d *envDocument) render(key string) (string, error) {
 func checkEnvKey(key string) error {
 	if !envKeyPattern.MatchString(key) {
 		return errEnvKey
+	}
+	return nil
+}
+
+func checkEnvValue(key, value string) error {
+	if strings.ContainsAny(value, "\r\n\x00") {
+		return errEnvValue
+	}
+	if len(key)+len(value)+envLineFraming >= envFileLineMax {
+		return errEnvValueTooLong
 	}
 	return nil
 }
@@ -379,8 +392,8 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 			if err := refuseSecretFromSession(ctx, key); err != nil {
 				return contracts.Result{}, err
 			}
-			if strings.ContainsAny(value, "\r\n") {
-				return contracts.Result{}, errEnvValue
+			if err := checkEnvValue(key, value); err != nil {
+				return contracts.Result{}, err
 			}
 			if vault.IsSecretEnv(key) {
 				if err := checkEnvKey(key); err != nil {

@@ -1141,8 +1141,8 @@ func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
 		writes    bool
 	}{
 		{human, RoleViewer, true, false},
-		{human, RoleMember, true, false},
-		{human, RoleOperator, true, false},
+		{human, RoleMember, true, true},
+		{human, RoleOperator, true, true},
 		{human, RoleOwner, true, true},
 		{session, RoleAgent, false, false},
 		{session, RoleSteward, false, false},

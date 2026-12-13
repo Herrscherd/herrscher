@@ -145,3 +145,21 @@ func TestNoPlaintextSecretIsWrittenToTheStateDirectory(t *testing.T) {
 		t.Fatalf("walk state directory: %v", err)
 	}
 }
+
+func TestEnvSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
+	_, envFile := useEnvState(t)
+	cases := map[string]error{
+		"first\nsecond":                     errEnvValue,
+		"a\x00b":                            errEnvValue,
+		strings.Repeat("x", envFileLineMax): errEnvValueTooLong,
+	}
+	for value, want := range cases {
+		_, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "HERRSCHER_OWNER_ID", paramValue: value})
+		if !errors.Is(err, want) {
+			t.Fatalf("env set of a value of %d bytes = %v, want %v", len(value), err, want)
+		}
+	}
+	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("a refused value wrote the env file: %v", statErr)
+	}
+}

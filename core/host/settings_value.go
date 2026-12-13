@@ -22,9 +22,6 @@ var (
 )
 
 func checkSettingValue(setting *contracts.Setting, value string) error {
-	if strings.ContainsAny(value, "\r\n") {
-		return errEnvValue
-	}
 	if value == "" {
 		if setting.Required && setting.Default == "" {
 			return errSettingRequired

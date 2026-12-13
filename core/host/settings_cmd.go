@@ -30,7 +30,7 @@ var (
 	errSettingUndeclared = errors.New("the plugin declares no setting with this key")
 	errSettingNoEnv      = errors.New("the setting names no environment variable, so the daemon has nowhere to keep its value")
 	errSettingNoValue    = errors.New("give the value as the third argument: an empty string clears the setting")
-	errSettingSession    = errors.New("a session never sets a plugin setting: ask the operator")
+	errSettingSession    = errors.New("a session never reads or sets a plugin setting: ask the operator")
 	errSettingSecretName = errors.New("a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
 )
 
@@ -98,6 +98,9 @@ func settingsGetVerb(plugins func() []contracts.Plugin, path func() string) cont
 		ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false).
 		Reads().
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			if principalOf(ctx).Session != "" {
+				return contracts.Result{}, errSettingSession
+			}
 			plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
 			if err != nil {
 				return contracts.Result{}, err
@@ -141,6 +144,9 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 		return "", errSettingNoEnv
 	}
 	if err := checkEnvKey(setting.Env); err != nil {
+		return "", err
+	}
+	if err := checkEnvValue(setting.Env, value); err != nil {
 		return "", err
 	}
 	if setting.Kind == contracts.SettingSecret && !vault.IsSecretEnv(setting.Env) {

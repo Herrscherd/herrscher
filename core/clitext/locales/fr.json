@@ -7261,9 +7261,14 @@
     "other": "ce n'est pas un nom de variable : lettres, chiffres et _, sans chiffre en tête"
   },
   {
+    "id": "cli.host.fault.env_value_too_long",
+    "description": "Error of env set and settings set: a value too long for one line of the env file",
+    "other": "une valeur aussi longue ne tient pas sur une ligne du fichier d'environnement"
+  },
+  {
     "id": "cli.host.fault.env_value",
     "description": "Error of env set: a value on several lines",
-    "other": "une valeur ne contient pas de saut de ligne"
+    "other": "une valeur ne contient ni saut de ligne ni octet NUL"
   },
   {
     "id": "cli.host.fault.env_no_file",
@@ -7308,7 +7313,7 @@
   {
     "id": "cli.host.fault.settings_session",
     "description": "Error of a settings verb shown to the operator (settings_session)",
-    "other": "une session ne règle jamais un réglage de plugin : demandez à l'opérateur"
+    "other": "une session ne lit ni ne règle jamais un réglage de plugin : demandez à l'opérateur"
   },
   {
     "id": "cli.host.fault.setting_secret_name",

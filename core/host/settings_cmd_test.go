@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func settingsFixture() []contracts.Plugin {
 		Config: []contracts.Setting{
 			{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber, Default: "8080"},
 			{Key: "name", Env: "HERRSCHER_FIXTURE_NAME", Default: "herrscher"},
-			{Key: "token", Env: "FIXTURE_TOKEN", Kind: contracts.SettingSecret},
+			{Key: "token", Env: "FIXTURE_TOKEN", Kind: contracts.SettingSecret, Default: "not-shown"},
 			{Key: "orphan"},
 			{Key: "apitoken", Env: "FIXTURE_API_TOKEN"},
 		},
@@ -89,12 +90,15 @@ func TestSettingsDescribeShowsTheKindAndNeverTheSecretDefault(t *testing.T) {
 	if !described.Settings[2].Secret || described.Settings[2].Default != "" {
 		t.Fatalf("describe of the secret = %+v, want a secret with no default", described.Settings[2])
 	}
+	if strings.Contains(string(mustJSON(t, described)), "not-shown") {
+		t.Fatalf("describe exposed the default of a secret: %+v", described.Settings[2])
+	}
 	if described.Settings[3].Kind != "text" {
 		t.Fatalf("describe of a setting without kind = %q, want text", described.Settings[3].Kind)
 	}
 }
 
-func TestSettingsSetPersistsAValidatedValueAcrossARestart(t *testing.T) {
+func TestSettingsSetIsReadByANewInstance(t *testing.T) {
 	_, envFile := useEnvState(t)
 	if _, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "port", paramValue: "9000"}); err != nil {
 		t.Fatalf("settings set: %v", err)
@@ -111,6 +115,13 @@ func TestSettingsSetOfAnEmptyValueClearsThePlainSetting(t *testing.T) {
 	}
 	if _, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "name", paramValue: ""}); err != nil {
 		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(envFile)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "HERRSCHER_FIXTURE_NAME=") {
+		t.Fatalf("an empty value left its line in the env file: %q", raw)
 	}
 	if got := settingValueNamed(settingsValuesOf(t, envFile), "name"); got.Set {
 		t.Fatalf("an empty value left the setting %+v, want it cleared", got)
@@ -242,5 +253,87 @@ func TestSettingsSecretNeedsASecretName(t *testing.T) {
 	}
 	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("a refused secret wrote the env file: %v", statErr)
+	}
+}
+
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestSettingsGetHidesAValueNamedLikeASecretEvenWhenItIsText(t *testing.T) {
+	_, envFile := useEnvState(t)
+	if err := os.WriteFile(envFile, []byte("PROBE_API_KEY=hunter2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
+		Kind:   "fixture",
+		Config: []contracts.Setting{{Key: "probe", Env: "PROBE_API_KEY"}},
+	}}}
+	raw, err := runSettingsVerb(t.Context(), t, envFile, "get", plugins, map[string]string{paramSettingsPlugin: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(raw, "hunter2") {
+		t.Fatalf("settings get of a text named like a secret printed its value: %s", raw)
+	}
+}
+
+func TestSettingsSecretClearedLeavesNoTrace(t *testing.T) {
+	_, envFile := useEnvState(t)
+	if _, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "token", paramValue: settingsSecretValue}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "token", paramValue: ""}); err != nil {
+		t.Fatal(err)
+	}
+	names, err := vault.EnvNames(t.Context(), vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(names, "FIXTURE_TOKEN") {
+		t.Fatalf("the vault still holds the cleared secret: %v", names)
+	}
+	if got := settingValueNamed(settingsValuesOf(t, envFile), "token"); got.Set {
+		t.Fatalf("a cleared secret reads %+v, want set false", got)
+	}
+}
+
+func TestSettingsSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
+	_, envFile := useEnvState(t)
+	cases := map[string]error{
+		"first\nsecond":                     errEnvValue,
+		"a\x00b":                            errEnvValue,
+		strings.Repeat("x", envFileLineMax): errEnvValueTooLong,
+	}
+	for value, want := range cases {
+		_, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "name", paramValue: value})
+		if !errors.Is(err, want) {
+			t.Fatalf("settings set of a value of %d bytes = %v, want %v", len(value), err, want)
+		}
+	}
+	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("a refused value wrote the env file: %v", statErr)
+	}
+}
+
+func TestSettingsDescribeRefusesAnUnknownPlugin(t *testing.T) {
+	_, envFile := useEnvState(t)
+	_, err := runSettingsVerb(t.Context(), t, envFile, "describe", settingsFixture(), map[string]string{paramSettingsPlugin: "nobody"})
+	if !errors.Is(err, errSettingsNoPlugin) {
+		t.Fatalf("describe of an unknown plugin = %v, want errSettingsNoPlugin", err)
+	}
+}
+
+func TestSettingsGetRefusesASession(t *testing.T) {
+	_, envFile := useEnvState(t)
+	ctx := withSessionPrincipal(t.Context(), "session-1")
+	_, err := runSettingsVerb(ctx, t, envFile, "get", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture"})
+	if !errors.Is(err, errSettingSession) {
+		t.Fatalf("a session get = %v, want errSettingSession", err)
 	}
 }

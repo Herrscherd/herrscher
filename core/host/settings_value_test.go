@@ -34,7 +34,6 @@ func TestSettingValuesAreCheckedAgainstTheirKind(t *testing.T) {
 		{"text takes anything on one line", contracts.Setting{}, "any text at all", nil},
 		{"path takes anything on one line", contracts.Setting{Kind: contracts.SettingPath}, "/var/lib/x", nil},
 		{"secret takes anything on one line", contracts.Setting{Kind: contracts.SettingSecret}, "s3cret", nil},
-		{"a line break is refused whatever the kind", contracts.Setting{}, "first\nsecond", errEnvValue},
 		{"empty clears an optional setting", contracts.Setting{Kind: contracts.SettingNumber}, "", nil},
 		{"empty refuses a required setting with no default", contracts.Setting{Kind: contracts.SettingNumber, Required: true}, "", errSettingRequired},
 		{"empty allows a required setting that has a default", contracts.Setting{Kind: contracts.SettingNumber, Required: true, Default: "1"}, "", nil},

@@ -242,6 +242,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errPersonIdentityBad, clitext.HostFaultPersonIdentityBad},
 		{errEnvKey, "cli.host.fault.env_key"},
 		{errEnvValue, "cli.host.fault.env_value"},
+		{errEnvValueTooLong, "cli.host.fault.env_value_too_long"},
 		{errEnvNoFile, "cli.host.fault.env_no_file"},
 		{errEnvNoSuchKey, "cli.host.fault.env_no_such_key"},
 		{errEnvNoSuchSecret, "cli.host.fault.env_no_such_secret"},

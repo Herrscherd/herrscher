@@ -284,8 +284,10 @@ Every connector family serves this same listing. Each declared connector gets it
 
 `core/host/connector_list_json_test.go` pins the text: a renamed field, a `null` for
 the empty listing, a dropped `omitempty` on `folders` or `default`, a reordered
-catalogue or a changed type fails that test. `core/host/connector_list_agent_test.go`
-pins the agent view. A plugin that binds a pointer to this listing checks the pointer
+catalogue or a changed type fails that test. The two flags `needs_reconnect` and
+`tokens_unreadable` are not set by that rig: `core/connectors/listing_agent_test.go`
+pins their names and their `true` value, so a renamed flag fails that test instead.
+`core/host/connector_list_agent_test.go` pins the agent view. A plugin that binds a pointer to this listing checks the pointer
 against this shape.
 
 ## Registration order

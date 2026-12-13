@@ -7301,6 +7301,61 @@
     "other": "a session never writes a secret or a variable it cannot read back: ask the operator with `env request`"
   },
   {
+    "id": "cli.host.fault.settings_no_plugin",
+    "description": "Error of a settings verb shown to the operator (settings_no_plugin)",
+    "other": "no installed plugin has this kind"
+  },
+  {
+    "id": "cli.host.fault.settings_undeclared",
+    "description": "Error of a settings verb shown to the operator (settings_undeclared)",
+    "other": "the plugin declares no setting with this key"
+  },
+  {
+    "id": "cli.host.fault.settings_no_env",
+    "description": "Error of a settings verb shown to the operator (settings_no_env)",
+    "other": "the setting names no environment variable, so the daemon has nowhere to keep its value"
+  },
+  {
+    "id": "cli.host.fault.settings_no_value",
+    "description": "Error of a settings verb shown to the operator (settings_no_value)",
+    "other": "give the value as the third argument: an empty string clears the setting"
+  },
+  {
+    "id": "cli.host.fault.settings_session",
+    "description": "Error of a settings verb shown to the operator (settings_session)",
+    "other": "a session never sets a plugin setting: ask the operator"
+  },
+  {
+    "id": "cli.host.fault.setting_required",
+    "description": "Error of a settings verb shown to the operator (setting_required)",
+    "other": "this setting is required and has no default, so it cannot be cleared"
+  },
+  {
+    "id": "cli.host.fault.setting_url",
+    "description": "Error of a settings verb shown to the operator (setting_url)",
+    "other": "a url setting takes an absolute http or https URL with a host"
+  },
+  {
+    "id": "cli.host.fault.setting_number",
+    "description": "Error of a settings verb shown to the operator (setting_number)",
+    "other": "a number setting takes a finite decimal number"
+  },
+  {
+    "id": "cli.host.fault.setting_duration",
+    "description": "Error of a settings verb shown to the operator (setting_duration)",
+    "other": "a duration setting takes a duration such as 30s or 5m"
+  },
+  {
+    "id": "cli.host.fault.setting_bool",
+    "description": "Error of a settings verb shown to the operator (setting_bool)",
+    "other": "a bool setting takes true or false"
+  },
+  {
+    "id": "cli.host.fault.setting_choice",
+    "description": "Error of a settings verb shown to the operator (setting_choice)",
+    "other": "a choice setting takes one of its declared values, a multi setting a comma-separated list of them without repeats"
+  },
+  {
     "id": "cli.host.fault.session_origin_forged",
     "description": "Error of session send or session compact: a session or a device named the gateway of a message",
     "other": "only the operator names the gateway a message comes from: a session or a device sends it without origin"
@@ -10102,6 +10157,36 @@
     "other": "the profile to keep, a JSON value of at most 256 KiB"
   },
   {
+    "id": "cli.help.cmd.settings.describe",
+    "description": "Help of the command settings describe",
+    "other": "print the settings a plugin declares, with their kind, default and choices, as JSON"
+  },
+  {
+    "id": "cli.help.cmd.settings.get",
+    "description": "Help of the command settings get",
+    "other": "print the current value of each setting of a plugin, as JSON; a secret only says whether it is set"
+  },
+  {
+    "id": "cli.help.cmd.settings.set",
+    "description": "Help of the command settings set",
+    "other": "write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start"
+  },
+  {
+    "id": "cli.help.param.settings.plugin",
+    "description": "Help of the param plugin of settings verbs",
+    "other": "the kind of the plugin whose settings are meant"
+  },
+  {
+    "id": "cli.help.param.settings.key",
+    "description": "Help of the param key of settings set",
+    "other": "the key of the setting, as settings describe shows it"
+  },
+  {
+    "id": "cli.help.param.settings.value",
+    "description": "Help of the param value of settings set",
+    "other": "the value to keep, checked against the kind of the setting; a secret goes to the vault and never comes back to a client"
+  },
+  {
     "id": "cli.host.fault.ui_profile_too_large",
     "description": "Error of a host command shown to the operator (interface profile too large)",
     "other": "the interface profile is larger than 256 KiB"
@@ -10185,6 +10270,11 @@
     "id": "cli.usage.ui.verbs",
     "description": "Usage line: the ui verbs",
     "other": "interface contributions, catalog and preferences"
+  },
+  {
+    "id": "cli.usage.settings.verbs",
+    "description": "Usage line: the settings verbs",
+    "other": "settings verbs: describe, get and set the settings a plugin declares"
   },
   {
     "id": "cli.usage.set.verbs",

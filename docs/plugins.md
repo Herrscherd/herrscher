@@ -251,6 +251,22 @@ and a session agent or steward may read the contributions but never touches a
 profile, not even through an approval. Staging files a crash left in the
 `interface` folder of the state directory are swept at startup.
 
+`herrscher settings describe <plugin>`, `settings get <plugin>` and
+`settings set <plugin> <key> <value>` expose the settings a plugin declares in its
+manifest, as JSON. `describe` returns each setting's key, kind, label and group
+keys of the plugin catalog, help, choices, its `required`, `restart` and
+`advanced` flags, and its default, except for a secret. `get` returns the current
+value of each setting; a secret only says whether it is set, and its value never
+leaves the vault. `set` checks the value against the declared kind (a number is
+finite, a URL is absolute http or https, a choice is one of the declared values,
+no value holds a line break) and refuses a key the plugin does not declare. A
+plain setting is written to the daemon's env file under the variable the setting
+names, and a `secret` setting goes to the vault. An empty value clears the
+setting. The daemon reads its env file at startup, so a change takes effect at the
+next start of the daemon. Every role reads the declarations; a member and above
+read and write the values, and no session agent or steward reads or sets one, not
+even through an approval.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

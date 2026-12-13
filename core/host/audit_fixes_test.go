@@ -51,8 +51,8 @@ func newTestPendingApproval(session string) *pendingApproval {
 func registerTestApproval(t *testing.T, approvalTab *approvalTable, p *pendingApproval) func() {
 	t.Helper()
 	release, refusal := registerApproval(approvalTab, p)
-	if refusal != "" {
-		t.Fatalf("registerApproval refused: %s", refusal)
+	if refusal.refused() {
+		t.Fatalf("registerApproval refused: %s", refusal.key)
 	}
 	return release
 }

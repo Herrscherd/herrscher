@@ -167,12 +167,13 @@ const (
 )
 
 type sessionFollow struct {
-	view      *watchView
-	cursor    host.EventCursor
-	seen      uint64
-	overtaken map[uint64]bool
-	history   func() (replayPlan, error)
-	hidden    map[string]bool
+	view         *watchView
+	cursor       host.EventCursor
+	seen         uint64
+	overtaken    map[uint64]bool
+	history      func() (replayPlan, error)
+	hidden       map[string]bool
+	muteUntagged bool
 }
 
 func (f *sessionFollow) run(ctx context.Context, subscribe eventSubscriber) error {

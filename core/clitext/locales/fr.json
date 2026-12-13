@@ -1357,6 +1357,11 @@
     "other": "--since-turn {{.Arg}} n'est pas un tour de cette session : donne l'id d'un tour de session history"
   },
   {
+    "id": "cli.session.watch.bad_transcript",
+    "description": "Erreur de session watch quand la transcription de la session est illisible",
+    "other": "session watch n'a pas pu lire la transcription de la session : lance session history pour voir ce que le démon renvoie"
+  },
+  {
     "id": "cli.session.watch.running_turn",
     "description": "Erreur de session watch quand --since-turn nomme le tour encore en cours",
     "other": "--since-turn {{.Arg}} est le tour en cours : attends sa fin, ou donne l'id d'un tour terminé"
@@ -2126,7 +2131,7 @@
   {
     "id": "cli.help.cmd.session.watch",
     "description": "Help of the command session watch",
-    "other": "suivre en direct le tour en cours d'une session dans le terminal, jusqu'à interruption ; avec --json, un événement numéroté par ligne. Un client autre que le terminal reçoit les événements que le démon garde : le tour en cours, ou tout ce qui suit --since"
+    "other": "suivre en direct le tour en cours d'une session dans le terminal, jusqu'à interruption ; avec --json, un événement numéroté par ligne. --history N rejoue d'abord les N derniers tours terminés de la transcription, --since-turn ID les tours terminés après ce tour, puis le suivi en direct continue sans trou ni doublon. Un client autre que le terminal reçoit les événements que le démon garde : le tour en cours, ou tout ce qui suit --since ; le démon refuse --history et --since-turn, que seul le CLI local rejoue"
   },
   {
     "id": "cli.help.cmd.session.history",

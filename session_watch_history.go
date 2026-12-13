@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
@@ -23,11 +24,12 @@ const (
 )
 
 var (
-	errWatchBadHistory  = errors.New("session watch --history needs a number of turns")
-	errWatchConflict    = errors.New("session watch takes one of --since, --since-turn and --history")
-	errWatchEmptyValue  = errors.New("session watch flag needs a value")
-	errWatchRunningTurn = errors.New("session watch --since-turn names the running turn")
-	errWatchUnknownTurn = errors.New("session watch --since-turn names no turn of the session")
+	errWatchBadHistory    = errors.New("session watch --history needs a number of turns")
+	errWatchConflict      = errors.New("session watch takes one of --since, --since-turn and --history")
+	errWatchEmptyValue    = errors.New("session watch flag needs a value")
+	errWatchRunningTurn   = errors.New("session watch --since-turn names the running turn")
+	errWatchBadTranscript = errors.New("session watch could not read the session transcript")
+	errWatchUnknownTurn   = errors.New("session watch --since-turn names no turn of the session")
 )
 
 type historyLine struct {
@@ -36,8 +38,9 @@ type historyLine struct {
 }
 
 type replayPlan struct {
-	shown  []sessionturns.Turn
-	hidden []string
+	shown       []sessionturns.Turn
+	hidden      []string
+	settledTail bool
 }
 
 type turnSelector func([]sessionturns.Turn) (replayPlan, error)
@@ -93,7 +96,8 @@ func planReplay(turns, shown []sessionturns.Turn) replayPlan {
 	for index := range settled {
 		hidden = append(hidden, settled[index].TurnID)
 	}
-	return replayPlan{shown: shown, hidden: hidden}
+	settledTail := len(turns) > 0 && turns[len(turns)-1].Finished
+	return replayPlan{shown: shown, hidden: hidden, settledTail: settledTail}
 }
 
 func lastSettled(turns []sessionturns.Turn, count int) []sessionturns.Turn {
@@ -137,7 +141,7 @@ func fetchTurns(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	}
 	var turns []sessionturns.Turn
 	if err := json.Unmarshal([]byte(payload), &turns); err != nil {
-		return nil, err
+		return nil, renderError(messages, langs.Client, fmt.Errorf("%w: %w", errWatchBadTranscript, err), clitext.SessionWatchBadTranscript, nil)
 	}
 	return turns, nil
 }
@@ -151,6 +155,7 @@ func (f *sessionFollow) replay() error {
 	for _, turnID := range plan.hidden {
 		f.hide(turnID)
 	}
+	f.muteUntagged = plan.settledTail
 	for index := range plan.shown {
 		if err := f.view.history(plan.shown[index]); err != nil {
 			return err
@@ -167,7 +172,13 @@ func (f *sessionFollow) hide(turnID string) {
 }
 
 func (f *sessionFollow) hides(event *host.DaemonEvent) bool {
-	return event.TurnID != "" && f.hidden[event.TurnID]
+	if event.T == eventwire.EventHuman {
+		f.muteUntagged = false
+	}
+	if event.TurnID == "" {
+		return f.muteUntagged && event.T != eventwire.EventClosed
+	}
+	return f.hidden[event.TurnID]
 }
 
 func (p *watchView) history(turn sessionturns.Turn) error {

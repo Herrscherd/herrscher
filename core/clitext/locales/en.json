@@ -1357,6 +1357,11 @@
     "other": "--since-turn {{.Arg}} is not a turn of this session: give the id of a turn from session history"
   },
   {
+    "id": "cli.session.watch.bad_transcript",
+    "description": "Error of session watch when the session transcript cannot be read",
+    "other": "session watch could not read the session transcript: run session history to see what the daemon returns"
+  },
+  {
     "id": "cli.session.watch.running_turn",
     "description": "Error of session watch when --since-turn names the turn still running",
     "other": "--since-turn {{.Arg}} is the turn still running: wait for its end, or give the id of a finished turn"
@@ -2126,7 +2131,7 @@
   {
     "id": "cli.help.cmd.session.watch",
     "description": "Help of the command session watch",
-    "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since"
+    "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. --history N first replays the last N finished turns from the transcript, --since-turn ID the finished turns after that turn, then the live follow goes on without gap or duplicate. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since; the daemon refuses --history and --since-turn, which only the local CLI replays"
   },
   {
     "id": "cli.help.cmd.session.history",

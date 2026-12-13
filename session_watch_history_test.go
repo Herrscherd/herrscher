@@ -144,6 +144,23 @@ func TestSinceTurnOnTheLastFinishedTurnShowsNothingOfIt(t *testing.T) {
 	}
 }
 
+func TestSinceTurnHidesTheUntaggedTailOfTheLastFinishedTurn(t *testing.T) {
+	turns := []sessionturns.Turn{{TurnID: "t1", Prompt: "last-prompt", Reply: "last-reply", Finished: true}}
+	plan := selectFrom(t, watchOptions{sinceTurn: optional("t1")}, turns)
+	out := planOutput(t, plan,
+		turnEvent(1, "t1", contracts.Event{T: eventwire.EventReply, Text: "last-reply", Done: true}),
+		watchEvent(2, "a", contracts.Event{T: eventwire.EventStatus, Text: "trailing-untagged-status"}),
+		turnEvent(3, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "next-prompt"}),
+		watchEvent(4, "a", contracts.Event{T: eventwire.EventStatus, Text: "untagged-after-next"}),
+	)
+	if strings.Contains(out, "trailing-untagged-status") {
+		t.Fatalf("the untagged tail of the last finished turn must stay hidden:\n%s", out)
+	}
+	if !strings.Contains(out, "next-prompt") || !strings.Contains(out, "untagged-after-next") {
+		t.Fatalf("events after the next prompt must stay live:\n%s", out)
+	}
+}
+
 func TestHistoryHidesEverySettledTurnItDoesNotReplay(t *testing.T) {
 	turns := []sessionturns.Turn{
 		{TurnID: "t1", Reply: "old-reply", Finished: true},
@@ -208,7 +225,7 @@ func TestTurnSelectorPicksSettledTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, selectErr := selector(turns); !errors.Is(selectErr, errWatchRunningTurn) {
-		t.Fatalf("--since-turn of the running turn = %v, want the running turn error", err)
+		t.Fatalf("--since-turn of the running turn = %v, want the running turn error", selectErr)
 	}
 	selector, err = (&watchOptions{sinceTurn: optional("zz")}).turnSelector()
 	if err != nil {

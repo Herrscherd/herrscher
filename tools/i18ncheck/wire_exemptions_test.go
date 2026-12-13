@@ -79,20 +79,3 @@ func TestInternalSentinelExemptionsAreFrozen(t *testing.T) {
 		t.Fatalf("internal sentinel exemptions %q, want exactly %q", got, want)
 	}
 }
-
-func TestTechnicalWrapExemptionsAreFrozen(t *testing.T) {
-	t.Parallel()
-	want := []string{
-		"plugins/terminal/tui/image_decode.go: decode image: %w",
-		"plugins/terminal/tui/image_decode.go: encode png: %w",
-		"plugins/terminal/tui/image_decode.go: read image header: %w",
-		"plugins/terminal/tui/image_fetch.go: fetch %s: %w",
-		"plugins/terminal/tui/image_fetch.go: image host %s %w",
-		"plugins/terminal/tui/image_fetch.go: image url %q %w",
-		"plugins/terminal/tui/image_fetch.go: image url scheme %q %w",
-		"plugins/terminal/tui/image_fetch.go: parse image url: %w",
-	}
-	if got := textsWithReason(technicalWrap); !slices.Equal(got, want) {
-		t.Fatalf("technical wrap exemptions %q, want exactly %q", got, want)
-	}
-}

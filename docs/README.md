@@ -13,7 +13,6 @@ The [README](../README.md) is the startup page. These guides go deeper.
 | [Observability](observability.md) | Following a session, health, usage, model routing. |
 | [Context placement](context-placement.md) | Where each backend puts the injected context, the stable prefix and its switch. |
 | [Context tokens](context.md) | What goes into a turn's context, how to measure it, and each switch that reduces it. |
-| [Terminal UI](terminal-ui.md) | The window, its keys, the keys not bound yet, and the terminal's own files. |
 | [GitHub connection](github.md) | Connecting the GitHub App, the token sources, status, logout, GitHub Enterprise. |
 | [GitHub gateway study](github-gateway.md) | Feasibility of a GitHub gateway on the gateway port, what blocks it, and the order before building it. |
 | [Plugins](plugins.md) | The compiled-in plugins, managing the set, languages. |

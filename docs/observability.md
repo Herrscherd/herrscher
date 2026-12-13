@@ -9,7 +9,7 @@ or `no reason given` when the backend gave none), the reply as it streams,
 and the tokens and cost when the turn ends. In session watch, each call prints its finished line at its own
 done. A call still open when the turn ends (the reply arrives, the turn is abandoned, or the
 session closes) shows once as `…` with `unfinished`. Only session watch prints that line at a
-session close: the TUI removes the session's tab on close, so it shows nothing for open calls then.
+session close.
 A gap in the daemon's memory does not close a call: when its done arrives later, session watch
 prints `✓` or `✗` as usual. The bound notice appears once, when a turn goes past
 4096 tool calls, and only the first 4096 are kept. It says when the session is idle or when
@@ -21,10 +21,7 @@ tool call travels as `tool_call` on the `status` event that starts it and on the
 `tool_done` event that ends it. The two lines are the only ones a call prints: the
 `tool_done` event never prints a second status line.
 
-The TUI shows the same calls differently. Each call shows its status line when it starts, but its
-finished line waits: the TUI prints the finished calls together only when a gap in the daemon's
-memory expires, or when the turn ends, before the reply. A call still open at the turn end shows
-once as `…` with `unfinished`, as in session watch.
+
 
 Every event the daemon publishes carries a sequence number (`seq`). It starts from
 the clock when the daemon starts, so a new daemon always numbers above the one
@@ -696,6 +693,7 @@ have no row in this table.
 | `core/internal/mcpweight/fake_test.go` | revive deep-exit | `TestFakeServer` and `serveFake` end the test binary's process, so that it acts as a server that exits, fails or stops answering. The file builds only into test binaries. |
 | `core/internal/agent/budget.go` | gosec G703 | `budgetDirectoryAbsent` stats the agent home, whose path is built from the agent name. `validateName` checks the name first. `readBudgetFile` reads `skills-budget` and `memory-budget` through `filepath.Clean`, so G304 needs no exclusion, and G204 does not apply. Only G703 is excluded for this file, and only here. |
 | `connector_browser.go` | gosec G204 | `openBrowser` runs the system opener (`open`, `rundll32` or `xdg-open`, chosen by the operating system) with the sign in link as its only argument. `httpsLink` parses the link with `net/url` and refuses it before any command unless it is `https` with a host. The command name is a constant of each system, and no shell is involved. |
+| `daemon_status.go` | gosec G204 | `launchDaemon` starts the daemon by running the herrscher binary that `os.Executable` reports, with the fixed verb `serve` as its only argument and the log switch `HERRSCHER_DAEMON_LOG` in its environment. No shell is involved, and the binary is the one already running, so no path comes from the user. |
 | `core/host/hosts_port.go` | gosec G702 | `originOf` runs `git remote get-url origin`, a fixed command with fixed arguments. Only `cmd.Dir` varies: it is the project directory that `checkProject` validated. No shell is involved and nothing the caller sends reaches the argument list. Only G702 is excluded for this file. |
 | `core/host/operator_posts.go` | gosec G703 | `load` and `setAside` read, rename and chmod the ledger at `<dir>/operator-posts.json`, where `dir` is the hub part directory or the connector catalog directory that the host builds itself, and the file name is a constant of `connectors`. No caller value reaches the path. The taint analysis finds a path there only on some runs. Only G703 is excluded for this file. |
 | `core/internal/agent/agent.go`, `store.go`, `selftools.go` | gosec G204, G304, G703 | These files read and write files under the agent home and the worktree, and under constant file names. The agent home is `<store root>/<name>`, and the store checks the name with `validateName` on each lookup, such as `Get` and `SkillsBudget`. |

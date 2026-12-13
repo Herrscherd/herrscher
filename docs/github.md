@@ -282,7 +282,7 @@ marked as a draft. The `--json` form adds a `pullRequest` object with `number`,
 `url`. A session without a pull request omits the field.
 
 A session whose pull request was recorded before its state was stored keeps its
-number with the state `unknown`. The session info that the TUI and the gateways
+number with the state `unknown`. The session info that the gateways
 receive carries no pull request for such a session, so they show nothing until
 `session pr status` stores the state, draft flag and URL.
 

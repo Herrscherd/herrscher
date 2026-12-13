@@ -43,11 +43,10 @@ usage reports.
 
 ## Measuring
 
-### `/context` in the terminal UI
+### `/context`
 
 `/context` shows the session's window used against its size, one row per part,
-a cache row, and the free room. The
-[terminal UI](terminal-ui.md#context-and-what-fills-it) describes the rows.
+a cache row, and the free room.
 
 - Host parts (memory, skills and the host blocks) show a `~` before the number.
   That number is an estimate of about four bytes per token. It is not a vendor
@@ -652,7 +651,7 @@ and an exact text, and it binds to the shape of the code that writes the text:
 - `programmerError`: a sentinel or an `errors.New`/`fmt.Errorf` call in
   `core/cli/registry.go`, for a mistake in the program itself.
 - `technicalWrap`: a `fmt.Errorf` call whose text ends with `%w`, wrapping an
-  error from the standard library in the image code of `plugins/terminal/tui`.
+  error from the standard library in image-decoding code.
 - `keyedSentinel`: a name paired with a catalogue key in a two-element
   literal, so the value is a key and not a sentence.
 - `internalSentinel`: only a package-level `var` initialised with

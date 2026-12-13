@@ -40,7 +40,6 @@ func (talker) Commands() []contracts.Cmd {
 		},
 	)}
 }
-func (t talker) RunForeground(context.Context, context.CancelFunc) error { return nil }
 
 type operatorTalker struct{ talker }
 
@@ -55,12 +54,9 @@ func (operatorTalker) WithdrawForOperator(context.Context, contracts.Conversatio
 func TestContributedCommandsSurviveDegrading(t *testing.T) {
 	sets := []host.Deps{{Gateway: talker{}}}
 
-	gws, _, fg, extra, err := bindGateways(testMessages(), sets, i18n.English)
+	gws, _, extra, err := bindGateways(testMessages(), sets, i18n.English)
 	if err != nil {
 		t.Fatalf("bind: %v", err)
-	}
-	if fg == nil {
-		t.Fatal("a gateway owning the main thread must be detected before wrapping")
 	}
 
 	if _, ok := gws[0].Gateway.(contracts.CommandSource); ok {
@@ -85,7 +81,7 @@ func TestContributedCommandsSurviveDegrading(t *testing.T) {
 
 func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 	sets := []host.Deps{{Gateway: operatorTalker{}}, {Gateway: talker{}}}
-	gws, _, _, _, err := bindGateways(testMessages(), sets, i18n.English)
+	gws, _, _, err := bindGateways(testMessages(), sets, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}

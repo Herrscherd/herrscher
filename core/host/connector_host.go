@@ -233,7 +233,7 @@ func refusedConnectorKey(err error) clitext.Key {
 
 func clientFamilies() []string {
 	return []string{
-		"account", "agent", "attach", "bridge", "commands", "condense", "config", "connect", "device",
+		"account", "agent", "bridge", "commands", "condense", "config", "connect", "device",
 		"help", "health", "host", "install", "mcp", "memory", "models", "plugin", "plugin-host", "proxy", "routes",
 		"schedule", "serve", "service", "setup", "skill", "update", "usage", "version", "whoami", "worktree",
 	}

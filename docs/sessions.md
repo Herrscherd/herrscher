@@ -28,7 +28,7 @@ never one derived from the current name. Creating a new session under the old
 name is refused while the renamed session still holds that folder (or that
 scratch directory): pick another name, or close the renamed session first.
 
-Checkpoints (see [rewinding](terminal-ui.md#rewinding)) are git refs
+Checkpoints are git refs
 `refs/herrscher/checkpoints/<incarnation>/<n>`, with the undo point at
 `refs/herrscher/undo/<incarnation>`. The incarnation is the random identity the
 state gives each session object: a rename keeps it, while closing a session and
@@ -392,7 +392,7 @@ herrscher agent show rin
 `set-reply` with no channel keeps the list already there. A shell
 `herrscher agent set-reply` runs in its own process, so the daemon reads the
 new rule from disk within 5 seconds, and the gateways keep the old one until
-then. A command run from an attached session reaches the daemon and takes
+then. A command run from a live session reaches the daemon and takes
 effect at once. `agent show` prints the rule, the channels, and for each gateway
 whether a bot token is set, never the token itself. It also prints the two context
 switches, `context-delta` and `stable-prefix`, each as `on`, `off` or `inherit` (the

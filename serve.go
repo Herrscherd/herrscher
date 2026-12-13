@@ -12,11 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/term"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/attach"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -26,10 +23,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/platformtext"
 )
-
-var errNoGateway = errors.New("no gateway built")
-
-const hubStopTimeout = 15 * time.Second
 
 func withCompactionConfig(opts *host.Options, cfg config.Config) {
 	opts.CompactPercent = cfg.CompactAt
@@ -52,7 +45,7 @@ func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 }
 
 func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error {
-	return serveWith(ctx, layout, messages, hostMessages, args, nil, cfg, langs)
+	return serveWith(ctx, layout, messages, hostMessages, args, cfg, langs)
 }
 
 func serveLanguages(log *slog.Logger, cfg config.Config, args []string) (language.Languages, error) {
@@ -81,7 +74,7 @@ func homeRef(cfg config.Config) *host.HomeRef {
 	return &host.HomeRef{ID: cfg.Home.ID, Type: cfg.Home.Type}
 }
 
-func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, open *attach.Window, cfg config.Config, langs language.Languages) error {
+func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error {
 	usage, err := serveFlagUsageIn(messages, langs.Operator)
 	if err != nil {
 		return err
@@ -108,10 +101,9 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	attachment := daemonAttach{frontend: currentFrontend(), interactive: term.IsTerminal(int(os.Stdout.Fd()))}
-	unlock, attached, err := lockOrAttach(ctx, layout, messages, hostMessages, langs.Operator, *parsed.state, instance.Value, open, attachment)
-	if attached || err != nil {
-		return err
+	unlock, err := host.LockState(hostMessages, *parsed.state)
+	if err != nil {
+		return hostMessages.Localize(messages, langs.Operator, err)
 	}
 	defer unlock()
 
@@ -134,7 +126,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		HealthAddr:       *parsed.healthAddr,
 		StatusChannel:    *parsed.statusChannel,
 		Instance:         instance,
-		InstanceFlag:     open == nil,
+		InstanceFlag:     true,
 		Owner:            owner,
 		Home:             home,
 		Workspace:        cfg.Workspace,
@@ -146,59 +138,17 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 	withCompactionConfig(&opts, cfg)
 
-	openOnForeground(open, started.foreground)
 	models.StartBackground(ctx, contracts.Default.Backends())
-	return runHubForeground(ctx, messages, hostMessages, *parsed.state, started.gws, started.closers, started.foreground, opts)
-}
-
-func openOnForeground(open *attach.Window, foreground contracts.Foreground) {
-	if open == nil || foreground == nil {
-		return
-	}
-	if o, ok := foreground.(foregroundOpener); ok {
-		o.OpenOn(open.Session, open.Text)
-	}
-}
-
-func currentFrontend() attach.Frontend {
-	frontend, err := attach.Current()
+	restoreLog, err := captureDaemonLog(*parsed.state)
 	if err != nil {
-		return nil
+		return err
 	}
-	return frontend
-}
-
-type daemonAttach struct {
-	frontend    attach.Frontend
-	interactive bool
-}
-
-func lockOrAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, instanceID string, open *attach.Window, attachment daemonAttach) (func(), bool, error) {
-	unlock, err := host.LockState(hostMessages, statePath)
-	if err == nil {
-		return unlock, false, nil
-	}
-	if attachment.interactive && attachment.frontend != nil && host.IsStateLockHeld(err) {
-		served, stateErr := host.ServedInstanceID(statePath, instanceID)
-		if stateErr != nil {
-			return nil, false, hostMessages.Localize(messages, lang, stateErr)
+	defer func() {
+		if restoreErr := restoreLog(); restoreErr != nil {
+			slog.Error("restore stderr", "err", restoreErr)
 		}
-		req := attach.Request{Layout: layout, Instance: served, Messages: messages, HostMessages: hostMessages, Log: slog.Default(), Window: open}
-		aerr := runAttached(ctx, attachment.frontend, req, statePath)
-		if aerr == nil {
-			return nil, true, nil
-		}
-		fmt.Fprintln(os.Stderr, attachFailureText(messages, hostMessages, lang, aerr))
-	}
-	return nil, false, hostMessages.Localize(messages, lang, err)
-}
-
-func attachFailureText(messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, err error) string {
-	return render(messages, lang, clitext.ServeAttachFailed, attachFailureParams(messages, hostMessages, lang, err))
-}
-
-func attachFailureParams(cliMessages *clitext.Messages, messages *host.Messages, lang i18n.Language, err error) clitext.Params {
-	return escapedParam(clitext.ParamErr, messages.Localize(cliMessages, lang, err).Error())
+	}()
+	return runHub(ctx, messages, hostMessages, started.gws, started.closers, opts)
 }
 
 type gatewayStatus interface {
@@ -228,35 +178,48 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 }
 
 type startedGateways struct {
-	gws        []host.Deps
-	closers    []contracts.Gateway
-	foreground contracts.Foreground
-	extra      []contracts.Cmd
-	live       func() []host.Deps
+	gws     []host.Deps
+	closers []contracts.Gateway
+	extra   []contracts.Cmd
+	live    func() []host.Deps
 }
 
 func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (startedGateways, error) {
-	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+	return startGatewaysWith(ctx, messages, lang, os.Stderr, buildConfiguredHub)
+}
+
+func buildConfiguredHub(ctx context.Context) (*host.GatewayHub, error) {
+	return host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+}
+
+func reportGatewayLine(stderr io.Writer, line string) {
+	if _, err := fmt.Fprintln(stderr, line); err != nil {
+		slog.Warn("write gateway notice", "err", err)
+	}
+}
+
+func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18n.Language, stderr io.Writer, buildHub func(context.Context) (*host.GatewayHub, error)) (startedGateways, error) {
+	hub, err := buildHub(ctx)
 	if err != nil {
-		return startedGateways{}, err
+		reportGatewayLine(stderr, gatewayUnavailableLine(messages, lang, err))
+		return startedGateways{live: func() []host.Deps { return nil }}, nil
 	}
 	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
-		fmt.Fprintln(os.Stderr, render(messages, lang, key, params))
+		reportGatewayLine(stderr, render(messages, lang, key, params))
 	})
 	return startedFrom(messages, hub, lang)
 }
 
 func startedFrom(messages *clitext.Messages, hub *host.GatewayHub, lang i18n.Language) (startedGateways, error) {
 	raw := hubGateways(hub)
-	gws, closers, foreground, extra, err := bindGateways(messages, raw, lang)
+	gws, closers, extra, err := bindGateways(messages, raw, lang)
 	if err != nil {
 		return startedGateways{}, err
 	}
-	return startedGateways{gws: gws, closers: closers, foreground: foreground, extra: extra, live: liveGateways(hub)}, nil
+	return startedGateways{gws: gws, closers: closers, extra: extra, live: liveGateways(hub)}, nil
 }
 
 func (started startedGateways) hubOptions(opts host.Options) host.Options {
-	opts.ForegroundBound = started.foreground != nil
 	opts.ContributedCommands = started.extra
 	opts.LiveGateways = started.live
 	return opts
@@ -282,66 +245,23 @@ func hubGateways(hub *host.GatewayHub) []host.Deps {
 	return sets
 }
 
-func runHubForeground(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, statePath string, gws []host.Deps, closers []contracts.Gateway, foreground contracts.Foreground, opts host.Options) error {
-	if foreground == nil || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return runHub(ctx, messages, hostMessages, gws, closers, opts)
-	}
-	if restore, rerr := redirectStderrCapped(filepath.Join(filepath.Dir(statePath), "serve.log"), maxLogFileBytes); rerr == nil {
-		defer func() {
-			if err := restore(); err != nil {
-				slog.Error("restore stderr", "err", err)
-			}
-		}()
-	}
-	hubCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	return superviseForeground(hubCtx, messages, cancel, foreground, func(ctx context.Context) error {
-		return runHub(ctx, messages, hostMessages, gws, closers, opts)
-	})
-}
-
-func superviseForeground(ctx context.Context, messages *clitext.Messages, cancel context.CancelFunc, foreground contracts.Foreground, hub func(context.Context) error) error {
-	hubDone := make(chan error, 1)
-	go func() {
-		err := hub(ctx)
-		cancel()
-		hubDone <- err
-	}()
-	foregroundErr := foreground.RunForeground(ctx, cancel)
-	cancel()
-	select {
-	case err := <-hubDone:
-		if err != nil && !errors.Is(err, context.Canceled) {
-			slog.Error("hub stopped", "err", err)
-			return errors.Join(foregroundErr, renderError(messages, clitext.ClientLanguage(), err, clitext.ServeHubStopped, clitext.Params{clitext.ParamErr: err.Error()}))
-		}
-	case <-time.After(hubStopTimeout):
-		slog.Error("hub did not stop in time", "timeout", hubStopTimeout)
-	}
-	return foregroundErr
-}
-
 func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
 	return host.RunHub(ctx, messages, hostMessages, gws, closers, opts)
 }
 
-func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Language) ([]host.Deps, []contracts.Gateway, contracts.Foreground, []contracts.Cmd, error) {
+func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Language) ([]host.Deps, []contracts.Gateway, []contracts.Cmd, error) {
 	extra, err := host.CollectCommands(sets)
 	if err != nil {
-		return nil, nil, nil, nil, renderError(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{clitext.ParamErr: err.Error()})
+		return nil, nil, nil, renderError(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{clitext.ParamErr: err.Error()})
 	}
-	var foreground contracts.Foreground
 	gws := make([]host.Deps, 0, len(sets))
 	closers := make([]contracts.Gateway, 0, len(sets))
 	for _, set := range sets {
-		if f, ok := set.Gateway.(contracts.Foreground); ok && foreground == nil {
-			foreground = f
-		}
 		closers = append(closers, set.Gateway)
 		set.Gateway = contracts.Degrade(set.Gateway)
 		gws = append(gws, set)
 	}
-	return gws, closers, foreground, extra, nil
+	return gws, closers, extra, nil
 }
 
 func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (config.Config, language.Languages, error) {
@@ -366,10 +286,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	if err != nil {
 		return nil, err
 	}
-	built, err := buildGateways(ctx, messages, lang)
-	if err != nil {
-		return nil, err
-	}
+	built := buildGateways(ctx)
 	home := homeRef(cfg)
 	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
@@ -421,18 +338,15 @@ type verbDispatcher interface {
 
 func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
 	name := sessionNameFor(task.Text)
-	if task.printsTo(term.IsTerminal(int(os.Stdout.Fd())) && hasAttachedFrontend()) {
-		cfg, langs, err := loadOperator(messages, hostMessages)
-		if err != nil {
-			return err
-		}
-		reg, err := newPromptRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
-		if err != nil {
-			return err
-		}
-		return runPromptWith(ctx, messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
+	cfg, langs, err := loadOperator(messages, hostMessages)
+	if err != nil {
+		return err
 	}
-	return runPromptWindow(ctx, layout, messages, hostMessages, name, task.Text)
+	reg, err := newPromptRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
+	if err != nil {
+		return err
+	}
+	return runPromptWith(ctx, messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
@@ -450,50 +364,6 @@ func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages 
 func createTaskSession(ctx context.Context, name string) []string {
 	return append([]string{verbSession, "create", argName, name, "--terminal-only"},
 		scope.LaunchFromEnv(ctx).Args()...)
-}
-
-func runPromptWindow(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, name, text string) error {
-	lang := clitext.ClientLanguage()
-	statePath := host.DefaultStatePath()
-	unlock, lerr := host.LockState(hostMessages, statePath)
-	if lerr != nil && !host.IsStateLockHeld(lerr) {
-		return hostMessages.Localize(messages, lang, lerr)
-	}
-	if lerr != nil {
-		instance, stateErr := host.ServedInstanceID(statePath, "")
-		if stateErr != nil {
-			return hostMessages.Localize(messages, lang, stateErr)
-		}
-		if _, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, createTaskSession(ctx, name)); err != nil {
-			return hostMessages.Localize(messages, lang, err)
-		}
-		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
-		frontend, frontendErr := attach.Current()
-		if frontendErr != nil {
-			return frontendErr
-		}
-		req := attach.Request{Layout: layout, Instance: instance, Messages: messages, HostMessages: hostMessages, Log: slog.Default(), Window: &attach.Window{Session: name, Text: text}}
-		return runAttached(ctx, frontend, req, statePath)
-	}
-	cfg, langs, err := loadOperator(messages, hostMessages)
-	if err != nil {
-		unlock()
-		return err
-	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, true)
-	unlock()
-	if err != nil {
-		return err
-	}
-	if _, err := reg.Dispatch(ctx, createTaskSession(ctx, name)); err != nil {
-		return err
-	}
-	fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServeSessionStarted, clitext.Params{clitext.ParamName: name}))
-	return serveWith(ctx, layout, messages, hostMessages, nil, &attach.Window{Session: name, Text: text}, cfg, langs)
-}
-
-type foregroundOpener interface {
-	OpenOn(session, text string)
 }
 
 func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher verbDispatcher, name, prompt string, lang i18n.Language, stdout, stderr io.Writer) error {
@@ -554,16 +424,12 @@ type builtGateways struct {
 	sets []host.Deps
 }
 
-func buildGateways(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (builtGateways, error) {
+func buildGateways(ctx context.Context) builtGateways {
 	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
-		return builtGateways{}, err
+		return builtGateways{}
 	}
-	sets := hubGateways(hub)
-	if len(sets) == 0 {
-		return builtGateways{}, renderError(messages, lang, errNoGateway, clitext.ServeNoGateway, nil)
-	}
-	return builtGateways{sets: sets}, nil
+	return builtGateways{sets: hubGateways(hub)}
 }
 
 func envInstanceSetting() host.IDSetting {
@@ -686,4 +552,11 @@ func adoptEnvFile(ctx context.Context, messages *clitext.Messages, path string, 
 		return err
 	}
 	return os.Setenv(envFileVar, absolute)
+}
+
+func gatewayUnavailableLine(messages *clitext.Messages, lang i18n.Language, err error) string {
+	if host.IsNoGateway(err) {
+		return render(messages, lang, clitext.ServeGatewayNone, clitext.Params{clitext.ParamCommand: setupCommand()})
+	}
+	return render(messages, lang, clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, err.Error()))
 }

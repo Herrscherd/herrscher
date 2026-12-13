@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -145,9 +146,11 @@ var (
 )
 
 func coreEnvVars() []EnvVar {
-	return []EnvVar{
-		{Key: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID},
+	vars := []EnvVar{{Key: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID}}
+	for _, setting := range scope.LaunchSettings() {
+		vars = append(vars, EnvVar{Key: setting.Env, Help: setting.Help})
 	}
+	return vars
 }
 
 func renderEnvTemplate(vars []EnvVar) string {

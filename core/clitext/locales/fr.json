@@ -21,8 +21,8 @@
   },
   {
     "id": "cli.usage.start.task",
-    "description": "Ligne d'aide : ouvrir une session sur une tâche dans le TUI",
-    "other": "ouvre une session sur cette tâche, dans le TUI"
+    "description": "Ligne d'aide : ouvrir une session sur une tâche dans le terminal",
+    "other": "ouvre une session sur cette tâche, dans le terminal"
   },
   {
     "id": "cli.usage.start.print",
@@ -30,9 +30,9 @@
     "other": "idem, mais joue un seul tour et affiche la réponse"
   },
   {
-    "id": "cli.usage.start.tui",
-    "description": "Ligne d'aide : ouvrir le TUI terminal multi-sessions",
-    "other": "ouvre le TUI terminal multi-sessions"
+    "id": "cli.usage.start.status",
+    "description": "Ligne d'aide : afficher l'état du démon et renvoyer à l'aide",
+    "other": "affiche l'état du démon, puis renvoie à l'aide"
   },
   {
     "id": "cli.usage.start.version",
@@ -380,11 +380,6 @@
     "other": "si renseigné, maintient à jour à cet emplacement un message d'état qui se rafraîchit seul"
   },
   {
-    "id": "cli.serve.attach_failed",
-    "description": "Ligne d'erreur quand serve ne peut pas s'attacher au démon déjà lancé",
-    "other": "herrscher : impossible de s'attacher au démon en cours : {{.Err}}"
-  },
-  {
     "id": "cli.serve.gateway_skipped",
     "description": "Ligne d'erreur pour une passerelle écartée parce que sa configuration est absente",
     "other": "herrscher : passerelle non configurée, ignorée : {{.Failure}}"
@@ -400,14 +395,14 @@
     "other": "herrscher : passerelle indisponible : {{.Failure}}"
   },
   {
+    "id": "cli.serve.gateway_none",
+    "description": "Ligne d'information pour un démon lancé sans passerelle de discussion, un état normal",
+    "other": "herrscher : aucune passerelle de discussion n'est configurée, le démon tourne sans. Ajoutez-en une avec `{{.Command}}`."
+  },
+  {
     "id": "cli.serve.gateway_refused",
     "description": "Ligne d'erreur pour une passerelle refusée au démarrage parce qu'un plugin précédent déclare déjà son type",
     "other": "herrscher : passerelle refusée, le type {{.Kind}} est déjà déclaré par un plugin précédent"
-  },
-  {
-    "id": "cli.serve.hub_stopped",
-    "description": "Erreur quand le hub interne s'arrête pendant que la fenêtre du terminal est ouverte",
-    "other": "le hub s'est arrêté, la fenêtre s'est donc fermée : {{.Err}}"
   },
   {
     "id": "cli.serve.gateway_commands",
@@ -415,14 +410,29 @@
     "other": "commandes de passerelle : {{.Err}}"
   },
   {
-    "id": "cli.serve.no_gateway",
-    "description": "Erreur quand aucune passerelle ne peut être construite pour une commande de l'opérateur",
-    "other": "aucune passerelle construite"
-  },
-  {
     "id": "cli.serve.session_started",
     "description": "Ligne d'erreur qui nomme la session ouverte par un prompt",
     "other": "session : {{.Name}}"
+  },
+  {
+    "id": "cli.bare.daemon_running",
+    "description": "Affiché par un herrscher nu quand le démon tient déjà l’état",
+    "other": "Le démon herrscher tourne déjà. Lancez `{{.Command}}` pour voir les commandes."
+  },
+  {
+    "id": "cli.bare.daemon_started",
+    "description": "Affiché par un herrscher nu une fois le démon lancé en arrière-plan",
+    "other": "Le démon herrscher a démarré en arrière-plan. Lancez `{{.Command}}` pour voir les commandes."
+  },
+  {
+    "id": "cli.bare.daemon_start_failed",
+    "description": "Erreur quand le démon lancé par un herrscher nu se termine ou ne peut pas être lancé",
+    "other": "Le démon herrscher n’a pas démarré : {{.Err}}. Les détails sont dans {{.Path}}."
+  },
+  {
+    "id": "cli.bare.daemon_start_timeout",
+    "description": "Erreur quand le démon lancé par un herrscher nu ne prend pas l’état à temps",
+    "other": "Le démon herrscher n’a pas démarré dans les {{.Wait}}. Les détails sont dans {{.Path}}."
   },
   {
     "id": "cli.serve.session_failed",
@@ -3413,7 +3423,7 @@
   {
     "id": "cli.host.handoff.pointer",
     "description": "Reply of a host command, handoff pointer",
-    "other": "Rien n'a été créé : {{.Where}} tourne déjà, et ses passerelles liées partagent la même conversation. Pour l'ouvrir dans la TUI, lancez `herrscher` sur le démon en cours, qui l'affiche dans un onglet. Pour une nouvelle session avec un brief de cette conversation, passez --{{.To}} <nom>."
+    "other": "Rien n'a été créé : {{.Where}} tourne déjà, et ses passerelles liées partagent la même conversation. Pour la retrouver, lancez `herrscher session list`. Pour une nouvelle session avec un brief de cette conversation, passez --{{.To}} <nom>."
   },
   {
     "id": "cli.host.handoff.report",

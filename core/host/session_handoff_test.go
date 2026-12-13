@@ -54,6 +54,7 @@ func fakeHandoff(rec *handoffRecord, clock func() time.Time, known ...string) ha
 			rec.sentTo, rec.sentText = target, text
 			return nil
 		},
+		checkHost:    func(string) error { return nil },
 		root:         func(name string) string { return name },
 		account:      func(string) string { return "" },
 		limit:        newHandoffLimiter(clock),

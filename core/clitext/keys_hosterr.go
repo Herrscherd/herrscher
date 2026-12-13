@@ -119,6 +119,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.no_pending_choice":               nil,
 		"cli.host.fault.handoff_targets":                 nil,
 		"cli.host.fault.handoff_agent_targets":           nil,
+		"cli.host.fault.handoff_agent_host":              nil,
 		"cli.host.fault.handoff_no_create":               nil,
 		"cli.host.fault.handoff_no_source":               nil,
 		"cli.host.fault.handoff_busy":                    nil,

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -258,15 +259,29 @@ func (h *hub) displaySubject(path []string, input contracts.Input, subject strin
 }
 
 func (h *hub) escalate(ctx context.Context, session string, path []string, subject, shown string) (admission, error) {
-	decision, reason := h.desk.decideVerb(ctx, session, approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown})
+	req := approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown}
+	decision, cause := h.desk.decideVerb(ctx, session, req)
 	if decision != approval.Allow {
-		h.announce(session, contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, shown), contracts.Text(detailParam, reason)}})
-		return admission{}, &accessDeniedError{Reason: reason}
+		h.announce(session, selfToolsRefusedNotice(h.desk.approvals, cause, strings.Join(path, " ")))
+		return admission{}, &accessDeniedError{Reason: h.desk.approvals.denialText(cause, describeRequest(req))}
 	}
 	if err := h.selfRestarts.admit(session, strings.Join(path, " ")); err != nil {
 		return admission{}, err
 	}
 	return admission{session: session, verb: strings.Join(path, " "), subject: shown, how: admittedAsked}, nil
+}
+
+func selfToolsRefusedNotice(approvals *approvalTable, cause denial, verb string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, verb), contracts.Text(detailParam, withoutHostHead(approvals.denialText(cause, verb)))}}
+}
+
+func withoutHostHead(text string) string {
+	for _, head := range []string{"herrscher : ", "herrscher: "} {
+		if rest, found := strings.CutPrefix(text, head); found {
+			return rest
+		}
+	}
+	return text
 }
 
 func namesNoRule(path []string, input contracts.Input) bool {
@@ -322,15 +337,20 @@ func (h *hub) roleNames() map[string]string {
 	return names
 }
 
-func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
+func namedSession(path []string, input contracts.Input) string {
 	arg, ok := sessionArgs()[strings.Join(path, " ")]
 	if !ok {
-		return authz.Subject{}
+		return ""
 	}
 	name := strings.TrimSpace(input.Get(arg))
 	if name == "" && len(input.Rest) > 0 {
 		name = strings.TrimSpace(input.Rest[0])
 	}
+	return name
+}
+
+func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
+	name := namedSession(path, input)
 	if name == "" {
 		return authz.Subject{}
 	}
@@ -500,17 +520,52 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 func (h *hub) admitChat(ctx context.Context, name string) error {
 	guest, err := h.admitSpeaker(ctx, "send", name)
 	if err != nil {
-		return err
+		return h.accessRefused(ctx, name, err)
 	}
 	if guest && !h.guestMayTalkTo(name) {
-		return h.localized(errIdentityUnlinked)
+		return h.accessRefused(ctx, name, h.localized(errIdentityUnlinked))
 	}
 	return nil
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
-	return h.admitSpeaker(ctx, "create", name)
+	guest, err := h.admitSpeaker(ctx, "create", name)
+	return guest, h.accessRefused(ctx, name, err)
 }
+
+func isAccessRefusal(err error) bool {
+	_, denied := errors.AsType[*accessDeniedError](err)
+	_, otherPerson := errors.AsType[*approvalPersonError](err)
+	return denied || otherPerson || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared) || matchesAny(err, needsRoleRefusals()) || matchesAny(err, ownerOrLocalRefusals())
+}
+
+func isChatPrincipal(ctx context.Context) bool {
+	if _, bound := ctx.Value(corePrincipalKey{}).(authz.Principal); bound {
+		return false
+	}
+	return contracts.PrincipalFrom(ctx) != ""
+}
+
+func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) error {
+	return h.accessRefused(ctx, h.targetSessionOf(args), err)
+}
+
+func (h *hub) targetSessionOf(args []string) string {
+	path, input, ok := h.reg.Resolve(args)
+	if !ok {
+		return ""
+	}
+	return namedSession(path, input)
+}
+
+type refusedAccessError struct {
+	notice error
+	cause  error
+}
+
+func (e refusedAccessError) Error() string { return e.notice.Error() }
+
+func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
 
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
 	principal := principalOf(ctx)

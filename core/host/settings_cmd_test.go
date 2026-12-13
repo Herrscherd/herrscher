@@ -308,7 +308,7 @@ func TestSettingsSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
 	cases := map[string]error{
 		"first\nsecond":                     errEnvValue,
 		"a\x00b":                            errEnvValue,
-		strings.Repeat("x", envFileLineMax): errEnvValueTooLong,
+		strings.Repeat("x", EnvFileLineMax): errEnvValueTooLong,
 	}
 	for value, want := range cases {
 		_, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "name", paramValue: value})
@@ -318,6 +318,50 @@ func TestSettingsSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
 	}
 	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("a refused value wrote the env file: %v", statErr)
+	}
+}
+
+func TestSettingsSecretKindWithAPlainNameHidesAHandWrittenValue(t *testing.T) {
+	_, envFile := useEnvState(t)
+	if err := os.WriteFile(envFile, []byte("HERRSCHER_FIXTURE_PIN=hunter3\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
+		Kind:   "fixture",
+		Config: []contracts.Setting{{Key: "pin", Env: "HERRSCHER_FIXTURE_PIN", Kind: contracts.SettingSecret, Default: "not-shown"}},
+	}}}
+	raw, err := runSettingsVerb(t.Context(), t, envFile, "get", plugins, map[string]string{paramSettingsPlugin: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(raw, "hunter3") {
+		t.Fatalf("settings get printed the hand-written value of a secret kind: %s", raw)
+	}
+	var values settingsValues
+	if err = json.Unmarshal([]byte(raw), &values); err != nil {
+		t.Fatalf("settings get replied %q: %v", raw, err)
+	}
+	if got := settingValueNamed(values, "pin"); !got.Secret || !got.Set || got.Value != "" {
+		t.Fatalf("secret kind with a plain name reads %+v, want secret, set and hidden", got)
+	}
+	described, err := runSettingsVerb(t.Context(), t, envFile, "describe", plugins, map[string]string{paramSettingsPlugin: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(described, "not-shown") || !strings.Contains(described, `"secret":true`) {
+		t.Fatalf("describe of a secret kind with a plain name = %s, want secret and no default", described)
+	}
+}
+
+func TestSettingsSetOfASecretAcceptsALongValueButNotANul(t *testing.T) {
+	_, envFile := useEnvState(t)
+	long := strings.Repeat("x", EnvFileLineMax)
+	if _, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "token", paramValue: long}); err != nil {
+		t.Fatalf("settings set of a long secret = %v, want it stored in the vault", err)
+	}
+	_, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "token", paramValue: "a\x00b"})
+	if !errors.Is(err, errEnvValue) {
+		t.Fatalf("settings set of a secret with a NUL = %v, want errEnvValue", err)
 	}
 }
 

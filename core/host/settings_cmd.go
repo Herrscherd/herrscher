@@ -146,7 +146,7 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 	if err := checkEnvKey(setting.Env); err != nil {
 		return "", err
 	}
-	if err := checkEnvValue(setting.Env, value); err != nil {
+	if err := checkStoredValue(setting.Env, value); err != nil {
 		return "", err
 	}
 	if setting.Kind == contracts.SettingSecret && !vault.IsSecretEnv(setting.Env) {
@@ -205,15 +205,17 @@ func currentSettings(ctx context.Context, plugin *contracts.Plugin, file string)
 }
 
 func currentSetting(setting *contracts.Setting, doc envDocument, secrets []string) settingValueView {
-	view := settingValueView{Key: setting.Key, Secret: storedInVault(setting)}
+	view := settingValueView{Key: setting.Key, Secret: isSecretSetting(setting)}
 	if setting.Env == "" {
 		return view
 	}
+	found := doc.index(setting.Env)
+	inFile := found >= 0 && doc.lines[found].value != ""
 	if view.Secret {
-		view.Set = slices.Contains(secrets, setting.Env)
+		view.Set = inFile || slices.Contains(secrets, setting.Env)
 		return view
 	}
-	if found := doc.index(setting.Env); found >= 0 && doc.lines[found].value != "" {
+	if inFile {
 		view.Set = true
 		view.Value = doc.lines[found].value
 	}
@@ -238,7 +240,7 @@ func describeSetting(setting *contracts.Setting) settingView {
 		Required: setting.Required,
 		Restart:  setting.Restart,
 		Advanced: setting.Advanced,
-		Secret:   storedInVault(setting),
+		Secret:   isSecretSetting(setting),
 	}
 	if !view.Secret {
 		view.Default = setting.Default
@@ -258,6 +260,10 @@ func kindName(kind contracts.SettingKind) string {
 
 func storedInVault(setting *contracts.Setting) bool {
 	return vault.IsSecretEnv(setting.Env)
+}
+
+func isSecretSetting(setting *contracts.Setting) bool {
+	return setting.Kind == contracts.SettingSecret || vault.IsSecretEnv(setting.Env)
 }
 
 func settingsPluginNamed(plugins func() []contracts.Plugin, kind string) (*contracts.Plugin, error) {

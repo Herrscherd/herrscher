@@ -32,8 +32,10 @@ const (
 	quotedMinimum  = 2
 	envQuotable    = " \t#\"'$`\\"
 	envLineFraming = 3
-	envFileLineMax = 1 << 20
 )
+
+// EnvFileLineMax is the longest line, in bytes, the daemon reads from its env file.
+const EnvFileLineMax = 1 << 20
 
 var (
 	errEnvKey            = errors.New("not a variable name: letters, digits and _, not starting with a digit")
@@ -172,11 +174,25 @@ func checkEnvKey(key string) error {
 	return nil
 }
 
-func checkEnvValue(key, value string) error {
+func checkStoredValue(key, value string) error {
+	if vault.IsSecretEnv(key) {
+		return checkEnvValueText(value)
+	}
+	return checkEnvFileValue(key, value)
+}
+
+func checkEnvValueText(value string) error {
 	if strings.ContainsAny(value, "\r\n\x00") {
 		return errEnvValue
 	}
-	if len(key)+len(value)+envLineFraming >= envFileLineMax {
+	return nil
+}
+
+func checkEnvFileValue(key, value string) error {
+	if err := checkEnvValueText(value); err != nil {
+		return err
+	}
+	if len(key)+len(value)+envLineFraming >= EnvFileLineMax {
 		return errEnvValueTooLong
 	}
 	return nil
@@ -392,7 +408,7 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 			if err := refuseSecretFromSession(ctx, key); err != nil {
 				return contracts.Result{}, err
 			}
-			if err := checkEnvValue(key, value); err != nil {
+			if err := checkStoredValue(key, value); err != nil {
 				return contracts.Result{}, err
 			}
 			if vault.IsSecretEnv(key) {

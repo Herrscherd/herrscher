@@ -1,6 +1,10 @@
 package main
 
-import "time"
+import (
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/host"
+)
 
 const (
 	argJSON            = "--json"
@@ -13,7 +17,7 @@ const (
 	minArgsWithCommand = 2
 	quotedMinLen       = 2
 	envLineInitial     = 64 * 1024
-	envLineLimit       = 1 << 20
+	envLineLimit       = host.EnvFileLineMax
 	modeSecret         = 0o600
 	announceInterval   = 2 * time.Second
 )

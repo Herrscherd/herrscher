@@ -146,12 +146,35 @@ func TestNoPlaintextSecretIsWrittenToTheStateDirectory(t *testing.T) {
 	}
 }
 
+func TestEnvSetOfASecretAcceptsALongValueButNotANul(t *testing.T) {
+	_, envFile := useEnvState(t)
+	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: strings.Repeat("x", EnvFileLineMax)}); err != nil {
+		t.Fatalf("env set of a long secret = %v, want it stored in the vault", err)
+	}
+	_, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: "a\x00b"})
+	if !errors.Is(err, errEnvValue) {
+		t.Fatalf("env set of a secret with a NUL = %v, want errEnvValue", err)
+	}
+}
+
+func TestCheckEnvFileValueStopsAtTheLineLimit(t *testing.T) {
+	const key = "HERRSCHER_OWNER_ID"
+	const framing = 3
+	longest := strings.Repeat("x", EnvFileLineMax-len(key)-framing-1)
+	if err := checkEnvFileValue(key, longest); err != nil {
+		t.Fatalf("the longest value that fits = %v, want nil", err)
+	}
+	if err := checkEnvFileValue(key, longest+"x"); !errors.Is(err, errEnvValueTooLong) {
+		t.Fatalf("one byte over the line limit = %v, want errEnvValueTooLong", err)
+	}
+}
+
 func TestEnvSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
 	_, envFile := useEnvState(t)
 	cases := map[string]error{
 		"first\nsecond":                     errEnvValue,
 		"a\x00b":                            errEnvValue,
-		strings.Repeat("x", envFileLineMax): errEnvValueTooLong,
+		strings.Repeat("x", EnvFileLineMax): errEnvValueTooLong,
 	}
 	for value, want := range cases {
 		_, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "HERRSCHER_OWNER_ID", paramValue: value})

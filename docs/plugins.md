@@ -255,8 +255,10 @@ The profile has a revision: the SHA-256, in hex, of the bytes stored. It
 survives a restart, and two writers that hold the same content hold the same
 revision. `ui prefs get --revision` prints it with the profile in one JSON
 object, `{"revision": "...", "profile": ...}`, where `profile` is `null` when
-none is stored. Without the flag, `get` prints the bare profile, as it always
-has. An absent profile has the revision of no bytes:
+none is stored. The daemon does not parse the profile, but it still answers
+when the stored bytes are not JSON: the envelope then has `"profile": null` and
+`"unreadable": true`, with the revision of those bytes. The field is absent
+otherwise. Without the flag, `get` prints the bare profile, as it always has. An absent profile has the revision of no bytes:
 
     e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 
@@ -269,6 +271,12 @@ refuses, and says that the profile changed since it was read, without echoing
 the profile. The comparison and the write run under one lock in the daemon, so
 two writers that send the same revision cannot both succeed. Without
 `--if-revision`, `set` overwrites as it always did.
+
+`ui prefs reset --if-revision <rev>` deletes the profile only when its stored
+revision is still `<rev>`. It takes the same lock as `set`, so a reset cannot
+slip between a `set` guard and its write. A stale revision is refused with the
+same message and the file stays intact. Without the flag, `reset` deletes as it
+always did.
 
 A client that is refused reads the profile again with `get --revision`, merges
 its own changes into it, and retries `set` with the new revision. It never

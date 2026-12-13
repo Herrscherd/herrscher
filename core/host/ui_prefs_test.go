@@ -282,6 +282,9 @@ func TestUIPrefsFlagsAreDeclaredOnTheirVerbs(t *testing.T) {
 	if !slices.Contains(params["ui prefs set"], uiIfRevisionParam) {
 		t.Fatalf("ui prefs set params = %v, want %s", params["ui prefs set"], uiIfRevisionParam)
 	}
+	if !slices.Contains(params["ui prefs reset"], uiIfRevisionParam) {
+		t.Fatalf("ui prefs reset params = %v, want %s", params["ui prefs reset"], uiIfRevisionParam)
+	}
 }
 
 func TestUIPrefsResetWaitsForTheLock(t *testing.T) {
@@ -309,6 +312,102 @@ func TestUIPrefsResetWaitsForTheLock(t *testing.T) {
 	profiles.mu.Unlock()
 	if err := <-done; err != nil {
 		t.Fatalf("reset = %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("profile after reset: %v, want it removed", err)
+	}
+}
+
+func TestUIPrefsGetWithRevisionMarksUnreadableBytes(t *testing.T) {
+	profiles := uiTestProfiles(t)
+	alex := contracts.WithPrincipal(context.Background(), "chat:alex")
+	if _, err := uiPrefsSet(alex, profiles, `{"theme":"dark"}`, nil); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	path, err := profiles.pathOf(alex)
+	if err != nil {
+		t.Fatalf("pathOf = %v", err)
+	}
+	garbage := []byte("not json {")
+	if err = os.WriteFile(path, garbage, uiProfileFileMode); err != nil {
+		t.Fatalf("write garbage = %v", err)
+	}
+	res, err := profiles.get(alex, contracts.Input{Args: map[string]string{uiRevisionParam: "true"}})
+	if err != nil {
+		t.Fatalf("get --revision on unreadable bytes = %v, want the envelope", err)
+	}
+	text, isText := res.Data().(string)
+	if !isText {
+		t.Fatalf("get --revision carries %T, want text", res.Data())
+	}
+	var envelope struct {
+		Revision   string          `json:"revision"`
+		Profile    json.RawMessage `json:"profile"`
+		Unreadable bool            `json:"unreadable"`
+	}
+	if err := json.Unmarshal([]byte(text), &envelope); err != nil {
+		t.Fatalf("envelope %q: %v", text, err)
+	}
+	if envelope.Revision != uiRevisionOf(garbage) {
+		t.Fatalf("revision = %q, want the revision of the stored bytes", envelope.Revision)
+	}
+	if string(envelope.Profile) != "null" || !envelope.Unreadable {
+		t.Fatalf("envelope = %s, want profile null and unreadable true", text)
+	}
+}
+
+func TestUIPrefsGetWithRevisionOmitsUnreadableForAReadableProfile(t *testing.T) {
+	profiles := uiTestProfiles(t)
+	alex := contracts.WithPrincipal(context.Background(), "chat:alex")
+	if _, err := uiPrefsSet(alex, profiles, `{"theme":"dark"}`, nil); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	res, err := profiles.get(alex, contracts.Input{Args: map[string]string{uiRevisionParam: "true"}})
+	if err != nil {
+		t.Fatalf("get --revision = %v", err)
+	}
+	text, isText := res.Data().(string)
+	if !isText {
+		t.Fatalf("get --revision carries %T, want text", res.Data())
+	}
+	if strings.Contains(text, "unreadable") {
+		t.Fatalf("envelope %q carries unreadable for a readable profile", text)
+	}
+}
+
+func uiPrefsReset(ctx context.Context, profiles *uiProfiles, ifRevision *string) error {
+	args := make(map[string]string)
+	if ifRevision != nil {
+		args[uiIfRevisionParam] = *ifRevision
+	}
+	_, err := profiles.reset(ctx, contracts.Input{Args: args})
+	return err
+}
+
+func TestUIPrefsResetWithIfRevisionRefusesAStaleRevision(t *testing.T) {
+	profiles := uiTestProfiles(t)
+	alex := contracts.WithPrincipal(context.Background(), "chat:alex")
+	const stored = `{"secret":"marker-reset-4b7e"}`
+	if _, err := uiPrefsSet(alex, profiles, stored, nil); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	path, err := profiles.pathOf(alex)
+	if err != nil {
+		t.Fatalf("pathOf = %v", err)
+	}
+	err = uiPrefsReset(alex, profiles, uiPrefsRef("0"))
+	if !errors.Is(err, errUIProfileRevisionStale) {
+		t.Fatalf("reset = %v, want the stale refusal", err)
+	}
+	if strings.Contains(err.Error(), "marker-reset-4b7e") {
+		t.Fatalf("refusal = %q, want no profile in it", err.Error())
+	}
+	kept, err := os.ReadFile(path)
+	if err != nil || string(kept) != stored {
+		t.Fatalf("profile after refused reset = %q, %v; want it intact", kept, err)
+	}
+	if err := uiPrefsReset(alex, profiles, uiPrefsRef(uiRevisionOf(kept))); err != nil {
+		t.Fatalf("reset with the current revision = %v", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("profile after reset: %v, want it removed", err)

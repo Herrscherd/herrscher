@@ -230,16 +230,16 @@ still served. The host names no plugin.
 of the protocol. Every role may read it.
 
 The client receives the catalogs of those plugins through `herrscher ui catalog
---json`, which prints the `UICatalog` message: one bundle per plugin that
-`ui contributions` serves, holding its messages in the language of the caller
-(the language of the request, else the daemon's own). Each message gives the
-text of every plural form the catalog defines. A key the caller's language
-lacks is given in English, one key at a time. A caller's file in which a message
-has no `other` form is replaced as a whole by the plugin's English file, with a
-warning in the log. A file that does not parse leaves the whole plugin out when
-the daemon loads it, since every language file is read then. If the English file
-has a message with no `other` form, the plugin is left out with a warning. A catalog larger than 256 KiB is left out with a
-warning in the log, as an interface is. Every role may read it.
+--json`, which prints the `UICatalog` message: one bundle per plugin that `ui
+contributions` serves, holding its messages in the language of the caller (the
+language of the request, else the daemon's own). Each message gives the text of
+every plural form the catalog defines. A key the caller's language lacks is
+given in English, one key at a time. The fallback to the English file applies
+only to a message with no `other` form, which replaces the caller's file as a
+whole with a warning in the log; a language file that does not parse is a broken
+plugin, so `LoadUI` leaves the whole plugin out with a warning. A catalog larger
+than 256 KiB is left out with a warning in the log, as an interface is. Every
+role may read it.
 
 `herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
 keep the interface profile of the caller: one JSON value per person, at most

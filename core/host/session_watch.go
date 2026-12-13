@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -12,14 +13,25 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const paramSince = "since"
+const (
+	paramSince     = "since"
+	paramHistory   = "history"
+	paramSinceTurn = "since-turn"
+)
+
+var errSessionWatchLocalOnly = errors.New("session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
 func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
 	return contracts.New(nsSession, "watch").
 		Help(clitext.CmdHelpSessionWatch).
 		Param(paramName, clitext.CmdParamSessionWatchName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).
+		ValueParam(paramHistory, clitext.CmdParamSessionWatchHistory, false).
+		ValueParam(paramSinceTurn, clitext.CmdParamSessionWatchSinceTurn, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			if replayRequested(input) {
+				return contracts.Result{}, errSessionWatchLocalOnly
+			}
 			events, err := journaledEvents(messages, store, journal, input.Get(paramName), input.Get(paramSince))
 			if err != nil {
 				return contracts.Result{}, err
@@ -27,6 +39,12 @@ func sessionWatchVerb(messages *hostMessages, store *state.State, journal *event
 			b, err := json.Marshal(events)
 			return contracts.DataResult(string(b)), err
 		})
+}
+
+func replayRequested(input contracts.Input) bool {
+	_, history := input.Lookup(paramHistory)
+	_, sinceTurn := input.Lookup(paramSinceTurn)
+	return history || sinceTurn
 }
 
 // SessionSlug is the name the daemon files a session under when it is created or looked up from name.

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
 
 func historyFixture() []state.TranscriptEntry {
@@ -25,13 +26,13 @@ func historyFixture() []state.TranscriptEntry {
 	}
 }
 
-func historyJSON(t *testing.T, h *Handler, args map[string]string) []historyTurn {
+func historyJSON(t *testing.T, h *Handler, args map[string]string) []sessionturns.Turn {
 	t.Helper()
 	out, err := cli.Plain(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)
 	}
-	var turns []historyTurn
+	var turns []sessionturns.Turn
 	if err := json.Unmarshal([]byte(out), &turns); err != nil {
 		t.Fatalf("output is not a JSON array: %v (%q)", err, out)
 	}
@@ -144,5 +145,22 @@ func TestSessionHistoryOfAnUnknownSession(t *testing.T) {
 	var missing *SessionNotFoundError
 	if !errors.As(err, &missing) {
 		t.Fatalf("err = %v, want SessionNotFoundError", err)
+	}
+}
+
+func TestSessionHistoryMarksTheTurnsWhoseEndIsRecorded(t *testing.T) {
+	dir := t.TempDir()
+	seedTranscript(t, dir, append(historyFixture(), state.TranscriptEntry{Ts: "t6", Role: "user", Text: "running", TurnID: "turn_d"}))
+	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	if len(turns) != 4 {
+		t.Fatalf("want 4 turns, got %d", len(turns))
+	}
+	for _, turn := range turns[:3] {
+		if !turn.Finished {
+			t.Fatalf("turn %s must be finished: %+v", turn.TurnID, turn)
+		}
+	}
+	if turns[3].Finished {
+		t.Fatalf("the running turn must not be finished: %+v", turns[3])
 	}
 }

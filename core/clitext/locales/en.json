@@ -1342,6 +1342,36 @@
     "other": "the daemon does not number its events: restart it to use session watch"
   },
   {
+    "id": "cli.session.watch.bad_history",
+    "description": "Error of session watch when --history is not a number of turns",
+    "other": "--history {{.Arg}} is not a number of turns: give 1 or more"
+  },
+  {
+    "id": "cli.session.watch.conflict",
+    "description": "Error of session watch when --since, --since-turn and --history are combined",
+    "other": "--since, --since-turn and --history cannot be combined: pick one"
+  },
+  {
+    "id": "cli.session.watch.unknown_turn",
+    "description": "Error of session watch when --since-turn names no turn of the session",
+    "other": "--since-turn {{.Arg}} is not a turn of this session: give the id of a turn from session history"
+  },
+  {
+    "id": "cli.session.watch.bad_transcript",
+    "description": "Error of session watch when the session transcript cannot be read",
+    "other": "session watch could not read the session transcript: run session history to see what the daemon returns"
+  },
+  {
+    "id": "cli.session.watch.running_turn",
+    "description": "Error of session watch when --since-turn names the turn still running",
+    "other": "--since-turn {{.Arg}} is the turn still running: wait for its end, or give the id of a finished turn"
+  },
+  {
+    "id": "cli.session.watch.empty_value",
+    "description": "Error of session watch when a flag is given an empty value",
+    "other": "{{.Arg}} needs a value"
+  },
+  {
     "id": "cli.session.log.empty",
     "description": "Shown by session log when the session has no transcript yet",
     "other": "No transcript yet."
@@ -2101,7 +2131,7 @@
   {
     "id": "cli.help.cmd.session.watch",
     "description": "Help of the command session watch",
-    "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since"
+    "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. --history N first replays the last N finished turns from the transcript, --since-turn ID the finished turns after that turn, then the live follow goes on without gap or duplicate. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since; the daemon refuses --history and --since-turn, which only the local CLI replays"
   },
   {
     "id": "cli.help.cmd.session.history",
@@ -2197,6 +2227,16 @@
     "id": "cli.help.param.session.watch.since",
     "description": "Help of the --since param of the command session watch",
     "other": "sequence number of the last event already seen"
+  },
+  {
+    "id": "cli.help.param.session.watch.history",
+    "description": "Help of the --history param of the command session watch",
+    "other": "number of finished turns to replay from the transcript before the live events"
+  },
+  {
+    "id": "cli.help.param.session.watch.since_turn",
+    "description": "Help of the --since-turn param of the command session watch",
+    "other": "id of the finished turn after which the turns of the transcript are replayed"
   },
   {
     "id": "cli.help.param.session.history.name",
@@ -9713,6 +9753,7 @@
   {"id": "cli.host.connector.no_proposals", "description": "Text when no proposal waits in a family", "other": "no proposal waits for the {{.Family}} family"},
   {"id": "cli.host.fault.session_close_in_progress", "description": "Error of a session verb shown to the operator when the session is being closed and cannot be resumed yet", "other": "the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it"},
   {"id": "cli.host.fault.session_workdir_gone", "description": "Error of a session verb shown to the operator when the session folder no longer exists, so the session cannot be resumed", "other": "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first"},
+  {"id": "cli.host.fault.session_watch_local", "description": "Error of the daemon session watch verb when it is asked to replay the transcript, which only the local CLI does", "other": "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events"},
   {"id": "cli.host.fault.peer_absent", "description": "Error of a connector verb shown to the operator when a declared instance is missing from the host", "other": "a declared instance is absent"},
   {"id": "cli.host.fault.peer_not_permitted", "description": "Error of a connector verb shown to the operator when the connector does not declare the instance", "other": "the connector does not declare this instance"},
   {"id": "cli.host.fault.session_close_unrecorded", "description": "Error of a session verb shown to the operator when the session is stopped because its close was not recorded", "other": "the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone"},

@@ -212,6 +212,8 @@ const (
 	CmdParamSessionScrollbackName         = "cli.help.param.session.scrollback.name"
 	CmdParamSessionWatchName              = "cli.help.param.session.watch.name"
 	CmdParamSessionWatchSince             = "cli.help.param.session.watch.since"
+	CmdParamSessionWatchHistory           = "cli.help.param.session.watch.history"
+	CmdParamSessionWatchSinceTurn         = "cli.help.param.session.watch.since_turn"
 	CmdParamSessionHistoryName            = "cli.help.param.session.history.name"
 	CmdParamSessionHistorySince           = "cli.help.param.session.history.since"
 	CmdParamSessionSeedName               = "cli.help.param.session.seed.name"
@@ -466,6 +468,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionScrollbackName:         nil,
 		CmdParamSessionWatchName:              nil,
 		CmdParamSessionWatchSince:             nil,
+		CmdParamSessionWatchHistory:           nil,
+		CmdParamSessionWatchSinceTurn:         nil,
 		CmdParamSessionHistoryName:            nil,
 		CmdParamSessionHistorySince:           nil,
 		CmdParamSessionSeedName:               nil,

@@ -2079,6 +2079,21 @@
     "other": "give a principal a role; copy the principal from the refusal it read"
   },
   {
+    "id": "cli.help.cmd.role.map.add",
+    "description": "Help of the command role map add",
+    "other": "map a group to a role for identities not linked to a person"
+  },
+  {
+    "id": "cli.help.cmd.role.map.remove",
+    "description": "Help of the command role map remove",
+    "other": "drop the role a group gives to identities not linked to a person"
+  },
+  {
+    "id": "cli.help.cmd.role.map.list",
+    "description": "Help of the command role map list",
+    "other": "which group gives which role to identities not linked to a person"
+  },
+  {
     "id": "cli.help.cmd.role.revoke",
     "description": "Help of the command role revoke",
     "other": "take a principal's role back"
@@ -3110,6 +3125,16 @@
     "other": "the role to grant, one of: {{.Roles}}; also takes a second bare argument"
   },
   {
+    "id": "cli.help.param.role.map.group",
+    "description": "Help of the group param of the command role map",
+    "other": "the group, as the gateway names it"
+  },
+  {
+    "id": "cli.help.param.role.map.role",
+    "description": "Help of the role param of the command role map",
+    "other": "the role: one of {{.Roles}}"
+  },
+  {
     "id": "cli.help.cmd.schedule.pause",
     "description": "Help of the command schedule pause",
     "other": "stop firing a schedule, keeping it and its history"
@@ -3409,6 +3434,41 @@
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
     "other": "{{.Principal}} holds no role, so it is an `viewer`"
+  },
+  {
+    "id": "cli.host.role.map_added",
+    "description": "Reply of a host command, role mapped",
+    "other": "{{.Group}} now gives the role \"{{.Role}}\" to every identity that is not linked to a person"
+  },
+  {
+    "id": "cli.host.role.map_removed",
+    "description": "Reply of a host command, role mapping removed",
+    "other": "{{.Group}} no longer gives a role to identities that are not linked to a person"
+  },
+  {
+    "id": "cli.host.role.map_absent",
+    "description": "Refusal of a host command, no mapping for the group",
+    "other": "{{.Group}} maps to no role"
+  },
+  {
+    "id": "cli.host.role.map_none",
+    "description": "Reply of a host command, no role mapping yet",
+    "other": "no group maps to a role"
+  },
+  {
+    "id": "cli.host.role.map_group_missing",
+    "description": "Refusal of a host command, the group is missing",
+    "other": "name the group to map: `role map add <group> <role>`"
+  },
+  {
+    "id": "cli.host.role.map_owner_refused",
+    "description": "Refusal of a host command, owner mapped to a group",
+    "other": "a group never gives the owner role: only a person linked to the local operator holds it"
+  },
+  {
+    "id": "cli.host.role.map_unknown_role",
+    "description": "Refusal of a host command, role that a group cannot carry",
+    "other": "\"{{.Role}}\" cannot be mapped to a group; the roles a group can carry are {{.Roles}}"
   },
   {
     "id": "cli.host.role.holds",

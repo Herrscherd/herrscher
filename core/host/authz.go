@@ -41,7 +41,7 @@ func principalOf(ctx context.Context) authz.Principal {
 	if authz.Reserved(raw) {
 		return authz.Principal{ID: unverifiedPrefix + raw}
 	}
-	return authz.Principal{ID: raw}
+	return authz.Principal{ID: raw, Groups: contracts.PrincipalGroupsFrom(ctx)}
 }
 
 type asSession struct {
@@ -214,6 +214,9 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 		Person:       personOf(h.st, principal),
 		AccessAnswer: h.answersAccessQuestion(path, input),
 	}
+	if h.actsThroughMapping(principal) && !personlessMayReach(req.Subject.Person) {
+		return admission{}, h.localized(errIdentityUnlinked)
+	}
 	return h.verdict(ctx, args, role, path, input, req)
 }
 
@@ -375,6 +378,9 @@ func (h *hub) unlinkedIdentity(principal authz.Principal) string {
 		return ""
 	}
 	if _, linked := h.st.PersonOf(principal.ID); linked {
+		return ""
+	}
+	if _, mapped := h.mappedRole(principal); mapped {
 		return ""
 	}
 	if strings.HasPrefix(principal.ID, authz.DevicePrefix) && !authz.HoldsHumanAssignment(h.roleNames()) {
@@ -587,6 +593,14 @@ func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error)
 }
 
 func (h *hub) guestMayTalkTo(name string) bool {
-	person := h.st.PersonOfSession(name)
+	return personlessMayReach(h.st.PersonOfSession(name))
+}
+
+func personlessMayReach(person string) bool {
 	return person == "" || person == state.LocalPersonID
+}
+
+func (h *hub) actsThroughMapping(principal authz.Principal) bool {
+	_, mapped := h.mappedRole(principal)
+	return mapped
 }

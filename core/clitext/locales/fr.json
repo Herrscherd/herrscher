@@ -2079,6 +2079,21 @@
     "other": "donner un rôle à un principal ; copier le principal depuis le refus lu"
   },
   {
+    "id": "cli.help.cmd.role.map.add",
+    "description": "Aide de la commande role map add",
+    "other": "associer un groupe à un rôle pour les identités non liées à une personne"
+  },
+  {
+    "id": "cli.help.cmd.role.map.remove",
+    "description": "Aide de la commande role map remove",
+    "other": "retirer le rôle qu'un groupe donne aux identités non liées à une personne"
+  },
+  {
+    "id": "cli.help.cmd.role.map.list",
+    "description": "Aide de la commande role map list",
+    "other": "quel groupe donne quel rôle aux identités non liées à une personne"
+  },
+  {
     "id": "cli.help.cmd.role.revoke",
     "description": "Help of the command role revoke",
     "other": "retirer à un principal son rôle"
@@ -3110,6 +3125,16 @@
     "other": "le rôle à accorder, parmi : {{.Roles}} ; accepte aussi un second argument nu"
   },
   {
+    "id": "cli.help.param.role.map.group",
+    "description": "Aide du paramètre group de la commande role map",
+    "other": "le groupe, tel que la passerelle le nomme"
+  },
+  {
+    "id": "cli.help.param.role.map.role",
+    "description": "Aide du paramètre role de la commande role map",
+    "other": "le rôle : l'un de {{.Roles}}"
+  },
+  {
     "id": "cli.help.cmd.schedule.pause",
     "description": "Help of the command schedule pause",
     "other": "arrêter les déclenchements d'un planning, en gardant le planning et son historique"
@@ -3409,6 +3434,41 @@
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
     "other": "{{.Principal}} n'a aucun rôle, il est donc `viewer`"
+  },
+  {
+    "id": "cli.host.role.map_added",
+    "description": "Réponse d'une commande hôte, rôle associé à un groupe",
+    "other": "{{.Group}} donne désormais le rôle \"{{.Role}}\" à toute identité non liée à une personne"
+  },
+  {
+    "id": "cli.host.role.map_removed",
+    "description": "Réponse d'une commande hôte, association de rôle retirée",
+    "other": "{{.Group}} ne donne plus de rôle aux identités non liées à une personne"
+  },
+  {
+    "id": "cli.host.role.map_absent",
+    "description": "Refus d'une commande hôte, aucune association pour le groupe",
+    "other": "{{.Group}} n'est associé à aucun rôle"
+  },
+  {
+    "id": "cli.host.role.map_none",
+    "description": "Réponse d'une commande hôte, aucune association de rôle",
+    "other": "aucun groupe n'est associé à un rôle"
+  },
+  {
+    "id": "cli.host.role.map_group_missing",
+    "description": "Refus d'une commande hôte, le groupe manque",
+    "other": "nommer le groupe à associer : `role map add <groupe> <rôle>`"
+  },
+  {
+    "id": "cli.host.role.map_owner_refused",
+    "description": "Refus d'une commande hôte, owner associé à un groupe",
+    "other": "un groupe ne donne jamais le rôle owner : seule une personne liée à l'opérateur local le détient"
+  },
+  {
+    "id": "cli.host.role.map_unknown_role",
+    "description": "Refus d'une commande hôte, rôle qu'un groupe ne peut pas porter",
+    "other": "\"{{.Role}}\" ne peut pas être associé à un groupe ; les rôles possibles pour un groupe sont {{.Roles}}"
   },
   {
     "id": "cli.host.role.holds",

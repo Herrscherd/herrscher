@@ -1,13 +1,15 @@
 package connectors
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
-func TestAnAgentListingCarriesTheTokenFlags(t *testing.T) {
+func tokenFlagsService(t *testing.T) Service {
+	t.Helper()
 	provider := newFakeOAuthProvider(t)
 	_, service, store := oauthService(t, provider)
 	service = service.WithTokenStore(unreadableSlot{memoryTokens: store, slot: service.tokenSlot("broken")})
@@ -25,6 +27,11 @@ func TestAnAgentListingCarriesTheTokenFlags(t *testing.T) {
 	if err := store.Save(t.Context(), service.tokenSlot("fine"), oauthflow.Tokens{AccessToken: "live", RefreshToken: oauthRefresh, Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
+	return service
+}
+
+func TestAnAgentListingCarriesTheTokenFlags(t *testing.T) {
+	service := tokenFlagsService(t)
 
 	listed, err := service.Visible(t.Context(), Caller{Agent: "agent-a"})
 	if err != nil {
@@ -45,5 +52,41 @@ func TestAnAgentListingCarriesTheTokenFlags(t *testing.T) {
 	}
 	if seen["fine"].NeedsReconnect || seen["fine"].TokensUnreadable {
 		t.Fatalf("fine = %+v, want no flag", seen["fine"])
+	}
+}
+
+func TestTheListingJSONNamesTheTokenFlags(t *testing.T) {
+	service := tokenFlagsService(t)
+
+	cases := []struct {
+		name   string
+		caller Caller
+		want   string
+	}{
+		{
+			name:   "operator",
+			caller: Operator(),
+			want:   `[{"name":"gated","kind":"oauth","default":"none","agents":{"agent-a":"read"},"needs_reconnect":true},{"name":"broken","kind":"oauth","default":"none","agents":{"agent-a":"read"},"tokens_unreadable":true},{"name":"fine","kind":"oauth","default":"none","agents":{"agent-a":"read"}}]`,
+		},
+		{
+			name:   "agent",
+			caller: Caller{Agent: "agent-a"},
+			want:   `[{"name":"gated","kind":"oauth","default":"read","needs_reconnect":true},{"name":"broken","kind":"oauth","default":"read","tokens_unreadable":true},{"name":"fine","kind":"oauth","default":"read"}]`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			listed, err := service.Visible(t.Context(), tc.caller)
+			if err != nil {
+				t.Fatalf("Visible: %v", err)
+			}
+			got, err := json.Marshal(listed)
+			if err != nil {
+				t.Fatalf("Marshal: %v", err)
+			}
+			if string(got) != tc.want {
+				t.Fatalf("listing JSON =\n%s\nwant\n%s", got, tc.want)
+			}
+		})
 	}
 }

@@ -17,9 +17,22 @@ const (
 	accessRefusedNeedsRoleKey   = "access.refusal.needs_role"
 	accessRefusedUnlinkedKey    = "access.refusal.identity_unlinked"
 	accessRefusedGenericKey     = "access.refusal.generic"
+	accessRefusedNameTakenKey   = "access.refusal.name_taken"
 )
 
 var errAccessRefusalTextUnavailable = errors.New("access refusal text is empty or absent")
+
+func needsRoleRefusals() []error {
+	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}
+}
+
+func ownerOrLocalRefusals() []error {
+	return []error{errHumanAnswerRole, errRoleNeedsLocal}
+}
+
+func matchesAny(err error, sentinels []error) bool {
+	return slices.ContainsFunc(sentinels, func(sentinel error) bool { return errors.Is(err, sentinel) })
+}
 
 type accessRefusalAttempt struct {
 	lang i18n.Language
@@ -30,21 +43,28 @@ func (h *hub) accessRefused(ctx context.Context, session string, err error) erro
 	if err == nil || !isAccessRefusal(err) {
 		return err
 	}
+	return h.chatRefusal(ctx, session, accessRefusalKey(err), err)
+}
+
+func (h *hub) chatRefusal(ctx context.Context, session, key string, cause error) error {
 	principal := principalOf(ctx).ID
 	lang := h.sessionLanguageSource(session)()
-	reason, renderErr := accessRefusalText(h.messages, lang, accessRefusalKey(err))
+	reason, renderErr := accessRefusalText(h.messages, lang, key)
 	if renderErr != nil {
-		slog.Warn("chat access refusal not converted: no reason renders", "session", session, "principal", principal, "cause", err, "err", renderErr)
+		slog.Warn("chat access refusal not converted: no reason renders", "session", session, "principal", principal, "cause", cause, "err", renderErr)
 		unavailable := localizeHostError(h.messages, h.cliMessages, lang, errAccessRefusalTextUnavailable)
-		return localizedHostError{text: unavailable.Error(), cause: err}
+		return localizedHostError{text: unavailable.Error(), cause: cause}
 	}
-	slog.Info("chat access refused", "session", session, "principal", principal, "err", err)
-	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
+	slog.Info("chat access refused", "session", session, "principal", principal, "err", cause)
+	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: cause}
 }
 
 func accessRefusalKey(err error) string {
 	if errors.Is(err, errIdentityUnlinked) {
 		return accessRefusedUnlinkedKey
+	}
+	if matchesAny(err, needsRoleRefusals()) {
+		return accessRefusedNeedsRoleKey
 	}
 	denied, found := errors.AsType[*accessDeniedError](err)
 	if !found || denied.Reason != "" {

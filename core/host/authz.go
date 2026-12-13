@@ -323,15 +323,20 @@ func (h *hub) roleNames() map[string]string {
 	return names
 }
 
-func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
+func namedSession(path []string, input contracts.Input) string {
 	arg, ok := sessionArgs()[strings.Join(path, " ")]
 	if !ok {
-		return authz.Subject{}
+		return ""
 	}
 	name := strings.TrimSpace(input.Get(arg))
 	if name == "" && len(input.Rest) > 0 {
 		name = strings.TrimSpace(input.Rest[0])
 	}
+	return name
+}
+
+func (h *hub) subjectOf(principal authz.Principal, path []string, input contracts.Input) authz.Subject {
+	name := namedSession(path, input)
 	if name == "" {
 		return authz.Subject{}
 	}
@@ -516,7 +521,30 @@ func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
 
 func isAccessRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
-	return denied || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared)
+	_, otherPerson := errors.AsType[*approvalPersonError](err)
+	return denied || otherPerson || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared) || matchesAny(err, needsRoleRefusals()) || matchesAny(err, ownerOrLocalRefusals())
+}
+
+func isChatPrincipal(ctx context.Context) bool {
+	if _, bound := ctx.Value(corePrincipalKey{}).(authz.Principal); bound {
+		return false
+	}
+	return contracts.PrincipalFrom(ctx) != ""
+}
+
+func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) error {
+	if !isChatPrincipal(ctx) {
+		return err
+	}
+	return h.accessRefused(ctx, h.targetSessionOf(args), err)
+}
+
+func (h *hub) targetSessionOf(args []string) string {
+	path, input, ok := h.reg.Resolve(args)
+	if !ok {
+		return ""
+	}
+	return namedSession(path, input)
 }
 
 type refusedAccessError struct {

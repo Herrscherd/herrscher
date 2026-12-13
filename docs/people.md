@@ -44,22 +44,30 @@ A gateway that claims a reserved principal (`local`, `session:<name>`,
 `device:<id>`) is treated as an unlinked identity that may do nothing, so it can
 neither talk, answer a choice nor create.
 
-A refusal of `session send` or `session create` from a chat identity reaches the
-gateway as an access refusal carrying a short reason that the refused person can
-read in the channel. The reason is written in the language of the session asked
-for, or in the operator's language when that session has none or does not exist.
-A key missing from that language's catalogue takes the English text of the same
-key. A text that fails to render falls back to the generic text in the session's
-language, then to the English generic text. The reason names no person, no owner,
-no role, no verb, no session and no identifier. It states what is missing and its
-remedy, in one of four forms: the session belongs to someone else, so the
-operator must be asked for access; the role does not allow the action, so the
-operator must grant a higher role; the chat account is not linked to any person,
-so the operator must link it to talk to the session; or, for any other refusal,
-the identity has no access to the session, so the operator must be asked. The
-host writes the full cause to its logs at info level, with the session and the
-principal. If no reason can be written in either language, the refusal is not
-converted: the gateway gets only a localized text saying that no reason is
+A refusal of `session send`, `session create` or a slash command from a chat
+identity reaches the gateway as an access refusal carrying a short reason that
+the refused person can read in the channel. The reason is written in the
+language of the session asked for, or in the operator's language when that
+session has none or does not exist. A key missing from that language's catalogue
+takes the English text of the same key. A text that fails to render falls back
+to the generic text in the session's language, then to the English generic text.
+The reason names no person, no owner, no verb, no session and no identifier. Its
+remedy asks the operator, which is the only role the reason names. It states
+what is missing and its remedy, in one of four forms: the session belongs to
+someone else, so the operator must be asked for access; the role does not allow
+the action, so the operator must grant a higher role; the chat account is not
+linked to any person, so the operator must link it to talk to the session; or,
+for any other refusal, the identity has no access to the session, so the
+operator must be asked.
+
+The refusals raised by a role check take the same path. A missing role (the
+`device`, `person` and `connection` verbs, and a standing answer) gives the
+higher-role reason. The `role` verbs, which only the local command line runs,
+and an answer only the owner may give, get the generic reason.
+
+The host writes the full cause to its logs at info level, with the session and
+the principal. If no reason can be written in either language, the refusal is
+not converted: the gateway gets only a localized text saying that no reason is
 available, which names nobody, and the cause is logged once at warning level
 with the session and the principal. A session that does not exist still answers
 as it did: the gateway gets no session.
@@ -67,9 +75,19 @@ as it did: the gateway gets no session.
 A refusal does reveal that a session of that name exists. That risk is accepted,
 because only the identities the gateway admits reach the host at all.
 
-Slash commands are not converted. Their answer is ephemeral and reaches only the
-person who typed the command, so their refusals keep the full text of the command
-line, which may name the session, its owner and the person.
+A `session create` or `session rename` from a chat identity to a name already
+held by another person is refused with a reason that says the name is not
+available and asks for another one. That reason names neither the session nor
+its owner, and it is written in the language of the session holding the name.
+A name held by the identity's own person keeps the notice that names the
+session.
+
+Slash commands from a chat identity are converted in the same way. Their
+refusals take the access form described above, in the language of the session
+the command names, or in the operator's language when it names none. A
+`session create` or `session rename` to a taken name takes the name form
+instead. Paired devices and the local command line keep the full text of the
+command line, which may name the session, its owner and the person.
 
 ## Roles
 

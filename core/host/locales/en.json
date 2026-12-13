@@ -1603,5 +1603,10 @@
     "id": "access.refusal.generic",
     "description": "A chat identity is refused access to a session for a cause the host does not describe publicly: the reason gives the remedy",
     "other": "herrscher: this identity has no access to this session: ask the operator"
+  },
+  {
+    "id": "access.refusal.name_taken",
+    "description": "A chat identity asks to create a session under a name another person already holds: the reason the gateway shows publicly names no one and gives the remedy",
+    "other": "herrscher: this session name is not available: choose another name"
   }
 ]

@@ -1603,5 +1603,10 @@
     "id": "access.refusal.generic",
     "description": "Une identité de chat se voit refuser l'accès à une session pour une cause que l'hôte ne décrit pas publiquement : le motif donne le remède",
     "other": "herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur"
+  },
+  {
+    "id": "access.refusal.name_taken",
+    "description": "Une identité de chat demande à créer une session sous un nom qu'une autre personne détient déjà : le motif que la passerelle affiche publiquement ne nomme personne et donne le remède",
+    "other": "herrscher : ce nom de session n'est pas disponible : choisissez-en un autre"
   }
 ]

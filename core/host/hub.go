@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -201,13 +202,13 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
 	admitted, err := h.authorize(ctx, args)
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
 	}
 	res, runErr := h.dispatchAuthorized(ctx, args)
 	if admitted.session != "" {
 		h.announceSelfRun(admitted, runErr)
 	}
-	return res, runErr
+	return res, h.refusedTakenName(ctx, runErr)
 }
 
 func (h *hub) announceSelfRun(admitted admission, runErr error) {
@@ -337,9 +338,22 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 		spec, vendor, model = guestSpec(spec), "", ""
 	}
 	args := createArgs(spec, vendor, model)
-	return h.reconciling(ctx, func() (contracts.Result, error) {
+	res, err := h.reconciling(ctx, func() (contracts.Result, error) {
 		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
 	})
+	return res, h.refusedTakenName(ctx, err)
+}
+
+func (h *hub) refusedTakenName(ctx context.Context, err error) error {
+	taken, found := errors.AsType[*manager.SessionExistsError](err)
+	if !found || !isChatPrincipal(ctx) {
+		return err
+	}
+	owner := h.st.PersonOfSession(taken.Name)
+	if owner != "" && owner == personOf(h.st, principalOf(ctx)) {
+		return err
+	}
+	return h.chatRefusal(ctx, taken.Name, accessRefusedNameTakenKey, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {

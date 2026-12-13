@@ -10172,6 +10172,11 @@
     "other": "valeurs de config.json de l'hôte"
   },
   {
+    "id": "cli.usage.ui.verbs",
+    "description": "Ligne d'usage : les verbes d'interface",
+    "other": "contributions d'interface, catalogue et préférences"
+  },
+  {
     "id": "cli.usage.set.verbs",
     "description": "Ligne d'usage : les verbes de réglage",
     "other": "catégorie d'accueil, langue et source"

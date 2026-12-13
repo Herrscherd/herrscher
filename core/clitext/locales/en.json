@@ -10172,6 +10172,11 @@
     "other": "config.json values of the host"
   },
   {
+    "id": "cli.usage.ui.verbs",
+    "description": "Usage line: the ui verbs",
+    "other": "interface contributions, catalog and preferences"
+  },
+  {
     "id": "cli.usage.set.verbs",
     "description": "Usage line: the set verbs",
     "other": "home category, language and source"

@@ -155,7 +155,8 @@ func renderEnvTemplate(vars []EnvVar) string {
 	buf.WriteString("# herrscher daemon settings: keep private (chmod 600), never commit.\n")
 	buf.WriteString("# Secrets are not written here: store each one with herrscher env set KEY.\n")
 	buf.WriteString("# Fill these in, then restart the service.\n")
-	for _, value := range vars {
+	for index := range vars {
+		value := &vars[index]
 		if vault.IsSecretEnv(value.Key) {
 			continue
 		}

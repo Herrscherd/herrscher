@@ -37,7 +37,20 @@ func (h *hub) roleOf(principal authz.Principal) authz.Role {
 	if principal.Session != "" && h.st != nil && h.st.IsGuestSession(principal.Session) {
 		return authz.RoleViewer
 	}
+	if role, mapped := h.mappedRole(principal); mapped {
+		return role
+	}
 	return authz.RoleOf(principal, h.roleNames())
+}
+
+func (h *hub) mappedRole(principal authz.Principal) (authz.Role, bool) {
+	if h.st == nil || principal.ID == "" || principal.Session != "" || len(principal.Groups) == 0 {
+		return "", false
+	}
+	if _, linked := h.st.PersonOf(principal.ID); linked {
+		return "", false
+	}
+	return authz.MappedRole(principal.Groups, h.st.RoleMappingTable())
 }
 
 func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {

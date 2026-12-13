@@ -74,6 +74,7 @@ const DevicePrefix = "device:"
 type Principal struct {
 	ID      string
 	Session string
+	Groups  []string
 }
 
 // SessionPrincipal is the principal a session's own command socket carries.
@@ -207,7 +208,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), plugins: true}, true
+		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
 	case RoleMember:
 		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}}, true
 	case RoleViewer:
@@ -219,6 +220,16 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleNone:
 	}
 	return definition{}, false
+}
+
+const (
+	roleMapAdd    = "role map add"
+	roleMapRemove = "role map remove"
+	roleMapList   = "role map list"
+)
+
+func roleMapVerbs() []string {
+	return []string{roleMapAdd, roleMapRemove, roleMapList}
 }
 
 func agentVerbs() []string {
@@ -529,6 +540,33 @@ func SessionGrantableRoles() []string {
 // GrantableToSession reports whether name is a role an operator may assign to a session principal: steward alone.
 func GrantableToSession(name string) bool {
 	return Role(name) == RoleSteward
+}
+
+// MappableRole reports whether name may be the role a group is mapped to.
+func MappableRole(name string) bool {
+	return Grantable(name) && Role(name) != RoleOwner
+}
+
+// MappedRole returns the highest role the mappings give to any of groups.
+func MappedRole(groups []string, mappings map[string]string) (Role, bool) {
+	best := -1
+	for _, group := range groups {
+		name, ok := mappings[group]
+		if !ok || !MappableRole(name) {
+			continue
+		}
+		if idx := slices.Index(roleOrder(), Role(name)); idx > best {
+			best = idx
+		}
+	}
+	if best < 0 {
+		return "", false
+	}
+	return roleOrder()[best], true
+}
+
+func roleOrder() []Role {
+	return []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner}
 }
 
 // Grantable reports whether name is a role an operator may assign. agent is

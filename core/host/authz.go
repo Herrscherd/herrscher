@@ -38,10 +38,11 @@ func principalOf(ctx context.Context) authz.Principal {
 	if raw == "" {
 		return authz.Principal{}
 	}
+	groups := contracts.PrincipalGroupsFrom(ctx)
 	if authz.Reserved(raw) {
-		return authz.Principal{ID: unverifiedPrefix + raw}
+		return authz.Principal{ID: unverifiedPrefix + raw, Groups: groups}
 	}
-	return authz.Principal{ID: raw}
+	return authz.Principal{ID: raw, Groups: groups}
 }
 
 type asSession struct {
@@ -375,6 +376,9 @@ func (h *hub) unlinkedIdentity(principal authz.Principal) string {
 		return ""
 	}
 	if _, linked := h.st.PersonOf(principal.ID); linked {
+		return ""
+	}
+	if _, mapped := h.mappedRole(principal); mapped {
 		return ""
 	}
 	if strings.HasPrefix(principal.ID, authz.DevicePrefix) && !authz.HoldsHumanAssignment(h.roleNames()) {

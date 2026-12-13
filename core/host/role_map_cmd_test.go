@@ -1,0 +1,226 @@
+package host
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const chatnetGroup = "chatnet-role:1"
+
+func mappingHub(t *testing.T) (*hub, *state.State) {
+	t.Helper()
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &hub{st: st}, st
+}
+
+func TestRoleMapAddStoresTheMappingAndListShowsIt(t *testing.T) {
+	reg, st := roleRegistry(t)
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "map", "add", chatnetGroup, "member"})); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.RoleMappingTable()[chatnetGroup]; got != "member" {
+		t.Fatalf("the mapping stored %q, want member", got)
+	}
+	list, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "map", "list"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(list, chatnetGroup) || !strings.Contains(list, "member") {
+		t.Fatalf("list %q does not show the mapping", list)
+	}
+}
+
+func TestRoleMapListSaysWhenNothingIsMapped(t *testing.T) {
+	reg, _ := roleRegistry(t)
+	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "map", "list"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(out) == "" {
+		t.Fatal("an empty mapping list must say so")
+	}
+}
+
+func TestRoleMapRefusesOwnerAndLeavesTheTableAlone(t *testing.T) {
+	reg, st := roleRegistry(t)
+	_, err := reg.Dispatch(context.Background(), []string{"role", "map", "add", chatnetGroup, "owner"})
+	if err == nil {
+		t.Fatal("a group must never be mapped to owner")
+	}
+	if len(st.RoleMappingTable()) != 0 {
+		t.Fatalf("a refused mapping was stored: %v", st.RoleMappingTable())
+	}
+}
+
+func TestRoleMapRefusesARoleNobodyDefines(t *testing.T) {
+	reg, st := roleRegistry(t)
+	if _, err := reg.Dispatch(context.Background(), []string{"role", "map", "add", chatnetGroup, "archduke"}); err == nil {
+		t.Fatal("an unknown role must be refused")
+	}
+	if len(st.RoleMappingTable()) != 0 {
+		t.Fatal("an unknown role was stored")
+	}
+}
+
+func TestRoleMapAddWithoutGroupSaysWhatToType(t *testing.T) {
+	reg, _ := roleRegistry(t)
+	_, err := reg.Dispatch(context.Background(), []string{"role", "map", "add"})
+	if err == nil {
+		t.Fatal("a mapping without a group must be refused")
+	}
+	if !strings.Contains(err.Error(), "role map add") {
+		t.Fatalf("refusal %q does not say what to type", err)
+	}
+}
+
+func TestRoleMapRemoveDropsTheMappingAndReportsAnAbsentOne(t *testing.T) {
+	reg, st := roleRegistry(t)
+	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Plain(reg.Dispatch(context.Background(), []string{"role", "map", "remove", chatnetGroup})); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.RoleMappingTable()) != 0 {
+		t.Fatal("remove left the mapping in place")
+	}
+	if _, err := reg.Dispatch(context.Background(), []string{"role", "map", "remove", chatnetGroup}); err == nil {
+		t.Fatal("removing a group that maps to nothing must say so")
+	}
+}
+
+func TestRoleMapAuthorityIsOwnerAndOperatorOnly(t *testing.T) {
+	for _, path := range [][]string{{"role", "map", "add"}, {"role", "map", "remove"}, {"role", "map", "list"}} {
+		req := authz.Request{Path: path}
+		for role, want := range map[authz.Role]bool{
+			authz.RoleOwner:    true,
+			authz.RoleOperator: true,
+			authz.RoleMember:   false,
+			authz.RoleViewer:   false,
+			authz.RoleAgent:    false,
+			authz.RoleSteward:  false,
+			authz.RoleNone:     true,
+		} {
+			if got, _ := authz.Decide(req, role); got != want {
+				t.Fatalf("%v: role %s allowed=%v, want %v", path, role, got, want)
+			}
+		}
+	}
+}
+
+func TestMappedRoleGivesAnUnlinkedIdentityItsRole(t *testing.T) {
+	h, st := mappingHub(t)
+	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
+		t.Fatal(err)
+	}
+	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
+	if got != authz.RoleMember {
+		t.Fatalf("an unlinked identity in the mapped group got %s, want member", got)
+	}
+}
+
+func TestMappedRoleTakesTheHighestOfTheGroupsAnIdentityCarries(t *testing.T) {
+	h, st := mappingHub(t)
+	if err := st.SetRoleMapping(chatnetGroup, "viewer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetRoleMapping("chatnet-role:2", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup, "chatnet-role:2"}})
+	if got != authz.RoleOperator {
+		t.Fatalf("got %s, want the highest mapped role operator", got)
+	}
+}
+
+func TestLinkedPersonIgnoresTheMapping(t *testing.T) {
+	h, st := mappingHub(t)
+	if _, err := st.SetRole("chat:1", "owner", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(state.Person{ID: "alice", Name: "Alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkIdentities("alice", []string{"chat:9"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetRoleMapping(chatnetGroup, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
+	if got == authz.RoleOperator {
+		t.Fatal("a linked person took the mapped role: the mapping must not apply to a linked identity")
+	}
+}
+
+func TestMappedUnlinkedIdentityIsAdmittedAndAnUnmappedOneIsNot(t *testing.T) {
+	h, st := mappingHub(t)
+	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.unlinkedIdentity(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != "" {
+		t.Fatalf("a mapped unlinked identity was refused as unlinked: %q", got)
+	}
+	if got := h.unlinkedIdentity(authz.Principal{ID: "chat:8"}); got != "chat:8" {
+		t.Fatalf("an unmapped unlinked identity was admitted: %q", got)
+	}
+}
+
+func TestPrincipalWithoutGroupsKeepsItsCurrentRole(t *testing.T) {
+	h, st := mappingHub(t)
+	if _, err := st.SetRole("chat:1", "owner", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetRoleMapping(chatnetGroup, "operator"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.roleOf(authz.Principal{ID: "chat:9"}); got != authz.RoleViewer {
+		t.Fatalf("an identity with no groups got %s, want viewer as before the mapping", got)
+	}
+}
+
+func TestNoTableNoGroupsStillAllowsEverything(t *testing.T) {
+	h, _ := mappingHub(t)
+	if got := h.roleOf(authz.Principal{ID: "chat:9"}); got != authz.RoleNone {
+		t.Fatalf("an empty install got %s, want none", got)
+	}
+}
+
+func TestPrincipalOfCarriesTheGatewayGroups(t *testing.T) {
+	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
+	ctx = contracts.WithPrincipalGroups(ctx, []string{chatnetGroup})
+	got := principalOf(ctx)
+	if got.ID != "chat:9" || len(got.Groups) != 1 || got.Groups[0] != chatnetGroup {
+		t.Fatalf("principalOf = %+v, want chat:9 carrying %s", got, chatnetGroup)
+	}
+}
+
+func TestStateWithoutRoleMappingsLoadsWithNone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	raw := fmt.Sprintf(`{"format":%d,"roles":{"chat:1":{"role":"owner"}}}`, state.CurrentFormat)
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := state.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.RoleMappingTable()) != 0 {
+		t.Fatal("an old state file gained mappings out of nowhere")
+	}
+	if st.RoleNames()["chat:1"] != "owner" {
+		t.Fatal("an old state file lost its roles")
+	}
+}

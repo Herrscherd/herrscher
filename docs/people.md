@@ -118,8 +118,9 @@ Grant more on purpose with `device pair --role operator` (or another role).
 
 ## Unlinked identities
 
-A chat identity that no person holds is refused every verb, even while no role
-is granted. The reason the chat channel shows asks the operator to link the
+A chat identity that no person holds is refused every verb, unless a role mapping
+gives it a role (see [Role mapping](#role-mapping)); with no mapping, nothing
+changes, even while no role is granted. The reason the chat channel shows asks the operator to link the
 identity, and the operator does it with:
 
     herrscher person link <person> <identity>
@@ -144,6 +145,32 @@ decides who may talk there, as it does for a plain choice:
 A device that no person holds is refused as well, once a role is granted. Until
 then a device keeps the rules it had. Only the local shell, the `local` identity,
 runs without a link and without a role.
+
+## Role mapping
+
+A gateway can tell the host which groups an identity belongs to. The host maps a
+group to a role, so an identity that no person holds gets that role without a
+`role grant` per identity:
+
+    herrscher role map add <group> <role>
+    herrscher role map remove <group>
+    herrscher role map list
+
+Only `owner` and `operator` run these verbs. An agent never does. The role is
+one of `operator`, `member` or `viewer`: a group never gives `owner`, and the
+host refuses the mapping with that reason.
+
+The rules, in order:
+
+- An identity linked to a person keeps its own role entry, and the mapping is
+  never consulted for it.
+- An identity that no person holds takes the highest role among the mapped
+  groups it carries.
+- An identity that no person holds and carries no mapped group keeps what it had
+  before the mapping existed.
+
+A state file written before role mappings existed loads unchanged, with no
+mapping.
 
 ## Approvals
 

@@ -259,6 +259,7 @@ const (
 	ParamRule       = "Rule"
 	ParamRoles      = "Roles"
 	ParamPrincipal  = "Principal"
+	ParamGroup      = "Group"
 	ParamRole       = "Role"
 	ParamOwnSession = "OwnSession"
 	ParamHeld       = "Held"

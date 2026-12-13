@@ -208,7 +208,7 @@ func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, er
 	if admitted.session != "" {
 		h.announceSelfRun(admitted, runErr)
 	}
-	return res, runErr
+	return res, h.refusedTakenName(ctx, runErr)
 }
 
 func (h *hub) announceSelfRun(admitted admission, runErr error) {
@@ -341,18 +341,19 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	res, err := h.reconciling(ctx, func() (contracts.Result, error) {
 		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
 	})
-	return res, h.refusedTakenName(ctx, spec.Name, err)
+	return res, h.refusedTakenName(ctx, err)
 }
 
-func (h *hub) refusedTakenName(ctx context.Context, name string, err error) error {
-	if _, taken := errors.AsType[*manager.SessionExistsError](err); !taken || !isChatPrincipal(ctx) {
+func (h *hub) refusedTakenName(ctx context.Context, err error) error {
+	taken, found := errors.AsType[*manager.SessionExistsError](err)
+	if !found || !isChatPrincipal(ctx) {
 		return err
 	}
-	owner := h.st.PersonOfSession(name)
+	owner := h.st.PersonOfSession(taken.Name)
 	if owner != "" && owner == personOf(h.st, principalOf(ctx)) {
 		return err
 	}
-	return h.chatRefusal(ctx, name, accessRefusedNameTakenKey, err)
+	return h.chatRefusal(ctx, taken.Name, accessRefusedNameTakenKey, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {

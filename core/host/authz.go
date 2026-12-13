@@ -522,7 +522,7 @@ func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
 func isAccessRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
 	_, otherPerson := errors.AsType[*approvalPersonError](err)
-	return denied || otherPerson || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared)
+	return denied || otherPerson || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared) || matchesAny(err, needsRoleRefusals()) || matchesAny(err, ownerOrLocalRefusals())
 }
 
 func isChatPrincipal(ctx context.Context) bool {

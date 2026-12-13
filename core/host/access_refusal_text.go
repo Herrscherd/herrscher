@@ -22,6 +22,18 @@ const (
 
 var errAccessRefusalTextUnavailable = errors.New("access refusal text is empty or absent")
 
+func needsRoleRefusals() []error {
+	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}
+}
+
+func ownerOrLocalRefusals() []error {
+	return []error{errHumanAnswerRole, errRoleNeedsLocal}
+}
+
+func matchesAny(err error, sentinels []error) bool {
+	return slices.ContainsFunc(sentinels, func(sentinel error) bool { return errors.Is(err, sentinel) })
+}
+
 type accessRefusalAttempt struct {
 	lang i18n.Language
 	key  string
@@ -50,6 +62,9 @@ func (h *hub) chatRefusal(ctx context.Context, session, key string, cause error)
 func accessRefusalKey(err error) string {
 	if errors.Is(err, errIdentityUnlinked) {
 		return accessRefusedUnlinkedKey
+	}
+	if matchesAny(err, needsRoleRefusals()) {
+		return accessRefusedNeedsRoleKey
 	}
 	denied, found := errors.AsType[*accessDeniedError](err)
 	if !found || denied.Reason != "" {

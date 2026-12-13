@@ -1,5 +1,3 @@
-//go:build !windows
-
 package host
 
 import (
@@ -13,13 +11,7 @@ import (
 )
 
 func TestConnectorListJSONIsTheShapeAPluginReads(t *testing.T) {
-	partDir := t.TempDir()
-	fake := connectorstest.New(t, "alpha")
-	entry := connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Folders: []string{"Projets"}, Default: connectors.AccessRead, Agents: map[string]connectors.Access{"agent-a": connectors.AccessWrite}}
-	if err := connectors.Open(partDir, "alpha").Add(t.Context(), entry, nil, ""); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	got := listConnectorJSON(t, partDir, fake)
+	got := listedAs(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Folders: []string{"Projets"}, Default: connectors.AccessRead, Agents: map[string]connectors.Access{"agent-a": connectors.AccessWrite}})
 	const want = `[{"name":"bravo","kind":"linked","folders":["Projets"],"default":"read","agents":{"agent-a":"write"}}]`
 	if got != want {
 		t.Fatalf("alpha list --json = %s, want %s", got, want)
@@ -27,14 +19,61 @@ func TestConnectorListJSONIsTheShapeAPluginReads(t *testing.T) {
 }
 
 func TestConnectorListJSONIsAnEmptyArrayWhenNoInstance(t *testing.T) {
-	got := listConnectorJSON(t, t.TempDir(), connectorstest.New(t, "alpha"))
-	if got != "[]" {
+	if got := listedAs(t); got != "[]" {
 		t.Fatalf("alpha list --json = %q, want []", got)
 	}
 }
 
-func listConnectorJSON(t *testing.T, partDir string, fake *connectorstest.Fake) string {
+func TestConnectorListJSONOmitsAnEmptyFolderList(t *testing.T) {
+	got := listedAs(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
+	const want = `[{"name":"bravo","kind":"linked","default":"read"}]`
+	if got != want {
+		t.Fatalf("alpha list --json = %s, want %s", got, want)
+	}
+}
+
+func TestConnectorListJSONCarriesEveryAccessLevel(t *testing.T) {
+	cases := []struct {
+		name     string
+		instance connectors.Instance
+		want     string
+	}{
+		{"none", connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessNone}, `[{"name":"bravo","kind":"linked","default":"none"}]`},
+		{"read", connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead}, `[{"name":"bravo","kind":"linked","default":"read"}]`},
+		{"write", connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessWrite}, `[{"name":"bravo","kind":"linked","default":"write"}]`},
+		{"send", connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessSend}, `[{"name":"bravo","kind":"linked","default":"send"}]`},
+		{"an agent set to none", connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Folders: []string{"Projets"}, Default: connectors.AccessSend, Agents: map[string]connectors.Access{"banned": connectors.AccessNone}}, `[{"name":"bravo","kind":"linked","folders":["Projets"],"default":"send","agents":{"banned":"none"}}]`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := listedAs(t, tc.instance); got != tc.want {
+				t.Fatalf("alpha list --json = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestConnectorListJSONKeepsTheCatalogueOrder(t *testing.T) {
+	got := listedAs(t,
+		connectors.Instance{Name: "delta", Kind: connectorstest.KindLinked, Default: connectors.AccessRead},
+		connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead},
+	)
+	const want = `[{"name":"delta","kind":"linked","default":"read"},{"name":"bravo","kind":"linked","default":"read"}]`
+	if got != want {
+		t.Fatalf("alpha list --json = %s, want %s", got, want)
+	}
+}
+
+func listedAs(t *testing.T, instances ...connectors.Instance) string {
 	t.Helper()
+	partDir := t.TempDir()
+	catalog := connectors.Open(partDir, "alpha")
+	for _, instance := range instances {
+		if err := catalog.Add(t.Context(), instance, nil, ""); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+	}
+	fake := connectorstest.New(t, "alpha")
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
 	res, err := verbs.list(withLocalPrincipal(t.Context()), contracts.Input{JSON: true})
 	if err != nil {
@@ -45,16 +84,4 @@ func listConnectorJSON(t *testing.T, partDir string, fake *connectorstest.Fake) 
 		t.Fatalf("alpha list --json returned %T, want the JSON text", res.Data())
 	}
 	return got
-}
-
-func TestConnectorListJSONShowsAnAgentOnlyItsOwnAccess(t *testing.T) {
-	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Folders: []string{"Projets"}, Default: connectors.AccessRead, Agents: map[string]connectors.Access{"agent-a": connectors.AccessWrite}})
-	got, err := rig.dispatch(t, "alpha", "list", "--json")
-	if err != nil {
-		t.Fatalf("alpha list --json: %v", err)
-	}
-	const want = `[{"name":"bravo","kind":"linked","folders":["Projets"],"default":"write"}]`
-	if got != want {
-		t.Fatalf("alpha list --json = %s, want %s", got, want)
-	}
 }

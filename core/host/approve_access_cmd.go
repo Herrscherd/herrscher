@@ -104,7 +104,7 @@ func isAccessQuestion(sessions *sessionTable, questionID string) bool {
 	if sessions == nil || sessions.access == nil {
 		return false
 	}
-	_, pending := sessions.access.lookup(questionID)
+	pending := sessions.access.has(questionID)
 	return pending
 }
 

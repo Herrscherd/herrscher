@@ -97,7 +97,7 @@ func TestOnlyTheOwnerAnswersAnAccessQuestion(t *testing.T) {
 	if err := answerAccessPick(context.Background(), store, sessions, accessPickPrefix+id+":always"); !errors.Is(err, errAccessNotOwner) {
 		t.Fatalf("stranger answer err = %v, want errAccessNotOwner", err)
 	}
-	if _, pending := sessions.access.lookup(id); !pending {
+	if pending := sessions.access.has(id); !pending {
 		t.Fatal("a refused answer closed the question")
 	}
 	if _, found := store.ShareOf(shareTestConnection, "ana"); found {
@@ -107,7 +107,7 @@ func TestOnlyTheOwnerAnswersAnAccessQuestion(t *testing.T) {
 	if err := answerAccessPick(withLocalPrincipal(context.Background()), store, sessions, accessPickPrefix+id+":deny"); err != nil {
 		t.Fatalf("owner answer: %v", err)
 	}
-	if _, pending := sessions.access.lookup(id); pending {
+	if pending := sessions.access.has(id); pending {
 		t.Fatal("the owner's answer left the question open")
 	}
 }

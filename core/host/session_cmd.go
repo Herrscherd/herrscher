@@ -218,7 +218,7 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 }
 
 func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
-	return contracts.New(nsSession, "pick").
+	return contracts.New(nsSession, verbPick).
 		Help(clitext.CmdHelpSessionPick).
 		Param(paramName, clitext.CmdParamSessionPickName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true).

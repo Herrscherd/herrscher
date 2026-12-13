@@ -21,6 +21,8 @@ import (
 
 const accessPickPrefix = "herrscher-access:"
 
+const verbPick = "pick"
+
 const accessLevel = contracts.LevelRead
 
 const (
@@ -35,7 +37,7 @@ var (
 	errAccessDenied           = errors.New("herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
 	errAccessNotOwner         = errors.New("herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question")
 	errAccessSessionScope     = errors.New("herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection")
+	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
 )
 
 type accessScope uint8
@@ -124,12 +126,12 @@ func (t *accessTable) open(question *accessQuestion) bool {
 	return true
 }
 
-func (t *accessTable) lookup(id string) (*accessQuestion, bool) {
+func (t *accessTable) has(questionID string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.pruneLocked()
-	question, ok := t.questions[id]
-	return question, ok
+	_, ok := t.questions[questionID]
+	return ok
 }
 
 func (t *accessTable) take(questionID string) (*accessQuestion, bool) {
@@ -477,7 +479,7 @@ func accessAnswerTarget(path []string, input contracts.Input) (string, bool) {
 		return questionID, err == nil
 	case slices.Equal(path, []string{nsApprove, verbDeny}):
 		return firstOf(input.Get("id"), input.Rest), true
-	case slices.Equal(path, []string{nsSession, "pick"}):
+	case slices.Equal(path, []string{nsSession, verbPick}):
 		questionID, _, ok := parseAccessPick(input.Get("value"))
 		return questionID, ok
 	}

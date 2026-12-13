@@ -479,7 +479,7 @@ func answeredApproval(path []string, input contracts.Input) (string, approvalSco
 		return approvalID, scope, err == nil, err
 	case path[0] == "approve" && path[1] == verbDeny:
 		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
-	case path[0] == nsSession && path[1] == "pick":
+	case path[0] == nsSession && path[1] == verbPick:
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
 		return approvalID, answer.scope, ok, nil
 	}

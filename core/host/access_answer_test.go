@@ -58,7 +58,7 @@ func TestAMemberWithoutTheManageRightIsRefusedAndTheQuestionStaysOpen(t *testing
 	if err := answerAccessQuestion(principalCtx(t, "ana"), store, sessions, id, accessAlways); !errors.Is(err, errAccessNotOwner) {
 		t.Fatalf("member answer err = %v, want errAccessNotOwner", err)
 	}
-	if _, pending := sessions.access.lookup(id); !pending {
+	if pending := sessions.access.has(id); !pending {
 		t.Fatal("a refused member answer consumed the question")
 	}
 	if _, found := store.ShareOf(shareTestConnection, "ana"); found {

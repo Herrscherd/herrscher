@@ -58,7 +58,7 @@ func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool 
 
 func isPlainChoice(path []string, input contracts.Input) bool {
 	value := input.Get("value")
-	return slices.Equal(path, []string{nsSession, "pick"}) && !strings.HasPrefix(value, approvalPickPrefix) && !strings.HasPrefix(value, accessPickPrefix)
+	return slices.Equal(path, []string{nsSession, verbPick}) && !strings.HasPrefix(value, approvalPickPrefix) && !strings.HasPrefix(value, accessPickPrefix)
 }
 
 func choiceAnsweredAsMessage(path []string, input contracts.Input) []string {

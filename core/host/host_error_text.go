@@ -251,6 +251,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errSettingNoEnv, "cli.host.fault.settings_no_env"},
 		{errSettingNoValue, "cli.host.fault.settings_no_value"},
 		{errSettingSession, "cli.host.fault.settings_session"},
+		{errSettingSecretName, "cli.host.fault.setting_secret_name"},
 		{errSettingRequired, "cli.host.fault.setting_required"},
 		{errSettingURL, "cli.host.fault.setting_url"},
 		{errSettingNumber, "cli.host.fault.setting_number"},

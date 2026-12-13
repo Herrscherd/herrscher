@@ -1141,8 +1141,8 @@ func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
 		writes    bool
 	}{
 		{human, RoleViewer, true, false},
-		{human, RoleMember, true, true},
-		{human, RoleOperator, true, true},
+		{human, RoleMember, true, false},
+		{human, RoleOperator, true, false},
 		{human, RoleOwner, true, true},
 		{session, RoleAgent, false, false},
 		{session, RoleSteward, false, false},
@@ -1166,7 +1166,7 @@ func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
 	}
 }
 
-func TestThePluginSettingsBelongToTheMemberAndAbove(t *testing.T) {
+func TestOnlyTheOwnerWritesAPluginSetting(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	session := SessionPrincipal("revue")
 	cases := []struct {
@@ -1176,8 +1176,8 @@ func TestThePluginSettingsBelongToTheMemberAndAbove(t *testing.T) {
 		writes    bool
 	}{
 		{human, RoleViewer, false, false},
-		{human, RoleMember, true, true},
-		{human, RoleOperator, true, true},
+		{human, RoleMember, true, false},
+		{human, RoleOperator, true, false},
 		{human, RoleOwner, true, true},
 		{session, RoleAgent, false, false},
 		{session, RoleSteward, false, false},

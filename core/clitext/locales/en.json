@@ -7326,6 +7326,11 @@
     "other": "a session never sets a plugin setting: ask the operator"
   },
   {
+    "id": "cli.host.fault.setting_secret_name",
+    "description": "Error of a settings verb shown to the operator (setting_secret_name)",
+    "other": "a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file"
+  },
+  {
     "id": "cli.host.fault.setting_required",
     "description": "Error of a settings verb shown to the operator (setting_required)",
     "other": "this setting is required and has no default, so it cannot be cleared"

@@ -21,10 +21,11 @@ func settingsFixture() []contracts.Plugin {
 	return []contracts.Plugin{{Manifest: contracts.Manifest{
 		Kind: "fixture",
 		Config: []contracts.Setting{
-			{Key: "port", Env: "FIXTURE_PORT", Kind: contracts.SettingNumber, Default: "8080"},
-			{Key: "name", Env: "FIXTURE_NAME", Default: "herrscher"},
+			{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber, Default: "8080"},
+			{Key: "name", Env: "HERRSCHER_FIXTURE_NAME", Default: "herrscher"},
 			{Key: "token", Env: "FIXTURE_TOKEN", Kind: contracts.SettingSecret},
 			{Key: "orphan"},
+			{Key: "apitoken", Env: "FIXTURE_API_TOKEN"},
 		},
 	}}}
 }
@@ -82,7 +83,7 @@ func TestSettingsDescribeShowsTheKindAndNeverTheSecretDefault(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &described); err != nil {
 		t.Fatal(err)
 	}
-	if len(described.Settings) != 4 || described.Settings[0].Kind != "number" || described.Settings[0].Default != "8080" {
+	if len(described.Settings) != 5 || described.Settings[0].Kind != "number" || described.Settings[0].Default != "8080" {
 		t.Fatalf("describe = %+v, want the number port with its default", described.Settings)
 	}
 	if !described.Settings[2].Secret || described.Settings[2].Default != "" {
@@ -199,5 +200,47 @@ func TestSettingsGetNeverEchoesASecretWrittenByHand(t *testing.T) {
 	}
 	if got := settingValueNamed(settingsValuesOf(t, envFile), "token"); got.Value != "" {
 		t.Fatalf("secret reads value %q, want none", got.Value)
+	}
+}
+
+func TestSettingsTextWithASecretNameGoesToTheVault(t *testing.T) {
+	_, envFile := useEnvState(t)
+	if _, err := runSettingsVerb(t.Context(), t, envFile, "set", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture", paramKey: "apitoken", paramValue: settingsSecretValue}); err != nil {
+		t.Fatalf("settings set of a text named like a secret: %v", err)
+	}
+	opened, err := vault.Open(t.Context(), vault.DefaultDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := opened.Value(vault.EnvName("FIXTURE_API_TOKEN")); valueErr != nil || got != settingsSecretValue {
+		t.Fatalf("vault holds %q, %v; want the value, as env set would route it", got, valueErr)
+	}
+	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("a secret-named text wrote the env file: %v", statErr)
+	}
+	raw, err := runSettingsVerb(t.Context(), t, envFile, "get", settingsFixture(), map[string]string{paramSettingsPlugin: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(raw, settingsSecretValue) {
+		t.Fatalf("settings get leaked the secret-named text: %s", raw)
+	}
+	if got := settingValueNamed(settingsValuesOf(t, envFile), "apitoken"); !got.Secret || !got.Set || got.Value != "" {
+		t.Fatalf("secret-named text reads %+v, want set and hidden", got)
+	}
+}
+
+func TestSettingsSecretNeedsASecretName(t *testing.T) {
+	_, envFile := useEnvState(t)
+	plugins := []contracts.Plugin{{Manifest: contracts.Manifest{
+		Kind:   "fixture",
+		Config: []contracts.Setting{{Key: "label", Env: "HERRSCHER_FIXTURE_LABEL", Kind: contracts.SettingSecret}},
+	}}}
+	_, err := runSettingsVerb(t.Context(), t, envFile, "set", plugins, map[string]string{paramSettingsPlugin: "fixture", paramKey: "label", paramValue: settingsSecretValue})
+	if !errors.Is(err, errSettingSecretName) {
+		t.Fatalf("a secret with a plain name = %v, want errSettingSecretName", err)
+	}
+	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("a refused secret wrote the env file: %v", statErr)
 	}
 }

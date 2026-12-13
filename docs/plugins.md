@@ -259,13 +259,17 @@ keys of the plugin catalog, help, choices, its `required`, `restart` and
 value of each setting; a secret only says whether it is set, and its value never
 leaves the vault. `set` checks the value against the declared kind (a number is
 finite, a URL is absolute http or https, a choice is one of the declared values,
-no value holds a line break) and refuses a key the plugin does not declare. A
-plain setting is written to the daemon's env file under the variable the setting
-names, and a `secret` setting goes to the vault. An empty value clears the
-setting. The daemon reads its env file at startup, so a change takes effect at the
+no value holds a line break) and refuses a key the plugin does not declare. The
+variable a setting names is routed by its name, exactly as `env set` routes it: a
+name that marks a secret, such as one ending in `_TOKEN`, goes to the vault, and any
+other name goes to the daemon's env file. A setting of kind `secret` whose name marks
+no secret is refused, so its value never sits in clear in the env file. An empty
+value clears the setting. The daemon loads the vault and then its env file at
+startup, and the process environment wins over both, so a change takes effect at the
 next start of the daemon. Every role reads the declarations; a member and above
-read and write the values, and no session agent or steward reads or sets one, not
-even through an approval.
+read the values, and only the owner sets one. A viewer, an agent and a steward
+read the declarations only, and no session agent or steward reads or sets a value,
+not even through an approval.
 
 ## Registration order
 

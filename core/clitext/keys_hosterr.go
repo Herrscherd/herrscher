@@ -99,6 +99,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.settings_no_env":               nil,
 		"cli.host.fault.settings_no_value":             nil,
 		"cli.host.fault.settings_session":              nil,
+		"cli.host.fault.setting_secret_name":           nil,
 		"cli.host.fault.setting_required":              nil,
 		"cli.host.fault.setting_url":                   nil,
 		"cli.host.fault.setting_number":                nil,

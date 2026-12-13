@@ -31,6 +31,7 @@ var (
 	errSettingNoEnv      = errors.New("the setting names no environment variable, so the daemon has nowhere to keep its value")
 	errSettingNoValue    = errors.New("give the value as the third argument: an empty string clears the setting")
 	errSettingSession    = errors.New("a session never sets a plugin setting: ask the operator")
+	errSettingSecretName = errors.New("a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
 )
 
 type settingChoiceView struct {
@@ -142,6 +143,9 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 	if err := checkEnvKey(setting.Env); err != nil {
 		return "", err
 	}
+	if setting.Kind == contracts.SettingSecret && !vault.IsSecretEnv(setting.Env) {
+		return "", errSettingSecretName
+	}
 	if err := checkSettingValue(setting, value); err != nil {
 		return "", err
 	}
@@ -247,7 +251,7 @@ func kindName(kind contracts.SettingKind) string {
 }
 
 func storedInVault(setting *contracts.Setting) bool {
-	return setting.Kind == contracts.SettingSecret
+	return vault.IsSecretEnv(setting.Env)
 }
 
 func settingsPluginNamed(plugins func() []contracts.Plugin, kind string) (*contracts.Plugin, error) {

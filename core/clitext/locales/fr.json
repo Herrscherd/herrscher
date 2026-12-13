@@ -7311,6 +7311,11 @@
     "other": "une session ne règle jamais un réglage de plugin : demandez à l'opérateur"
   },
   {
+    "id": "cli.host.fault.setting_secret_name",
+    "description": "Error of a settings verb shown to the operator (setting_secret_name)",
+    "other": "un réglage secret doit porter un nom de variable secrète, comme un nom finissant par _TOKEN : sinon sa valeur resterait en clair dans le fichier de réglages"
+  },
+  {
     "id": "cli.host.fault.setting_required",
     "description": "Error of a settings verb shown to the operator (setting_required)",
     "other": "ce réglage est obligatoire et n'a pas de défaut, il ne peut donc pas être effacé"

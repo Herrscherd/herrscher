@@ -255,10 +255,11 @@ The profile has a revision: the SHA-256, in hex, of the bytes stored. It
 survives a restart, and two writers that hold the same content hold the same
 revision. `ui prefs get --revision` prints it with the profile in one JSON
 object, `{"revision": "...", "profile": ...}`, where `profile` is `null` when
-none is stored. The daemon does not parse the profile, but it still answers
-when the stored bytes are not JSON: the envelope then has `"profile": null` and
-`"unreadable": true`, with the revision of those bytes. The field is absent
-otherwise. Without the flag, `get` prints the bare profile, as it always has. An absent profile has the revision of no bytes:
+none is stored. The daemon checks only that the stored bytes are valid JSON and
+never reads their content, so it still answers when they are not: the envelope
+then has `"profile": null` and `"unreadable": true`, with the revision of those
+bytes. The field is absent otherwise. Without the flag, `get` prints the bare
+profile, as it always has. An absent profile has the revision of no bytes:
 
     e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 

@@ -251,6 +251,32 @@ and a session agent or steward may read the contributions but never touches a
 profile, not even through an approval. Staging files a crash left in the
 `interface` folder of the state directory are swept at startup.
 
+### The listing of a connector family
+
+A binding on `<family> list` reads the JSON that `<family> list --json` prints: an
+array with one object per instance the caller may see, in catalogue order. With no
+instance it is `[]`, never `null`. Each object has these fields:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `name` | string | always | the name of the instance |
+| `kind` | string | always | the kind of the instance |
+| `default` | string | always | the access: `none`, `read`, `write` or `send` |
+| `folders` | array of strings | when the instance exposes a folder | the folders it exposes |
+| `agents` | object, agent name to access | when the caller is the operator and some agent has an access set | the access of each agent |
+| `needs_reconnect` | boolean | only when true | the sign in must be renewed |
+| `tokens_unreadable` | boolean | only when true | the stored tokens cannot be read |
+
+A pointer such as `/name`, `/kind` or `/default` resolves on every entry. `/folders/0`
+and `/agents/<agent>` resolve only where the field is present. A boolean absent from
+an entry means false.
+
+`default` is the access of the instance for an operator, and the access the caller
+itself holds for an agent, which sees no `agents`. The shape is the same for every
+family. `core/host/list_json_test.go` pins it: a renamed field, a `null` for the
+empty listing or a changed type fails that test. A plugin that binds a pointer to
+this listing checks the pointer against this shape.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

@@ -384,6 +384,25 @@ func TestUICatalogServesEnglishWhenTheRequestedFileHasAMessageWithoutOther(t *te
 	}
 }
 
+func TestUICatalogLeavesOutAPluginWhoseRequestedFileDoesNotParse(t *testing.T) {
+	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{
+		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)},
+		"fr.json": {Data: []byte(`[{"id":"album.label","other":`)},
+	})
+	served := []uiServed{{plugin: &plugin, bundle: contracts.UIBundle{Kind: "album"}}}
+	var logs bytes.Buffer
+	got := uiCatalogOf(served, i18n.French, slog.New(slog.NewTextHandler(&logs, nil)))
+	if len(got) != 0 {
+		t.Fatalf("ui catalog = %s, want the plugin left out when its French file does not parse", catalogSummary(got))
+	}
+	if !strings.Contains(logs.String(), "left out") {
+		t.Fatalf("log = %q, want a warning that the plugin is left out", logs.String())
+	}
+	if strings.Contains(logs.String(), "answered in English") {
+		t.Fatalf("log = %q, want no English fallback for a file that does not parse", logs.String())
+	}
+}
+
 func TestUICatalogLeavesOutAPluginWhoseEnglishFileIsBroken(t *testing.T) {
 	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.broken","one":"an album"}]`)},

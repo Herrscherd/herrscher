@@ -544,7 +544,7 @@ func GrantableToSession(name string) bool {
 
 // MappableRole reports whether name may be the role a group is mapped to.
 func MappableRole(name string) bool {
-	return Grantable(name) && Role(name) != RoleOwner
+	return Role(name) == RoleMember || Role(name) == RoleViewer
 }
 
 // MappedRole returns the highest role the mappings give to any of groups.
@@ -563,6 +563,14 @@ func MappedRole(groups []string, mappings map[string]string) (Role, bool) {
 		return "", false
 	}
 	return roleOrder()[best], true
+}
+
+// Highest returns the higher of two roles, a role outside the human ladder counting below viewer.
+func Highest(held, mapped Role) Role {
+	if slices.Index(roleOrder(), mapped) > slices.Index(roleOrder(), held) {
+		return mapped
+	}
+	return held
 }
 
 func roleOrder() []Role {

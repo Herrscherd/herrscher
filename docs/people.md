@@ -157,15 +157,19 @@ group to a role, so an identity that no person holds gets that role without a
     herrscher role map list
 
 Only `owner` and `operator` run these verbs. An agent never does. The role is
-one of `operator`, `member` or `viewer`: a group never gives `owner`, and the
-host refuses the mapping with that reason.
+`member` or `viewer`. A group never gives `owner` or `operator`: whoever runs
+the host must be a person linked on purpose.
 
 The rules, in order:
 
 - An identity linked to a person keeps its own role entry, and the mapping is
   never consulted for it.
 - An identity that no person holds takes the highest role among the mapped
-  groups it carries.
+  groups it carries, or the role granted to it by name when that one is higher.
+- Such an identity acts for no person, so it reaches only the sessions nobody
+  holds and those of the local operator, like a guest. A session of another
+  person refuses it with the reason that asks the operator to link the identity.
+- A reserved identity claimed by a gateway, such as `local`, carries no groups.
 - An identity that no person holds and carries no mapped group keeps what it had
   before the mapping existed.
 

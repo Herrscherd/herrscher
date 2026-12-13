@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -61,6 +62,16 @@ func TestRoleMapRefusesOwnerAndLeavesTheTableAlone(t *testing.T) {
 	}
 	if len(st.RoleMappingTable()) != 0 {
 		t.Fatalf("a refused mapping was stored: %v", st.RoleMappingTable())
+	}
+}
+
+func TestRoleMapRefusesOperatorSinceAGroupIsNotAPerson(t *testing.T) {
+	reg, st := roleRegistry(t)
+	if _, err := reg.Dispatch(context.Background(), []string{"role", "map", "add", chatnetGroup, "operator"}); err == nil {
+		t.Fatal("a group must never be mapped to operator")
+	}
+	if len(st.RoleMappingTable()) != 0 {
+		t.Fatal("a refused operator mapping was stored")
 	}
 }
 
@@ -136,12 +147,12 @@ func TestMappedRoleTakesTheHighestOfTheGroupsAnIdentityCarries(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "viewer"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetRoleMapping("chatnet-role:2", "operator"); err != nil {
+	if err := st.SetRoleMapping("chatnet-role:2", "member"); err != nil {
 		t.Fatal(err)
 	}
 	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup, "chatnet-role:2"}})
-	if got != authz.RoleOperator {
-		t.Fatalf("got %s, want the highest mapped role operator", got)
+	if got != authz.RoleMember {
+		t.Fatalf("got %s, want the highest mapped role member", got)
 	}
 }
 
@@ -156,11 +167,11 @@ func TestLinkedPersonIgnoresTheMapping(t *testing.T) {
 	if _, err := st.LinkIdentities("alice", []string{"chat:9"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetRoleMapping(chatnetGroup, "operator"); err != nil {
+	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
 	got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}})
-	if got == authz.RoleOperator {
+	if got == authz.RoleMember {
 		t.Fatal("a linked person took the mapped role: the mapping must not apply to a linked identity")
 	}
 }
@@ -183,7 +194,7 @@ func TestPrincipalWithoutGroupsKeepsItsCurrentRole(t *testing.T) {
 	if _, err := st.SetRole("chat:1", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetRoleMapping(chatnetGroup, "operator"); err != nil {
+	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.roleOf(authz.Principal{ID: "chat:9"}); got != authz.RoleViewer {
@@ -222,5 +233,43 @@ func TestStateWithoutRoleMappingsLoadsWithNone(t *testing.T) {
 	}
 	if st.RoleNames()["chat:1"] != "owner" {
 		t.Fatal("an old state file lost its roles")
+	}
+}
+
+func TestExplicitRoleOutranksALowerMappedRole(t *testing.T) {
+	h, st := mappingHub(t)
+	if _, err := st.SetRole("chat:9", "operator", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetRoleMapping(chatnetGroup, "viewer"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.roleOf(authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != authz.RoleOperator {
+		t.Fatalf("got %s, want the explicit operator role kept over the mapped viewer", got)
+	}
+}
+
+func TestReservedIdentityLosesItsGroups(t *testing.T) {
+	ctx := contracts.WithPrincipal(context.Background(), authz.LocalPrincipal)
+	ctx = contracts.WithPrincipalGroups(ctx, []string{chatnetGroup})
+	if got := principalOf(ctx); len(got.Groups) != 0 {
+		t.Fatalf("a claimed reserved identity kept its groups: %+v", got)
+	}
+}
+
+func TestMappedIdentityStaysOutOfAnotherPersonsSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "accueil"}}, nil)
+	linkedGateway(t, st, "owner")
+	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
+		t.Fatal(err)
+	}
+	h := chatHub(t, st, []string{"session", "send"})
+	ctx := contracts.WithPrincipalGroups(contracts.WithPrincipal(context.Background(), "chat:9"), []string{chatnetGroup})
+	err := h.Send(ctx, "revue", contracts.Inbound{Text: "salut"})
+	if err == nil || errors.Is(err, contracts.ErrNoSession) {
+		t.Fatalf("a mapped identity wrote into sam's session: %v", err)
+	}
+	if err := h.Send(ctx, "accueil", contracts.Inbound{Text: "salut"}); err != nil && !errors.Is(err, contracts.ErrNoSession) {
+		t.Fatalf("a mapped identity was refused a session nobody holds: %v", err)
 	}
 }

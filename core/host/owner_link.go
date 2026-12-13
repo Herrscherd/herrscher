@@ -37,10 +37,11 @@ func (h *hub) roleOf(principal authz.Principal) authz.Role {
 	if principal.Session != "" && h.st != nil && h.st.IsGuestSession(principal.Session) {
 		return authz.RoleViewer
 	}
-	if role, mapped := h.mappedRole(principal); mapped {
-		return role
+	held := authz.RoleOf(principal, h.roleNames())
+	if mapped, ok := h.mappedRole(principal); ok {
+		return authz.Highest(held, mapped)
 	}
-	return authz.RoleOf(principal, h.roleNames())
+	return held
 }
 
 func (h *hub) mappedRole(principal authz.Principal) (authz.Role, bool) {

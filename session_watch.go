@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/sessionturns"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -33,9 +34,11 @@ var (
 )
 
 type watchOptions struct {
-	name   string
-	since  string
-	asJSON bool
+	name      string
+	since     string
+	history   string
+	sinceTurn string
+	asJSON    bool
 }
 
 type eventSubscriber func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error)
@@ -49,9 +52,19 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if opts.name == "" {
 		return renderError(messages, lang, errWatchMissingName, clitext.HostErrMissingName, nil)
 	}
+	if opts.conflicts() {
+		return renderError(messages, lang, errWatchConflict, clitext.SessionWatchConflict, nil)
+	}
 	cursor, err := opts.cursor()
 	if err != nil {
 		return renderError(messages, lang, errWatchBadSince, clitext.SessionWatchBadSince, clitext.Params{clitext.ParamArg: strconv.Quote(opts.since)})
+	}
+	var selector turnSelector
+	if opts.replays() {
+		selector, err = opts.turnSelector()
+		if err != nil {
+			return renderError(messages, lang, err, clitext.SessionWatchBadHistory, clitext.Params{clitext.ParamArg: strconv.Quote(opts.history)})
+		}
 	}
 	instance, err := host.ServedInstanceID(host.DefaultStatePath(), "")
 	if err != nil {
@@ -61,6 +74,9 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return host.SubscribeSessionEvents(ctx, hostMessages, layout, instance, cursor)
 	}
 	follow := sessionFollow{view: newWatchView(os.Stdout, messages, lang, opts.asJSON), cursor: cursor}
+	if selector != nil {
+		follow.history = historyReplay(ctx, layout, messages, hostMessages, lang, opts, selector)
+	}
 	return follow.run(ctx, subscribe)
 }
 
@@ -74,7 +90,7 @@ func parseWatchArgs(args []string) (watchOptions, string) {
 			opts.asJSON = true
 			continue
 		}
-		if key != argName && key != argSince {
+		if !isWatchFlag(key) {
 			if opts.name != "" || strings.HasPrefix(arg, "--") {
 				return opts, arg
 			}
@@ -92,12 +108,21 @@ func parseWatchArgs(args []string) (watchOptions, string) {
 	return opts, ""
 }
 
+func isWatchFlag(key string) bool {
+	return key == argName || key == argSince || key == argHistory || key == argSinceTurn
+}
+
 func (o *watchOptions) set(key, value string) {
-	if key == argName {
+	switch key {
+	case argName:
 		o.name = value
-		return
+	case argHistory:
+		o.history = value
+	case argSinceTurn:
+		o.sinceTurn = value
+	default:
+		o.since = value
 	}
-	o.since = value
 }
 
 func (o *watchOptions) cursor() (host.EventCursor, error) {
@@ -128,6 +153,8 @@ type sessionFollow struct {
 	cursor    host.EventCursor
 	seen      uint64
 	overtaken map[uint64]bool
+	history   func() ([]sessionturns.Turn, error)
+	hidden    map[string]bool
 }
 
 func (f *sessionFollow) run(ctx context.Context, subscribe eventSubscriber) error {
@@ -146,6 +173,15 @@ func (f *sessionFollow) attach(ctx context.Context, subscribe eventSubscriber) (
 	if err != nil {
 		return stepClosed, err
 	}
+	if f.history != nil {
+		if err := f.replay(); err != nil {
+			return stepClosed, err
+		}
+	}
+	return f.follow(ctx, stream)
+}
+
+func (f *sessionFollow) follow(ctx context.Context, stream <-chan host.DaemonEvent) (followStep, error) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -201,6 +237,9 @@ func (f *sessionFollow) take(event *host.DaemonEvent) (followStep, error) {
 		return stepClosed, f.view.refuse(errWatchOldDaemon, clitext.SessionWatchOldDaemon)
 	}
 	if event.Coordination != nil {
+		if f.hides(event) {
+			return stepContinue, nil
+		}
 		return stepContinue, f.takeOvertaking(event)
 	}
 	if event.Seq <= f.seen {
@@ -208,6 +247,9 @@ func (f *sessionFollow) take(event *host.DaemonEvent) (followStep, error) {
 	}
 	f.seen = event.Seq
 	maps.DeleteFunc(f.overtaken, func(seq uint64, _ bool) bool { return seq <= f.seen })
+	if f.hides(event) {
+		return stepContinue, nil
+	}
 	if event.T != eventwire.EventClosed {
 		return stepContinue, f.view.show(event)
 	}

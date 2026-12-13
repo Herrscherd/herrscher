@@ -1342,6 +1342,21 @@
     "other": "le daemon ne numérote pas ses événements : redémarrez-le pour utiliser session watch"
   },
   {
+    "id": "cli.session.watch.bad_history",
+    "description": "Erreur de session watch quand --history n'est pas un nombre de tours",
+    "other": "--history {{.Arg}} n'est pas un nombre de tours : donne 1 ou plus"
+  },
+  {
+    "id": "cli.session.watch.conflict",
+    "description": "Erreur de session watch quand --since, --since-turn et --history sont combinés",
+    "other": "--since, --since-turn et --history ne se combinent pas : choisis-en un"
+  },
+  {
+    "id": "cli.session.watch.unknown_turn",
+    "description": "Erreur de session watch quand --since-turn ne nomme aucun tour de la session",
+    "other": "--since-turn {{.Arg}} n'est pas un tour de cette session : donne l'id d'un tour de session history"
+  },
+  {
     "id": "cli.session.log.empty",
     "description": "Affiché par session log quand la session n'a pas encore de transcription",
     "other": "Aucune transcription pour l'instant."

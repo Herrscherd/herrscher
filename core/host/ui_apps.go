@@ -53,11 +53,14 @@ var (
 )
 
 type uiApps struct {
-	dir      string
-	store    *state.State
-	plugins  func() []contracts.Plugin
-	commands func() []contracts.Cmd
-	mu       sync.Mutex
+	dir     string
+	store   *state.State
+	plugins func() []contracts.Plugin
+	shared  func() []contracts.Cmd
+	mu      sync.Mutex
+	cacheMu sync.Mutex
+	version uint64
+	views   map[string][]uiServed
 }
 
 type uiStoredApp struct {
@@ -80,8 +83,25 @@ type uiAppDocument struct {
 	Catalog     map[string]json.RawMessage `json:"catalog"`
 }
 
-func newUIApps(dir string, store *state.State, plugins func() []contracts.Plugin, commands func() []contracts.Cmd) *uiApps {
-	return &uiApps{dir: dir, store: store, plugins: plugins, commands: commands}
+func newUIApps(dir string, store *state.State, plugins func() []contracts.Plugin, shared func() []contracts.Cmd) *uiApps {
+	sweepUIAppDirs(dir)
+	return &uiApps{dir: dir, store: store, plugins: plugins, shared: shared, views: make(map[string][]uiServed)}
+}
+
+func sweepUIAppDirs(dir string) {
+	people, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		logCleanup(err)
+		return
+	}
+	for _, person := range people {
+		if person.IsDir() {
+			logCleanup(atomicfile.SweepDir(filepath.Join(dir, person.Name()), uiAppFileSuffix))
+		}
+	}
 }
 
 func (a *uiApps) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -133,7 +153,7 @@ func (a *uiApps) set(ctx context.Context, input contracts.Input) (contracts.Resu
 	if len(raw) > uiAppMaxBytes {
 		return contracts.Result{}, errUIAppTooLarge
 	}
-	if _, err := uiAppChecked(appID, raw, a.plugins(), a.commands()); err != nil {
+	if _, err := uiAppChecked(appID, raw, a.plugins(), a.shared()); err != nil {
 		return contracts.Result{}, err
 	}
 	path, err := a.pathOf(ctx, appID)
@@ -150,6 +170,7 @@ func (a *uiApps) set(ctx context.Context, input contracts.Input) (contracts.Resu
 	if err := atomicfile.Write(path, raw, uiAppFileMode); err != nil {
 		return contracts.Result{}, err
 	}
+	a.invalidate()
 	return contracts.DataResult(uiRevisionOf(raw)), nil
 }
 
@@ -197,22 +218,37 @@ func (a *uiApps) delete(ctx context.Context, input contracts.Input) (contracts.R
 	if errors.Is(err, fs.ErrNotExist) {
 		return contracts.Result{}, errUIAppMissing
 	}
-	return contracts.Result{}, err
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	a.invalidate()
+	return contracts.Result{}, nil
 }
 
 func (a *uiApps) served(ctx context.Context, log *slog.Logger) []uiServed {
-	stored, err := a.stored(ctx)
-	if errors.Is(err, errUIAppNoPerson) {
+	dir, err := a.dirOf(ctx)
+	if err != nil {
 		return nil
 	}
+	served, version, found := a.cached(dir)
+	if found {
+		return served
+	}
+	stored, err := a.stored(ctx)
 	if err != nil {
 		log.Warn("user apps left out", "err", err)
 		return nil
 	}
-	plugins, commands := a.plugins(), a.commands()
+	served = a.check(stored, log)
+	a.remember(dir, version, served)
+	return served
+}
+
+func (a *uiApps) check(stored []uiStoredApp, log *slog.Logger) []uiServed {
+	plugins, shared := a.plugins(), a.shared()
 	served := []uiServed{}
 	for _, app := range stored {
-		entry, err := uiAppChecked(app.ID, app.Raw, plugins, commands)
+		entry, err := uiAppChecked(app.ID, app.Raw, plugins, shared)
 		if err != nil {
 			log.Warn("user app left out", "app", app.ID, "err", err)
 			continue
@@ -220,6 +256,28 @@ func (a *uiApps) served(ctx context.Context, log *slog.Logger) []uiServed {
 		served = append(served, entry)
 	}
 	return served
+}
+
+func (a *uiApps) cached(dir string) ([]uiServed, uint64, bool) {
+	a.cacheMu.Lock()
+	defer a.cacheMu.Unlock()
+	served, found := a.views[dir]
+	return served, a.version, found
+}
+
+func (a *uiApps) remember(dir string, version uint64, served []uiServed) {
+	a.cacheMu.Lock()
+	defer a.cacheMu.Unlock()
+	if version == a.version {
+		a.views[dir] = served
+	}
+}
+
+func (a *uiApps) invalidate() {
+	a.cacheMu.Lock()
+	defer a.cacheMu.Unlock()
+	a.version++
+	clear(a.views)
 }
 
 func (a *uiApps) stored(ctx context.Context) ([]uiStoredApp, error) {
@@ -289,7 +347,7 @@ func readUIAppFile(root *os.Root, name string) ([]byte, error) {
 	return raw, err
 }
 
-func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, commands []contracts.Cmd) (uiServed, error) {
+func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, shared []contracts.Cmd) (uiServed, error) {
 	if uiAppCollides(appID, plugins) {
 		return uiServed{}, errUIAppCollides
 	}
@@ -310,7 +368,7 @@ func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, commands
 	if err != nil {
 		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 	}
-	if err := bundle.CheckVerbs(nil, commands); err != nil {
+	if err := bundle.CheckVerbs(nil, shared); err != nil {
 		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 	}
 	return uiServed{plugin: &app, bundle: bundle}, nil

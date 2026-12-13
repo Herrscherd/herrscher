@@ -10113,8 +10113,8 @@
   {"id": "cli.help.cmd.ui.apps.get", "description": "Help of the ui apps verb: get", "other": "print one app of the person with its revision: {\"revision\": ..., \"app\": ...}"},
   {"id": "cli.help.cmd.ui.apps.set", "description": "Help of the ui apps verb: set", "other": "save an app of the person, checked by the interface contract"},
   {"id": "cli.help.cmd.ui.apps.delete", "description": "Help of the ui apps verb: delete", "other": "delete an app of the person"},
-  {"id": "cli.help.param.ui.app_id", "description": "Help of the param id of the ui apps verbs", "other": "Help of the param id of the ui apps verbs"},
-  {"id": "cli.help.param.ui.app", "description": "Help of the param app of ui apps set", "other": "Help of the param app of ui apps set"},
+  {"id": "cli.help.param.ui.app_id", "description": "Help of the id param of the ui apps verbs", "other": "The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen"},
+  {"id": "cli.help.param.ui.app", "description": "Help of the app param of ui apps set", "other": "The app document as JSON: {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"},
   {
     "id": "cli.host.fault.ui_profile_too_large",
     "description": "Error of a host command shown to the operator (interface profile too large)",

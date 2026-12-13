@@ -1131,7 +1131,7 @@ func TestTheCatalogIsReadByEveryRoleThatReadsTheContributions(t *testing.T) {
 	}
 }
 
-func TestTheUserAppsBelongToTheHumanAlone(t *testing.T) {
+func TestUIAppsVerbsAreGrantedToPeopleOnly(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	session := SessionPrincipal("revue")
 	cases := []struct {

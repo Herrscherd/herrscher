@@ -310,9 +310,17 @@ list the apps of the caller next to the plugin interfaces, and an app that the
 contract now refuses is left out with a warning in the log. The desktop cannot yet
 tell a user app from a plugin one, since the contract's bundle has no source field.
 
-The skill `skills/ui-apps` is installed with the other shipped skills. It has a session
-agent draft the document and hand it to the person, who installs it from their own
-shell: a session is refused every `ui apps` verb.
+An app runs no verb: an action with `run` is refused, so an app shows what it reads and
+changes nothing itself. A binding may read only a shared verb that is read-only, that
+is, a verb no plugin owns and that does not write. A binding to a plugin verb or to a
+write verb is refused. To refuse an identifier that collides with an installed plugin,
+the host reads the plugin list, and its error names no plugin. The validated apps are
+cached per person and dropped on each `set` and `delete`. The plugin list and the shared
+verbs are read once per process, so a plugin installed or removed needs a restart.
+
+The skill `skills/ui-apps` is installed with the other shipped skills. A session agent
+drafts the document and hands it to the person, who installs it from their own shell:
+a session is refused every `ui apps` verb.
 
 ## Registration order
 

@@ -2,24 +2,37 @@ package host
 
 import (
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const uiTestAppDocument = `{"declaration":{},"catalog":{"en":[{"id":"album.label","other":"Album"}],"fr":[{"id":"album.label","other":"Album"}]}}`
+const (
+	uiTestAppDocument = `{"declaration":{},"catalog":{"en":[{"id":"album.label","other":"Album"}],"fr":[{"id":"album.label","other":"Album"}]}}`
+	uiTestTextBlock   = `{"type":"markdown","text":"chess.board.text"}`
+)
 
-func uiTestApps(t *testing.T, plugins ...contracts.Plugin) *uiApps {
+func uiTestChessDocument(block string) string {
+	return `{"declaration":{"widgets":[{"id":"chess.board","title":"chess.board.title","root":` + block + `}]},"catalog":{"en":[{"id":"chess.board.title","other":"Board"},{"id":"chess.board.text","other":"Nothing yet."}],"fr":[{"id":"chess.board.title","other":"Plateau"},{"id":"chess.board.text","other":"Rien pour l'instant."}]}}`
+}
+
+func uiTestPeople(t *testing.T, dir string) *state.State {
 	t.Helper()
-	dir := t.TempDir()
 	store, err := state.LoadState(filepath.Join(dir, "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +42,73 @@ func uiTestApps(t *testing.T, plugins ...contracts.Plugin) *uiApps {
 			t.Fatal(err)
 		}
 	}
-	return newUIApps(filepath.Join(dir, uiAppsDir), store, func() []contracts.Plugin { return plugins }, func() []contracts.Cmd { return nil })
+	return store
+}
+
+func uiTestApps(t *testing.T, plugins ...contracts.Plugin) *uiApps {
+	t.Helper()
+	return uiTestAppsOwned(t, nil, plugins...)
+}
+
+func uiTestAppsOwned(t *testing.T, cmds []contracts.Cmd, plugins ...contracts.Plugin) *uiApps {
+	t.Helper()
+	dir := t.TempDir()
+	store := uiTestPeople(t, dir)
+	shared := func() []contracts.Cmd {
+		_, verbs := verbOwners{contributed: func([]string) bool { return true }}.split(cmds, plugins)
+		return verbs
+	}
+	return newUIApps(filepath.Join(dir, uiAppsDir), store, func() []contracts.Plugin { return plugins }, shared)
+}
+
+func uiTestVerbs(t *testing.T, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
+	t.Helper()
+	return uiTestVerbsIn(t, cli.NewRegistry(clitext.NewMessages()), stateDir, store, plugins...)
+}
+
+func uiTestVerbsIn(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
+	t.Helper()
+	cmds := uiVerbs(reg, func() []contracts.Plugin { return plugins }, func() []string { return nil }, store, stateDir, func() i18n.Language { return i18n.English }, slog.New(slog.DiscardHandler))
+	verbs := make(map[string]contracts.Cmd, len(cmds))
+	for _, cmd := range cmds {
+		verbs[strings.Join(cmd.Path, " ")] = cmd
+	}
+	return verbs
+}
+
+func uiTestRun(ctx context.Context, t *testing.T, verbs map[string]contracts.Cmd, verb string, args map[string]string) string {
+	t.Helper()
+	text, err := cli.Plain(verbs[verb].Run(ctx, contracts.Input{Args: args}))
+	if err != nil {
+		t.Fatalf("%s = %v", verb, err)
+	}
+	return text
+}
+
+func uiTestContributionKinds(t *testing.T, text string) []string {
+	t.Helper()
+	var bundles protocol.UIContributions
+	if err := json.Unmarshal([]byte(text), &bundles); err != nil {
+		t.Fatalf("contributions = %q: %v", text, err)
+	}
+	kinds := make([]string, 0, len(bundles))
+	for index := range bundles {
+		kinds = append(kinds, bundles[index].Kind)
+	}
+	return kinds
+}
+
+func uiTestCatalogKinds(t *testing.T, text string) []string {
+	t.Helper()
+	var catalog protocol.UICatalog
+	if err := json.Unmarshal([]byte(text), &catalog); err != nil {
+		t.Fatalf("catalog = %q: %v", text, err)
+	}
+	kinds := make([]string, 0, len(catalog))
+	for index := range catalog {
+		kinds = append(kinds, catalog[index].Kind)
+	}
+	return kinds
 }
 
 func uiAppCaller(person string) context.Context {
@@ -39,6 +118,10 @@ func uiAppCaller(person string) context.Context {
 func uiAppSet(ctx context.Context, apps *uiApps, id, document string) error {
 	_, err := apps.set(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: id, uiAppDocParam: document}})
 	return err
+}
+
+func uiAppSetArgs(document string) map[string]string {
+	return map[string]string{uiAppIDParam: "chess", uiAppDocParam: document}
 }
 
 func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
@@ -53,6 +136,7 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 		{"caller linked to no person", "nobody", "chess", uiTestAppDocument, errUIAppNoPerson},
 		{"identifier with capitals", "alex", "Chess", uiTestAppDocument, errUIAppID},
 		{"identifier starting with a hyphen", "alex", "-chess", uiTestAppDocument, errUIAppID},
+		{"identifier with a path", "alex", "../x", uiTestAppDocument, errUIAppID},
 		{"not JSON", "alex", "chess", `{declaration`, errUIAppNotJSON},
 		{"JSON followed by text", "alex", "chess", uiTestAppDocument + ` x`, errUIAppNotJSON},
 		{"too large", "alex", "chess", strings.Repeat("a", uiAppMaxBytes+1), errUIAppTooLarge},
@@ -76,18 +160,61 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 	}
 }
 
+func TestUIAppsBindOnlyToSharedReads(t *testing.T) {
+	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	cmds := []contracts.Cmd{
+		contracts.New("album", "count").Reads().Do(noop),
+		contracts.New("ui", "prefs", "set").Do(noop),
+		contracts.New("session", "list").Reads().Do(noop),
+	}
+	apps := uiTestAppsOwned(t, cmds, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+	cases := []struct {
+		name    string
+		block   string
+		refused bool
+	}{
+		{"an action runs a verb", `{"type":"button","actions":[{"id":"chess.board.save","label":"chess.board.title","run":["ui","prefs","set"]}]}`, true},
+		{"a binding reads a write verb", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["ui","prefs","set"]}}`, true},
+		{"a binding reads a verb of a plugin", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["album","count"]}}`, true},
+		{"a binding reads a shared read verb", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := uiAppSet(uiAppCaller("alex"), apps, "chess", uiTestChessDocument(tc.block))
+			if tc.refused && !errors.Is(err, errUIAppInvalid) {
+				t.Fatalf("set = %v, want %v", err, errUIAppInvalid)
+			}
+			if !tc.refused && err != nil {
+				t.Fatalf("set = %v, want nil", err)
+			}
+		})
+	}
+}
+
 func TestUIAppsAcceptAValidDeclarationAndReturnItsRevision(t *testing.T) {
 	apps := uiTestApps(t)
 	ctx := uiAppCaller("alex")
-	if err := uiAppSet(ctx, apps, "chess", uiTestAppDocument); err != nil {
+	want := uiRevisionOf([]byte(uiTestAppDocument))
+	setText, err := cli.Plain(apps.set(ctx, contracts.Input{Args: uiAppSetArgs(uiTestAppDocument)}))
+	if err != nil {
 		t.Fatalf("set = %v", err)
+	}
+	if setText != want {
+		t.Fatalf("set answered revision %q, want %q", setText, want)
 	}
 	text, err := cli.Plain(apps.get(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: "chess"}}))
 	if err != nil {
 		t.Fatalf("get = %v", err)
 	}
-	if !strings.Contains(text, "album.label") {
-		t.Fatalf("get = %q, want the stored app", text)
+	var read uiAppRead
+	if err := json.Unmarshal([]byte(text), &read); err != nil {
+		t.Fatalf("get = %q: %v", text, err)
+	}
+	if read.Revision != want {
+		t.Fatalf("get revision = %q, want %q", read.Revision, want)
+	}
+	if string(read.App) != uiTestAppDocument {
+		t.Fatalf("get app = %s, want the stored document", read.App)
 	}
 }
 
@@ -154,6 +281,20 @@ func TestUIAppsGuardTheRevision(t *testing.T) {
 	}
 }
 
+func TestUIAppsGetAndDeleteRefuseBadIdentifiers(t *testing.T) {
+	apps := uiTestApps(t)
+	ctx := uiAppCaller("alex")
+	for _, id := range []string{"../x", "Chess"} {
+		args := map[string]string{uiAppIDParam: id}
+		if _, err := apps.get(ctx, contracts.Input{Args: args}); !errors.Is(err, errUIAppID) {
+			t.Fatalf("get %q = %v, want %v", id, err, errUIAppID)
+		}
+		if _, err := apps.delete(ctx, contracts.Input{Args: args}); !errors.Is(err, errUIAppID) {
+			t.Fatalf("delete %q = %v, want %v", id, err, errUIAppID)
+		}
+	}
+}
+
 func TestUIAppsLeaveOutAStoredAppTheContractNowRefuses(t *testing.T) {
 	apps := uiTestApps(t)
 	ctx := uiAppCaller("alex")
@@ -167,7 +308,8 @@ func TestUIAppsLeaveOutAStoredAppTheContractNowRefuses(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"declaration":"text","catalog":{"en":[]}}`), uiAppFileMode); err != nil {
 		t.Fatal(err)
 	}
-	if got := apps.served(ctx, slog.New(slog.DiscardHandler)); len(got) != 0 {
+	fresh := newUIApps(filepath.Dir(filepath.Dir(path)), apps.store, apps.plugins, apps.shared)
+	if got := fresh.served(ctx, slog.New(slog.DiscardHandler)); len(got) != 0 {
 		t.Fatalf("served %d apps, want the invalid one left out", len(got))
 	}
 }
@@ -185,6 +327,126 @@ func TestUIAppsAreServedWithTheirOwnCatalog(t *testing.T) {
 	catalog := uiCatalogOf(served, i18n.French, slog.New(slog.DiscardHandler))
 	if len(catalog) == 0 {
 		t.Fatalf("the app catalog is empty, want its messages")
+	}
+}
+
+func TestUIAppsServeFromACacheInvalidatedByWrites(t *testing.T) {
+	apps := uiTestApps(t)
+	ctx := uiAppCaller("alex")
+	log := slog.New(slog.DiscardHandler)
+	if got := apps.served(ctx, log); len(got) != 0 {
+		t.Fatalf("served %d apps before any set, want none", len(got))
+	}
+	if err := uiAppSet(ctx, apps, "chess", uiTestAppDocument); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	if got := apps.served(ctx, log); len(got) != 1 {
+		t.Fatalf("served %d apps after set, want 1: the cache was not invalidated", len(got))
+	}
+	if _, err := apps.delete(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: "chess"}}); err != nil {
+		t.Fatalf("delete = %v", err)
+	}
+	if got := apps.served(ctx, log); len(got) != 0 {
+		t.Fatalf("served %d apps after delete, want none: the cache was not invalidated", len(got))
+	}
+}
+
+func TestUIAppsSweepTheStagingFilesAWriteLeftBehind(t *testing.T) {
+	dir := t.TempDir()
+	personDir := filepath.Join(dir, hex.EncodeToString([]byte("alex")))
+	if err := os.MkdirAll(personDir, uiAppDirMode); err != nil {
+		t.Fatal(err)
+	}
+	staging := filepath.Join(personDir, ".chess.json.123456")
+	if err := os.WriteFile(staging, []byte("{"), uiAppFileMode); err != nil {
+		t.Fatal(err)
+	}
+	abandoned := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(staging, abandoned, abandoned); err != nil {
+		t.Fatal(err)
+	}
+	newUIApps(dir, nil, nil, nil)
+	if _, err := os.Stat(staging); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("staging file still there: %v", err)
+	}
+}
+
+func TestUIAppsReachTheInterfaceVerbsAndLeaveOutWhatTheContractNowRefuses(t *testing.T) {
+	stateDir := t.TempDir()
+	store := uiTestPeople(t, stateDir)
+	plugin := uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {})
+	ctx := uiAppCaller("alex")
+	appsDir := filepath.Join(stateDir, uiAppsDir, hex.EncodeToString([]byte("alex")))
+
+	verbs := uiTestVerbs(t, stateDir, store, plugin)
+	uiTestRun(ctx, t, verbs, "ui apps set", uiAppSetArgs(uiTestChessDocument(uiTestTextBlock)))
+	if kinds := uiTestContributionKinds(t, uiTestRun(ctx, t, verbs, "ui contributions", nil)); !slices.Contains(kinds, "chess") {
+		t.Fatalf("contributions = %v, want the chess app", kinds)
+	}
+	if kinds := uiTestCatalogKinds(t, uiTestRun(ctx, t, verbs, "ui catalog", nil)); !slices.Contains(kinds, "chess") {
+		t.Fatalf("catalog = %v, want the chess app", kinds)
+	}
+
+	if err := os.WriteFile(filepath.Join(appsDir, "chess.json"), []byte(`{"declaration":"text","catalog":{"en":[]}}`), uiAppFileMode); err != nil {
+		t.Fatal(err)
+	}
+	restarted := uiTestVerbs(t, stateDir, store, plugin)
+	if kinds := uiTestContributionKinds(t, uiTestRun(ctx, t, restarted, "ui contributions", nil)); slices.Contains(kinds, "chess") {
+		t.Fatalf("contributions = %v, want the refused app left out", kinds)
+	}
+	if kinds := uiTestCatalogKinds(t, uiTestRun(ctx, t, restarted, "ui catalog", nil)); slices.Contains(kinds, "chess") {
+		t.Fatalf("catalog = %v, want the refused app left out", kinds)
+	}
+}
+
+func TestUIAppsBindOnlyToSharedVerbsOfTheRegistry(t *testing.T) {
+	stateDir := t.TempDir()
+	store := uiTestPeople(t, stateDir)
+	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, cmd := range []contracts.Cmd{contracts.New("album", "count").Reads().Do(noop), contracts.New("session", "list").Reads().Do(noop)} {
+		if err := reg.Add(cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reg.MarkContributed([]string{"album", "count"})
+	verbs := uiTestVerbsIn(t, reg, stateDir, store, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+	ctx := uiAppCaller("alex")
+	cases := []struct {
+		name    string
+		block   string
+		refused bool
+	}{
+		{"a binding to a plugin verb is refused", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["album","count"]}}`, true},
+		{"a binding to a shared read verb is accepted", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := verbs["ui apps set"].Run(ctx, contracts.Input{Args: uiAppSetArgs(uiTestChessDocument(tc.block))})
+			if tc.refused && !errors.Is(err, errUIAppInvalid) {
+				t.Fatalf("set = %v, want %v", err, errUIAppInvalid)
+			}
+			if !tc.refused && err != nil {
+				t.Fatalf("set = %v, want nil", err)
+			}
+		})
+	}
+}
+
+func TestUIAppsAreNotServedToSessions(t *testing.T) {
+	stateDir := t.TempDir()
+	store := uiTestPeople(t, stateDir)
+	if err := store.AddSession(state.Session{Name: "revue", ChannelID: "c1", Person: "alex"}); err != nil {
+		t.Fatal(err)
+	}
+	verbs := uiTestVerbs(t, stateDir, store, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
+	uiTestRun(uiAppCaller("alex"), t, verbs, "ui apps set", uiAppSetArgs(uiTestChessDocument(uiTestTextBlock)))
+	session := context.WithValue(context.Background(), corePrincipalKey{}, authz.SessionPrincipal("revue"))
+	if kinds := uiTestContributionKinds(t, uiTestRun(session, t, verbs, "ui contributions", nil)); slices.Contains(kinds, "chess") {
+		t.Fatalf("a session linked to alex is served %v, want the plugins only", kinds)
+	}
+	if kinds := uiTestCatalogKinds(t, uiTestRun(session, t, verbs, "ui catalog", nil)); slices.Contains(kinds, "chess") {
+		t.Fatalf("a session linked to alex is served the catalog %v, want the plugins only", kinds)
 	}
 }
 

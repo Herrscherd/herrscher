@@ -46,12 +46,21 @@ var (
 
 func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) []contracts.Cmd {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
+	owners := func() verbOwners {
+		return verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
+	}
 	served := sync.OnceValue(func() []uiServed {
-		owners := verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
-		return uiServedBy(reg.Commands(), owners, plugins(), log)
+		return uiServedBy(reg.Commands(), owners(), plugins(), log)
 	})
-	apps := newUIApps(filepath.Join(stateDir, uiAppsDir), store, plugins, sync.OnceValue(reg.Commands))
+	shared := sync.OnceValue(func() []contracts.Cmd {
+		_, cmds := owners().split(reg.Commands(), plugins())
+		return cmds
+	})
+	apps := newUIApps(filepath.Join(stateDir, uiAppsDir), store, plugins, shared)
 	userServed := func(ctx context.Context) []uiServed {
+		if principalOf(ctx).Session != "" {
+			return nil
+		}
 		return apps.served(ctx, log)
 	}
 	return []contracts.Cmd{
@@ -68,11 +77,14 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnect
 }
 
 func uiContributionsVerb(served func() []uiServed, userApps func(context.Context) []uiServed) contracts.Cmd {
+	pluginBundles := sync.OnceValue(func() protocol.UIContributions {
+		return uiBundlesOf(served())
+	})
 	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
 		Reads().
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			raw, err := json.Marshal(uiBundlesOf(slices.Concat(served(), userApps(ctx))))
+			raw, err := json.Marshal(slices.Concat(pluginBundles(), uiBundlesOf(userApps(ctx))))
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -216,22 +228,22 @@ func uiCatalogSize(source fs.FS) (int64, error) {
 type uiCatalogs struct {
 	build func(i18n.Language) protocol.UICatalog
 	mu    sync.Mutex
-	done  map[i18n.Language]protocol.UICatalog
+	done  map[i18n.Language]func() protocol.UICatalog
 }
 
 func newUICatalogs(build func(i18n.Language) protocol.UICatalog) *uiCatalogs {
-	return &uiCatalogs{build: build, done: make(map[i18n.Language]protocol.UICatalog)}
+	return &uiCatalogs{build: build, done: make(map[i18n.Language]func() protocol.UICatalog)}
 }
 
 func (c *uiCatalogs) of(lang i18n.Language) protocol.UICatalog {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	catalog, found := c.done[lang]
+	once, found := c.done[lang]
 	if !found {
-		catalog = c.build(lang)
-		c.done[lang] = catalog
+		once = sync.OnceValue(func() protocol.UICatalog { return c.build(lang) })
+		c.done[lang] = once
 	}
-	return catalog
+	c.mu.Unlock()
+	return once()
 }
 
 func (o verbOwners) split(cmds []contracts.Cmd, plugins []contracts.Plugin) ([][]contracts.Cmd, []contracts.Cmd) {

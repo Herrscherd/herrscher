@@ -49,13 +49,13 @@ func addressedTo(store *state.State, session string, req approval.Request) appro
 	return req
 }
 
-func (d *approvalDesk) decideVerb(ctx context.Context, session string, req approval.Request) (approval.Decision, string) {
+func (d *approvalDesk) decideVerb(ctx context.Context, session string, req approval.Request) (approval.Decision, denial) {
 	req = addressedTo(d.store, session, req)
 	bound := hookDeskBound()
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	pol, _ := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
-	return askApproval(bounded, d.approvals, d.sessions, session, req, pol, approval.ModeStrict, d.store.ApprovalWait(), bound)
+	return decideApproval(bounded, d.approvals, d.sessions, session, req, pol, approval.ModeStrict, d.store.ApprovalWait(), bound)
 }
 
 func (d *approvalDesk) trackedConsent(ctx context.Context, session, rel string, ask bool) bool {

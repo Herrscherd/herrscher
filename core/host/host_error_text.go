@@ -264,6 +264,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errEnvRequestUnheard, "cli.host.fault.env_request_unheard"},
 		{errEnvQuote, "cli.host.fault.env_quote"},
 		{errSelfToolsSilent, "cli.host.fault.self_tools_silent"},
+		{errAccessRefusalTextUnavailable, "cli.host.fault.access_refusal_text_unavailable"},
 		{errHostKeyMismatch, clitext.HostFaultKeyMismatch},
 		{errHostKeyChanged, clitext.HostFaultKeyChanged},
 		{errHostKeyPinMissing, clitext.HostFaultKeyPinMissing},

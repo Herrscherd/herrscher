@@ -7386,6 +7386,11 @@
     "other": "une valeur qui contient une apostrophe ne peut pas contenir aussi un guillemet, un dollar, un accent grave ou une barre oblique inverse"
   },
   {
+    "id": "cli.host.fault.access_refusal_text_unavailable",
+    "description": "Error of the access refusal text when no catalogue renders a reason",
+    "other": "le texte du refus d'accès est vide ou absent"
+  },
+  {
     "id": "cli.host.fault.self_tools_silent",
     "description": "Health: the self tools server listed no tool",
     "other": "herrscher mcp a répondu, sans lister aucun outil"

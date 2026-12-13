@@ -131,6 +131,23 @@ func (t *approvalTable) text(key string, params map[string]any) string {
 	return t.messages.text(t.lang(), key, params)
 }
 
+type denial struct {
+	key    string
+	params map[string]any
+}
+
+func (d denial) refused() bool {
+	return d.key != ""
+}
+
+func (t *approvalTable) denialText(cause denial, request string) string {
+	params := map[string]any{requestParam: request}
+	for name, value := range cause.params {
+		params[name] = value
+	}
+	return t.text(cause.key, params)
+}
+
 func (t *approvalTable) warnf(format string, args ...any) {
 	logWriteFailure(fmt.Fprintf(t.warn, format, args...))
 }
@@ -172,14 +189,22 @@ func settledWithoutAsking(ctx context.Context, approvals *approvalTable, session
 }
 
 func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessionTable, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait, bound time.Duration) (approval.Decision, string) {
+	decision, cause := decideApproval(ctx, approvals, sessions, session, req, pol, mode, wait, bound)
+	if decision == approval.Allow {
+		return approval.Allow, ""
+	}
+	return decision, approvals.denialText(cause, describeRequest(req))
+}
+
+func decideApproval(ctx context.Context, approvals *approvalTable, sessions *sessionTable, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait, bound time.Duration) (approval.Decision, denial) {
 	raw, matched := pol.Decide(req)
 	decided := approval.Apply(mode, req.Tool, raw, matched)
 	if decided == approval.Deny {
-		return approval.Deny, approvals.denialReason(mode, req)
+		return approval.Deny, modeDenial(mode)
 	}
 	decided = settledWithoutAsking(ctx, approvals, sessions, session, req, mode, decided, matched)
 	if decided == approval.Allow {
-		return approval.Allow, ""
+		return approval.Allow, denial{}
 	}
 
 	if wait <= 0 {
@@ -200,7 +225,7 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 		answer:   make(chan approvalVerdict, 1),
 	}
 	release, refusal := registerApproval(approvals, pending)
-	if refusal != "" {
+	if refusal.refused() {
 		return approval.Deny, refusal
 	}
 	defer release()
@@ -212,35 +237,29 @@ func askApproval(ctx context.Context, approvals *approvalTable, sessions *sessio
 
 	verdict, refused := approvals.awaitVerdict(ctx, pending, wait)
 	if buffered, ok := closeApproval(approvals, pending); ok {
-		verdict, refused = buffered, ""
+		verdict, refused = buffered, denial{}
 	}
-	if refused != "" {
+	if refused.refused() {
 		publishAnswer(verdict.closed)
 		return approval.Deny, refused
 	}
 	if verdict.decision != approval.Allow {
 		publishAnswer(approval.Deny.String())
-		reason := verdict.reason
-		if reason == "" {
-			reason = approvals.text("approval.denied", requestParams(req))
-		}
-		return approval.Deny, reason
+		return approval.Deny, operatorDenial(verdict.reason)
 	}
 	publishAnswer(approval.Allow.String())
 	approvals.remember(sessions, pending, verdict.scope)
-	return approval.Allow, ""
+	return approval.Allow, denial{}
 }
 
-func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApproval, wait time.Duration) (approvalVerdict, string) {
+func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApproval, wait time.Duration) (approvalVerdict, denial) {
 	select {
 	case verdict := <-pending.answer:
-		return verdict, ""
+		return verdict, denial{}
 	case <-time.After(wait):
-		params := requestParams(pending.req)
-		params["Wait"] = humanWait(wait)
-		return approvalVerdict{closed: approvalExpired}, t.text("approval.timeout", params)
+		return approvalVerdict{closed: approvalExpired}, denial{key: "approval.timeout", params: map[string]any{"Wait": humanWait(wait)}}
 	case <-ctx.Done():
-		return approvalVerdict{closed: approvalEnded}, t.text("approval.ended", requestParams(pending.req))
+		return approvalVerdict{closed: approvalEnded}, denial{key: "approval.ended"}
 	}
 }
 
@@ -277,20 +296,25 @@ func closeApproval(approvals *approvalTable, pending *pendingApproval) (approval
 	}
 }
 
-func (t *approvalTable) denialReason(mode approval.Mode, req approval.Request) string {
+func modeDenial(mode approval.Mode) denial {
 	if mode == approval.ModePlan {
-		return t.text("approval.plan_mode", requestParams(req))
+		return denial{key: "approval.plan_mode"}
 	}
-	return t.text("approval.policy_denied", requestParams(req))
+	return denial{key: "approval.policy_denied"}
 }
 
-func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(), string) {
+func operatorDenial(reason string) denial {
+	if reason == "" {
+		return denial{key: "approval.denied"}
+	}
+	return denial{key: "approval.operator_refused", params: map[string]any{reasonParam: reason}}
+}
+
+func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(), denial) {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	if len(approvals.m) >= maxPendingApprovals {
-		params := requestParams(pending.req)
-		params["Limit"] = maxPendingApprovals
-		return nil, approvals.text("approval.fleet_full", params)
+		return nil, denial{key: "approval.fleet_full", params: map[string]any{"Limit": maxPendingApprovals}}
 	}
 	mine := 0
 	for _, other := range approvals.m {
@@ -299,17 +323,14 @@ func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(
 		}
 	}
 	if mine >= maxPendingPerSession {
-		params := requestParams(pending.req)
-		params["Session"] = pending.session
-		params["Limit"] = maxPendingPerSession
-		return nil, approvals.text("approval.session_full", params)
+		return nil, denial{key: "approval.session_full", params: map[string]any{"Session": pending.session, "Limit": maxPendingPerSession}}
 	}
 	approvals.m[pending.id] = pending
 	return func() {
 		approvals.mu.Lock()
 		delete(approvals.m, pending.id)
 		approvals.mu.Unlock()
-	}, ""
+	}, denial{}
 }
 
 func (t *approvalTable) warnWaitTruncated(configured, bound time.Duration) {
@@ -432,7 +453,7 @@ func answerApprovalPick(approvals *approvalTable, session, value string) bool {
 	if !ok {
 		return true
 	}
-	answer.reason = approvals.operatorRefusal(answer.reason)
+	answer.reason = strings.TrimSpace(answer.reason)
 	if owner, known := approvalSession(approvals, approvalID); known && owner != session {
 		return true
 	}
@@ -461,14 +482,6 @@ func scopeNamed(word string) (approvalScope, bool) {
 		}
 	}
 	return 0, false
-}
-
-func (t *approvalTable) operatorRefusal(reason string) string {
-	reason = strings.TrimSpace(reason)
-	if reason == "" {
-		return ""
-	}
-	return t.text("approval.operator_refused", map[string]any{reasonParam: reason})
 }
 
 func approvalSession(approvals *approvalTable, approvalID string) (string, bool) {

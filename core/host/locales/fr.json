@@ -1587,7 +1587,7 @@
   {
     "id": "access.refusal.other_person",
     "description": "Une identité de chat demande une session qui appartient à une autre personne : le motif que la passerelle affiche publiquement ne nomme personne et donne le remède",
-    "other": "herrscher : cette session appartient à quelqu'un d'autre, donc cette identité ne peut pas la joindre : ouvrez votre propre session"
+    "other": "herrscher : cette session appartient à quelqu'un d'autre : demandez l'accès à l'opérateur"
   },
   {
     "id": "access.refusal.needs_role",

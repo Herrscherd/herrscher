@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 
@@ -33,8 +34,9 @@ func (h *hub) accessRefused(ctx context.Context, session string, err error) erro
 	lang := h.sessionLanguageSource(session)()
 	reason, renderErr := accessRefusalText(h.messages, lang, accessRefusalKey(err))
 	if renderErr != nil {
-		slog.Warn("chat access refusal kept unconverted: no reason renders", "session", session, "principal", principal, "cause", err, "err", renderErr)
-		return err
+		slog.Warn("chat access refusal not converted: no reason renders", "session", session, "principal", principal, "cause", err, "err", renderErr)
+		unavailable := localizeHostError(h.messages, h.cliMessages, lang, errAccessRefusalTextUnavailable)
+		return localizedHostError{text: unavailable.Error(), cause: err}
 	}
 	slog.Info("chat access refused", "session", session, "principal", principal, "err", err)
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
@@ -64,8 +66,7 @@ func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (
 		if err == nil {
 			return text, nil
 		}
-		slog.Warn("access refusal text does not render", "key", attempt.key, "lang", attempt.lang.String(), "err", err)
-		failures = append(failures, err)
+		failures = append(failures, fmt.Errorf("%s in %s: %w", attempt.key, attempt.lang.String(), err))
 	}
 	return "", errors.Join(failures...)
 }

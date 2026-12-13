@@ -2,10 +2,13 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -238,8 +241,8 @@ func TestSendRefusedToAGatewayGivesAccessRefusedWithAReason(t *testing.T) {
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a viewer's refused message gave %v, want ErrAccessRefused", err)
 	}
-	if err.Error() == "" {
-		t.Fatal("the refusal given to the gateway has no reason")
+	if got := err.Error(); got != accessNeedsRoleEN {
+		t.Fatalf("reason = %q, want %q", got, accessNeedsRoleEN)
 	}
 	if got := contracts.NoticeOf(err).Code; got != contracts.CodeAccessRefused {
 		t.Fatalf("the refusal notice is %v, want CodeAccessRefused", got)
@@ -254,8 +257,8 @@ func TestCreateRefusedToAGatewayGivesAccessRefusedWithAReason(t *testing.T) {
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a member's refused create gave %v, want ErrAccessRefused", err)
 	}
-	if err.Error() == "" {
-		t.Fatal("the refusal given to the gateway has no reason")
+	if got := err.Error(); got != accessNeedsRoleEN {
+		t.Fatalf("reason = %q, want %q", got, accessNeedsRoleEN)
 	}
 	if contracts.NoticeOf(err).Code != contracts.CodeAccessRefused {
 		t.Fatalf("the refusal notice is not CodeAccessRefused: %v", err)
@@ -285,19 +288,21 @@ func TestSendToAnAbsentSessionByALinkedOperatorGivesErrNoSession(t *testing.T) {
 }
 
 const (
-	accessOtherPersonEN = "herrscher: this session belongs to someone else, so this identity cannot reach it: open your own session"
-	accessOtherPersonFR = "herrscher : cette session appartient à quelqu'un d'autre, donc cette identité ne peut pas la joindre : ouvrez votre propre session"
+	accessOtherPersonEN = "herrscher: this session belongs to someone else: ask the operator for access"
+	accessOtherPersonFR = "herrscher : cette session appartient à quelqu'un d'autre : demandez l'accès à l'opérateur"
 	accessNeedsRoleEN   = "herrscher: this identity's role does not allow this action: ask the operator for a higher role"
 	accessNeedsRoleFR   = "herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé"
 	accessGenericEN     = "herrscher: this identity has no access to this session: ask the operator"
 	accessUnlinkedEN    = "herrscher: this chat account is not linked to any herrscher person: ask the operator to link it"
 	accessUnlinkedFR    = "herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier"
 	accessGenericFR     = "herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur"
+	accessUnavailableEN = "access refusal text is empty or absent"
+	accessUnavailableFR = "le texte du refus d'accès est vide ou absent"
 )
 
 func TestSendRefusalForAnotherPersonsSessionNamesNoOneAndGivesItsRemedy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
-	linkedGateway(t, st, "operator")
+	linkedGateway(t, st, "member")
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
@@ -470,11 +475,57 @@ func TestAccessRefusalFallsBackToTheGenericWhenTheTextIsBlank(t *testing.T) {
 
 func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
+	linkedGateway(t, st, "member")
 	h := chatHub(t, st)
 	h.messages = refusalMessagesFrom(t, `[]`, `[]`)
-	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}
-	got := h.accessRefused(context.Background(), "revue", refusal)
+	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
+	got := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", refusal)
 	if _, converted := errors.AsType[refusedAccessError](got); converted || !errors.Is(got, refusal) {
-		t.Fatalf("with no reason rendered the refusal came back as %v, want the original error", got)
+		t.Fatalf("with no reason rendered the refusal came back as %v, want the original cause kept", got)
+	}
+	reason := got.Error()
+	for _, named := range []string{"sam", "alex", linkedChatIdentity, "revue"} {
+		if strings.Contains(reason, named) {
+			t.Fatalf("the text shown to the gateway names %q: %q", named, reason)
+		}
+	}
+	if reason != accessUnavailableEN {
+		t.Fatalf("reason = %q, want %q", reason, accessUnavailableEN)
+	}
+}
+
+type localeEntry struct {
+	ID    string `json:"id"`
+	Other string `json:"other"`
+}
+
+func localeEntries(t *testing.T, file string) []localeEntry {
+	t.Helper()
+	raw, err := fs.ReadFile(hostLocaleSource(t), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []localeEntry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatal(err)
+	}
+	return entries
+}
+
+func TestAccessRefusalTextsHaveAReadableLength(t *testing.T) {
+	for _, file := range []string{"en.json", "fr.json"} {
+		found := 0
+		for _, entry := range localeEntries(t, file) {
+			if !strings.HasPrefix(entry.ID, "access.refusal.") {
+				continue
+			}
+			found++
+			if n := utf8.RuneCountInString(entry.Other); n < 1 || n > 1000 {
+				t.Errorf("%s in %s has %d runes, want from 1 to 1000", entry.ID, file, n)
+			}
+		}
+		if found == 0 {
+			t.Fatalf("%s declares no access.refusal text", file)
+		}
 	}
 }

@@ -319,7 +319,7 @@ func inheritedAccountError(messages *hostMessages, input contracts.Input, source
 	if _, given := input.Lookup("account"); given || account == "" || !isAccountRefusal(err) {
 		return err
 	}
-	return wrapHost(messages, err, "handoff.account_inherited", map[string]any{"Account": account, sourceParam: source, "Command": retryCommand(source, input)})
+	return wrapHost(messages, err, "handoff.account_inherited", map[string]any{"Account": account, sourceParam: source, commandParam: retryCommand(source, input)})
 }
 
 func retryCommand(source string, input contracts.Input) string {

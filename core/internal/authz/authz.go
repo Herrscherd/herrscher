@@ -45,14 +45,15 @@ const (
 )
 
 const (
-	roleFamily    = "role *"
-	deviceFamily  = "device *"
-	vaultFamily   = "vault *"
-	personFamily  = "person *"
-	connFamily    = "connection *"
-	sessionCreate = "session create"
-	approveAllow  = "approve allow"
-	approveDeny   = "approve deny"
+	roleFamily        = "role *"
+	deviceFamily      = "device *"
+	vaultFamily       = "vault *"
+	personFamily      = "person *"
+	connFamily        = "connection *"
+	connectionRequest = "connection request"
+	sessionCreate     = "session create"
+	approveAllow      = "approve allow"
+	approveDeny       = "approve deny"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -131,13 +132,14 @@ const (
 
 // Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
-	Principal   Principal
-	Path        []string
-	Contributed bool
-	Access      *contracts.Access
-	Connector   ConnectorClass
-	Subject     Subject
-	Person      string
+	Principal    Principal
+	Path         []string
+	Contributed  bool
+	Access       *contracts.Access
+	Connector    ConnectorClass
+	Subject      Subject
+	Person       string
+	AccessAnswer bool
 }
 
 func (req Request) class() ConnectorClass {
@@ -196,6 +198,7 @@ type definition struct {
 	allowAll bool
 	allow    []string
 	deny     []string
+	exempt   []string
 	plugins  bool
 }
 
@@ -206,11 +209,11 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOperator:
 		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), plugins: true}, true
 	case RoleMember:
-		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies()}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}}, true
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
-		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), plugins: true}, true
+		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
 	case RoleSteward:
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	case RoleNone:
@@ -231,6 +234,7 @@ func agentVerbs() []string {
 		"approve ask", "approve list", "approve rules",
 		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 		"config get", "session issue list", "session issue show",
+		connectionRequest,
 	}
 }
 
@@ -369,6 +373,12 @@ func Decide(req Request, role Role) (bool, Refusal) {
 		return true, Refusal{}
 	}
 	verb := strings.Join(req.Path, " ")
+	if req.AccessAnswer {
+		if req.Principal.Session == "" {
+			return true, Refusal{}
+		}
+		return false, Refusal{Kind: RefusalNeverForSession, Verb: verb}
+	}
 	if Undeclared(req, role) {
 		return false, Refusal{}
 	}
@@ -399,7 +409,7 @@ func permits(role Role, verb string, contributed bool, class ConnectorClass) boo
 		return connectorPermits(role, class)
 	}
 	for _, p := range def.deny {
-		if match(p, verb) {
+		if match(p, verb) && !slices.Contains(def.exempt, verb) {
 			return false
 		}
 	}

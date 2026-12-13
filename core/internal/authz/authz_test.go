@@ -517,6 +517,7 @@ func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
 		"session pr open", "session pr reply", "session issue open", "session issue comment",
 		"memory record", "memory unlink", "memory restore",
 		"session close", "session archive", "session interrupt",
+		"connection request",
 	}
 	def, _ := definitionOf(RoleAgent)
 	for _, verb := range def.allow {

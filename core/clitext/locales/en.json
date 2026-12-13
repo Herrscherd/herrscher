@@ -9907,6 +9907,31 @@
     "other": "remove a share and end the grants it gave"
   },
   {
+    "id": "cli.help.cmd.connection.request",
+    "description": "Partage : cli.help.cmd.connection.request",
+    "other": "ask the owner of a connection to share it with you"
+  },
+  {
+    "id": "cli.host.connection.access_held",
+    "description": "Partage : cli.host.connection.access_held",
+    "other": "{{.Person}} already holds {{.Connection}}"
+  },
+  {
+    "id": "cli.host.fault.access_asked",
+    "description": "Error of a lease refused while the owner answers the access question of a connection",
+    "other": "herrscher: an access question was sent to the owner of this connection: try again once they answer"
+  },
+  {
+    "id": "cli.host.fault.access_denied",
+    "description": "Partage : cli.host.fault.access_denied",
+    "other": "herrscher: the owner of this connection refused to share it: the question is not asked again for a day"
+  },
+  {
+    "id": "cli.host.fault.access_not_owner",
+    "description": "Partage : cli.host.fault.access_not_owner",
+    "other": "herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question"
+  },
+  {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
     "other": "the level granted: lire, écrire, envoyer or administrer"
@@ -10256,5 +10281,20 @@
     "id": "cli.usage.connector.family",
     "description": "Usage line: a plugin's command family, as it declares it",
     "other": "commands declared by this plugin, see `herrscher commands`"
+  },
+  {
+    "id": "cli.host.connection.access_asked",
+    "description": "Reply of a connection request whose access question went to the owner, Person names who asks and Connection the connection",
+    "other": "An access question was sent to the owner of {{.Connection}} for {{.Person}}. Try again once they answer."
+  },
+  {
+    "id": "cli.host.fault.access_session",
+    "description": "Error of --session given with an access question, which only its owner answers with allow, allow --always or deny",
+    "other": "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny"
+  },
+  {
+    "id": "cli.host.fault.connection_request_level",
+    "description": "Error of connection request with an unknown --access level, the levels are named in the text",
+    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
   }
 ]

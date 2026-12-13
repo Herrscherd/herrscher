@@ -215,6 +215,7 @@ type State struct {
 	People          []Person            `json:"people,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	Shares          []Share             `json:"shares,omitempty"`
+	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in
@@ -335,13 +336,15 @@ func readState(path string, opts ...Option) (*State, bool, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
 	}
+	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
 		return nil, false, err
 	}
 	backfilled := fresh.ensureSessionIncarnationsLocked()
 	migrated := fresh.ensurePeopleLocked()
 	projects := fresh.ensureProjectsLocked()
-	return fresh, backfilled || migrated || projects, nil
+	origins := fresh.ensureShareOriginsLocked()
+	return fresh, backfilled || migrated || projects || origins, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {

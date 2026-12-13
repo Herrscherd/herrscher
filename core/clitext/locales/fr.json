@@ -10108,6 +10108,7 @@
   },
   {"id": "cli.help.param.ui.revision", "description": "Help of the param revision of ui prefs get", "other": "rendre le profil dans un objet JSON avec sa révision : {\"revision\": ..., \"profile\": ...}"},
   {"id": "cli.help.param.ui.if_revision", "description": "Help of the param if-revision of ui prefs set", "other": "n'enregistrer que si le profil gardé a encore cette révision, celle renvoyée par ui prefs get"},
+  {"id": "cli.help.param.ui.reset_if_revision", "description": "Help of the param if-revision of ui prefs reset", "other": "supprimer seulement si le profil stocké a encore cette révision"},
   {
     "id": "cli.host.fault.ui_profile_too_large",
     "description": "Error of a host command shown to the operator (interface profile too large)",

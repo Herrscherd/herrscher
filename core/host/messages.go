@@ -99,6 +99,18 @@ func (m *hostMessages) text(lang i18n.Language, key string, params map[string]an
 	return text
 }
 
+func (m *hostMessages) plain(lang i18n.Language, key string) (string, bool) {
+	catalog, err := m.catalog()
+	if err != nil {
+		return "", false
+	}
+	text, err := catalog.Message(effectiveLanguage(lang), key, nil)
+	if err != nil || strings.TrimSpace(text) == "" || text == key {
+		return "", false
+	}
+	return text, true
+}
+
 func (d *sessionDriver) hostText(key string, params map[string]any) string {
 	return d.messages.text(d.textLanguage()(), key, params)
 }

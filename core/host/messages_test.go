@@ -379,6 +379,10 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"host.not_found":                     {"Name", "Known"},
 		"host.not_found_none":                {"Name"},
 		"host.carries":                       {"Name", "Commands"},
+		"access.refusal.other_person":        nil,
+		"access.refusal.needs_role":          nil,
+		"access.refusal.identity_unlinked":   nil,
+		"access.refusal.generic":             nil,
 	}
 	i18ntest.CheckDeclared(t, declared, hostLocaleSource(t))
 }

@@ -501,39 +501,22 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 func (h *hub) admitChat(ctx context.Context, name string) error {
 	guest, err := h.admitSpeaker(ctx, "send", name)
 	if err != nil {
-		return accessRefused(err)
+		return h.accessRefused(name, err)
 	}
 	if guest && !h.guestMayTalkTo(name) {
-		return accessRefused(h.localized(errIdentityUnlinked))
+		return h.accessRefused(name, h.localized(errIdentityUnlinked))
 	}
 	return nil
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
 	guest, err := h.admitSpeaker(ctx, "create", name)
-	return guest, accessRefused(err)
-}
-
-const maxAccessReasonRunes = 1000
-
-func accessRefused(err error) error {
-	if err == nil || !isAccessRefusal(err) {
-		return err
-	}
-	return refusedAccessError{notice: contracts.AccessRefused(accessReason(err)), cause: err}
+	return guest, h.accessRefused(name, err)
 }
 
 func isAccessRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
 	return denied || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared)
-}
-
-func accessReason(err error) string {
-	reason := err.Error()
-	if runes := []rune(reason); len(runes) > maxAccessReasonRunes {
-		return string(runes[:maxAccessReasonRunes])
-	}
-	return reason
 }
 
 type refusedAccessError struct {

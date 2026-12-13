@@ -43,9 +43,20 @@ A gateway that claims a reserved principal (`local`, `session:<name>`,
 neither talk, answer a choice nor create.
 
 A refusal of `session send` or `session create` reaches the gateway as an access
-refusal carrying the reason the host wrote, in the host's language, with its
-remedy, so the channel can say why it was refused. A session that does not exist
-still answers as it did: the gateway gets no session.
+refusal carrying a short reason that the refused person can read in the channel.
+The reason is written in the language of the session asked for, or in the
+operator's language when that session has none or does not exist. It names no
+person, no owner, no role, no verb, no session and no identifier. It states what
+is missing and its remedy, in one of four forms: the session belongs to someone
+else, so its owner must share it; the role does not allow the action, so the
+operator must grant a higher role; the chat account is not linked to any person,
+so it must be linked to talk to the session; or, for any other refusal, the
+identity has no access to the session, so the operator must be asked. The host
+keeps the full cause for its logs. A session that does not exist still answers
+as it did: the gateway gets no session.
+
+A refusal does reveal that a session of that name exists. That risk is accepted,
+because only the identities the gateway admits reach the host at all.
 
 ## Roles
 

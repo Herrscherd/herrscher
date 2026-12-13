@@ -272,7 +272,16 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 }
 
 func selfToolsRefusedNotice(approvals *approvalTable, cause denial, verb string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, verb), contracts.Text(detailParam, approvals.denialText(cause, verb))}}
+	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, verb), contracts.Text(detailParam, withoutHostHead(approvals.denialText(cause, verb)))}}
+}
+
+func withoutHostHead(text string) string {
+	for _, head := range []string{"herrscher : ", "herrscher: "} {
+		if rest, found := strings.CutPrefix(text, head); found {
+			return rest
+		}
+	}
+	return text
 }
 
 func namesNoRule(path []string, input contracts.Input) bool {

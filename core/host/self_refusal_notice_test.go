@@ -37,7 +37,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModeAsk, 20*time.Millisecond)
 			},
-			want: "herrscher : personne n'a répondu dans 20ms, donc session send est refusé",
+			want: "personne n'a répondu dans 20ms, donc session send est refusé",
 		},
 		{
 			name: "policy",
@@ -45,7 +45,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return refusalCause(t, approvals, sessions, approval.Policy{{Decision: approval.Deny, Tool: "*", Pattern: ""}}, approval.ModeAsk, time.Minute)
 			},
-			want: "herrscher : session send a été refusé par la politique",
+			want: "session send a été refusé par la politique",
 		},
 		{
 			name: "plan",
@@ -53,7 +53,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModePlan, time.Minute)
 			},
-			want: "herrscher : session send a été refusé : cette session est en mode plan, qui ne fait que lire ; écrivez le plan, l'opérateur le valide avant toute écriture",
+			want: "session send a été refusé : cette session est en mode plan, qui ne fait que lire ; écrivez le plan, l'opérateur le valide avant toute écriture",
 		},
 		{
 			name: "fleet",
@@ -65,7 +65,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				}
 				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModeAsk, time.Minute)
 			},
-			want: fmt.Sprintf("herrscher : session send a été refusé : %d appels d'outils de la flotte sont déjà en attente d'un humain, c'est la limite ; chaque réponse libère une place", maxPendingApprovals),
+			want: fmt.Sprintf("session send a été refusé : %d appels d'outils de la flotte sont déjà en attente d'un humain, c'est la limite ; chaque réponse libère une place", maxPendingApprovals),
 		},
 		{
 			name: "operator without a reason",
@@ -73,7 +73,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return settleByOperator(t, approvals, sessions, "")
 			},
-			want: "herrscher : session send a été refusé par l'opérateur",
+			want: "session send a été refusé par l'opérateur",
 		},
 		{
 			name: "operator with a reason",
@@ -81,7 +81,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return settleByOperator(t, approvals, sessions, "utilise make clean")
 			},
-			want: "herrscher : l'opérateur a refusé : utilise make clean",
+			want: "l'opérateur a refusé : utilise make clean",
 		},
 	}
 }
@@ -182,4 +182,16 @@ func noticeArg(t *testing.T, notice contracts.Notice, name string) string {
 	}
 	t.Fatalf("the notice has no %s argument", name)
 	return ""
+}
+
+func TestTheRefusedCauseDropsTheHostHeadTheGatewayAlreadyWrites(t *testing.T) {
+	for text, want := range map[string]string{
+		"herrscher: nobody answered within 1s, so session send was denied": "nobody answered within 1s, so session send was denied",
+		"herrscher : session send a été refusé par la politique":           "session send a été refusé par la politique",
+		"session send was denied by policy":                                "session send was denied by policy",
+	} {
+		if got := withoutHostHead(text); got != want {
+			t.Fatalf("withoutHostHead(%q) = %q, want %q", text, got, want)
+		}
+	}
 }

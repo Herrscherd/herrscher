@@ -29,9 +29,7 @@ such as `f := runtimedir.At` is not seen.
 `e2e/` drives the built `herrscher` binary from its command line, with no network and
 no vendor account. `scripts/check.sh` runs it on Linux, and says it skips the step
 anywhere else. That step runs three `go test` invocations under the `e2e` build tag: `./e2e/...`
-(the testscript scenarios below), the `core/host` tests of that tag selected by name, and
-the TUI tests of the root package (`TestE2EAttachedWindow*`), which drive an attached
-window with teatest. The e2e-ssh job runs the `TestE2E` tests of `core/host` against an
+(the testscript scenarios below) and the `core/host` tests of that tag selected by name. The e2e-ssh job runs the `TestE2E` tests of `core/host` against an
 ssh host, as described in the last section.
 
 Two limits bound the suite:
@@ -43,8 +41,8 @@ Two limits bound the suite:
   invocations, including the build of `herrscher` that `TestScenarios` runs itself, and
   `check.sh` fails above 120 seconds and prints the measured duration. The budget applies
   locally too, on purpose. Each test binary also runs with `-timeout 2m` as a safety net.
-  The `TestE2E` invocation of the e2e-ssh job runs with `-timeout 2m` only. The TUI attach
-  tests start the daemon with `Pdeathsig` (Linux only): the kernel kills it when the OS
+  The `TestE2E` invocation of the e2e-ssh job runs with `-timeout 2m` only. The tests
+  that start the daemon with `Pdeathsig` (Linux only): the kernel kills it when the OS
   thread that forked it exits. That thread binding is a known limit (golang/go#27505), so
   the signal is not tied to the process. Unlike `t.Cleanup`, it still fires when `-timeout`
   panics, so no daemon outlives the test binary.
@@ -236,13 +234,13 @@ package of its directory or of the nearest parent that holds Go files. It keeps 
 dependencies include one of them, and every package whose tests import such a package. Four packages always run,
 because their tests read the whole repository or build the binary: `internal/productionlayout`, `tools/i18ncheck`,
 `tools/commentcheck` and `tools/membench`. Some tests read files outside their package, so a change to those files
-selects them: `docs/terminal-ui.md` selects `plugins/terminal/tui`, `plugins.go` selects `manage`, and any file
+selects them: `plugins.go` selects `manage`, and any file
 under a source directory selects the root package, whose purity test reads the whole module. A test that starts reading another
 file outside its package adds that file to `files_read_by_tests` in the script. A rename counts as a change to both
 paths. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, or `HERRSCHER_CHECK_FULL=1`, runs every
 package. A missing merge base also runs every package and says so. The other steps always cover the whole module.
 
-The slowest packages (`core/host`, `plugins/terminal/tui`, `core/internal/manager`, `manage` and the root package)
+The slowest packages (`core/host`, `core/internal/manager`, `manage` and the root package)
 are compiled once with `-race` and their tests are split into batches that a pool of workers takes in turn, each batch
 in its own process under the memory cap. A test that depends on another test of the same package running first in the
 same process fails there, as it already does under `-shuffle=on`.

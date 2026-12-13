@@ -33,8 +33,6 @@ jobs:
             jobs: race-core-host-2
           - group: race-core-host-3
             jobs: race-core-host-3
-          - group: race-plugins-terminal-tui
-            jobs: race-plugins-terminal-tui
           - group: race-manage-root-internal-manager
             jobs: race-core-internal-manager,race-manage,race-root
           - group: race-others

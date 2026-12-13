@@ -203,7 +203,7 @@ runs_without_skip() {
 	fi
 }
 
-test_shards=(./plugins/terminal/tui/:6 ./core/internal/manager/:3 ./manage/:3 ./:3)
+test_shards=(./core/internal/manager/:3 ./manage/:3 ./:3)
 hash_shards=(./core/host/:12:3)
 
 race_batch() {
@@ -246,7 +246,7 @@ race_tests_in_shards() {
 
 whole_repository_readers=(./internal/productionlayout/ ./tools/i18ncheck/ ./tools/commentcheck/ ./tools/membench/)
 full_run_triggers='^(go\.mod|go\.sum|scripts/|\.golangci\.yml$)'
-files_read_by_tests=(docs/terminal-ui.md:./plugins/terminal/tui/ plugins.go:./manage/ core/:./ e2e/:./ internal/:./ manage/:./ platformtext/:./ plugins/:./ tools/:./)
+files_read_by_tests=(plugins.go:./manage/ core/:./ e2e/:./ internal/:./ manage/:./ platformtext/:./ plugins/:./ tools/:./)
 
 changed_files() {
 	local base
@@ -364,7 +364,6 @@ e2e_scenarios() {
 	e2e_capped go test -tags e2e -count=1 -timeout 2m ./e2e/...
 	e2e_capped go test -tags e2e -count=1 -timeout 2m -v -run "^($(paste -sd'|' <<<"$host_only"))\$" ./core/host/
 	e2e_capped go test -tags e2e -count=1 -timeout 2m -v -run "^($(paste -sd'|' <<<"$membench_only"))\$" ./tools/membench/
-	e2e_capped go test -tags e2e -count=1 -timeout 2m -run '^TestE2EAttachedWindow' .
 	elapsed_ms=$(( $(date +%s%3N) - started_ms ))
 	if [ "$elapsed_ms" -gt "$e2e_budget_ms" ]; then
 		echo "the e2e suite took ${elapsed_ms} ms, over the ${e2e_budget_ms} ms budget" >&2

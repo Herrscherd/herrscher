@@ -101,12 +101,6 @@ func TestMutationsOnePerExtension(t *testing.T) {
 			source:    "package manager\n\nvar errMutant = errors.New(\"the upload was refused\")\n",
 			want:      "the upload was refused",
 		},
-		"plugins terminal scope": {
-			directory: "plugins/terminal",
-			file:      "mutant.go",
-			source:    "package terminal\n\nvar errMutant = errors.New(\"the upload was refused\")\n",
-			want:      "the upload was refused",
-		},
 		"joined literal list": {
 			directory: "manage",
 			file:      "mutant.go",

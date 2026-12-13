@@ -153,8 +153,6 @@ func (e *lockHeldError) Error() string {
 	return fmt.Sprintf(
 		"another herrscher is already serving %s%s\n"+
 			"Only one daemon may serve a state file: a second one answers every message a second time.\n"+
-			"On a terminal, a bare `herrscher` attaches to that daemon instead of refusing; you are seeing this\n"+
-			"because there is no terminal to attach, or because attaching failed (the reason is printed above).\n"+
 			"Stop the other one, or pass --state to serve a separate world.",
 		e.StatePath, e.Holder)
 }

@@ -404,7 +404,6 @@ import (
 	_ "github.com/Herrscherd/herrscher-acme-backend"
 	_ "github.com/Herrscherd/herrscher-mail"
 	_ "example.test/outside-plugin"
-	_ "github.com/Herrscherd/herrscher/plugins/terminal"
 )
 `
 
@@ -417,7 +416,7 @@ func TestThePurityScanFindsEveryForbiddenMention(t *testing.T) {
 		"import below a plugin module": {"core/a.go", "package core\nimport _ \"github.com/Herrscherd/herrscher-mail/mailapi\"\n"},
 		"import of a third party one":  {"core/a.go", "package core\nimport _ \"example.test/outside-plugin\"\n"},
 		"import of an uninstalled one": {"core/a.go", "package core\nimport _ \"github.com/Herrscherd/herrscher-elsewhere\"\n"},
-		"import of the in-tree plugin": {"serve.go", "package main\nimport _ \"github.com/Herrscherd/herrscher/plugins/terminal/tui\"\n"},
+		"import of the in-tree plugin": {"serve.go", "package main\nimport _ \"github.com/Herrscherd/herrscher/plugins/gateway/tui\"\n"},
 		"import alias":                 {"core/a.go", "package core\nimport acme \"fmt\"\n"},
 		"identifier":                   {"core/a.go", "package core\nfunc openAcmeSession() {}\n"},
 		"short vendor identifier":      {"core/a.go", "package core\nvar useGPTKey bool\n"},

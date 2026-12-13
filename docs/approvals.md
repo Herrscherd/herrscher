@@ -217,14 +217,10 @@ That is the trust model, and it has a consequence. A shell command the approval
 hook allowed runs with the operator's rights. It can unset
 `HERRSCHER_COMMAND_SOCKET`, or dial the operator's socket directly, and then
 grant itself an approval or switch its session to `bypass`, which removes the
-hook. The variable is not needed on every path. `herrscher -p "<text>"` opens
-its session in a window while a daemon runs: that window sends the
-`session create` to the operator's socket as `owner`, whatever the variable says
-(`runPromptWindow` in `serve.go`, through `DaemonDispatch` in
-`core/host/daemonclient.go`). With `--print`, or without a window, the
-same command goes through the command registry and honours the variable
-(`runPrompt` in `serve.go`, and `forwardDaemonOwnedCommands` in
-`core/host/operator.go`, which reads the variable). Without the variable, any
+hook. The variable is not needed on every path. `herrscher -p "<text>"` runs its
+session through the command registry and honours the variable (`runPrompt` in
+`serve.go`, and `forwardDaemonOwnedCommands` in `core/host/operator.go`, which
+reads the variable). Without the variable, any
 `herrscher` subcommand on sessions, approvals, hosts or roles reaches the
 operator's socket as `owner` while a daemon runs, `herrscher approve allow <id>`
 included (`forwardDaemonOwnedCommands` in `core/host/operator.go`, through
@@ -284,7 +280,7 @@ not the code the command executes.
 
 A real boundary needs one of two things, and herrscher has neither today. Either
 approval changes are confirmed out of band, on a channel the session cannot write
-to, such as the gateway or the TUI answered by you, so a shell call cannot
+to, such as a gateway answered by you, so a shell call cannot
 complete one alone. Or the sessions run under another user account, or in a
 sandbox that hides the runtime directory, the operator's socket and the session
 sockets, so the shell cannot reach them at all. Until one of these exists, the

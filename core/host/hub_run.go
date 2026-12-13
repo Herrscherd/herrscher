@@ -251,7 +251,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return outboxErr
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
-	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
+	terminal := newTerminalChannelAdmin()
+	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
 	if err != nil {
 		return wrapHost(messages, err, "serve.registry", nil)
 	}
@@ -267,7 +268,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), "warn.self_tools_hand_edited", map[string]any{nameParam: session, pathParam: path})
 	}))
-	wireGatewayHandler(deps.handler, gws)
+	wireGatewayHandler(deps.handler, gws, terminal)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = fileSendersOf(closers)
 	notices := newGatewayNotices(gws)

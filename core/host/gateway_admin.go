@@ -55,9 +55,7 @@ func gatewayAdmins(gws []Deps) map[string]contracts.ChannelAdmin {
 	return admins
 }
 
-func wireGatewayHandler(handler *manager.Handler, gws []Deps) {
-	if admin := terminalAdmin(gws); admin != nil {
-		handler.SetTerminalAdmin(admin)
-	}
+func wireGatewayHandler(handler *manager.Handler, gws []Deps, terminal terminalChannelAdmin) {
+	handler.SetTerminalAdmin(terminal)
 	handler.SetGatewayAdmins(gatewayAdmins(gws))
 }

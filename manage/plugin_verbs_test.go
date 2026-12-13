@@ -45,7 +45,7 @@ func TestPluginListWithoutAHostShowsTheCatalog(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("plugin list without a host exited %d, want 0; stderr: %s", code, errText)
 	}
-	const entry = "gateway/terminal  github.com/Herrscherd/herrscher/plugins/terminal"
+	const entry = "gateway/console  github.com/Herrscherd/herrscher/plugins/console"
 	if !strings.Contains(out, entry) {
 		t.Fatalf("plugin list without a host printed %q, want the catalog entry %q", out, entry)
 	}

@@ -52,8 +52,7 @@ The gateway credentials are both halves or neither. A base URL without a token
 would redirect the CLI while it keeps authenticating as this machine's own
 account, which is the one failure mode worth refusing outright.
 
-**The terminal path needs no Discord token.** The in-tree terminal gateway is a
-first-class gateway, so you can create, drive and resume sessions from your shell
+**The shell path needs no Discord token.** You can create, drive and resume sessions from your shell
 alone. A token is only required if you enable the Discord gateway. For a
 boot-started service, see [Service](service.md).
 
@@ -116,7 +115,7 @@ export HERRSCHER_OWNER_ID=...     # optional: the instance-id fallback
 ./herrscher serve --health-addr :8787
 ```
 
-When `serve` runs on an interactive TTY it also brings up the in-tree terminal gateway (a Bubbletea TUI) in the foreground as a first-class peer of Discord. A background service with no TTY runs headless, hub-driven only.
+`serve` needs no terminal: it runs the same on a TTY and under a service manager, and its sessions are driven from the shell (`herrscher -p`, `herrscher session ...`) or from the gateways.
 
 ### The health endpoint
 
@@ -151,7 +150,7 @@ If all you want is one task done, that is the whole quickstart: no token, no `se
 ./herrscher "read the thread and propose a split"
 ```
 
-An argument carrying whitespace is a task, not a verb. It opens a session of its own, sends the task there, and opens the TUI on that tab, so the turn runs in front of you and you can answer it. Everything below is the same machinery, taken one piece at a time. Read on when you want a daemon that stays up, several sessions at once, or Discord.
+An argument carrying whitespace is a task, not a verb. It opens a session of its own, sends the task there, and prints the answer. Everything below is the same machinery, taken one piece at a time. Read on when you want a daemon that stays up, several sessions at once, or Discord.
 
 ### Path A. Discord
 
@@ -167,29 +166,6 @@ Once the bot is online, from any channel the bot can see:
 
 Then **start talking in the session channel**. Each message becomes one turn: the hub hands it to the session's bridge, the backend streams tool activity and cost, and the smart Discord gateway renders its own progress message, acknowledgement, and summary.
 
-### Path B. Terminal TUI
-
-If you ran `serve` on an interactive TTY, the terminal gateway is already in the foreground. Create and drive sessions with slash commands, and **no Discord required**:
-
-```text
-/session create --name foo
-/session list
-/session close --name foo
-```
-
-Each session bound to the terminal appears as a **tab**. Typing routes your input to the active session and streams replies into its pane. A few essentials:
-
-| Key | Action |
-|-----|--------|
-| `Tab` / `Shift+Tab` | Switch to next / previous session tab |
-| `Enter` | Send the typed line (lines starting with `/` run as commands) |
-| `Ctrl+W` | Close the active session tab (asks for confirmation) |
-| `?` (empty input) | Toggle keybinding help |
-| `PgUp` / `PgDn` | Scroll the transcript |
-| `Ctrl+C` / `Ctrl+D` | Quit the TUI when the composer is empty; the first press interrupts a running turn |
-| `Esc` | Interrupt the running turn |
-
-See [The terminal UI](terminal-ui.md) for the full interface.
 ### What just happened
 
 
@@ -212,7 +188,7 @@ it, `session close` ends it.
 `--print` is the non-interactive form: one turn, the reply on stdout and the
 session name on stderr, so `herrscher --print "…" > out.md` holds the answer
 alone. A run with no terminal takes that form on its own, since there is nothing
-there to draw a window on. When the vendor ends the turn in error, the command
+there to draw on. When the vendor ends the turn in error, the command
 exits with a failure and the error goes to stderr. The text the vendor streamed
 before the failure goes to stdout, so `> out.md` keeps whatever was produced, and
 nothing else on stdout. Text blocks are joined as the backend sends them, its
@@ -231,28 +207,9 @@ force a one-word task.
 
 ## A bare `herrscher`
 
-A bare `herrscher` starts something rather than resuming it. Every launch opens
-on a conversation of its own, named after the directory you launched in
-(`herrscher-2` if that name is taken, a random `s-xxxx` if the directory cannot
-be one). What came before is still there: a live tab if it is still running,
-`/resume` otherwise. Nothing piles up either, since a session nobody spoke in is
-archived when the window closes. An attached window opens that conversation on
-the first message you type, in the repository you launched from when it sits
-right under the daemon's workspace, and shared with the daemon's other clients.
+A bare `herrscher` starts the daemon when none runs for the state file, in the background, and prints one line saying so, with the pointer to `herrscher --help`. When a daemon already holds the state, it prints the same pointer and says it is running. It exits 0 either way. The daemon's output goes to `serve.log` in the state directory.
 
-One daemon per state file. A second one over the same state answers every message
-twice and bills it twice. So a bare `herrscher` on a TTY **serves when nothing
-else is** and **attaches** when the service already is, driving the same UI over
-the sockets the running daemon exposes. You see the agent that is actually live.
-Quitting the window has two outcomes. After an attach, the daemon you found keeps
-running. After a serve, quitting stops that daemon, and the turns still running
-in it are cancelled. If the hub stops while the window is open, for instance
-because its command or events socket is already served by another daemon, the
-window closes and says why. Off a TTY there is nothing to
-attach to, so the second daemon is refused and the process holding the state is
-named. Use `--state` if you really want a separate world, with its own
-`--instance` too: a daemon refuses to take over a command or events socket that
-another daemon still answers on, and says so instead of cutting that one off.
+One daemon per state file. A second one over the same state answers every message twice and bills it twice, so a second start is refused and the process holding the state is named. Use `--state` if you really want a separate world, with its own `--instance` too: a daemon refuses to take over a command or events socket that another daemon still answers on, and says so instead of cutting that one off.
 
 ## Where the sockets live
 

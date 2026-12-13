@@ -401,9 +401,7 @@ The extractor is what turns the basic orchestrator into a **Learner**. Without o
 
 The skills plugin builds no port at all: it contributes playbooks, and it costs nothing to keep in a build that does not need them: its factory declines on a machine without Superset, so all it adds there is one line at startup saying so.
 
-**In-tree plugins are always re-emitted.** The terminal gateway (`github.com/Herrscherd/herrscher/plugins/terminal`) lives inside the host module itself, so `setup` puts it back into `plugins.go` on every run (dropping it would silently remove a compiled-in gateway), and it is excluded from `go get`, since it is not an external module.
-
-It rewrites `plugins.go` to exactly that set, seeds a `.env` from `.env.example` (never clobbering an existing one), then `go get`s each external module, runs `go mod tidy`, and rebuilds. **If the build fails it restores the original `plugins.go`.**
+It rewrites `plugins.go` to exactly the chosen set, seeds a `.env` from `.env.example` (never clobbering an existing one), then `go get`s each external module, runs `go mod tidy`, and rebuilds. **If the build fails it restores the original `plugins.go`.**
 
 #### Interactive or scripted
 

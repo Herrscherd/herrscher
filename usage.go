@@ -58,7 +58,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			clitext.UsageGroupStart,
 			row("herrscher \"<texte>\"", clitext.UsageStartTask),
 			row("herrscher --print \"<texte>\"", clitext.UsageStartPrint),
-			row("herrscher", clitext.UsageStartTUI),
+			row("herrscher", clitext.UsageStartStatus),
 			row("herrscher version", clitext.UsageStartVersion),
 			row("herrscher setup", clitext.UsageStartSetup),
 		),

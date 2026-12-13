@@ -138,7 +138,6 @@ Start with the [documentation index](docs/README.md). The main guides are:
 - [Remote sessions](docs/remote.md): sessions on another machine, and their trust model.
 - [Approvals](docs/approvals.md): tool calls under policy, and who may change the policy.
 - [Observability](docs/observability.md): following a session, health, usage, model routing.
-- [Terminal UI](docs/terminal-ui.md): the window, its keys, and the keys not bound yet.
 - [Plugins](docs/plugins.md): the compiled-in plugins, managing them, languages.
 - [Architecture](docs/architecture.md) and [Testing](docs/testing.md).
 - Reference: [service](docs/service.md), [skills](docs/skills.md), [budgets](docs/budgets.md), [environment variables](docs/env.md).

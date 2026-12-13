@@ -121,6 +121,7 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
 	w.stagger = func() time.Duration { return 0 }
 	registerTestForgeHost(t)
+	t.Cleanup(w.watches.Wait)
 	ctx := prWatchTestContext(t)
 
 	w.scan(ctx)

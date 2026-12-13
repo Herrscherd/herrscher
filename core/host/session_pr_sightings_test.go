@@ -120,7 +120,8 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	lang := fixedLanguage(i18n.English)
 	w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
 	w.stagger = func() time.Duration { return 0 }
-	registerTestForgeHost(t)
+	reg := prRegistryWithSightings(t, st, prForgeOpener(client), sightings)
+	t.Cleanup(w.watches.Wait)
 	ctx := prWatchTestContext(t)
 
 	w.scan(ctx)
@@ -130,7 +131,6 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	})
 
 	reads := client.reads.Load()
-	reg := prRegistryWithSightings(t, st, prForgeOpener(client), sightings)
 	if _, err := runPR(t, reg, verbPRStatus, "--name", "beta"); err != nil {
 		t.Fatalf("status: %v", err)
 	}

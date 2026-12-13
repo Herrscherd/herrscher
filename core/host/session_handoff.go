@@ -36,6 +36,7 @@ const (
 var (
 	errHandoffTargets      = errors.New("--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one")
 	errHandoffAgentTargets = errors.New("an agent hands off only under its own session: --under and --channel-id are the operator's to choose")
+	errHandoffAgentHost    = errors.New("an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator")
 	errHandoffNoCreate     = errors.New("session create is not registered, so session handoff has nothing to create the new session with")
 	errHandoffNoSource     = errors.New("name the session to hand off with --name")
 	errHandoffBusy         = errors.New("a handoff from this session is already running: wait for it to finish")
@@ -48,6 +49,7 @@ type handoffDeps struct {
 	lang           languageSource
 	sessionLang    func(name string) i18n.Language
 	exists         func(name string) bool
+	checkHost      func(host string) error
 	root           func(name string) string
 	account        func(name string) string
 	brief          handoffBrief
@@ -127,6 +129,15 @@ func sessionHandoffCmd(cliMessages *clitext.Messages, lang languageSource, manag
 			_, ok := store.FindSession(name)
 			return ok
 		},
+		checkHost: func(host string) error {
+			if host == "" {
+				return nil
+			}
+			if _, ok := store.FindHost(host); !ok {
+				return unknownHost(store, host, "")
+			}
+			return nil
+		},
 		root: func(name string) string {
 			return state.TreeRoot(store.SnapshotSessions(), name)
 		},
@@ -201,6 +212,9 @@ func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, er
 	if err := checkHandoffTargets(input, byAgent); err != nil {
 		return "", err
 	}
+	if err := d.checkHost(input.Get(paramMoveHost)); err != nil {
+		return "", err
+	}
 	if source == "" {
 		return "", errHandoffNoSource
 	}
@@ -228,6 +242,9 @@ func checkHandoffTargets(input contracts.Input, byAgent bool) error {
 	}
 	if byAgent && (under != "" || channel != "") {
 		return errHandoffAgentTargets
+	}
+	if byAgent && input.Get(paramMoveHost) != "" {
+		return errHandoffAgentHost
 	}
 	return nil
 }

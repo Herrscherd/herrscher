@@ -1499,6 +1499,11 @@
     "other": "the session is in a turn or has messages waiting: move it between two turns"
   },
   {
+    "id": "cli.host.fault.move_pending",
+    "description": "Error of session move when a move of the same session already waits for its turn to end",
+    "other": "a move of this session already waits for the end of its turn: wait for it to run before asking again"
+  },
+  {
     "id": "cli.host.fault.move_scratch",
     "description": "Error of session move of a scratch session, which has no worktree",
     "other": "a scratch session has no worktree to move"
@@ -4170,6 +4175,11 @@
     "id": "cli.host.fault.handoff_agent_targets",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff agent targets)",
     "other": "an agent hands off only under its own session: --under and --channel-id are the operator's to choose"
+  },
+  {
+    "id": "cli.host.fault.handoff_agent_host",
+    "description": "Error of a host command given to an agent: a handoff on another machine",
+    "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
   {
     "id": "cli.host.fault.handoff_no_create",

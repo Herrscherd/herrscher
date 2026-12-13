@@ -174,12 +174,17 @@ for the session, refuses the move before anything is touched.
 A session can ask to move itself: when `--name` is the session the call runs in, the daemon checks the
 request as usual, replies at once that the move runs when this turn ends, and performs it after the turn,
 waiting at most 30 minutes as `--wait` does. An agent's `session move` still waits for the operator's
-approval first. If the deferred move fails, the session stays on its origin host, the daemon logs the
-reason, and the session receives a notice of it at its next turn.
+approval first. A session keeps at most one deferred move: a second request while one waits is refused.
+The move is checked again when it runs, after the turn: the session must still exist, it must not already
+be on the destination, and the destination must still be a known host. If the deferred move fails, the
+session stays on its origin host, the daemon logs the reason, and the notice is seeded into the session's
+conversation at once, where the agent finds it.
 
 `herrscher session handoff --name <session> --to <new> --host <host>` starts the new session on another
-host. An agent uses this to choose the machine of the conversation it hands off, within the same limit of
-three handoffs an hour for its session tree.
+host. `--host` is the operator's only: an agent hands off without `--host`, and the daemon refuses the
+flag from an agent. An agent that wants another machine for its own session runs
+`session move --name <own session> --host <host>`, which asks the operator for approval and runs after the
+current turn ends. An agent's handoff stays within the limit of three handoffs an hour for its session tree.
 
 What travels:
 
@@ -220,9 +225,10 @@ Guarantees:
 
 Limits:
 
-- A backend without a transcript the move can carry restarts without a resume token. The daemon hands
-  the recorded turns of the session over as a seed, so the work goes on in substance but not as the
-  same backend conversation (`TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination`).
+- A vendor that can resume keeps its conversation: the move carries the transcript and resumes it. Any
+  other vendor restarts without a resume token, and the daemon re-seeds the recorded turns of the session
+  into it, so the work goes on in substance but not as the same backend conversation
+  (`TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination`).
   If the destination does not take the seed, the move is refused and the session stays on its origin
   (`TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin`).
 - A bundle larger than 1 GiB is refused while it is received, and the move stops before the switch.

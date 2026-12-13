@@ -1499,6 +1499,11 @@
     "other": "la session est en plein tour ou a des messages en attente : la déplacer entre deux tours"
   },
   {
+    "id": "cli.host.fault.move_pending",
+    "description": "Erreur de session move quand un déplacement de la même session attend déjà la fin de son tour",
+    "other": "un déplacement de cette session attend déjà la fin de son tour : attends son exécution avant d'en demander un autre"
+  },
+  {
     "id": "cli.host.fault.move_scratch",
     "description": "Erreur de session move d'une session scratch, qui n'a pas de worktree",
     "other": "une session scratch n'a pas de worktree à déplacer"
@@ -4170,6 +4175,11 @@
     "id": "cli.host.fault.handoff_agent_targets",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff agent targets)",
     "other": "un agent ne passe la main que sous sa propre session : --under et --channel-id reviennent à l'opérateur"
+  },
+  {
+    "id": "cli.host.fault.handoff_agent_host",
+    "description": "Erreur d'une commande hôte donnée par un agent : une passation sur une autre machine",
+    "other": "un agent passe la main sur sa propre machine : choisir une autre machine revient à l'opérateur, ou l'agent déplace sa propre session avec session move, qui demande à l'opérateur"
   },
   {
     "id": "cli.host.fault.handoff_no_create",

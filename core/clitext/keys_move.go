@@ -15,6 +15,7 @@ const (
 	HostFaultMoveNoHost               = "cli.host.fault.move_no_host"
 	HostFaultMoveSameHost             = "cli.host.fault.move_same_host"
 	HostFaultMoveBusy                 = "cli.host.fault.move_busy"
+	HostFaultMovePending              = "cli.host.fault.move_pending"
 	HostFaultMoveScratch              = "cli.host.fault.move_scratch"
 	HostFaultMoveRunDir               = "cli.host.fault.move_run_dir"
 	HostFaultMoveNotGit               = "cli.host.fault.move_not_git"
@@ -58,6 +59,7 @@ func moveKeys() map[Key][]string {
 		HostFaultMoveNoHost:               nil,
 		HostFaultMoveSameHost:             nil,
 		HostFaultMoveBusy:                 nil,
+		HostFaultMovePending:              nil,
 		HostFaultMoveScratch:              nil,
 		HostFaultMoveRunDir:               nil,
 		HostFaultMoveNotGit:               nil,

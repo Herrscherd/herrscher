@@ -123,7 +123,7 @@ func writeMoveFile(t *testing.T, path, content string) {
 func identityWrap(target moveTarget) moveTarget { return target }
 
 func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string, error) {
-	deps := newMoveDeps(clitext.NewMessages(), testLanguage(), w.st, moveServices{
+	deps := newMoveDeps(clitext.NewMessages(), testLanguage(), w.st, newMoveRuns(context.Background()), moveServices{
 		reserve: w.placer.reserveMoveSlot,
 		sides: func(ctx context.Context, sess state.Session, destination string) (moveTarget, error) {
 			target, err := w.placer.moveSidesFor(ctx, sess, destination)

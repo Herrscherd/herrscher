@@ -1587,7 +1587,7 @@
   {
     "id": "access.refusal.other_person",
     "description": "Une identité de chat demande une session qui appartient à une autre personne : le motif que la passerelle affiche publiquement ne nomme personne et donne le remède",
-    "other": "herrscher : cette session appartient à quelqu'un d'autre, donc cette identité ne peut pas la joindre : demandez à son propriétaire de la partager"
+    "other": "herrscher : cette session appartient à quelqu'un d'autre, donc cette identité ne peut pas la joindre : ouvrez votre propre session"
   },
   {
     "id": "access.refusal.needs_role",
@@ -1597,7 +1597,7 @@
   {
     "id": "access.refusal.identity_unlinked",
     "description": "Un compte de chat qu'aucune personne ne détient demande à parler à une session : le motif que la passerelle affiche publiquement donne le remède",
-    "other": "herrscher : ce compte de chat n'est lié à aucune personne herrscher, donc il n'agit pour personne : liez-le à une personne pour parler à cette session"
+    "other": "herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier"
   },
   {
     "id": "access.refusal.generic",

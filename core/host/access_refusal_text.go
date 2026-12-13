@@ -1,7 +1,10 @@
 package host
 
 import (
+	"context"
 	"errors"
+	"log/slog"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -15,12 +18,25 @@ const (
 	accessRefusedGenericKey     = "access.refusal.generic"
 )
 
-func (h *hub) accessRefused(session string, err error) error {
+var errAccessRefusalTextUnavailable = errors.New("access refusal text is empty or absent")
+
+type accessRefusalAttempt struct {
+	lang i18n.Language
+	key  string
+}
+
+func (h *hub) accessRefused(ctx context.Context, session string, err error) error {
 	if err == nil || !isAccessRefusal(err) {
 		return err
 	}
+	principal := principalOf(ctx).ID
 	lang := h.sessionLanguageSource(session)()
-	reason := accessRefusalText(h.messages, lang, accessRefusalKey(err))
+	reason, renderErr := accessRefusalText(h.messages, lang, accessRefusalKey(err))
+	if renderErr != nil {
+		slog.Warn("chat access refusal kept unconverted: no reason renders", "session", session, "principal", principal, "cause", err, "err", renderErr)
+		return err
+	}
+	slog.Info("chat access refused", "session", session, "principal", principal, "err", err)
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
 }
 
@@ -32,24 +48,34 @@ func accessRefusalKey(err error) string {
 	if !found || denied.Reason != "" {
 		return accessRefusedGenericKey
 	}
-	switch denied.Refusal.Kind {
-	case authz.RefusalOtherPerson:
+	if denied.Refusal.Kind == authz.RefusalOtherPerson {
 		return accessRefusedOtherPersonKey
-	case authz.RefusalNeedsRole:
+	}
+	if denied.Refusal.Kind == authz.RefusalNeedsRole {
 		return accessRefusedNeedsRoleKey
-	case authz.RefusalNone, authz.RefusalOtherSession, authz.RefusalNoRole, authz.RefusalNoLevel,
-		authz.RefusalNeverForSession, authz.RefusalSessionCreate, authz.RefusalSessionAlone, authz.RefusalSessionUnnamed:
-		return accessRefusedGenericKey
 	}
 	return accessRefusedGenericKey
 }
 
-func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) string {
-	if text, ok := messages.plain(lang, key); ok {
-		return text
+func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (string, error) {
+	var failures []error
+	for _, attempt := range accessRefusalAttempts(lang, key) {
+		text, err := messages.plain(attempt.lang, attempt.key)
+		if err == nil {
+			return text, nil
+		}
+		slog.Warn("access refusal text does not render", "key", attempt.key, "lang", attempt.lang.String(), "err", err)
+		failures = append(failures, err)
 	}
-	if text, ok := messages.plain(lang, accessRefusedGenericKey); ok {
-		return text
+	return "", errors.Join(failures...)
+}
+
+func accessRefusalAttempts(lang i18n.Language, key string) []accessRefusalAttempt {
+	lang = effectiveLanguage(lang)
+	attempts := []accessRefusalAttempt{
+		{lang: lang, key: key},
+		{lang: lang, key: accessRefusedGenericKey},
+		{lang: i18n.English, key: accessRefusedGenericKey},
 	}
-	return accessRefusedGenericKey
+	return slices.Compact(attempts)
 }

@@ -501,17 +501,17 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 func (h *hub) admitChat(ctx context.Context, name string) error {
 	guest, err := h.admitSpeaker(ctx, "send", name)
 	if err != nil {
-		return h.accessRefused(name, err)
+		return h.accessRefused(ctx, name, err)
 	}
 	if guest && !h.guestMayTalkTo(name) {
-		return h.accessRefused(name, h.localized(errIdentityUnlinked))
+		return h.accessRefused(ctx, name, h.localized(errIdentityUnlinked))
 	}
 	return nil
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
 	guest, err := h.admitSpeaker(ctx, "create", name)
-	return guest, h.accessRefused(name, err)
+	return guest, h.accessRefused(ctx, name, err)
 }
 
 func isAccessRefusal(err error) bool {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -284,12 +285,13 @@ func TestSendToAnAbsentSessionByALinkedOperatorGivesErrNoSession(t *testing.T) {
 }
 
 const (
-	accessOtherPersonEN = "herrscher: this session belongs to someone else, so this identity cannot reach it: ask its owner to share it"
-	accessOtherPersonFR = "herrscher : cette session appartient à quelqu'un d'autre, donc cette identité ne peut pas la joindre : demandez à son propriétaire de la partager"
+	accessOtherPersonEN = "herrscher: this session belongs to someone else, so this identity cannot reach it: open your own session"
+	accessOtherPersonFR = "herrscher : cette session appartient à quelqu'un d'autre, donc cette identité ne peut pas la joindre : ouvrez votre propre session"
 	accessNeedsRoleEN   = "herrscher: this identity's role does not allow this action: ask the operator for a higher role"
 	accessNeedsRoleFR   = "herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé"
 	accessGenericEN     = "herrscher: this identity has no access to this session: ask the operator"
-	accessUnlinkedEN    = "herrscher: this chat account is not linked to any herrscher person, so it acts for nobody: link it to a person to talk to this session"
+	accessUnlinkedEN    = "herrscher: this chat account is not linked to any herrscher person: ask the operator to link it"
+	accessUnlinkedFR    = "herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier"
 	accessGenericFR     = "herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur"
 )
 
@@ -361,7 +363,7 @@ func TestAccessRefusedLeavesAnErrorOutsideAccessUnchanged(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Language: "en"}}, nil)
 	h := chatHub(t, st)
 	boom := errors.New("the session store is closed")
-	got := h.accessRefused("revue", boom)
+	got := h.accessRefused(context.Background(), "revue", boom)
 	if !errors.Is(got, boom) {
 		t.Fatalf("a non-access error came back as %v, want it unchanged", got)
 	}
@@ -374,7 +376,7 @@ func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	h := chatHub(t, st)
 	guard := &accessDeniedError{Reason: `herrscher: session "sam" already restarted the daemon`}
-	err := h.accessRefused("revue", guard)
+	err := h.accessRefused(context.Background(), "revue", guard)
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a guard refusal gave %v, want ErrAccessRefused", err)
 	}
@@ -388,11 +390,23 @@ func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T
 
 func TestAccessRefusalTextFallsBackToTheGenericReason(t *testing.T) {
 	messages := newHostMessages()
-	if got := accessRefusalText(messages, i18n.English, "access.refusal.absent"); got != accessGenericEN {
-		t.Fatalf("a missing key gave %q, want the generic text %q", got, accessGenericEN)
+	if got, err := accessRefusalText(messages, i18n.English, "access.refusal.absent"); err != nil || got != accessGenericEN {
+		t.Fatalf("a missing key gave %q, %v, want the generic text %q", got, err, accessGenericEN)
 	}
-	if got := accessRefusalText(messages, i18n.French, "access.refusal.absent"); got != accessGenericFR {
-		t.Fatalf("a missing key in french gave %q, want %q", got, accessGenericFR)
+	if got, err := accessRefusalText(messages, i18n.French, "access.refusal.absent"); err != nil || got != accessGenericFR {
+		t.Fatalf("a missing key in french gave %q, %v, want %q", got, err, accessGenericFR)
+	}
+}
+
+func TestSendRefusalForAnUnlinkedIdentityInFrenchGivesItsRemedy(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "fr"}}, nil)
+	h := chatHub(t, st, []string{"session", "send"})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
+	if !errors.Is(err, contracts.ErrAccessRefused) {
+		t.Fatalf("an unlinked identity's refusal gave %v, want ErrAccessRefused", err)
+	}
+	if got := err.Error(); got != accessUnlinkedFR {
+		t.Fatalf("reason = %q, want %q", got, accessUnlinkedFR)
 	}
 }
 
@@ -411,15 +425,56 @@ func TestSendRefusalForAnUnlinkedIdentityGivesItsRemedy(t *testing.T) {
 func TestAccessRefusalWithAnUnmappedKindGivesTheGenericText(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	h := chatHub(t, st)
-	err := h.accessRefused("revue", &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
+	err := h.accessRefused(context.Background(), "revue", &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
 	if got := err.Error(); got != accessGenericEN {
 		t.Fatalf("reason = %q, want the generic text %q", got, accessGenericEN)
 	}
 }
 
-func TestAccessRefusalTextIsNeverEmptyWhenTheCatalogIsBroken(t *testing.T) {
-	broken := &hostMessages{catalog: func() (*i18n.Catalog, error) { return nil, errors.New("catalogue absent") }}
-	if got := accessRefusalText(broken, i18n.English, accessRefusedOtherPersonKey); got == "" {
-		t.Fatal("a broken catalogue gave an empty refusal reason")
+func refusalMessagesFrom(t *testing.T, en, fr string) *hostMessages {
+	t.Helper()
+	catalog, err := i18n.NewCatalog(nil, fstest.MapFS{
+		"en.json": {Data: []byte(en)},
+		"fr.json": {Data: []byte(fr)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &hostMessages{catalog: func() (*i18n.Catalog, error) { return catalog, nil }}
+}
+
+func TestAccessRefusalFallsBackToTheEnglishGenericWhenTheSessionLanguageFails(t *testing.T) {
+	messages := refusalMessagesFrom(t,
+		`[{"id":"access.refusal.generic","other":"`+accessGenericEN+`"}]`,
+		`[{"id":"access.refusal.generic","other":"{{ . 1 }}"},{"id":"access.refusal.identity_unlinked","other":"{{ . 1 }}"}]`,
+	)
+	got, err := accessRefusalText(messages, i18n.French, accessRefusedUnlinkedKey)
+	if err != nil {
+		t.Fatalf("no reason rendered, want the english generic: %v", err)
+	}
+	if got != accessGenericEN {
+		t.Fatalf("reason = %q, want the english generic %q", got, accessGenericEN)
+	}
+}
+
+func TestAccessRefusalFallsBackToTheGenericWhenTheTextIsBlank(t *testing.T) {
+	messages := refusalMessagesFrom(t,
+		`[{"id":"access.refusal.generic","other":"`+accessGenericEN+`"}]`,
+		`[{"id":"access.refusal.generic","other":"`+accessGenericFR+`"},{"id":"access.refusal.identity_unlinked","other":"   "}]`,
+	)
+	got, err := accessRefusalText(messages, i18n.French, accessRefusedUnlinkedKey)
+	if err != nil || got != accessGenericFR {
+		t.Fatalf("a blank text gave %q, %v, want the french generic %q", got, err, accessGenericFR)
+	}
+}
+
+func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
+	h := chatHub(t, st)
+	h.messages = refusalMessagesFrom(t, `[]`, `[]`)
+	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}
+	got := h.accessRefused(context.Background(), "revue", refusal)
+	if _, converted := errors.AsType[refusedAccessError](got); converted || !errors.Is(got, refusal) {
+		t.Fatalf("with no reason rendered the refusal came back as %v, want the original error", got)
 	}
 }

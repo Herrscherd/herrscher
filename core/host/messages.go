@@ -99,16 +99,19 @@ func (m *hostMessages) text(lang i18n.Language, key string, params map[string]an
 	return text
 }
 
-func (m *hostMessages) plain(lang i18n.Language, key string) (string, bool) {
+func (m *hostMessages) plain(lang i18n.Language, key string) (string, error) {
 	catalog, err := m.catalog()
 	if err != nil {
-		return "", false
+		return "", err
 	}
 	text, err := catalog.Message(effectiveLanguage(lang), key, nil)
-	if err != nil || strings.TrimSpace(text) == "" || text == key {
-		return "", false
+	if err != nil {
+		return "", err
 	}
-	return text, true
+	if strings.TrimSpace(text) == "" || text == key {
+		return "", errAccessRefusalTextUnavailable
+	}
+	return text, nil
 }
 
 func (d *sessionDriver) hostText(key string, params map[string]any) string {

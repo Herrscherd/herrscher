@@ -1,0 +1,456 @@
+package host
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	uiAppsGroup           = "apps"
+	uiAppsDir             = "apps"
+	uiAppIDParam          = "id"
+	uiAppDocParam         = "app"
+	uiAppMaxCount         = 32
+	uiAppMaxBytes         = 256 << 10
+	uiAppMaxIDLength      = 48
+	uiAppFileMode         = 0o600
+	uiAppDirMode          = 0o700
+	uiAppReadOnlyDirMode  = fs.FileMode(0o555)
+	uiAppReadOnlyFileMode = fs.FileMode(0o444)
+	uiAppFileSuffix       = ".json"
+	uiAppDeclaration      = contracts.UIDeclarationFile
+	uiAppCatalogSuffix    = ".json"
+)
+
+var (
+	errUIAppTooLarge      = errors.New("the app is larger than 256 KiB")
+	errUIAppNotJSON       = errors.New("the app is not a JSON document with a declaration and a catalog")
+	errUIAppID            = errors.New("the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
+	errUIAppInvalid       = errors.New("the app is refused by the interface contract: check its declaration and its english catalog")
+	errUIAppCollides      = errors.New("the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
+	errUIAppLimit         = errors.New("this person already has 32 apps: delete one before adding another")
+	errUIAppMissing       = errors.New("this person has no app with this identifier")
+	errUIAppRevisionStale = errors.New("the app changed since it was read: read it again, merge your changes, then retry")
+	errUIAppNoPerson      = errors.New("this caller is linked to no person, so it has no apps: link it with `person link`")
+)
+
+type uiApps struct {
+	dir      string
+	store    *state.State
+	plugins  func() []contracts.Plugin
+	commands func() []contracts.Cmd
+	mu       sync.Mutex
+}
+
+type uiStoredApp struct {
+	ID  string
+	Raw []byte
+}
+
+type uiAppSummary struct {
+	ID       string `json:"id"`
+	Revision string `json:"revision"`
+}
+
+type uiAppRead struct {
+	Revision string          `json:"revision"`
+	App      json.RawMessage `json:"app"`
+}
+
+type uiAppDocument struct {
+	Declaration json.RawMessage            `json:"declaration"`
+	Catalog     map[string]json.RawMessage `json:"catalog"`
+}
+
+func newUIApps(dir string, store *state.State, plugins func() []contracts.Plugin, commands func() []contracts.Cmd) *uiApps {
+	return &uiApps{dir: dir, store: store, plugins: plugins, commands: commands}
+}
+
+func (a *uiApps) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	stored, err := a.stored(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	summaries := make([]uiAppSummary, 0, len(stored))
+	for _, app := range stored {
+		summaries = append(summaries, uiAppSummary{ID: app.ID, Revision: uiRevisionOf(app.Raw)})
+	}
+	raw, err := json.Marshal(summaries)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(raw)), nil
+}
+
+func (a *uiApps) get(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	appID := input.Get(uiAppIDParam)
+	if err := parseUIAppID(appID); err != nil {
+		return contracts.Result{}, err
+	}
+	var raw []byte
+	err := a.withRoot(ctx, false, func(root *os.Root) error {
+		var readErr error
+		raw, readErr = root.ReadFile(appID + uiAppFileSuffix)
+		return readErr
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return contracts.Result{}, errUIAppMissing
+	}
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	envelope, err := json.Marshal(uiAppRead{Revision: uiRevisionOf(raw), App: raw})
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(envelope)), nil
+}
+
+func (a *uiApps) set(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	appID := input.Get(uiAppIDParam)
+	if err := parseUIAppID(appID); err != nil {
+		return contracts.Result{}, err
+	}
+	raw := []byte(input.Get(uiAppDocParam))
+	if len(raw) > uiAppMaxBytes {
+		return contracts.Result{}, errUIAppTooLarge
+	}
+	if _, err := uiAppChecked(appID, raw, a.plugins(), a.commands()); err != nil {
+		return contracts.Result{}, err
+	}
+	path, err := a.pathOf(ctx, appID)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := a.withRoot(ctx, true, func(root *os.Root) error {
+		return a.checkSlot(ctx, root, appID, input)
+	}); err != nil {
+		return contracts.Result{}, err
+	}
+	if err := atomicfile.Write(path, raw, uiAppFileMode); err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(uiRevisionOf(raw)), nil
+}
+
+func (a *uiApps) checkSlot(ctx context.Context, root *os.Root, appID string, input contracts.Input) error {
+	current, err := readUIAppFile(root, appID+uiAppFileSuffix)
+	if err != nil {
+		return err
+	}
+	if expected, guarded := input.Lookup(uiIfRevisionParam); guarded && uiRevisionOf(current) != expected {
+		return errUIAppRevisionStale
+	}
+	if current != nil {
+		return nil
+	}
+	stored, err := a.stored(ctx)
+	if err != nil {
+		return err
+	}
+	if len(stored) >= uiAppMaxCount {
+		return errUIAppLimit
+	}
+	return nil
+}
+
+func (a *uiApps) delete(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	appID := input.Get(uiAppIDParam)
+	if err := parseUIAppID(appID); err != nil {
+		return contracts.Result{}, err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	err := a.withRoot(ctx, false, func(root *os.Root) error {
+		current, readErr := readUIAppFile(root, appID+uiAppFileSuffix)
+		if readErr != nil {
+			return readErr
+		}
+		if current == nil {
+			return errUIAppMissing
+		}
+		if expected, guarded := input.Lookup(uiIfRevisionParam); guarded && uiRevisionOf(current) != expected {
+			return errUIAppRevisionStale
+		}
+		return root.Remove(appID + uiAppFileSuffix)
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return contracts.Result{}, errUIAppMissing
+	}
+	return contracts.Result{}, err
+}
+
+func (a *uiApps) served(ctx context.Context, log *slog.Logger) []uiServed {
+	stored, err := a.stored(ctx)
+	if errors.Is(err, errUIAppNoPerson) {
+		return nil
+	}
+	if err != nil {
+		log.Warn("user apps left out", "err", err)
+		return nil
+	}
+	plugins, commands := a.plugins(), a.commands()
+	served := []uiServed{}
+	for _, app := range stored {
+		entry, err := uiAppChecked(app.ID, app.Raw, plugins, commands)
+		if err != nil {
+			log.Warn("user app left out", "app", app.ID, "err", err)
+			continue
+		}
+		served = append(served, entry)
+	}
+	return served
+}
+
+func (a *uiApps) stored(ctx context.Context) ([]uiStoredApp, error) {
+	var stored []uiStoredApp
+	err := a.withRoot(ctx, false, func(root *os.Root) error {
+		entries, err := fs.ReadDir(root.FS(), ".")
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			appID, named := strings.CutSuffix(entry.Name(), uiAppFileSuffix)
+			if !named || entry.IsDir() || parseUIAppID(appID) != nil {
+				continue
+			}
+			raw, readErr := root.ReadFile(entry.Name())
+			if readErr != nil {
+				return readErr
+			}
+			stored = append(stored, uiStoredApp{ID: appID, Raw: raw})
+		}
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return stored, err
+}
+
+func (a *uiApps) withRoot(ctx context.Context, create bool, use func(*os.Root) error) error {
+	dir, err := a.dirOf(ctx)
+	if err != nil {
+		return err
+	}
+	if create {
+		if mkErr := os.MkdirAll(dir, uiAppDirMode); mkErr != nil {
+			return mkErr
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	return errors.Join(use(root), root.Close())
+}
+
+func (a *uiApps) dirOf(ctx context.Context) (string, error) {
+	person := uiPersonOf(a.store, principalOf(ctx))
+	if person == "" {
+		return "", errUIAppNoPerson
+	}
+	return filepath.Join(a.dir, hex.EncodeToString([]byte(person))), nil
+}
+
+func (a *uiApps) pathOf(ctx context.Context, appID string) (string, error) {
+	dir, err := a.dirOf(ctx)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, appID+uiAppFileSuffix), nil
+}
+
+func readUIAppFile(root *os.Root, name string) ([]byte, error) {
+	raw, err := root.ReadFile(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return raw, err
+}
+
+func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, commands []contracts.Cmd) (uiServed, error) {
+	if uiAppCollides(appID, plugins) {
+		return uiServed{}, errUIAppCollides
+	}
+	doc, err := parseUIAppDocument(raw)
+	if err != nil {
+		return uiServed{}, err
+	}
+	catalog, err := doc.catalog()
+	if err != nil {
+		return uiServed{}, err
+	}
+	app := contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: appID},
+		UI:       uiAppFS{uiAppDeclaration: doc.Declaration},
+		Catalog:  catalog,
+	}
+	bundle, err := contracts.LoadUI(&app)
+	if err != nil {
+		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
+	}
+	if err := bundle.CheckVerbs(nil, commands); err != nil {
+		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
+	}
+	return uiServed{plugin: &app, bundle: bundle}, nil
+}
+
+func uiAppCollides(appID string, plugins []contracts.Plugin) bool {
+	for index := range plugins {
+		kind := plugins[index].Manifest.Kind
+		if kind == appID || strings.HasPrefix(kind, appID+".") {
+			return true
+		}
+	}
+	return false
+}
+
+func parseUIAppID(appID string) error {
+	if appID == "" || len(appID) > uiAppMaxIDLength || appID[0] == '-' || appID[len(appID)-1] == '-' {
+		return errUIAppID
+	}
+	for _, char := range appID {
+		if !uiAppIDRune(char) {
+			return errUIAppID
+		}
+	}
+	return nil
+}
+
+func uiAppIDRune(char rune) bool {
+	return (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '-'
+}
+
+func parseUIAppDocument(raw []byte) (uiAppDocument, error) {
+	var doc uiAppDocument
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&doc); err != nil {
+		return uiAppDocument{}, fmt.Errorf("%w: %w", errUIAppNotJSON, err)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return uiAppDocument{}, errUIAppNotJSON
+	}
+	if len(doc.Declaration) == 0 {
+		return uiAppDocument{}, errUIAppInvalid
+	}
+	return doc, nil
+}
+
+func (d uiAppDocument) catalog() (uiAppFS, error) {
+	files := make(uiAppFS, len(d.Catalog))
+	for name, messages := range d.Catalog {
+		lang, err := i18n.ParseLanguage(name)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errUIAppInvalid, err)
+		}
+		files[lang.String()+uiAppCatalogSuffix] = messages
+	}
+	if _, found := files[i18n.English.String()+uiAppCatalogSuffix]; !found {
+		return nil, errUIAppInvalid
+	}
+	return files, nil
+}
+
+type uiAppFS map[string][]byte
+
+func (files uiAppFS) Open(name string) (fs.File, error) {
+	if name == "." {
+		return &uiAppDir{entries: files.entries(), info: uiAppInfo{name: ".", dir: true}}, nil
+	}
+	data, found := files[name]
+	if !found {
+		return nil, fs.ErrNotExist
+	}
+	return &uiAppFile{Reader: bytes.NewReader(data), info: uiAppInfo{name: name, size: int64(len(data))}}, nil
+}
+
+func (files uiAppFS) entries() []fs.DirEntry {
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	entries := make([]fs.DirEntry, 0, len(names))
+	for _, name := range names {
+		entries = append(entries, fs.FileInfoToDirEntry(uiAppInfo{name: name, size: int64(len(files[name]))}))
+	}
+	return entries
+}
+
+type uiAppInfo struct {
+	name string
+	size int64
+	dir  bool
+}
+
+func (i uiAppInfo) Name() string { return i.name }
+
+func (i uiAppInfo) Size() int64 { return i.size }
+
+func (i uiAppInfo) Mode() fs.FileMode {
+	if i.dir {
+		return fs.ModeDir | uiAppReadOnlyDirMode
+	}
+	return uiAppReadOnlyFileMode
+}
+
+func (i uiAppInfo) ModTime() time.Time { return time.Time{} }
+
+func (i uiAppInfo) IsDir() bool { return i.dir }
+
+func (i uiAppInfo) Sys() any { return nil }
+
+type uiAppFile struct {
+	*bytes.Reader
+
+	info uiAppInfo
+}
+
+func (f *uiAppFile) Stat() (fs.FileInfo, error) { return f.info, nil }
+
+func (f *uiAppFile) Close() error { return nil }
+
+type uiAppDir struct {
+	entries []fs.DirEntry
+	info    uiAppInfo
+}
+
+func (d *uiAppDir) Stat() (fs.FileInfo, error) { return d.info, nil }
+
+func (d *uiAppDir) Read([]byte) (int, error) { return 0, fs.ErrInvalid }
+
+func (d *uiAppDir) Close() error { return nil }
+
+func (d *uiAppDir) ReadDir(count int) ([]fs.DirEntry, error) {
+	if count > 0 && len(d.entries) == 0 {
+		return nil, io.EOF
+	}
+	if count <= 0 || count > len(d.entries) {
+		count = len(d.entries)
+	}
+	batch := d.entries[:count]
+	d.entries = d.entries[count:]
+	return batch, nil
+}

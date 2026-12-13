@@ -282,6 +282,37 @@ A client that is refused reads the profile again with `get --revision`, merges
 its own changes into it, and retries `set` with the new revision. It never
 retries with the revision it had.
 
+### User apps
+
+`herrscher ui apps` lets a person add interfaces of their own next to the plugin
+ones: `list`, `get --id <id>`, `set --id <id> --app <json>`, and `delete --id <id>`.
+An app is declared with the same contract as a plugin `ui.json`, and the host checks
+it with `contracts.LoadUI` before it is stored, so a declaration the contract refuses
+is never kept. The document is one JSON object, `{"declaration": ..., "catalog":
+{"en": [...], "fr": [...]}}`: the declaration is a `ui.json`, and the catalog holds
+the texts the app shows, with an `en` entry required. Each identifier of the
+declaration begins with the app's id and a dot.
+
+The id is 1 to 48 lowercase letters, digits and hyphens, and it must not be the kind
+of an installed plugin nor sit inside its namespace. A person keeps at most 32 apps,
+and a document is at most 256 KiB. The `--app` argument is one command-line argument,
+so it is also bounded by the operating system, 128 KiB on Linux.
+
+Apps belong to the person linked to the caller, as the interface profile does. A
+viewer reads them, a member and above writes them, and a session agent or steward
+cannot write them, since `ui apps set` and `ui apps delete` are kept from sessions
+like `ui prefs`. `set` and `delete` take `--if-revision`, and a stale revision is
+refused with nothing written, as for the profile.
+
+Only the apps the contract accepts are served: `ui contributions` and `ui catalog`
+list the apps of the caller next to the plugin interfaces, and an app that the
+contract now refuses is left out with a warning in the log. The desktop cannot yet
+tell a user app from a plugin one, since the contract's bundle has no source field.
+
+The skill `skills/ui-apps` is installed with the other shipped skills. It has a session
+agent draft the document and hand it to the person, who installs it from their own
+shell: a session is refused every `ui apps` verb.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

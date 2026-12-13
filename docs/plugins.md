@@ -277,8 +277,8 @@ itself holds for an agent, which sees no `agents`. The agent view carries
 `core/connectors/listing_agent_test.go`.
 
 Every connector family serves this same listing. Each declared connector gets its own
-`list` verb (`core/host/connector_host.go`), which calls `connectorVerbs.list`
-(`core/host/connector_cmd.go`), which encodes the `[]connectors.Listing` of
+`list` verb (registered in `connectorVerbs.commands`, `core/host/connector_cmd.go`),
+which calls `connectorVerbs.list` (`core/host/connector_cmd.go`), which encodes the `[]connectors.Listing` of
 `Service.Visible` (`core/connectors/service.go`, type `Listing` in
 `core/connectors/instance.go`).
 

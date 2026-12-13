@@ -2,9 +2,12 @@ package connectors
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
@@ -55,6 +58,39 @@ func TestAnAgentListingCarriesTheTokenFlags(t *testing.T) {
 	}
 }
 
+func TestAnAgentWithoutAccessNeverSeesAnInstance(t *testing.T) {
+	service := tokenFlagsService(t)
+	hidden := Instance{Name: "hidden", Kind: connectorstest.KindLinked, Folders: []string{"Confidentiel"}, Default: AccessNone}
+	if err := service.Catalog().Add(t.Context(), hidden, nil, ""); err != nil {
+		t.Fatalf("Add(hidden): %v", err)
+	}
+
+	operator, err := service.Visible(t.Context(), Operator())
+	if err != nil {
+		t.Fatalf("Visible for the operator: %v", err)
+	}
+	if !slices.ContainsFunc(operator, namedHidden) {
+		t.Fatalf("operator Visible = %+v, want the hidden instance", operator)
+	}
+
+	listed, err := service.Visible(t.Context(), Caller{Agent: "agent-a"})
+	if err != nil {
+		t.Fatalf("Visible for an agent: %v", err)
+	}
+	if slices.ContainsFunc(listed, namedHidden) {
+		t.Fatalf("agent Visible = %+v, want no hidden instance", listed)
+	}
+	got, err := json.Marshal(listed)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	for _, leaked := range []string{"hidden", "linked", "Confidentiel"} {
+		if strings.Contains(string(got), leaked) {
+			t.Fatalf("agent listing JSON = %s, leaks %q", got, leaked)
+		}
+	}
+}
+
 func TestTheListingJSONNamesTheTokenFlags(t *testing.T) {
 	service := tokenFlagsService(t)
 
@@ -90,3 +126,5 @@ func TestTheListingJSONNamesTheTokenFlags(t *testing.T) {
 		})
 	}
 }
+
+func namedHidden(listing Listing) bool { return listing.Name == "hidden" }

@@ -147,7 +147,9 @@ var (
 
 func coreEnvVars() []EnvVar {
 	vars := []EnvVar{{Key: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID}}
-	for _, setting := range scope.LaunchSettings() {
+	launchSettings := scope.LaunchSettings()
+	for index := range launchSettings {
+		setting := &launchSettings[index]
 		vars = append(vars, EnvVar{Key: setting.Env, Help: setting.Help})
 	}
 	return vars

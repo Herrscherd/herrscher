@@ -94,6 +94,12 @@ that person holds on the connection, then prints how many it ended.
 the super admin, and for anyone else the shares of the connections they hold the
 Gérer right on.
 
+Each share records its origin: `command` for a share made with `connection share`
+(the only origin written today), `always` for an answer of "always" to an access
+question, and `chat` for an accepted chat request. A share read from a state
+written before origins existed reads as `command`. `connection list --shared`
+prints the origin in its text and JSON forms, and never a token.
+
 A share belongs to the connection it names. Removing the connection, or a
 connection that is no longer listed when the marks are tidied, drops its shares,
 and so does attaching the connection to another owner.
@@ -346,7 +352,10 @@ of the connection, so a session that still holds the old grant is refused with a
 Not covered yet:
 
 - The access request flow of issue #436 (a session asks, the owner answers
-  once, always or no), shares toward an agent or a project, and the per-type
-  levels such as read, write or use.
+  once, always or no, and a chat request becomes a share after agreement). It
+  waits on the answering person: a button answer reaches the daemon without the
+  identity of the person who clicked, so the owner check cannot yet be made.
+  Shares toward an agent or a project, and the per-type levels such as read,
+  write or use, are not built either.
 - Sharing with an organization, issue #438.
 - The OAuth relay for connectors is a separate issue.

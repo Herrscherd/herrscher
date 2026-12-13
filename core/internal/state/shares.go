@@ -7,10 +7,12 @@ import (
 	"time"
 )
 
-// The kind of target a share names, and the origin of a share made by a command.
+// The kind of target a share names, and the origins a share can carry: a command, an answer of "always" to an access question, or an accepted chat request.
 const (
 	ShareToPerson      = "person"
 	ShareOriginCommand = "command"
+	ShareOriginAlways  = "always"
+	ShareOriginChat    = "chat"
 )
 
 var (
@@ -148,6 +150,17 @@ func (s *State) checkShareTargetLocked(kind, target string) error {
 		return fmt.Errorf("%w: %q", ErrShareKindUnsupported, kind)
 	}
 	return nil
+}
+
+func (s *State) ensureShareOriginsLocked() bool {
+	dirty := false
+	for idx := range s.Shares {
+		if s.Shares[idx].Origin == "" {
+			s.Shares[idx].Origin = ShareOriginCommand
+			dirty = true
+		}
+	}
+	return dirty
 }
 
 func (s *State) dropSharesOfLocked(connID string) {

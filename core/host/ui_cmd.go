@@ -329,6 +329,8 @@ func (p *uiProfiles) reset(ctx context.Context, _ contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return contracts.Result{}, err
 	}

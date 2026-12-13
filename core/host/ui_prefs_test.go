@@ -7,14 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -254,10 +256,14 @@ func TestUIPrefsRefusalNeverCarriesTheProfile(t *testing.T) {
 			t.Fatalf("refusal = %q, want no profile in it", err.Error())
 		}
 		for _, language := range []i18n.Language{i18n.English, i18n.French} {
-			localized := cli.Localize(clitext.NewMessages(), err, language)
+			localized := localizeHostError(newHostMessages(), clitext.NewMessages(), language, err)
 			if localized == nil || strings.Contains(localized.Error(), marker) {
 				t.Fatalf("refusal in %s = %v, want a message without the profile", language, localized)
 			}
+		}
+		french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
+		if french == err.Error() || !strings.Contains(french, "relisez") {
+			t.Fatalf("french refusal = %q, want the french catalogue text", french)
 		}
 	}
 }
@@ -275,5 +281,36 @@ func TestUIPrefsFlagsAreDeclaredOnTheirVerbs(t *testing.T) {
 	}
 	if !slices.Contains(params["ui prefs set"], uiIfRevisionParam) {
 		t.Fatalf("ui prefs set params = %v, want %s", params["ui prefs set"], uiIfRevisionParam)
+	}
+}
+
+func TestUIPrefsResetWaitsForTheLock(t *testing.T) {
+	profiles := uiTestProfiles(t)
+	alex := contracts.WithPrincipal(context.Background(), "chat:alex")
+	if _, err := uiPrefsSet(alex, profiles, `{"theme":"dark"}`, nil); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	path, err := profiles.pathOf(alex)
+	if err != nil {
+		t.Fatalf("pathOf = %v", err)
+	}
+	profiles.mu.Lock()
+	done := make(chan error, 1)
+	go func() {
+		_, err := profiles.reset(alex, contracts.Input{})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		profiles.mu.Unlock()
+		t.Fatalf("reset finished while the profile lock was held: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	profiles.mu.Unlock()
+	if err := <-done; err != nil {
+		t.Fatalf("reset = %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("profile after reset: %v, want it removed", err)
 	}
 }

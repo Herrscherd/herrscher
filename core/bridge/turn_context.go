@@ -78,7 +78,7 @@ func turnBlock(turn contracts.TurnContext) string {
 			lines = append(lines, prefixLines(message.Author+": ", message.Text)...)
 		}
 	}
-	if quoted := turn.Quoted; quoted != nil {
+	if quoted := turn.Quoted; quoted != nil && quoted.Text != "" {
 		lines = append(lines, "Message being replied to, from "+quoted.Author+":")
 		lines = append(lines, prefixLines("> ", quoted.Text)...)
 	}
@@ -89,7 +89,6 @@ func turnBlock(turn contracts.TurnContext) string {
 func guardedTurn(turn contracts.TurnContext) contracts.TurnContext {
 	turn.Place.Platform = oneLine(turn.Place.Platform)
 	turn.Place.Server = oneLine(turn.Place.Server)
-	turn.Place.PlatformKind = oneLine(turn.Place.PlatformKind)
 	turn.Place.Room = oneLine(turn.Place.Room)
 	turn.Place.RoomKind = oneLine(turn.Place.RoomKind)
 	turn.Speaker.Name = oneLine(turn.Speaker.Name)

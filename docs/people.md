@@ -32,8 +32,10 @@ existed before people were introduced belongs to `local` after the first start
 on the new version, whether or not it had an agent.
 
 An identity acts for its own person only. An identity linked to `alex` that
-asks for a session of `sam` is refused, and the refusal names both people. The
-local operator acts for everyone.
+asks for a session of `sam` is refused. Outside a chat channel, such as a paired
+device or another person's command line, the refusal names both people. A chat
+channel never sees those names, as the paragraph below explains. The local
+operator acts for everyone.
 
 The person is the principal of a chat identity: a message from a linked
 identity reaches a session through the same check as `session send`, and
@@ -41,6 +43,33 @@ creating a session from a linked identity checks `session create` the same way.
 A gateway that claims a reserved principal (`local`, `session:<name>`,
 `device:<id>`) is treated as an unlinked identity that may do nothing, so it can
 neither talk, answer a choice nor create.
+
+A refusal of `session send` or `session create` from a chat identity reaches the
+gateway as an access refusal carrying a short reason that the refused person can
+read in the channel. The reason is written in the language of the session asked
+for, or in the operator's language when that session has none or does not exist.
+A key missing from that language's catalogue takes the English text of the same
+key. A text that fails to render falls back to the generic text in the session's
+language, then to the English generic text. The reason names no person, no owner,
+no role, no verb, no session and no identifier. It states what is missing and its
+remedy, in one of four forms: the session belongs to someone else, so the
+operator must be asked for access; the role does not allow the action, so the
+operator must grant a higher role; the chat account is not linked to any person,
+so the operator must link it to talk to the session; or, for any other refusal,
+the identity has no access to the session, so the operator must be asked. The
+host writes the full cause to its logs at info level, with the session and the
+principal. If no reason can be written in either language, the refusal is not
+converted: the gateway gets only a localized text saying that no reason is
+available, which names nobody, and the cause is logged once at warning level
+with the session and the principal. A session that does not exist still answers
+as it did: the gateway gets no session.
+
+A refusal does reveal that a session of that name exists. That risk is accepted,
+because only the identities the gateway admits reach the host at all.
+
+Slash commands are not converted. Their answer is ephemeral and reaches only the
+person who typed the command, so their refusals keep the full text of the command
+line, which may name the session, its owner and the person.
 
 ## Roles
 
@@ -72,7 +101,8 @@ Grant more on purpose with `device pair --role operator` (or another role).
 ## Unlinked identities
 
 A chat identity that no person holds is refused every verb, even while no role
-is granted, and the refusal gives the remedy:
+is granted. The reason the chat channel shows asks the operator to link the
+identity, and the operator does it with:
 
     herrscher person link <person> <identity>
 
@@ -80,7 +110,8 @@ Two exceptions keep a support channel working, because the gateway's own filter
 decides who may talk there, as it does for a plain choice:
 
 - It may talk to a session that belongs to `local`, and answer a plain choice
-  there. A session of another person refuses it with the same remedy.
+  there. A session of another person refuses it, with the reason that asks the
+  operator to link the identity.
 - It may open a session. Only the name, channel, project of this machine picked
   in the channel, the shared flag, the agent and the budget caps are kept; the
   repository to clone or to work in, machine, model, account, effort, command,
@@ -125,8 +156,9 @@ the operator accepts it, so the answer is the operator's, not the agent's. A pic
 refused by those rules is refused at once, and the operator is not asked.
 
 So an operator linked to `sam` answers `sam`'s requests; an operator linked to
-`alex` is refused them, and the refusal names `sam`. An owner answers any
-request. The local shell is the owner.
+`alex` is refused them. Outside a chat channel the refusal names `sam`; in a chat
+channel it names no one. An owner answers any request. The local shell is the
+owner.
 
 ## Not in this page
 

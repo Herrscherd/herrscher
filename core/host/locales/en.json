@@ -1583,5 +1583,25 @@
     "id": "host.carries",
     "description": "A host cannot be removed while sessions run on it, Commands lists the close command of each session",
     "other": "host {{.Name}} still carries these sessions, close each one first:\n{{.Commands}}"
+  },
+  {
+    "id": "access.refusal.other_person",
+    "description": "A chat identity asks for a session that belongs to another person: the reason the gateway shows publicly names no one, and it gives the remedy",
+    "other": "herrscher: this session belongs to someone else: ask the operator for access"
+  },
+  {
+    "id": "access.refusal.needs_role",
+    "description": "A chat identity asks for an action its role does not allow: the reason the gateway shows publicly names no role, and it gives the remedy",
+    "other": "herrscher: this identity's role does not allow this action: ask the operator for a higher role"
+  },
+  {
+    "id": "access.refusal.identity_unlinked",
+    "description": "A chat account that no person holds asks to talk to a session: the reason the gateway shows publicly gives the remedy",
+    "other": "herrscher: this chat account is not linked to any herrscher person: ask the operator to link it"
+  },
+  {
+    "id": "access.refusal.generic",
+    "description": "A chat identity is refused access to a session for a cause the host does not describe publicly: the reason gives the remedy",
+    "other": "herrscher: this identity has no access to this session: ask the operator"
   }
 ]

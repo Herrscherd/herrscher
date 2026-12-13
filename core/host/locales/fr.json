@@ -1583,5 +1583,25 @@
     "id": "host.carries",
     "description": "Un hôte ne peut pas être retiré tant que des sessions y tournent, Commands liste la commande de fermeture de chaque session",
     "other": "l'hôte {{.Name}} porte encore ces sessions, fermez-les d'abord :\n{{.Commands}}"
+  },
+  {
+    "id": "access.refusal.other_person",
+    "description": "Une identité de chat demande une session qui appartient à une autre personne : le motif que la passerelle affiche publiquement ne nomme personne et donne le remède",
+    "other": "herrscher : cette session appartient à quelqu'un d'autre : demandez l'accès à l'opérateur"
+  },
+  {
+    "id": "access.refusal.needs_role",
+    "description": "Une identité de chat demande une action que son rôle ne permet pas : le motif que la passerelle affiche publiquement ne nomme aucun rôle et donne le remède",
+    "other": "herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé"
+  },
+  {
+    "id": "access.refusal.identity_unlinked",
+    "description": "Un compte de chat qu'aucune personne ne détient demande à parler à une session : le motif que la passerelle affiche publiquement donne le remède",
+    "other": "herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier"
+  },
+  {
+    "id": "access.refusal.generic",
+    "description": "Une identité de chat se voit refuser l'accès à une session pour une cause que l'hôte ne décrit pas publiquement : le motif donne le remède",
+    "other": "herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur"
   }
 ]

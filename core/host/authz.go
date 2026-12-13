@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -500,17 +501,32 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 func (h *hub) admitChat(ctx context.Context, name string) error {
 	guest, err := h.admitSpeaker(ctx, "send", name)
 	if err != nil {
-		return err
+		return h.accessRefused(ctx, name, err)
 	}
 	if guest && !h.guestMayTalkTo(name) {
-		return h.localized(errIdentityUnlinked)
+		return h.accessRefused(ctx, name, h.localized(errIdentityUnlinked))
 	}
 	return nil
 }
 
 func (h *hub) admitCreate(ctx context.Context, name string) (bool, error) {
-	return h.admitSpeaker(ctx, "create", name)
+	guest, err := h.admitSpeaker(ctx, "create", name)
+	return guest, h.accessRefused(ctx, name, err)
 }
+
+func isAccessRefusal(err error) bool {
+	_, denied := errors.AsType[*accessDeniedError](err)
+	return denied || errors.Is(err, errIdentityUnlinked) || errors.Is(err, errVerbUndeclared)
+}
+
+type refusedAccessError struct {
+	notice error
+	cause  error
+}
+
+func (e refusedAccessError) Error() string { return e.notice.Error() }
+
+func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
 
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
 	principal := principalOf(ctx)

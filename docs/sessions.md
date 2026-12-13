@@ -14,6 +14,11 @@ Telegram with the first message of a private chat, a group or a forum topic. A
 new session lands in the daemon's home unless `--under` names another category
 or forum, so work opened from one server does not surface in another.
 
+A session on Discord can also write a direct message to a user tied to it and
+make its own turn's reply go unposted, with `discord user dm` and
+`discord turn quiet`, with the limits described in
+[Self tools](self-tools.md#discord-a-direct-message-and-a-quiet-turn).
+
 A session that adopts a conversation of its one gateway (`--gateways telegram`)
 is announced in that conversation: its banner and its account notice go through
 that gateway, never through the home's. A gateway that manages no channels gets

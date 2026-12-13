@@ -76,6 +76,13 @@ still has that revision, otherwise the host refuses and writes nothing. When a w
 is refused as stale, the person reads the app again, merges the change into the
 draft, and retries with the new revision. Never retry with the old one.
 
+`set` without `--if-revision` only creates an app. When an app with that identifier
+already exists, the host refuses with "already has an app with this identifier" and
+writes nothing. To replace an app, the person reads it with `get`, takes its revision,
+and runs `set` with `--if-revision <revision>`. `list` marks each app with `served`:
+`true` when the app is served in the interface, `false` when the host leaves it out
+(it is no longer valid, or a plugin now has the same kind).
+
 ## Rules
 
 - Draft an app only when the person asked for it. Confirm the id before a delete.

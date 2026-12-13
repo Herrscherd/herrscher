@@ -95,6 +95,7 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.ui_app_invalid":                  nil,
 		"cli.host.fault.ui_app_collides":                 nil,
 		"cli.host.fault.ui_app_limit":                    nil,
+		"cli.host.fault.ui_app_exists":                   nil,
 		"cli.host.fault.ui_app_missing":                  nil,
 		"cli.host.fault.ui_app_revision_stale":           nil,
 		"cli.host.fault.ui_app_no_person":                nil,

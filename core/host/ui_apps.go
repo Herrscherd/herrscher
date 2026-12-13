@@ -47,6 +47,7 @@ var (
 	errUIAppInvalid       = errors.New("the app is refused by the interface contract: check its declaration and its english catalog")
 	errUIAppCollides      = errors.New("the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
 	errUIAppLimit         = errors.New("this person already has 32 apps: delete one before adding another")
+	errUIAppExists        = errors.New("this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
 	errUIAppMissing       = errors.New("this person has no app with this identifier")
 	errUIAppRevisionStale = errors.New("the app changed since it was read: read it again, merge your changes, then retry")
 	errUIAppNoPerson      = errors.New("this caller is linked to no person, so it has no apps: link it with `person link`")
@@ -71,6 +72,7 @@ type uiStoredApp struct {
 type uiAppSummary struct {
 	ID       string `json:"id"`
 	Revision string `json:"revision"`
+	Served   bool   `json:"served"`
 }
 
 type uiAppRead struct {
@@ -104,20 +106,27 @@ func sweepUIAppDirs(dir string) {
 	}
 }
 
-func (a *uiApps) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-	stored, err := a.stored(ctx)
-	if err != nil {
-		return contracts.Result{}, err
+func (a *uiApps) list(log *slog.Logger) func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		stored, err := a.stored(ctx)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		servedIDs := make(map[string]bool)
+		served := a.served(ctx, log)
+		for index := range served {
+			servedIDs[served[index].plugin.Manifest.Kind] = true
+		}
+		summaries := make([]uiAppSummary, 0, len(stored))
+		for _, app := range stored {
+			summaries = append(summaries, uiAppSummary{ID: app.ID, Revision: uiRevisionOf(app.Raw), Served: servedIDs[app.ID]})
+		}
+		raw, err := json.Marshal(summaries)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(string(raw)), nil
 	}
-	summaries := make([]uiAppSummary, 0, len(stored))
-	for _, app := range stored {
-		summaries = append(summaries, uiAppSummary{ID: app.ID, Revision: uiRevisionOf(app.Raw)})
-	}
-	raw, err := json.Marshal(summaries)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(string(raw)), nil
 }
 
 func (a *uiApps) get(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -179,11 +188,18 @@ func (a *uiApps) checkSlot(ctx context.Context, root *os.Root, appID string, inp
 	if err != nil {
 		return err
 	}
-	if expected, guarded := input.Lookup(uiIfRevisionParam); guarded && uiRevisionOf(current) != expected {
-		return errUIAppRevisionStale
-	}
+	expected, guarded := input.Lookup(uiIfRevisionParam)
 	if current != nil {
+		if !guarded {
+			return errUIAppExists
+		}
+		if uiRevisionOf(current) != expected {
+			return errUIAppRevisionStale
+		}
 		return nil
+	}
+	if guarded {
+		return errUIAppMissing
 	}
 	stored, err := a.stored(ctx)
 	if err != nil {

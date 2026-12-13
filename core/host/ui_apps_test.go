@@ -120,6 +120,28 @@ func uiAppSet(ctx context.Context, apps *uiApps, id, document string) error {
 	return err
 }
 
+func uiAppReplace(ctx context.Context, apps *uiApps, id, document, revision string) error {
+	_, err := apps.set(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: id, uiAppDocParam: document, uiIfRevisionParam: revision}})
+	return err
+}
+
+func uiTestRevision(ctx context.Context, t *testing.T, apps *uiApps, id string) string {
+	t.Helper()
+	result, err := apps.get(ctx, contracts.Input{Args: map[string]string{uiAppIDParam: id}})
+	if err != nil {
+		t.Fatalf("get %s = %v", id, err)
+	}
+	text, err := cli.Plain(result, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read uiAppRead
+	if err := json.Unmarshal([]byte(text), &read); err != nil {
+		t.Fatalf("get %s = %q: %v", id, text, err)
+	}
+	return read.Revision
+}
+
 func uiAppSetArgs(document string) map[string]string {
 	return map[string]string{uiAppIDParam: "chess", uiAppDocParam: document}
 }
@@ -152,7 +174,7 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 			}
 		})
 	}
-	if _, err := apps.list(uiAppCaller("alex"), contracts.Input{}); err != nil {
+	if _, err := apps.list(slog.New(slog.DiscardHandler))(uiAppCaller("alex"), contracts.Input{}); err != nil {
 		t.Fatalf("list after refusals = %v", err)
 	}
 	if stored, err := apps.stored(uiAppCaller("alex")); err != nil || len(stored) != 0 {
@@ -218,6 +240,57 @@ func TestUIAppsAcceptAValidDeclarationAndReturnItsRevision(t *testing.T) {
 	}
 }
 
+func TestUIAppsRefuseToReplaceWithoutARevision(t *testing.T) {
+	apps := uiTestApps(t)
+	ctx := uiAppCaller("alex")
+	if err := uiAppSet(ctx, apps, "chess", uiTestAppDocument); err != nil {
+		t.Fatalf("create = %v", err)
+	}
+	if err := uiAppSet(ctx, apps, "chess", uiTestChessDocument(uiTestTextBlock)); !errors.Is(err, errUIAppExists) {
+		t.Fatalf("replace without a revision = %v, want %v", err, errUIAppExists)
+	}
+	if err := uiAppReplace(ctx, apps, "chess", uiTestChessDocument(uiTestTextBlock), "stale"); !errors.Is(err, errUIAppRevisionStale) {
+		t.Fatalf("replace with a stale revision = %v, want %v", err, errUIAppRevisionStale)
+	}
+	if err := uiAppReplace(ctx, apps, "chess", uiTestChessDocument(uiTestTextBlock), uiTestRevision(ctx, t, apps, "chess")); err != nil {
+		t.Fatalf("replace with the current revision = %v", err)
+	}
+}
+
+func TestUIAppsListSaysWhichAppsAreServed(t *testing.T) {
+	apps := uiTestApps(t)
+	ctx := uiAppCaller("alex")
+	if err := uiAppSet(ctx, apps, "chess", uiTestAppDocument); err != nil {
+		t.Fatalf("set = %v", err)
+	}
+	if got := uiTestListed(ctx, t, apps); len(got) != 1 || !got[0].Served {
+		t.Fatalf("list = %+v, want chess served", got)
+	}
+	collided := newUIApps(apps.dir, apps.store, func() []contracts.Plugin {
+		return []contracts.Plugin{uiTestPlugin(t, "chess", func(*contracts.UIDeclaration) {})}
+	}, apps.shared)
+	if got := uiTestListed(ctx, t, collided); len(got) != 1 || got[0].Served {
+		t.Fatalf("list with a plugin of the same kind = %+v, want chess not served", got)
+	}
+}
+
+func uiTestListed(ctx context.Context, t *testing.T, apps *uiApps) []uiAppSummary {
+	t.Helper()
+	result, err := apps.list(slog.New(slog.DiscardHandler))(ctx, contracts.Input{})
+	if err != nil {
+		t.Fatalf("list = %v", err)
+	}
+	text, err := cli.Plain(result, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed []uiAppSummary
+	if err := json.Unmarshal([]byte(text), &listed); err != nil {
+		t.Fatalf("list = %q: %v", text, err)
+	}
+	return listed
+}
+
 func TestUIAppsAreKeptPerPerson(t *testing.T) {
 	apps := uiTestApps(t)
 	alex, sam := uiAppCaller("alex"), uiAppCaller("sam")
@@ -252,7 +325,7 @@ func TestUIAppsCapTheNumberPerPerson(t *testing.T) {
 	if err := uiAppSet(ctx, apps, "one-too-many", uiTestAppDocument); !errors.Is(err, errUIAppLimit) {
 		t.Fatalf("set beyond the cap = %v, want %v", err, errUIAppLimit)
 	}
-	if err := uiAppSet(ctx, apps, uiTestAppID(0), uiTestAppDocument); err != nil {
+	if err := uiAppReplace(ctx, apps, uiTestAppID(0), uiTestAppDocument, uiTestRevision(ctx, t, apps, uiTestAppID(0))); err != nil {
 		t.Fatalf("replacing an app at the cap = %v, want nil", err)
 	}
 	if err := uiAppSet(uiAppCaller("sam"), apps, "one-too-many", uiTestAppDocument); err != nil {

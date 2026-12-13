@@ -305,6 +305,14 @@ cannot write them, since `ui apps set` and `ui apps delete` are kept from sessio
 like `ui prefs`. `set` and `delete` take `--if-revision`, and a stale revision is
 refused with nothing written, as for the profile.
 
+`set` without `--if-revision` only creates. An app that already exists is refused with
+the typed error `errUIAppExists` (text key `cli.host.fault.ui_app_exists`), and nothing
+is written. Replacing an app takes `--if-revision` with the revision that `get` returned.
+`list` gives each app a `served` boolean: `true` only when the app is served in the
+person's bundles (valid, and without a collision with an installed plugin of the same
+kind), `false` when it is left out. The verb reuses the per-person cache and the
+collision check of the load.
+
 Only the apps the contract accepts are served: `ui contributions` and `ui catalog`
 list the apps of the caller next to the plugin interfaces, and an app that the
 contract now refuses is left out with a warning in the log. The desktop cannot yet

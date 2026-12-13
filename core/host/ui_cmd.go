@@ -69,7 +69,7 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnect
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Param(uiRevisionParam, clitext.CmdParamUIRevision, false).Reads().Do(profiles.get),
 		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set),
 		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset),
-		contracts.New(uiFamily, uiAppsGroup, "list").Help(clitext.CmdHelpUIAppsList).Reads().Do(apps.list),
+		contracts.New(uiFamily, uiAppsGroup, "list").Help(clitext.CmdHelpUIAppsList).Reads().Do(apps.list(log)),
 		contracts.New(uiFamily, uiAppsGroup, "get").Help(clitext.CmdHelpUIAppsGet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).Reads().Do(apps.get),
 		contracts.New(uiFamily, uiAppsGroup, "set").Help(clitext.CmdHelpUIAppsSet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.set),
 		contracts.New(uiFamily, uiAppsGroup, "delete").Help(clitext.CmdHelpUIAppsDelete).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.delete),

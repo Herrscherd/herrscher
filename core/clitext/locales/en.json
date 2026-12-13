@@ -10137,6 +10137,7 @@
   {"id": "cli.host.fault.ui_app_invalid", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is refused by the interface contract: check its declaration and its english catalog"},
   {"id": "cli.host.fault.ui_app_collides", "description": "Error of a host command shown to the operator (interface app)", "other": "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another"},
   {"id": "cli.host.fault.ui_app_limit", "description": "Error of a host command shown to the operator (interface app)", "other": "this person already has 32 apps: delete one before adding another"},
+  {"id": "cli.host.fault.ui_app_exists", "description": "Error of a host command shown to the operator (interface app)", "other": "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it"},
   {"id": "cli.host.fault.ui_app_missing", "description": "Error of a host command shown to the operator (interface app)", "other": "this person has no app with this identifier"},
   {"id": "cli.host.fault.ui_app_revision_stale", "description": "Error of a host command shown to the operator (interface app)", "other": "the app changed since it was read: read it again, merge your changes, then retry"},
   {"id": "cli.host.fault.ui_app_no_person", "description": "Error of a host command shown to the operator (interface app)", "other": "this caller is linked to no person, so it has no apps: link it with `person link`"},

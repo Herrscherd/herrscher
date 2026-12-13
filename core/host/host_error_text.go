@@ -155,6 +155,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errUIAppInvalid, "cli.host.fault.ui_app_invalid"},
 		{errUIAppCollides, "cli.host.fault.ui_app_collides"},
 		{errUIAppLimit, "cli.host.fault.ui_app_limit"},
+		{errUIAppExists, "cli.host.fault.ui_app_exists"},
 		{errUIAppMissing, "cli.host.fault.ui_app_missing"},
 		{errUIAppRevisionStale, "cli.host.fault.ui_app_revision_stale"},
 		{errUIAppNoPerson, "cli.host.fault.ui_app_no_person"},

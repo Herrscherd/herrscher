@@ -148,6 +148,11 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 	for _, opt := range opts {
 		opt(created)
 	}
+	if folds := created.folds; folds != nil {
+		created.sessions.transcriptTs = func(name string) string {
+			return folds.Summary(state.TranscriptPath(partDir, name)).LastTs
+		}
+	}
 	created.sink = newWarningSink(created.messages, created.warnings, created.lostWarningLine, slog.Default(), withWriteBudget(created.warnBudget), withStillRunningLine(created.writeStillRunningLine))
 	created.warnings = created.sink
 	if sup != nil {

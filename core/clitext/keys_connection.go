@@ -37,12 +37,13 @@ const (
 	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
 	CmdHelpConnectionUnshare              = "cli.help.cmd.connection.unshare"
 	CmdHelpConnectionRequest              = "cli.help.cmd.connection.request"
-	HostConnectionAccessOnce              = "cli.host.connection.access_once"
-	HostConnectionAccessAlways            = "cli.host.connection.access_always"
 	HostConnectionAccessHeld              = "cli.host.connection.access_held"
-	HostFaultAccessUnanswered             = "cli.host.fault.access_unanswered"
+	HostConnectionAccessAsked             = "cli.host.connection.access_asked"
+	HostFaultAccessAsked                  = "cli.host.fault.access_asked"
 	HostFaultAccessDenied                 = "cli.host.fault.access_denied"
 	HostFaultAccessNotOwner               = "cli.host.fault.access_not_owner"
+	HostFaultAccessSession                = "cli.host.fault.access_session"
+	HostFaultConnectionRequestLevel       = "cli.host.fault.connection_request_level"
 	CmdParamConnectionAccess              = "cli.help.param.connection.access"
 	CmdParamConnectionShared              = "cli.help.param.connection.shared"
 	HostConnectionShareAdded              = "cli.host.connection.share_added"
@@ -105,12 +106,13 @@ func connectionKeys() map[Key][]string {
 		CmdHelpConnectionShare:                nil,
 		CmdHelpConnectionUnshare:              nil,
 		CmdHelpConnectionRequest:              nil,
-		HostConnectionAccessOnce:              {ParamPerson, ParamConnection},
-		HostConnectionAccessAlways:            {ParamConnection, ParamPerson},
 		HostConnectionAccessHeld:              {ParamPerson, ParamConnection},
-		HostFaultAccessUnanswered:             nil,
+		HostConnectionAccessAsked:             {ParamPerson, ParamConnection},
+		HostFaultAccessAsked:                  nil,
 		HostFaultAccessDenied:                 nil,
 		HostFaultAccessNotOwner:               nil,
+		HostFaultAccessSession:                nil,
+		HostFaultConnectionRequestLevel:       nil,
 		CmdParamConnectionAccess:              nil,
 		CmdParamConnectionShared:              nil,
 		HostConnectionShareListEmpty:          nil,

@@ -9897,34 +9897,24 @@
     "other": "demander au propriétaire d'une connexion de la partager avec vous"
   },
   {
-    "id": "cli.host.connection.access_once",
-    "description": "Partage : cli.host.connection.access_once",
-    "other": "{{.Person}} peut utiliser {{.Connection}} pour cet usage unique"
-  },
-  {
-    "id": "cli.host.connection.access_always",
-    "description": "Partage : cli.host.connection.access_always",
-    "other": "{{.Connection}} est désormais partagée avec {{.Person}} au niveau lire"
-  },
-  {
     "id": "cli.host.connection.access_held",
     "description": "Partage : cli.host.connection.access_held",
     "other": "{{.Person}} détient déjà {{.Connection}}"
   },
   {
-    "id": "cli.host.fault.access_unanswered",
-    "description": "Partage : cli.host.fault.access_unanswered",
-    "other": "herrscher : personne n'a répondu à la demande d'accès à cette connexion, elle reste non partagée"
+    "id": "cli.host.fault.access_asked",
+    "description": "Erreur d'un bail refusé pendant que le propriétaire répond à la question d'accès d'une connexion",
+    "other": "herrscher : une question d'accès a été envoyée au propriétaire de cette connexion : réessayez une fois sa réponse donnée"
   },
   {
     "id": "cli.host.fault.access_denied",
     "description": "Partage : cli.host.fault.access_denied",
-    "other": "herrscher : le propriétaire de cette connexion a refusé de la partager"
+    "other": "herrscher : le propriétaire de cette connexion a refusé de la partager : la question ne revient pas avant un jour"
   },
   {
     "id": "cli.host.fault.access_not_owner",
     "description": "Partage : cli.host.fault.access_not_owner",
-    "other": "herrscher : seul le propriétaire de cette connexion répond à sa demande d'accès"
+    "other": "herrscher : seul le propriétaire de cette connexion, ou un titulaire du droit Gérer, répond à sa demande d'accès"
   },
   {
     "id": "cli.help.param.connection.access",
@@ -10291,5 +10281,20 @@
     "id": "cli.usage.connector.family",
     "description": "Ligne d'usage : une famille de commandes de plugin, telle qu'elle la déclare",
     "other": "commandes déclarées par ce plugin, voir `herrscher commands`"
+  },
+  {
+    "id": "cli.host.connection.access_asked",
+    "description": "Réponse d'une demande de connexion dont la question d'accès est partie au propriétaire, Person nomme qui demande et Connection la connexion",
+    "other": "Une question d'accès a été envoyée au propriétaire de {{.Connection}} pour {{.Person}}. Réessayez une fois sa réponse donnée."
+  },
+  {
+    "id": "cli.host.fault.access_session",
+    "description": "Erreur de --session donné avec une question d'accès, que seul son propriétaire tranche par allow, allow --always ou deny",
+    "other": "herrscher : --session ne s'applique pas à une question d'accès : répondez par allow, allow --always ou deny"
+  },
+  {
+    "id": "cli.host.fault.connection_request_level",
+    "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
+    "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
   }
 ]

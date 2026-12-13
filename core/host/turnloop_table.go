@@ -20,23 +20,25 @@ var errLinkUnrecorded = errors.New("the link was sent to the operator but its le
 var errLinkUnconfirmed = errors.New("a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it")
 
 type sessionTable struct {
-	mu          sync.Mutex
-	access      *accessTable
-	onRegister  func(name string)
-	m           map[string]*sessionDriver
-	watchers    map[string]*sessionDriver
-	messages    *hostMessages
-	cliMessages *clitext.Messages
-	checkpoints checkpoint.Store
-	prSightings *prSightings
-	persists    *persistWrites
-	compaction  compactionPolicy
-	store       *state.State
-	outboxRoot  string
-	signIns     *signInWaits
-	ledger      *operatorPostLedger
-	keeper      *mcpregistry.Keeper
-	relay       relayHub
+	mu           sync.Mutex
+	access       *accessTable
+	liveness     func() (map[string]bool, error)
+	transcriptTs func(name string) string
+	onRegister   func(name string)
+	m            map[string]*sessionDriver
+	watchers     map[string]*sessionDriver
+	messages     *hostMessages
+	cliMessages  *clitext.Messages
+	checkpoints  checkpoint.Store
+	prSightings  *prSightings
+	persists     *persistWrites
+	compaction   compactionPolicy
+	store        *state.State
+	outboxRoot   string
+	signIns      *signInWaits
+	ledger       *operatorPostLedger
+	keeper       *mcpregistry.Keeper
+	relay        relayHub
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -19,6 +22,21 @@ import (
 const accessPickPrefix = "herrscher-access:"
 
 const accessLevel = contracts.LevelRead
+
+const (
+	accessQuestionTTL = 24 * time.Hour
+	accessOnceTTL     = time.Hour
+	accessDenyTTL     = 24 * time.Hour
+	accessTool        = "access"
+)
+
+var (
+	errAccessAsked            = errors.New("herrscher: an access question was sent to the owner of this connection: try again once they answer")
+	errAccessDenied           = errors.New("herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
+	errAccessNotOwner         = errors.New("herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question")
+	errAccessSessionScope     = errors.New("herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
+	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
+)
 
 type accessScope uint8
 
@@ -53,156 +71,230 @@ func accessScopeNamed(word string) (accessScope, bool) {
 	return 0, false
 }
 
-type accessRequest struct {
+func accessScopeOf(scope approvalScope) (accessScope, error) {
+	switch scope {
+	case scopeOnce:
+		return accessOnce, nil
+	case scopeAlways:
+		return accessAlways, nil
+	case scopeDeny:
+		return accessDeny, nil
+	}
+	return 0, errAccessSessionScope
+}
+
+type accessQuestion struct {
 	id         string
 	connection string
 	person     string
+	level      contracts.Level
+	origin     string
 	owner      string
-	answer     chan accessScope
-}
-
-type accessKey struct {
-	connection string
-	person     string
+	session    string
+	asked      time.Time
+	expires    time.Time
 }
 
 type accessTable struct {
-	mu      sync.Mutex
-	pending map[string]*accessRequest
-	granted map[accessKey]bool
+	mu        sync.Mutex
+	clock     func() time.Time
+	questions map[string]*accessQuestion
 }
 
 func newAccessTable() *accessTable {
-	return &accessTable{pending: make(map[string]*accessRequest), granted: make(map[accessKey]bool)}
+	return &accessTable{clock: time.Now, questions: make(map[string]*accessQuestion)}
 }
 
-func (t *accessTable) add(req *accessRequest) func() {
+func (t *accessTable) now() time.Time {
+	return t.clock()
+}
+
+func (t *accessTable) open(question *accessQuestion) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.pending[req.id] = req
-	return func() {
-		t.mu.Lock()
-		defer t.mu.Unlock()
-		delete(t.pending, req.id)
+	t.pruneLocked()
+	for _, held := range t.questions {
+		if held.connection == question.connection && held.person == question.person && held.level == question.level {
+			return false
+		}
 	}
-}
-
-func (t *accessTable) lookup(requestID string) (*accessRequest, bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	req, ok := t.pending[requestID]
-	return req, ok
-}
-
-func (t *accessTable) settle(req *accessRequest, scope accessScope) bool {
-	select {
-	case req.answer <- scope:
-		return true
-	default:
-		return false
-	}
-}
-
-func (t *accessTable) grant(connection, person string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.granted[accessKey{connection: connection, person: person}] = true
-}
-
-func (t *accessTable) takeGrant(connection, person string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	key := accessKey{connection: connection, person: person}
-	if !t.granted[key] {
-		return false
-	}
-	delete(t.granted, key)
+	t.questions[question.id] = question
 	return true
 }
 
-func (s *sessionTable) ownerDriver(store *state.State, owner string) *sessionDriver {
-	s.mu.Lock()
-	names := make([]string, 0, len(s.m))
-	for name := range s.m {
-		names = append(names, name)
+func (t *accessTable) lookup(id string) (*accessQuestion, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.pruneLocked()
+	question, ok := t.questions[id]
+	return question, ok
+}
+
+func (t *accessTable) close(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.questions, id)
+}
+
+func (t *accessTable) pending() []*accessQuestion {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.pruneLocked()
+	out := make([]*accessQuestion, 0, len(t.questions))
+	for _, question := range t.questions {
+		out = append(out, question)
 	}
-	s.mu.Unlock()
-	for _, name := range names {
-		if store.PersonOfSession(name) == owner {
-			return s.lookup(name)
+	return out
+}
+
+func (t *accessTable) pruneLocked() {
+	now := t.clock()
+	for id, question := range t.questions {
+		if !now.Before(question.expires) {
+			delete(t.questions, id)
 		}
 	}
-	return nil
 }
 
-func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connection, person string, wait time.Duration) (accessScope, error) {
+func (s *sessionTable) ownerDriver(store *state.State, owner string) (string, *sessionDriver) {
+	s.mu.Lock()
+	names := make([]string, 0, len(s.m))
+	drivers := make(map[string]*sessionDriver, len(s.m))
+	for name, driver := range s.m {
+		names = append(names, name)
+		drivers[name] = driver
+	}
+	s.mu.Unlock()
+	slices.Sort(names)
+	var chosen string
+	var chosenAt time.Time
+	for _, name := range names {
+		if store.PersonOfSession(name) != owner {
+			continue
+		}
+		at := s.lastActivity(name)
+		if chosen == "" || at.After(chosenAt) {
+			chosen, chosenAt = name, at
+		}
+	}
+	return chosen, drivers[chosen]
+}
+
+func (s *sessionTable) lastActivity(name string) time.Time {
+	if s.transcriptTs == nil {
+		return time.Time{}
+	}
+	at, err := time.Parse(time.RFC3339Nano, s.transcriptTs(name))
+	if err != nil {
+		return time.Time{}
+	}
+	return at
+}
+
+func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connection, person string, level contracts.Level, origin string) error {
 	if s == nil || s.access == nil || store == nil {
-		return 0, errAccessUnanswered
+		return errConnectionNotShared
 	}
 	owner := store.ConnectionOwner(connection)
-	driver := s.ownerDriver(store, owner)
-	if owner == "" || driver == nil {
-		return 0, errAccessUnanswered
+	session, driver := s.ownerDriver(store, owner)
+	now := s.access.now()
+	question := &accessQuestion{
+		id:         newApprovalID(),
+		connection: connection,
+		person:     person,
+		level:      level,
+		origin:     origin,
+		owner:      owner,
+		session:    session,
+		asked:      now,
+		expires:    now.Add(accessQuestionTTL),
 	}
-	req := &accessRequest{id: newApprovalID(), connection: connection, person: person, owner: owner, answer: make(chan accessScope, 1)}
-	release := s.access.add(req)
-	defer release()
-	driver.askAccess(ctx, req)
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case scope := <-req.answer:
-		return scope, nil
-	case <-timer.C:
-		return 0, errAccessUnanswered
-	case <-ctx.Done():
-		return 0, errAccessUnanswered
+	if s.access.open(question) && driver != nil {
+		go driver.askAccess(context.WithoutCancel(ctx), question)
 	}
+	return errAccessAsked
 }
 
-func (d *sessionDriver) askAccess(ctx context.Context, req *accessRequest) {
-	prompt := d.hostText("access.prompt", map[string]any{clitext.ParamPerson: req.person, clitext.ParamConnection: req.connection})
-	opts := accessChoices(req.id)
+func (d *sessionDriver) askAccess(ctx context.Context, question *accessQuestion) {
+	prompt := d.hostText("access.prompt", map[string]any{clitext.ParamPerson: question.person, clitext.ParamConnection: question.connection})
+	hint := d.hostText("approval.hint", map[string]any{"Command": "approve allow|deny " + question.id, "Help": "approve --help"})
+	events := []contracts.Event{
+		{T: eventwire.EventApproval, Value: question.id, Text: question.expires.UTC().Format(time.RFC3339)},
+		{T: eventwire.EventApprovalSubject, Value: question.id, Text: question.connection + " " + question.person},
+	}
+	d.publishApproval(events)
+	opts := accessChoices(question.id)
 	for _, gateway := range d.gateways {
-		d.announceApproval(ctx, gateway, nil, prompt, "", opts)
+		d.announceApproval(ctx, gateway, nil, prompt, hint, opts)
 	}
 }
 
-func accessChoices(requestID string) []contracts.Choice {
+func accessChoices(questionID string) []contracts.Choice {
 	scopes := accessScopes()
 	choices := make([]contracts.Choice, 0, len(scopes))
 	for _, scope := range scopes {
-		choices = append(choices, contracts.Choice{Label: scope.String(), Value: accessPickPrefix + requestID + ":" + scope.String()})
+		choices = append(choices, contracts.Choice{Label: scope.String(), Value: accessPickPrefix + questionID + ":" + scope.String()})
 	}
 	return choices
 }
 
 func parseAccessPick(value string) (string, accessScope, bool) {
 	rest, prefixed := strings.CutPrefix(value, accessPickPrefix)
-	requestID, word, ok := strings.Cut(rest, ":")
+	questionID, word, ok := strings.Cut(rest, ":")
 	if !prefixed || !ok {
 		return "", 0, false
 	}
 	scope, known := accessScopeNamed(word)
-	return requestID, scope, known
+	return questionID, scope, known
 }
 
-func answerAccessPick(ctx context.Context, store *state.State, table *accessTable, value string) error {
-	requestID, scope, ok := parseAccessPick(value)
+func answerAccessPick(ctx context.Context, store *state.State, sessions *sessionTable, value string) error {
+	questionID, scope, ok := parseAccessPick(value)
 	if !ok {
 		return errNoPendingChoice
 	}
-	req, pending := table.lookup(requestID)
+	return answerAccessQuestion(ctx, store, sessions, questionID, scope)
+}
+
+func answerAccessQuestion(ctx context.Context, store *state.State, sessions *sessionTable, questionID string, scope accessScope) error {
+	if sessions == nil || sessions.access == nil || store == nil {
+		return errNoPendingChoice
+	}
+	question, pending := sessions.access.lookup(questionID)
 	if !pending {
 		return errNoPendingChoice
 	}
-	if err := requireManage(ctx, store, req.connection); err != nil {
+	if err := requireManage(ctx, store, question.connection); err != nil {
 		return errAccessNotOwner
 	}
-	if !table.settle(req, scope) {
-		return errNoPendingChoice
+	if err := applyAccessAnswer(ctx, store, sessions, question, scope); err != nil {
+		return err
 	}
+	sessions.access.close(questionID)
+	answerPublisher(sessions, question.session, questionID)(scope.String())
 	return nil
+}
+
+func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessionTable, question *accessQuestion, scope accessScope) error {
+	now := sessions.access.now()
+	switch scope {
+	case accessOnce:
+		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: string(question.level), Expires: now.Add(accessOnceTTL)})
+	case accessAlways:
+		return putAccessShare(store, sessions.liveness, shareOffer{connection: question.connection, person: question.person, level: question.level, origin: question.origin, grantedBy: grantorOf(ctx, store)})
+	case accessDeny:
+		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)})
+	}
+	return errNoPendingChoice
+}
+
+func tokenLeaseLevel(req BackendRequest, vendor string) contracts.Level {
+	_, upstreamDeclared := declaration.UpstreamOf(vendor)
+	_, routed := declaration.Gateway(vendor)
+	if req.Keys == nil || !upstreamDeclared || !routed {
+		return contracts.LevelAdmin
+	}
+	return accessLevel
 }
 
 type leaseMemo struct {
@@ -211,70 +303,86 @@ type leaseMemo struct {
 	err   error
 }
 
-func accessLease(ctx context.Context, req BackendRequest) (keyproxy.Lease, error) {
+func accessLease(ctx context.Context, req BackendRequest, level contracts.Level) (keyproxy.Lease, error) {
 	ledger := req.Shares
-	if ledger == nil || ledger.sessions == nil || ledger.sessions.access == nil {
+	if ledger == nil || ledger.sessions == nil || ledger.sessions.access == nil || ledger.store == nil {
 		return keyproxy.Lease{}, errConnectionNotShared
 	}
 	person := req.Person
 	if person == "" {
 		person = state.LocalPersonID
 	}
-	if ledger.sessions.access.takeGrant(req.Connection, person) {
-		return sharedLease(req), nil
-	}
-	scope, err := ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, state.DefaultApprovalWait)
+	now := ledger.sessions.access.now()
+	spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
 	if err != nil {
 		return keyproxy.Lease{}, err
 	}
-	if scope == accessDeny {
+	if spent {
+		return sharedLease(req, level), nil
+	}
+	if ledger.store.AccessDenied(req.Connection, person, now) {
 		return keyproxy.Lease{}, errAccessDenied
 	}
-	if scope == accessAlways {
-		if err := putAccessShare(ledger.store, req.Connection, person, state.ShareOriginAlways); err != nil {
-			return keyproxy.Lease{}, err
-		}
-	}
-	return sharedLease(req), nil
+	return keyproxy.Lease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, state.ShareOriginAlways)
 }
 
-func sharedLease(req BackendRequest) keyproxy.Lease {
+func sharedLease(req BackendRequest, level contracts.Level) keyproxy.Lease {
 	return keyproxy.Lease{
 		Connection: req.Connection,
 		Session:    req.Session,
 		Person:     req.Person,
-		Level:      accessLevel,
+		Level:      level,
 		TTL:        relayLeaseTTL,
 	}
 }
 
-func putAccessShare(store *state.State, connection, person, origin string) error {
-	owner := store.ConnectionOwner(connection)
-	share := state.Share{
-		Connection: connection,
-		Kind:       state.ShareToPerson,
-		Target:     person,
-		Level:      string(accessLevel),
-		Origin:     origin,
-		GrantedBy:  owner,
-		CreatedAt:  time.Now(),
-	}
-	return store.PutShare(share, func() (map[string]bool, error) {
-		return map[string]bool{connection: true}, nil
-	})
+type shareOffer struct {
+	connection string
+	person     string
+	level      contracts.Level
+	origin     string
+	grantedBy  string
 }
 
-func connectionRequestVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.Cmd {
+func putAccessShare(store *state.State, live func() (map[string]bool, error), offer shareOffer) error {
+	if live == nil {
+		return state.ErrConnectionUnknown
+	}
+	share := state.Share{
+		Connection: offer.connection,
+		Kind:       state.ShareToPerson,
+		Target:     offer.person,
+		Level:      string(offer.level),
+		Origin:     offer.origin,
+		GrantedBy:  offer.grantedBy,
+		CreatedAt:  time.Now(),
+	}
+	return store.PutShare(share, live)
+}
+
+func connectionRequestVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, sessions *sessionTable) contracts.Cmd {
 	return contracts.New("connection", "request").
 		Help(clitext.CmdHelpConnectionRequest).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
+		ValueParam(connAccessParam, clitext.CmdParamConnectionAccess, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(requestConnection(ctx, cliMessages, lang(), store, sessions, input))
+			return cli.Data(requestConnection(ctx, messages, cliMessages, lang(), store, catalog, sessions, input))
 		})
 }
 
-func requestConnection(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
+func requestConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, sessions *sessionTable, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
+	if err != nil {
+		return "", err
+	}
+	entries, err := connectionsOf(messages, catalog, store)
+	if err != nil {
+		return "", err
+	}
+	if _, known := findConnection(entries, connID); !known {
+		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	}
+	level, err := requestLevelOf(messages, input)
 	if err != nil {
 		return "", err
 	}
@@ -282,33 +390,48 @@ func requestConnection(ctx context.Context, cliMessages *clitext.Messages, lang 
 	if person == "" {
 		person = state.LocalPersonID
 	}
+	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
 	if store.ConnectionOwner(connID) == person {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}), nil
+		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
 	if _, held := store.ShareOf(connID, person); held {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}), nil
+		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
-	scope, err := sessions.askAccess(ctx, store, connID, person, state.DefaultApprovalWait)
-	if err != nil {
-		return "", err
-	}
-	switch scope {
-	case accessOnce:
-		sessions.access.grant(connID, person)
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessOnce, clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}), nil
-	case accessAlways:
-		if err := putAccessShare(store, connID, person, state.ShareOriginChat); err != nil {
-			return "", err
-		}
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessAlways, clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}), nil
-	case accessDeny:
+	if store.AccessDenied(connID, person, time.Now()) {
 		return "", errAccessDenied
 	}
-	return "", errAccessDenied
+	if err := sessions.askAccess(ctx, store, connID, person, level, state.ShareOriginChat); err != nil && !errors.Is(err, errAccessAsked) {
+		return "", err
+	}
+	return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessAsked, params), nil
 }
 
-var (
-	errAccessUnanswered = errors.New("herrscher: nobody answered the access question for this connection, so it stays unshared")
-	errAccessDenied     = errors.New("herrscher: the owner of this connection refused to share it")
-	errAccessNotOwner   = errors.New("herrscher: only the owner of this connection answers its access question")
-)
+func requestLevelOf(messages *hostMessages, input contracts.Input) (contracts.Level, error) {
+	raw := strings.TrimSpace(input.Get(connAccessParam))
+	if raw == "" {
+		return accessLevel, nil
+	}
+	offered := offeredLevels()
+	if level := contracts.Level(raw); slices.Contains(offered, level) {
+		return level, nil
+	}
+	return "", wrapHost(messages, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, nil)
+}
+
+func offeredLevels() []contracts.Level {
+	return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+}
+
+func accessPendingEntries(ctx context.Context, store *state.State, sessions *sessionTable, now time.Time) []PendingApproval {
+	if sessions == nil || sessions.access == nil || store == nil {
+		return nil
+	}
+	var entries []PendingApproval
+	for _, question := range sessions.access.pending() {
+		if requireManage(ctx, store, question.connection) != nil {
+			continue
+		}
+		entries = append(entries, PendingApproval{ID: question.id, Session: question.session, Tool: accessTool, Subject: question.connection + " " + question.person, Age: now.Sub(question.asked)})
+	}
+	return entries
+}

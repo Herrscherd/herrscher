@@ -225,7 +225,7 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			name, value := input.Get(paramName), input.Get("value")
 			if strings.HasPrefix(value, accessPickPrefix) {
-				if err := answerAccessPick(ctx, store, sessions.access, value); err != nil {
+				if err := answerAccessPick(ctx, store, sessions, value); err != nil {
 					return contracts.Result{}, err
 				}
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil

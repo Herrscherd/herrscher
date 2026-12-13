@@ -80,7 +80,7 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 		return err
 	}
 	share.ID = ShareID(share.Connection, share.Kind, share.Target)
-	previous := slices.Clone(s.Shares)
+	previous, previousGrants := slices.Clone(s.Shares), slices.Clone(s.AccessGrants)
 	if idx := s.shareIndexLocked(share.ID); idx >= 0 {
 		share.CreatedAt = s.Shares[idx].CreatedAt
 		share.LastUsed = s.Shares[idx].LastUsed
@@ -88,7 +88,8 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 	} else {
 		s.Shares = append(s.Shares, share)
 	}
-	return s.saveOrRevertLocked(func() { s.Shares = previous })
+	s.clearDenialLocked(share.Connection, share.Target)
+	return s.saveOrRevertLocked(func() { s.Shares, s.AccessGrants = previous, previousGrants })
 }
 
 func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, error)) error {

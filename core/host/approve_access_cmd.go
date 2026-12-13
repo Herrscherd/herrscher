@@ -100,18 +100,18 @@ func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approva
 		})
 }
 
-func isAccessQuestion(sessions *sessionTable, id string) bool {
+func isAccessQuestion(sessions *sessionTable, questionID string) bool {
 	if sessions == nil || sessions.access == nil {
 		return false
 	}
-	_, pending := sessions.access.lookup(id)
+	_, pending := sessions.access.lookup(questionID)
 	return pending
 }
 
-func answerAccessFromApprove(ctx context.Context, store *state.State, sessions *sessionTable, id string, scope approvalScope) error {
+func answerAccessFromApprove(ctx context.Context, store *state.State, sessions *sessionTable, questionID string, scope approvalScope) error {
 	answer, err := accessScopeOf(scope)
 	if err != nil {
 		return err
 	}
-	return answerAccessQuestion(ctx, store, sessions, id, answer)
+	return answerAccessQuestion(ctx, store, sessions, questionID, answer)
 }

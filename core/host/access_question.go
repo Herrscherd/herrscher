@@ -35,7 +35,7 @@ var (
 	errAccessDenied           = errors.New("herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
 	errAccessNotOwner         = errors.New("herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question")
 	errAccessSessionScope     = errors.New("herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
+	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection")
 )
 
 type accessScope uint8
@@ -79,6 +79,8 @@ func accessScopeOf(scope approvalScope) (accessScope, error) {
 		return accessAlways, nil
 	case scopeDeny:
 		return accessDeny, nil
+	case scopeSession:
+		return 0, errAccessSessionScope
 	}
 	return 0, errAccessSessionScope
 }
@@ -130,10 +132,10 @@ func (t *accessTable) lookup(id string) (*accessQuestion, bool) {
 	return question, ok
 }
 
-func (t *accessTable) close(id string) {
+func (t *accessTable) close(questionID string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	delete(t.questions, id)
+	delete(t.questions, questionID)
 }
 
 func (t *accessTable) pending() []*accessQuestion {
@@ -149,9 +151,9 @@ func (t *accessTable) pending() []*accessQuestion {
 
 func (t *accessTable) pruneLocked() {
 	now := t.clock()
-	for id, question := range t.questions {
+	for questionID, question := range t.questions {
 		if !now.Before(question.expires) {
-			delete(t.questions, id)
+			delete(t.questions, questionID)
 		}
 	}
 }
@@ -172,9 +174,9 @@ func (s *sessionTable) ownerDriver(store *state.State, owner string) (string, *s
 		if store.PersonOfSession(name) != owner {
 			continue
 		}
-		at := s.lastActivity(name)
-		if chosen == "" || at.After(chosenAt) {
-			chosen, chosenAt = name, at
+		activeAt := s.lastActivity(name)
+		if chosen == "" || activeAt.After(chosenAt) {
+			chosen, chosenAt = name, activeAt
 		}
 	}
 	return chosen, drivers[chosen]
@@ -184,11 +186,11 @@ func (s *sessionTable) lastActivity(name string) time.Time {
 	if s.transcriptTs == nil {
 		return time.Time{}
 	}
-	at, err := time.Parse(time.RFC3339Nano, s.transcriptTs(name))
+	parsed, err := time.Parse(time.RFC3339Nano, s.transcriptTs(name))
 	if err != nil {
 		return time.Time{}
 	}
-	return at
+	return parsed
 }
 
 func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connection, person string, level contracts.Level, origin string) error {
@@ -217,7 +219,7 @@ func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connec
 
 func (d *sessionDriver) askAccess(ctx context.Context, question *accessQuestion) {
 	prompt := d.hostText("access.prompt", map[string]any{clitext.ParamPerson: question.person, clitext.ParamConnection: question.connection})
-	hint := d.hostText("approval.hint", map[string]any{"Command": "approve allow|deny " + question.id, "Help": "approve --help"})
+	hint := d.hostText("approval.hint", map[string]any{commandParam: "approve allow|deny " + question.id, "Help": "approve --help"})
 	events := []contracts.Event{
 		{T: eventwire.EventApproval, Value: question.id, Text: question.expires.UTC().Format(time.RFC3339)},
 		{T: eventwire.EventApprovalSubject, Value: question.id, Text: question.connection + " " + question.person},

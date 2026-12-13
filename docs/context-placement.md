@@ -33,8 +33,8 @@ The bridge concatenates the non-empty blocks with a blank line between them
 
 - Without the stable prefix, the order is memory, skills, delegation, capabilities,
   identity, then the turn block. Memory changes on almost every turn, so it sits
-  first. The turn block changes on every turn too, so it sits last, next to the
-  message it describes.
+  first. The turn block changes often, and the context ledger omits it when it is
+  identical to the one sent earlier, so it sits last, next to the message it describes.
 - Context resend on change (`core/bridge/context_ledger.go`, see
   [Observability](observability.md#context-resend-on-change)) omits a block whose
   digest matches the one sent earlier in the same session. It applies only to

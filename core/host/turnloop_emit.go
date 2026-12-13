@@ -44,6 +44,7 @@ func languageTag(lang i18n.Language) string {
 }
 
 func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
+	event.Turn = nil
 	event.SessionIncarnation = d.incarnation
 	if d.activeTurnID != "" {
 		event.TurnID = d.activeTurnID

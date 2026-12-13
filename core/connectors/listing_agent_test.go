@@ -60,7 +60,7 @@ func TestAnAgentListingCarriesTheTokenFlags(t *testing.T) {
 
 func TestAnAgentWithoutAccessNeverSeesAnInstance(t *testing.T) {
 	service := tokenFlagsService(t)
-	hidden := Instance{Name: "hidden", Kind: connectorstest.KindLinked, Folders: []string{"Confidentiel"}, Default: AccessNone}
+	hidden := Instance{Name: "hidden", Kind: connectorstest.KindLinked, Folders: []string{"Personnel"}, Default: AccessNone}
 	if err := service.Catalog().Add(t.Context(), hidden, nil, ""); err != nil {
 		t.Fatalf("Add(hidden): %v", err)
 	}
@@ -84,7 +84,7 @@ func TestAnAgentWithoutAccessNeverSeesAnInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	for _, leaked := range []string{"hidden", "linked", "Confidentiel"} {
+	for _, leaked := range []string{"hidden", "linked", "Personnel"} {
 		if strings.Contains(string(got), leaked) {
 			t.Fatalf("agent listing JSON = %s, leaks %q", got, leaked)
 		}

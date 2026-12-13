@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -201,7 +202,7 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
 	admitted, err := h.authorize(ctx, args)
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
 	}
 	res, runErr := h.dispatchAuthorized(ctx, args)
 	if admitted.session != "" {
@@ -337,9 +338,21 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 		spec, vendor, model = guestSpec(spec), "", ""
 	}
 	args := createArgs(spec, vendor, model)
-	return h.reconciling(ctx, func() (contracts.Result, error) {
+	res, err := h.reconciling(ctx, func() (contracts.Result, error) {
 		return h.reg.Run(ctx, []string{nsSession, "create"}, contracts.Input{Args: args})
 	})
+	return res, h.refusedTakenName(ctx, spec.Name, err)
+}
+
+func (h *hub) refusedTakenName(ctx context.Context, name string, err error) error {
+	if _, taken := errors.AsType[*manager.SessionExistsError](err); !taken || !isChatPrincipal(ctx) {
+		return err
+	}
+	owner := h.st.PersonOfSession(name)
+	if owner != "" && owner == personOf(h.st, principalOf(ctx)) {
+		return err
+	}
+	return h.chatRefusal(ctx, name, accessRefusedNameTakenKey, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {

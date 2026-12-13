@@ -44,8 +44,8 @@ A gateway that claims a reserved principal (`local`, `session:<name>`,
 `device:<id>`) is treated as an unlinked identity that may do nothing, so it can
 neither talk, answer a choice nor create.
 
-A refusal of `session send` or `session create` from a chat identity reaches the
-gateway as an access refusal carrying a short reason that the refused person can
+A refusal of `session send`, `session create` or a slash command from a chat
+identity reaches the gateway as an access refusal carrying a short reason that the refused person can
 read in the channel. The reason is written in the language of the session asked
 for, or in the operator's language when that session has none or does not exist.
 A key missing from that language's catalogue takes the English text of the same
@@ -67,9 +67,16 @@ as it did: the gateway gets no session.
 A refusal does reveal that a session of that name exists. That risk is accepted,
 because only the identities the gateway admits reach the host at all.
 
-Slash commands are not converted. Their answer is ephemeral and reaches only the
-person who typed the command, so their refusals keep the full text of the command
-line, which may name the session, its owner and the person.
+A `session create` from a chat identity whose name is already held by another
+person is refused with a reason that says the name is not available and asks for
+another one. That reason names neither the session nor its owner. A name held by
+the identity's own person keeps the notice that names the session.
+
+Slash commands from a chat identity are converted in the same way: their refusal
+takes the form of the paragraph above, in the language of the session the command
+names, or in the operator's language when it names none. Paired devices and the
+local command line keep the full text of the command line, which may name the
+session, its owner and the person.
 
 ## Roles
 

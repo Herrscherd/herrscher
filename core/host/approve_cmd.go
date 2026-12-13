@@ -136,7 +136,7 @@ func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approva
 			if approvalID == "" {
 				return contracts.Result{}, errRequestNameMissing
 			}
-			answer := approvalAnswer{scope: scopeDeny, reason: approvals.operatorRefusal(input.Get(paramReason))}
+			answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
 			if !settleApproval(approvals, approvalID, answer) {
 				return contracts.Result{}, &requestNotWaitingError{ID: approvalID}
 			}

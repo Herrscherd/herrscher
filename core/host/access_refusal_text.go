@@ -40,7 +40,7 @@ type accessRefusalAttempt struct {
 }
 
 func (h *hub) accessRefused(ctx context.Context, session string, err error) error {
-	if err == nil || !isAccessRefusal(err) {
+	if err == nil || !isAccessRefusal(err) || !isChatPrincipal(ctx) {
 		return err
 	}
 	return h.chatRefusal(ctx, session, accessRefusalKey(err), err)

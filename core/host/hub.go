@@ -345,6 +345,9 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 }
 
 func (h *hub) refusedTakenName(ctx context.Context, err error) error {
+	if _, converted := errors.AsType[refusedAccessError](err); converted {
+		return err
+	}
 	taken, found := errors.AsType[*manager.SessionExistsError](err)
 	if !found || !isChatPrincipal(ctx) {
 		return err

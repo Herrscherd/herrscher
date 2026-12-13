@@ -1225,7 +1225,7 @@
   },
   {
     "id": "selftools.refused",
-    "description": "Notice: a verb a session asked for was refused",
+    "description": "Notice: a verb a session asked for was refused; Subject names that verb alone, never its arguments, and Detail gives the cause (the operator's typed reason, or a timeout, a policy, plan mode or a full queue) with the verb in place of the request",
     "other": "herrscher: the session asked for {{.Subject}}, refused: {{.Detail}}"
   },
   {

@@ -172,3 +172,104 @@ func TestCreateFromAChatIdentityOnANameTakenInFrenchGivesTheFrenchReason(t *test
 		t.Fatalf("reason = %q, want %q", got, accessNameTakenFR)
 	}
 }
+
+func linkDeviceToPerson(t *testing.T, st *state.State, device string) {
+	t.Helper()
+	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LinkIdentities("alex", []string{"device:" + device}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func viewerDeviceHub(t *testing.T) (*hub, context.Context) {
+	t.Helper()
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	linkDeviceToPerson(t, st, "laptop")
+	if _, err := st.SetRole("device:laptop", "viewer", ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := withDevicePrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
+	return chatHub(t, st, []string{"session", "send"}), ctx
+}
+
+func TestSendFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
+	h, ctx := viewerDeviceHub(t)
+	_, full := h.admitSpeaker(ctx, "send", "revue")
+	if full == nil {
+		t.Fatal("setup: the viewer device was admitted to send")
+	}
+	err := h.Send(ctx, "revue", contracts.Inbound{})
+	if err == nil || errors.Is(err, contracts.ErrAccessRefused) || err.Error() != full.Error() {
+		t.Fatalf("a device's refused send = %v, want the full text %v", err, full)
+	}
+}
+
+func TestCreateFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
+	h := takenNameHub(t)
+	linkDeviceToPerson(t, h.st, "laptop")
+	if _, err := h.st.SetRole("device:laptop", "viewer", ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := withDevicePrincipal(context.Background(), authz.DevicePrincipal("laptop"))
+	_, full := h.admitSpeaker(ctx, "create", "revue")
+	if full == nil {
+		t.Fatal("setup: the viewer device was admitted to create")
+	}
+	_, err := h.Create(ctx, contracts.CreateSession{Name: "revue"})
+	if err == nil || errors.Is(err, contracts.ErrAccessRefused) || err.Error() != full.Error() {
+		t.Fatalf("a device's refused create = %v, want the full text %v", err, full)
+	}
+}
+
+func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
+	linkedGateway(t, st, "viewer")
+	h := chatHub(t, st)
+	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Session: "revue", Principal: linkedChatIdentity}}
+	chat := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
+	cases := []struct {
+		name      string
+		principal func(context.Context) context.Context
+		converted bool
+	}{
+		{name: "a chat identity", principal: func(ctx context.Context) context.Context { return ctx }, converted: true},
+		{name: "a device", principal: func(ctx context.Context) context.Context {
+			return withDevicePrincipal(ctx, authz.DevicePrincipal("laptop"))
+		}},
+		{name: "the local command line", principal: withLocalPrincipal},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := h.accessRefused(tc.principal(chat), "revue", refusal)
+			if errors.Is(got, contracts.ErrAccessRefused) != tc.converted {
+				t.Fatalf("converted = %v, want %v: %v", !tc.converted, tc.converted, got)
+			}
+			if !errors.Is(got, refusal) {
+				t.Fatalf("the refusal lost its cause: %v", got)
+			}
+		})
+	}
+}
+
+func TestRefusedTakenNameReturnsAnAlreadyConvertedRefusalUnchanged(t *testing.T) {
+	h := takenNameHub(t, state.Session{Name: "revue", Person: "sam"})
+	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
+	taken := &manager.SessionExistsError{Name: "revue"}
+	once := refusedAccessError{notice: contracts.AccessRefused(accessNameTakenEN), cause: taken}
+	got := h.refusedTakenName(ctx, once)
+	converted, ok := errors.AsType[refusedAccessError](got)
+	if !ok {
+		t.Fatalf("the refusal came back as %v, want the converted refusal", got)
+	}
+	if nested, twice := errors.AsType[refusedAccessError](converted.cause); twice {
+		t.Fatalf("the refusal was converted again and wraps %v", nested)
+	}
+	if !errors.Is(converted, taken) {
+		t.Fatalf("the refusal lost its cause %v: %v", taken, converted)
+	}
+	if got.Error() != accessNameTakenEN {
+		t.Fatalf("reason = %q, want %q", got.Error(), accessNameTakenEN)
+	}
+}

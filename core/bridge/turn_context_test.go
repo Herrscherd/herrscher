@@ -116,7 +116,7 @@ func nothingInjected() []contracts.InjectedPart {
 
 func TestTurnBlockRendersTheWholeConversation(t *testing.T) {
 	turn := contracts.TurnContext{
-		Place:        contracts.TurnPlace{Platform: "Discord", PlatformKind: "discord", Server: "herrscher", Room: "general", RoomKind: contracts.RoomChannel},
+		Place:        contracts.TurnPlace{Platform: "Chatnet", PlatformKind: "chatnet", Server: "herrscher", Room: "general", RoomKind: contracts.RoomChannel},
 		Speaker:      contracts.TurnSpeaker{Name: "jane", ID: "42"},
 		Shared:       true,
 		Capabilities: []string{"dm", "reactions"},
@@ -128,7 +128,7 @@ func TestTurnBlockRendersTheWholeConversation(t *testing.T) {
 	got := composeTurnContext("", nil, aff, "", i18n.English).withTurn(&turn).String()
 	want := strings.Join([]string{
 		"<conversation>",
-		"Where: Discord, server herrscher, channel general.",
+		"Where: Chatnet, server herrscher, channel general.",
 		"Speaker: jane (id 42).",
 		"Several people write in this conversation. Answer the speaker of this turn, not whoever spoke last.",
 		"Capabilities here: dm, reactions.",
@@ -151,7 +151,7 @@ func TestTurnBlockRendersTheWholeConversation(t *testing.T) {
 
 func TestTurnBlockOmitsWhatTheGatewayDidNotSend(t *testing.T) {
 	turn := contracts.TurnContext{
-		Place:   contracts.TurnPlace{Platform: "Discord", RoomKind: contracts.RoomDirect},
+		Place:   contracts.TurnPlace{Platform: "Chatnet", RoomKind: contracts.RoomDirect},
 		Speaker: contracts.TurnSpeaker{Name: "jane"},
 	}
 	got := turnBlock(turn)
@@ -160,7 +160,7 @@ func TestTurnBlockOmitsWhatTheGatewayDidNotSend(t *testing.T) {
 			t.Fatalf("minimal block carries %q:\n%s", absent, got)
 		}
 	}
-	for _, present := range []string{"Where: Discord, direct message.", "Speaker: jane.", endOfTurnRule} {
+	for _, present := range []string{"Where: Chatnet, direct message.", "Speaker: jane.", endOfTurnRule} {
 		if !strings.Contains(got, present) {
 			t.Fatalf("minimal block lacks %q:\n%s", present, got)
 		}

@@ -216,7 +216,16 @@ written as `owner/name`. The levels are:
 
 - `read`: `session pr status`, `show`, `checks` and `comments`;
 - `write`: `session pr reply` and `session end`;
-- `send`: `session pr open`.
+- `send`: `session pr open`, `session pr approve` and `session pr request-changes`;
+- `admin`: `session pr merge`.
+
+`session pr approve` and `session pr request-changes` post a review on the head the
+session records, and `session pr request-changes` refuses an empty text before it asks
+the host anything. `session pr merge` merges with a merge commit at the head that
+`--confirm` names, which must be the head `session pr show` gives: the forge is read
+once, and a head that moved since then is refused without a merge. The operator and a
+steward session run the three verdict verbs; an agent session cannot run them on any
+session, its own included.
 
 A repository that no connection covers at the level asked is refused for everyone,
 the operator included, with the same message whether the repository is unknown to

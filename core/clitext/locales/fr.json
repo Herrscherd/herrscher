@@ -3566,6 +3566,11 @@
     "other": "nom manquant"
   },
   {
+    "id": "cli.host.err.missing_new_name",
+    "description": "Reply of a host command, err missing new name",
+    "other": "nouveau nom manquant"
+  },
+  {
     "id": "cli.host.err.missing_path",
     "description": "Reply of a host command, err missing path",
     "other": "chemin manquant"
@@ -10535,6 +10540,176 @@
     "id": "cli.host.fault.connection_request_level",
     "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
     "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
+  },
+  {
+    "id": "cli.help.cmd.agent.rename",
+    "description": "Aide de la commande agent.rename",
+    "other": "renommer un agent : le nom vient en premier, le nouveau nom ensuite ; refusé tant que l'agent a des jetons de bot"
+  },
+  {
+    "id": "cli.help.cmd.agent.delete",
+    "description": "Aide de la commande agent.delete",
+    "other": "supprimer un agent et son dossier ; refusé tant que l'agent a des jetons de bot"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_description",
+    "description": "Aide de la commande agent.set-description",
+    "other": "définir la description sur une ligne d'un agent ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_color",
+    "description": "Aide de la commande agent.set-color",
+    "other": "définir la couleur d'un agent en #rrggbb ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_avatar",
+    "description": "Aide de la commande agent.set-avatar",
+    "other": "définir l'avatar d'un agent, un seul mot ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_language",
+    "description": "Aide de la commande agent.set-language",
+    "other": "définir la langue d'un agent ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_tags",
+    "description": "Aide de la commande agent.set-tags",
+    "other": "remplacer les tags d'un agent, séparés par des virgules ; une valeur vide les efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_model",
+    "description": "Aide de la commande agent.set-model",
+    "other": "définir le modèle d'un agent ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_host",
+    "description": "Aide de la commande agent.set-host",
+    "other": "définir l'hôte par défaut d'un agent ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_account",
+    "description": "Aide de la commande agent.set-account",
+    "other": "définir le compte par défaut d'un agent ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_fallback",
+    "description": "Aide de la commande agent.set-fallback",
+    "other": "régler le repli d'un agent : on ou off active ou coupe le passage à un autre compte, un nom de modèle en fait le modèle vers lequel une session bascule quand son fournisseur n'a plus de quota, inherit retire les deux"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_budget",
+    "description": "Aide de la commande agent.set-budget",
+    "other": "régler le plafond de coût des sessions d'un agent en dollars (session-cost), et ses budgets de rappel mémoire et de compétences en jetons estimés (drapeaux historiques, voir set-memory-budget) ; un drapeau absent garde sa valeur"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_memory_budget",
+    "description": "Help of the command agent set-memory-budget",
+    "other": "régler les budgets de rappel mémoire et de compétences d'un agent en jetons estimés ; un drapeau absent garde sa valeur"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_default",
+    "description": "Aide de la commande agent.set-default",
+    "other": "faire d'un agent l'agent par défaut, utilisé par une session créée sans agent ; une valeur vide l'efface"
+  },
+  {
+    "id": "cli.help.param.agent.name",
+    "description": "Aide d'un paramètre d'une commande agent",
+    "other": "le nom de l'agent"
+  },
+  {
+    "id": "cli.help.param.agent.new_name",
+    "description": "Aide d'un paramètre d'une commande agent",
+    "other": "le nouveau nom de l'agent"
+  },
+  {
+    "id": "cli.help.param.agent.value",
+    "description": "Aide d'un paramètre d'une commande agent",
+    "other": "la nouvelle valeur ; une valeur vide efface le champ"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.memory_recall",
+    "description": "Aide d'un paramètre d'une commande agent",
+    "other": "budget de rappel mémoire, en jetons estimés"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.skills_menu",
+    "description": "Aide d'un paramètre d'une commande agent",
+    "other": "budget du menu des skills, en jetons estimés"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.skills_expansion",
+    "description": "Aide d'un paramètre d'une commande agent",
+    "other": "budget de développement des skills, en jetons estimés"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.session_cost",
+    "description": "Help of a parameter of an agent command",
+    "other": "plafond de coût par défaut des sessions de l'agent, en dollars ; 0 le retire"
+  },
+  {
+    "id": "cli.host.agent.renamed",
+    "description": "Reply of a host command, agent renamed",
+    "other": "agent {{.Name}} renommé en {{.NewName}}."
+  },
+  {
+    "id": "cli.host.agent.deleted",
+    "description": "Reply of a host command, agent deleted",
+    "other": "agent {{.Name}} supprimé."
+  },
+  {
+    "id": "cli.host.agent.deleted_sessions",
+    "description": "Reply of a host command, sessions still carry the name of a deleted agent, Name names the agent and Sessions lists them",
+    "other": "attention : des sessions portent encore le nom de l'agent supprimé {{.Name}} : {{.Sessions}}. Elles n'ont pas été arrêtées et gardent ce nom."
+  },
+  {
+    "id": "cli.host.agent.field_set",
+    "description": "Reply of a host command, one agent profile field set",
+    "other": "{{.Field}} de l'agent {{.Name}} mis à jour."
+  },
+  {
+    "id": "cli.host.agent.budget_set",
+    "description": "Reply of a host command, agent budgets set",
+    "other": "budgets de l'agent {{.Name}} mis à jour (s'applique aux nouvelles sessions)."
+  },
+  {
+    "id": "cli.host.agent.default_set",
+    "description": "Reply of a host command, default agent set",
+    "other": "agent par défaut défini sur {{.Name}}."
+  },
+  {
+    "id": "cli.host.agent.default_cleared",
+    "description": "Reply of a host command, default agent cleared",
+    "other": "agent par défaut effacé."
+  },
+  {
+    "id": "cli.host.err.agent_value",
+    "description": "Reply of a host command, agent profile value refused, Field names the field and Value the value given",
+    "other": "valeur invalide pour {{.Field}} : {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.agent_has_bot",
+    "description": "Reply of a host command, agent has bot tokens so it cannot be renamed or deleted, Name names the agent",
+    "other": "l'agent {{.Name}} a des jetons de bot sur une passerelle : retirez-les avant de le renommer ou de le supprimer."
+  },
+  {
+    "id": "cli.host.err.agent_invalid_name",
+    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
+    "other": "nom d'agent invalide : {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.agent_exists",
+    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
+    "other": "l'agent {{.Name}} existe déjà"
+  },
+  {
+    "id": "cli.host.err.agent_not_found",
+    "description": "Reply of a host command, no agent with that name, Name names the agent",
+    "other": "aucun agent {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.agent_skills_budget_read",
+    "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
+    "other": "impossible de lire le budget des compétences de l'agent {{.Name}}"
   },
   {
     "id": "cli.help.cmd.org.create",

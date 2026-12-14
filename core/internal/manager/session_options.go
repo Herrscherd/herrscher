@@ -15,6 +15,7 @@ const nonNegativeHint = "use a non-negative integer"
 type budgetCaps struct {
 	cost, cohortCost     float64
 	tokens, cohortTokens uint64
+	costGiven            bool
 }
 
 type sessionOptions struct {
@@ -65,6 +66,7 @@ func parseBudgetCaps(input contracts.Input) (budgetCaps, error) {
 	if caps.cost, err = optionalFloat(input, "cost-cap"); err != nil {
 		return budgetCaps{}, err
 	}
+	caps.costGiven = hasValue(input, "cost-cap")
 	tokens, err := optionalNonNegative(input, "token-cap")
 	if err != nil {
 		return budgetCaps{}, err
@@ -79,6 +81,11 @@ func parseBudgetCaps(input contracts.Input) (budgetCaps, error) {
 	}
 	caps.cohortTokens = nonNegativeCount(cohortTokens)
 	return caps, nil
+}
+
+func hasValue(input contracts.Input, key string) bool {
+	value, ok := input.Lookup(key)
+	return ok && value != ""
 }
 
 func optionalFloat(input contracts.Input, key string) (float64, error) {

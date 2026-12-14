@@ -68,6 +68,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
 	hdl.SetBotTokens(voices)
+	hdl.SetKnownHost(func(name string) bool {
+		_, known := hostState.FindHost(name)
+		return known
+	})
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, instID, worktrees, sessions, models, options.workspaces)
 	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
 	warnMCPPending(options.Warnings, sessions.cliMessages, options.live.Get, hostState)
@@ -253,6 +257,9 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetModelValidator(func(vendor, modelID string) error {
 		return validateModelChoice(models, vendor, modelID)
 	})
+	hdl.SetModelOwner(func(modelID string) (string, error) {
+		return modelVendor(models, modelID)
+	})
 	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
 		return validateEffortChoice(models, cmd, modelID, effort)
 	})
@@ -301,6 +308,14 @@ func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
 		return &modelBackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
 	}
 	return nil
+}
+
+func modelVendor(models *ModelDiscovery, modelID string) (string, error) {
+	entry, err := LookupModelWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	if err != nil {
+		return "", err
+	}
+	return entry.Vendor, nil
 }
 
 func validateEffortChoice(models *ModelDiscovery, cmd, modelID, effort string) error {

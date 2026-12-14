@@ -27,15 +27,16 @@ const maxCronLookahead = 366 * 24 * time.Hour
 // Schedule est un horaire persiste. Session et Agent sont deux cibles
 // mutuellement exclusives, Every et Cron deux cadences mutuellement exclusives.
 type Schedule struct {
-	Name    string `json:"name"`
-	Session string `json:"session,omitempty"`
-	Agent   string `json:"agent,omitempty"`
-	Project string `json:"project,omitempty"`
-	Task    string `json:"task"`
-	Every   string `json:"every,omitempty"`
-	Cron    string `json:"cron,omitempty"`
-	Grace   string `json:"grace,omitempty"`
-	Paused  bool   `json:"paused,omitempty"`
+	Name      string `json:"name"`
+	Session   string `json:"session,omitempty"`
+	Agent     string `json:"agent,omitempty"`
+	Project   string `json:"project,omitempty"`
+	ProjectID string `json:"projectId,omitempty"`
+	Task      string `json:"task"`
+	Every     string `json:"every,omitempty"`
+	Cron      string `json:"cron,omitempty"`
+	Grace     string `json:"grace,omitempty"`
+	Paused    bool   `json:"paused,omitempty"`
 	// LastRun est le point d'ou la prochaine fenetre se compte, en RFC3339 : le
 	// dernier tir qui a effectivement atteint une session, ou l'instant ou une
 	// fenetre perimee a ete abandonnee (voir Stale). Vide veut dire jamais tire,

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -37,12 +38,12 @@ func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang
 		Param("cron", clitext.CmdParamScheduleAddCron, false).
 		Param("task", clitext.CmdParamScheduleAddTask, true).
 		Param("grace", clitext.CmdParamScheduleAddGrace, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			now, err := currentScheduleTime(messages)
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(addSchedule(cliMessages, lang(), store, agents, input, now))
+			return cli.Data(addSchedule(cmdCtx, cliMessages, lang(), store, agents, input, now))
 		})
 }
 
@@ -54,7 +55,7 @@ func currentScheduleTime(messages *hostMessages) (time.Time, error) {
 	return clock(), nil
 }
 
-func addSchedule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, agents agentLookup, input contracts.Input, now time.Time) (string, error) {
+func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, agents agentLookup, input contracts.Input, now time.Time) (string, error) {
 	sched := schedule.Schedule{
 		Name:      strings.TrimSpace(input.Get(paramName)),
 		Session:   strings.TrimSpace(input.Get(paramSession)),
@@ -69,6 +70,14 @@ func addSchedule(cliMessages *clitext.Messages, lang i18n.Language, store *state
 	if err := checkNewSchedule(store, agents, sched, now); err != nil {
 		return "", err
 	}
+	projectName, projectID, err := scheduleProject(store, sched)
+	if err != nil {
+		return "", err
+	}
+	if err := requireScheduleWriter(store, principalOf(ctx), projectName); err != nil {
+		return "", err
+	}
+	sched.ProjectID = projectID
 	if err := store.PutSchedule(sched); err != nil {
 		return "", err
 	}
@@ -78,6 +87,27 @@ func addSchedule(cliMessages *clitext.Messages, lang i18n.Language, store *state
 		out += text.Text(clitext.HostScheduleNoSession, clitext.Params{clitext.ParamName: sched.Session})
 	}
 	return out, nil
+}
+
+func scheduleProject(store *state.State, sched schedule.Schedule) (string, string, error) {
+	name := sched.Project
+	if name == "" && sched.Session != "" {
+		if sess, ok := store.FindSession(sched.Session); ok {
+			name = sess.Project
+		}
+	}
+	project, ok := store.FindProject(name)
+	if !ok {
+		return "", "", nil
+	}
+	return project.Name, project.ID, nil
+}
+
+func requireScheduleWriter(store *state.State, principal authz.Principal, project string) error {
+	if project == "" || principal.ID == authz.LocalPrincipal {
+		return nil
+	}
+	return projectRoleFault(store.RequireProjectRole(project, personOf(store, principal), state.ProjectRoleWrite))
 }
 
 func checkNewSchedule(store *state.State, agents agentLookup, definition schedule.Schedule, now time.Time) error {

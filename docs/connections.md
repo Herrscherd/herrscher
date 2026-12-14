@@ -94,6 +94,12 @@ that person holds on the connection, then prints how many it ended.
 the super admin, and for anyone else the shares of the connections they hold the
 Gérer right on.
 
+Each share records its origin: `command` for a share made with `connection share`,
+`always` for an answer of "always" to an access question, and `chat` for an
+answer to a `connection request`. A share read from a state written before
+origins existed reads as `command`. `connection list --shared`
+prints the origin in its text and JSON forms, and never a token.
+
 A share belongs to the connection it names. Removing the connection, or a
 connection that is no longer listed when the marks are tidied, drops its shares,
 and so does attaching the connection to another owner.
@@ -110,6 +116,66 @@ Provider keys (`provider:<provider>`) and gateways (`gateway:<vendor>`) belong t
 the daemon configuration, not to a person: they are not shared, and every
 session leases them at the `écrire` level.
 
+## Access questions
+
+A lease for a person who holds no share on a connection is refused at once, with
+a message naming the connection and the missing share. The lease never waits for
+the owner. In the same instant the daemon opens an access question for that
+person and that connection, at the level the lease needs: `administrer` for the
+raw token of a connection. A lease routed through a gateway asks for `lire`
+whatever the backend will do with it, because the daemon does not know the level
+of a routed lease when it launches the backend.
+
+The question is posted in the owner's most recently active live session, as an
+approval prompt with three buttons: `once`, `always` and `deny`. It also appears
+in `approve list`, and any client can answer it:
+
+- `approve allow <id>` answers `once`.
+- `approve allow <id> --always` answers `always`.
+- `approve deny <id>` answers `deny`.
+
+If the owner has no live session, the question stays pending until it expires
+after 24 hours. While a question is pending for the same connection, person and
+level, a further refusal opens no second question. The person tries again once
+the owner has answered.
+
+Only the owner of the connection, or a person holding the Gérer right on it, can
+answer, from a button or from `approve`. A button press carries the identity of
+the person who clicked, and the host checks that identity as it checks a typed
+command. Anyone else is refused, and the question stays open.
+
+The answers persist in the state:
+
+- `once` grants that person the connection at that level for one hour. The first
+  lease of that person at that level spends the grant. If the backend cannot be
+  built after the grant was spent, the grant is given back. A grant not spent in
+  an hour expires. A later `once` at the same level replaces an earlier one, and
+  a `once` at another level leaves it in place.
+- `always` writes a share at the requested level, with the origin `always` and
+  the answerer as the person who granted it. Later leases come from the share.
+- `deny` refuses that person the connection for 24 hours. While it lasts, the
+  question is not asked again and leases are refused. A denial also drops the
+  `once` grant that person still holds on the connection. Creating a share for
+  that person clears the denial.
+
+A question that expires without an answer persists nothing: the next refusal
+asks again.
+
+`connection request <type:name> [--access <level>]` opens the same question for
+the caller, from a chat or a terminal, with the origin `chat`. A person who already
+owns the connection or holds a share on it gets a message saying so, without a
+question. The level is one of `lire`, `écrire`, `envoyer` and `administrer`, `lire`
+by default; any other value is refused with the list of levels. An unknown
+connection is refused at once. An agent may run `connection request`, and only
+that: it cannot share, unshare, add or revoke a connection.
+
+A one-shot seed (`herrscher session seed` run without the daemon) refuses its lease
+directly, without a question, because no owner is present to answer one. A
+seed started by the daemon asks the owner like any other session.
+
+The four levels are global to the contracts: the list of levels a connection
+offers is therefore this same list, for every connection type.
+
 ## Commands
 
 | Command | What it does | Who runs it |
@@ -122,6 +188,7 @@ session leases them at the `écrire` level.
 | `connection share <type:name> <person> [--access <level>]` | Gives a person a level on a connection. | Gérer right on the connection |
 | `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
 | `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
+| `connection request <type:name> [--access <level>]` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
 | `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
 
 A computed connection is created by the verb of its source:
@@ -345,8 +412,7 @@ of the connection, so a session that still holds the old grant is refused with a
 
 Not covered yet:
 
-- The access request flow of issue #436 (a session asks, the owner answers
-  once, always or no), shares toward an agent or a project, and the per-type
-  levels such as read, write or use.
+- Shares toward an agent or a project, and per-type levels such as read, write
+  or use: the levels are the four global ones.
 - Sharing with an organization, issue #438.
 - The OAuth relay for connectors is a separate issue.

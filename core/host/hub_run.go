@@ -374,7 +374,8 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
-	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: prWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}) {
+	movesStopped := deps.moves.stopped()
+	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: prWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}
 	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {

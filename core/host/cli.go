@@ -36,6 +36,7 @@ type hostDeps struct {
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
 	connectors *connectorHost
+	moves      *moveRuns
 }
 
 type coordinatorSlot struct {
@@ -93,7 +94,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return nil, hostDeps{}, err
 	}
 	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
-	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)...)
+	moves := newMoveRuns(ctx)
+	moveVerbs := append([]contracts.Cmd{sessionMoveCmd(sessions.cliMessages, options.live.Get, hostState, placer, sessions, sup, partDir, moves), handoff, mcpWeightVerb(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderVerb(sessions.messages, hostState, hdl.MCPKeeper(), sessions)}, mcpRegistryVerbs(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)...)
 	if err := addVerbs(reg, moveVerbs...); err != nil {
 		return nil, hostDeps{}, err
 	}
@@ -124,7 +126,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter) error {
@@ -439,7 +441,7 @@ func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Op
 	hosted := newConnectorHost(sessions.messages, sessions.cliMessages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.cliMessages))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
-	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog, &sessions.relay); err != nil {
+	if err := addConnectionCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, catalog, &sessions.relay, sessions); err != nil {
 		return nil, err
 	}
 	return hosted, nil

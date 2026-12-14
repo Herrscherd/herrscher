@@ -7,10 +7,12 @@ import (
 	"time"
 )
 
-// The kind of target a share names, and the origin of a share made by a command.
+// The kind of target a share names, and the origins a share can carry: a command, an answer of "always" to an access question, or an accepted chat request.
 const (
 	ShareToPerson      = "person"
 	ShareOriginCommand = "command"
+	ShareOriginAlways  = "always"
+	ShareOriginChat    = "chat"
 )
 
 var (
@@ -78,7 +80,7 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 		return err
 	}
 	share.ID = ShareID(share.Connection, share.Kind, share.Target)
-	previous := slices.Clone(s.Shares)
+	previous, previousGrants := slices.Clone(s.Shares), slices.Clone(s.AccessGrants)
 	if idx := s.shareIndexLocked(share.ID); idx >= 0 {
 		share.CreatedAt = s.Shares[idx].CreatedAt
 		share.LastUsed = s.Shares[idx].LastUsed
@@ -86,7 +88,9 @@ func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) 
 	} else {
 		s.Shares = append(s.Shares, share)
 	}
-	return s.saveOrRevertLocked(func() { s.Shares = previous })
+	s.clearDenialLocked(share.Connection, share.Target)
+	s.AccessGrants = liveGrants(s.AccessGrants, time.Now())
+	return s.saveOrRevertLocked(func() { s.Shares, s.AccessGrants = previous, previousGrants })
 }
 
 func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, error)) error {
@@ -148,6 +152,17 @@ func (s *State) checkShareTargetLocked(kind, target string) error {
 		return fmt.Errorf("%w: %q", ErrShareKindUnsupported, kind)
 	}
 	return nil
+}
+
+func (s *State) ensureShareOriginsLocked() bool {
+	dirty := false
+	for idx := range s.Shares {
+		if s.Shares[idx].Origin == "" {
+			s.Shares[idx].Origin = ShareOriginCommand
+			dirty = true
+		}
+	}
+	return dirty
 }
 
 func (s *State) dropSharesOfLocked(connID string) {

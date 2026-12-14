@@ -508,6 +508,11 @@
     "other": "autoriser {{.Request}} ?"
   },
   {
+    "id": "access.prompt",
+    "description": "La question que pose au propriétaire d'une connexion une personne qui demande à l'utiliser, Person nomme qui demande et Connection la connexion",
+    "other": "{{.Person}} demande à utiliser {{.Connection}} : une fois, toujours ou refuser ?"
+  },
+  {
     "id": "approval.hint",
     "description": "La ligne qui indique à l'opérateur comment répondre à une approbation en ligne de commande, Command est la commande approve et Help la commande d'aide",
     "other": " (répondez avec `{{.Command}}`, voir `{{.Help}}`)"

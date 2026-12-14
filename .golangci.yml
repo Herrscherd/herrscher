@@ -316,6 +316,9 @@ linters:
       - path: ^core/host/(coordinator|coordinator_test)\.go$
         linters: [misspell]
         text: "^`(conflit|existant|partiel)` is a misspelling"
+      - path: ^core/host/access_question\.go$
+        linters: [misspell]
+        text: "^`administrer` is a misspelling"
       - path: ^core/host/backendenv\.go$
         linters: [gosec]
         text: "^G101:"

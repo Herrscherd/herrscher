@@ -16,12 +16,16 @@ import (
 
 func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, hostState *state.State) error {
 	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": strings.Join(authz.GrantableRoles(), ", ")})
+	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": strings.Join(mappableRoles(), ", ")})
 	return addVerbs(
 		reg,
 		roleListVerb(cliMessages, lang, hostState),
 		roleGrantVerb(cliMessages, lang, hostState),
 		roleRevokeVerb(cliMessages, lang, hostState),
 		roleShowVerb(cliMessages, lang, hostState),
+		roleMapAddVerb(cliMessages, lang, hostState),
+		roleMapRemoveVerb(cliMessages, lang, hostState),
+		roleMapListVerb(cliMessages, lang, hostState),
 	)
 }
 

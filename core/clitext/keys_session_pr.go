@@ -36,6 +36,7 @@ const (
 	SessionPRNoOrigin          = "cli.session.pr.no_origin"
 	SessionPROriginRead        = "cli.session.pr.origin_read"
 	SessionPRUnpushed          = "cli.session.pr.unpushed"
+	SessionPRRedirected        = "cli.session.pr.redirected"
 	SessionPRNoBase            = "cli.session.pr.no_base"
 	SessionPRWrongHost         = "cli.session.pr.wrong_host"
 	SessionPRNotConnected      = "cli.session.pr.not_connected"
@@ -91,6 +92,7 @@ const (
 	ParamNumber     = "Number"
 	ParamTitle      = "Title"
 	ParamHead       = "Head"
+	ParamLive       = "Live"
 	ParamBase       = "Base"
 	ParamMerge      = "Merge"
 	ParamAuthor     = "Author"
@@ -138,6 +140,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRNoOrigin:          {ParamPath},
 		SessionPROriginRead:        {ParamPath},
 		SessionPRUnpushed:          {ParamBranch},
+		SessionPRRedirected:        nil,
 		SessionPRNoBase:            nil,
 		SessionPRWrongHost:         {ParamHost},
 		SessionPRNotConnected:      {ParamForge},

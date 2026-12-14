@@ -83,15 +83,14 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil {
 		return sessionEndTarget{}, err
 	}
-	branch, err := p.git(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || branch == "" {
-		return sessionEndTarget{}, p.messages.Failure(language, errSessionEndDetached, errSessionEndDetached.key, clitext.Params{clitext.ParamName: escapeLine(name)})
-	}
-	repo, err := prOriginRepo(ctx, dir)
+	branch, detached, err := p.currentBranch(ctx, dir)
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}
-	credentials, err := p.grant(ctx, language, repo, contracts.EffectWrite)
+	if detached {
+		return sessionEndTarget{}, p.messages.Failure(language, errSessionEndDetached, errSessionEndDetached.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectWrite)
 	if err != nil {
 		return sessionEndTarget{}, err
 	}
@@ -187,7 +186,7 @@ func (p sessionPRs) deleteLocalBranch(ctx context.Context, target sessionEndTarg
 	if target.headMerged && p.forgeHoldsHead(ctx, target) {
 		return p.forceDeleteLocalBranch(ctx, target), branchParams(target)
 	}
-	if _, err := p.git(ctx, target.common, nil, "--git-dir="+target.common, "branch", "-d", target.branch); err != nil {
+	if _, err := p.git(ctx, target.common, nil, "branch", "-d", target.branch); err != nil {
 		if target.headMerged {
 			return clitext.SessionEndLocalUnverified, branchParams(target)
 		}
@@ -197,7 +196,7 @@ func (p sessionPRs) deleteLocalBranch(ctx context.Context, target sessionEndTarg
 }
 
 func (p sessionPRs) checkedOutPath(ctx context.Context, target sessionEndTarget) (string, bool, error) {
-	listed, err := p.git(ctx, target.common, nil, "--git-dir="+target.common, "worktree", "list", "--porcelain")
+	listed, err := p.git(ctx, target.common, nil, "worktree", "list", "--porcelain")
 	if err != nil {
 		return "", false, err
 	}
@@ -221,7 +220,7 @@ func worktreeOf(porcelain, ref string) (string, bool) {
 
 func (p sessionPRs) forceDeleteLocalBranch(ctx context.Context, target sessionEndTarget) clitext.Key {
 	ref := "refs/heads/" + target.branch
-	if _, err := p.git(ctx, target.common, nil, "--git-dir="+target.common, "update-ref", "-d", ref, target.head); err != nil {
+	if _, err := p.git(ctx, target.common, nil, "update-ref", "-d", ref, target.head); err != nil {
 		return clitext.SessionEndLocalUnverified
 	}
 	return clitext.SessionEndLocalDeleted
@@ -229,7 +228,7 @@ func (p sessionPRs) forceDeleteLocalBranch(ctx context.Context, target sessionEn
 
 func (p sessionPRs) forgeHoldsHead(ctx context.Context, target sessionEndTarget) bool {
 	ref := pullRequestHeadRef(target.record.Number)
-	listed, err := p.git(ctx, target.common, target.env, "--git-dir="+target.common, "ls-remote", originRemote, ref)
+	listed, err := p.git(ctx, target.common, target.env, "ls-remote", originRemote, ref)
 	if err != nil {
 		return false
 	}
@@ -242,13 +241,13 @@ func pullRequestHeadRef(number int) string {
 }
 
 func (p sessionPRs) deleteRemoteBranch(ctx context.Context, target sessionEndTarget) error {
-	listed, err := p.git(ctx, target.common, target.env, "--git-dir="+target.common, "ls-remote", "--heads", originRemote, "refs/heads/"+target.branch)
+	listed, err := p.git(ctx, target.common, target.env, "ls-remote", "--heads", originRemote, "refs/heads/"+target.branch)
 	if err != nil {
 		return err
 	}
 	if listed == "" {
 		return nil
 	}
-	_, err = p.git(ctx, target.common, target.env, "--git-dir="+target.common, "push", "--quiet", originRemote, "--delete", target.branch)
+	_, err = p.git(ctx, target.common, target.env, "push", "--quiet", originRemote, "--delete", target.branch)
 	return err
 }

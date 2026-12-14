@@ -4501,6 +4501,11 @@
     "other": "refusé : l'option git {{.Option}} n'est pas connue de herrscher, elle pourrait masquer la commande lancée"
   },
   {
+    "id": "cli.worktree.git_redirect_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_redirect_refused)",
+    "other": "refusé : {{.Option}} ferait pointer git vers un autre dépôt, une autre arborescence, un autre espace de noms ou un autre préfixe de chemin que celui que herrscher protège"
+  },
+  {
     "id": "cli.worktree.git_verb_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
     "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"
@@ -6311,8 +6316,8 @@
   },
   {
     "id": "cli.connect.logout_revoke",
-    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur le forge",
-    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur le forge, ouvrez {{.URL}}"
+    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur la forge",
+    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur la forge, ouvrez {{.URL}}"
   },
   {
     "id": "cli.health.group.forge",
@@ -6766,6 +6771,11 @@
     "other": "la branche {{.Branch}} n'est pas poussée sur origin à son commit courant, la pousser d'abord"
   },
   {
+    "id": "cli.session.pr.redirected",
+    "description": "Error: the repository configuration redirects origin to another address, for a pull request step",
+    "other": "le dépôt redirige origin vers une autre adresse : l'étape de pull request est refusée, rien n'a été envoyé"
+  },
+  {
     "id": "cli.session.pr.no_base",
     "description": "Error: no base branch was given and origin has no default branch",
     "other": "aucun origin/HEAD local pour lire la branche par défaut : passer --base"
@@ -6967,7 +6977,7 @@
   },
   {
     "id": "cli.session.ci.no_log",
-    "description": "Remplacement du journal d'un check en échec quand le forge n'en donne aucun",
+    "description": "Remplacement du journal d'un check en échec quand la forge n'en donne aucun",
     "other": "Le forge ne donne aucun journal lisible pour ce check. Travaillez à partir de la page du check et de son nom."
   },
   {
@@ -7459,6 +7469,86 @@
     "id": "cli.session.pr.replied",
     "description": "Reply of session pr reply",
     "other": "réponse postée dans un fil de revue de la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.approve",
+    "description": "Help of the command session pr approve",
+    "other": "approuver la pull request d'une session par une revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.request_changes",
+    "description": "Help of the command session pr request-changes",
+    "other": "demander des modifications sur la pull request d'une session, avec le texte de la revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.merge",
+    "description": "Help of the command session pr merge",
+    "other": "fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne"
+  },
+  {
+    "id": "cli.help.param.session.pr.verdict_body",
+    "description": "Help of the parameter body of session pr approve and request-changes",
+    "other": "le texte de la revue, en Markdown (obligatoire pour request-changes)"
+  },
+  {
+    "id": "cli.help.param.session.pr.confirm",
+    "description": "Help of the parameter confirm of session pr merge",
+    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+  },
+  {
+    "id": "cli.session.pr.approved",
+    "description": "Reply of session pr approve",
+    "other": "pull request #{{.Number}} approuvée"
+  },
+  {
+    "id": "cli.session.pr.changes_requested",
+    "description": "Reply of session pr request-changes",
+    "other": "modifications demandées sur la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.merged",
+    "description": "Reply of session pr merge",
+    "other": "pull request #{{.Number}} fusionnée par un commit de fusion"
+  },
+  {
+    "id": "cli.session.pr.head_moved",
+    "description": "Error: the head of the pull request is no longer the one the action named",
+    "other": "la tête de la pull request #{{.Number}} n'est plus {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_changed",
+    "description": "Erreur : la fusion a constaté que la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
+    "other": "la tête de la pull request #{{.Number}} est {{.Live}}, pas {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_unrecorded",
+    "description": "Error: the session records no head for its pull request",
+    "other": "la pull request #{{.Number}} n'a pas de tête enregistrée : lance d'abord session pr status, rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_unconfirmed",
+    "description": "Error: session pr merge ran without a valid --confirm head",
+    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_refused",
+    "description": "Error: the forge refused the merge with the state of the pull request",
+    "other": "la forge a refusé la fusion de la pull request #{{.Number}} : elle est {{.Merge}}"
+  },
+  {
+    "id": "cli.session.pr.review_body_required",
+    "description": "Error: session pr request-changes ran with no text",
+    "other": "une demande de modifications exige un texte : rien n'a été envoyé à la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.write_refused",
+    "description": "Error: the forge refused the review or the merge as invalid",
+    "other": "la forge a refusé l'écriture sur la pull request #{{.Number}} comme invalide"
+  },
+  {
+    "id": "cli.session.pr.review_unsupported",
+    "description": "Error: the forge plugin cannot move a pull request through review",
+    "other": "la forge {{.Forge}} ne permet pas d'approuver, de demander des modifications ni de fusionner une pull request depuis herrscher"
   },
   {
     "id": "cli.health.facts.rtk",

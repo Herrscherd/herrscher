@@ -89,3 +89,20 @@ func TestAnUnknownElementKindOrVisibilityIsRefused(t *testing.T) {
 		t.Fatal("an unknown visibility was accepted")
 	}
 }
+
+func TestAPrivateRepositoryIsHiddenFromAReadOnlyMemberInJSONToo(t *testing.T) {
+	h, _ := governedShopWithRepos(t)
+	if _, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "repo", "ref", "web", "visibility", "private")); err != nil {
+		t.Fatalf("the admin hides web: %v", err)
+	}
+	in := args("name", "shop")
+	in.JSON = true
+	res, err := h.projectShowRun(asPrincipal("chat:2"), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, ok := res.Data().(string)
+	if !ok || strings.Contains(body, "web") || !strings.Contains(body, "api") {
+		t.Fatalf("read-only member's JSON shows %q, want api only", body)
+	}
+}

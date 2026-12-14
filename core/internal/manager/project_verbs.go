@@ -144,7 +144,8 @@ func (h *Handler) projectShowRun(ctx context.Context, input contracts.Input) (co
 	if !h.st.ProjectVisibleTo(project.Name, h.viewerOf(ctx)) {
 		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
-	return h.projectReply(input, project, projectRow(h, h.projectAsSeenBy(ctx, project)))
+	seen := h.projectAsSeenBy(ctx, project)
+	return h.projectReply(input, seen, projectRow(h, seen))
 }
 
 func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

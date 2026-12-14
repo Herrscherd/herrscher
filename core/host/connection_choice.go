@@ -22,7 +22,7 @@ func sharedConnectionOf(store *state.State, person, vendor string, live map[stri
 		if mark.Type != vendor || !live[mark.ID] {
 			continue
 		}
-		if _, shared := store.ShareOf(mark.ID, person); shared {
+		if _, shared := store.ShareOf(mark.ID, person); shared && store.KeepsOrgAccess(mark.ID, person) {
 			return mark.ID
 		}
 	}

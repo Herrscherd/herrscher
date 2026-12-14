@@ -70,8 +70,8 @@ func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
-	if !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a session without a person moves: err = %v, want errProjectRoleTooLow", err)
+	if !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("a session without a person moves: err = %v, want state.ErrCallerUnlinked", err)
 	}
 }
 
@@ -85,7 +85,7 @@ func TestASessionOutsideAProjectNeedsNoRoleToBeMoved(t *testing.T) {
 	}
 }
 
-func TestASessionWithoutAPersonActsForTheLocalPersonOfAGovernedProject(t *testing.T) {
+func TestASessionWithoutAPersonIsUnlinkedEvenForTheLocalAdminOfAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	if err := st.AddProjectMember("shop", state.LocalPersonID, state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
@@ -93,7 +93,8 @@ func TestASessionWithoutAPersonActsForTheLocalPersonOfAGovernedProject(t *testin
 	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan"); err != nil {
-		t.Fatalf("a session without a person is refused for the local admin: err = %v", err)
+	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
+	if !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("a session without a person acts for the local admin: err = %v, want state.ErrCallerUnlinked", err)
 	}
 }

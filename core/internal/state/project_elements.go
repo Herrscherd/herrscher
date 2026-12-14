@@ -167,7 +167,7 @@ func (s *State) ElementVisibleTo(project string, kind ElementKind, ref, person, 
 		return true
 	}
 	if !target.governed() {
-		return visibility != VisibilityPrivate || person == LocalPersonID
+		return visibility != VisibilityPrivate || Actor{Person: person}.IsLocal()
 	}
 	role, member := s.memberRoleLocked(target.Members, person)
 	if !member {

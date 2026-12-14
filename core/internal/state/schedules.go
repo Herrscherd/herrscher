@@ -21,7 +21,8 @@ func (s *State) SnapshotSchedules() []schedule.Schedule {
 func (s *State) RequireScheduleCreator(sched schedule.Schedule) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if sched.CreatedBy == LocalPersonID {
+	creator := s.creatorActorLocked(sched.CreatedBy)
+	if creator.IsLocal() {
 		return nil
 	}
 	reached, err := s.scheduleProjectsLocked(sched)
@@ -29,7 +30,7 @@ func (s *State) RequireScheduleCreator(sched schedule.Schedule) error {
 		return err
 	}
 	for _, idx := range reached {
-		if err := s.requireRoleAtLocked(idx, s.creatorActorLocked(sched.CreatedBy), ProjectRoleWrite); err != nil {
+		if err := s.requireRoleAtLocked(idx, creator, ProjectRoleWrite); err != nil {
 			return err
 		}
 	}
@@ -105,7 +106,7 @@ func (s *State) PutSchedule(sched schedule.Schedule) error {
 }
 
 func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor Actor) error {
-	if actor.Person == LocalPersonID {
+	if actor.IsLocal() {
 		return nil
 	}
 	reached, err := s.scheduleProjectsLocked(sched)

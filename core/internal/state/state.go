@@ -568,7 +568,6 @@ func (s *State) addSessionLocked(sess Session) error {
 	if sess.MemoryProject != "" && sess.MemoryProjectID == "" {
 		sess.MemoryProjectID = s.projectIDOfLocked(sess.MemoryProject)
 	}
-	sess.Person = PersonOrLocal(sess.Person)
 	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)
 	if err := s.saveLocked(); err != nil {

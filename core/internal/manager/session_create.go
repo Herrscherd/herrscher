@@ -35,6 +35,10 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	actor, actorErr := h.actorOfCaller(ctx)
+	if actorErr != nil {
+		return contracts.Result{}, actorErr
+	}
 	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
 		return contracts.Result{}, writerErr
 	}
@@ -57,7 +61,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		runDir = place.repo
 	}
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
-	sess.Person = h.personOfCaller(ctx)
+	sess.Person = actor.Person
 	sess.Guest = h.openedByGuest(ctx)
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
@@ -121,10 +125,6 @@ func (h *Handler) openedByGuest(ctx context.Context) bool {
 	}
 	_, linked := h.st.PersonOf(principal)
 	return !linked
-}
-
-func (h *Handler) personOfCaller(ctx context.Context) string {
-	return h.st.PersonOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
 func (h *Handler) actorOfCaller(ctx context.Context) (state.Actor, error) {

@@ -165,7 +165,7 @@ func (s *State) requireProjectAdminLocked(project string, actor Actor) error {
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoProject, project)
 	}
-	if !s.Projects[idx].governed() && actor.Linked() && actor.Person != LocalPersonID {
+	if !s.Projects[idx].governed() && actor.Linked() && !actor.IsLocal() {
 		return &ProjectRoleError{Project: project, Person: actor.Person, Required: ProjectRoleAdmin}
 	}
 	return s.requireProjectRoleLocked(project, actor, ProjectRoleAdmin)
@@ -224,7 +224,7 @@ func (s *State) requireRoleAtLocked(idx int, actor Actor, required ProjectRole) 
 	if !project.governed() {
 		return nil
 	}
-	if err := actor.requireLinked(); err != nil {
+	if err := actor.RequireLinked(); err != nil {
 		return err
 	}
 	role, member := s.memberRoleLocked(project.Members, actor.Person)
@@ -307,7 +307,7 @@ func (s *State) AddProjectMember(project, member string, role ProjectRole, actor
 	if role.rank() == 0 {
 		return fmt.Errorf("%w: %q", ErrUnknownProjectRole, role)
 	}
-	if err := actor.requireLinked(); err != nil {
+	if err := actor.RequireLinked(); err != nil {
 		return err
 	}
 	if err := s.checkMemberLocked(member); err != nil {

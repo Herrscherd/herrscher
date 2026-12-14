@@ -300,14 +300,11 @@ func orgTargetOf(messages *hostMessages, raw string) (string, error) {
 }
 
 func actingPerson(ctx context.Context, messages *hostMessages, store *state.State) (string, error) {
-	principal := principalOf(ctx)
-	if person := personOf(store, principal); person != "" {
-		return person, nil
+	person, err := requiredPersonOf(store, principalOf(ctx))
+	if err != nil {
+		return "", wrapHost(messages, state.ErrOrgNotMember, "org.no_person", nil)
 	}
-	if principal.ID == authz.LocalPrincipal {
-		return state.LocalPersonID, nil
-	}
-	return "", wrapHost(messages, state.ErrOrgNotMember, "org.no_person", nil)
+	return person, nil
 }
 
 func firstOperand(input contracts.Input) string {

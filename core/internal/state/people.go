@@ -12,14 +12,6 @@ import (
 // LocalPersonID is the person who runs this machine, created on the first start.
 const LocalPersonID = "local"
 
-// PersonOrLocal names the local person when person is empty, the person of a session or a request that carries none.
-func PersonOrLocal(person string) string {
-	if person == "" {
-		return LocalPersonID
-	}
-	return person
-}
-
 var (
 	// ErrPersonExists reports an add of a person identifier that is already registered.
 	ErrPersonExists = errors.New("the person is already registered")
@@ -83,29 +75,18 @@ func (s *State) PersonOf(identity string) (string, bool) {
 	return s.personOfLocked(identity)
 }
 
-// PersonOfPrincipal returns the person a principal acts for, or the local person when the principal has no registered identity.
-func (s *State) PersonOfPrincipal(principal string) string {
-	if person, linked := s.PersonOf(principal); linked {
-		return person
-	}
-	return LocalPersonID
-}
-
 func sessionActorLocked(sess Session) Actor {
 	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess)}
 }
 
 func sessionPersonLocked(sess Session) string {
-	switch {
-	case sess.Guest:
+	if sess.Guest {
 		return ""
-	case sess.Person == "":
-		return LocalPersonID
 	}
 	return sess.Person
 }
 
-// Actor is the caller of a state operation: its principal and the person it acts for.
+// Actor is the caller of a state operation: its principal and the person it acts for, empty when it is linked to no person.
 type Actor struct {
 	Principal string
 	Person    string
@@ -121,25 +102,33 @@ func (actor Actor) Linked() bool {
 	return actor.Person != ""
 }
 
-// Label names the actor in journals and as the creator of a schedule: its person when linked, its principal otherwise.
-func (actor Actor) Label() string {
-	if actor.Linked() {
-		return actor.Person
-	}
-	return actor.Principal
+// IsLocal reports whether the actor acts for the person who runs this machine.
+func (actor Actor) IsLocal() bool {
+	return actor.Person == LocalPersonID
 }
 
-func (actor Actor) requireLinked() error {
+// RequireLinked refuses an actor that acts for no person with ErrCallerUnlinked.
+func (actor Actor) RequireLinked() error {
 	if actor.Linked() {
 		return nil
 	}
 	return fmt.Errorf("%w: %q", ErrCallerUnlinked, actor.Principal)
 }
 
-// ActorOfPrincipal resolves the actor behind a principal; only an empty principal is refused.
+const unlinkedLabelPrefix = "principal:"
+
+// Label names the actor in journals and as the creator of a schedule: its person when linked, its principal otherwise, prefixed so that no principal can pass for a person.
+func (actor Actor) Label() string {
+	if actor.Linked() {
+		return actor.Person
+	}
+	return unlinkedLabelPrefix + actor.Principal
+}
+
+// ActorOfPrincipal resolves the actor behind a principal: the local person for the local principal, the person a session or an identity belongs to, and nobody otherwise.
 func (s *State) ActorOfPrincipal(principal string) (Actor, error) {
 	if principal == "" {
-		return Actor{}, fmt.Errorf("%w: empty principal", ErrCallerUnlinked)
+		return Actor{}, ErrCallerUnlinked
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -162,6 +151,9 @@ func (s *State) actorOfPrincipalLocked(principal string) Actor {
 }
 
 func (s *State) creatorActorLocked(creator string) Actor {
+	if principal, unlinked := strings.CutPrefix(creator, unlinkedLabelPrefix); unlinked {
+		return s.actorOfPrincipalLocked(principal)
+	}
 	if s.personIndexLocked(creator) >= 0 {
 		return PersonActor(creator)
 	}
@@ -250,12 +242,6 @@ func (s *State) ensurePeopleLocked() bool {
 	if len(s.People) == 0 {
 		s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 		dirty = true
-	}
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Person == "" {
-			s.Sessions[idx].Person = LocalPersonID
-			dirty = true
-		}
 	}
 	return dirty
 }

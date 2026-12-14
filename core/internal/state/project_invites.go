@@ -22,7 +22,7 @@ func (s *State) IssueProjectInvite(project string, role ProjectRole, issuer Acto
 	if role.rank() == 0 {
 		return ErrUnknownProjectRole
 	}
-	if err := issuer.requireLinked(); err != nil {
+	if err := issuer.RequireLinked(); err != nil {
 		return err
 	}
 	if err := s.requireProjectAdminLocked(project, issuer); err != nil {
@@ -42,7 +42,7 @@ func (s *State) IssueProjectInvite(project string, role ProjectRole, issuer Acto
 func (s *State) AcceptProjectInvite(digest string, joiner Actor, now time.Time) (string, ProjectRole, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := joiner.requireLinked(); err != nil {
+	if err := joiner.RequireLinked(); err != nil {
 		return "", "", err
 	}
 	idx := slices.IndexFunc(s.ProjectInvites, func(invite ProjectInvite) bool { return invite.Digest == digest })

@@ -18,6 +18,28 @@ func TestAnUnlinkedDeviceCreatesASessionOnAnOpenProject(t *testing.T) {
 	if len(hs.wt.created) != 1 {
 		t.Fatalf("the session must run on the project's host, created = %v", hs.wt.created)
 	}
+	sess, ok := st.FindSession("demo")
+	if !ok {
+		t.Fatal("the created session is missing")
+	}
+	if sess.Person != "" {
+		t.Fatalf("an unlinked device's session acts for %q, want no person", sess.Person)
+	}
+}
+
+func TestAReservedUnverifiedLocalPrincipalIsUnlinkedOnAnOpenProject(t *testing.T) {
+	h, _, _, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	if _, err := h.sessionCreateRun(asPrincipal("unverified:local"), args("name", "demo", "project", "app")); err != nil {
+		t.Fatalf("an unverified local principal must create a session on an open project: %v", err)
+	}
+	sess, ok := st.FindSession("demo")
+	if !ok {
+		t.Fatal("the created session is missing")
+	}
+	if sess.Person != "" {
+		t.Fatalf("an unverified local principal acts for %q, want no person", sess.Person)
+	}
 }
 
 func TestAGuestSessionCreatesASessionOnAnOpenProject(t *testing.T) {

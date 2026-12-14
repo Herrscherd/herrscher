@@ -91,3 +91,11 @@ func TestAReadOnlyMemberRecordsIntoAnOpenMemoryProjectEvenInAGovernedProject(t *
 		t.Fatalf("a session whose memory is open was refused: %v", err)
 	}
 }
+
+func TestAnUnlinkedDeviceCannotRecordInAGovernedProject(t *testing.T) {
+	st := governedMemoryState(t)
+	err := recordAs(st, authz.Principal{ID: "device:x"})
+	if !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("an unlinked device records: err = %v, want state.ErrCallerUnlinked", err)
+	}
+}

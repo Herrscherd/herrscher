@@ -33,7 +33,7 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 		slog.Warn("account fallback skipped, vendor not resolved", "err", err)
 		return planned, nil
 	}
-	if h.fallback.TokenConnection(ctx, h.personOfCaller(ctx), vendor) {
+	if actor, err := h.actorOfCaller(ctx); err == nil && actor.Linked() && h.fallback.TokenConnection(ctx, actor.Person, vendor) {
 		return "", nil
 	}
 	choice := h.fallback.Balance(ctx, vendor, planned)

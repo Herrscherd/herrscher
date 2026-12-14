@@ -46,8 +46,12 @@ as a device or a guest session, can act on it. On a governed project the same
 caller is refused with `ErrCallerUnlinked`. Actions that need a real person refuse
 an unlinked caller even on an open project: becoming a member, creating a governed
 project with oneself as admin, and issuing or accepting an invitation. A schedule
-created by an unlinked caller records its principal as its creator. A request with
-an empty principal is refused everywhere.
+created by an unlinked caller records its principal as its creator. A session
+created by an unlinked caller on an open project records no person, so it acts for
+nobody until a person owns it. Revoking an invitation needs no linked actor on an
+open project, since an open project checks no role. The scheduler creates its
+sessions under the local principal, so they belong to the local person. A request
+with an empty principal is refused everywhere.
 
 ## Visibility
 

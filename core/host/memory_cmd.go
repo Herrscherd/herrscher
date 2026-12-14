@@ -143,12 +143,15 @@ func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 }
 
 func requireSessionMemoryWriter(store *state.State, principal authz.Principal) error {
-	if principal.Session == "" || store == nil {
+	if store == nil {
 		return nil
 	}
-	actor, err := store.ActorOfPrincipal(principal.ID)
+	actor, err := actorOfPrincipal(store, principal)
 	if err != nil {
 		return err
+	}
+	if principal.Session == "" {
+		return actor.RequireLinked()
 	}
 	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, state.ProjectRoleWrite))
 }

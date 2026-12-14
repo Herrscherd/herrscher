@@ -407,11 +407,29 @@ func personOf(store *state.State, principal authz.Principal) string {
 	if store == nil || principal.ID == authz.LocalPrincipal {
 		return ""
 	}
-	if principal.Session != "" {
-		return store.PersonOfSession(principal.Session)
+	actor, err := actorOfPrincipal(store, principal)
+	if err != nil {
+		return ""
 	}
-	person, _ := store.PersonOf(principal.ID)
-	return person
+	return actor.Person
+}
+
+func actorOfPrincipal(store *state.State, principal authz.Principal) (state.Actor, error) {
+	if principal.Session != "" {
+		return store.ActorOfPrincipal(authz.SessionPrincipal(principal.Session).ID)
+	}
+	return store.ActorOfPrincipal(principal.ID)
+}
+
+func requiredPersonOf(store *state.State, principal authz.Principal) (string, error) {
+	actor, err := actorOfPrincipal(store, principal)
+	if err != nil {
+		return "", err
+	}
+	if err := actor.RequireLinked(); err != nil {
+		return "", err
+	}
+	return actor.Person, nil
 }
 
 func (h *hub) inSubtree(caller, target string) bool {

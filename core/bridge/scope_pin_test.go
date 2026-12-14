@@ -20,10 +20,13 @@ func (r *fixedResolver) Resolve(context.Context, string) string {
 type scopedOrch struct {
 	contracts.Orchestrator
 
-	got contracts.MemoryScope
+	got      contracts.MemoryScope
+	explicit bool
 }
 
 func (o *scopedOrch) SetScope(s contracts.MemoryScope) { o.got = s }
+
+func (o *scopedOrch) SetExplicitProject(explicit bool) { o.explicit = explicit }
 
 func TestPinSettlesOnceAndTellsTheOrchestrator(t *testing.T) {
 	r := &fixedResolver{answer: "neublox"}
@@ -73,6 +76,34 @@ func TestNoPinSettlesNothing(t *testing.T) {
 	var p *scopePin
 	if got := p.settle(context.Background(), "neublox"); got != "" {
 		t.Fatalf("settle = %q, want empty; a pinned session is never re-scoped", got)
+	}
+}
+
+func TestPinOntoAGovernedProjectGoesExplicit(t *testing.T) {
+	o := &scopedOrch{}
+	p := &scopePin{
+		resolve:  &fixedResolver{answer: "neublox"},
+		current:  "herrscher",
+		orch:     o,
+		governed: func(project string) bool { return project == "neublox" },
+	}
+	p.settle(context.Background(), "je bosse sur neublox")
+	if !o.explicit {
+		t.Fatal("a pin onto a governed project left the learner guessing the memory project")
+	}
+}
+
+func TestPinOntoAnUngovernedProjectDropsExplicit(t *testing.T) {
+	o := &scopedOrch{explicit: true}
+	p := &scopePin{
+		resolve:  &fixedResolver{answer: "shop"},
+		current:  "herrscher",
+		orch:     o,
+		governed: func(string) bool { return false },
+	}
+	p.settle(context.Background(), "je bosse sur shop")
+	if o.explicit {
+		t.Fatal("a pin onto an ungoverned project kept the explicit mode of the launch project")
 	}
 }
 

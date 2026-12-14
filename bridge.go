@@ -129,6 +129,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		MemoryBudget:     bridge.AgentMemoryBudgetReader(log, rosterRoot, *agent),
 	}
 	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }
+	opts.Governed = func(project string) bool { return projectGoverned(*statePath, project, log) }
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
 	}
@@ -292,7 +293,8 @@ type learnConfig struct {
 func projectGoverned(statePath, project string, log *slog.Logger) bool {
 	governed, err := host.ProjectGoverned(statePath, project)
 	if err != nil {
-		log.Debug("project governance unreadable, keeping the default scope", "err", err)
+		log.Debug("project governance unreadable, treating the project as governed", "err", err)
+		return true
 	}
 	return governed
 }

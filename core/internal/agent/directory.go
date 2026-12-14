@@ -108,6 +108,22 @@ func (d *Directory) HasToken(gateway, agent string) bool {
 	return d.tokenLocked(gateway, agent, d.currentLocked()).Valid()
 }
 
+// HeldGateways lists the sorted gateway kinds holding a stored bot token for an agent.
+func (d *Directory) HeldGateways(agent string) []string {
+	if d == nil {
+		return nil
+	}
+	suffix := botInfix + envSegment(agent)
+	var kinds []string
+	for key := range d.tokens {
+		if kind, found := strings.CutSuffix(key, suffix); found && kind != "" {
+			kinds = append(kinds, strings.ToLower(kind))
+		}
+	}
+	slices.Sort(kinds)
+	return kinds
+}
+
 func (d *Directory) tokenLocked(gateway, agent string, rules []voiceRule) contracts.BotToken {
 	key := BotTokenKey(gateway, agent)
 	secret, ok := d.tokens[key]

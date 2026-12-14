@@ -22,10 +22,30 @@ type agentStore interface {
 	SetReply(name string, rule contracts.ReplyRule) error
 	Channels(name string) ([]agent.Channel, error)
 	SetReplyWithChannels(name string, rule contracts.ReplyRule, channels []agent.Channel) error
+	Rename(name, newName string) error
+	Delete(name string) error
+	SetDescription(name, text string) error
+	SetColor(name, color string) error
+	SetAvatar(name, avatar string) error
+	SetLanguage(name, lang string) error
+	SetTags(name string, tags []string) error
+	SetModel(name, model string) error
+	SetHost(name, host string) error
+	SetAccount(name, account string) error
+	SetAccountFallback(name string, value agent.Switch) error
+	SetFallbackModel(name, vendor, model string) error
+	SetSessionCostBudget(name string, dollars float64) error
+	MemoryBudget(name string) (agent.MemoryBudget, error)
+	SetMemoryBudget(name string, budget agent.MemoryBudget) error
+	SkillsBudget(name string) (agent.SkillsBudget, error)
+	SetSkillsBudget(name string, budget agent.SkillsBudget) error
+	Default() (string, error)
+	SetDefault(name string) error
 }
 
 type botTokens interface {
 	HasToken(gateway, agent string) bool
+	HeldGateways(agent string) []string
 	InvalidateVoices()
 }
 
@@ -109,6 +129,10 @@ type updater interface {
 type accountFallback interface {
 	Balance(ctx context.Context, vendor, planned string) usage.Choice
 	TokenConnection(ctx context.Context, person, vendor string) bool
+}
+
+type vendorOutage interface {
+	Down(vendor string) bool
 }
 
 type noticeRouter interface {

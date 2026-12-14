@@ -415,6 +415,78 @@ key (`my-agent` and `my_agent`) get no token at all, and the daemon says so once
 The daemon reads these tokens when it starts, so restart it after setting one.
 
 
+## Agent profile
+
+Every field of an agent's profile can be read and changed from the command
+line, and the daemon answers the same verbs for the desktop app. Each read
+takes `--json`.
+
+- `agent rename <name> --new-name <new>` and `agent delete <name>` move or
+  remove the agent's folder. Both are refused while a bot token is set for the
+  agent on any gateway: stop the token first, so no bot is left answering for a
+  name that no longer exists. The check reads the tokens stored for the agent,
+  so a gateway that is stopped still counts. A default agent follows a rename
+  and is cleared by a delete. A delete does not stop the sessions that carry
+  the agent's name: its reply lists them, and they keep that name until they
+  are closed.
+- `agent set-description`, `set-color`, `set-avatar`, `set-language`,
+  `set-tags`, `set-model`, `set-host` and `set-account` each take `<name>` and
+  `--value`. An empty value clears the field. `set-color` takes `#rrggbb`.
+  `set-tags` takes a comma-separated list. `set-host` refuses a host that is not
+  registered on this daemon, and `set-account` refuses an account the vendor of
+  the agent does not have. A refused command writes nothing.
+- `agent set-fallback <name> --value <value>` sets what a session of the agent
+  does when its provider has no quota left. `on` and `off` switch the move to
+  another account, `off` keeping its sessions on the account they were given.
+  Any other value is a model name: a session whose provider is out of quota,
+  or down, switches to that model and to the vendor that serves it, which may
+  differ from the agent's vendor. The vendor is stored next to the model
+  (`fallbackVendor` in `agent show --json`). A model that no vendor serves is
+  refused, and a refused command writes nothing. The switch is decided when the
+  session is created, and only then.
+  A provider is down when no key of its pool is usable and at least one of the
+  cooling keys was sent there by an overload. A status cools a key only when
+  the pool's failover statuses list it. A 529 is listed by default and counts
+  as an overload; a 503 counts only when `statuses` under
+  `keys.providers.<provider>` in config.json lists it.
+  A pool of one key follows the same rule: its key cooling on the overload keeps
+  the provider down until the cooldown ends. Each key keeps the status that
+  cooled it, and that status decides the outage, not the last one the pool
+  received: a pool whose key fell on 529 and whose last key on 429 is down, a
+  pool whose only key fell on 429 is not. The status that last sent a key to
+  cool is shown for display only. The model is taken on an outage only when its
+  vendor differs from the one that is down. An outage is local: a session
+  created on a remote host keeps its model, even when the local provider is
+  down. A quota switch takes the model whatever its vendor. When the vendor of
+  the fallback model is down too, the session keeps the agent model and the
+  announcement says so. A pinned account (given with `--account`, or by the
+  agent itself) never moves on quota, so the fallback model applies to it only
+  on an outage. `off` clears the fallback model, so an agent set to `off` never
+  falls back on quota or on an outage. `inherit` (the default) follows the
+  daemon setting and clears the model and its vendor.
+- `agent set-budget <name>` takes only `--session-cost <dollars>`, the default
+  cost cap of the agent's new sessions, reusing the session cost cap; `0`
+  clears it. A session created with its own `--cost-cap` keeps that value, and
+  a session created without one takes the agent's cap.
+- `agent set-memory-budget <name>` takes `--memory-recall`, `--skills-menu` and
+  `--skills-expansion`, each a number of tokens. Only the flags given change,
+  and every value is checked before anything is written.
+- `agent set-default [<name>]` makes an agent the default, which a session
+  created without `--agent` uses. With no name it clears the default.
+
+`agent show <name> --json` returns the profile with the fields above: `name`,
+`description`, `color`, `avatar`, `language`, `tags`, `model`, `host`,
+`account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `fallbackModel` (empty
+when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget` (dollars, `0` when none is set),
+`default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
+`expansionTokens`), and the reply, channels, soul and token state described
+above. `agent list --json` returns one row per agent with `name`, `home`,
+`tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
+`model`, `host`, `account`, `accountFallback` and `default`.
+
+A value the daemon refuses, such as a color that is not `#rrggbb` or a budget
+that is negative, names its field and value and changes nothing.
+
 ## Files a backend sends back
 
 A backend that writes files during a turn, such as a chart or an image, declares

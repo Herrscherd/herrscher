@@ -118,7 +118,7 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor, handoff, switch
 const seedRetryDelay = 150 * time.Millisecond
 
 func (h *Handler) injectSeed(ctx context.Context, name, task string) bool {
-	return deliverSeed(ctx, h.seed, name, task)
+	return DeliverSeed(ctx, h.seed, name, task)
 }
 
 // DeliverHandoff sends the earlier turns recorded in transcript to the live session name through seed, so a
@@ -129,10 +129,11 @@ func DeliverHandoff(ctx context.Context, log *slog.Logger, seed func(name, task 
 	if text == "" {
 		return true
 	}
-	return deliverSeed(ctx, seed, name, text)
+	return DeliverSeed(ctx, seed, name, text)
 }
 
-func deliverSeed(ctx context.Context, seed func(name, task string) bool, name, task string) bool {
+// DeliverSeed hands a task to a session, retrying while the session is not ready to take it.
+func DeliverSeed(ctx context.Context, seed func(name, task string) bool, name, task string) bool {
 	for range 20 {
 		if seed(name, task) {
 			return true

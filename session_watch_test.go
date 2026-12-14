@@ -58,7 +58,7 @@ func control(session, kind, value string) host.DaemonEvent {
 
 func TestParseWatchArgs(t *testing.T) {
 	opts, unknown := parseWatchArgs([]string{"--name", "a", "--since=12", "--json"})
-	if unknown != "" || opts != (watchOptions{name: "a", since: "12", asJSON: true}) {
+	if unknown != "" || opts.name != "a" || opts.since == nil || *opts.since != "12" || !opts.asJSON {
 		t.Fatalf("opts = %+v, unknown %q", opts, unknown)
 	}
 	if opts, unknown := parseWatchArgs([]string{"a"}); unknown != "" || opts.name != "a" {
@@ -197,12 +197,12 @@ func TestFollowSessionRefusesADaemonWithoutSeq(t *testing.T) {
 }
 
 func TestWatchOptionsCursor(t *testing.T) {
-	opts := watchOptions{name: "My Session", since: "12"}
+	opts := watchOptions{name: "My Session", since: optional("12")}
 	cursor, err := opts.cursor()
 	if err != nil || cursor.Session != "my-session" || cursor.Since == nil || *cursor.Since != 12 {
 		t.Fatalf("cursor = %+v, %v", cursor, err)
 	}
-	opts.since = "x"
+	opts.since = optional("x")
 	if _, err := opts.cursor(); err == nil {
 		t.Fatal("a since that is not a number must be refused")
 	}

@@ -20,22 +20,25 @@ var errLinkUnrecorded = errors.New("the link was sent to the operator but its le
 var errLinkUnconfirmed = errors.New("a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it")
 
 type sessionTable struct {
-	mu          sync.Mutex
-	onRegister  func(name string)
-	m           map[string]*sessionDriver
-	watchers    map[string]*sessionDriver
-	messages    *hostMessages
-	cliMessages *clitext.Messages
-	checkpoints checkpoint.Store
-	prSightings *prSightings
-	persists    *persistWrites
-	compaction  compactionPolicy
-	store       *state.State
-	outboxRoot  string
-	signIns     *signInWaits
-	ledger      *operatorPostLedger
-	keeper      *mcpregistry.Keeper
-	relay       relayHub
+	mu           sync.Mutex
+	access       *accessTable
+	liveness     func() (map[string]bool, error)
+	transcriptTs func(name string) string
+	onRegister   func(name string)
+	m            map[string]*sessionDriver
+	watchers     map[string]*sessionDriver
+	messages     *hostMessages
+	cliMessages  *clitext.Messages
+	checkpoints  checkpoint.Store
+	prSightings  *prSightings
+	persists     *persistWrites
+	compaction   compactionPolicy
+	store        *state.State
+	outboxRoot   string
+	signIns      *signInWaits
+	ledger       *operatorPostLedger
+	keeper       *mcpregistry.Keeper
+	relay        relayHub
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
@@ -65,7 +68,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), access: newAccessTable(), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
 	table.prSightings = newPRSightings(prwatch.SystemClock())
 	return table

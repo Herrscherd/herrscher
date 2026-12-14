@@ -215,13 +215,15 @@ type State struct {
 	People          []Person            `json:"people,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	Shares          []Share             `json:"shares,omitempty"`
+	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in
 	// core/internal/authz, so a fifth role is a code change and a review rather
 	// than a file nobody reads.
-	Roles   map[string]RoleAssignment `json:"roles,omitempty"`
-	Devices *devices.Registry         `json:"devices,omitempty"`
+	Roles        map[string]RoleAssignment `json:"roles,omitempty"`
+	RoleMappings map[string]string         `json:"roleMappings,omitempty"`
+	Devices      *devices.Registry         `json:"devices,omitempty"`
 	// SelfRestarts is when each session last restarted the daemon, kept here so the next daemon still knows.
 	SelfRestarts map[string]time.Time `json:"selfRestarts,omitempty"`
 	// RestartResumes are the sessions whose turn asked for the restart, told to carry on once the daemon is back.
@@ -335,13 +337,15 @@ func readState(path string, opts ...Option) (*State, bool, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, false, err
 	}
+	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
 		return nil, false, err
 	}
 	backfilled := fresh.ensureSessionIncarnationsLocked()
 	migrated := fresh.ensurePeopleLocked()
 	projects := fresh.ensureProjectsLocked()
-	return fresh, backfilled || migrated || projects, nil
+	origins := fresh.ensureShareOriginsLocked()
+	return fresh, backfilled || migrated || projects || origins, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {

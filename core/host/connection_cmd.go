@@ -51,9 +51,12 @@ type connectionRow struct {
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
 }
 
-func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
+func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub, sessions *sessionTable) error {
 	secrets := consoleSecrets()
 	tokens := defaultConnectionTokens()
+	if sessions != nil {
+		sessions.liveness = catalog.liveness(messages)
+	}
 	return addVerbs(
 		reg,
 		connectionListVerb(messages, cliMessages, lang, store, catalog),
@@ -64,6 +67,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 		connectionLogVerb(messages, cliMessages, lang, relay, store),
 		connectionShareVerb(messages, cliMessages, lang, store, catalog, relay),
 		connectionUnshareVerb(cliMessages, lang, store, relay),
+		connectionRequestVerb(messages, cliMessages, lang, store, catalog, sessions),
 	)
 }
 

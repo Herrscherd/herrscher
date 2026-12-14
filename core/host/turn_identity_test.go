@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -182,7 +183,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	if reply.TurnID != pick.TurnID {
 		t.Fatalf("pick reply TurnID = %q, want the driver's %q, not the forged one", reply.TurnID, pick.TurnID)
 	}
-	if reply.SessionIncarnation != "" || reply.Agent != "" {
+	if reply.SessionIncarnation != "incarnation-a" || reply.Agent != "" {
 		t.Fatalf("pick reply has dishonest identity: %+v", reply)
 	}
 }
@@ -317,4 +318,56 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	if got := d.sessionInfo().Language; got != i18n.French {
 		t.Fatalf("sessionInfo Language = %v, want %v", got, i18n.French)
 	}
+}
+
+type scriptedBudgetGate struct {
+	reasons []string
+	calls   int
+}
+
+func (g *scriptedBudgetGate) Check(string) manager.BudgetCheck {
+	reason := ""
+	if g.calls < len(g.reasons) {
+		reason = g.reasons[g.calls]
+	}
+	g.calls++
+	return manager.BudgetCheck{Reason: reason}
+}
+
+func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
+	toBridge := make(chan contracts.Event, 1)
+	fromBridge := make(chan contracts.Event)
+	d, emitted := identifiedTestDriver(toBridge, fromBridge)
+	d.gate = &scriptedBudgetGate{reasons: []string{"monthly cap"}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go d.pump(ctx)
+
+	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}}
+	paused := receiveTurnEvent(t, emitted)
+	if paused.T != eventwire.EventPaused {
+		t.Fatalf("first event = %s, want paused", paused.T)
+	}
+	assertTurnIdentity(t, paused, "incarnation-a", "", "")
+}
+
+func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
+	toBridge := make(chan contracts.Event, 1)
+	fromBridge := make(chan contracts.Event, 1)
+	d, emitted := identifiedTestDriver(toBridge, fromBridge)
+	d.gate = &scriptedBudgetGate{reasons: []string{"", "monthly cap"}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go d.pump(ctx)
+
+	d.queue <- queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}}
+	_ = receiveTurnEvent(t, toBridge)
+	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
+	_ = receiveTurnEvent(t, emitted)
+	_ = receiveTurnEvent(t, emitted)
+	paused := receiveTurnEvent(t, emitted)
+	if paused.T != eventwire.EventPaused {
+		t.Fatalf("third event = %s, want paused after the turn", paused.T)
+	}
+	assertTurnIdentity(t, paused, "incarnation-a", "turn-served", "reviewer")
 }

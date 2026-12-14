@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -120,6 +121,34 @@ func TestTouchShareWritesAtMostOncePerMinute(t *testing.T) {
 	}
 	if err := s.TouchShare("banyan:max-1/person:nobody", start); !errors.Is(err, ErrShareUnknown) {
 		t.Fatalf("unknown share: err = %v, want ErrShareUnknown", err)
+	}
+}
+
+func TestSharesWithoutOriginReadAsCommand(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	if err := s.AddPerson(Person{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: "lire"}, computed("banyan:max-1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shares := loaded.SnapshotShares()
+	if len(shares) != 1 || shares[0].Origin != ShareOriginCommand {
+		t.Fatalf("shares = %+v, want one share with origin %q", shares, ShareOriginCommand)
 	}
 }
 

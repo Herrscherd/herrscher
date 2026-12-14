@@ -37,7 +37,21 @@ func (h *hub) roleOf(principal authz.Principal) authz.Role {
 	if principal.Session != "" && h.st != nil && h.st.IsGuestSession(principal.Session) {
 		return authz.RoleViewer
 	}
-	return authz.RoleOf(principal, h.roleNames())
+	held := authz.RoleOf(principal, h.roleNames())
+	if mapped, ok := h.mappedRole(principal); ok {
+		return authz.Highest(held, mapped)
+	}
+	return held
+}
+
+func (h *hub) mappedRole(principal authz.Principal) (authz.Role, bool) {
+	if h.st == nil || principal.ID == "" || principal.Session != "" || len(principal.Groups) == 0 {
+		return "", false
+	}
+	if _, linked := h.st.PersonOf(principal.ID); linked {
+		return "", false
+	}
+	return authz.MappedRole(principal.Groups, h.st.RoleMappingTable())
 }
 
 func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
@@ -57,7 +71,8 @@ func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool 
 }
 
 func isPlainChoice(path []string, input contracts.Input) bool {
-	return slices.Equal(path, []string{nsSession, "pick"}) && !strings.HasPrefix(input.Get("value"), approvalPickPrefix)
+	value := input.Get("value")
+	return slices.Equal(path, []string{nsSession, verbPick}) && !strings.HasPrefix(value, approvalPickPrefix) && !strings.HasPrefix(value, accessPickPrefix)
 }
 
 func choiceAnsweredAsMessage(path []string, input contracts.Input) []string {

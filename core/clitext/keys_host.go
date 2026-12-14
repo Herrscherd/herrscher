@@ -56,6 +56,13 @@ const (
 	HostRoleGranted                 = "cli.host.role.granted"
 	HostRoleRevokedLast             = "cli.host.role.revoked_last"
 	HostRoleRevoked                 = "cli.host.role.revoked"
+	HostRoleMapAdded                = "cli.host.role.map_added"
+	HostRoleMapRemoved              = "cli.host.role.map_removed"
+	HostRoleMapAbsent               = "cli.host.role.map_absent"
+	HostRoleMapNone                 = "cli.host.role.map_none"
+	HostRoleMapGroupMissing         = "cli.host.role.map_group_missing"
+	HostRoleMapOwnerRefused         = "cli.host.role.map_owner_refused"
+	HostRoleMapUnknownRole          = "cli.host.role.map_unknown_role"
 	HostRoleHolds                   = "cli.host.role.holds"
 	HostModelsDiscoveryStatic       = "cli.host.models.discovery_static"
 	HostMemoryForgotten             = "cli.host.memory.forgotten"
@@ -242,6 +249,13 @@ func hostKeys() map[Key][]string {
 		HostRoleGranted:                 {ParamPrincipal, ParamRole},
 		HostRoleRevokedLast:             {ParamPrincipal},
 		HostRoleRevoked:                 {ParamPrincipal},
+		HostRoleMapAdded:                {ParamGroup, ParamRole},
+		HostRoleMapRemoved:              {ParamGroup},
+		HostRoleMapAbsent:               {ParamGroup},
+		HostRoleMapNone:                 nil,
+		HostRoleMapGroupMissing:         nil,
+		HostRoleMapOwnerRefused:         nil,
+		HostRoleMapUnknownRole:          {ParamRole, ParamRoles},
 		HostRoleHolds:                   {ParamPrincipal, ParamRole},
 		HostModelsDiscoveryStatic:       {ParamErr},
 		HostMemoryForgotten:             {ParamKey},

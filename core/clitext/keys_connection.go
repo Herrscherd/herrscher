@@ -36,6 +36,14 @@ const (
 	HostFaultAuthRefused                  = "cli.host.fault.token_refused"
 	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
 	CmdHelpConnectionUnshare              = "cli.help.cmd.connection.unshare"
+	CmdHelpConnectionRequest              = "cli.help.cmd.connection.request"
+	HostConnectionAccessHeld              = "cli.host.connection.access_held"
+	HostConnectionAccessAsked             = "cli.host.connection.access_asked"
+	HostFaultAccessAsked                  = "cli.host.fault.access_asked"
+	HostFaultAccessDenied                 = "cli.host.fault.access_denied"
+	HostFaultAccessNotOwner               = "cli.host.fault.access_not_owner"
+	HostFaultAccessSession                = "cli.host.fault.access_session"
+	HostFaultConnectionRequestLevel       = "cli.host.fault.connection_request_level"
 	CmdParamConnectionAccess              = "cli.help.param.connection.access"
 	CmdParamConnectionShared              = "cli.help.param.connection.shared"
 	HostConnectionShareAdded              = "cli.host.connection.share_added"
@@ -97,6 +105,14 @@ func connectionKeys() map[Key][]string {
 		HostFaultAuthRefused:                  nil,
 		CmdHelpConnectionShare:                nil,
 		CmdHelpConnectionUnshare:              nil,
+		CmdHelpConnectionRequest:              nil,
+		HostConnectionAccessHeld:              {ParamPerson, ParamConnection},
+		HostConnectionAccessAsked:             {ParamPerson, ParamConnection},
+		HostFaultAccessAsked:                  nil,
+		HostFaultAccessDenied:                 nil,
+		HostFaultAccessNotOwner:               nil,
+		HostFaultAccessSession:                nil,
+		HostFaultConnectionRequestLevel:       nil,
 		CmdParamConnectionAccess:              nil,
 		CmdParamConnectionShared:              nil,
 		HostConnectionShareListEmpty:          nil,

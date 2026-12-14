@@ -8,8 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
-	"sort"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -31,67 +29,15 @@ func addApproveCommands(reg *cli.Registry, messages *hostMessages, cliMessages *
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
 	return addVerbs(
 		reg,
-		approveListVerb(cliMessages, lang, hostState, approvals),
-		approveAllowVerb(cliMessages, lang, approvals),
-		approveDenyVerb(cliMessages, lang, approvals),
+		approveListVerb(cliMessages, lang, hostState, approvals, sessions),
+		approveAllowVerb(cliMessages, lang, approvals, hostState, sessions),
+		approveDenyVerb(cliMessages, lang, approvals, hostState, sessions),
 		approveRuleVerb(cliMessages, lang, hostState),
 		approveRulesVerb(cliMessages, lang, hostState),
 		approveAskVerb(desk),
 		approveModeVerb(cliMessages, hostState, lang, hook),
 		sessionShellVerb(messages, lang, warn, hostState, agents, approvals, sessions),
 	)
-}
-
-func approveListVerb(cliMessages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvalTable) contracts.Cmd {
-	return contracts.New(nsApprove, "list").
-		Help(clitext.CmdHelpApproveList).
-		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			visible := func(string) bool { return true }
-			if caller := principalOf(ctx).Session; caller != "" {
-				visible = func(session string) bool { return inSubtreeOf(hostState, caller, session) }
-			}
-			return cli.Data(listApprovals(cliMessages, lang(), approvals, visible, input.JSON))
-		})
-}
-
-func listApprovals(cliMessages *clitext.Messages, lang i18n.Language, approvals *approvalTable, visible func(session string) bool, asJSON bool) (string, error) {
-	pending := slices.DeleteFunc(pendingApprovals(approvals), func(entry PendingApproval) bool { return !visible(entry.Session) })
-	sort.SliceStable(pending, func(left, job int) bool {
-		if pending[left].Age != pending[job].Age {
-			return pending[left].Age > pending[job].Age
-		}
-		return pending[left].ID < pending[job].ID
-	})
-	if asJSON {
-		body, err := json.Marshal(pending)
-		return string(body), err
-	}
-	if len(pending) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostApproveNone, nil), nil
-	}
-	var body strings.Builder
-	for _, p := range pending {
-		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostApproveRow, clitext.Params{clitext.ParamID: p.ID, clitext.ParamSession: p.Session, clitext.ParamTool: p.Tool, clitext.ParamSubject: p.Subject, clitext.ParamAge: p.Age.String()})))
-	}
-	return strings.TrimRight(body.String(), "\n"), nil
-}
-
-func approveAllowVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable) contracts.Cmd {
-	return contracts.New(nsApprove, verbAllow).
-		Help(clitext.CmdHelpApproveAllow).
-		ValueParam("id", clitext.CmdParamApproveAllowID, false).
-		Param(paramSession, clitext.CmdParamApproveAllowSession, false).
-		Param("always", clitext.CmdParamApproveAllowAlways, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			approvalID, scope, err := allowOperands(in)
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			if !settleApproval(approvals, approvalID, approvalAnswer{scope: scope}) {
-				return contracts.Result{}, &requestNotWaitingError{ID: approvalID}
-			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
-		})
 }
 
 func allowOperands(input contracts.Input) (string, approvalScope, error) {
@@ -124,24 +70,6 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 		scope = scopes[0]
 	}
 	return operands[0], scope, nil
-}
-
-func approveDenyVerb(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable) contracts.Cmd {
-	return contracts.New(nsApprove, verbDeny).
-		Help(clitext.CmdHelpApproveDeny).
-		ValueParam("id", clitext.CmdParamApproveDenyID, false).
-		ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false).
-		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			approvalID := firstOf(input.Get("id"), input.Rest)
-			if approvalID == "" {
-				return contracts.Result{}, errRequestNameMissing
-			}
-			answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
-			if !settleApproval(approvals, approvalID, answer) {
-				return contracts.Result{}, &requestNotWaitingError{ID: approvalID}
-			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
-		})
 }
 
 func approveRulesVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {

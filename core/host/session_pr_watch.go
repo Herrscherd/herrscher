@@ -109,6 +109,7 @@ func prWatchStagger() time.Duration {
 func (w *prWatcher) Run(ctx context.Context) {
 	defer w.watches.Wait()
 	ctx = WithLocalOperator(ctx)
+	w.announceRecordedEnds()
 	ticker := time.NewTicker(prWatchScan)
 	defer ticker.Stop()
 	for {
@@ -118,6 +119,13 @@ func (w *prWatcher) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 		}
+	}
+}
+
+func (w *prWatcher) announceRecordedEnds() {
+	sessions := w.store.SnapshotSessions()
+	for index := range sessions {
+		w.prs.announceEnd(sessions[index].Name, sessions[index].PullRequestRecord())
 	}
 }
 

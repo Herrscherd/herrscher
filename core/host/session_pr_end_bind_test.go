@@ -1,29 +1,66 @@
 package host
 
 import (
+	"context"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestPullRequestEndSeenBeforeBindStaysClaimable(t *testing.T) {
+func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) {
 	st := openedSessionState(t)
 	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
-
-	beforeBind := sessionPRs{store: st, notices: &sessionNotices{}}
-	if err := beforeBind.recordPullRequest(testSession, merged); err != nil {
+	notices := &sessionNotices{}
+	if err := (sessionPRs{store: st, notices: notices}).recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
 
 	recorder := &socketRecorder{}
-	bound := &sessionNotices{}
-	bound.bind(recorder.record)
-	if err := (sessionPRs{store: st, notices: bound}).recordPullRequest(testSession, merged); err != nil {
+	notices.bind(recorder.record)
+	lang := fixedLanguage(i18n.English)
+	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	watcher.Run(ctx)
+	watcher.Run(ctx)
+
+	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
+}
+
+func TestEndAnnouncementRacingTheSocketBindIsSentOnce(t *testing.T) {
+	const announcers = 4
+	const rounds = 200
+	st := openedSessionState(t)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	notices := &sessionNotices{}
+	prs := sessionPRs{store: st, notices: notices}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
+
+	recorder := &socketRecorder{}
+	start := make(chan struct{})
+	var announcing sync.WaitGroup
+	for range announcers {
+		announcing.Go(func() {
+			<-start
+			for range rounds {
+				prs.announceEnd(testSession, merged)
+			}
+		})
+	}
+	close(start)
+	notices.bind(recorder.record)
+	announcing.Wait()
+	prs.announceEnd(testSession, merged)
+
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
 }
 

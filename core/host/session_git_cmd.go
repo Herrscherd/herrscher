@@ -13,7 +13,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -32,7 +31,7 @@ const (
 var (
 	errSessionGitRemote   = sessionPRError{clitext.SessionGitRemote}
 	errSessionGitNoDir    = sessionPRError{clitext.SessionGitNoDir}
-	errSessionGitGone     = sessionPRError{clitext.SessionWorkdirGone}
+	errSessionGitGone     = sessionPRError{clitext.SessionGitGone}
 	errSessionGitDetached = sessionPRError{clitext.SessionGitDetached}
 	errSessionGitRead     = sessionPRError{clitext.SessionGitRead}
 )
@@ -78,32 +77,23 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 				return contracts.Result{}, messages.Failure(language, errSessionGitNoDir, clitext.SessionGitNoDir, params)
 			}
 			if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-				return contracts.Result{}, messages.Failure(language, errSessionGitGone, clitext.SessionWorkdirGone, params)
+				return contracts.Result{}, messages.Failure(language, errSessionGitGone, clitext.SessionGitGone, params)
 			}
 			view, err := readSessionGit(ctx, name, dir, sess)
 			if err != nil {
-				return contracts.Result{}, sessionGitFailure(messages, language, params, err)
+				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionGitFailures)
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
 		})
 }
 
-func sessionGitFailure(messages *clitext.Messages, language i18n.Language, params clitext.Params, err error) error {
-	switch {
-	case errors.Is(err, errSessionGitDetached):
-		return messages.Failure(language, err, clitext.SessionGitDetached, params)
-	case errors.Is(err, sessiondiff.ErrNoBase):
-		return messages.Failure(language, err, clitext.SessionGitNoBase, params)
-	case errors.Is(err, gitref.ErrLooksLikeFlag):
-		return messages.Failure(language, err, clitext.SessionGitBadBase, params)
-	case errors.Is(err, sessiondiff.ErrGit):
-		return messages.Failure(language, err, clitext.SessionGitNotRepo, params)
-	case errors.Is(err, errSessionGitRead):
-		return messages.Failure(language, err, clitext.SessionGitRead, params)
-	default:
-		return err
-	}
+var sessionGitFailures = []failureCause{
+	{errSessionGitDetached, clitext.SessionGitDetached},
+	{sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+	{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
+	{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
+	{errSessionGitRead, clitext.SessionGitRead},
 }
 
 func readSessionGit(ctx context.Context, name, dir string, sess state.Session) (sessionGitView, error) {

@@ -6592,6 +6592,11 @@
     "other": "git n'a pas pu lire l'état git de la session {{.Name}}"
   },
   {
+    "id": "cli.session.git.gone",
+    "description": "Erreur : le dossier de la session n'existe plus, son état git ne peut pas être lu",
+    "other": "le dossier de la session {{.Name}} n'existe plus, son état git ne peut pas être lu. Restaurez d'abord le dossier"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "afficher la pull request enregistrée pour une session"

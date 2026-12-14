@@ -6607,6 +6607,11 @@
     "other": "git could not read the git state of session {{.Name}}"
   },
   {
+    "id": "cli.session.git.gone",
+    "description": "Error: the session folder no longer exists, so its git state cannot be read",
+    "other": "the folder of session {{.Name}} no longer exists, so its git state cannot be read. Restore the folder first"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "show the pull request recorded for a session"

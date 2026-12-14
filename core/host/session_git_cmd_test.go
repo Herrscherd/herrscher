@@ -163,7 +163,7 @@ func TestSessionGitKeepsSubjectsWithUnitSeparator(t *testing.T) {
 	}
 }
 
-func TestSessionGitCountsFiftyFiveUnpushedAsFiftyEntries(t *testing.T) {
+func TestSessionGitCapsUnpushedEntriesAtFifty(t *testing.T) {
 	work, _ := gitFixture(t)
 	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
 	for i := range 55 {
@@ -233,7 +233,7 @@ func TestSessionGitRefusesDeletedDirectory(t *testing.T) {
 	gone := filepath.Join(t.TempDir(), "gone")
 
 	_, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: gone}))
-	if want := englishSessionGitText(t, clitext.SessionWorkdirGone); err == nil || err.Error() != want {
+	if want := englishSessionGitText(t, clitext.SessionGitGone); err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
 	}
 }

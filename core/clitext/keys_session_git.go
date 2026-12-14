@@ -12,6 +12,7 @@ const (
 	SessionGitNotRepo  = "cli.session.git.not_repo"
 	SessionGitDetached = "cli.session.git.detached"
 	SessionGitRead     = "cli.session.git.read"
+	SessionGitGone     = "cli.session.git.gone"
 )
 
 func sessionGitKeys() map[Key][]string {
@@ -26,5 +27,6 @@ func sessionGitKeys() map[Key][]string {
 		SessionGitNotRepo:  {ParamName},
 		SessionGitDetached: {ParamName},
 		SessionGitRead:     {ParamName},
+		SessionGitGone:     {ParamName},
 	}
 }

@@ -248,7 +248,7 @@ Une PR par case de l'issue, dans cet ordre. La première case, celle de ce docum
 | N | Dépôt | Contenu | Case de l'issue | Prérequis |
 |---|---|---|---|---|
 | 0 | herrscher | ce document | 1 | aucun |
-| 1 | herrscher-contracts | `Definition`, `Family`, `Command`, `Sub`, `Role` (humain), `Agents`, constructeur `Build` avec les invariants I1 à I9, `Reach` hérité ; `New` et `Cmd` inchangés ; tests unitaires du contrat ; étiquette mineure (`v0.86.0`) | 2 | PR 0 acceptée |
+| 1 | herrscher-contracts | `Definition`, `Family`, `Command`, `Sub`, `Role` (humain), `Agents`, constructeur `Build` avec les invariants I1 à I9, `Reach` hérité ; `New` et `Cmd` inchangés ; tests unitaires du contrat ; version publiée `v0.87.0` | 2 | PR 0 acceptée |
 | 2 | herrscher | `go.mod` vers la version de la PR 1 ; le registre construit l'arbre ; `contracts.New` devient une feuille à droits pris dans les listes actuelles ; aucun changement de comportement | 2 | PR 1 publiée |
 | 3 | herrscher | Oracle de l'ancienne autorisation dans un fichier de test ; test d'équivalence (section 3.4) ; ajout seul, aucun appelant changé | 3 (partie) | PR 2 |
 | 4 | herrscher | `Decide` et `Writes`/`AgentRuns` lisent l'arbre ; `readWords` et les listes restent comme oracle ; équivalence verte | 3 | PR 3 |
@@ -269,7 +269,7 @@ Les PR 6 et 7 peuvent se faire en parallèle avec la PR 8 à condition de ne pas
 - D2. `Agents` a trois valeurs : `Run`, `Ask`, `Never`. La lecture seule est portée par `Reads()` et nulle part ailleurs.
 - D3. `Role` ne contient que les quatre rôles humains. `agent` et `steward` sont des principaux réglés par `Agents`, `local` vaut `owner`.
 - D4. `Reach` est un type à trois états dont la valeur zéro signifie « hérite ». « Propriétaire seul » devient une valeur nommée.
-- D5. Les paramètres ne s'héritent pas. Un paramètre commun passe par un bloc `Shared` explicite sur le parent.
+- D5. Les paramètres ne s'héritent jamais. Un bloc `Shared` est ajouté explicitement à chaque nœud qui le nomme, et à lui seul, sans effet sur ses parents ni sur ses frères. C'est le choix retenu dans le contrat (`Definition.Shared`, v0.87.0).
 - D6. Les connecteurs restent hors de cette série, mais `OperationSpec.Access` est construit à partir du type `Access` de l'arbre dès la PR contrat.
 - D7. Une contribution sans déclaration garde le comportement actuel (`Role = Operator`, `Agents = Run`). La déclaration devient obligatoire à la PR qui retire `contracts.New`.
 - D8. Pas de plafond automatique en PR 1. L'oracle produit la liste des feuilles `Agents = Run` au dessus de `Member`, et la décision se prend sur cette liste.

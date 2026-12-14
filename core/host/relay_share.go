@@ -29,15 +29,6 @@ func (l *shareLedger) withSessions(sessions *sessionTable) *shareLedger {
 	return l
 }
 
-func (l *shareLedger) holds(connection, person string) bool {
-	person = state.PersonOrLocal(person)
-	if l == nil {
-		return person == state.LocalPersonID
-	}
-	right := l.store.RightOn(connection, person)
-	return right.Manages || right.Holds || right.Shared
-}
-
 func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error) {
 	level, share, err := l.currentLevel(connection, person)
 	if err != nil || share == "" {

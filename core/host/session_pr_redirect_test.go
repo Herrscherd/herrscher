@@ -91,6 +91,7 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, bare, decoy := redirectFixture(t)
 			tc.setup(t, dir, bare, decoy)
+			trace := traceGit(t)
 			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
 			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 				t.Fatal(err)
@@ -104,6 +105,7 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 			if len(gate.calls) != 0 || opened != 0 {
 				t.Fatalf("end through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
 			}
+			requireNoContact(t, trace)
 		})
 	}
 }

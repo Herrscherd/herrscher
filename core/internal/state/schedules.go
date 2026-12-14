@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -71,6 +72,21 @@ func (s *State) ensureScheduleCreatorsLocked() bool {
 		}
 	}
 	return dirty
+}
+
+// ErrScheduleExists reports an attempt to add a schedule under a name already taken.
+var ErrScheduleExists = errors.New("a schedule with this name already exists")
+
+// AddSchedule adds a schedule that must not exist yet, checking the name and writing under one lock.
+func (s *State) AddSchedule(sched schedule.Schedule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.ContainsFunc(s.Schedules, func(existing schedule.Schedule) bool { return existing.Name == sched.Name }) {
+		return fmt.Errorf("%w: %q", ErrScheduleExists, sched.Name)
+	}
+	previous := slices.Clone(s.Schedules)
+	s.Schedules = append(s.Schedules, sched)
+	return s.saveOrRevertLocked(func() { s.Schedules = previous })
 }
 
 // PutSchedule adds or replaces a schedule, by name.

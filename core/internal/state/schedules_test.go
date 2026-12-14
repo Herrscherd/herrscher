@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -109,5 +111,38 @@ func TestAScheduleReachingTwoProjectsIsManagedByWritersOfBoth(t *testing.T) {
 	}
 	if len(st.Schedules) != 1 {
 		t.Fatal("a refused removal dropped the schedule")
+	}
+}
+
+func TestAddScheduleRefusesAnExistingName(t *testing.T) {
+	st := newOrgState(t)
+	must(t, st.AddSchedule(schedule.Schedule{Name: "digest", Task: "old"}))
+	if err := st.AddSchedule(schedule.Schedule{Name: "digest", Task: "new"}); !errors.Is(err, ErrScheduleExists) {
+		t.Fatalf("err = %v, want ErrScheduleExists", err)
+	}
+	if len(st.Schedules) != 1 || st.Schedules[0].Task != "old" {
+		t.Fatalf("a refused add changed the schedules: %+v", st.Schedules)
+	}
+}
+
+func TestConcurrentAddsOfOneNameKeepOneSchedule(t *testing.T) {
+	st := newOrgState(t)
+	var wg sync.WaitGroup
+	var added atomic.Int32
+	for range 32 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := st.AddSchedule(schedule.Schedule{Name: "digest", Task: "t"}); err == nil {
+				added.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if added.Load() != 1 {
+		t.Fatalf("%d adds of one name succeeded, want 1", added.Load())
+	}
+	if len(st.SnapshotSchedules()) != 1 {
+		t.Fatalf("schedules = %d, want 1", len(st.SnapshotSchedules()))
 	}
 }

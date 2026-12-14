@@ -302,3 +302,19 @@ func TestScheduleRunReachesTheLoop(t *testing.T) {
 		t.Error("schedule run on an unknown name accepted, want the loop's error surfaced")
 	}
 }
+
+func TestScheduleAddRefusesANameAlreadyTaken(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	reg := testScheduleRegistry(t, st, nil)
+	add := []string{"schedule", "add", "--name", "d", "--agent", "scout", "--every", "30m", "--task", "t"}
+	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), add); err != nil {
+		t.Fatal(err)
+	}
+	var taken *scheduleExistsError
+	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), add); !errors.As(err, &taken) {
+		t.Fatalf("a second schedule named d: err = %v, want scheduleExistsError", err)
+	}
+	if got := st.SnapshotSchedules(); len(got) != 1 {
+		t.Fatalf("SnapshotSchedules = %d, want 1", len(got))
+	}
+}

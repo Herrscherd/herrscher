@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -67,7 +68,7 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 		Grace:     strings.TrimSpace(input.Get("grace")),
 		CreatedAt: now.UTC().Format(time.RFC3339),
 	}
-	if err := checkNewSchedule(store, agents, sched, now); err != nil {
+	if err := checkNewSchedule(agents, sched, now); err != nil {
 		return "", err
 	}
 	projectName, projectID, err := resolveScheduleProject(store, sched)
@@ -83,7 +84,10 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 	}
 	sched.CreatedBy = creator
 	sched.ProjectID = projectID
-	if err := store.PutSchedule(sched); err != nil {
+	if err := store.AddSchedule(sched); err != nil {
+		if errors.Is(err, state.ErrScheduleExists) {
+			return "", &scheduleExistsError{Name: sched.Name}
+		}
 		return "", err
 	}
 	text := replyText(cliMessages, lang)
@@ -156,19 +160,13 @@ func requireScheduleWriter(store *state.State, principal authz.Principal, projec
 	return projectRoleFault(store.RequireProjectRole(project, actor, state.ProjectRoleWrite))
 }
 
-func checkNewSchedule(store *state.State, agents agentLookup, definition schedule.Schedule, now time.Time) error {
+func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time.Time) error {
 	if err := schedule.Validate(definition, now); err != nil {
 		return err
 	}
 	if definition.Agent != "" {
 		if _, ok := agents.Get(definition.Agent); !ok {
 			return &UnknownError{Kind: kindAgent, Name: definition.Agent}
-		}
-	}
-	schedules := store.SnapshotSchedules()
-	for i := range schedules {
-		if schedules[i].Name == definition.Name {
-			return &scheduleExistsError{Name: definition.Name}
 		}
 	}
 	return nil

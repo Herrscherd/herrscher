@@ -1,0 +1,79 @@
+package clitext
+
+const (
+	StateFaultConnectionAlreadyInOrg = "cli.state.err.connection_already_in_org"
+	StateFaultConnectionExists       = "cli.state.err.connection_exists"
+	StateFaultConnectionInUse        = "cli.state.err.connection_in_use"
+	StateFaultConnectionUnknown      = "cli.state.err.connection_unknown"
+	StateFaultIdentityLinked         = "cli.state.err.identity_linked"
+	StateFaultInstanceIDRecorded     = "cli.state.err.instance_id_recorded"
+	StateFaultInvalidMCPTool         = "cli.state.err.mcp_tool_invalid"
+	StateFaultInvalidMCPToolRule     = "cli.state.err.mcp_tool_rule_invalid"
+	StateFaultMCPServerExists        = "cli.state.err.mcp_server_exists"
+	StateFaultNoProject              = "cli.state.err.project_unknown"
+	StateFaultOrgExists              = "cli.state.err.org_exists"
+	StateFaultOrgLastAdmin           = "cli.state.err.org_last_admin"
+	StateFaultOrgNotMember           = "cli.state.err.org_not_member"
+	StateFaultOrgOwnsConnections     = "cli.state.err.org_owns_connections"
+	StateFaultOrgRole                = "cli.state.err.org_role"
+	StateFaultOrgUnknown             = "cli.state.err.org_unknown"
+	StateFaultPersonExists           = "cli.state.err.person_exists"
+	StateFaultProjectExists          = "cli.state.err.project_exists"
+	StateFaultProjectHostUnknown     = "cli.state.err.project_host_unknown"
+	StateFaultProjectLastOwner       = "cli.state.err.project_last_owner"
+	StateFaultProjectMemberUnknown   = "cli.state.err.project_member_unknown"
+	StateFaultProjectNotGoverned     = "cli.state.err.project_not_governed"
+	StateFaultProjectNotMember       = "cli.state.err.project_not_member"
+	StateFaultProjectRole            = "cli.state.err.project_role"
+	StateFaultPullRequestMismatch    = "cli.state.err.pull_request_mismatch"
+	StateFaultPullRequestOpening     = "cli.state.err.pull_request_opening"
+	StateFaultPullRequestRecorded    = "cli.state.err.pull_request_recorded"
+	StateFaultScheduleExists         = "cli.state.err.schedule_exists"
+	StateFaultUnknownElementKind     = "cli.state.err.element_kind_unknown"
+	StateFaultSharePermission        = "cli.state.err.share_permission"
+	StateFaultUnknownMCPServer       = "cli.state.err.mcp_server_unknown"
+	StateFaultUnknownPerson          = "cli.state.err.person_unknown"
+	StateFaultUnknownProjectRole     = "cli.state.err.project_role_unknown"
+	StateFaultUnknownVisibility      = "cli.state.err.visibility_unknown"
+	StateFaultRepoNotListed          = "cli.state.err.repo_not_listed"
+)
+
+func stateErrKeys() map[Key][]string {
+	return map[Key][]string{
+		StateFaultConnectionAlreadyInOrg: nil,
+		StateFaultConnectionExists:       nil,
+		StateFaultConnectionInUse:        nil,
+		StateFaultConnectionUnknown:      nil,
+		StateFaultIdentityLinked:         nil,
+		StateFaultInstanceIDRecorded:     nil,
+		StateFaultInvalidMCPTool:         nil,
+		StateFaultInvalidMCPToolRule:     nil,
+		StateFaultMCPServerExists:        nil,
+		StateFaultNoProject:              nil,
+		StateFaultOrgExists:              nil,
+		StateFaultOrgLastAdmin:           nil,
+		StateFaultOrgNotMember:           nil,
+		StateFaultOrgOwnsConnections:     nil,
+		StateFaultOrgRole:                nil,
+		StateFaultOrgUnknown:             nil,
+		StateFaultPersonExists:           nil,
+		StateFaultProjectExists:          nil,
+		StateFaultProjectHostUnknown:     nil,
+		StateFaultProjectLastOwner:       nil,
+		StateFaultProjectMemberUnknown:   nil,
+		StateFaultProjectNotGoverned:     nil,
+		StateFaultProjectNotMember:       nil,
+		StateFaultProjectRole:            nil,
+		StateFaultPullRequestMismatch:    nil,
+		StateFaultPullRequestOpening:     nil,
+		StateFaultPullRequestRecorded:    nil,
+		StateFaultScheduleExists:         nil,
+		StateFaultUnknownElementKind:     nil,
+		StateFaultSharePermission:        nil,
+		StateFaultUnknownMCPServer:       nil,
+		StateFaultUnknownPerson:          nil,
+		StateFaultUnknownProjectRole:     nil,
+		StateFaultUnknownVisibility:      nil,
+		StateFaultRepoNotListed:          nil,
+	}
+}

@@ -89,7 +89,7 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 
 func sentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
-	for _, sentinel := range localized.Sentinels(err) {
+	for _, sentinel := range slices.Concat(localized.Sentinels(err), stateFaultSentinels(err)) {
 		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error()})
 	}
 	return append(phrases, externalSentinelPhrases(err)...)

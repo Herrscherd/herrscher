@@ -81,7 +81,7 @@ func skippedDirectory(name string) bool {
 }
 
 func isCatalogSource(path string) bool {
-	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") && !strings.HasPrefix(path, filepath.Join(repositoryRoot, "core", "msgcat"))
+	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") && filepath.Dir(path) != filepath.Join(repositoryRoot, "core", "msgcat")
 }
 
 func TestCatalogCheckRefusesAnEmbeddedCatalogueOutsideMsgcat(t *testing.T) {
@@ -97,6 +97,31 @@ func TestCatalogCheckRefusesAnEmbeddedCatalogueOutsideMsgcat(t *testing.T) {
 		if len(problems) != 1 {
 			t.Fatalf("embedding %s outside msgcat: problems %v, want one", dirName, problems)
 		}
+	}
+}
+
+func TestCatalogCheckRefusesAnEmbedInsideAVarBlockOutsideMsgcat(t *testing.T) {
+	dir := t.TempDir()
+	writeCatalogue(t, filepath.Join(dir, "dictionary"))
+	path := filepath.Join(dir, "strings.go")
+	writeSource(t, path, "package strings\n\nimport \"embed\"\n\nvar (\n\t//go:embed dictionary\n\tmessages embed.FS\n)\n")
+	problems, err := catalogProblems(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 {
+		t.Fatalf("an embed on a spec of a var block outside msgcat: problems %v, want one", problems)
+	}
+}
+
+func TestCatalogSourceExcludesOnlyTheMsgcatDirectory(t *testing.T) {
+	msgcatSource := filepath.Join(repositoryRoot, "core", "msgcat", "catalog.go")
+	if isCatalogSource(msgcatSource) {
+		t.Fatalf("%s is the msgcat package itself, it must not be checked", msgcatSource)
+	}
+	sibling := filepath.Join(repositoryRoot, "core", "msgcatfoo", "strings.go")
+	if !isCatalogSource(sibling) {
+		t.Fatalf("%s is not msgcat, it must be checked", sibling)
 	}
 }
 
@@ -159,40 +184,45 @@ func unownedEmbeds(path string, file *ast.File) []string {
 	var problems []string
 	for _, decl := range file.Decls {
 		general, isGen := decl.(*ast.GenDecl)
-		if !isGen || general.Doc == nil {
+		if !isGen {
 			continue
 		}
-		patterns := embedPatterns(general.Doc)
-		if len(patterns) == 0 || !holdsCatalogues(filepath.Dir(path), patterns) {
-			continue
-		}
-		problems = append(problems, unownedNames(path, general, passedToMsgcat)...)
-	}
-	return problems
-}
-
-func unownedNames(path string, general *ast.GenDecl, passedToMsgcat map[string]bool) []string {
-	var problems []string
-	for _, spec := range general.Specs {
-		value, isValue := spec.(*ast.ValueSpec)
-		if !isValue {
-			continue
-		}
-		for _, name := range value.Names {
-			if !passedToMsgcat[name.Name] {
-				problems = append(problems, path+" embeds catalogues through "+name.Name+" without msgcat")
+		for _, spec := range general.Specs {
+			value, isValue := spec.(*ast.ValueSpec)
+			if !isValue {
+				continue
 			}
+			patterns := embedPatterns(general.Doc, value.Doc)
+			if len(patterns) == 0 || !holdsCatalogues(filepath.Dir(path), patterns) {
+				continue
+			}
+			problems = append(problems, unownedNames(path, value, passedToMsgcat)...)
 		}
 	}
 	return problems
 }
 
-func embedPatterns(doc *ast.CommentGroup) []string {
+func unownedNames(path string, value *ast.ValueSpec, passedToMsgcat map[string]bool) []string {
+	var problems []string
+	for _, name := range value.Names {
+		if !passedToMsgcat[name.Name] {
+			problems = append(problems, path+" embeds catalogues through "+name.Name+" without msgcat")
+		}
+	}
+	return problems
+}
+
+func embedPatterns(docs ...*ast.CommentGroup) []string {
 	var patterns []string
-	for _, comment := range doc.List {
-		directive, found := strings.CutPrefix(comment.Text, "//go:embed")
-		if found {
-			patterns = append(patterns, strings.Fields(directive)...)
+	for _, doc := range docs {
+		if doc == nil {
+			continue
+		}
+		for _, comment := range doc.List {
+			directive, found := strings.CutPrefix(comment.Text, "//go:embed")
+			if found {
+				patterns = append(patterns, strings.Fields(directive)...)
+			}
 		}
 	}
 	return patterns

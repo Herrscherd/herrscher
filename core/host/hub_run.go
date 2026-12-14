@@ -102,7 +102,7 @@ func (options Options) gatewayResolver(gws []Deps) func() []Deps {
 
 func (options Options) withDefaultGateways(gws []Deps) Options {
 	if options.DefaultGateways == nil {
-		options.DefaultGateways = nonTerminalKinds(gws)
+		options.DefaultGateways = kindsOf(gws)
 	}
 	return options
 }

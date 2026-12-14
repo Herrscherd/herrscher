@@ -373,7 +373,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return nil, localizeStateFormatError(cliMessages, lang, err)
 	}
 	if options.DefaultGateways == nil {
-		options.DefaultGateways = nonTerminalKinds(gws)
+		options.DefaultGateways = kindsOf(gws)
 	}
 	var home *state.HomeRef
 	if options.Home != nil {

@@ -413,12 +413,11 @@ func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmi
 }
 
 func gatewayForHome(gws []Deps, home state.HomeRef) (Deps, bool) {
-	wantTerminal := home.Type == kindTerminal
+	if home.Type == kindTerminal {
+		return Deps{}, false
+	}
 	for _, dep := range gws {
-		if dep.Admin == nil || dep.Gateway == nil {
-			continue
-		}
-		if (dep.Gateway.Manifest().Kind == kindTerminal) == wantTerminal {
+		if dep.Admin != nil && dep.Gateway != nil {
 			return dep, true
 		}
 	}
@@ -439,20 +438,6 @@ func kindsOf(all []Deps) []string {
 	for _, dep := range all {
 		if dep.Gateway != nil {
 			out = append(out, dep.Gateway.Manifest().Kind)
-		}
-	}
-	return out
-}
-
-func nonTerminalKinds(all []Deps) []string {
-	return channelKinds(kindsOf(all))
-}
-
-func channelKinds(kinds []string) []string {
-	var out []string
-	for _, kind := range kinds {
-		if kind != kindTerminal {
-			out = append(out, kind)
 		}
 	}
 	return out

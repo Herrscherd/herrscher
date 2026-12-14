@@ -33,7 +33,7 @@ type agentStore interface {
 	SetHost(name, host string) error
 	SetAccount(name, account string) error
 	SetAccountFallback(name string, value agent.Switch) error
-	SetFallbackModel(name, model string) error
+	SetFallbackModel(name, vendor, model string) error
 	SetSessionCostBudget(name string, dollars float64) error
 	MemoryBudget(name string) (agent.MemoryBudget, error)
 	SetMemoryBudget(name string, budget agent.MemoryBudget) error

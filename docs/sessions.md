@@ -439,24 +439,26 @@ takes `--json`.
   does when its provider has no quota left. `on` and `off` switch the move to
   another account, `off` keeping its sessions on the account they were given.
   Any other value is a model name: a session whose provider is out of quota
-  switches to that model, when it is a model of the same vendor. `inherit`
-  (the default) follows the daemon setting and clears the model name.
-- `agent set-budget <name>` takes `--session-cost <dollars>`, the default cost
-  cap of the agent's new sessions, reusing the session cost cap; `0` clears it.
-  A session created with its own `--cost-cap` keeps that value. It also still
-  takes the legacy `--memory-recall`, `--skills-menu` and `--skills-expansion`
-  flags, each a number of tokens. Only the flags given change, and every value
-  is checked before anything is written.
-- `agent set-memory-budget <name>` takes the same `--memory-recall`,
-  `--skills-menu` and `--skills-expansion` flags, under the name that says what
-  they set.
+  switches to that model and to the vendor that serves it, which may differ
+  from the agent's vendor. The vendor is stored next to the model
+  (`fallbackVendor` in `agent show --json`). A model that no vendor serves is
+  refused, and a refused command writes nothing. The switch happens only when
+  the quota is exhausted: no outage of a provider triggers it. `inherit`
+  (the default) follows the daemon setting and clears the model and its vendor.
+- `agent set-budget <name>` takes only `--session-cost <dollars>`, the default
+  cost cap of the agent's new sessions, reusing the session cost cap; `0`
+  clears it. A session created with its own `--cost-cap` keeps that value, and
+  a session created without one takes the agent's cap.
+- `agent set-memory-budget <name>` takes `--memory-recall`, `--skills-menu` and
+  `--skills-expansion`, each a number of tokens. Only the flags given change,
+  and every value is checked before anything is written.
 - `agent set-default [<name>]` makes an agent the default, which a session
   created without `--agent` uses. With no name it clears the default.
 
 `agent show <name> --json` returns the profile with the fields above: `name`,
 `description`, `color`, `avatar`, `language`, `tags`, `model`, `host`,
 `account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `fallbackModel` (empty
-when none is set), `sessionCostBudget` (dollars, `0` when none is set),
+when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget` (dollars, `0` when none is set),
 `default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
 `expansionTokens`), and the reply, channels, soul and token state described
 above. `agent list --json` returns one row per agent with `name`, `home`,

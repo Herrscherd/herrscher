@@ -244,6 +244,9 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetModelValidator(func(vendor, modelID string) error {
 		return validateModelChoice(models, vendor, modelID)
 	})
+	hdl.SetModelOwner(func(modelID string) (string, error) {
+		return modelVendor(models, modelID)
+	})
 	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
 		return validateEffortChoice(models, cmd, modelID, effort)
 	})
@@ -292,6 +295,14 @@ func validateModelChoice(models *ModelDiscovery, vendor, modelID string) error {
 		return &modelBackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
 	}
 	return nil
+}
+
+func modelVendor(models *ModelDiscovery, modelID string) (string, error) {
+	entry, err := LookupModelWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	if err != nil {
+		return "", err
+	}
+	return entry.Vendor, nil
 }
 
 func validateEffortChoice(models *ModelDiscovery, cmd, modelID, effort string) error {

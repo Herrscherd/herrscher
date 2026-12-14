@@ -10526,5 +10526,10 @@
     "id": "cli.host.err.agent_not_found",
     "description": "Reply of a host command, no agent with that name, Name names the agent",
     "other": "aucun agent {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.agent_skills_budget_read",
+    "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
+    "other": "impossible de lire le budget des compétences de l'agent {{.Name}}"
   }
 ]

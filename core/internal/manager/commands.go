@@ -216,9 +216,6 @@ func (h *Handler) Commands() []contracts.Cmd {
 		contracts.New("agent", "set-budget").
 			Help(clitext.CmdHelpAgentSetBudget).
 			Param("name", clitext.CmdParamAgentName, true).
-			Param("memory-recall", clitext.CmdParamAgentMemoryRecall, false).
-			Param("skills-menu", clitext.CmdParamAgentSkillsMenu, false).
-			Param("skills-expansion", clitext.CmdParamAgentSkillsExpansion, false).
 			Param("session-cost", clitext.CmdParamAgentSessionCost, false).
 			Do(h.agentSetBudgetRun),
 		contracts.New("agent", "set-memory-budget").

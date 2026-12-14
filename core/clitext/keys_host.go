@@ -103,6 +103,7 @@ const (
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
 	HostErrAgentNotFound            = "cli.host.err.agent_not_found"
+	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
 	HostErrAgentExists              = "cli.host.err.agent_exists"
 	HostErrAgentInvalidName         = "cli.host.err.agent_invalid_name"
 	HostErrMissingTo                = "cli.host.err.missing_to"
@@ -302,6 +303,7 @@ func hostKeys() map[Key][]string {
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
 		HostErrAgentNotFound:            {ParamName},
+		HostErrAgentSkillsBudgetRead:    {ParamName},
 		HostErrAgentExists:              {ParamName},
 		HostErrAgentInvalidName:         {ParamName},
 		HostErrMissingTo:                nil,

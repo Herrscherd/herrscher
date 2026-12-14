@@ -275,7 +275,7 @@ func readAgent(name, home string) Agent {
 	value := readTrimmed(home, ContextDeltaFile)
 	stable := readTrimmed(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
 }
 
 func readCostBudget(home string) float64 {

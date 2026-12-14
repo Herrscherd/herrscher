@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"slices"
 	"strconv"
@@ -78,9 +77,10 @@ func (h *Handler) sessionsNamedAfter(agentName string) []string {
 		return nil
 	}
 	var names []string
-	for _, sess := range h.st.SnapshotSessions() {
-		if sess.Agent == agentName {
-			names = append(names, sess.Name)
+	sessions := h.st.SnapshotSessions()
+	for index := range sessions {
+		if sessions[index].Agent == agentName {
+			names = append(names, sessions[index].Name)
 		}
 	}
 	slices.Sort(names)
@@ -134,18 +134,31 @@ func (h *Handler) setFallback(name, value string) error {
 		return h.agents.SetAccountFallback(name, agent.SwitchOn)
 	case agent.SwitchOff:
 		return h.clearFallback(name, agent.SwitchOff)
+	case agent.SwitchInherit, agent.SwitchUnknown:
 	}
-	if err := h.checkModel(h.vendorOf(runtimeChoice{agent: name}), trimmed); err != nil {
+	vendor, err := h.fallbackVendor(trimmed)
+	if err != nil {
 		return err
 	}
-	return h.agents.SetFallbackModel(name, trimmed)
+	return h.agents.SetFallbackModel(name, vendor, trimmed)
+}
+
+func (h *Handler) fallbackVendor(modelID string) (string, error) {
+	if h.modelOwner == nil {
+		return "", h.checkModel("", modelID)
+	}
+	vendor, err := h.modelOwner(modelID)
+	if err != nil {
+		return "", err
+	}
+	return vendor, h.checkModel(vendor, modelID)
 }
 
 func (h *Handler) clearFallback(name string, value agent.Switch) error {
 	if err := h.agents.SetAccountFallback(name, value); err != nil {
 		return err
 	}
-	return h.agents.SetFallbackModel(name, "")
+	return h.agents.SetFallbackModel(name, "", "")
 }
 
 func (h *Handler) agentSetBudgetRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -195,7 +208,7 @@ func (h *Handler) budgetPlan(agentName string, input contracts.Input) (budgetPla
 func (h *Handler) skillsBudgetPlan(agentName, menu string, hasMenu bool, expansion string, hasExpansion bool) (agent.SkillsBudget, error) {
 	budget, err := h.agents.SkillsBudget(agentName)
 	if err != nil {
-		return agent.SkillsBudget{}, fmt.Errorf("read skills budget of %s: %w", agentName, err)
+		return agent.SkillsBudget{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("read skills budget of %s: %v", agentName, err), clitext.HostErrAgentSkillsBudgetRead, clitext.Params{clitext.ParamName: agentName}, err)
 	}
 	if hasMenu {
 		if budget.MenuTokens, err = h.budgetTokens(skillsMenuParam, menu); err != nil {
@@ -312,16 +325,23 @@ func (h *Handler) fallbackModelOnNoQuota(runtime runtimeChoice, notice *contract
 	if !ok || profile.FallbackModel == "" {
 		return runtime
 	}
-	if err := h.checkModel(h.vendorOf(runtime), profile.FallbackModel); err != nil {
-		h.log.Warn("agent fallback model skipped, it does not fit the vendor", "agent", runtime.agent, "model", profile.FallbackModel, "err", err)
+	vendor := profile.FallbackVendor
+	if vendor == "" {
+		vendor = h.vendorOf(runtime)
+	}
+	if err := h.checkModel(vendor, profile.FallbackModel); err != nil {
+		h.log.Warn("agent fallback model skipped, it does not fit the vendor", "agent", runtime.agent, "model", profile.FallbackModel, "vendor", vendor, "err", err)
 		return runtime
+	}
+	if profile.FallbackVendor != "" {
+		runtime.vendor = profile.FallbackVendor
 	}
 	runtime.model = profile.FallbackModel
 	return runtime
 }
 
 func (h *Handler) withAgentCostCap(agentName string, caps budgetCaps) budgetCaps {
-	if caps.cost > 0 {
+	if caps.costGiven {
 		return caps
 	}
 	profile, ok := h.agentProfile(agentName)
@@ -331,17 +351,21 @@ func (h *Handler) withAgentCostCap(agentName string, caps budgetCaps) budgetCaps
 	return caps
 }
 
-func (h *Handler) defaultAgent() (string, error) {
+func (h *Handler) defaultAgent() string {
 	if h.agents == nil {
-		return "", nil
+		return ""
 	}
 	name, err := h.agents.Default()
-	if err != nil || name == "" {
-		return "", err
+	if err != nil {
+		h.log.Warn("default agent ignored, its file cannot be read", "err", err)
+		return ""
+	}
+	if name == "" {
+		return ""
 	}
 	if _, ok := h.agents.Get(name); !ok {
-		slog.Warn("default agent ignored, the agent it names does not exist", "agent", name)
-		return "", nil
+		h.log.Warn("default agent ignored, the agent it names does not exist", "agent", name)
+		return ""
 	}
-	return name, nil
+	return name
 }

@@ -25,14 +25,14 @@ const (
 	languageFile        = "language"
 	accountFallbackFile = "account-fallback"
 	fallbackModelFile   = "fallback-model"
+	fallbackVendorFile  = "fallback-vendor"
 	costBudgetFile      = "cost-budget"
 	defaultAgentFile    = "default-agent"
 )
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// ProfileValueError reports a profile value the store refuses to write, naming
-// the field it belongs to and the value as given.
+// ProfileValueError reports a profile value the store refuses to write, naming the field it belongs to and the value as given.
 type ProfileValueError struct {
 	Field string
 	Value string
@@ -42,8 +42,7 @@ func (e *ProfileValueError) Error() string {
 	return fmt.Sprintf("invalid %s %q", e.Field, e.Value)
 }
 
-// ParseAccountFallback reads the per-agent account fallback switch. An empty
-// text or inherit leaves the daemon default in force; on and off override it.
+// ParseAccountFallback reads the per-agent account fallback switch.
 func ParseAccountFallback(text string) (Switch, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "inherit" {
@@ -56,8 +55,7 @@ func ParseAccountFallback(text string) (Switch, error) {
 	return value, nil
 }
 
-// Rename moves the home of an existing agent to newName. It refuses a newName
-// that is unsafe or already taken, and the default agent follows the rename.
+// Rename moves the home of an existing agent to newName.
 func (s *Store) Rename(name, newName string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -89,8 +87,7 @@ func (s *Store) Rename(name, newName string) error {
 	return nil
 }
 
-// Delete removes the home of an existing agent with everything in it. When the
-// agent was the default, the default is cleared.
+// Delete removes the home of an existing agent with everything in it.
 func (s *Store) Delete(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -111,8 +108,7 @@ func (s *Store) Delete(name string) error {
 	return nil
 }
 
-// SetDescription writes the one-line description of an existing agent. An empty
-// text clears it.
+// SetDescription writes the one-line description of an existing agent.
 func (s *Store) SetDescription(name, text string) error {
 	trimmed := strings.TrimSpace(text)
 	if strings.ContainsAny(trimmed, "\r\n") {
@@ -121,7 +117,7 @@ func (s *Store) SetDescription(name, text string) error {
 	return s.setProfileFile(name, descriptionFile, trimmed)
 }
 
-// SetColor writes the color of an existing agent as #rrggbb. An empty text clears it.
+// SetColor writes the color of an existing agent as #rrggbb.
 func (s *Store) SetColor(name, color string) error {
 	trimmed := strings.TrimSpace(color)
 	if trimmed != "" && !colorPattern.MatchString(trimmed) {
@@ -130,8 +126,7 @@ func (s *Store) SetColor(name, color string) error {
 	return s.setProfileFile(name, colorFile, trimmed)
 }
 
-// SetAvatar writes the avatar of an existing agent, one word such as an emoji or
-// an identifier. An empty text clears it.
+// SetAvatar writes the avatar of an existing agent, one word such as an emoji or an identifier.
 func (s *Store) SetAvatar(name, avatar string) error {
 	trimmed := strings.TrimSpace(avatar)
 	if strings.ContainsFunc(trimmed, unicode.IsSpace) {
@@ -140,8 +135,7 @@ func (s *Store) SetAvatar(name, avatar string) error {
 	return s.setProfileFile(name, avatarFile, trimmed)
 }
 
-// SetLanguage writes the language of an existing agent, a language the catalog
-// knows. An empty text clears it.
+// SetLanguage writes the language of an existing agent, a language the catalog knows.
 func (s *Store) SetLanguage(name, lang string) error {
 	trimmed := strings.TrimSpace(lang)
 	if trimmed != "" {
@@ -152,8 +146,7 @@ func (s *Store) SetLanguage(name, lang string) error {
 	return s.setProfileFile(name, languageFile, trimmed)
 }
 
-// SetTags replaces the tags of an existing agent. A tag is one word without a
-// comma. An empty list clears them.
+// SetTags replaces the tags of an existing agent.
 func (s *Store) SetTags(name string, tags []string) error {
 	for _, tag := range tags {
 		if tag == "" || strings.ContainsFunc(tag, isTagSeparator) {
@@ -167,7 +160,7 @@ func isTagSeparator(char rune) bool {
 	return char == ',' || unicode.IsSpace(char)
 }
 
-// SetModel writes the model of an existing agent. An empty text clears it.
+// SetModel writes the model of an existing agent.
 func (s *Store) SetModel(name, model string) error {
 	trimmed := strings.TrimSpace(model)
 	if trimmed != "" && !validModelName(trimmed) {
@@ -176,12 +169,12 @@ func (s *Store) SetModel(name, model string) error {
 	return s.setProfileFile(name, modelFile, trimmed)
 }
 
-// SetHost writes the default host of an existing agent. An empty text clears it.
+// SetHost writes the default host of an existing agent.
 func (s *Store) SetHost(name, host string) error {
 	return s.setWordFile(name, hostFile, host)
 }
 
-// SetAccount writes the default account of an existing agent. An empty text clears it.
+// SetAccount writes the default account of an existing agent.
 func (s *Store) SetAccount(name, account string) error {
 	return s.setWordFile(name, accountFile, account)
 }
@@ -195,7 +188,6 @@ func (s *Store) setWordFile(name, file, value string) error {
 }
 
 // SetAccountFallback writes the account fallback switch of an existing agent.
-// SwitchInherit removes the file, so the daemon default applies again.
 func (s *Store) SetAccountFallback(name string, value Switch) error {
 	switch value {
 	case SwitchInherit:
@@ -209,16 +201,26 @@ func (s *Store) SetAccountFallback(name string, value Switch) error {
 	return &ProfileValueError{Field: accountFallbackFile, Value: "invalid"}
 }
 
-// SetFallbackModel writes the model a session falls back to of an existing agent. An empty text clears it.
-func (s *Store) SetFallbackModel(name, model string) error {
+// SetFallbackModel writes the model a session falls back to, and the vendor that serves it, of an existing agent.
+func (s *Store) SetFallbackModel(name, vendor, model string) error {
 	trimmed := strings.TrimSpace(model)
 	if trimmed != "" && !validModelName(trimmed) {
 		return &ProfileValueError{Field: fallbackModelFile, Value: model}
 	}
+	if err := s.setProfileFile(name, fallbackVendorFile, vendorOfFallback(trimmed, vendor)); err != nil {
+		return err
+	}
 	return s.setProfileFile(name, fallbackModelFile, trimmed)
 }
 
-// SetSessionCostBudget writes the default cost cap in dollars of the sessions of an existing agent. Zero clears it.
+func vendorOfFallback(model, vendor string) string {
+	if model == "" {
+		return ""
+	}
+	return strings.TrimSpace(vendor)
+}
+
+// SetSessionCostBudget writes the default cost cap in dollars of the sessions of an existing agent.
 func (s *Store) SetSessionCostBudget(name string, dollars float64) error {
 	if dollars < 0 || math.IsInf(dollars, 0) || math.IsNaN(dollars) {
 		return &ProfileValueError{Field: costBudgetFile, Value: strconv.FormatFloat(dollars, 'f', -1, 64)}
@@ -230,8 +232,7 @@ func (s *Store) SetSessionCostBudget(name string, dollars float64) error {
 	return s.setProfileFile(name, costBudgetFile, text)
 }
 
-// SetMemoryBudget writes the memory recall budget of an existing agent. A
-// negative cap is refused before anything is written.
+// SetMemoryBudget writes the memory recall budget of an existing agent.
 func (s *Store) SetMemoryBudget(name string, budget MemoryBudget) error {
 	if budget.RecallTokens < 0 {
 		return &ProfileValueError{Field: "recallTokens", Value: strconv.Itoa(budget.RecallTokens)}
@@ -239,8 +240,7 @@ func (s *Store) SetMemoryBudget(name string, budget MemoryBudget) error {
 	return s.setJSONFile(name, memoryBudgetFile, budget)
 }
 
-// SetSkillsBudget writes the skills budget of an existing agent. A negative cap
-// is refused before anything is written.
+// SetSkillsBudget writes the skills budget of an existing agent.
 func (s *Store) SetSkillsBudget(name string, budget SkillsBudget) error {
 	if budget.MenuTokens < 0 {
 		return &ProfileValueError{Field: "menuTokens", Value: strconv.Itoa(budget.MenuTokens)}
@@ -251,15 +251,14 @@ func (s *Store) SetSkillsBudget(name string, budget SkillsBudget) error {
 	return s.setJSONFile(name, skillsBudgetFile, budget)
 }
 
-// Default returns the name of the default agent, or the empty string when none
-// is set.
+// Default returns the name of the default agent, or the empty string when none is set.
 func (s *Store) Default() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.defaultLocked()
 }
 
-// SetDefault makes an existing agent the default. An empty name clears the default.
+// SetDefault makes an existing agent the default.
 func (s *Store) SetDefault(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

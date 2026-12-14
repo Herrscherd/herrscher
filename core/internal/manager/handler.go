@@ -49,6 +49,7 @@ type Handler struct {
 	coord            coordinationReader
 	seed             func(name, task string) bool
 	validateModel    func(vendor, modelID string) error
+	modelOwner       func(modelID string) (string, error)
 	validateEffort   func(cmd, modelID, effort string) error
 	validateAccount  func(vendor, profile string) error
 	gate             func(vendor string) (grain, why string)
@@ -338,6 +339,9 @@ func (h *Handler) checkSpawnSource(cmdExplicit bool, modelID string) error {
 // not own the model fails at the command instead of much later, as an opaque
 // spawn failure, or worse, as a turn silently run on the machine's own login.
 func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.validateModel = fn }
+
+// SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
+func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
 
 // SetEffortValidator wires the check of `--effort` on session create against the efforts the resolved model offers.
 func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error) {

@@ -20,6 +20,7 @@ type profileShowJSON struct {
 	Host            string   `json:"host"`
 	Account         string   `json:"account"`
 	AccountFallback string   `json:"accountFallback"`
+	FallbackVendor  string   `json:"fallbackVendor"`
 	FallbackModel   string   `json:"fallbackModel"`
 	SessionCost     float64  `json:"sessionCostBudget"`
 	Default         bool     `json:"default"`
@@ -46,8 +47,8 @@ func showProfile(t *testing.T, h *Handler, name string) profileShowJSON {
 	return got
 }
 
-func setField(run func(context.Context, contracts.Input) (contracts.Result, error), name, value string) error {
-	_, err := run(context.Background(), args("name", name, "value", value))
+func setField(run func(context.Context, contracts.Input) (contracts.Result, error), value string) error {
+	_, err := run(context.Background(), args("name", "rin", "value", value))
 	return err
 }
 
@@ -68,7 +69,7 @@ func TestAgentProfileFieldsAreSetAndReadBackAsJSON(t *testing.T) {
 		{h.agentSetFieldRun("account", h.agents.SetAccount), "perso"},
 	}
 	for _, step := range steps {
-		if err := setField(step.run, "rin", step.value); err != nil {
+		if err := setField(step.run, step.value); err != nil {
 			t.Fatalf("set %q: %v", step.value, err)
 		}
 	}
@@ -87,10 +88,10 @@ func TestAgentSetColorRefusesANonHexValueAndKeepsThePreviousOne(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
 	color := h.agentSetFieldRun("color", h.agents.SetColor)
-	if err := setField(color, "rin", "#112233"); err != nil {
+	if err := setField(color, "#112233"); err != nil {
 		t.Fatalf("set color: %v", err)
 	}
-	if err := setField(color, "rin", "red"); err == nil {
+	if err := setField(color, "red"); err == nil {
 		t.Fatal("set color red: want refusal")
 	}
 	if got := showProfile(t, h, "rin").Color; got != "#112233" {

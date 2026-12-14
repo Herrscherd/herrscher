@@ -18,10 +18,10 @@ func TestAgentSetBudgetWritesNothingWhenAValueIsRefused(t *testing.T) {
 		t.Fatalf("set memory budget: %v", err)
 	}
 	if _, err := h.agentSetBudgetRun(context.Background(), args("name", "rin", "memory-recall", "500", "skills-menu", "many")); err == nil {
-		t.Fatal("set-budget with a non-numeric skills value: want refusal")
+		t.Fatal("set-memory-budget with a non-numeric skills value: want refusal")
 	}
 	if got := showProfile(t, h, "rin").MemoryBudget.RecallTokens; got != 900 {
-		t.Fatalf("memory recall after a refused set-budget = %d, want 900 untouched", got)
+		t.Fatalf("memory recall after a refused set-memory-budget = %d, want 900 untouched", got)
 	}
 }
 
@@ -58,13 +58,13 @@ func TestAgentSetFallbackTakesAModelAndOffClearsIt(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
 	run := h.agentSetFieldRun("account-fallback", h.setFallback)
-	if err := setField(run, "rin", "grok-4"); err != nil {
-		t.Fatalf("set-fallback grok-4: %v", err)
+	if err := setField(run, "gum-5.6"); err != nil {
+		t.Fatalf("set-fallback gum-5.6: %v", err)
 	}
-	if got := showProfile(t, h, "rin").FallbackModel; got != "grok-4" {
-		t.Fatalf("fallback model = %q, want grok-4", got)
+	if got := showProfile(t, h, "rin").FallbackModel; got != "gum-5.6" {
+		t.Fatalf("fallback model = %q, want gum-5.6", got)
 	}
-	if err := setField(run, "rin", "off"); err != nil {
+	if err := setField(run, "off"); err != nil {
 		t.Fatalf("set-fallback off: %v", err)
 	}
 	got := showProfile(t, h, "rin")
@@ -130,14 +130,19 @@ type danglingDefaultStore struct {
 
 func (danglingDefaultStore) Default() (string, error) { return "ghost", nil }
 
+func storeOf(t *testing.T, h *Handler) *agent.Store {
+	t.Helper()
+	store, ok := h.agents.(*agent.Store)
+	if !ok {
+		t.Fatalf("agents is %T, want *agent.Store", h.agents)
+	}
+	return store
+}
+
 func TestDefaultAgentIgnoresADanglingDefault(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
-	h.agents = danglingDefaultStore{Store: h.agents.(*agent.Store)}
-	name, err := h.defaultAgent()
-	if err != nil {
-		t.Fatalf("defaultAgent: %v", err)
-	}
-	if name != "" {
+	h.agents = danglingDefaultStore{Store: storeOf(t, h)}
+	if name := h.defaultAgent(); name != "" {
 		t.Fatalf("defaultAgent = %q, want the dangling default treated as absent", name)
 	}
 }
@@ -147,20 +152,20 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 	h.SetKnownHost(func(name string) bool { return name == "vps-1" })
 	createRin(t, h)
 	run := h.agentSetFieldRun("host", h.setHost)
-	if err := setField(run, "rin", "vps-9"); err == nil {
+	if err := setField(run, "vps-9"); err == nil {
 		t.Fatal("set-host to an unknown host: want refusal")
 	}
 	if got := showProfile(t, h, "rin").Host; got != "" {
 		t.Fatalf("host after a refused set-host = %q, want unchanged", got)
 	}
-	if err := setField(run, "rin", "vps-1"); err != nil {
+	if err := setField(run, "vps-1"); err != nil {
 		t.Fatalf("set-host to a known host: %v", err)
 	}
 }
 
 func TestAgentSetAccountRefusesAnUnknownAccount(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
-	h.validateAccount = func(vendor, profile string) error {
+	h.validateAccount = func(_, profile string) error {
 		if profile == "perso" {
 			return nil
 		}
@@ -170,18 +175,87 @@ func TestAgentSetAccountRefusesAnUnknownAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := h.agentSetFieldRun("account", h.setAccount)
-	if err := setField(run, "rin", "nope"); err == nil {
+	if err := setField(run, "nope"); err == nil {
 		t.Fatal("set-account to an unknown account: want refusal")
 	}
 	if got := showProfile(t, h, "rin").Account; got != "" {
 		t.Fatalf("account after a refused set-account = %q, want unchanged", got)
 	}
-	if err := setField(run, "rin", "perso"); err != nil {
+	if err := setField(run, "perso"); err != nil {
 		t.Fatalf("set-account to a known account: %v", err)
 	}
 }
 
 func textOf(res contracts.Result) string {
-	text, _ := res.Data().(string)
+	text, ok := res.Data().(string)
+	if !ok {
+		return ""
+	}
 	return text
+}
+
+func TestSessionOnSpentQuotaMovesToTheFallbackModelOfAnotherVendor(t *testing.T) {
+	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 100))
+	createBanyanRin(t, h)
+	knownVendorModels(h)
+	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
+		t.Fatalf("set-fallback: %v", err)
+	}
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+		t.Fatal(err)
+	}
+	sess, ok := st.FindSession("fresh")
+	if !ok || sess.Vendor != "cedar" || sess.ModelID != "gw-cedar-1" {
+		t.Fatalf("session vendor %q model %q (found %v), want cedar and gw-cedar-1", sess.Vendor, sess.ModelID, ok)
+	}
+	if len(fallback.notices) != 1 || fallback.notices[0].Code != contracts.CodeAccountNoQuota {
+		t.Fatalf("notices = %+v, want the spent quota announced once", fallback.notices)
+	}
+}
+
+func TestSessionTakesTheAgentCostCapWhenTheFlagIsAbsent(t *testing.T) {
+	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	createBanyanRin(t, h)
+	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+		t.Fatal(err)
+	}
+	if sess, _ := st.FindSession("fresh"); sess.CostCap != 3 {
+		t.Fatalf("session cost cap = %v, want the agent default 3", sess.CostCap)
+	}
+}
+
+func TestSessionCostCapZeroLiftsTheAgentCostCap(t *testing.T) {
+	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	createBanyanRin(t, h)
+	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {
+		t.Fatal(err)
+	}
+	if sess, _ := st.FindSession("fresh"); sess.CostCap != 0 {
+		t.Fatalf("session cost cap = %v, want 0: an explicit --cost-cap 0 lifts the agent default", sess.CostCap)
+	}
+}
+
+type unreadableDefaultStore struct {
+	*agent.Store
+}
+
+func (unreadableDefaultStore) Default() (string, error) {
+	return "", errors.New("default-agent is unreadable")
+}
+
+func TestDefaultAgentIgnoresAnUnreadableDefault(t *testing.T) {
+	h, _, _, _, _, _ := newTestHandler(t, "")
+	h.agents = unreadableDefaultStore{Store: storeOf(t, h)}
+	if name := h.defaultAgent(); name != "" {
+		t.Fatalf("defaultAgent = %q, want an unreadable default treated as absent", name)
+	}
+	if _, err := h.chooseRuntime(args("vendor", "banyan")); err != nil {
+		t.Fatalf("a session without --agent refused over an unreadable default: %v", err)
+	}
 }

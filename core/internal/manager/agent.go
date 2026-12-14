@@ -105,10 +105,7 @@ func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contra
 	if err != nil {
 		return contracts.Result{}, h.labelled("read skills budget", clitext.HostErrReadVoice, err)
 	}
-	defaultName, err := h.defaultAgent()
-	if err != nil {
-		return contracts.Result{}, h.labelled("read default agent", clitext.HostErrReadVoice, err)
-	}
+	defaultName := h.defaultAgent()
 	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name), memory: memory, skills: skills, isDefault: defaultName == candidate.Name}
 	if input.JSON {
 		return h.agentShowJSON(view)
@@ -318,6 +315,7 @@ type agentProfileJSON struct {
 	Host            string  `json:"host"`
 	Account         string  `json:"account"`
 	AccountFallback string  `json:"accountFallback"`
+	FallbackVendor  string  `json:"fallbackVendor"`
 	FallbackModel   string  `json:"fallbackModel"`
 	SessionCost     float64 `json:"sessionCostBudget"`
 	Default         bool    `json:"default"`
@@ -342,6 +340,7 @@ func profileJSON(current *agent.Agent, isDefault bool) agentProfileJSON {
 		Host:            current.Host,
 		Account:         current.Account,
 		AccountFallback: switchWord(current.AccountFallback),
+		FallbackVendor:  current.FallbackVendor,
 		FallbackModel:   current.FallbackModel,
 		SessionCost:     current.SessionCostBudget,
 		Default:         isDefault,
@@ -359,10 +358,7 @@ func (h *Handler) agentListJSON(agents []agent.Agent) (contracts.Result, error) 
 		Soul      string   `json:"soul"`
 		SoulError string   `json:"soul_error,omitempty"`
 	}
-	defaultName, err := h.defaultAgent()
-	if err != nil {
-		return contracts.Result{}, h.labelled("read default agent", clitext.HostErrReadVoice, err)
-	}
+	defaultName := h.defaultAgent()
 	rows := make([]row, 0, len(agents))
 	for i := range agents {
 		listed := &agents[i]

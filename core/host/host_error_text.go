@@ -63,7 +63,6 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{errConnectionLimit, clitext.HostFaultConnectionLimit},
 		{errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum},
-		{errEnvNoSuchSecret, clitext.HostFaultEnvNoSuchSecret},
 		{connectors.ErrUnknownPrincipal, clitext.HostFaultUnknownPrincipal},
 		{connectors.ErrNoIncarnation, clitext.HostFaultNoIncarnation},
 		{ErrSignInConnectorMissing, clitext.HostFaultSignInConnectorMissing},

@@ -26,7 +26,7 @@ func TestGroupedLogCapsTheRecordsAcrossConnections(t *testing.T) {
 	for _, connection := range []string{shareTestConnection, connectionLogOtherTestConnection} {
 		for range connectionLogMaximum {
 			call := keyproxy.Call{Method: http.MethodPost, Path: "/bulk", Connection: connection, Outcome: keyproxy.OutcomeDone, Status: http.StatusOK, Level: contracts.LevelWrite}
-			if err := journal.Append(connection, call); err != nil {
+			if err = journal.Append(connection, call); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -48,5 +48,8 @@ func TestGroupedLogCapsTheRecordsAcrossConnections(t *testing.T) {
 	}
 	if len(groups) != 2 || total != connectionLogMaximum {
 		t.Fatalf("grouped log holds %d records in %d groups, want %d records across both connections", total, len(groups), connectionLogMaximum)
+	}
+	if !groups[1].Truncated || len(groups[1].Calls) != 0 {
+		t.Fatalf("connection past the global cap = %+v, want it marked truncated with no calls", groups[1])
 	}
 }

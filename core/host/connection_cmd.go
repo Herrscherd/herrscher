@@ -113,6 +113,7 @@ func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 type connectionLogGroup struct {
 	Connection string            `json:"connection"`
 	Calls      []json.RawMessage `json:"calls"`
+	Truncated  bool              `json:"truncated"`
 }
 
 func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
@@ -166,16 +167,16 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 	groups := make([]connectionLogGroup, 0, len(targets))
 	remaining := connectionLogMaximum
 	for _, connID := range targets {
-		records := []json.RawMessage{}
-		if remaining > 0 {
-			read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
-			if err != nil {
-				return nil, err
-			}
-			records = read
-			remaining -= len(read)
+		if remaining == 0 {
+			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: true})
+			continue
 		}
-		groups = append(groups, connectionLogGroup{Connection: connID, Calls: records})
+		read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
+		if err != nil {
+			return nil, err
+		}
+		remaining -= len(read)
+		groups = append(groups, connectionLogGroup{Connection: connID, Calls: read})
 	}
 	return groups, nil
 }
@@ -199,13 +200,20 @@ func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
 		header := replyText(cliMessages, lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
-		rows, err := renderConnectionLog(false, cliMessages, lang, group.Calls)
+		rows, err := renderGroupRows(cliMessages, lang, group)
 		if err != nil {
 			return "", err
 		}
 		sections = append(sections, header+"\n"+rows)
 	}
 	return strings.Join(sections, "\n\n"), nil
+}
+
+func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
+	if group.Truncated {
+		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), nil
+	}
+	return renderConnectionLog(false, cliMessages, lang, group.Calls)
 }
 
 func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {

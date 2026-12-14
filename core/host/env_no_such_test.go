@@ -9,8 +9,24 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
+
+func TestEnvMissingKeyKeepsItsFrenchTextThroughRender(t *testing.T) {
+	_, envFile := useEnvState(t)
+	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "HERRSCHER_FOO"})
+	messages := clitext.NewMessages()
+	localized := localizeHostError(newHostMessages(), messages, i18n.French, err)
+	_, rendered := cli.Render(messages, contracts.Result{}, localized, i18n.French)
+	text, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if rendered == nil || rendered.Error() != text {
+		t.Fatalf("fr render of a missing key = %v, want the catalog text %q", rendered, text)
+	}
+}
 
 func TestEnvNoSuchKeyNamesAPlainVariableTheFileDoesNotSet(t *testing.T) {
 	_, envFile := useEnvState(t)
@@ -88,7 +104,7 @@ func TestEnvNoSuchSecretKeepsItsOwnExplanationInEachLanguage(t *testing.T) {
 
 func envSecretCatalogText(t *testing.T, messages *clitext.Messages, lang i18n.Language) string {
 	t.Helper()
-	text, err := messages.Text(lang, clitext.HostFaultEnvNoSuchSecret, nil)
+	text, err := messages.Text(lang, "cli.host.fault.env_no_such_secret", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

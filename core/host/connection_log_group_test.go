@@ -91,7 +91,7 @@ func TestGroupedLogWithoutAManagedConnectionSaysSo(t *testing.T) {
 
 func requireAccessRefusedNotice(t *testing.T, err error) {
 	t.Helper()
-	noticed, ok := errors.AsType[contracts.NoticeError](err)
+	noticed, ok := errors.AsType[contracts.NoticeError](localizedConnectionRight(clitext.NewMessages(), i18n.English, err))
 	if !ok {
 		t.Fatalf("err = %v, want a refusal that carries a contract notice", err)
 	}

@@ -20,6 +20,7 @@ const (
 	HostConnectionRevoked                 = "cli.host.connection.revoked"
 	HostConnectionLogEmpty                = "cli.host.connection.log_empty"
 	HostConnectionLogNone                 = "cli.host.connection.log_none"
+	HostConnectionLogTruncated            = "cli.host.connection.log_truncated"
 	HostConnectionLogRow                  = "cli.host.connection.log_row"
 	HostConnectionAdded                   = "cli.host.connection.added"
 	HostConnectionDefault                 = "cli.host.connection.default"
@@ -92,6 +93,7 @@ func connectionKeys() map[Key][]string {
 		HostConnectionRevoked:                 {ParamCount},
 		HostConnectionLogEmpty:                nil,
 		HostConnectionLogNone:                 nil,
+		HostConnectionLogTruncated:            nil,
 		HostConnectionLogRow:                  {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},
 		HostConnectionAdded:                   {ParamID},
 		HostConnectionDefault:                 {ParamID},

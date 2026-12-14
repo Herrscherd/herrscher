@@ -39,8 +39,27 @@ func (e connectionRightError) Unwrap() error {
 	return e.sentinel
 }
 
-func (e connectionRightError) Notice() contracts.Notice {
-	return contracts.NoticeOf(contracts.AccessRefused(e.sentinel.Error()))
+func (e connectionRightError) textKey() clitext.Key {
+	if errors.Is(e.sentinel, errConnectionLogRight) {
+		return clitext.HostFaultConnectionLogRight
+	}
+	return clitext.HostFaultConnectionRight
+}
+
+func (h *hub) connectionRightRefusal(ctx context.Context, err error) error {
+	return localizedConnectionRight(h.cliMessages, clitext.CallerLanguage(ctx, h.textLanguage()), err)
+}
+
+func localizedConnectionRight(messages *clitext.Messages, lang i18n.Language, err error) error {
+	refusal, found := errors.AsType[connectionRightError](err)
+	if !found {
+		return err
+	}
+	reason, textErr := messages.Text(i18n.Resolve(lang), refusal.textKey(), nil)
+	if textErr != nil {
+		return err
+	}
+	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
 }
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {

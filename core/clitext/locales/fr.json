@@ -9982,6 +9982,11 @@
     "other": "herrscher : aucune connexion que vous pouvez gérer"
   },
   {
+    "id": "cli.host.connection.log_truncated",
+    "description": "Ligne d'une connexion du journal regroupé non lue, car le plafond global d'appels est déjà atteint",
+    "other": "connexion non lue : le plafond global d'appels est atteint. Utilisez --limit ou désignez une connexion précise"
+  },
+  {
     "id": "cli.host.connection.log_empty",
     "description": "Réponse du journal quand aucun appel n’est enregistré pour la connexion",
     "other": "aucun appel enregistré pour cette connexion"
@@ -10181,11 +10186,6 @@
     "id": "cli.host.fault.connection_limit_maximum",
     "description": "Erreur du journal de connexion : la limite donnée dépasse le plafond que le journal peut montrer",
     "other": "herrscher : la limite du journal de connexion est plafonnée : demandez un nombre d'appels plus petit"
-  },
-  {
-    "id": "cli.host.fault.env_no_such_secret",
-    "description": "Erreur de env get et env unset : le coffre ne détient aucun secret sous ce nom, et la ligne écrite à la main du fichier de réglages ne le remplace pas",
-    "other": "herrscher : le coffre ne détient pas ce secret, car env get n'affiche jamais la valeur d'une variable secrète, et une ligne écrite à la main dans herrscher.env est appliquée telle quelle"
   },
   {
     "id": "cli.host.fault.token_exhausted",

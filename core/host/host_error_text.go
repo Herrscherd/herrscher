@@ -532,7 +532,6 @@ func deviceErrorKeys() []hostErrorKey {
 		{devices.ErrUnsupportedKey, clitext.DeviceFaultUnsupportedKey},
 		{devices.ErrUnknownDevice, clitext.DeviceFaultUnknown},
 		{devices.ErrAuthorityFiles, clitext.DeviceFaultAuthority},
-		{devices.ErrAuthorityCurve, clitext.HostFaultAuthorityCurve},
 		{devices.ErrAuthorityExpired, clitext.DeviceFaultAuthority},
 		{devices.ErrUnspecifiedHost, clitext.DeviceFaultUnspecifiedHost},
 		{devices.ErrRandomSource, clitext.DeviceFaultRandom},

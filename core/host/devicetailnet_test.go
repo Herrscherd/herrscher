@@ -610,5 +610,5 @@ func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Co
 	if err != nil {
 		return nil, err
 	}
-	return listenOnDeviceRoutes(ctx, messages, discardAnnouncer(), cfg, store, routes, client)
+	return listenOnDeviceRoutes(ctx, messages, cfg, store, routes, client)
 }

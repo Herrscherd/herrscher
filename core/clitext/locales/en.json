@@ -6987,11 +6987,6 @@
     "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
   },
   {
-    "id": "cli.authority.replaced",
-    "description": "Notice of the device authority start, a P-256 authority with no paired device was replaced by P-384",
-    "other": "herrscher: the device authority was on ECDSA P-256 with no device paired to it, so it was replaced by a new ECDSA P-384 authority: the old P-256 authority no longer exists"
-  },
-  {
     "id": "cli.instance.generated",
     "description": "Instance id generated for a fresh state",
     "other": "herrscher: no instance or owner setting (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, \"instance\" or \"owner\" in config.json), instance id {{.Value}} generated and written into the state"
@@ -7744,11 +7739,6 @@
     "id": "cli.host.fault.tls_ca_file",
     "description": "Error of a remote plugin connection, the CA file holds no usable certificate: cli.host.fault.tls_ca_file",
     "other": "the CA file {{.File}} holds no usable certificate"
-  },
-  {
-    "id": "cli.host.fault.authority_curve",
-    "description": "Error of a device command, the device authority is not on P-384",
-    "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"
   },
   {
     "id": "cli.host.fault.key_pin_missing",

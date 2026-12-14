@@ -6972,11 +6972,6 @@
     "other": "worktree : --instance {{.Value}} n'est pas un id d'instance valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête), et un id vide bâtirait les chemins et branches d'un daemon sans id d'instance ; le daemon qui pilote cet hôte est plus ancien que ce herrscher, donc mettez-le à jour, puis réessayez"
   },
   {
-    "id": "cli.authority.replaced",
-    "description": "Avis du démarrage de l'autorité des appareils, une autorité P-256 sans appareil appairé a été remplacée par une P-384",
-    "other": "herrscher : l'autorité des appareils était en ECDSA P-256 sans aucun appareil appairé : elle a été remplacée par une nouvelle autorité ECDSA P-384, l'ancienne autorité P-256 n'existe plus"
-  },
-  {
     "id": "cli.instance.generated",
     "description": "Id d'instance généré pour un état neuf",
     "other": "herrscher : aucun réglage d'instance ou de propriétaire (-instance, HERRSCHER_INSTANCE_ID, HERRSCHER_OWNER_ID, « instance » ou « owner » dans config.json), id d'instance {{.Value}} généré et écrit dans l'état"
@@ -7729,11 +7724,6 @@
     "id": "cli.host.fault.tls_ca_file",
     "description": "Erreur de connexion à un plugin distant, le fichier de CA ne contient aucun certificat utilisable : cli.host.fault.tls_ca_file",
     "other": "le fichier de CA {{.File}} ne contient aucun certificat utilisable"
-  },
-  {
-    "id": "cli.host.fault.authority_curve",
-    "description": "Error of a device command, the device authority is not on P-384",
-    "other": "l'autorité des appareils n'est pas en ECDSA P-384 : révoquez chaque appareil appairé avec `herrscher device revoke`, puis redémarrez le daemon"
   },
   {
     "id": "cli.host.fault.key_pin_missing",

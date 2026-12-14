@@ -3,7 +3,6 @@ package boundedlines
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"io"
 )
@@ -16,7 +15,7 @@ type Reader struct {
 	limit  int
 }
 
-// Line is one line read by a Reader: Data holds its content without the newline, and is nil when TooLong.
+// Line is one line read by a Reader: Data holds its bytes, newline included, valid only until the next call to Next, and is nil when TooLong.
 type Line struct {
 	Data       []byte
 	Size       int64
@@ -31,37 +30,35 @@ func New(source io.Reader, limit int) *Reader {
 
 // Next returns the next line, or io.EOF once the stream has no bytes left.
 func (r *Reader) Next() (Line, error) {
-	var data []byte
+	var head []byte
 	var size int64
 	tooLong := false
 	for {
 		chunk, err := r.reader.ReadSlice('\n')
-		size += int64(len(chunk))
-		if !tooLong {
-			if size > int64(r.limit) {
-				tooLong, data = true, nil
-			} else {
-				data = append(data, chunk...)
-			}
-		}
-		switch {
-		case err == nil:
-			return finish(data, size, true, tooLong), nil
-		case errors.Is(err, bufio.ErrBufferFull):
-			continue
-		case errors.Is(err, io.EOF) && size == 0:
-			return Line{}, io.EOF
-		case errors.Is(err, io.EOF):
-			return finish(data, size, false, tooLong), nil
-		default:
+		full := errors.Is(err, bufio.ErrBufferFull)
+		if err != nil && !full && !errors.Is(err, io.EOF) {
 			return Line{}, err
 		}
+		size += int64(len(chunk))
+		if size == 0 {
+			return Line{}, io.EOF
+		}
+		if size > int64(r.limit) {
+			tooLong, head = true, nil
+		}
+		if full {
+			if !tooLong {
+				head = append(head, chunk...)
+			}
+			continue
+		}
+		terminated := err == nil
+		if tooLong {
+			return Line{Size: size, Terminated: terminated, TooLong: true}, nil
+		}
+		if head != nil {
+			chunk = append(head, chunk...)
+		}
+		return Line{Data: chunk, Size: size, Terminated: terminated}, nil
 	}
-}
-
-func finish(data []byte, size int64, terminated, tooLong bool) Line {
-	if tooLong {
-		return Line{Size: size, Terminated: terminated, TooLong: true}
-	}
-	return Line{Data: bytes.TrimSuffix(data, []byte{'\n'}), Size: size, Terminated: terminated}
 }

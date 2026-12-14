@@ -31,7 +31,7 @@ func scanTranscript(ctx context.Context, reader io.Reader, visit func(line []byt
 			return consumed, nil
 		}
 		if !line.TooLong {
-			visit(append(line.Data, '\n'))
+			visit(line.Data)
 		}
 		consumed += line.Size
 		if count%linesBetweenChecks == 0 && ctx.Err() != nil {

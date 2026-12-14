@@ -41,7 +41,7 @@ func collect(t *testing.T, source io.Reader, limit int) []Line {
 	}
 }
 
-func TestNextReadsTheLinesWithoutTheirNewline(t *testing.T) {
+func TestNextReturnsEachLineWithItsNewline(t *testing.T) {
 	lines := collect(t, strings.NewReader("a\nbb\n"), 16)
 
 	if len(lines) != 2 {
@@ -50,7 +50,7 @@ func TestNextReadsTheLinesWithoutTheirNewline(t *testing.T) {
 	for index, want := range []struct {
 		data string
 		size int64
-	}{{"a", 2}, {"bb", 3}} {
+	}{{"a\n", 2}, {"bb\n", 3}} {
 		line := lines[index]
 		if string(line.Data) != want.data || line.Size != want.size || !line.Terminated || line.TooLong {
 			t.Fatalf("line %d = %+v, want data %q size %d terminated", index, line, want.data, want.size)
@@ -64,14 +64,42 @@ func TestNextSkipsALineLongerThanTheLimitAndReadsOn(t *testing.T) {
 	if len(lines) != 3 {
 		t.Fatalf("read %d lines, want 3", len(lines))
 	}
-	if string(lines[0].Data) != "ab" || lines[0].TooLong {
+	if string(lines[0].Data) != "ab\n" || lines[0].TooLong {
 		t.Fatalf("first line = %+v, want ab", lines[0])
 	}
 	if !lines[1].TooLong || lines[1].Data != nil || lines[1].Size != 7 || !lines[1].Terminated {
 		t.Fatalf("second line = %+v, want a skipped line of 7 bytes", lines[1])
 	}
-	if string(lines[2].Data) != "xy" || lines[2].TooLong {
+	if string(lines[2].Data) != "xy\n" || lines[2].TooLong {
 		t.Fatalf("third line = %+v, want xy", lines[2])
+	}
+}
+
+func TestNextJoinsALineSpanningSeveralChunksIntact(t *testing.T) {
+	long := strings.Repeat("0123456789", bufferSize)
+	lines := collect(t, strings.NewReader(long+"\nend\n"), len(long)+1)
+
+	if len(lines) != 2 {
+		t.Fatalf("read %d lines, want 2", len(lines))
+	}
+	if string(lines[0].Data) != long+"\n" || lines[0].Size != int64(len(long)+1) || lines[0].TooLong {
+		t.Fatalf("long line of %d bytes not joined intact: size %d, too long %v", len(long), lines[0].Size, lines[0].TooLong)
+	}
+	if string(lines[1].Data) != "end\n" {
+		t.Fatalf("line after the long one = %q, want end", lines[1].Data)
+	}
+}
+
+func TestNextReadsALineWithinOneChunkWithoutCopying(t *testing.T) {
+	reader := New(strings.NewReader(strings.Repeat("abc\n", 101)), 16)
+
+	allocs := testing.AllocsPerRun(100, func() {
+		if _, err := reader.Next(); err != nil {
+			t.Fatalf("Next: %v", err)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("Next allocated %v times per line within one chunk, want none", allocs)
 	}
 }
 
@@ -81,7 +109,7 @@ func TestNextKeepsALineExactlyAtTheLimitAndSkipsOneOverIt(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("read %d lines, want 2", len(lines))
 	}
-	if lines[0].TooLong || string(lines[0].Data) != "abc" {
+	if lines[0].TooLong || string(lines[0].Data) != "abc\n" {
 		t.Fatalf("line of 4 bytes with its newline = %+v, want it kept", lines[0])
 	}
 	if !lines[1].TooLong {

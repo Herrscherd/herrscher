@@ -395,6 +395,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"org.no_person":                      nil,
 		"org.target_invalid":                 nil,
 		"org.token_missing":                  nil,
+		"org.member_missing":                 nil,
+		"org.owns_connections":               {"Name"},
 		"access.refusal.other_person":        nil,
 		"access.refusal.needs_role":          nil,
 		"access.refusal.identity_unlinked":   nil,

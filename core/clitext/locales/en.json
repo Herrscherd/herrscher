@@ -10458,6 +10458,21 @@
     "other": "left {{.Name}}"
   },
   {
+    "id": "cli.help.cmd.org.remove",
+    "description": "Aide de la commande org remove",
+    "other": "remove a member from an organisation (admins only); the member's connections stay with the organisation"
+  },
+  {
+    "id": "cli.host.org.member_removed",
+    "description": "Réponse de org remove, la personne a été retirée",
+    "other": "removed {{.Person}} from {{.Name}}"
+  },
+  {
+    "id": "cli.host.org.invite_warning",
+    "description": "Avertissement affiché après une invitation : le jeton donne accès à son détenteur",
+    "other": "warning: the token above gives access to whoever holds it; send it privately, never in a shared channel"
+  },
+  {
     "id": "cli.host.connection.moved",
     "description": "Réponse de connection move, la connexion change de propriétaire",
     "other": "{{.ID}} now belongs to {{.Owner}}"
@@ -10471,6 +10486,16 @@
     "id": "cli.host.fault.org_operand",
     "description": "Error of an org verb: the organisation operand is missing or malformed",
     "other": "herrscher: an organisation operand is missing or malformed"
+  },
+  {
+    "id": "cli.host.fault.org_member_operand",
+    "description": "Erreur de org remove : le membre à retirer manque",
+    "other": "herrscher: name the member to remove, by identifier, after the organisation"
+  },
+  {
+    "id": "cli.host.fault.connection_move",
+    "description": "Erreur de connection move : seul le propriétaire ou un admin de l'organisation propriétaire peut déplacer",
+    "other": "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one"
   },
   {
     "id": "cli.host.fault.org_role_word",

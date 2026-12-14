@@ -1688,5 +1688,15 @@
     "id": "org.token_missing",
     "description": "org join sans jeton",
     "other": "herrscher : nommez le jeton d'invitation affiché par `herrscher org invite`"
+  },
+  {
+    "id": "org.owns_connections",
+    "description": "org leave ou remove du dernier membre alors que l'organisation possède encore des connexions ; Name est l'organisation",
+    "other": "herrscher : {{.Name}} possède encore des connexions, son dernier membre ne peut donc pas partir ; retirez-les d'abord avec `herrscher connection remove`"
+  },
+  {
+    "id": "org.member_missing",
+    "description": "org remove sans nom de membre",
+    "other": "herrscher : nommez le membre à retirer"
   }
 ]

@@ -229,6 +229,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errOrgOperand, clitext.HostFaultOrgOperand},
 		{errOrgRoleWord, clitext.HostFaultOrgRoleWord},
 		{errOrgTargetWrong, clitext.HostFaultOrgTargetWrong},
+		{errOrgMemberOperand, clitext.HostFaultOrgMemberOperand},
+		{errConnectionMoveRight, clitext.HostFaultConnectionMove},
 		{errConnectionManaged, clitext.HostFaultConnectionManaged},
 		{errConnectionType, clitext.HostFaultConnectionType},
 		{errConnectionRight, clitext.HostFaultConnectionRight},

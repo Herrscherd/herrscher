@@ -23,10 +23,11 @@ const (
 	verbOrgJoin     = "join"
 	verbOrgMembers  = "members"
 	verbOrgLeave    = "leave"
+	verbOrgRemove   = "remove"
 	verbConnMove    = "move"
 	orgRoleParam    = "role"
 	orgToParam      = "to"
-	orgInviteTTL    = 7 * 24 * time.Hour
+	orgInviteTTL    = 24 * time.Hour
 	orgTokenBytes   = 32
 	orgRoleAdminArg = "admin"
 	orgRoleMemberFR = "membre"
@@ -34,18 +35,21 @@ const (
 )
 
 var (
-	errOrgOperand     = errors.New("herrscher: an organisation operand is missing or malformed")
-	errOrgRoleWord    = errors.New("herrscher: the organisation role is neither admin nor membre")
-	errOrgTargetWrong = errors.New("herrscher: the move target is an organisation written org:<name>")
+	errOrgOperand          = errors.New("herrscher: an organisation operand is missing or malformed")
+	errOrgRoleWord         = errors.New("herrscher: the organisation role is neither admin nor membre")
+	errOrgTargetWrong      = errors.New("herrscher: the move target is an organisation written org:<name>")
+	errOrgMemberOperand    = errors.New("herrscher: name the member to remove, by identifier, after the organisation")
+	errConnectionMoveRight = errors.New("herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
 )
 
-func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource) error {
+func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource, relay *relayHub) error {
 	return addVerbs(reg,
 		orgCreateVerb(messages, cliMessages, lang, store),
 		orgInviteVerb(messages, cliMessages, lang, store),
 		orgJoinVerb(messages, cliMessages, lang, store),
 		orgMembersVerb(messages, cliMessages, lang, store),
-		orgLeaveVerb(messages, cliMessages, lang, store),
+		orgLeaveVerb(messages, cliMessages, lang, store, relay),
+		orgRemoveVerb(messages, cliMessages, lang, store, relay),
 		connectionMoveVerb(messages, cliMessages, lang, store),
 		orgUsageVerb(messages, cliMessages, lang, store, source),
 	)
@@ -108,12 +112,13 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err := store.IssueInvite(name, role, person, state.InviteDigest(token), expires, now); err != nil {
 		return "", orgStoreError(messages, err, name, person)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostOrgInvited, clitext.Params{
+	reply := replyText(cliMessages, lang)
+	return reply.Text(clitext.HostOrgInvited, clitext.Params{
 		clitext.ParamName:    name,
 		clitext.ParamRole:    string(role),
 		clitext.ParamExpires: expires.Format(connTimeLayout),
 		clitext.ParamToken:   token,
-	}), nil
+	}) + "\n" + reply.Text(clitext.HostOrgInviteWarning, nil), nil
 }
 
 func orgJoinVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -172,15 +177,15 @@ func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *cl
 	return strings.Join(rows, "\n"), nil
 }
 
-func orgLeaveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func orgLeaveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
 	return contracts.New(nsOrg, verbOrgLeave).
 		Help(clitext.CmdHelpOrgLeave).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(leaveOrg(ctx, messages, cliMessages, lang(), store, in))
+			return cli.Data(leaveOrg(ctx, messages, cliMessages, lang(), store, relay, in))
 		})
 }
 
-func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, in contracts.Input) (string, error) {
 	name, err := orgNameOf(messages, in)
 	if err != nil {
 		return "", err
@@ -192,7 +197,63 @@ func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err := store.LeaveOrg(name, person); err != nil {
 		return "", orgStoreError(messages, err, name, person)
 	}
+	revokeOrgLeases(relay, store, name, person)
 	return replyText(cliMessages, lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
+}
+
+func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
+	return contracts.New(nsOrg, verbOrgRemove).
+		Help(clitext.CmdHelpOrgRemove).
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(removeOrgMember(ctx, messages, cliMessages, lang(), store, relay, in))
+		})
+}
+
+func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, in contracts.Input) (string, error) {
+	name, err := orgNameOf(messages, in)
+	if err != nil {
+		return "", err
+	}
+	member, err := orgMemberOperand(in)
+	if err != nil {
+		return "", wrapHost(messages, err, "org.member_missing", nil)
+	}
+	actor, err := actingPerson(ctx, messages, store)
+	if err != nil {
+		return "", err
+	}
+	if roleErr := store.RequireOrgRole(name, actor, state.OrgRoleAdmin); roleErr != nil {
+		return "", orgStoreError(messages, roleErr, name, actor)
+	}
+	if err := store.RemoveOrgMember(name, member); err != nil {
+		return "", orgStoreError(messages, err, name, member)
+	}
+	revokeOrgLeases(relay, store, name, member)
+	return replyText(cliMessages, lang).Text(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
+}
+
+func orgMemberOperand(in contracts.Input) (string, error) {
+	if len(in.Rest) < 2 || strings.TrimSpace(in.Rest[1]) == "" {
+		return "", errOrgMemberOperand
+	}
+	return strings.TrimSpace(in.Rest[1]), nil
+}
+
+func revokeOrgLeases(relay *relayHub, store *state.State, org, person string) {
+	for connID := range orgConnectionIDs(store, org) {
+		relay.revokePerson(connID, person)
+	}
+}
+
+func requireMove(ctx context.Context, store *state.State, connID string) error {
+	if authz.RoleOf(principalOf(ctx), store.RoleNames()) == authz.RoleOwner {
+		return nil
+	}
+	person := personOf(store, principalOf(ctx))
+	if person == "" || !store.ConnectionManagedBy(connID, person) {
+		return errConnectionMoveRight
+	}
+	return nil
 }
 
 func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -213,7 +274,7 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 	if err != nil {
 		return "", err
 	}
-	if err := requireManage(ctx, store, connID); err != nil {
+	if err := requireMove(ctx, store, connID); err != nil {
 		return "", err
 	}
 	person, err := actingPerson(ctx, messages, store)
@@ -292,6 +353,8 @@ func orgStoreError(messages *hostMessages, err error, org, person string) error 
 		return wrapHost(messages, err, "org.role", map[string]any{nameParam: org, "Role": string(roleErr.Required)})
 	case errors.Is(err, state.ErrOrgLastAdmin):
 		return wrapHost(messages, err, "org.last_admin", map[string]any{nameParam: org})
+	case errors.Is(err, state.ErrOrgOwnsConnections):
+		return wrapHost(messages, err, "org.owns_connections", map[string]any{nameParam: org})
 	case errors.Is(err, state.ErrInviteExpired):
 		return wrapHost(messages, err, "org.invite_expired", nil)
 	case errors.Is(err, state.ErrInviteUnknown):

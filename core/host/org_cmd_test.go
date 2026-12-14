@@ -156,7 +156,7 @@ func TestLeaveRemovesTheMemberAndKeepsTheOrganisationsConnections(t *testing.T) 
 	if err := store.MoveConnectionToOrg(shareTestOwnedByAna, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := leaveOrg(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 	if _, ok := store.OrgRoleOf(orgTestName, "ana"); ok {
@@ -173,7 +173,7 @@ func TestTheLastAdministratorCannotLeaveWhileMembersRemain(t *testing.T) {
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	_, err := leaveOrg(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil))
+	_, err := leaveOrg(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil))
 	if !errors.Is(err, state.ErrOrgLastAdmin) {
 		t.Fatalf("err = %v, want state.ErrOrgLastAdmin", err)
 	}

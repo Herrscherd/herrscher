@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -21,6 +22,13 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		t.Fatal(err)
 	}
 	if err := st.CreateOrg(departureOrgName, choiceAlice); err != nil {
+		t.Fatal(err)
+	}
+	const successorDigest = "successor-admin"
+	if err := st.IssueInvite(departureOrgName, state.OrgRoleAdmin, choiceAlice, state.InviteDigest(successorDigest), time.Now().Add(time.Hour), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.AcceptInvite(state.InviteDigest(successorDigest), "bob", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AttachConnection(choiceOrgConn, backendfixture.Kind, state.LocalPersonID, false); err != nil {

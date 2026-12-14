@@ -56,8 +56,8 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 }
 
 func hasStoppedStatus(events []contracts.Event, session string) bool {
-	for _, event := range events {
-		if event.T == eventwire.EventStatus && strings.Contains(event.Text, session) {
+	for index := range events {
+		if events[index].T == eventwire.EventStatus && strings.Contains(events[index].Text, session) {
 			return true
 		}
 	}

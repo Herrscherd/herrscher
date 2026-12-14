@@ -66,8 +66,8 @@ func orgUsageVerb(messages *hostMessages, cliMessages *clitext.Messages, lang la
 		})
 }
 
-func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, in contracts.Input) (string, error) {
-	name, err := orgNameOf(messages, in)
+func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (string, error) {
+	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
 	}
@@ -75,14 +75,14 @@ func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	if err != nil {
 		return "", err
 	}
-	if err := store.RequireOrgRole(name, person, state.OrgRoleMember); err != nil {
-		return "", orgStoreError(messages, err, name, person)
+	if roleErr := store.RequireOrgRole(name, person, state.OrgRoleMember); roleErr != nil {
+		return "", orgStoreError(messages, roleErr, name, person)
 	}
-	rng, err := usageRange(in)
+	rng, err := usageRange(input)
 	if err != nil {
 		return "", err
 	}
-	member, given := in.Lookup(orgMemberParam)
+	member, given := input.Lookup(orgMemberParam)
 	if given && member == "" {
 		return "", usage.ErrEmptyValue
 	}
@@ -98,7 +98,7 @@ func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return "", err
 	}
 	report := orgUsageOf(name, records, orgConnectionIDs(store, name), member, admin)
-	if in.JSON {
+	if input.JSON {
 		body, marshalErr := json.Marshal(report)
 		return string(body), marshalErr
 	}

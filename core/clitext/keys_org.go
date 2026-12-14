@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the organisation commands, their replies and their help.
 const (
 	CmdHelpOrgCreate        = "cli.help.cmd.org.create"
 	CmdHelpOrgInvite        = "cli.help.cmd.org.invite"
@@ -27,6 +28,7 @@ const (
 	WhoamiOrgList           = "cli.whoami.org_list"
 )
 
+// ParamExpires names the expiry of an invitation in its reply.
 const ParamExpires = "Expires"
 
 func orgKeys() map[Key][]string {

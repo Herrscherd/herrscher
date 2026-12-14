@@ -23,7 +23,7 @@ func orgUsageFixture(t *testing.T) (*state.State, *usageSource) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}

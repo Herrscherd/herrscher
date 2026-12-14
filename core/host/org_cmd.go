@@ -83,12 +83,12 @@ func orgInviteVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		})
 }
 
-func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
-	name, err := orgNameOf(messages, in)
+func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
 	}
-	role, err := orgRoleOf(messages, in.Get(orgRoleParam))
+	role, err := orgRoleOf(messages, input.Get(orgRoleParam))
 	if err != nil {
 		return "", err
 	}
@@ -96,8 +96,8 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err != nil {
 		return "", err
 	}
-	if err := store.RequireOrgRole(name, person, state.OrgRoleAdmin); err != nil {
-		return "", orgStoreError(messages, err, name, person)
+	if roleErr := store.RequireOrgRole(name, person, state.OrgRoleAdmin); roleErr != nil {
+		return "", orgStoreError(messages, roleErr, name, person)
 	}
 	token, err := newInviteToken()
 	if err != nil {
@@ -148,8 +148,8 @@ func orgMembersVerb(messages *hostMessages, cliMessages *clitext.Messages, lang 
 		})
 }
 
-func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
-	name, err := orgNameOf(messages, in)
+func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
 	}
@@ -161,7 +161,7 @@ func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *cl
 		return "", orgStoreError(messages, err, name, person)
 	}
 	org, _ := store.FindOrg(name)
-	if in.JSON {
+	if input.JSON {
 		body, marshalErr := json.Marshal(org.Members)
 		return string(body), marshalErr
 	}
@@ -213,7 +213,7 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 	if err != nil {
 		return "", err
 	}
-	if err := requireManage(ctx, store, connID); err != nil {
+	if err = requireManage(ctx, store, connID); err != nil {
 		return "", err
 	}
 	person, err := actingPerson(ctx, messages, store)
@@ -251,11 +251,11 @@ func actingPerson(ctx context.Context, messages *hostMessages, store *state.Stat
 	return "", wrapHost(messages, state.ErrOrgNotMember, "org.no_person", nil)
 }
 
-func firstOperand(in contracts.Input) string {
-	if len(in.Rest) == 0 {
+func firstOperand(input contracts.Input) string {
+	if len(input.Rest) == 0 {
 		return ""
 	}
-	return in.Rest[0]
+	return input.Rest[0]
 }
 
 func orgNameOf(messages *hostMessages, in contracts.Input) (string, error) {

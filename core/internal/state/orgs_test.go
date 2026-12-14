@@ -7,7 +7,9 @@ import (
 	"time"
 )
 
-var orgNow = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+func orgNow() time.Time {
+	return time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+}
 
 func newOrgState(t *testing.T) *State {
 	t.Helper()
@@ -41,10 +43,10 @@ func TestAnOrgRoleCheckNamesTheRequiredRole(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("tok"), orgNow.Add(time.Hour), orgNow); err != nil {
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("tok"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("tok"), "bob", orgNow); err != nil {
+	if _, _, err := st.AcceptInvite(InviteDigest("tok"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	err := st.RequireOrgRole("vsk", "bob", OrgRoleAdmin)
@@ -75,19 +77,19 @@ func TestAnInviteIsSingleUseAndExpires(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("once"), orgNow.Add(time.Hour), orgNow); err != nil {
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("once"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("once"), "bob", orgNow); err != nil {
+	if _, _, err := st.AcceptInvite(InviteDigest("once"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("once"), "bob", orgNow); !errors.Is(err, ErrInviteUnknown) {
+	if _, _, err := st.AcceptInvite(InviteDigest("once"), "bob", orgNow()); !errors.Is(err, ErrInviteUnknown) {
 		t.Fatalf("second use = %v, want ErrInviteUnknown", err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("late"), orgNow.Add(time.Minute), orgNow); err != nil {
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("late"), orgNow().Add(time.Minute), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("late"), "carol", orgNow.Add(2*time.Minute)); !errors.Is(err, ErrInviteExpired) {
+	if _, _, err := st.AcceptInvite(InviteDigest("late"), "carol", orgNow().Add(2*time.Minute)); !errors.Is(err, ErrInviteExpired) {
 		t.Fatalf("expired use = %v, want ErrInviteExpired", err)
 	}
 	if _, member := st.OrgRoleOf("vsk", "carol"); member {
@@ -100,7 +102,7 @@ func TestTheStateKeepsOnlyTheDigestOfAToken(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("secret-token"), orgNow.Add(time.Hour), orgNow); err != nil {
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("secret-token"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if st.OrgInvites[0].Digest == "secret-token" || st.OrgInvites[0].Digest != InviteDigest("secret-token") {
@@ -113,10 +115,10 @@ func TestTheLastAdminCannotLeaveWhileMembersRemain(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("t"), orgNow.Add(time.Hour), orgNow); err != nil {
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("t"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("t"), "bob", orgNow); err != nil {
+	if _, _, err := st.AcceptInvite(InviteDigest("t"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.LeaveOrg("vsk", "alice"); !errors.Is(err, ErrOrgLastAdmin) {
@@ -138,10 +140,10 @@ func TestMovingAConnectionKeepsItsSharesAndGivesTheOrgTheRights(t *testing.T) {
 	if err := st.AttachConnection("chatnet:vsk", "chatnet", "alice", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("m"), orgNow.Add(time.Hour), orgNow); err != nil {
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("m"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("m"), "bob", orgNow); err != nil {
+	if _, _, err := st.AcceptInvite(InviteDigest("m"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {

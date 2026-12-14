@@ -16,9 +16,9 @@ import (
 
 const orgTestName = "acme"
 
-func orgTestInvite(t *testing.T, store *state.State, token string, role state.OrgRole, expires time.Time) {
+func orgTestInvite(t *testing.T, store *state.State, token string, expires time.Time) {
 	t.Helper()
-	if err := store.IssueInvite(orgTestName, role, state.LocalPersonID, state.InviteDigest(token), expires, time.Now()); err != nil {
+	if err := store.IssueInvite(orgTestName, state.OrgRoleMember, state.LocalPersonID, state.InviteDigest(token), expires, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -70,7 +70,7 @@ func TestOrgCreateRefusesAMissingOrMalformedName(t *testing.T) {
 
 func TestInviteRefusesAMemberAndNamesTheRequiredRole(t *testing.T) {
 	store := orgTestStore(t)
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func tokenOfInviteText(t *testing.T, text string) string {
 
 func TestAnExpiredInviteIsRefused(t *testing.T) {
 	store := orgTestStore(t)
-	orgTestInvite(t, store, "old-token", state.OrgRoleMember, time.Now().Add(-time.Minute))
+	orgTestInvite(t, store, "old-token", time.Now().Add(-time.Minute))
 	_, err := joinOrg(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{"old-token"}, nil))
 	if !errors.Is(err, state.ErrInviteExpired) {
 		t.Fatalf("err = %v, want state.ErrInviteExpired", err)
@@ -130,7 +130,7 @@ func TestJoinWithoutATokenIsRefused(t *testing.T) {
 
 func TestMembersListsTheRosterForAMemberOnly(t *testing.T) {
 	store := orgTestStore(t)
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestMembersListsTheRosterForAMemberOnly(t *testing.T) {
 
 func TestLeaveRemovesTheMemberAndKeepsTheOrganisationsConnections(t *testing.T) {
 	store := orgTestStore(t)
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestLeaveRemovesTheMemberAndKeepsTheOrganisationsConnections(t *testing.T) 
 
 func TestTheLastAdministratorCannotLeaveWhileMembersRemain(t *testing.T) {
 	store := orgTestStore(t)
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestConnectionMoveKeepsSharesAndShowsTheOrganisationOwner(t *testing.T) {
 
 func TestConnectionMoveRefusesAMemberWhoIsNotAdministrator(t *testing.T) {
 	store := orgTestStore(t)
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestAMemberOfTheOrganisationHoldsItsConnection(t *testing.T) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	orgTestInvite(t, store, "member-token", state.OrgRoleMember, time.Now().Add(time.Hour))
+	orgTestInvite(t, store, "member-token", time.Now().Add(time.Hour))
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}

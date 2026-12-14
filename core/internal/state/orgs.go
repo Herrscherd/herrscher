@@ -172,7 +172,7 @@ func (s *State) CreateOrg(name, creator string) error {
 }
 
 // IssueInvite stores the digest of an invitation to an organisation, after dropping the expired ones.
-func (s *State) IssueInvite(org string, role OrgRole, issuer, digest string, expires time.Time, now time.Time) error {
+func (s *State) IssueInvite(org string, role OrgRole, issuer, digest string, expires, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.orgIndexLocked(org) < 0 {

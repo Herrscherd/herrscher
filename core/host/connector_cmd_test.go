@@ -50,7 +50,7 @@ func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 
 func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnectorRigOwnedBy(t, connector, entry, "")
+	return newConnectorRigOwnedBy(t, connector, entry, state.LocalPersonID)
 }
 
 func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
@@ -61,7 +61,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 		t.Fatalf("LoadState: %v", err)
 	}
 	worktree := t.TempDir()
-	if person != "" {
+	if person != state.LocalPersonID {
 		if err := st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
 			t.Fatalf("AddPerson: %v", err)
 		}

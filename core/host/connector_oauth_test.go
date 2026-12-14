@@ -135,7 +135,7 @@ func (m *memoryOAuthTokens) count() int {
 
 func newOAuthAddRig(t *testing.T, provider *oauthProvider) (connRig, *memoryOAuthTokens) {
 	t.Helper()
-	return newOAuthAddRigOwnedBy(t, provider, "")
+	return newOAuthAddRigOwnedBy(t, provider, state.LocalPersonID)
 }
 
 func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (connRig, *memoryOAuthTokens) {

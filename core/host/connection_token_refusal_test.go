@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -67,7 +68,7 @@ func TestExhaustedTokenRefusesTheSessionWithItsRemedy(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
-	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(reader.read))
+	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read))
 	if !errors.Is(err, errTokenExhausted) {
 		t.Fatalf("err = %v, want the exhausted refusal", err)
 	}
@@ -89,7 +90,7 @@ func TestTokenWithQuotaStartsTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
-	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(reader.read)); err != nil {
+	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read)); err != nil {
 		t.Fatalf("err = %v, want the session to start", err)
 	}
 	if reader.calls != 1 {
@@ -105,7 +106,7 @@ func TestUnreadableTokenLimitsDoNotRefuse(t *testing.T) {
 	failing := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
-	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(failing)); err != nil {
+	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(failing)); err != nil {
 		t.Fatalf("err = %v, want unavailable limits to start the session", err)
 	}
 }
@@ -117,7 +118,7 @@ func TestTokenLimitReadNeverSeesTheDaemonEnvironment(t *testing.T) {
 	}
 	t.Setenv(backendfixture.TokenEnv, "daemon-own-token")
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
-	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(reader.read))
+	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read))
 	if !errors.Is(err, errTokenExhausted) {
 		t.Fatalf("err = %v, want the stored token refused, not the daemon token", err)
 	}
@@ -129,7 +130,7 @@ func TestTokenLimitReadNeverSeesTheDaemonEnvironment(t *testing.T) {
 func TestNoStoredTokenSkipsTheLimitRead(t *testing.T) {
 	isolateTokenTest(t)
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
-	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(reader.read)); err != nil {
+	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read)); err != nil {
 		t.Fatalf("err = %v, want no refusal without a stored token", err)
 	}
 	if reader.calls != 0 {
@@ -211,7 +212,7 @@ func TestExpiredTokenRefusesTheSessionWithItsRemedy(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &fakeTokenReader{err: refusedByVendor()}
-	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(reader.read))
+	err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read))
 	if !errors.Is(err, errTokenRefused) {
 		t.Fatalf("err = %v, want the refused token", err)
 	}
@@ -287,7 +288,7 @@ func TestOtherLimitFailuresStartTheSession(t *testing.T) {
 				t.Fatal(err)
 			}
 			reader := &fakeTokenReader{err: failure}
-			if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work"}, fixturePlugin(reader.read)); err != nil {
+			if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID}, fixturePlugin(reader.read)); err != nil {
 				t.Fatalf("err = %v, want the session to start", err)
 			}
 		})

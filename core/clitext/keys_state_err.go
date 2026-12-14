@@ -29,6 +29,7 @@ const (
 	StateFaultPullRequestMismatch    = "cli.state.err.pull_request_mismatch"
 	StateFaultPullRequestOpening     = "cli.state.err.pull_request_opening"
 	StateFaultPullRequestRecorded    = "cli.state.err.pull_request_recorded"
+	StateFaultRepoNotListed          = "cli.state.err.repo_not_listed"
 	StateFaultScheduleExists         = "cli.state.err.schedule_exists"
 	StateFaultUnknownElementKind     = "cli.state.err.element_kind_unknown"
 	StateFaultSharePermission        = "cli.state.err.share_permission"
@@ -36,7 +37,6 @@ const (
 	StateFaultUnknownPerson          = "cli.state.err.person_unknown"
 	StateFaultUnknownProjectRole     = "cli.state.err.project_role_unknown"
 	StateFaultUnknownVisibility      = "cli.state.err.visibility_unknown"
-	StateFaultRepoNotListed          = "cli.state.err.repo_not_listed"
 )
 
 func stateErrKeys() map[Key][]string {
@@ -68,6 +68,7 @@ func stateErrKeys() map[Key][]string {
 		StateFaultPullRequestMismatch:    nil,
 		StateFaultPullRequestOpening:     nil,
 		StateFaultPullRequestRecorded:    nil,
+		StateFaultRepoNotListed:          nil,
 		StateFaultScheduleExists:         nil,
 		StateFaultUnknownElementKind:     nil,
 		StateFaultSharePermission:        nil,
@@ -75,6 +76,5 @@ func stateErrKeys() map[Key][]string {
 		StateFaultUnknownPerson:          nil,
 		StateFaultUnknownProjectRole:     nil,
 		StateFaultUnknownVisibility:      nil,
-		StateFaultRepoNotListed:          nil,
 	}
 }

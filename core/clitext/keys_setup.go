@@ -70,7 +70,6 @@ const (
 	SetupReviewSave           = "cli.setup.review.save"
 	SetupContinue             = "cli.setup.continue"
 	SetupInstallSub           = "cli.setup.install.sub"
-	SetupStepEnv              = "cli.setup.step.env"
 	SetupStepPlugins          = "cli.setup.step.plugins"
 	SetupInstallDone          = "cli.setup.install.done"
 	SetupInstallStart         = "cli.setup.install.start"
@@ -191,7 +190,6 @@ func setupKeys() map[Key][]string {
 		SetupReviewSave:           nil,
 		SetupContinue:             nil,
 		SetupInstallSub:           nil,
-		SetupStepEnv:              {ParamPath},
 		SetupStepPlugins:          nil,
 		SetupInstallDone:          nil,
 		SetupInstallStart:         {ParamCommand},

@@ -946,11 +946,6 @@
     "other": "read {{.Path}}"
   },
   {
-    "id": "cli.manage.write_failed",
-    "description": "Error: a file could not be written",
-    "other": "write {{.Path}}"
-  },
-  {
     "id": "cli.manage.save_failed",
     "description": "Error: the composition files could not be saved before a change",
     "other": "save {{.Path}}"
@@ -1386,7 +1381,11 @@
     "description": "Error of a session close whose removal could not be written to the state file: the session is put back, stopped, and still listed",
     "other": "session {{.Name}} is stopped, but its removal could not be saved: it is still listed and stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone"
   },
-  {"id": "cli.session.workdir_gone", "description": "Error of a session resume refused because the session folder no longer exists, Name names the session", "other": "session {{.Name}} cannot be resumed: its folder no longer exists. Close it with force:true to remove it, or restore the folder first."},
+  {
+    "id": "cli.session.workdir_gone",
+    "description": "Error of a session resume refused because the session folder no longer exists, Name names the session",
+    "other": "session {{.Name}} cannot be resumed: its folder no longer exists. Close it with force:true to remove it, or restore the folder first."
+  },
   {
     "id": "cli.session.closed",
     "description": "Confirmation of session close, before any note about the channel",
@@ -3172,7 +3171,7 @@
   {
     "id": "cli.host.err.unsupported_lang",
     "description": "Error of a host command, unsupported language",
-    "other": "unsupported language \"{{.Lang}}\", use en, fr or auto"
+    "other": "unsupported language \"{{.Lang}}\", use {{.Choices}}"
   },
   {
     "id": "cli.host.agent.created",
@@ -3536,11 +3535,6 @@
     "other": "the session"
   },
   {
-    "id": "cli.host.handoff.session_named",
-    "description": "Reply of a host command, handoff session named",
-    "other": "session {{.Name}}"
-  },
-  {
     "id": "cli.host.handoff.vendor_default",
     "description": "Reply of a host command, handoff vendor default",
     "other": "the vendor default"
@@ -3639,11 +3633,6 @@
     "id": "cli.host.err.no_host",
     "description": "Reply of a host command, err no host",
     "other": "session wants host \"{{.Host}}\" but no host is registered"
-  },
-  {
-    "id": "cli.host.err.account_vendor",
-    "description": "Reply of a host command, err account vendor",
-    "other": "account \"{{.Account}}\": no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND"
   },
   {
     "id": "cli.host.err.account_resolve",
@@ -4627,11 +4616,6 @@
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
   },
   {
-    "id": "cli.host.fault.unsupported_lang",
-    "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "unsupported language, use en, fr or auto"
-  },
-  {
     "id": "cli.terminal.no_session_control",
     "description": "Error for a terminal command that needs a session control the host did not bind",
     "other": "no session control is bound to this terminal"
@@ -4649,7 +4633,7 @@
   {
     "id": "cli.usage.wrap",
     "description": "A failure to render the usage help, Detail carries the cause",
-    "other": "usage: {{.Detail}}"
+    "other": "usage"
   },
   {
     "id": "cli.help.cmd.health",
@@ -4793,7 +4777,7 @@
   {
     "id": "cli.health.state_unreadable",
     "description": "Error when no daemon answers and the state file cannot be read, so no instance id and no socket can be named",
-    "other": "cannot read the state {{.Path}} ({{.Detail}}), so the instance and its socket stay unknown. Fix the file or its permissions, then try again"
+    "other": "cannot read the state {{.Path}}, so the instance and its socket stay unknown. Fix the file or its permissions, then try again"
   },
   {
     "id": "cli.health.unknown_service",
@@ -6035,11 +6019,6 @@
     "other": "applying"
   },
   {
-    "id": "cli.setup.step.env",
-    "description": "Install step: write the settings file",
-    "other": "write {{.Path}}"
-  },
-  {
     "id": "cli.setup.step.plugins",
     "description": "Install step: rewrite plugins.go",
     "other": "write plugins.go"
@@ -6929,7 +6908,7 @@
   {
     "id": "cli.session.ci.refund_failed",
     "description": "Notice to the human of a session: a fix attempt was spent on a message that was not delivered and its record could not be restored",
-    "other": "pull request #{{.Number}}: fix attempt {{.Attempt}} was spent on a message that was not delivered, and its record could not be restored. The loop waits for a new head of the branch. Cause: {{.Cause}}"
+    "other": "pull request #{{.Number}}: fix attempt {{.Attempt}} was spent on a message that was not delivered, and its record could not be restored. The loop waits for a new head of the branch."
   },
   {
     "id": "cli.session.pr.state.open",
@@ -7840,7 +7819,11 @@
     "description": "Reply of a session move or set-project, the person's role in the session's project is too low",
     "other": "the person's role in the session's project is too low to move the session"
   },
-  {"id": "cli.host.fault.caller_unlinked", "description": "Reply when the caller is linked to no person and holds no project right", "other": "the caller is linked to no person and holds no project right"},
+  {
+    "id": "cli.host.fault.caller_unlinked",
+    "description": "Reply when the caller is linked to no person and holds no project right",
+    "other": "the caller is linked to no person and holds no project right"
+  },
   {
     "id": "cli.host.fault.project_host_not_declared",
     "description": "Reply of a session move, the destination is not a host the session's project lives on",
@@ -8996,7 +8979,7 @@
   {
     "id": "cli.setup.config_unreadable",
     "description": "Setup check state of a config.json the daemon cannot read and will not start with: Detail is the parse error",
-    "other": "unreadable, the daemon will not start: {{.Detail}}"
+    "other": "unreadable, the daemon will not start"
   },
   {
     "id": "cli.help.cmd.vault.set",
@@ -9907,7 +9890,12 @@
   {
     "id": "cli.mcp.error.rollback",
     "description": "Failure of mcp enable or disable --session when the previous MCP set could not be put back after a failed regeneration, so the change stays half applied",
-    "other": "the previous MCP set could not be put back, so the change stays half applied. Cause: {{.Cause}}. Putting it back failed too: {{.Rollback}}. To go on, fix the cause, then for each session reported at the next start, turn off and on again a server it keeps, which regenerates its files"
+    "other": "the previous MCP set could not be put back, so the change stays half applied. To go on, fix the cause, then for each session reported at the next start, turn off and on again a server it keeps, which regenerates its files"
+  },
+  {
+    "id": "cli.mcp.error.rollback_also",
+    "description": "Libellé de l'échec de réinstallation qui suit la cause dans mcp enable ou disable --session, quand le précédent ensemble MCP n'a pas pu être réinstallé",
+    "other": "Putting it back failed too"
   },
   {
     "id": "cli.mcp.list.weight",
@@ -9979,28 +9967,117 @@
     "description": "Warning at startup, a connector plugin was left out for a cause without a dedicated notice; the log holds the cause",
     "other": "connector {{.Family}} was left out at startup: its declaration was refused. Check it; the log holds the cause"
   },
-  {"id": "cli.help.cmd.connector.propose", "description": "Help of the propose verb of a connector family", "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"},
-  {"id": "cli.help.cmd.connector.proposals", "description": "Help of the proposals verb of a connector family", "other": "list the proposals waiting for the operator"},
-  {"id": "cli.help.cmd.connector.keep", "description": "Help of the keep verb of a connector family", "other": "operator only: run a waiting proposal now, then remove it"},
-  {"id": "cli.help.cmd.connector.ignore", "description": "Help of the ignore verb of a connector family", "other": "operator only: remove a waiting proposal without running it"},
-  {"id": "cli.help.param.connector.proposal", "description": "Help of the proposal parameter of a connector family", "other": "the identifier of the proposal, as proposals lists it"},
-  {"id": "cli.host.connector.proposed", "description": "Reply of the propose verb", "other": "proposal {{.ID}} for {{.Instance}} waits for the operator: nothing was written."},
-  {"id": "cli.host.connector.ignored", "description": "Reply of the ignore verb", "other": "proposal {{.ID}} is ignored and removed."},
-  {"id": "cli.host.connector.no_proposals", "description": "Text when no proposal waits in a family", "other": "no proposal waits for the {{.Family}} family"},
-  {"id": "cli.host.fault.session_close_in_progress", "description": "Error of a session verb shown to the operator when the session is being closed and cannot be resumed yet", "other": "the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it"},
-  {"id": "cli.host.fault.session_workdir_gone", "description": "Error of a session verb shown to the operator when the session folder no longer exists, so the session cannot be resumed", "other": "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first"},
-  {"id": "cli.host.fault.session_watch_local", "description": "Error of the daemon session watch verb when it is asked to replay the transcript, which only the local CLI does", "other": "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events"},
-  {"id": "cli.host.fault.peer_absent", "description": "Error of a connector verb shown to the operator when a declared instance is missing from the host", "other": "a declared instance is absent"},
-  {"id": "cli.host.fault.peer_not_permitted", "description": "Error of a connector verb shown to the operator when the connector does not declare the instance", "other": "the connector does not declare this instance"},
-  {"id": "cli.host.fault.session_close_unrecorded", "description": "Error of a session verb shown to the operator when the session is stopped because its close was not recorded", "other": "the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone"},
-  {"id": "cli.host.fault.connector_proposal_operation", "description": "Error of a connector proposal whose operation the connector no longer proposes", "other": "the proposal names an operation this connector does not propose"},
-  {"id": "cli.host.fault.connector_proposal_missing", "description": "Error of a connector verb shown to the operator", "other": "no proposal of that identifier is waiting"},
-  {"id": "cli.host.fault.connector_proposal_name", "description": "Error of a connector verb shown to the operator", "other": "name a proposal (see the proposals verb of its family)"},
-  {"id": "cli.host.fault.connector_proposal_busy", "description": "Error of a connector verb shown to the operator when the proposal is being decided", "other": "the proposal is being decided: try again once it is done"},
-  {"id": "cli.host.fault.connector_proposals_read", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be read", "other": "the waiting proposals cannot be read from their ledger"},
-  {"id": "cli.host.fault.connector_proposals_write", "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be written", "other": "the waiting proposals cannot be written to their ledger"},
-  {"id": "cli.host.fault.connector_proposals_full", "description": "Refusal shown to a session that proposes while the family already holds the maximum of waiting proposals", "one": "the family already holds {{.Count}} waiting proposal: keep or ignore it before proposing another", "other": "the family already holds {{.Count}} waiting proposals: keep or ignore one before proposing another"},
-  {"id": "cli.host.fault.connector_create_from_session", "description": "Refusal shown to a session that runs directly an operation the connector only proposes", "other": "a session never runs {{.Operation}} directly: run propose-{{.Operation}}, and the operator keeps the proposal"},
+  {
+    "id": "cli.help.cmd.connector.propose",
+    "description": "Help of the propose verb of a connector family",
+    "other": "propose a write of the family for the operator to keep later, with the arguments of the write; nothing is written now"
+  },
+  {
+    "id": "cli.help.cmd.connector.proposals",
+    "description": "Help of the proposals verb of a connector family",
+    "other": "list the proposals waiting for the operator"
+  },
+  {
+    "id": "cli.help.cmd.connector.keep",
+    "description": "Help of the keep verb of a connector family",
+    "other": "operator only: run a waiting proposal now, then remove it"
+  },
+  {
+    "id": "cli.help.cmd.connector.ignore",
+    "description": "Help of the ignore verb of a connector family",
+    "other": "operator only: remove a waiting proposal without running it"
+  },
+  {
+    "id": "cli.help.param.connector.proposal",
+    "description": "Help of the proposal parameter of a connector family",
+    "other": "the identifier of the proposal, as proposals lists it"
+  },
+  {
+    "id": "cli.host.connector.proposed",
+    "description": "Reply of the propose verb",
+    "other": "proposal {{.ID}} for {{.Instance}} waits for the operator: nothing was written."
+  },
+  {
+    "id": "cli.host.connector.ignored",
+    "description": "Reply of the ignore verb",
+    "other": "proposal {{.ID}} is ignored and removed."
+  },
+  {
+    "id": "cli.host.connector.no_proposals",
+    "description": "Text when no proposal waits in a family",
+    "other": "no proposal waits for the {{.Family}} family"
+  },
+  {
+    "id": "cli.host.fault.session_close_in_progress",
+    "description": "Error of a session verb shown to the operator when the session is being closed and cannot be resumed yet",
+    "other": "the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it"
+  },
+  {
+    "id": "cli.host.fault.session_workdir_gone",
+    "description": "Error of a session verb shown to the operator when the session folder no longer exists, so the session cannot be resumed",
+    "other": "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first"
+  },
+  {
+    "id": "cli.host.fault.session_watch_local",
+    "description": "Error of the daemon session watch verb when it is asked to replay the transcript, which only the local CLI does",
+    "other": "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events"
+  },
+  {
+    "id": "cli.host.fault.peer_absent",
+    "description": "Error of a connector verb shown to the operator when a declared instance is missing from the host",
+    "other": "a declared instance is absent"
+  },
+  {
+    "id": "cli.host.fault.peer_not_permitted",
+    "description": "Error of a connector verb shown to the operator when the connector does not declare the instance",
+    "other": "the connector does not declare this instance"
+  },
+  {
+    "id": "cli.host.fault.session_close_unrecorded",
+    "description": "Error of a session verb shown to the operator when the session is stopped because its close was not recorded",
+    "other": "the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_operation",
+    "description": "Error of a connector proposal whose operation the connector no longer proposes",
+    "other": "the proposal names an operation this connector does not propose"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_missing",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "no proposal of that identifier is waiting"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_name",
+    "description": "Error of a connector verb shown to the operator",
+    "other": "name a proposal (see the proposals verb of its family)"
+  },
+  {
+    "id": "cli.host.fault.connector_proposal_busy",
+    "description": "Error of a connector verb shown to the operator when the proposal is being decided",
+    "other": "the proposal is being decided: try again once it is done"
+  },
+  {
+    "id": "cli.host.fault.connector_proposals_read",
+    "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be read",
+    "other": "the waiting proposals cannot be read from their ledger"
+  },
+  {
+    "id": "cli.host.fault.connector_proposals_write",
+    "description": "Error of a connector verb shown to the operator when the waiting proposals cannot be written",
+    "other": "the waiting proposals cannot be written to their ledger"
+  },
+  {
+    "id": "cli.host.fault.connector_proposals_full",
+    "description": "Refusal shown to a session that proposes while the family already holds the maximum of waiting proposals",
+    "one": "the family already holds {{.Count}} waiting proposal: keep or ignore it before proposing another",
+    "other": "the family already holds {{.Count}} waiting proposals: keep or ignore one before proposing another"
+  },
+  {
+    "id": "cli.host.fault.connector_create_from_session",
+    "description": "Refusal shown to a session that runs directly an operation the connector only proposes",
+    "other": "a session never runs {{.Operation}} directly: run propose-{{.Operation}}, and the operator keeps the proposal"
+  },
   {
     "id": "cli.help.cmd.connection.list",
     "description": "Help of the connection list command",
@@ -10420,79 +10497,371 @@
     "description": "Help of the connection token flag: the token is read from a hidden prompt, never from the command line",
     "other": "read the backend's token from a hidden prompt and store it in the vault, never on the command line"
   },
-  {"id": "cli.help.cmd.session.set_project", "description": "Help of the command session set-project", "other": "attribute a session to another project of its host, leaving its worktree and directory in place"},
-  {"id": "cli.help.param.session.set_project.name", "description": "Help of the name param of the command session set-project", "other": "the session to move"},
-  {"id": "cli.help.param.session.set_project.project", "description": "Help of the project param of the command session set-project", "other": "the project that receives the session"},
-  {"id": "cli.help.param.session.create.repo", "description": "Help of the repo param of the command session create", "other": "the repository of the project the session works in; required when the project holds several"},
-  {"id": "cli.help.cmd.project.list", "description": "Help of the command project list", "other": "list the registered projects and their repositories"},
-  {"id": "cli.help.cmd.project.show", "description": "Help of the command project show", "other": "show a project and its repositories"},
-  {"id": "cli.help.cmd.project.create", "description": "Help of the command project create", "other": "register a new project with no repository yet"},
-  {"id": "cli.help.cmd.project.repo_add", "description": "Help of the command project repo-add", "other": "add a repository directory of the workspace to a project"},
-  {"id": "cli.help.cmd.project.repo_remove", "description": "Help of the command project repo-remove", "other": "remove a repository from a project; the directory is kept"},
-  {"id": "cli.help.param.project.name", "description": "Help of the name param of the project verbs", "other": "the project's name"},
-  {"id": "cli.help.param.project.project", "description": "Help of the project param of the command project repo-add and repo-remove", "other": "the project that holds the repository"},
-  {"id": "cli.help.param.project.repo", "description": "Help of the repo param of the command project repo-add and repo-remove", "other": "the repository's directory name in the workspace"},
-  {"id": "cli.help.cmd.project.add", "description": "Help of the command project add", "other": "add a person or an organisation to a project with a role"},
-  {"id": "cli.help.cmd.project.remove", "description": "Help of the command project remove", "other": "remove a person or an organisation from a project"},
-  {"id": "cli.help.cmd.project.role", "description": "Help of the command project role", "other": "change the role of a member of a project"},
-  {"id": "cli.help.cmd.project.host_add", "description": "Help of the command project host-add", "other": "declare a registered host the project lives on"},
-  {"id": "cli.help.cmd.project.visibility", "description": "Help of the command project visibility", "other": "set who may see a project beyond its members"},
-  {"id": "cli.help.cmd.project.invite", "description": "Help of the command project invite", "other": "create an invitation token to the project, with the role it grants"},
-  {"id": "cli.help.cmd.project.join", "description": "Help of the command project join", "other": "join a project with an invitation token"},
-  {"id": "cli.help.cmd.project.invite_revoke", "description": "Help of the command project invite-revoke", "other": "revoke an unused invitation token of a project"},
-  {"id": "cli.help.param.project.member", "description": "Help of the member param of the project add, remove and role commands", "other": "the person, or the organisation written org:NAME"},
-  {"id": "cli.help.param.project.role", "description": "Help of the role param of the project add and role commands", "other": "one of: {{.Allowed}}"},
-  {"id": "cli.help.param.project.host", "description": "Help of the host param of the project host-add command", "other": "the registered host the project lives on"},
-  {"id": "cli.help.param.project.visibility", "description": "Help of the visibility param of the project visibility command", "other": "one of: {{.Allowed}}"},
-  {"id": "cli.help.param.project.ref", "description": "Help of the ref param of the project element command", "other": "the name of the element, of the kind given"},
-  {"id": "cli.help.param.project.kind", "description": "Help of the kind param of the project element command", "other": "one of: {{.Allowed}}"},
-  {"id": "cli.help.cmd.project.element", "description": "Help of the command project element", "other": "set who may see one element of a project (repository, memory, schedule or session) beyond its members"},
-  {"id": "cli.project.row", "description": "Row of a project in the listing and in show", "other": "{{.Name}}: {{.Repos}}"},
-  {"id": "cli.project.list_empty", "description": "Output of project list when no project is registered", "other": "no project is registered"},
-  {"id": "cli.project.created", "description": "Output of project create", "other": "project {{.Name}} created"},
-  {"id": "cli.project.repo_added", "description": "Output of project repo-add", "other": "repository {{.Repo}} added to project {{.Name}}"},
-  {"id": "cli.project.repo_removed", "description": "Output of project repo-remove", "other": "repository {{.Repo}} removed from project {{.Name}}"},
-  {"id": "cli.project.repo_already", "description": "Error when the repository already belongs to the project", "other": "repository {{.Repo}} is already in project {{.Project}}"},
-  {"id": "cli.project.member_added", "description": "Output of project add", "other": "member {{.Member}} added to project {{.Name}} as {{.Role}}"},
-  {"id": "cli.project.member_removed", "description": "Output of project remove", "other": "member {{.Member}} removed from project {{.Name}}"},
-  {"id": "cli.project.member_role_set", "description": "Output of project role", "other": "member {{.Member}} of project {{.Name}} is now {{.Role}}"},
-  {"id": "cli.project.host_added", "description": "Output of project host-add", "other": "host {{.Host}} added to project {{.Name}}"},
-  {"id": "cli.project.visibility_set", "description": "Output of project visibility", "other": "project {{.Name}} is now visible as {{.Visibility}}"},
-  {"id": "cli.project.element_link", "description": "Public link of a project element, shown after project element public", "other": "public link: {{.Token}}, revoked by moving the element back to private"},
-  {"id": "cli.project.element_set", "description": "Output of project element", "other": "{{.Kind}} {{.Ref}} of project {{.Name}} is now visible as {{.Visibility}}"},
-  {"id": "cli.project.last_owner", "description": "Error when a project would be left without any admin", "other": "the last admin of a project cannot leave it or be demoted"},
-  {"id": "cli.project.member_unknown", "description": "Error when the member is neither a registered person nor a registered organisation", "other": "no person or organisation with that identifier"},
-  {"id": "cli.project.member_listed", "description": "Error when the member already belongs to the project", "other": "the member is already in the project"},
-  {"id": "cli.project.not_member", "description": "Error when the caller holds no role in the project", "other": "you are not a member of project {{.Project}}"},
-  {"id": "cli.project.role_too_low", "description": "Error when the caller's role in the project is below the one the action needs", "other": "your role in project {{.Project}} is too low: {{.Role}} is required"},
-  {"id": "cli.project.host_unknown", "description": "Error when the host is not registered", "other": "no registered host has that name"},
-  {"id": "cli.project.element_unknown", "description": "Error when an element is not held by the project", "other": "the element is not in the project"},
-  {"id": "cli.project.host_not_declared", "description": "Error when the session asks for a host the project does not declare", "other": "the project {{.Project}} does not run on that host"},
-  {"id": "cli.project.host_listed", "description": "Error when the host already belongs to the project", "other": "the host is already a host of the project"},
-  {"id": "cli.project.invited", "description": "Output of project invite: the token is shown once", "other": "invitation to {{.Name}} as {{.Role}}, valid until {{.Expires}}: herrscher project join {{.Token}}"},
-  {"id": "cli.project.invite_warning", "description": "Warning shown after a project invitation", "other": "warning: the token above gives access to whoever holds it; send it privately, never in a shared channel"},
-  {"id": "cli.project.joined", "description": "Output of project join", "other": "joined project {{.Name}} as {{.Role}}"},
-  {"id": "cli.project.invite_expired", "description": "Error when a project invitation has expired", "other": "the invitation has expired"},
-  {"id": "cli.project.invite_unknown", "description": "Error when a project invitation is unknown or already used", "other": "no such invitation, or it was already used"},
-  {"id": "cli.project.invite_revoked", "description": "Output of project invite-revoke", "other": "invitation to {{.Name}} revoked"},
-  {"id": "cli.project.hint_member", "description": "Hint of an invalid project argument", "other": "name a person, or an organisation written org:NAME"},
-  {"id": "cli.project.hint_host", "description": "Hint of an invalid project argument", "other": "name a registered host"},
-  {"id": "cli.project.role.admin", "description": "Display name of the admin project role", "other": "admin"},
-  {"id": "cli.project.role.write", "description": "Display name of the write project role", "other": "write"},
-  {"id": "cli.project.role.read", "description": "Display name of the read project role", "other": "read"},
-  {"id": "cli.project.hint_role", "description": "Hint of an invalid project argument", "other": "use one of: {{.Allowed}}"},
-  {"id": "cli.project.hint_visibility", "description": "Hint of an invalid project argument", "other": "use one of: {{.Allowed}}"},
-  {"id": "cli.project.hint_element_ref", "description": "Hint of an invalid project argument", "other": "name the repository, memory, schedule or session"},
-  {"id": "cli.project.hint_element_kind", "description": "Hint of an invalid project argument", "other": "use one of: {{.Allowed}}"},
-  {"id": "cli.project.hint_token", "description": "Hint of an invalid project argument", "other": "name the invitation token"},
-  {"id": "cli.project.not_governed", "description": "Error when an invitation targets a project with no member yet", "other": "the project has no member yet: add a member before inviting anyone"},
-  {"id": "cli.project.repo_listed", "description": "Error when a repository is added to a project that already holds it", "other": "the repository is already in the project"},
-  {"id": "cli.project.connection_listed", "description": "Error when a connection is attached to a project that already holds it", "other": "the connection is already attached to the project"},
-  {"id": "cli.project.hint_repo_project", "description": "Hint of a repository given without its project", "other": "name the project of the repository too"},
-  {"id": "cli.project.hint_repo_name", "description": "Hint of a repository name that is not a single directory name", "other": "use a single directory name (no /, spaces, or ..)"},
-  {"id": "cli.project.hint_name", "description": "Hint of an invalid project name", "other": "use a name without /, spaces or .."},
-  {"id": "cli.project.caller_unlinked", "description": "Error when the caller is linked to no person and holds no project right", "other": "your identity is linked to no person: ask a project admin to add you, or join with an invitation"},
-  {"id": "cli.session.project_set", "description": "Output of session set-project", "other": "session {{.Name}} now belongs to project {{.Project}}"},
+  {
+    "id": "cli.help.cmd.session.set_project",
+    "description": "Help of the command session set-project",
+    "other": "attribute a session to another project of its host, leaving its worktree and directory in place"
+  },
+  {
+    "id": "cli.help.param.session.set_project.name",
+    "description": "Help of the name param of the command session set-project",
+    "other": "the session to move"
+  },
+  {
+    "id": "cli.help.param.session.set_project.project",
+    "description": "Help of the project param of the command session set-project",
+    "other": "the project that receives the session"
+  },
+  {
+    "id": "cli.help.param.session.create.repo",
+    "description": "Help of the repo param of the command session create",
+    "other": "the repository of the project the session works in; required when the project holds several"
+  },
+  {
+    "id": "cli.help.cmd.project.list",
+    "description": "Help of the command project list",
+    "other": "list the registered projects and their repositories"
+  },
+  {
+    "id": "cli.help.cmd.project.show",
+    "description": "Help of the command project show",
+    "other": "show a project and its repositories"
+  },
+  {
+    "id": "cli.help.cmd.project.create",
+    "description": "Help of the command project create",
+    "other": "register a new project with no repository yet"
+  },
+  {
+    "id": "cli.help.cmd.project.repo_add",
+    "description": "Help of the command project repo-add",
+    "other": "add a repository directory of the workspace to a project"
+  },
+  {
+    "id": "cli.help.cmd.project.repo_remove",
+    "description": "Help of the command project repo-remove",
+    "other": "remove a repository from a project; the directory is kept"
+  },
+  {
+    "id": "cli.help.param.project.name",
+    "description": "Help of the name param of the project verbs",
+    "other": "the project's name"
+  },
+  {
+    "id": "cli.help.param.project.project",
+    "description": "Help of the project param of the command project repo-add and repo-remove",
+    "other": "the project that holds the repository"
+  },
+  {
+    "id": "cli.help.param.project.repo",
+    "description": "Help of the repo param of the command project repo-add and repo-remove",
+    "other": "the repository's directory name in the workspace"
+  },
+  {
+    "id": "cli.help.cmd.project.add",
+    "description": "Help of the command project add",
+    "other": "add a person or an organisation to a project with a role"
+  },
+  {
+    "id": "cli.help.cmd.project.remove",
+    "description": "Help of the command project remove",
+    "other": "remove a person or an organisation from a project"
+  },
+  {
+    "id": "cli.help.cmd.project.role",
+    "description": "Help of the command project role",
+    "other": "change the role of a member of a project"
+  },
+  {
+    "id": "cli.help.cmd.project.host_add",
+    "description": "Help of the command project host-add",
+    "other": "declare a registered host the project lives on"
+  },
+  {
+    "id": "cli.help.cmd.project.visibility",
+    "description": "Help of the command project visibility",
+    "other": "set who may see a project beyond its members"
+  },
+  {
+    "id": "cli.help.cmd.project.invite",
+    "description": "Help of the command project invite",
+    "other": "create an invitation token to the project, with the role it grants"
+  },
+  {
+    "id": "cli.help.cmd.project.join",
+    "description": "Help of the command project join",
+    "other": "join a project with an invitation token"
+  },
+  {
+    "id": "cli.help.cmd.project.invite_revoke",
+    "description": "Help of the command project invite-revoke",
+    "other": "revoke an unused invitation token of a project"
+  },
+  {
+    "id": "cli.help.param.project.member",
+    "description": "Help of the member param of the project add, remove and role commands",
+    "other": "the person, or the organisation written org:NAME"
+  },
+  {
+    "id": "cli.help.param.project.role",
+    "description": "Help of the role param of the project add and role commands",
+    "other": "one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.help.param.project.host",
+    "description": "Help of the host param of the project host-add command",
+    "other": "the registered host the project lives on"
+  },
+  {
+    "id": "cli.help.param.project.visibility",
+    "description": "Help of the visibility param of the project visibility command",
+    "other": "one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.help.param.project.ref",
+    "description": "Help of the ref param of the project element command",
+    "other": "the name of the element, of the kind given"
+  },
+  {
+    "id": "cli.help.param.project.kind",
+    "description": "Help of the kind param of the project element command",
+    "other": "one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.help.cmd.project.element",
+    "description": "Help of the command project element",
+    "other": "set who may see one element of a project (repository, memory, schedule or session) beyond its members"
+  },
+  {
+    "id": "cli.project.row",
+    "description": "Row of a project in the listing and in show",
+    "other": "{{.Name}}: {{.Repos}}"
+  },
+  {
+    "id": "cli.project.list_empty",
+    "description": "Output of project list when no project is registered",
+    "other": "no project is registered"
+  },
+  {
+    "id": "cli.project.created",
+    "description": "Output of project create",
+    "other": "project {{.Name}} created"
+  },
+  {
+    "id": "cli.project.repo_added",
+    "description": "Output of project repo-add",
+    "other": "repository {{.Repo}} added to project {{.Name}}"
+  },
+  {
+    "id": "cli.project.repo_removed",
+    "description": "Output of project repo-remove",
+    "other": "repository {{.Repo}} removed from project {{.Name}}"
+  },
+  {
+    "id": "cli.project.repo_already",
+    "description": "Error when the repository already belongs to the project",
+    "other": "repository {{.Repo}} is already in project {{.Project}}"
+  },
+  {
+    "id": "cli.project.member_added",
+    "description": "Output of project add",
+    "other": "member {{.Member}} added to project {{.Name}} as {{.Role}}"
+  },
+  {
+    "id": "cli.project.member_removed",
+    "description": "Output of project remove",
+    "other": "member {{.Member}} removed from project {{.Name}}"
+  },
+  {
+    "id": "cli.project.member_role_set",
+    "description": "Output of project role",
+    "other": "member {{.Member}} of project {{.Name}} is now {{.Role}}"
+  },
+  {
+    "id": "cli.project.host_added",
+    "description": "Output of project host-add",
+    "other": "host {{.Host}} added to project {{.Name}}"
+  },
+  {
+    "id": "cli.project.visibility_set",
+    "description": "Output of project visibility",
+    "other": "project {{.Name}} is now visible as {{.Visibility}}"
+  },
+  {
+    "id": "cli.project.element_link",
+    "description": "Public link of a project element, shown after project element public",
+    "other": "public link: {{.Token}}, revoked by moving the element back to private"
+  },
+  {
+    "id": "cli.project.element_set",
+    "description": "Output of project element",
+    "other": "{{.Kind}} {{.Ref}} of project {{.Name}} is now visible as {{.Visibility}}"
+  },
+  {
+    "id": "cli.project.last_owner",
+    "description": "Error when a project would be left without any admin",
+    "other": "the last admin of a project cannot leave it or be demoted"
+  },
+  {
+    "id": "cli.project.member_unknown",
+    "description": "Error when the member is neither a registered person nor a registered organisation",
+    "other": "no person or organisation with that identifier"
+  },
+  {
+    "id": "cli.project.member_listed",
+    "description": "Error when the member already belongs to the project",
+    "other": "the member is already in the project"
+  },
+  {
+    "id": "cli.project.not_member",
+    "description": "Error when the caller holds no role in the project",
+    "other": "you are not a member of project {{.Project}}"
+  },
+  {
+    "id": "cli.project.role_too_low",
+    "description": "Error when the caller's role in the project is below the one the action needs",
+    "other": "your role in project {{.Project}} is too low: {{.Role}} is required"
+  },
+  {
+    "id": "cli.project.host_unknown",
+    "description": "Error when the host is not registered",
+    "other": "no registered host has that name"
+  },
+  {
+    "id": "cli.project.element_unknown",
+    "description": "Error when an element is not held by the project",
+    "other": "the element is not in the project"
+  },
+  {
+    "id": "cli.project.host_not_declared",
+    "description": "Error when the session asks for a host the project does not declare",
+    "other": "the project {{.Project}} does not run on that host"
+  },
+  {
+    "id": "cli.project.host_listed",
+    "description": "Error when the host already belongs to the project",
+    "other": "the host is already a host of the project"
+  },
+  {
+    "id": "cli.project.invited",
+    "description": "Output of project invite: the token is shown once",
+    "other": "invitation to {{.Name}} as {{.Role}}, valid until {{.Expires}}: herrscher project join {{.Token}}"
+  },
+  {
+    "id": "cli.project.invite_warning",
+    "description": "Warning shown after a project invitation",
+    "other": "warning: the token above gives access to whoever holds it; send it privately, never in a shared channel"
+  },
+  {
+    "id": "cli.project.joined",
+    "description": "Output of project join",
+    "other": "joined project {{.Name}} as {{.Role}}"
+  },
+  {
+    "id": "cli.project.invite_expired",
+    "description": "Error when a project invitation has expired",
+    "other": "the invitation has expired"
+  },
+  {
+    "id": "cli.project.invite_unknown",
+    "description": "Error when a project invitation is unknown or already used",
+    "other": "no such invitation, or it was already used"
+  },
+  {
+    "id": "cli.project.invite_revoked",
+    "description": "Output of project invite-revoke",
+    "other": "invitation to {{.Name}} revoked"
+  },
+  {
+    "id": "cli.project.hint_member",
+    "description": "Hint of an invalid project argument",
+    "other": "name a person, or an organisation written org:NAME"
+  },
+  {
+    "id": "cli.project.hint_host",
+    "description": "Hint of an invalid project argument",
+    "other": "name a registered host"
+  },
+  {
+    "id": "cli.project.role.admin",
+    "description": "Display name of the admin project role",
+    "other": "admin"
+  },
+  {
+    "id": "cli.project.role.write",
+    "description": "Display name of the write project role",
+    "other": "write"
+  },
+  {
+    "id": "cli.project.role.read",
+    "description": "Display name of the read project role",
+    "other": "read"
+  },
+  {
+    "id": "cli.project.hint_role",
+    "description": "Hint of an invalid project argument",
+    "other": "use one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_visibility",
+    "description": "Hint of an invalid project argument",
+    "other": "use one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_element_ref",
+    "description": "Hint of an invalid project argument",
+    "other": "name the repository, memory, schedule or session"
+  },
+  {
+    "id": "cli.project.hint_element_kind",
+    "description": "Hint of an invalid project argument",
+    "other": "use one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_token",
+    "description": "Hint of an invalid project argument",
+    "other": "name the invitation token"
+  },
+  {
+    "id": "cli.project.not_governed",
+    "description": "Error when an invitation targets a project with no member yet",
+    "other": "the project has no member yet: add a member before inviting anyone"
+  },
+  {
+    "id": "cli.project.repo_listed",
+    "description": "Error when a repository is added to a project that already holds it",
+    "other": "the repository is already in the project"
+  },
+  {
+    "id": "cli.project.connection_listed",
+    "description": "Error when a connection is attached to a project that already holds it",
+    "other": "the connection is already attached to the project"
+  },
+  {
+    "id": "cli.project.hint_repo_project",
+    "description": "Hint of a repository given without its project",
+    "other": "name the project of the repository too"
+  },
+  {
+    "id": "cli.project.hint_repo_name",
+    "description": "Hint of a repository name that is not a single directory name",
+    "other": "use a single directory name (no /, spaces, or ..)"
+  },
+  {
+    "id": "cli.project.hint_name",
+    "description": "Hint of an invalid project name",
+    "other": "use a name without /, spaces or .."
+  },
+  {
+    "id": "cli.project.caller_unlinked",
+    "description": "Error when the caller is linked to no person and holds no project right",
+    "other": "your identity is linked to no person: ask a project admin to add you, or join with an invitation"
+  },
+  {
+    "id": "cli.session.project_set",
+    "description": "Output of session set-project",
+    "other": "session {{.Name}} now belongs to project {{.Project}}"
+  },
   {
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook",
@@ -10528,15 +10897,51 @@
     "description": "Help of the param profile of ui prefs set",
     "other": "the profile to keep, a JSON value of at most 256 KiB"
   },
-  {"id": "cli.help.param.ui.revision", "description": "Help of the param revision of ui prefs get", "other": "print the profile in a JSON object with its revision: {\"revision\": ..., \"profile\": ...}"},
-  {"id": "cli.help.param.ui.if_revision", "description": "Help of the param if-revision of ui prefs set", "other": "save only if the stored profile still has this revision, the one ui prefs get printed"},
-  {"id": "cli.help.param.ui.reset_if_revision", "description": "Help of the param if-revision of ui prefs reset", "other": "delete only if the stored profile still has this revision"},
-  {"id": "cli.help.cmd.ui.apps.list", "description": "Help of the ui apps verb: list", "other": "list the apps the person created, with their revisions"},
-  {"id": "cli.help.cmd.ui.apps.get", "description": "Help of the ui apps verb: get", "other": "print one app of the person with its revision: {\"revision\": ..., \"app\": ...}"},
-  {"id": "cli.help.cmd.ui.apps.set", "description": "Help of the ui apps verb: set", "other": "save an app of the person, checked by the interface contract"},
-  {"id": "cli.help.cmd.ui.apps.delete", "description": "Help of the ui apps verb: delete", "other": "delete an app of the person"},
-  {"id": "cli.help.param.ui.app_id", "description": "Help of the id param of the ui apps verbs", "other": "The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen"},
-  {"id": "cli.help.param.ui.app", "description": "Help of the app param of ui apps set", "other": "The app document as JSON: {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"},
+  {
+    "id": "cli.help.param.ui.revision",
+    "description": "Help of the param revision of ui prefs get",
+    "other": "print the profile in a JSON object with its revision: {\"revision\": ..., \"profile\": ...}"
+  },
+  {
+    "id": "cli.help.param.ui.if_revision",
+    "description": "Help of the param if-revision of ui prefs set",
+    "other": "save only if the stored profile still has this revision, the one ui prefs get printed"
+  },
+  {
+    "id": "cli.help.param.ui.reset_if_revision",
+    "description": "Help of the param if-revision of ui prefs reset",
+    "other": "delete only if the stored profile still has this revision"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.list",
+    "description": "Help of the ui apps verb: list",
+    "other": "list the apps the person created, with their revisions"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.get",
+    "description": "Help of the ui apps verb: get",
+    "other": "print one app of the person with its revision: {\"revision\": ..., \"app\": ...}"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.set",
+    "description": "Help of the ui apps verb: set",
+    "other": "save an app of the person, checked by the interface contract"
+  },
+  {
+    "id": "cli.help.cmd.ui.apps.delete",
+    "description": "Help of the ui apps verb: delete",
+    "other": "delete an app of the person"
+  },
+  {
+    "id": "cli.help.param.ui.app_id",
+    "description": "Help of the id param of the ui apps verbs",
+    "other": "The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen"
+  },
+  {
+    "id": "cli.help.param.ui.app",
+    "description": "Help of the app param of ui apps set",
+    "other": "The app document as JSON: {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"
+  },
   {
     "id": "cli.help.cmd.settings.describe",
     "description": "Help of the command settings describe",
@@ -10582,17 +10987,61 @@
     "description": "Error of a host command shown to the operator (caller linked to no person)",
     "other": "this caller is linked to no person, so it has no interface profile: link it with `person link`"
   },
-  {"id": "cli.host.fault.ui_profile_revision_stale", "description": "Error of a host command shown to the operator (interface profile changed since it was read)", "other": "the interface profile changed since it was read: read it again, merge your changes, then retry"},
-  {"id": "cli.host.fault.ui_app_too_large", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is larger than 256 KiB"},
-  {"id": "cli.host.fault.ui_app_not_json", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is not a JSON document with a declaration and a catalog"},
-  {"id": "cli.host.fault.ui_app_id", "description": "Error of a host command shown to the operator (interface app)", "other": "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen"},
-  {"id": "cli.host.fault.ui_app_invalid", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is refused by the interface contract: check its declaration and its english catalog"},
-  {"id": "cli.host.fault.ui_app_collides", "description": "Error of a host command shown to the operator (interface app)", "other": "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another"},
-  {"id": "cli.host.fault.ui_app_limit", "description": "Error of a host command shown to the operator (interface app)", "other": "this person already has 32 apps: delete one before adding another"},
-  {"id": "cli.host.fault.ui_app_exists", "description": "Error of a host command shown to the operator (interface app)", "other": "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it"},
-  {"id": "cli.host.fault.ui_app_missing", "description": "Error of a host command shown to the operator (interface app)", "other": "this person has no app with this identifier"},
-  {"id": "cli.host.fault.ui_app_revision_stale", "description": "Error of a host command shown to the operator (interface app)", "other": "the app changed since it was read: read it again, merge your changes, then retry"},
-  {"id": "cli.host.fault.ui_app_no_person", "description": "Error of a host command shown to the operator (interface app)", "other": "this caller is linked to no person, so it has no apps: link it with `person link`"},
+  {
+    "id": "cli.host.fault.ui_profile_revision_stale",
+    "description": "Error of a host command shown to the operator (interface profile changed since it was read)",
+    "other": "the interface profile changed since it was read: read it again, merge your changes, then retry"
+  },
+  {
+    "id": "cli.host.fault.ui_app_too_large",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "the app is larger than 256 KiB"
+  },
+  {
+    "id": "cli.host.fault.ui_app_not_json",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "the app is not a JSON document with a declaration and a catalog"
+  },
+  {
+    "id": "cli.host.fault.ui_app_id",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen"
+  },
+  {
+    "id": "cli.host.fault.ui_app_invalid",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "the app is refused by the interface contract: check its declaration and its english catalog"
+  },
+  {
+    "id": "cli.host.fault.ui_app_collides",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another"
+  },
+  {
+    "id": "cli.host.fault.ui_app_limit",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "this person already has 32 apps: delete one before adding another"
+  },
+  {
+    "id": "cli.host.fault.ui_app_exists",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it"
+  },
+  {
+    "id": "cli.host.fault.ui_app_missing",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "this person has no app with this identifier"
+  },
+  {
+    "id": "cli.host.fault.ui_app_revision_stale",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "the app changed since it was read: read it again, merge your changes, then retry"
+  },
+  {
+    "id": "cli.host.fault.ui_app_no_person",
+    "description": "Error of a host command shown to the operator (interface app)",
+    "other": "this caller is linked to no person, so it has no apps: link it with `person link`"
+  },
   {
     "id": "cli.host.fault.ui_catalog",
     "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
@@ -11053,41 +11502,189 @@
     "description": "Error of connection move: the target is not an organisation written org:<name>",
     "other": "herrscher: the move target is an organisation written org:<name>"
   },
-  {"id": "cli.state.err.connection_already_in_org", "description": "Message of the state failure ErrConnectionAlreadyInOrg, rendered at the operator boundary", "other": "the connection already belongs to this organisation"},
-  {"id": "cli.state.err.connection_exists", "description": "Message of the state failure ErrConnectionExists, rendered at the operator boundary", "other": "the connection already exists"},
-  {"id": "cli.state.err.connection_in_use", "description": "Message of the state failure ErrConnectionInUse, rendered at the operator boundary", "other": "the connection is used by a live session"},
-  {"id": "cli.state.err.connection_unknown", "description": "Message of the state failure ErrConnectionUnknown, rendered at the operator boundary", "other": "no such connection"},
-  {"id": "cli.state.err.identity_linked", "description": "Message of the state failure ErrIdentityLinked, rendered at the operator boundary", "other": "the identity is already linked to a person"},
-  {"id": "cli.state.err.instance_id_recorded", "description": "Message of the state failure ErrInstanceIDRecorded, rendered at the operator boundary", "other": "state already records a different instance id"},
-  {"id": "cli.state.err.mcp_tool_invalid", "description": "Message of the state failure ErrInvalidMCPTool, rendered at the operator boundary", "other": "invalid MCP tool name"},
-  {"id": "cli.state.err.mcp_tool_rule_invalid", "description": "Message of the state failure ErrInvalidMCPToolRule, rendered at the operator boundary", "other": "invalid MCP tool rule"},
-  {"id": "cli.state.err.mcp_server_exists", "description": "Message of the state failure ErrMCPServerExists, rendered at the operator boundary", "other": "the MCP server is already registered"},
-  {"id": "cli.state.err.project_unknown", "description": "Message of the state failure ErrNoProject, rendered at the operator boundary", "other": "no such project"},
-  {"id": "cli.state.err.org_exists", "description": "Message of the state failure ErrOrgExists, rendered at the operator boundary", "other": "the organisation already exists"},
-  {"id": "cli.state.err.org_last_admin", "description": "Message of the state failure ErrOrgLastAdmin, rendered at the operator boundary", "other": "the last admin cannot leave while other members remain"},
-  {"id": "cli.state.err.org_not_member", "description": "Message of the state failure ErrOrgNotMember, rendered at the operator boundary", "other": "the person is not a member of the organisation"},
-  {"id": "cli.state.err.org_owns_connections", "description": "Message of the state failure ErrOrgOwnsConnections, rendered at the operator boundary", "other": "the organisation still owns connections, so its last member cannot leave"},
-  {"id": "cli.state.err.org_role", "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary", "other": "the person's role in the organisation is too low for this action"},
-  {"id": "cli.state.err.org_unknown", "description": "Message of the state failure ErrOrgUnknown, rendered at the operator boundary", "other": "no such organisation"},
-  {"id": "cli.state.err.person_exists", "description": "Message of the state failure ErrPersonExists, rendered at the operator boundary", "other": "the person is already registered"},
-  {"id": "cli.state.err.project_exists", "description": "Message of the state failure ErrProjectExists, rendered at the operator boundary", "other": "the project already exists"},
-  {"id": "cli.state.err.project_host_unknown", "description": "Message of the state failure ErrProjectHostUnknown, rendered at the operator boundary", "other": "the host is not a host of the project"},
-  {"id": "cli.state.err.project_last_owner", "description": "Message of the state failure ErrProjectLastOwner, rendered at the operator boundary", "other": "the last owner of a project cannot leave it"},
-  {"id": "cli.state.err.project_member_unknown", "description": "Message of the state failure ErrProjectMemberUnknown, rendered at the operator boundary", "other": "no such project member: no person or organisation with that identifier"},
-  {"id": "cli.state.err.project_not_governed", "description": "Message of the state failure ErrProjectNotGoverned, rendered at the operator boundary", "other": "the project has no member yet, so nobody can be invited to it"},
-  {"id": "cli.state.err.project_not_member", "description": "Message of the state failure ErrProjectNotMember, rendered at the operator boundary", "other": "the person is not a member of the project"},
-  {"id": "cli.state.err.project_role", "description": "Message of the state failure ErrProjectRole, rendered at the operator boundary", "other": "the person's role in the project is too low for this action"},
-  {"id": "cli.state.err.pull_request_mismatch", "description": "Message of the state failure ErrPullRequestMismatch, rendered at the operator boundary", "other": "session records another pull request"},
-  {"id": "cli.state.err.pull_request_opening", "description": "Message of the state failure ErrPullRequestOpening, rendered at the operator boundary", "other": "session pull request is already being opened"},
-  {"id": "cli.state.err.pull_request_recorded", "description": "Message of the state failure ErrPullRequestRecorded, rendered at the operator boundary", "other": "session already has a pull request"},
-  {"id": "cli.state.err.schedule_exists", "description": "Message of the state failure ErrScheduleExists, rendered at the operator boundary", "other": "a schedule with this name already exists"},
-  {"id": "cli.state.err.element_kind_unknown", "description": "Message of the state failure ErrUnknownElementKind, rendered at the operator boundary", "other": "unknown element kind"},
-  {"id": "cli.state.err.share_permission", "description": "Message of the state failure ErrSharePermission, rendered at the operator boundary", "other": "herrscher: the share was refused: its writer does not hold the right on this connection"},
-  {"id": "cli.state.err.mcp_server_unknown", "description": "Message of the state failure ErrUnknownMCPServer, rendered at the operator boundary", "other": "no such MCP server"},
-  {"id": "cli.state.err.person_unknown", "description": "Message of the state failure ErrUnknownPerson, rendered at the operator boundary", "other": "no such person"},
-  {"id": "cli.state.err.project_role_unknown", "description": "Message of the state failure ErrUnknownProjectRole, rendered at the operator boundary", "other": "unknown project role"},
-  {"id": "cli.state.err.visibility_unknown", "description": "Message of the state failure ErrUnknownVisibility, rendered at the operator boundary", "other": "unknown visibility"},
-  {"id": "cli.state.err.repo_not_listed", "description": "Message of the state failure ErrRepoNotListed, rendered at the operator boundary", "other": "the repository is not in the project"},
-  {"id": "cli.detail.cause", "description": "Separator between a phrase and the cause that follows it", "other": ": "},
-  {"id": "cli.detail.causes", "description": "Separator between the causes that follow a phrase", "other": "; "}
+  {
+    "id": "cli.state.err.connection_already_in_org",
+    "description": "Message of the state failure ErrConnectionAlreadyInOrg, rendered at the operator boundary",
+    "other": "the connection already belongs to this organisation"
+  },
+  {
+    "id": "cli.state.err.connection_exists",
+    "description": "Message of the state failure ErrConnectionExists, rendered at the operator boundary",
+    "other": "the connection already exists"
+  },
+  {
+    "id": "cli.state.err.connection_in_use",
+    "description": "Message of the state failure ErrConnectionInUse, rendered at the operator boundary",
+    "other": "the connection is used by a live session"
+  },
+  {
+    "id": "cli.state.err.connection_unknown",
+    "description": "Message of the state failure ErrConnectionUnknown, rendered at the operator boundary",
+    "other": "no such connection"
+  },
+  {
+    "id": "cli.state.err.identity_linked",
+    "description": "Message of the state failure ErrIdentityLinked, rendered at the operator boundary",
+    "other": "the identity is already linked to a person"
+  },
+  {
+    "id": "cli.state.err.instance_id_recorded",
+    "description": "Message of the state failure ErrInstanceIDRecorded, rendered at the operator boundary",
+    "other": "state already records a different instance id"
+  },
+  {
+    "id": "cli.state.err.mcp_tool_invalid",
+    "description": "Message of the state failure ErrInvalidMCPTool, rendered at the operator boundary",
+    "other": "invalid MCP tool name"
+  },
+  {
+    "id": "cli.state.err.mcp_tool_rule_invalid",
+    "description": "Message of the state failure ErrInvalidMCPToolRule, rendered at the operator boundary",
+    "other": "invalid MCP tool rule"
+  },
+  {
+    "id": "cli.state.err.mcp_server_exists",
+    "description": "Message of the state failure ErrMCPServerExists, rendered at the operator boundary",
+    "other": "the MCP server is already registered"
+  },
+  {
+    "id": "cli.state.err.project_unknown",
+    "description": "Message of the state failure ErrNoProject, rendered at the operator boundary",
+    "other": "no such project"
+  },
+  {
+    "id": "cli.state.err.org_exists",
+    "description": "Message of the state failure ErrOrgExists, rendered at the operator boundary",
+    "other": "the organisation already exists"
+  },
+  {
+    "id": "cli.state.err.org_last_admin",
+    "description": "Message of the state failure ErrOrgLastAdmin, rendered at the operator boundary",
+    "other": "the last admin cannot leave while other members remain"
+  },
+  {
+    "id": "cli.state.err.org_not_member",
+    "description": "Message of the state failure ErrOrgNotMember, rendered at the operator boundary",
+    "other": "the person is not a member of the organisation"
+  },
+  {
+    "id": "cli.state.err.org_owns_connections",
+    "description": "Message of the state failure ErrOrgOwnsConnections, rendered at the operator boundary",
+    "other": "the organisation still owns connections, so its last member cannot leave"
+  },
+  {
+    "id": "cli.state.err.org_role",
+    "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary",
+    "other": "the person's role in the organisation is too low for this action"
+  },
+  {
+    "id": "cli.state.err.org_unknown",
+    "description": "Message of the state failure ErrOrgUnknown, rendered at the operator boundary",
+    "other": "no such organisation"
+  },
+  {
+    "id": "cli.state.err.person_exists",
+    "description": "Message of the state failure ErrPersonExists, rendered at the operator boundary",
+    "other": "the person is already registered"
+  },
+  {
+    "id": "cli.state.err.project_exists",
+    "description": "Message of the state failure ErrProjectExists, rendered at the operator boundary",
+    "other": "the project already exists"
+  },
+  {
+    "id": "cli.state.err.project_host_unknown",
+    "description": "Message of the state failure ErrProjectHostUnknown, rendered at the operator boundary",
+    "other": "the host is not a host of the project"
+  },
+  {
+    "id": "cli.state.err.project_last_owner",
+    "description": "Message of the state failure ErrProjectLastOwner, rendered at the operator boundary",
+    "other": "the last owner of a project cannot leave it"
+  },
+  {
+    "id": "cli.state.err.project_member_unknown",
+    "description": "Message of the state failure ErrProjectMemberUnknown, rendered at the operator boundary",
+    "other": "no such project member: no person or organisation with that identifier"
+  },
+  {
+    "id": "cli.state.err.project_not_governed",
+    "description": "Message of the state failure ErrProjectNotGoverned, rendered at the operator boundary",
+    "other": "the project has no member yet, so nobody can be invited to it"
+  },
+  {
+    "id": "cli.state.err.project_not_member",
+    "description": "Message of the state failure ErrProjectNotMember, rendered at the operator boundary",
+    "other": "the person is not a member of the project"
+  },
+  {
+    "id": "cli.state.err.project_role",
+    "description": "Message of the state failure ErrProjectRole, rendered at the operator boundary",
+    "other": "the person's role in the project is too low for this action"
+  },
+  {
+    "id": "cli.state.err.pull_request_mismatch",
+    "description": "Message of the state failure ErrPullRequestMismatch, rendered at the operator boundary",
+    "other": "session records another pull request"
+  },
+  {
+    "id": "cli.state.err.pull_request_opening",
+    "description": "Message of the state failure ErrPullRequestOpening, rendered at the operator boundary",
+    "other": "session pull request is already being opened"
+  },
+  {
+    "id": "cli.state.err.pull_request_recorded",
+    "description": "Message of the state failure ErrPullRequestRecorded, rendered at the operator boundary",
+    "other": "session already has a pull request"
+  },
+  {
+    "id": "cli.state.err.schedule_exists",
+    "description": "Message of the state failure ErrScheduleExists, rendered at the operator boundary",
+    "other": "a schedule with this name already exists"
+  },
+  {
+    "id": "cli.state.err.element_kind_unknown",
+    "description": "Message of the state failure ErrUnknownElementKind, rendered at the operator boundary",
+    "other": "unknown element kind"
+  },
+  {
+    "id": "cli.state.err.share_permission",
+    "description": "Message of the state failure ErrSharePermission, rendered at the operator boundary",
+    "other": "herrscher: the share was refused: its writer does not hold the right on this connection"
+  },
+  {
+    "id": "cli.state.err.mcp_server_unknown",
+    "description": "Message of the state failure ErrUnknownMCPServer, rendered at the operator boundary",
+    "other": "no such MCP server"
+  },
+  {
+    "id": "cli.state.err.person_unknown",
+    "description": "Message of the state failure ErrUnknownPerson, rendered at the operator boundary",
+    "other": "no such person"
+  },
+  {
+    "id": "cli.state.err.project_role_unknown",
+    "description": "Message of the state failure ErrUnknownProjectRole, rendered at the operator boundary",
+    "other": "unknown project role"
+  },
+  {
+    "id": "cli.state.err.visibility_unknown",
+    "description": "Message of the state failure ErrUnknownVisibility, rendered at the operator boundary",
+    "other": "unknown visibility"
+  },
+  {
+    "id": "cli.state.err.repo_not_listed",
+    "description": "Message of the state failure ErrRepoNotListed, rendered at the operator boundary",
+    "other": "the repository is not in the project"
+  },
+  {
+    "id": "cli.detail.cause",
+    "description": "Separator between a phrase and the cause that follows it",
+    "other": ": "
+  },
+  {
+    "id": "cli.detail.causes",
+    "description": "Separator between the causes that follow a phrase",
+    "other": "; "
+  }
 ]

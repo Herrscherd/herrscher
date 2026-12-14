@@ -196,7 +196,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultRiskUnreadable:               nil,
 		HostFaultWhatInvalid:                  nil,
 		HostFaultDaemonRequired:               nil,
-		HostFaultUnsupportedLang:              nil,
 		HostFaultStateLockBusy:                nil,
 		HostFaultRewindNeedsDaemon:            nil,
 		HostFaultForkNeedsDaemon:              nil,

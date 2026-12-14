@@ -87,7 +87,7 @@ func healthKeys() map[Key][]string {
 		HealthStateUnknown:        nil,
 		HealthDaemonDown:          {ParamSocket},
 		HealthDaemonUnnamed:       nil,
-		HealthStateUnreadable:     {ParamPath, ParamDetail},
+		HealthStateUnreadable:     {ParamPath},
 		HealthUnknownService:      {ParamName},
 		HealthPoolFacts:           {ParamCount, ParamTotal},
 		HealthWatchRefreshedAt:    {ParamTime},

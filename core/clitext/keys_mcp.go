@@ -101,6 +101,7 @@ const (
 	MCPErrScope           = "cli.mcp.error.scope"
 	MCPErrRefresh         = "cli.mcp.error.refresh"
 	MCPErrRollback        = "cli.mcp.error.rollback"
+	MCPErrRollbackAlso    = "cli.mcp.error.rollback_also"
 	MCPListWeight         = "cli.mcp.list.weight"
 	MCPListWeightNone     = "cli.mcp.list.weight_none"
 	MCPListAgents         = "cli.mcp.list.agents"
@@ -224,7 +225,8 @@ func mcpKeys() map[Key][]string {
 		MCPDisabledDefault:        {ParamName},
 		MCPErrScope:               nil,
 		MCPErrRefresh:             {ParamSession},
-		MCPErrRollback:            {ParamCause, ParamRollback},
+		MCPErrRollback:            nil,
+		MCPErrRollbackAlso:        nil,
 		MCPListWeight:             {ParamTools, ParamBytes, ParamTokens},
 		MCPListWeightNone:         nil,
 		MCPListAgents:             {ParamAgents},

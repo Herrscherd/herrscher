@@ -167,6 +167,6 @@ func selfToolsKeys() map[Key][]string {
 		ConfigFallbackOff:     nil,
 		ConfigFallbackAsk:     nil,
 		SetupSectionConfig:    nil,
-		SetupConfigUnreadable: {ParamDetail},
+		SetupConfigUnreadable: nil,
 	}
 }

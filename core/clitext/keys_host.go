@@ -83,7 +83,6 @@ const (
 	HostScheduleEvery               = "cli.host.schedule.every"
 	HostScheduleCron                = "cli.host.schedule.cron"
 	HostHandoffSession              = "cli.host.handoff.session"
-	HostHandoffSessionNamed         = "cli.host.handoff.session_named"
 	HostHandoffVendorDefault        = "cli.host.handoff.vendor_default"
 	HostHandoffPointer              = "cli.host.handoff.pointer"
 	HostHandoffReport               = "cli.host.handoff.report"
@@ -94,7 +93,6 @@ const (
 	HostErrMissingPath              = "cli.host.err.missing_path"
 	HostErrUnsupportedLang          = "cli.host.err.unsupported_lang"
 	HostErrSessionLimit             = "cli.host.err.session_limit"
-	HostFaultUnsupportedLang        = "cli.host.fault.unsupported_lang"
 	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
 	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"
@@ -120,7 +118,6 @@ const (
 	HostErrForgeNotConnected        = "cli.host.err.forge_not_connected"
 	HostErrRepoSpec                 = "cli.host.err.repo_spec"
 	HostErrNoHostRegistered         = "cli.host.err.no_host"
-	HostErrAccountVendor            = "cli.host.err.account_vendor"
 	HostErrAccountResolve           = "cli.host.err.account_resolve"
 	HostErrAccountRemote            = "cli.host.err.account_remote"
 	HostErrAccountHost              = "cli.host.err.account_host"
@@ -195,7 +192,7 @@ func hostKeys() map[Key][]string {
 		HostLangReset:                   {ParamLang},
 		HostSessionLangSet:              {ParamName, ParamLang},
 		HostSessionLangReset:            {ParamName, ParamLang},
-		HostErrUnsupportedLang:          {ParamLang},
+		HostErrUnsupportedLang:          {ParamLang, ParamChoices},
 		HostErrSessionLimit:             {ParamCount},
 		HostServiceRestartFailed:        nil,
 		HostServiceUpdateFailed:         nil,
@@ -293,7 +290,6 @@ func hostKeys() map[Key][]string {
 		HostScheduleEvery:               {ParamEvery},
 		HostScheduleCron:                {ParamCron},
 		HostHandoffSession:              nil,
-		HostHandoffSessionNamed:         {ParamName},
 		HostHandoffVendorDefault:        nil,
 		HostHandoffPointer:              {ParamWhere, ParamTo},
 		HostHandoffReport:               {ParamTarget, ParamSource, ParamAccount, ParamReply, ParamBrief},
@@ -321,7 +317,6 @@ func hostKeys() map[Key][]string {
 		HostErrForgeNotConnected:        {ParamForge},
 		HostErrRepoSpec:                 nil,
 		HostErrNoHostRegistered:         {ParamHost},
-		HostErrAccountVendor:            {ParamAccount},
 		HostErrAccountResolve:           {ParamAccount},
 		HostErrAccountRemote:            {ParamAccount},
 		HostErrAccountHost:              {ParamAccount, ParamHost},

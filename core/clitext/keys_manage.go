@@ -53,7 +53,6 @@ const (
 	ManageGoListParse               = "cli.manage.go_list_parse"
 	ManageGoListParseModule         = "cli.manage.go_list_parse_module"
 	ManageReadFailed                = "cli.manage.read_failed"
-	ManageWriteFailed               = "cli.manage.write_failed"
 	ManageSaveFailed                = "cli.manage.save_failed"
 	ManageRestoreFailed             = "cli.manage.restore_failed"
 	ManageCommandFailed             = "cli.manage.command_failed"
@@ -141,7 +140,6 @@ func manageKeys() map[Key][]string {
 		ManageGoListParse:               nil,
 		ManageGoListParseModule:         {ParamModule, ParamVersion},
 		ManageReadFailed:                {ParamPath},
-		ManageWriteFailed:               {ParamPath},
 		ManageSaveFailed:                {ParamPath},
 		ManageRestoreFailed:             {ParamPath},
 		ManageCommandFailed:             {ParamName},

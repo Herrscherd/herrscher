@@ -421,7 +421,7 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 		return h.causedBy(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: profile}, err, ErrAccountVendor)
 	}
 	if vendor == "" {
-		return h.failure(clitext.HostErrAccountVendor, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
+		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
 	}
 	return h.validateAccount(vendor, profile)
 }

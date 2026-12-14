@@ -143,7 +143,12 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	return env, release, true, err
 }
 
-func (req BackendRequest) connectionLease(ctx context.Context, level contracts.Level) (keyproxy.Lease, error) {
+type heldLease struct {
+	keyproxy.Lease
+	stillHeld func() bool
+}
+
+func (req BackendRequest) connectionLease(ctx context.Context, level contracts.Level) (heldLease, error) {
 	if req.leases != nil && req.leases.ready {
 		return req.leases.lease, req.leases.err
 	}
@@ -154,26 +159,42 @@ func (req BackendRequest) connectionLease(ctx context.Context, level contracts.L
 	return lease, err
 }
 
-func (req BackendRequest) resolveLease(ctx context.Context, level contracts.Level) (keyproxy.Lease, error) {
-	lease, err := relayLease(req.Connection, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
+func (req BackendRequest) resolveLease(ctx context.Context, level contracts.Level) (heldLease, error) {
+	lease, err := req.shareLease()
 	if errors.Is(err, errConnectionNotShared) {
 		lease, err = accessLease(ctx, req, level)
 	}
 	if err != nil {
-		return keyproxy.Lease{}, fmt.Errorf("%w: %q", err, req.Connection)
+		return heldLease{}, fmt.Errorf("%w: %q", err, req.Connection)
 	}
 	return lease, nil
 }
 
-func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease keyproxy.Lease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
+func (req BackendRequest) shareLease() (heldLease, error) {
+	owner := relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares}
+	lease, err := relayLease(req.Connection, owner)
+	if err != nil {
+		return heldLease{}, err
+	}
+	return heldLease{
+		Lease:     lease,
+		stillHeld: func() bool { return owner.Shares.holds(req.Connection, owner.Person) },
+	}, nil
+}
+
+func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
-	grant, err := req.Keys.Grant(route, lease)
+	grant, err := req.Keys.Grant(route, lease.Lease)
 	if err != nil {
 		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
+	}
+	if !lease.stillHeld() {
+		grant.Release()
+		return nil, noRelease, errConnectionNotShared
 	}
 	return map[string]string{decl.Env: grant.Token, gateway.BaseURLEnv: grant.BaseURL + gateway.BaseURLSuffix}, grant.Release, nil
 }

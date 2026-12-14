@@ -324,7 +324,7 @@ func tokenLeaseLevel(req BackendRequest, vendor string) contracts.Level {
 
 type leaseMemo struct {
 	ready  bool
-	lease  keyproxy.Lease
+	lease  heldLease
 	err    error
 	refund func() error
 }
@@ -344,33 +344,36 @@ func (req BackendRequest) refundOnceGrant() error {
 	return refund()
 }
 
-func accessLease(ctx context.Context, req BackendRequest, level contracts.Level) (keyproxy.Lease, error) {
+func accessLease(ctx context.Context, req BackendRequest, level contracts.Level) (heldLease, error) {
 	ledger := req.Shares
 	if ledger == nil || ledger.sessions == nil || ledger.sessions.access == nil || ledger.store == nil {
-		return keyproxy.Lease{}, errConnectionNotShared
+		return heldLease{}, errConnectionNotShared
 	}
 	person := req.Person
 	if person == "" {
 		person = state.LocalPersonID
 	}
 	if !ledger.store.RightOn(req.Connection, person).Kept {
-		return keyproxy.Lease{}, errConnectionNotShared
+		return heldLease{}, errConnectionNotShared
 	}
 	now := ledger.sessions.access.now()
 	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
 	if err != nil {
-		return keyproxy.Lease{}, err
+		return heldLease{}, err
 	}
 	if spent {
 		req.keepOnceGrant(func() error {
 			return ledger.store.RestoreOnceGrant(grant, ledger.sessions.access.now())
 		})
-		return sharedLease(req, level), nil
+		return heldLease{
+			Lease:     sharedLease(req, level),
+			stillHeld: func() bool { return ledger.store.RightOn(req.Connection, person).Kept },
+		}, nil
 	}
 	if ledger.store.AccessDenied(req.Connection, person, now) {
-		return keyproxy.Lease{}, errAccessDenied
+		return heldLease{}, errAccessDenied
 	}
-	return keyproxy.Lease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, state.ShareOriginAlways)
+	return heldLease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, state.ShareOriginAlways)
 }
 
 func sharedLease(req BackendRequest, level contracts.Level) keyproxy.Lease {

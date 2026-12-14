@@ -125,6 +125,13 @@ func scheduleCreatorOf(store *state.State, principal authz.Principal) (string, e
 	return actor, err
 }
 
+func scheduleActor(store *state.State, principal authz.Principal) (string, error) {
+	if principal.ID == authz.LocalPrincipal {
+		return state.LocalPersonID, nil
+	}
+	return store.ActorOfPrincipal(principal.ID)
+}
+
 func requireScheduleManager(store *state.State, principal authz.Principal, name string) error {
 	sched, ok := scheduleNamed(store, name)
 	if !ok {
@@ -238,12 +245,13 @@ func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *s
 		Param(paramName, clitext.CmdParamScheduleRmName, true).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(in.Get(paramName))
-			if err := requireScheduleManager(store, principalOf(cmdCtx), name); err != nil {
-				return contracts.Result{}, err
-			}
-			ok, err := store.RemoveSchedule(name)
+			actor, err := scheduleActor(store, principalOf(cmdCtx))
 			if err != nil {
 				return contracts.Result{}, err
+			}
+			ok, err := store.RemoveSchedule(name, actor)
+			if err != nil {
+				return contracts.Result{}, projectRoleFault(err)
 			}
 			if !ok {
 				return contracts.Result{}, &NotFoundError{Kind: kindSchedule, Name: name}
@@ -258,21 +266,22 @@ func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		Param(paramName, clitext.CmdParamScheduleName, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(input.Get(paramName))
-			if err := requireScheduleManager(store, principalOf(cmdCtx), name); err != nil {
+			actor, err := scheduleActor(store, principalOf(cmdCtx))
+			if err != nil {
 				return contracts.Result{}, err
 			}
 			now, err := currentScheduleTime(messages)
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(setSchedulePaused(cliMessages, lang(), store, paused, name, now))
+			return cli.Data(setSchedulePaused(cliMessages, lang(), store, paused, name, actor, now))
 		})
 }
 
-func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, now time.Time) (string, error) {
-	ok, err := store.SetSchedulePaused(name, paused)
+func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name, actor string, now time.Time) (string, error) {
+	ok, err := store.SetSchedulePaused(name, paused, actor)
 	if err != nil {
-		return "", err
+		return "", projectRoleFault(err)
 	}
 	if !ok {
 		return "", &NotFoundError{Kind: kindSchedule, Name: name}

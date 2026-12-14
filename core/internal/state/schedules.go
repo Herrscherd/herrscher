@@ -88,12 +88,37 @@ func (s *State) PutSchedule(sched schedule.Schedule) error {
 	return s.saveOrRevertLocked(func() { s.Schedules = previous })
 }
 
+func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor string) error {
+	if actor == LocalPersonID {
+		return nil
+	}
+	if sched.Project != "" {
+		pidx, ok := s.projectIndexLocked(sched.Project)
+		if !ok {
+			return fmt.Errorf("%w: %q", ErrNoProject, sched.Project)
+		}
+		return s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite)
+	}
+	idx, ok := s.sessionIndexLocked(sched.Session)
+	if !ok {
+		return nil
+	}
+	pidx, found := s.projectOfSessionLocked(s.Sessions[idx])
+	if !found {
+		return nil
+	}
+	return s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite)
+}
+
 // RemoveSchedule drops a schedule and reports whether it was there.
-func (s *State) RemoveSchedule(name string) (bool, error) {
+func (s *State) RemoveSchedule(name, actor string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Schedules {
 		if s.Schedules[idx].Name == name {
+			if err := s.requireScheduleManageLocked(s.Schedules[idx], actor); err != nil {
+				return false, err
+			}
 			previous := slices.Clone(s.Schedules)
 			s.Schedules = append(s.Schedules[:idx], s.Schedules[idx+1:]...)
 			return true, s.saveOrRevertLocked(func() { s.Schedules = previous })
@@ -104,11 +129,14 @@ func (s *State) RemoveSchedule(name string) (bool, error) {
 
 // SetSchedulePaused suspends or resumes a schedule and reports whether it was
 // there.
-func (s *State) SetSchedulePaused(name string, paused bool) (bool, error) {
+func (s *State) SetSchedulePaused(name string, paused bool, actor string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Schedules {
 		if s.Schedules[idx].Name == name {
+			if err := s.requireScheduleManageLocked(s.Schedules[idx], actor); err != nil {
+				return false, err
+			}
 			return true, setAndSaveLocked(s, &s.Schedules[idx].Paused, paused)
 		}
 	}

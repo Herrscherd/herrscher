@@ -88,7 +88,7 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	}
 	changed := false
 	err := h.persisted(func() error {
-		moved, err := h.st.SetSessionProject(name, project, repo)
+		moved, err := h.st.SetSessionProject(name, project, repo, person)
 		changed = moved
 		return err
 	})
@@ -97,6 +97,8 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	case errors.Is(err, state.ErrNoProject):
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
+	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+		return contracts.Result{}, h.projectFault(project, err)
 	case err != nil:
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}

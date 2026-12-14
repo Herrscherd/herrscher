@@ -122,7 +122,7 @@ func (s *State) EnsureMonoProject(name string) (bool, error) {
 }
 
 // SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone. It reports whether the project changed.
-func (s *State) SetSessionProject(name, project, repo string) (bool, error) {
+func (s *State) SetSessionProject(name, project, repo, person string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -135,6 +135,14 @@ func (s *State) SetSessionProject(name, project, repo string) (bool, error) {
 	}
 	if !slices.Contains(s.Projects[pidx].Repos, repo) {
 		return false, fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
+	}
+	if from, found := s.projectOfSessionLocked(s.Sessions[idx]); found {
+		if err := s.requireRoleAtLocked(from, person, ProjectRoleWrite); err != nil {
+			return false, err
+		}
+	}
+	if err := s.requireRoleAtLocked(pidx, person, ProjectRoleWrite); err != nil {
+		return false, err
 	}
 	previous := s.Sessions[idx]
 	next := previous

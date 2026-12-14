@@ -41,10 +41,10 @@ func TestPutScheduleUpsertsByName(t *testing.T) {
 
 func TestScheduleMutatorsReportAnUnknownName(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if ok, err := s.RemoveSchedule("nope"); ok || err != nil {
+	if ok, err := s.RemoveSchedule("nope", LocalPersonID); ok || err != nil {
 		t.Errorf("RemoveSchedule(unknown) = %v, %v, want false, nil", ok, err)
 	}
-	if ok, err := s.SetSchedulePaused("nope", true); ok || err != nil {
+	if ok, err := s.SetSchedulePaused("nope", true, LocalPersonID); ok || err != nil {
 		t.Errorf("SetSchedulePaused(unknown) = %v, %v, want false, nil", ok, err)
 	}
 	if err := s.StampScheduleRun("nope", "2026-08-25T09:00:00Z"); err != nil {
@@ -58,7 +58,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 	if err := s.PutSchedule(schedule.Schedule{Name: "digest", Task: "t", CreatedAt: "2026-08-25T09:00:00Z"}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	if ok, err := s.SetSchedulePaused("digest", true); !ok || err != nil {
+	if ok, err := s.SetSchedulePaused("digest", true, LocalPersonID); !ok || err != nil {
 		t.Fatalf("SetSchedulePaused = %v, %v", ok, err)
 	}
 	if err := s.StampScheduleRun("digest", "2026-08-25T10:00:00Z"); err != nil {
@@ -72,7 +72,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 	if len(got) != 1 || !got[0].Paused || got[0].LastRun != "2026-08-25T10:00:00Z" {
 		t.Fatalf("SnapshotSchedules = %+v, want it paused and stamped", got)
 	}
-	if ok, err := back.RemoveSchedule("digest"); !ok || err != nil {
+	if ok, err := back.RemoveSchedule("digest", LocalPersonID); !ok || err != nil {
 		t.Fatalf("RemoveSchedule = %v, %v", ok, err)
 	}
 	if got := back.SnapshotSchedules(); len(got) != 0 {

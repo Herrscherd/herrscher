@@ -2,10 +2,13 @@ package connlog
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 type entry struct {
@@ -138,7 +141,8 @@ func TestHostileConnectionNamesStayInsideTheDirectory(t *testing.T) {
 func TestJournalRotatesOnceAndKeepsOneGeneration(t *testing.T) {
 	store, dir := openStore(t)
 	padding := strings.Repeat("x", 400<<10)
-	appendAll(t, store, "provider:arbor",
+	appendAll(
+		t, store, "provider:arbor",
 		entry{Seq: 1, Padding: padding},
 		entry{Seq: 2, Padding: padding},
 		entry{Seq: 3, Padding: padding},
@@ -185,5 +189,38 @@ func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
 	}
 	if seqs[0] == 1 {
 		t.Fatalf("read %v kept the oldest generation past its rotation", seqs)
+	}
+}
+
+func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
+	const connection = "provider:arbor"
+	tests := []struct {
+		name  string
+		files map[int]string
+		want  bool
+	}{
+		{name: "absent journal", want: false},
+		{name: "empty current journal", files: map[int]string{0: ""}, want: false},
+		{name: "current journal of blanks only", files: map[int]string{0: " \n\t\n"}, want: false},
+		{name: "current journal with a call", files: map[int]string{0: "{\"seq\":1}\n"}, want: true},
+		{name: "only the rotated generation", files: map[int]string{1: "{\"seq\":1}\n"}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := openStore(t)
+			base := filepath.Join(store.dir, url.QueryEscape(connection)+journalSuffix)
+			for index, content := range tt.files {
+				if err := os.WriteFile(jsonl.Generation(base, index), []byte(content), fileMode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := store.HasCalls(connection)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("HasCalls = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

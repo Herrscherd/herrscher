@@ -29,7 +29,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"doomed", "kept"} {
-		if err := st.AddSession(state.Session{Name: name, ChannelID: "c-" + name, Incarnation: name}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name, Incarnation: name}); err != nil {
 			t.Fatal(err)
 		}
 	}

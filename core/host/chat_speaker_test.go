@@ -74,7 +74,7 @@ func TestSendAdmitsAnUnlinkedIdentityEvenWhenRolesExist(t *testing.T) {
 func TestSendToAnAbsentSessionGivesErrNoSession(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := chatHub(t, st, []string{"session", "send"})
-	err := h.Send(withLocalPrincipal(context.Background()), "absente", contracts.Inbound{Text: "x"})
+	err := h.Send(WithLocalOperator(context.Background()), "absente", contracts.Inbound{Text: "x"})
 	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a message to an absent session gave %v, want ErrNoSession", err)
 	}

@@ -76,7 +76,7 @@ func checkResolveRepo(t *testing.T, tt resolveRepoCase) {
 	if tt.repo != "" {
 		input = args("name", "demo", "project", tt.project, "repo", tt.repo)
 	}
-	_, err := h.sessionCreateRun(context.Background(), input)
+	_, err := h.sessionCreateRun(localCtx(), input)
 	switch {
 	case tt.wantInvalid:
 		if _, invalid := errors.AsType[*InvalidValueError](err); !invalid {
@@ -108,7 +108,7 @@ func assertNoSession(t *testing.T, st *state.State) {
 func TestSessionCreateRefusesAProjectWithoutRepositoryWithItsRemedy(t *testing.T) {
 	h, wt, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "bare")
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "bare"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "bare"))
 	if !errors.Is(err, ErrProjectNoRepo) {
 		t.Fatalf("err = %v, want ErrProjectNoRepo", err)
 	}
@@ -144,7 +144,7 @@ func TestSessionCreateRegistersAnUnknownProjectOnlyOnceTheSessionIsSaved(t *test
 	}
 	h.st = st
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "fresh"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "fresh"))
 	if !errors.Is(err, errSessionWrite) {
 		t.Fatalf("err = %v, want the session save failure", err)
 	}
@@ -177,17 +177,17 @@ func TestSessionCloseAfterReattribution(t *testing.T) {
 	h, wt, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "lib", "api", "web")
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "shop")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "shop")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "lib")); err != nil {
+	if _, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "lib")); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("demo")
 	if sess.Project != "lib" || sess.RepoName() != "api" {
 		t.Fatalf("after reattribution project=%q repo=%q, want lib/api", sess.Project, sess.RepoName())
 	}
-	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCloseRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
 	if len(wt.removed) != 1 {
@@ -200,10 +200,10 @@ func TestSessionSetProjectRefusesRepoOutsideTarget(t *testing.T) {
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "other", "web")
 	addProjectFixture(t, st, "bare")
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "shop")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "shop")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "other"))
+	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "other"))
 	if !errors.Is(err, ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
 	}
@@ -211,12 +211,12 @@ func TestSessionSetProjectRefusesRepoOutsideTarget(t *testing.T) {
 	if sess.Project != "shop" || sess.RepoName() != "api" {
 		t.Fatalf("a refused move must change nothing, got project=%q repo=%q", sess.Project, sess.RepoName())
 	}
-	_, err = h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "ghost"))
+	_, err = h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "ghost"))
 	var notFound *ProjectNotFoundError
 	if !errors.As(err, &notFound) {
 		t.Fatalf("unknown target project: err = %v, want ProjectNotFoundError", err)
 	}
-	_, err = h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "bare"))
+	_, err = h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "bare"))
 	if !errors.Is(err, ErrProjectNoRepo) {
 		t.Fatalf("target without repository: err = %v, want ErrProjectNoRepo", err)
 	}
@@ -226,10 +226,10 @@ func TestSessionSetProjectRefusesAProjectOffTheHostList(t *testing.T) {
 	h, _, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "lib", "api")
-	if err := st.AddSession(state.Session{Name: "demo", Host: "box", Project: "shop", Repo: "api", ChannelID: "1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Host: "box", Project: "shop", Repo: "api", ChannelID: "1"}); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := localCtx()
 
 	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "shop"})
 	if _, err := h.sessionSetProjectRun(ctx, args("name", "demo", "project", "lib")); !errors.Is(err, errProjectRefused) {
@@ -254,7 +254,7 @@ func TestProjectVerbs(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _, st := projectFixture(t, workspace)
-	ctx := context.Background()
+	ctx := localCtx()
 
 	assertProjectCreateAndRepoAdd(ctx, t, h, st)
 	assertProjectReads(ctx, t, h)

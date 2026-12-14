@@ -13,7 +13,7 @@ import (
 
 func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "old"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "old"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "user", Text: "bonjour"}); err != nil {
@@ -46,7 +46,7 @@ func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
 
 func TestSessionSwitchNoneRestartsWithoutSeed(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "beta", Vendor: "banyan", Cmd: "banyan"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "beta", Vendor: "banyan", Cmd: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	var seeded []string
@@ -78,7 +78,7 @@ func TestSessionSwitchNoneRestartsWithoutSeed(t *testing.T) {
 
 func TestSessionSwitchRollsBackOnStartFailure(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "gamma", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "tok-old"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gamma", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "tok-old"}); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(_, _ string) bool { return true })
@@ -108,7 +108,7 @@ func TestSessionSwitchRollsBackOnStartFailure(t *testing.T) {
 
 func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "gamma", Vendor: "banyan", Cmd: "banyan", Approvals: "strict"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gamma", Vendor: "banyan", Cmd: "banyan", Approvals: "strict"}); err != nil {
 		t.Fatal(err)
 	}
 	h.SetGateResolver(func(vendor string) (string, string) {
@@ -130,7 +130,7 @@ func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 
 func TestSessionSwitchIsQuietWhenTheNewBackendGates(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSession(state.Session{Name: "delta", Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: t.TempDir()}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "delta", Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
 	h.SetGateResolver(func(string) (string, string) { return "tool", "" })

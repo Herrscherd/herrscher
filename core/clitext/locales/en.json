@@ -7781,6 +7781,17 @@
     "other": "the project is not on the allowed list of the host"
   },
   {
+    "id": "cli.host.fault.project_role_too_low",
+    "description": "Reply of a session move or set-project, the person's role in the session's project is too low",
+    "other": "the person's role in the session's project is too low to move the session"
+  },
+  {"id": "cli.host.fault.caller_unlinked", "description": "Reply when the caller is linked to no person and holds no project right", "other": "the caller is linked to no person and holds no project right"},
+  {
+    "id": "cli.host.fault.project_host_not_declared",
+    "description": "Reply of a session move, the destination is not a host the session's project lives on",
+    "other": "the destination is not a host of the session's project"
+  },
+  {
     "id": "cli.host.fault.project_missing",
     "description": "Reply of a session create, the session names no project on a host that has a project list",
     "other": "the session names no project, and the host runs only the projects on its list"
@@ -9971,6 +9982,11 @@
     "other": "end only the grants of this session"
   },
   {
+    "id": "cli.help.param.connection.group",
+    "description": "Help of the group flag of log",
+    "other": "group the calls by connection, one block per connection; without a connection, every connection you manage"
+  },
+  {
     "id": "cli.help.param.connection.limit",
     "description": "Help of the connection limit flag of log",
     "other": "show at most this many of the latest calls (50 by default)"
@@ -9980,6 +9996,21 @@
     "description": "Reply of connection revoke; Count is the number of grants ended",
     "one": "1 grant ended",
     "other": "{{.Count}} grants ended"
+  },
+  {
+    "id": "cli.host.connection.log_group",
+    "description": "Heading of one connection in the grouped log; ID is the connection identifier",
+    "other": "connection {{.Connection}}"
+  },
+  {
+    "id": "cli.host.connection.log_none",
+    "description": "Refusal of connection log with no --ref when the caller manages no connection",
+    "other": "herrscher: no connection you can manage"
+  },
+  {
+    "id": "cli.host.connection.log_truncated",
+    "description": "Line of a connection in the grouped log that is not read, because the global cap of calls is already reached",
+    "other": "connection not read: the overall cap of calls is reached. Use --limit or name one connection"
   },
   {
     "id": "cli.host.connection.log_empty",
@@ -10103,6 +10134,11 @@
     "other": "no share"
   },
   {
+    "id": "cli.host.fault.connection_log_right",
+    "description": "Refusal to read a connection log without the Gérer right on the connection",
+    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin"
+  },
+  {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
     "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
@@ -10181,6 +10217,11 @@
     "id": "cli.host.fault.connection_limit",
     "description": "Error of connection log: the limit given is not a positive whole number",
     "other": "herrscher: the connection log limit must be a positive whole number"
+  },
+  {
+    "id": "cli.host.fault.connection_limit_maximum",
+    "description": "Error of connection log: the limit given is above the cap the journal can show",
+    "other": "herrscher: the connection log limit is capped: ask for a smaller number of calls"
   },
   {
     "id": "cli.host.fault.token_exhausted",
@@ -10305,12 +10346,66 @@
   {"id": "cli.help.param.project.name", "description": "Help of the name param of the project verbs", "other": "the project's name"},
   {"id": "cli.help.param.project.project", "description": "Help of the project param of the command project repo-add and repo-remove", "other": "the project that holds the repository"},
   {"id": "cli.help.param.project.repo", "description": "Help of the repo param of the command project repo-add and repo-remove", "other": "the repository's directory name in the workspace"},
+  {"id": "cli.help.cmd.project.add", "description": "Help of the command project add", "other": "add a person or an organisation to a project with a role"},
+  {"id": "cli.help.cmd.project.remove", "description": "Help of the command project remove", "other": "remove a person or an organisation from a project"},
+  {"id": "cli.help.cmd.project.role", "description": "Help of the command project role", "other": "change the role of a member of a project"},
+  {"id": "cli.help.cmd.project.host_add", "description": "Help of the command project host-add", "other": "declare a registered host the project lives on"},
+  {"id": "cli.help.cmd.project.visibility", "description": "Help of the command project visibility", "other": "set who may see a project beyond its members"},
+  {"id": "cli.help.cmd.project.invite", "description": "Help of the command project invite", "other": "create an invitation token to the project, with the role it grants"},
+  {"id": "cli.help.cmd.project.join", "description": "Help of the command project join", "other": "join a project with an invitation token"},
+  {"id": "cli.help.cmd.project.invite_revoke", "description": "Help of the command project invite-revoke", "other": "revoke an unused invitation token of a project"},
+  {"id": "cli.help.param.project.member", "description": "Help of the member param of the project add, remove and role commands", "other": "the person, or the organisation written org:NAME"},
+  {"id": "cli.help.param.project.role", "description": "Help of the role param of the project add and role commands", "other": "one of: {{.Allowed}}"},
+  {"id": "cli.help.param.project.host", "description": "Help of the host param of the project host-add command", "other": "the registered host the project lives on"},
+  {"id": "cli.help.param.project.visibility", "description": "Help of the visibility param of the project visibility command", "other": "one of: {{.Allowed}}"},
+  {"id": "cli.help.param.project.ref", "description": "Help of the ref param of the project element command", "other": "the name of the element, of the kind given"},
+  {"id": "cli.help.param.project.kind", "description": "Help of the kind param of the project element command", "other": "one of: {{.Allowed}}"},
+  {"id": "cli.help.cmd.project.element", "description": "Help of the command project element", "other": "set who may see one element of a project (repository, memory, schedule or session) beyond its members"},
   {"id": "cli.project.row", "description": "Row of a project in the listing and in show", "other": "{{.Name}}: {{.Repos}}"},
   {"id": "cli.project.list_empty", "description": "Output of project list when no project is registered", "other": "no project is registered"},
   {"id": "cli.project.created", "description": "Output of project create", "other": "project {{.Name}} created"},
   {"id": "cli.project.repo_added", "description": "Output of project repo-add", "other": "repository {{.Repo}} added to project {{.Name}}"},
   {"id": "cli.project.repo_removed", "description": "Output of project repo-remove", "other": "repository {{.Repo}} removed from project {{.Name}}"},
   {"id": "cli.project.repo_already", "description": "Error when the repository already belongs to the project", "other": "repository {{.Repo}} is already in project {{.Project}}"},
+  {"id": "cli.project.member_added", "description": "Output of project add", "other": "member {{.Member}} added to project {{.Name}} as {{.Role}}"},
+  {"id": "cli.project.member_removed", "description": "Output of project remove", "other": "member {{.Member}} removed from project {{.Name}}"},
+  {"id": "cli.project.member_role_set", "description": "Output of project role", "other": "member {{.Member}} of project {{.Name}} is now {{.Role}}"},
+  {"id": "cli.project.host_added", "description": "Output of project host-add", "other": "host {{.Host}} added to project {{.Name}}"},
+  {"id": "cli.project.visibility_set", "description": "Output of project visibility", "other": "project {{.Name}} is now visible as {{.Visibility}}"},
+  {"id": "cli.project.element_link", "description": "Public link of a project element, shown after project element public", "other": "public link: {{.Token}}, revoked by moving the element back to private"},
+  {"id": "cli.project.element_set", "description": "Output of project element", "other": "{{.Kind}} {{.Ref}} of project {{.Name}} is now visible as {{.Visibility}}"},
+  {"id": "cli.project.last_owner", "description": "Error when a project would be left without any admin", "other": "the last admin of a project cannot leave it or be demoted"},
+  {"id": "cli.project.member_unknown", "description": "Error when the member is neither a registered person nor a registered organisation", "other": "no person or organisation with that identifier"},
+  {"id": "cli.project.member_listed", "description": "Error when the member already belongs to the project", "other": "the member is already in the project"},
+  {"id": "cli.project.not_member", "description": "Error when the caller holds no role in the project", "other": "you are not a member of project {{.Project}}"},
+  {"id": "cli.project.role_too_low", "description": "Error when the caller's role in the project is below the one the action needs", "other": "your role in project {{.Project}} is too low: {{.Role}} is required"},
+  {"id": "cli.project.host_unknown", "description": "Error when the host is not registered", "other": "no registered host has that name"},
+  {"id": "cli.project.element_unknown", "description": "Error when an element is not held by the project", "other": "the element is not in the project"},
+  {"id": "cli.project.host_not_declared", "description": "Error when the session asks for a host the project does not declare", "other": "the project {{.Project}} does not run on that host"},
+  {"id": "cli.project.host_listed", "description": "Error when the host already belongs to the project", "other": "the host is already a host of the project"},
+  {"id": "cli.project.invited", "description": "Output of project invite: the token is shown once", "other": "invitation to {{.Name}} as {{.Role}}, valid until {{.Expires}}: herrscher project join {{.Token}}"},
+  {"id": "cli.project.invite_warning", "description": "Warning shown after a project invitation", "other": "warning: the token above gives access to whoever holds it; send it privately, never in a shared channel"},
+  {"id": "cli.project.joined", "description": "Output of project join", "other": "joined project {{.Name}} as {{.Role}}"},
+  {"id": "cli.project.invite_expired", "description": "Error when a project invitation has expired", "other": "the invitation has expired"},
+  {"id": "cli.project.invite_unknown", "description": "Error when a project invitation is unknown or already used", "other": "no such invitation, or it was already used"},
+  {"id": "cli.project.invite_revoked", "description": "Output of project invite-revoke", "other": "invitation to {{.Name}} revoked"},
+  {"id": "cli.project.hint_member", "description": "Hint of an invalid project argument", "other": "name a person, or an organisation written org:NAME"},
+  {"id": "cli.project.hint_host", "description": "Hint of an invalid project argument", "other": "name a registered host"},
+  {"id": "cli.project.role.admin", "description": "Display name of the admin project role", "other": "admin"},
+  {"id": "cli.project.role.write", "description": "Display name of the write project role", "other": "write"},
+  {"id": "cli.project.role.read", "description": "Display name of the read project role", "other": "read"},
+  {"id": "cli.project.hint_role", "description": "Hint of an invalid project argument", "other": "use one of: {{.Allowed}}"},
+  {"id": "cli.project.hint_visibility", "description": "Hint of an invalid project argument", "other": "use one of: {{.Allowed}}"},
+  {"id": "cli.project.hint_element_ref", "description": "Hint of an invalid project argument", "other": "name the repository, memory, schedule or session"},
+  {"id": "cli.project.hint_element_kind", "description": "Hint of an invalid project argument", "other": "use one of: {{.Allowed}}"},
+  {"id": "cli.project.hint_token", "description": "Hint of an invalid project argument", "other": "name the invitation token"},
+  {"id": "cli.project.not_governed", "description": "Error when an invitation targets a project with no member yet", "other": "the project has no member yet: add a member before inviting anyone"},
+  {"id": "cli.project.repo_listed", "description": "Error when a repository is added to a project that already holds it", "other": "the repository is already in the project"},
+  {"id": "cli.project.connection_listed", "description": "Error when a connection is attached to a project that already holds it", "other": "the connection is already attached to the project"},
+  {"id": "cli.project.hint_repo_project", "description": "Hint of a repository given without its project", "other": "name the project of the repository too"},
+  {"id": "cli.project.hint_repo_name", "description": "Hint of a repository name that is not a single directory name", "other": "use a single directory name (no /, spaces, or ..)"},
+  {"id": "cli.project.hint_name", "description": "Hint of an invalid project name", "other": "use a name without /, spaces or .."},
+  {"id": "cli.project.caller_unlinked", "description": "Error when the caller is linked to no person and holds no project right", "other": "your identity is linked to no person: ask a project admin to add you, or join with an invitation"},
   {"id": "cli.session.project_set", "description": "Output of session set-project", "other": "session {{.Name}} now belongs to project {{.Project}}"},
   {
     "id": "cli.agent.self_bin_unnamed",

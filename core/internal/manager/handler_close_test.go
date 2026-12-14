@@ -80,7 +80,7 @@ func TestSessionCloseWithAChannelLeftOpenSaysSo(t *testing.T) {
 func TestSessionCloseDirtyRefusedWithoutForce(t *testing.T) {
 	h, d, _, wt, _, st := newTestHandler(t, "")
 	wt.removeErr = errors.New(`worktree "demo" has uncommitted changes`)
-	if err := st.AddSession(state.Session{Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err == nil {
@@ -97,7 +97,7 @@ func TestSessionCloseDirtyRefusedWithoutForce(t *testing.T) {
 func TestSessionCloseDirtyForced(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.removeErr = errors.New("dirty")
-	if err := st.AddSession(state.Session{Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo", "force", "true")); err != nil {
@@ -155,7 +155,7 @@ func TestSessionCloseUsesProjectRepo(t *testing.T) {
 	if err := st.SetWorkspace("/ws"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/ws/myproj/.herrscher-sessions/demo", Project: "myproj"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/ws/myproj/.herrscher-sessions/demo", Project: "myproj"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
@@ -171,7 +171,7 @@ func TestSessionClosePurgesParticipants(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}); err != nil {
 		t.Fatal(err)
 	}
 	jp := state.ParticipantsPath(h.PartDir(), "demo")
@@ -191,7 +191,7 @@ func TestClosingAGuestSessionLeavesTheChannelAlone(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "ch-42", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "ch-42", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -218,7 +218,7 @@ func TestASessionFromBeforeTheFlagIsTreatedAsAGuest(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "old", ChannelID: "ch-old", Type: "text"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "old", ChannelID: "ch-old", Type: "text"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -276,7 +276,7 @@ func TestCreateMarksWhoOwnsTheChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "mine")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "mine")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	mine, _ := st.FindSession("mine")
@@ -284,7 +284,7 @@ func TestCreateMarksWhoOwnsTheChannel(t *testing.T) {
 		t.Fatal("a session that created its channel owns it")
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "guest", "channel-id", "99")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "guest", "channel-id", "99")); err != nil {
 		t.Fatalf("create adopted: %v", err)
 	}
 	guest, _ := st.FindSession("guest")

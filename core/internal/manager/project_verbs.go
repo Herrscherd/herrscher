@@ -22,7 +22,7 @@ const (
 func (h *Handler) resolveRepo(project, repo string) (string, error) {
 	if project == "" {
 		if repo != "" {
-			return "", &InvalidValueError{Field: repoParam, Value: repo, Hint: "name the project of the repository too"}
+			return "", &InvalidValueError{Field: repoParam, Value: repo, Hint: h.text(clitext.ProjectHintRepoProject, nil)}
 		}
 		return "", nil
 	}
@@ -52,7 +52,7 @@ func pickRepo(project state.Project, repo string) (string, error) {
 	return "", &RepoAmbiguousError{Project: project.Name, Repos: project.Repos}
 }
 
-func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
@@ -62,8 +62,15 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	project, _ := input.Lookup(projectParam)
+	actor, actorErr := h.actorOfCaller(ctx)
+	if actorErr != nil {
+		return contracts.Result{}, h.projectFault(project, actorErr)
+	}
 	target, found := h.st.FindProject(project)
 	if !found {
+		if !actor.Linked() {
+			return contracts.Result{}, h.projectFault(project, fmt.Errorf("%w: %q", state.ErrCallerUnlinked, actor.Principal))
+		}
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
 	}
 	if len(target.Repos) == 0 {
@@ -73,12 +80,18 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	if !slices.Contains(target.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	}
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(name, actor, state.ProjectRoleWrite)); err != nil {
+		return contracts.Result{}, err
+	}
+	if err := h.projectFault(project, h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite)); err != nil {
+		return contracts.Result{}, err
+	}
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
 		return contracts.Result{}, err
 	}
 	changed := false
 	err := h.persisted(func() error {
-		moved, err := h.st.SetSessionProject(name, project, repo)
+		moved, err := h.st.SetSessionProject(name, project, repo, actor)
 		changed = moved
 		return err
 	})
@@ -87,6 +100,8 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	case errors.Is(err, state.ErrNoProject):
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
+	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+		return contracts.Result{}, h.projectFault(project, err)
 	case err != nil:
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
@@ -107,12 +122,12 @@ func (h *Handler) announceProject(session, project string) {
 	h.projects.ProjectChanged(session, project, notice)
 }
 
-func (h *Handler) projectListRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	projects := h.st.SnapshotProjects()
+func (h *Handler) projectListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	projects := h.visibleProjects(ctx)
 	if input.JSON {
 		infos := make([]contracts.ProjectInfo, 0, len(projects))
 		for idx := range projects {
-			infos = append(infos, projectInfo(projects[idx]))
+			infos = append(infos, projectInfo(h.projectAsSeenBy(ctx, projects[idx])))
 		}
 		return jsonResult(infos)
 	}
@@ -121,17 +136,21 @@ func (h *Handler) projectListRun(_ context.Context, input contracts.Input) (cont
 	}
 	rows := make([]string, 0, len(projects))
 	for idx := range projects {
-		rows = append(rows, projectRow(h, projects[idx]))
+		rows = append(rows, projectRow(h, h.projectAsSeenBy(ctx, projects[idx])))
 	}
 	return contracts.DataResult(strings.Join(rows, "\n")), nil
 }
 
-func (h *Handler) projectShowRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) projectShowRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	project, err := h.projectArg(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return h.projectReply(input, project, projectRow(h, project))
+	if !h.st.ProjectVisibleTo(project.Name, h.viewerOf(ctx)) {
+		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
+	}
+	seen := h.projectAsSeenBy(ctx, project)
+	return h.projectReply(input, seen, projectRow(h, seen))
 }
 
 func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -140,7 +159,7 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
 	}
 	if !ValidProject(name) {
-		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: name, Hint: "use a name without /, spaces or .."}
+		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: name, Hint: h.text(clitext.ProjectHintName, nil)}
 	}
 	if _, exists := h.st.FindProject(name); exists {
 		return contracts.Result{}, &ProjectExistsError{Name: name}
@@ -152,30 +171,34 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
 
-func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, err := h.projectArg(input)
+func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	repo, _ := input.Lookup(repoParam)
 	if !ValidProject(repo) {
-		return contracts.Result{}, &InvalidValueError{Field: repoParam, Value: repo, Hint: "use a single directory name (no /, spaces, or ..)"}
+		return contracts.Result{}, &InvalidValueError{Field: repoParam, Value: repo, Hint: h.text(clitext.ProjectHintRepoName, nil)}
 	}
-	if err := h.checkRepoDirectory(repo); err != nil {
-		return contracts.Result{}, err
+	if dirErr := h.checkRepoDirectory(repo); dirErr != nil {
+		return contracts.Result{}, dirErr
 	}
 	if slices.Contains(project.Repos, repo) {
-		return contracts.Result{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("repository %q is already in project %q", repo, project.Name), clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
+		return contracts.Result{}, h.keyed(clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
 	}
-	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo) }); err != nil {
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
+	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo, actor) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	added := state.Project{Name: project.Name, Repos: append(slices.Clone(project.Repos), repo)}
 	return h.projectReply(input, added, h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
 }
 
-func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, err := h.projectArg(input)
+func (h *Handler) projectRepoRemoveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -183,7 +206,11 @@ func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input)
 	if !slices.Contains(project.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project.Name}
 	}
-	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo) }); err != nil {
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
+	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo, actor) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	removed := state.Project{Name: project.Name, Repos: slices.DeleteFunc(slices.Clone(project.Repos), func(listed string) bool { return listed == repo })}

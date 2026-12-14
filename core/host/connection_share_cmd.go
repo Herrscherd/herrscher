@@ -27,6 +27,47 @@ var (
 	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
 )
 
+type connectionRightError struct {
+	sentinel error
+}
+
+func (e connectionRightError) Error() string {
+	return e.sentinel.Error()
+}
+
+func (e connectionRightError) Unwrap() error {
+	return e.sentinel
+}
+
+func (e connectionRightError) textKey() clitext.Key {
+	if errors.Is(e.sentinel, errConnectionLogRight) {
+		return clitext.HostFaultConnectionLogRight
+	}
+	return clitext.HostFaultConnectionRight
+}
+
+func (h *hub) connectionRightRefusal(ctx context.Context, err error) error {
+	return localizedConnectionRight(h.cliMessages, clitext.CallerLanguage(ctx, h.textLanguage()), err)
+}
+
+func localizedConnectionRight(messages *clitext.Messages, lang i18n.Language, err error) error {
+	return refuseConnectionRight(err, func(key clitext.Key) (string, error) {
+		return messages.Text(i18n.Resolve(lang), key, nil)
+	})
+}
+
+func refuseConnectionRight(err error, text func(clitext.Key) (string, error)) error {
+	refusal, found := errors.AsType[connectionRightError](err)
+	if !found {
+		return err
+	}
+	reason, textErr := text(refusal.textKey())
+	if textErr != nil {
+		reason = refusal.Error()
+	}
+	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
+}
+
 func requireManage(ctx context.Context, store *state.State, connID string) error {
 	principal := principalOf(ctx)
 	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
@@ -34,12 +75,12 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	}
 	person := personOf(store, principal)
 	if person == "" {
-		return errConnectionRight
+		return connectionRightError{sentinel: errConnectionRight}
 	}
 	if managesConnection(store.RightOn(connID, person)) {
 		return nil
 	}
-	return errConnectionRight
+	return connectionRightError{sentinel: errConnectionRight}
 }
 
 func managePermit(ctx context.Context, store *state.State) (string, func(state.Right) bool) {
@@ -67,15 +108,11 @@ func requireRevoke(ctx context.Context, store *state.State, connID, session stri
 	if person != "" && store.PersonOfSession(session) == person {
 		return nil
 	}
-	return errConnectionRight
+	return connectionRightError{sentinel: errConnectionRight}
 }
 
-func grantorOf(ctx context.Context, store *state.State) string {
-	principal := principalOf(ctx)
-	if person := personOf(store, principal); person != "" {
-		return person
-	}
-	return state.LocalPersonID
+func grantorOf(ctx context.Context, store *state.State) (string, error) {
+	return requiredPersonOf(store, principalOf(ctx))
 }
 
 const shareArgCount = 2
@@ -134,19 +171,23 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
+	grantor, err := grantorOf(ctx, store)
+	if err != nil {
+		return "", err
+	}
 	share := state.Share{
 		Connection: connID,
 		Kind:       state.ShareToPerson,
 		Target:     person,
 		Level:      string(level),
 		Origin:     state.ShareOriginCommand,
-		GrantedBy:  grantorOf(ctx, store),
+		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
 	}
 	previous, held := store.ShareOf(connID, person)
 	if err := store.PutShareWhen(share, catalog.liveness(messages), actor, permit); err != nil {
 		if errors.Is(err, state.ErrSharePermission) {
-			return "", errConnectionRight
+			return "", connectionRightError{sentinel: errConnectionRight}
 		}
 		return "", connectionStoreError(messages, err, connID)
 	}

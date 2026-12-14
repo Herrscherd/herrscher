@@ -31,7 +31,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
 	)
 	h.runtime = layout
-	err := h.goLive(t.Context(), state.Session{Name: name, Incarnation: "incarnation"})
+	err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"})
 	if !errors.Is(err, errSocketTaken) {
 		t.Fatalf("goLive with a taken command socket = %v, want errSocketTaken", err)
 	}

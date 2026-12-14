@@ -10,7 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
+	"unicode"
 )
+
+const probeSize = 4 << 10
 
 // Rotation says when a journal moves its file aside. A zero Bytes never rotates; otherwise a record that would take the file past Bytes starts a new file, and at least one generation is kept beside it.
 type Rotation struct {
@@ -36,7 +40,7 @@ func (j Journal) Append(record []byte) error {
 	return err
 }
 
-// AppendLine writes line as one record of its own, ending it with a newline when it has none. It returns the number of bytes written.
+// AppendLine writes line as one record of its own, ending it with a newline when it has none, and starts a new line first when the last record is torn. It returns the number of bytes written.
 func (j Journal) AppendLine(line []byte) (int, error) {
 	return j.write(line, true)
 }
@@ -118,6 +122,45 @@ func (j Journal) Records() ([][]byte, error) {
 	return records, nil
 }
 
+// HasRecord reports whether any file of the journal holds a record, reading each file only up to its first non-blank character.
+func (j Journal) HasRecord() (bool, error) {
+	for _, file := range j.Files() {
+		found, err := hasRecord(file)
+		if err != nil || found {
+			return found, err
+		}
+	}
+	return false, nil
+}
+
+func hasRecord(path string) (bool, error) {
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	found, scanErr := containsNonBlank(file)
+	return found, errors.Join(scanErr, file.Close())
+}
+
+func containsNonBlank(file *os.File) (bool, error) {
+	reader := bufio.NewReaderSize(file, probeSize)
+	for {
+		character, _, err := reader.ReadRune()
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if !unicode.IsSpace(character) {
+			return true, nil
+		}
+	}
+}
+
 // Lines returns the non-blank lines of the file at path, each without its surrounding white space. A missing file has no lines.
 func Lines(path string) ([][]byte, error) {
 	file, err := os.Open(filepath.Clean(path))
@@ -155,21 +198,26 @@ func (j Journal) write(record []byte, line bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	written, err := file.Write(payload)
+	path := filepath.Clean(j.path)
+	written, err := appendRecord(file, path, func() (*os.File, error) {
+		return os.Open(path)
+	}, payload)
 	return written, errors.Join(err, file.Close())
 }
 
 func (j Journal) open() (*os.File, error) {
-	return os.OpenFile(filepath.Clean(j.path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, j.mode)
+	return os.OpenFile(filepath.Clean(j.path), os.O_WRONLY|os.O_APPEND|os.O_CREATE, j.mode)
 }
 
-// AppendLineIn is AppendLine for the file name inside root, confined to root and created with mode when it is missing. It repairs a torn last line first, and does not rotate.
+// AppendLineIn is AppendLine for the file name inside root, confined to root and created with mode when it is missing. It repairs a torn last line as part of the append, and does not rotate.
 func AppendLineIn(root *os.Root, name string, line []byte, mode os.FileMode) (int, error) {
-	file, err := root.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_RDWR, mode)
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
 	if err != nil {
 		return 0, err
 	}
-	written, err := WriteLine(file, line)
+	written, err := appendRecord(file, filepath.Join(root.Name(), name), func() (*os.File, error) {
+		return root.Open(name)
+	}, terminated(line))
 	return written, errors.Join(err, file.Close())
 }
 
@@ -200,23 +248,24 @@ func (j Journal) rotate() error {
 	return nil
 }
 
-// WriteLine appends line to an open journal file as one record, starting a new line first when the file's last record is unterminated. The caller holds the lock that serializes the writers of the file.
-func WriteLine(file *os.File, line []byte) (int, error) {
+func appendRecord(file *os.File, path string, reopen func() (*os.File, error), payload []byte) (int, error) {
+	lock := recordLocks.of(path)
+	lock.Lock()
+	defer lock.Unlock()
 	info, err := file.Stat()
 	if err != nil {
 		return 0, err
 	}
-	var payload []byte
-	if info.Size() > 0 {
-		terminatedLast, err := endsWithNewline(file, info.Size())
-		if err != nil {
-			return 0, err
+	if info.Mode().IsRegular() && info.Size() > 0 {
+		newlineEnded, probeErr := endsWithNewline(reopen, info.Size())
+		if probeErr != nil {
+			return 0, probeErr
 		}
-		if !terminatedLast {
-			payload = append(payload, '\n')
+		if !newlineEnded {
+			payload = append([]byte{'\n'}, payload...)
 		}
 	}
-	return file.Write(append(payload, terminated(line)...))
+	return file.Write(payload)
 }
 
 func terminated(line []byte) []byte {
@@ -225,10 +274,33 @@ func terminated(line []byte) []byte {
 	return append(payload, '\n')
 }
 
-func endsWithNewline(file *os.File, size int64) (bool, error) {
-	var last [1]byte
-	if _, err := file.ReadAt(last[:], size-1); err != nil {
+type recordLockTable struct {
+	mu    sync.Mutex
+	locks map[string]*sync.Mutex
+}
+
+func (t *recordLockTable) of(path string) *sync.Mutex {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	lock, ok := t.locks[path]
+	if !ok {
+		lock = new(sync.Mutex)
+		t.locks[path] = lock
+	}
+	return lock
+}
+
+var recordLocks = &recordLockTable{locks: make(map[string]*sync.Mutex)}
+
+func endsWithNewline(reopen func() (*os.File, error), size int64) (bool, error) {
+	file, err := reopen()
+	if err != nil {
 		return false, err
+	}
+	var last [1]byte
+	_, readErr := file.ReadAt(last[:], size-1)
+	if closeErr := errors.Join(readErr, file.Close()); closeErr != nil {
+		return false, closeErr
 	}
 	return last[0] == '\n', nil
 }

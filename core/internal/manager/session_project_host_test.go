@@ -1,0 +1,104 @@
+package manager
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func declareProjectHost(t *testing.T, st *state.State) {
+	t.Helper()
+	const host = "build1"
+	if err := st.AddHost(state.Host{Name: host}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProject(state.Project{Name: "app", Repos: []string{"app"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProjectHost("app", host, state.PersonActor(state.LocalPersonID), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app")); err != nil {
+		t.Fatal(err)
+	}
+	if len(hs.wt.created) != 1 || len(localWT.created) != 0 {
+		t.Fatalf("the session must run on the project's host, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if sess, _ := st.FindSession("demo"); sess.Host != "build1" {
+		t.Fatalf("the session must record the project's host, got %q", sess.Host)
+	}
+}
+
+func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "build2"))
+	if !errors.Is(err, state.ErrProjectHostUnknown) {
+		t.Fatalf("an undeclared host must be refused with ErrProjectHostUnknown, got %v", err)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused host must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if _, ok := st.FindSession("demo"); ok {
+		t.Fatal("a refused host must not record the session")
+	}
+}
+
+func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "local"))
+	if !errors.Is(err, state.ErrProjectHostUnknown) {
+		t.Fatalf("the local host must be refused for a project on build1, got %v", err)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused host must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+}
+
+func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
+	if !errors.Is(err, state.ErrProjectHostUnknown) {
+		t.Fatalf("a local session moved into a project on build1: err = %v, want ErrProjectHostUnknown", err)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused move must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if sess, _ := st.FindSession("demo"); sess.Project != "" {
+		t.Fatalf("a refused move recorded the project %q", sess.Project)
+	}
+}
+
+func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T) {
+	h, _, _, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	h.langMu.Lock()
+	h.lang = i18n.French
+	h.langMu.Unlock()
+	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
+	want, textErr := h.messages.Text(i18n.French, clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: "app"})
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	localized, ok := errors.AsType[*localizedError](err)
+	if !ok || localized.text != want {
+		t.Fatalf("the refused host = %v, want the French text %q", err, want)
+	}
+}

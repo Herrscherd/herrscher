@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/Herrscherd/herrscher/internal/jsonl"
@@ -69,9 +70,16 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 		records = append(records, json.RawMessage(line))
 	}
 	if limit > 0 && len(records) > limit {
-		records = records[len(records)-limit:]
+		records = slices.Clone(records[len(records)-limit:])
 	}
 	return records, nil
+}
+
+// HasCalls reports whether connection has any journaled record, reading each journal only up to its first non-blank character.
+func (s *Store) HasCalls(connection string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.journal(connection).HasRecord()
 }
 
 func (s *Store) journal(connection string) jsonl.Journal {

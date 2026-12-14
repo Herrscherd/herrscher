@@ -135,7 +135,7 @@ func (m *memoryOAuthTokens) count() int {
 
 func newOAuthAddRig(t *testing.T, provider *oauthProvider) (connRig, *memoryOAuthTokens) {
 	t.Helper()
-	return newOAuthAddRigOwnedBy(t, provider, "")
+	return newOAuthAddRigOwnedBy(t, provider, state.LocalPersonID)
 }
 
 func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (connRig, *memoryOAuthTokens) {
@@ -189,7 +189,7 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	rig, tokens := newOAuthAddRig(t, provider)
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
 
-	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(WithLocalOperator(t.Context()), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	waitFor(t, "the link to be noted with its message", func() bool {
 		raw, err := os.ReadFile(ledger)
@@ -481,7 +481,7 @@ func addOAuthInstance(t *testing.T, rig connRig, name string) {
 
 func removeOAuthInstance(t *testing.T, rig connRig) (string, error) {
 	t.Helper()
-	done := rig.callAsync(t.Context(), t, "alpha", "remove", "box")
+	done := rig.callAsync(WithLocalOperator(t.Context()), t, "alpha", "remove", "box")
 	rig.allowOnly(t, "alpha remove box")
 	call := <-done
 	return call.out, call.err

@@ -44,26 +44,60 @@ func (s Session) MemoryRoots() (string, string) {
 // locking and persistence: a missing session, or a project already pinned to the
 // same value, is a no-op rather than a rewrite of state.json.
 func (s *State) SetProjectPinned(name, project string) error {
-	return s.commit(func() (func(), bool) {
-		idx, ok := s.sessionIndexLocked(name)
-		if !ok {
-			return nil, false
-		}
-		sess := &s.Sessions[idx]
-		if sess.MemoryProject == project && sess.ProjectPinned {
-			return nil, false
-		}
-		previousProject, previousPinned := sess.MemoryProject, sess.ProjectPinned
-		sess.MemoryProject, sess.ProjectPinned = project, true
-		return func() {
-			if idx, ok := s.sessionIndexLocked(name); ok {
-				sess := &s.Sessions[idx]
-				if sess.MemoryProject == project && sess.ProjectPinned {
-					sess.MemoryProject, sess.ProjectPinned = previousProject, previousPinned
-				}
-			}
-		}, true
+	var refusal error
+	err := s.commit(func() (func(), bool) {
+		revert, changed, pinErr := s.pinSessionLocked(name, project)
+		refusal = pinErr
+		return revert, changed
 	})
+	if refusal != nil {
+		return refusal
+	}
+	return err
+}
+
+func (s *State) pinSessionLocked(name, project string) (func(), bool, error) {
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return nil, false, nil
+	}
+	sess := &s.Sessions[idx]
+	if sess.MemoryProject == project && sess.ProjectPinned {
+		return nil, false, nil
+	}
+	if err := s.requireProjectPinLocked(*sess, project); err != nil {
+		return nil, false, err
+	}
+	previousProject, previousID, previousPinned := sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned
+	sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = project, s.projectIDOfLocked(project), true
+	revert := func() {
+		if idx, ok := s.sessionIndexLocked(name); ok {
+			sess := &s.Sessions[idx]
+			if sess.MemoryProject == project && sess.ProjectPinned {
+				sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = previousProject, previousID, previousPinned
+			}
+		}
+	}
+	return revert, true, nil
+}
+
+// SessionMayPinProject reports whether the session's person may move it to project.
+func (s *State) SessionMayPinProject(session, project string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(session)
+	if !ok {
+		return true
+	}
+	return s.requireProjectPinLocked(s.Sessions[idx], project) == nil
+}
+
+func (s *State) requireProjectPinLocked(sess Session, project string) error {
+	idx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return nil
+	}
+	return s.requireRoleAtLocked(idx, sessionActorLocked(sess), ProjectRoleWrite)
 }
 
 // SetPausedReason records why a session halted on a budget cap ("" clears it,

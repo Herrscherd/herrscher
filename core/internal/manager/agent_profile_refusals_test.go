@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,7 +77,7 @@ func TestAgentSetFallbackTakesAModelAndOffClearsIt(t *testing.T) {
 func TestAgentDeleteWarnsAboutSessionsThatKeepItsName(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	createRin(t, h)
-	if err := st.AddSession(state.Session{Name: "work", Agent: "rin"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "work", Agent: "rin"}); err != nil {
 		t.Fatalf("add session: %v", err)
 	}
 	res, err := h.agentDeleteRun(context.Background(), args("name", "rin"))
@@ -151,7 +152,7 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	h.SetKnownHost(func(name string) bool { return name == "vps-1" })
 	createRin(t, h)
-	run := h.agentSetFieldRun("host", h.setHost)
+	run := registeredCommand(t, h, "agent", "set-host")
 	if err := setField(run, "vps-9"); err == nil {
 		t.Fatal("set-host to an unknown host: want refusal")
 	}
@@ -161,6 +162,18 @@ func TestAgentSetHostRefusesAnUnknownHost(t *testing.T) {
 	if err := setField(run, "vps-1"); err != nil {
 		t.Fatalf("set-host to a known host: %v", err)
 	}
+}
+
+func registeredCommand(t *testing.T, h *Handler, path ...string) func(context.Context, contracts.Input) (contracts.Result, error) {
+	t.Helper()
+	commands := h.Commands()
+	for i := range commands {
+		if slices.Equal(commands[i].Path, path) {
+			return commands[i].Run
+		}
+	}
+	t.Fatalf("no command %v registered", path)
+	return nil
 }
 
 func TestAgentSetAccountRefusesAnUnknownAccount(t *testing.T) {
@@ -201,7 +214,7 @@ func TestSessionOnSpentQuotaMovesToTheFallbackModelOfAnotherVendor(t *testing.T)
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")
@@ -219,7 +232,7 @@ func TestSessionTakesTheAgentCostCapWhenTheFlagIsAbsent(t *testing.T) {
 	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("fresh"); sess.CostCap != 3 {
@@ -233,7 +246,7 @@ func TestSessionCostCapZeroLiftsTheAgentCostCap(t *testing.T) {
 	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("fresh"); sess.CostCap != 0 {

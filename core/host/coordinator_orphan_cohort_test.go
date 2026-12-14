@@ -32,7 +32,7 @@ type growingCreator struct {
 }
 
 func (g growingCreator) CreateCoordinated(_ context.Context, s contracts.CreateSession, _, _ string) (contracts.Result, error) {
-	g.sessions.list = append(g.sessions.list, state.Session{Name: s.Name, Project: s.Project, Parent: s.Parent, Worktree: "/wt/" + s.Name})
+	g.sessions.list = append(g.sessions.list, state.Session{Person: state.LocalPersonID, Name: s.Name, Project: s.Project, Parent: s.Parent, Worktree: "/wt/" + s.Name})
 	g.wt.branches[g.wt.Branch(s.Name)] = true
 	return contracts.DataResult(s.Name), nil
 }

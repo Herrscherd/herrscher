@@ -90,7 +90,7 @@ func TestApproveRulesListsOneSession(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if _, err := st.AddSessionApprovalRule("s1", "allow Read(*)"); err != nil {
@@ -116,7 +116,7 @@ func TestApproveModeRefusesUnknownMode(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "loose"}); err == nil {
@@ -137,7 +137,7 @@ func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "plan"})
@@ -236,7 +236,7 @@ func TestSessionPolicyMergesAgentFile(t *testing.T) {
 			t.Fatalf("AddApprovalRule %q: %v", r, err)
 		}
 	}
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1", Agent: "a1", Approvals: "strict"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Agent: "a1", Approvals: "strict"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 
@@ -320,7 +320,7 @@ func TestReadAgentPolicyMissingFile(t *testing.T) {
 }
 
 func TestApproveModeHooksTheSessionItSets(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "s1"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "s1"})
 	var hooked []string
 	verb := approveModeVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English), func(_ context.Context, session string) string {
 		hooked = append(hooked, session+" "+sessionMode(st, session))

@@ -17,7 +17,7 @@ func TestSessionNameMustBeASingleSegment(t *testing.T) {
 	useVaultState(t)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"a/b", "../x", "..", ".", ""} {
-		config, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Name: name, Vendor: backendfixture.Kind}, backendfixture.Kind)
+		config, err := sessionMCPConfigFile(t.Context(), store, nil, state.Session{Person: state.LocalPersonID, Name: name, Vendor: backendfixture.Kind}, backendfixture.Kind)
 		if !errors.Is(err, errMCPSessionName) {
 			t.Fatalf("session %q: err = %v, want errMCPSessionName", name, err)
 		}
@@ -139,7 +139,7 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 
 func TestSeedKindOfASessionWithoutVendorIsTheBackendItsCommandLaunches(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
-	kind, err := seedKind(nil, state.Session{Name: "s1", Cmd: backendfixture.Kind + " -p"})
+	kind, err := seedKind(nil, state.Session{Person: state.LocalPersonID, Name: "s1", Cmd: backendfixture.Kind + " -p"})
 	if err != nil {
 		t.Fatalf("seedKind: %v", err)
 	}

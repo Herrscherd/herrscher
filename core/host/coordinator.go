@@ -211,6 +211,9 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
 	}
 	c.unmarkOrphan(bName)
+	if contracts.PrincipalFrom(ctx) == "" {
+		ctx = WithLocalOperator(ctx)
+	}
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,

@@ -8,16 +8,16 @@ import (
 )
 
 func TestSessionJSONRowStatus(t *testing.T) {
-	if r := sessionJSONRow(state.Session{Name: "a"}); r.Status != "running" {
+	if r := sessionJSONRow(state.Session{Person: state.LocalPersonID, Name: "a"}); r.Status != "running" {
 		t.Fatalf("live row status = %q, want running", r.Status)
 	}
-	if r := sessionJSONRow(state.Session{Name: "a", Archived: true}); r.Status != "archived" {
+	if r := sessionJSONRow(state.Session{Person: state.LocalPersonID, Name: "a", Archived: true}); r.Status != "archived" {
 		t.Fatalf("archived row status = %q, want archived", r.Status)
 	}
-	if got := sessionJSONRow(state.Session{Name: "a", ResumeToken: "tok"}); !got.Resumable {
+	if got := sessionJSONRow(state.Session{Person: state.LocalPersonID, Name: "a", ResumeToken: "tok"}); !got.Resumable {
 		t.Fatalf("ResumeToken set → Resumable must be true")
 	}
-	if got := sessionJSONRow(state.Session{Name: "b"}); got.Resumable {
+	if got := sessionJSONRow(state.Session{Person: state.LocalPersonID, Name: "b"}); got.Resumable {
 		t.Fatalf("no ResumeToken → Resumable must be false")
 	}
 }
@@ -28,7 +28,7 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
 	tp := state.TranscriptPath(h.PartDir(), "keep")

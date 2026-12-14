@@ -27,6 +27,8 @@ var (
 	errHostWaitLimit      = errors.New("the host stayed full past the wait limit")
 	errProjectNotAllowed  = errors.New("the project is not on the allowed list of the host")
 	errProjectMissing     = errors.New("the session names no project, and the host runs only the projects on its list")
+	errProjectRoleTooLow  = errors.New("the person's role in the session's project is too low to move the session")
+	errProjectHostDenied  = errors.New("the destination is not a host of the session's project")
 	errMaxSessionsInvalid = errors.New("max-sessions must be a whole number, zero for no cap")
 	errHostUnreachable    = errors.New("the host cannot be reached over ssh")
 	errSetConflict        = errors.New("--allow-project and --allow-all-projects cannot be given together")

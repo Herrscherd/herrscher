@@ -138,7 +138,7 @@ func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget 
 			return backend, nil
 		},
 	}
-	sess := state.Session{Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-cut", nil, runtime)
 }
 

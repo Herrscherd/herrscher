@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -18,7 +17,7 @@ func TestSessionCreateRecordsBase(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta", "base", "session/alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("beta")
@@ -32,7 +31,7 @@ func TestSessionCreateLeavesBaseUnrecordedWhenAbsent(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("beta")
@@ -46,7 +45,7 @@ func TestSessionCreateRefusesBaseLikeFlagBeforeAnyWork(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.sessionCreateRun(context.Background(), args("name", "gamma", "base", "--output=x"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "gamma", "base", "--output=x"))
 	if !errors.Is(err, gitref.ErrLooksLikeFlag) {
 		t.Fatalf("err = %v, want ErrLooksLikeFlag", err)
 	}
@@ -64,7 +63,7 @@ func TestSessionCreateRecordsHeadBaseWhenNoBaseGiven(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("beta")
@@ -79,7 +78,7 @@ func TestSessionCreateDoesNotRecordUnappliedBaseAndSaysSo(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.sessionCreateRun(context.Background(), args("name", "beta", "base", "session/alpha"))
+	res, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha"))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -98,7 +97,7 @@ func TestSessionCreateRecordsNoBaseOutsideGitRepo(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "beta", "base", "session/alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("beta")
@@ -112,7 +111,7 @@ func TestSessionCreateSharedSessionNamesTheSharedNotice(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.sessionCreateRun(context.Background(), args("name", "beta", "shared", "true", "base", "session/alpha"))
+	res, err := h.sessionCreateRun(localCtx(), args("name", "beta", "shared", "true", "base", "session/alpha"))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}

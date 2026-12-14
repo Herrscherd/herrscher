@@ -36,6 +36,8 @@ func (e localizedHostError) Error() string { return e.text }
 
 func (e localizedHostError) Unwrap() error { return e.cause }
 
+func (localizedHostError) Phrased() {}
+
 type hostErrorKey struct {
 	sentinel error
 	key      string
@@ -60,6 +62,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionTokenVendor, clitext.HostFaultConnectionAuthVendor},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{errConnectionLimit, clitext.HostFaultConnectionLimit},
+		{errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum},
 		{connectors.ErrUnknownPrincipal, clitext.HostFaultUnknownPrincipal},
 		{connectors.ErrNoIncarnation, clitext.HostFaultNoIncarnation},
 		{ErrSignInConnectorMissing, clitext.HostFaultSignInConnectorMissing},
@@ -248,6 +251,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionManaged, clitext.HostFaultConnectionManaged},
 		{errConnectionType, clitext.HostFaultConnectionType},
 		{errConnectionRight, clitext.HostFaultConnectionRight},
+		{errConnectionLogRight, clitext.HostFaultConnectionLogRight},
+		{errConnectionLogNone, clitext.HostConnectionLogNone},
 		{errConnectionNotShared, clitext.HostFaultConnectionNotShared},
 		{state.ErrConnectionNotMember, clitext.HostFaultConnectionNotMember},
 		{errAccessAsked, clitext.HostFaultAccessAsked},
@@ -295,6 +300,9 @@ func hostErrorKeys() []hostErrorKey {
 		{errHostFull, clitext.HostFaultHostFull},
 		{errHostWaitLimit, clitext.HostFaultWaitLimit},
 		{errProjectNotAllowed, clitext.HostFaultProjectDenied},
+		{errProjectRoleTooLow, clitext.HostFaultProjectRole},
+		{errProjectHostDenied, clitext.HostFaultProjectHost},
+		{state.ErrCallerUnlinked, clitext.HostFaultCallerUnlinked},
 		{errMoveNoName, clitext.HostFaultMoveNoName},
 		{errMoveNoHost, clitext.HostFaultMoveNoHost},
 		{errMoveSameHost, clitext.HostFaultMoveSameHost},

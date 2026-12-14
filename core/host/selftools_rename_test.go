@@ -11,7 +11,7 @@ import (
 
 func TestTheSelfToolsEntryFollowsItsSessionThroughARename(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}); err != nil {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)
@@ -39,7 +39,7 @@ func TestTheSelfToolsEntryStaysWhenItsRemovalIsNotSaved(t *testing.T) {
 		}
 		return os.WriteFile(name, data, perm)
 	})
-	if err := store.AddSession(state.Session{Name: "s1", Worktree: "/wt/s1"}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}); err != nil {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)

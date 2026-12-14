@@ -315,7 +315,7 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	return dispatchAndPrint(ctx, messages, reg, append([]string{verb}, args...), langs.Client)
+	return dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, append([]string{verb}, args...), langs.Client)
 }
 
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
@@ -346,7 +346,7 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	return runPromptWith(ctx, messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
+	return runPromptWith(host.WithLocalOperator(ctx), messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {

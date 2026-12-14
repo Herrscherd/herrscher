@@ -136,7 +136,7 @@ type vendorOutage interface {
 }
 
 type noticeRouter interface {
-	Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
+	Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
 }
 
 type projectChanges interface {

@@ -101,9 +101,12 @@ func TestInviteByAnAdministratorIssuesATokenThatJoins(t *testing.T) {
 
 func tokenOfInviteText(t *testing.T, text string) string {
 	t.Helper()
-	fields := strings.Fields(text)
-	for _, field := range fields {
-		if len(field) == orgTokenBytes*2 {
+	sample, err := state.NewInviteToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range strings.Fields(text) {
+		if len(field) == len(sample) {
 			return field
 		}
 	}

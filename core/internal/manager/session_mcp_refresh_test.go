@@ -33,7 +33,7 @@ func addRefreshSession(t *testing.T, st *state.State, sess state.Session) {
 func TestRefreshMCPWritesTheProviderFilesOfAnAgentSession(t *testing.T) {
 	h, st := refreshHandler(t)
 	wt := t.TempDir()
-	addRefreshSession(t, st, state.Session{Name: "s1", Agent: "roblox", Worktree: wt})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Agent: "roblox", Worktree: wt})
 	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestRefreshMCPWithoutWorktreeWritesNothing(t *testing.T) {
 	h, st := refreshHandler(t)
 	dir := t.TempDir()
 	t.Chdir(dir)
-	addRefreshSession(t, st, state.Session{Name: "s1", Agent: "roblox"})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Agent: "roblox"})
 	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestRefreshMCPWithoutWorktreeWritesNothing(t *testing.T) {
 func TestChangeMCPUseRegeneratesTheSessionsWhoseServersChange(t *testing.T) {
 	h, st := refreshHandler(t)
 	wt := t.TempDir()
-	addRefreshSession(t, st, state.Session{Name: "s1", Agent: "roblox", Worktree: wt})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Agent: "roblox", Worktree: wt})
 	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestChangeMCPUseRegeneratesTheSessionsWhoseServersChange(t *testing.T) {
 
 func TestChangeMCPUseRevertsWhenARegenerationFails(t *testing.T) {
 	h, st := refreshHandler(t)
-	addRefreshSession(t, st, state.Session{Name: "s1", Agent: "ghost", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Agent: "ghost", Worktree: t.TempDir()})
 	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPAgentUse("ghost", "alpha", true) })
 	refresh, ok := errors.AsType[*MCPRefreshError](err)
 	if !ok {
@@ -105,7 +105,7 @@ func TestChangeMCPUseGivesBackTheDefaultSetAsItWas(t *testing.T) {
 	if err := st.SetMCPDefaultUse("beta", true); err != nil {
 		t.Fatal(err)
 	}
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) })
 	if _, ok := errors.AsType[*MCPRefreshError](err); !ok {
 		t.Fatalf("ChangeMCPUse = %v, want the refresh failure reported", err)
@@ -124,7 +124,7 @@ func TestChangeMCPUseGivesBackTheSessionCutAsItWas(t *testing.T) {
 	if err := st.SetMCPDefaultUse("beta", true); err != nil {
 		t.Fatal(err)
 	}
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	if err := st.SetSessionMCPCut("s1", "beta", true); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestChangeMCPUseRegeneratesAgainAfterTheRevert(t *testing.T) {
 	if err := st.SetMCPDefaultUse("alpha", true); err != nil {
 		t.Fatal(err)
 	}
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", false) })
 	if _, ok := errors.AsType[*MCPRefreshError](err); !ok {
 		t.Fatalf("ChangeMCPUse = %v, want the refresh failure reported", err)
@@ -187,8 +187,8 @@ func TestMCPRegenerationsOfOneManagerRunOneAtATime(t *testing.T) {
 	h, st := refreshHandler(t)
 	hosts := &trackedMCPHosts{fakeHosts: &fakeHosts{name: "far"}}
 	h.SetHosts(hosts)
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
-	addRefreshSession(t, st, state.Session{Name: "s2", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s2", Host: "far", Worktree: t.TempDir()})
 	var refreshErr, changeErr error
 	var group sync.WaitGroup
 	group.Add(2)

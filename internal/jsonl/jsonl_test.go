@@ -10,19 +10,12 @@ import (
 	"testing"
 )
 
-func TestWriteLineStartsALineAfterATornOne(t *testing.T) {
+func TestAppendLineStartsALineAfterATornOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "journal.jsonl")
 	if err := os.WriteFile(path, []byte(`{"torn"`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_RDWR, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = WriteLine(file, []byte(`{"whole":1}`)); err != nil {
-		t.Fatal(err)
-	}
-	if err = file.Close(); err != nil {
+	if _, err := New(path, 0o600, Rotation{}).AppendLine([]byte(`{"whole":1}`)); err != nil {
 		t.Fatal(err)
 	}
 	records, err := Lines(path)

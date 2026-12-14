@@ -60,7 +60,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatalf("LoadState: %v", err)
 	}
 	for _, name := range []string{"s1", "s2"} {
-		if addErr := st.AddSession(state.Session{Name: name}); addErr != nil {
+		if addErr := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name}); addErr != nil {
 			t.Fatalf("AddSession: %v", addErr)
 		}
 	}

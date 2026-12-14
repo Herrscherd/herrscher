@@ -42,7 +42,7 @@ func TestTheOneShotBridgeCancelsTheSeedOnlyWhenNoReplyCame(t *testing.T) {
 			runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: func(context.Context, state.Session) (contracts.Backend, error) {
 				return tc.turn, tc.backend
 			}}
-			runOneShotBridge(context.Background(), func() { cancelled = true }, state.Session{Name: "solo", ChannelID: "channel"}, nil, runtime, toBridge, fromBridge, bridgeErr)
+			runOneShotBridge(context.Background(), func() { cancelled = true }, state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}, nil, runtime, toBridge, fromBridge, bridgeErr)
 			if cancelled != tc.wantCancel {
 				t.Fatalf("cancelled = %t, want %t", cancelled, tc.wantCancel)
 			}
@@ -64,7 +64,7 @@ func TestAFailedOneShotTurnNeitherCoordinatesNorConsolidates(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return refusedWithTrailerBackend{}, nil
 	}
-	sess := state.Session{Name: "orchestrator", ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel"}
 	orch := &consolidateSpy{}
 	coord := &recordingCoord{}
 	_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "délègue", newTurnID(), orch, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, coordinator: coord})
@@ -83,7 +83,7 @@ func TestAFailedSeedTurnReadsInTheOperatorLanguage(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return failingSeedBackend{}, nil
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Name: "solo", ChannelID: "channel"}, "tâche", newTurnID(), nil, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", newTurnID(), nil, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
 	for _, tc := range []struct {
 		lang i18n.Language
 		want string

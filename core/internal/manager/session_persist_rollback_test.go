@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -40,7 +39,7 @@ func TestSessionCreateRollsBackWhenPersistFails(t *testing.T) {
 			st.Home = tc.home
 			h := NewHandler(clitext.NewMessages(), d, sup, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
 
-			if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err == nil {
+			if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err == nil {
 				t.Fatal("expected a persist error")
 			}
 			if len(wt.removed) != 1 || wt.removed[0] != wt.path {

@@ -7766,6 +7766,17 @@
     "other": "le projet ne figure pas dans la liste autorisée de l'hôte"
   },
   {
+    "id": "cli.host.fault.project_role_too_low",
+    "description": "Reply of a session move or set-project, the person's role in the session's project is too low",
+    "other": "votre rôle dans le projet de la session est trop faible pour cela : il faut un rédacteur ou un admin"
+  },
+  {"id": "cli.host.fault.caller_unlinked", "description": "Réponse quand l'appelant n'est lié à aucune personne et n'a aucun droit sur un projet", "other": "votre identité n'est liée à aucune personne et ne vous donne aucun droit sur un projet"},
+  {
+    "id": "cli.host.fault.project_host_not_declared",
+    "description": "Reply of a session move, the destination is not a host the session's project lives on",
+    "other": "la destination n'est pas un hôte où vit le projet de la session"
+  },
+  {
     "id": "cli.host.fault.project_missing",
     "description": "Reply of a session create, the session names no project on a host that has a project list",
     "other": "la session ne nomme aucun projet, et l'hôte n'exécute que les projets de sa liste"
@@ -9956,6 +9967,11 @@
     "other": "ne mettre fin qu’aux accès de cette session"
   },
   {
+    "id": "cli.help.param.connection.group",
+    "description": "Aide de l'option de regroupement du journal",
+    "other": "regrouper les appels par connexion, un bloc par connexion ; sans connexion, toutes celles que vous gérez"
+  },
+  {
     "id": "cli.help.param.connection.limit",
     "description": "Aide de l’option de limite du journal",
     "other": "afficher au plus ce nombre d’appels, les plus récents (50 par défaut)"
@@ -9965,6 +9981,21 @@
     "description": "Réponse de la révocation ; Count est le nombre d’accès terminés",
     "one": "1 accès terminé",
     "other": "{{.Count}} accès terminés"
+  },
+  {
+    "id": "cli.host.connection.log_group",
+    "description": "Titre d'une connexion dans le journal regroupé",
+    "other": "connexion {{.Connection}}"
+  },
+  {
+    "id": "cli.host.connection.log_none",
+    "description": "Refus du journal des connexions sans --ref quand l'appelant ne gère aucune connexion",
+    "other": "herrscher : aucune connexion que vous pouvez gérer"
+  },
+  {
+    "id": "cli.host.connection.log_truncated",
+    "description": "Ligne d'une connexion du journal regroupé non lue, car le plafond global d'appels est déjà atteint",
+    "other": "connexion non lue : le plafond global d'appels est atteint. Utilisez --limit ou désignez une connexion précise"
   },
   {
     "id": "cli.host.connection.log_empty",
@@ -10088,6 +10119,11 @@
     "other": "aucun partage"
   },
   {
+    "id": "cli.host.fault.connection_log_right",
+    "description": "Refus de lire le journal d'une connexion sans le droit Gérer sur elle",
+    "other": "herrscher : lire le journal de cette connexion demande le droit Gérer sur elle : son propriétaire, un détenteur du niveau administrer, ou le super administrateur"
+  },
+  {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
     "other": "herrscher : ce verbe demande le droit Gérer sur la connexion : son propriétaire, un détenteur du niveau administrer, ou le super administrateur"
@@ -10156,6 +10192,11 @@
     "id": "cli.host.fault.connection_limit",
     "description": "Erreur du journal de connexion : la limite donnée n'est pas un nombre entier positif",
     "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif"
+  },
+  {
+    "id": "cli.host.fault.connection_limit_maximum",
+    "description": "Erreur du journal de connexion : la limite donnée dépasse le plafond que le journal peut montrer",
+    "other": "herrscher : la limite du journal de connexion est plafonnée : demandez un nombre d'appels plus petit"
   },
   {
     "id": "cli.host.fault.token_exhausted",
@@ -10280,12 +10321,66 @@
   {"id": "cli.help.param.project.name", "description": "Aide du paramètre name des verbes project", "other": "le nom du projet"},
   {"id": "cli.help.param.project.project", "description": "Aide du paramètre project des commandes project repo-add et repo-remove", "other": "le projet qui détient le dépôt"},
   {"id": "cli.help.param.project.repo", "description": "Aide du paramètre repo des commandes project repo-add et repo-remove", "other": "le nom du dossier du dépôt dans le workspace"},
+  {"id": "cli.help.cmd.project.add", "description": "Aide de la commande project add", "other": "ajouter une personne ou une organisation à un projet, avec un rôle"},
+  {"id": "cli.help.cmd.project.remove", "description": "Aide de la commande project remove", "other": "retirer une personne ou une organisation d'un projet"},
+  {"id": "cli.help.cmd.project.role", "description": "Aide de la commande project role", "other": "changer le rôle d'un membre d'un projet"},
+  {"id": "cli.help.cmd.project.host_add", "description": "Aide de la commande project host-add", "other": "déclarer un hôte enregistré où vit le projet"},
+  {"id": "cli.help.cmd.project.visibility", "description": "Aide de la commande project visibility", "other": "régler qui peut voir un projet au-delà de ses membres"},
+  {"id": "cli.help.cmd.project.invite", "description": "Aide de la commande project invite", "other": "créer un jeton d'invitation au projet, avec le rôle qu'il accorde"},
+  {"id": "cli.help.cmd.project.join", "description": "Aide de la commande project join", "other": "rejoindre un projet avec un jeton d'invitation"},
+  {"id": "cli.help.cmd.project.invite_revoke", "description": "Aide de la commande project invite-revoke", "other": "révoquer un jeton d'invitation non utilisé d'un projet"},
+  {"id": "cli.help.param.project.member", "description": "Aide du paramètre member des commandes project add, remove et role", "other": "la personne, ou l'organisation écrite org:NOM"},
+  {"id": "cli.help.param.project.role", "description": "Aide du paramètre role des commandes project add et role", "other": "l'un de : {{.Allowed}}"},
+  {"id": "cli.help.param.project.host", "description": "Aide du paramètre host de la commande project host-add", "other": "l'hôte enregistré où vit le projet"},
+  {"id": "cli.help.param.project.visibility", "description": "Aide du paramètre visibility de la commande project visibility", "other": "l'une de : {{.Allowed}}"},
+  {"id": "cli.help.param.project.ref", "description": "Aide du paramètre ref de la commande project element", "other": "le nom de l'élément, du genre donné"},
+  {"id": "cli.help.param.project.kind", "description": "Aide du paramètre kind de la commande project element", "other": "l'un de : {{.Allowed}}"},
+  {"id": "cli.help.cmd.project.element", "description": "Aide de la commande project element", "other": "régler qui peut voir un élément du projet (dépôt, mémoire, planning, session) au-delà de ses membres"},
   {"id": "cli.project.row", "description": "Ligne d'un projet dans la liste et dans show", "other": "{{.Name}} : {{.Repos}}"},
   {"id": "cli.project.list_empty", "description": "Sortie de project list quand aucun projet n'est enregistré", "other": "aucun projet n'est enregistré"},
   {"id": "cli.project.created", "description": "Sortie de project create", "other": "projet {{.Name}} créé"},
   {"id": "cli.project.repo_added", "description": "Sortie de project repo-add", "other": "dépôt {{.Repo}} ajouté au projet {{.Name}}"},
   {"id": "cli.project.repo_removed", "description": "Sortie de project repo-remove", "other": "dépôt {{.Repo}} retiré du projet {{.Name}}"},
   {"id": "cli.project.repo_already", "description": "Erreur quand le dépôt appartient déjà au projet", "other": "le dépôt {{.Repo}} est déjà dans le projet {{.Project}}"},
+  {"id": "cli.project.member_added", "description": "Sortie de project add", "other": "membre {{.Member}} ajouté au projet {{.Name}} comme {{.Role}}"},
+  {"id": "cli.project.member_removed", "description": "Sortie de project remove", "other": "membre {{.Member}} retiré du projet {{.Name}}"},
+  {"id": "cli.project.member_role_set", "description": "Sortie de project role", "other": "le membre {{.Member}} du projet {{.Name}} est maintenant {{.Role}}"},
+  {"id": "cli.project.host_added", "description": "Sortie de project host-add", "other": "hôte {{.Host}} ajouté au projet {{.Name}}"},
+  {"id": "cli.project.visibility_set", "description": "Sortie de project visibility", "other": "le projet {{.Name}} est maintenant visible en mode {{.Visibility}}"},
+  {"id": "cli.project.element_link", "description": "Lien public d un élément de projet, affiché après project element public", "other": "lien public : {{.Token}}, à révoquer en repassant l élément en private"},
+  {"id": "cli.project.element_set", "description": "Sortie de project element", "other": "élément {{.Kind}} {{.Ref}} du projet {{.Name}} visible en mode {{.Visibility}}"},
+  {"id": "cli.project.last_owner", "description": "Erreur quand un projet resterait sans aucun admin", "other": "le dernier admin d'un projet ne peut ni le quitter ni être rétrogradé"},
+  {"id": "cli.project.member_unknown", "description": "Erreur quand le membre n'est ni une personne ni une organisation enregistrée", "other": "aucune personne ni organisation ne porte cet identifiant"},
+  {"id": "cli.project.member_listed", "description": "Erreur quand le membre appartient déjà au projet", "other": "ce membre est déjà dans le projet"},
+  {"id": "cli.project.not_member", "description": "Erreur quand l'appelant n'a aucun rôle dans le projet", "other": "vous n'êtes pas membre du projet {{.Project}}"},
+  {"id": "cli.project.role_too_low", "description": "Erreur quand le rôle de l'appelant dans le projet est inférieur à celui que l'action demande", "other": "votre rôle dans le projet {{.Project}} est trop faible : {{.Role}} est requis"},
+  {"id": "cli.project.host_unknown", "description": "Erreur quand l'hôte n'est pas enregistré", "other": "aucun hôte enregistré ne porte ce nom"},
+  {"id": "cli.project.element_unknown", "description": "Erreur quand un élément n'appartient pas au projet", "other": "l'élément n'est pas dans le projet"},
+  {"id": "cli.project.host_not_declared", "description": "Erreur quand la session demande un hôte que le projet ne déclare pas", "other": "le projet {{.Project}} ne tourne pas sur cet hôte"},
+  {"id": "cli.project.host_listed", "description": "Erreur quand l'hôte appartient déjà au projet", "other": "l'hôte est déjà un hôte du projet"},
+  {"id": "cli.project.invited", "description": "Sortie de project invite : le jeton n'est montré qu'une fois", "other": "invitation à {{.Name}} comme {{.Role}}, valable jusqu'au {{.Expires}} : herrscher project join {{.Token}}"},
+  {"id": "cli.project.invite_warning", "description": "Avertissement affiché après une invitation à un projet", "other": "attention : le jeton ci-dessus donne accès à qui le détient ; envoyez-le en privé, jamais dans un canal partagé"},
+  {"id": "cli.project.joined", "description": "Sortie de project join", "other": "projet {{.Name}} rejoint comme {{.Role}}"},
+  {"id": "cli.project.invite_expired", "description": "Erreur quand une invitation au projet a expiré", "other": "l'invitation a expiré"},
+  {"id": "cli.project.invite_unknown", "description": "Erreur quand une invitation au projet est inconnue ou déjà utilisée", "other": "invitation inconnue, ou déjà utilisée"},
+  {"id": "cli.project.invite_revoked", "description": "Sortie de project invite-revoke", "other": "invitation à {{.Name}} révoquée"},
+  {"id": "cli.project.hint_member", "description": "Indication d'un argument de projet invalide", "other": "nommez une personne, ou une organisation écrite org:NOM"},
+  {"id": "cli.project.hint_host", "description": "Indication d'un argument de projet invalide", "other": "nommez un hôte enregistré"},
+  {"id": "cli.project.role.admin", "description": "Nom affiché du rôle admin d'un projet", "other": "admin"},
+  {"id": "cli.project.role.write", "description": "Nom affiché du rôle écriture d'un projet", "other": "écriture"},
+  {"id": "cli.project.role.read", "description": "Nom affiché du rôle lecture d'un projet", "other": "lecture"},
+  {"id": "cli.project.hint_role", "description": "Indication d'un argument de projet invalide", "other": "utilisez l'un de : {{.Allowed}}"},
+  {"id": "cli.project.hint_visibility", "description": "Indication d'un argument de projet invalide", "other": "utilisez l'une de : {{.Allowed}}"},
+  {"id": "cli.project.hint_element_ref", "description": "Indication d'un argument de projet invalide", "other": "nommez le dépôt, la mémoire, la planification ou la session"},
+  {"id": "cli.project.hint_element_kind", "description": "Indication d'un argument de projet invalide", "other": "utilisez l'un de : {{.Allowed}}"},
+  {"id": "cli.project.hint_token", "description": "Indication d'un argument de projet invalide", "other": "nommez le jeton d'invitation"},
+  {"id": "cli.project.not_governed", "description": "Erreur quand une invitation vise un projet sans aucun membre", "other": "le projet n'a encore aucun membre : ajoutez un membre avant d'inviter quelqu'un"},
+  {"id": "cli.project.repo_listed", "description": "Erreur quand un dépôt est ajouté à un projet qui le détient déjà", "other": "ce dépôt est déjà dans le projet"},
+  {"id": "cli.project.connection_listed", "description": "Erreur quand une connexion est rattachée à un projet qui la détient déjà", "other": "cette connexion est déjà rattachée au projet"},
+  {"id": "cli.project.hint_repo_project", "description": "Indication d'un dépôt donné sans son projet", "other": "nommez aussi le projet du dépôt"},
+  {"id": "cli.project.hint_repo_name", "description": "Indication d'un nom de dépôt qui n'est pas un seul nom de dossier", "other": "utilisez un seul nom de dossier (sans /, espace ni ..)"},
+  {"id": "cli.project.hint_name", "description": "Indication d'un nom de projet invalide", "other": "utilisez un nom sans /, espace ni .."},
+  {"id": "cli.project.caller_unlinked", "description": "Erreur quand l'appelant n'est lié à aucune personne et n'a aucun droit sur le projet", "other": "votre identifiant n'est lié à aucune personne : demandez à un administrateur du projet de vous ajouter, ou rejoignez avec une invitation"},
   {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"},
   {
     "id": "cli.agent.self_bin_unnamed",

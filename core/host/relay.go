@@ -84,8 +84,13 @@ type callJournal struct {
 }
 
 func (j callJournal) Record(call keyproxy.Call) {
-	if err := j.store.Append(call.Connection, call); err != nil {
+	result, err := j.store.Append(call.Connection, call)
+	if err != nil {
 		j.log.Warn("connection journal write failed", "connection", call.Connection, "err", err)
+		return
+	}
+	if result.RotationDeferred != nil {
+		j.log.Warn("connection journal rotation deferred", "connection", call.Connection, "err", result.RotationDeferred)
 	}
 }
 

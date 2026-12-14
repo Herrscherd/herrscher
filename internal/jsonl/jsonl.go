@@ -4,17 +4,13 @@ package jsonl
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
-
-	"github.com/Herrscherd/herrscher/internal/boundedlines"
 )
 
 // MaxRecordLine is the longest line, newline included, that the journal writes and reads back.
@@ -121,105 +117,6 @@ func (j Journal) Files() []string {
 		files = append(files, Generation(j.path, index))
 	}
 	return append(files, j.path)
-}
-
-// Records returns the records of every file of the journal, oldest first, each as its line without the newline, and the number of lines longer than MaxRecordLine that it skipped. A record is a complete line that is valid JSON, so a line torn by a crash is not one.
-func (j Journal) Records() ([][]byte, int, error) {
-	var records [][]byte
-	skipped := 0
-	for _, file := range j.Files() {
-		fileRecords, fileSkipped, err := recordsIn(file)
-		if err != nil {
-			return nil, 0, err
-		}
-		records = append(records, fileRecords...)
-		skipped += fileSkipped
-	}
-	return records, skipped, nil
-}
-
-// HasRecord reports whether any file of the journal holds a record, reading each file only up to its first record. It applies the same definition of a record as Records.
-func (j Journal) HasRecord() (bool, error) {
-	for _, file := range j.Files() {
-		found, err := hasRecord(file)
-		if err != nil || found {
-			return found, err
-		}
-	}
-	return false, nil
-}
-
-func hasRecord(path string) (bool, error) {
-	file, err := os.Open(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	found, scanErr := containsRecord(file)
-	return found, errors.Join(scanErr, file.Close())
-}
-
-func containsRecord(source io.Reader) (bool, error) {
-	found := false
-	err := forEachLine(source, func(line boundedlines.Line) bool {
-		found = !line.TooLong && isRecord(line.Data)
-		return found
-	})
-	return found, err
-}
-
-func recordsIn(path string) ([][]byte, int, error) {
-	file, err := os.Open(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, 0, nil
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	records, skipped, scanErr := scanRecords(file)
-	if err := errors.Join(scanErr, file.Close()); err != nil {
-		return nil, 0, err
-	}
-	return records, skipped, nil
-}
-
-func scanRecords(source io.Reader) ([][]byte, int, error) {
-	var records [][]byte
-	skipped := 0
-	err := forEachLine(source, func(line boundedlines.Line) bool {
-		if line.TooLong {
-			skipped++
-		} else if isRecord(line.Data) {
-			records = append(records, bytes.Clone(bytes.TrimSpace(line.Data)))
-		}
-		return false
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-	return records, skipped, nil
-}
-
-func forEachLine(source io.Reader, visit func(line boundedlines.Line) bool) error {
-	lines := boundedlines.New(source, MaxRecordLine)
-	for {
-		line, err := lines.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("read journal: %w", err)
-		}
-		if visit(line) {
-			return nil
-		}
-	}
-}
-
-func isRecord(line []byte) bool {
-	return json.Valid(bytes.TrimSpace(line))
 }
 
 // Lines returns the non-blank lines of the file at path, each without its surrounding white space. A missing file has no lines.

@@ -196,7 +196,7 @@ func SubscribeDaemonEvents(ctx context.Context, messages *Messages, layout Runti
 	return SubscribeSessionEvents(ctx, messages, layout, instanceID, EventCursor{})
 }
 
-// SubscribeSessionEvents is SubscribeDaemonEvents for one session: the daemon first replays what the cursor missed, ending with a caught_up event, then streams live.
+// SubscribeSessionEvents is SubscribeDaemonEvents with a replay cursor: the daemon first replays the events of cursor.Session that the cursor missed, ending with a caught_up event, then streams the live events of every session, each stamped with its session.
 func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string, cursor EventCursor) (<-chan DaemonEvent, error) {
 	line, err := json.Marshal(cursor)
 	if err != nil {

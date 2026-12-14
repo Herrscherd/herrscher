@@ -4,25 +4,20 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/internal/jsonl"
+	"time"
 )
 
 type entry struct {
 	Seq     int    `json:"seq"`
 	Padding string `json:"padding,omitempty"`
-}
-
-func currentJournal(store *Store) string {
-	files := store.journal("provider:arbor").Files()
-	return files[len(files)-1]
 }
 
 func openStore(t *testing.T) (*Store, string) {
@@ -38,7 +33,7 @@ func openStore(t *testing.T) (*Store, string) {
 func appendAll(t *testing.T, store *Store, connection string, records ...any) {
 	t.Helper()
 	for _, record := range records {
-		if err := store.Append(connection, record); err != nil {
+		if _, err := store.Append(connection, record); err != nil {
 			t.Fatalf("Append: %v", err)
 		}
 	}
@@ -150,8 +145,7 @@ func TestHostileConnectionNamesStayInsideTheDirectory(t *testing.T) {
 func TestJournalRotatesOnceAndKeepsOneGeneration(t *testing.T) {
 	store, dir := openStore(t)
 	padding := strings.Repeat("x", 400<<10)
-	appendAll(
-		t, store, "provider:arbor",
+	appendAll(t, store, "provider:arbor",
 		entry{Seq: 1, Padding: padding},
 		entry{Seq: 2, Padding: padding},
 		entry{Seq: 3, Padding: padding},
@@ -203,7 +197,7 @@ func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
 
 func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
 	store, _ := openStore(t)
-	path := currentJournal(store)
+	path := store.path("provider:arbor")
 	journal := []byte(`{"seq":1}` + "\n" + `{"seq":2,"padd` + "\n" + `{"seq":3}` + "\n")
 	if err := os.WriteFile(path, journal, fileMode); err != nil {
 		t.Fatal(err)
@@ -213,9 +207,6 @@ func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Read: %v, want the truncated line skipped", err)
 	}
-	if _, err := json.Marshal(records); err != nil {
-		t.Fatalf("marshal read records: %v", err)
-	}
 	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
 		t.Fatalf("read %v, want [1 3]", got)
 	}
@@ -223,7 +214,7 @@ func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
 
 func TestAppendAfterATruncatedLineStartsANewLine(t *testing.T) {
 	store, _ := openStore(t)
-	path := currentJournal(store)
+	path := store.path("provider:arbor")
 	if err := os.WriteFile(path, []byte(`{"seq":1}`+"\n"+`{"seq":2,"padd`), fileMode); err != nil {
 		t.Fatal(err)
 	}
@@ -242,21 +233,20 @@ func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
 	const connection = "provider:arbor"
 	tests := []struct {
 		name  string
-		files map[int]string
+		files map[string]string
 		want  bool
 	}{
 		{name: "absent journal", want: false},
-		{name: "empty current journal", files: map[int]string{0: ""}, want: false},
-		{name: "current journal of blanks only", files: map[int]string{0: " \n\t\n"}, want: false},
-		{name: "current journal with a call", files: map[int]string{0: "{\"seq\":1}\n"}, want: true},
-		{name: "only the rotated generation", files: map[int]string{1: "{\"seq\":1}\n"}, want: true},
+		{name: "empty current journal", files: map[string]string{"": ""}, want: false},
+		{name: "current journal of blanks only", files: map[string]string{"": " \n\t\n"}, want: false},
+		{name: "current journal with a call", files: map[string]string{"": "{\"seq\":1}\n"}, want: true},
+		{name: "only the rotated generation", files: map[string]string{rotatedSuffix: "{\"seq\":1}\n"}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store, _ := openStore(t)
-			base := filepath.Join(store.dir, url.QueryEscape(connection)+journalSuffix)
-			for index, content := range tt.files {
-				if err := os.WriteFile(jsonl.Generation(base, index), []byte(content), fileMode); err != nil {
+			for suffix, content := range tt.files {
+				if err := os.WriteFile(store.path(connection)+suffix, []byte(content), fileMode); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -273,7 +263,7 @@ func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
 
 func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
 	store, _ := openStore(t)
-	if err := os.WriteFile(currentJournal(store), []byte(`{"seq":1,"ver`), fileMode); err != nil {
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(`{"seq":1,"ver`), fileMode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -288,8 +278,8 @@ func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
 
 func TestHasCallsIgnoresJournalsHoldingOnlyLinesTooLong(t *testing.T) {
 	store, _ := openStore(t)
-	journal := strings.Repeat("a", jsonl.MaxRecordLine+1) + "\n" + strings.Repeat("b", jsonl.MaxRecordLine+1) + "\n"
-	if err := os.WriteFile(currentJournal(store), []byte(journal), fileMode); err != nil {
+	journal := strings.Repeat("a", maxJournalLine+1) + "\n" + strings.Repeat("b", maxJournalLine+1) + "\n"
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -312,7 +302,7 @@ func TestHasCallsIgnoresJournalsHoldingOnlyLinesTooLong(t *testing.T) {
 func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
 	store, _ := openStore(t)
 	journal := `{"seq":1}` + "\n" + strings.Repeat("a", 3<<20)
-	if err := os.WriteFile(currentJournal(store), []byte(journal), fileMode); err != nil {
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -328,7 +318,7 @@ func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
 func TestHasCallsAnswersTrueWhenAValidRecordFollowsALineTooLong(t *testing.T) {
 	store, _ := openStore(t)
 	journal := strings.Repeat("a", 3<<20) + "\n" + `{"seq":2}`
-	if err := os.WriteFile(currentJournal(store), []byte(journal), fileMode); err != nil {
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -355,23 +345,23 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
 	appendAll(t, store, connection, entry{Seq: 1})
-	before, err := os.ReadFile(currentJournal(store))
+	before, err := os.ReadFile(store.path(connection))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = store.Append(connection, recordOfLineLength(t, jsonl.MaxRecordLine+1))
+	_, err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
 	if !errors.Is(err, ErrRecordTooLarge) {
 		t.Fatalf("Append = %v, want ErrRecordTooLarge", err)
 	}
-	after, err := os.ReadFile(currentJournal(store))
+	after, err := os.ReadFile(store.path(connection))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(before, after) {
 		t.Fatal("refused record changed the current journal")
 	}
-	if _, statErr := os.Stat(store.journal(connection).Files()[0]); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Stat(store.path(connection) + rotatedSuffix); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("refused record rotated the journal (stat: %v)", statErr)
 	}
 	records, _, err := store.Read(connection, 0)
@@ -386,7 +376,7 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
-	appendAll(t, store, connection, recordOfLineLength(t, jsonl.MaxRecordLine), entry{Seq: 2})
+	appendAll(t, store, connection, recordOfLineLength(t, maxJournalLine), entry{Seq: 2})
 
 	records, _, err := store.Read(connection, 0)
 	if err != nil {
@@ -395,13 +385,13 @@ func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 2 {
 		t.Fatalf("read %v, want [1 2]", got)
 	}
-	if len(records[0]) != jsonl.MaxRecordLine-1 {
-		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), jsonl.MaxRecordLine-1)
+	if len(records[0]) != maxJournalLine-1 {
+		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), maxJournalLine-1)
 	}
 }
 
 func TestReadSkipsALineTooLongToReadBack(t *testing.T) {
-	tooLong := strings.Repeat("a", jsonl.MaxRecordLine+1)
+	tooLong := strings.Repeat("a", maxJournalLine+1)
 	tests := []struct {
 		name    string
 		journal string
@@ -415,7 +405,7 @@ func TestReadSkipsALineTooLongToReadBack(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store, _ := openStore(t)
-			if err := os.WriteFile(currentJournal(store), []byte(tt.journal), fileMode); err != nil {
+			if err := os.WriteFile(store.path("provider:arbor"), []byte(tt.journal), fileMode); err != nil {
 				t.Fatal(err)
 			}
 
@@ -438,7 +428,7 @@ func TestReadOfALineTooLongKeepsMemoryBounded(t *testing.T) {
 	const maxAllocated = 16 << 20
 	store, _ := openStore(t)
 	journal := `{"seq":1}` + "\n" + strings.Repeat("a", lineLength) + "\n" + `{"seq":2}` + "\n"
-	if err := os.WriteFile(currentJournal(store), []byte(journal), fileMode); err != nil {
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -458,7 +448,7 @@ func TestReadOfALineTooLongKeepsMemoryBounded(t *testing.T) {
 }
 
 func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
-	tooLong := strings.Repeat("a", jsonl.MaxRecordLine+1) + "\n"
+	tooLong := strings.Repeat("a", maxJournalLine+1) + "\n"
 	valid := `{"seq":1}` + "\n"
 	tests := []struct {
 		name    string
@@ -473,8 +463,8 @@ func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store, _ := openStore(t)
-			path := currentJournal(store)
-			if err := os.WriteFile(jsonl.Generation(path, 1), []byte(tt.rotated), fileMode); err != nil {
+			path := store.path("provider:arbor")
+			if err := os.WriteFile(path+rotatedSuffix, []byte(tt.rotated), fileMode); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(path, []byte(tt.current), fileMode); err != nil {
@@ -489,5 +479,414 @@ func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
 				t.Fatalf("SkippedLines = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+const writeWaitLimit = 10 * time.Second
+
+type heldRead struct {
+	gate    chan struct{}
+	outcome chan error
+}
+
+func holdRead(t *testing.T, store *Store, read func() error) *heldRead {
+	t.Helper()
+	held := &heldRead{gate: make(chan struct{}), outcome: make(chan error, 1)}
+	entered := make(chan struct{}, 1)
+	var once sync.Once
+	store.checkpoint = func() {
+		once.Do(func() {
+			entered <- struct{}{}
+			<-held.gate
+		})
+	}
+	go func() {
+		held.outcome <- read()
+	}()
+	select {
+	case <-entered:
+	case <-time.After(writeWaitLimit):
+		t.Fatal("read never reached a journal part")
+	}
+	return held
+}
+
+func (h *heldRead) finish(t *testing.T) error {
+	t.Helper()
+	close(h.gate)
+	select {
+	case err := <-h.outcome:
+		return err
+	case <-time.After(writeWaitLimit):
+		t.Fatal("held read did not return once released")
+		return nil
+	}
+}
+
+type appendOutcome struct {
+	result AppendResult
+	err    error
+}
+
+func appendWhileReadHeld(t *testing.T, store *Store, record any) AppendResult {
+	t.Helper()
+	const connection = "provider:arbor"
+	appended := make(chan appendOutcome, 1)
+	go func() {
+		result, err := store.Append(connection, record)
+		appended <- appendOutcome{result: result, err: err}
+	}()
+	select {
+	case outcome := <-appended:
+		if outcome.err != nil {
+			t.Fatalf("Append: %v", outcome.err)
+		}
+		return outcome.result
+	case <-time.After(writeWaitLimit):
+		t.Fatal("Append waited for a read in progress")
+		return AppendResult{}
+	}
+}
+
+func appendRaw(t *testing.T, store *Store, connection, content string) {
+	t.Helper()
+	file, err := os.OpenFile(store.path(connection), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = file.WriteString(content)
+	if err = errors.Join(err, file.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type namedRead struct {
+	name string
+	run  func() error
+}
+
+func publicReads(store *Store, connection string) []namedRead {
+	return []namedRead{
+		{name: "Read", run: func() error {
+			_, _, err := store.Read(connection, 0)
+			return err
+		}},
+		{name: "HasCalls", run: func() error {
+			_, err := store.HasCalls(connection)
+			return err
+		}},
+		{name: "SkippedLines", run: func() error {
+			_, err := store.SkippedLines(connection)
+			return err
+		}},
+	}
+}
+
+func TestAppendDoesNotWaitForAPublicReadInProgress(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	appendAll(t, store, connection, entry{Seq: 1})
+
+	for _, read := range publicReads(store, connection) {
+		t.Run(read.name, func(t *testing.T) {
+			held := holdRead(t, store, read.run)
+			appendWhileReadHeld(t, store, entry{Seq: 2})
+			if err := held.finish(t); err != nil {
+				t.Fatalf("held %s: %v", read.name, err)
+			}
+		})
+	}
+}
+
+func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
+	const connection = "provider:arbor"
+
+	t.Run("Read", func(t *testing.T) {
+		store, _ := openStore(t)
+		appendAll(t, store, connection, entry{Seq: 1})
+		var records []json.RawMessage
+		held := holdRead(t, store, func() error {
+			var err error
+			records, _, err = store.Read(connection, 0)
+			return err
+		})
+		appendWhileReadHeld(t, store, entry{Seq: 2})
+		if err := held.finish(t); err != nil {
+			t.Fatalf("held Read: %v", err)
+		}
+		if got := decodeSeqs(t, records); !slices.Equal(got, []int{1}) {
+			t.Fatalf("Read returned %v, want the snapshot [1] taken before the append", got)
+		}
+	})
+
+	t.Run("HasCalls", func(t *testing.T) {
+		store, _ := openStore(t)
+		appendRaw(t, store, connection, "not a record\n")
+		var found bool
+		held := holdRead(t, store, func() error {
+			var err error
+			found, err = store.HasCalls(connection)
+			return err
+		})
+		appendWhileReadHeld(t, store, entry{Seq: 1})
+		if err := held.finish(t); err != nil {
+			t.Fatalf("held HasCalls: %v", err)
+		}
+		if found {
+			t.Fatal("HasCalls = true for the snapshot taken before any record, want false")
+		}
+	})
+
+	t.Run("SkippedLines", func(t *testing.T) {
+		store, _ := openStore(t)
+		appendAll(t, store, connection, entry{Seq: 1})
+		var skipped int
+		held := holdRead(t, store, func() error {
+			var err error
+			skipped, err = store.SkippedLines(connection)
+			return err
+		})
+		appendRaw(t, store, connection, strings.Repeat("a", maxJournalLine+1)+"\n")
+		if err := held.finish(t); err != nil {
+			t.Fatalf("held SkippedLines: %v", err)
+		}
+		if skipped != 0 {
+			t.Fatalf("SkippedLines = %d for the snapshot taken before the line, want 0", skipped)
+		}
+	})
+}
+
+func TestAppendDuringAHeldReadKeepsTheRecord(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	path := store.path(connection)
+	appendAll(t, store, connection, entry{Seq: 1, Padding: strings.Repeat("x", 900<<10)})
+
+	var snapshot []json.RawMessage
+	held := holdRead(t, store, func() error {
+		var err error
+		snapshot, _, err = store.Read(connection, 0)
+		return err
+	})
+	result := appendWhileReadHeld(t, store, entry{Seq: 2, Padding: strings.Repeat("x", 300<<10)})
+	if err := held.finish(t); err != nil {
+		t.Fatalf("held Read: %v", err)
+	}
+	if got := decodeSeqs(t, snapshot); !slices.Equal(got, []int{1}) {
+		t.Fatalf("held Read returned %v, want the snapshot [1]", got)
+	}
+
+	_, statErr := os.Stat(path + rotatedSuffix)
+	rotated := statErr == nil
+	if runtime.GOOS == "windows" {
+		if rotated || result.RotationDeferred == nil {
+			t.Fatalf("Append under a held read rotated %v with deferred %v, want no rotation and the deferral reported", rotated, result.RotationDeferred)
+		}
+	} else if !rotated || result.RotationDeferred != nil {
+		t.Fatalf("Append under a held read rotated %v with deferred %v, want the rename to succeed with nothing deferred", rotated, result.RotationDeferred)
+	}
+
+	records, _, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); !slices.Equal(got, []int{1, 2}) {
+		t.Fatalf("Read returned %v after the held read ended, want [1 2]", got)
+	}
+
+	appendAll(t, store, connection, entry{Seq: 3})
+	records, _, err = store.Read(connection, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("Read returned %v after the next append, want [1 2 3]", got)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() > maxJournal {
+		t.Fatalf("current journal holds %d bytes after the next append, want the rotation retried to bring it under %d", info.Size(), maxJournal)
+	}
+}
+
+func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows defers a rotation while a read holds the journal, see TestAppendDuringAHeldReadKeepsTheRecord")
+	}
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	padding := strings.Repeat("x", 600<<10)
+	appendAll(t, store, connection,
+		entry{Seq: 1, Padding: padding},
+		entry{Seq: 2, Padding: padding},
+		entry{Seq: 3},
+	)
+
+	var snapshot []json.RawMessage
+	held := holdRead(t, store, func() error {
+		var err error
+		snapshot, _, err = store.Read(connection, 0)
+		return err
+	})
+	appendWhileReadHeld(t, store, entry{Seq: 4, Padding: padding})
+	if err := held.finish(t); err != nil {
+		t.Fatalf("held read: %v", err)
+	}
+	if got := decodeSeqs(t, snapshot); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("read %v across a rotation during the read, want the snapshot [1 2 3]", got)
+	}
+
+	records, _, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); !slices.Equal(got, []int{2, 3, 4}) {
+		t.Fatalf("read %v after the rotation, want [2 3 4]", got)
+	}
+}
+
+func blockRotation(t *testing.T, store *Store, connection string) string {
+	t.Helper()
+	blocker := store.path(connection) + rotatedSuffix
+	if err := os.Mkdir(blocker, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	return blocker
+}
+
+func TestAppendKeepsTheRecordWhenRotationFailsWithinTheBound(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	appendAll(t, store, connection, entry{Seq: 1, Padding: strings.Repeat("x", 900<<10)})
+	blocker := blockRotation(t, store, connection)
+
+	result, err := store.Append(connection, entry{Seq: 2, Padding: strings.Repeat("x", 300<<10)})
+	if err != nil {
+		t.Fatalf("Append = %v, want the record kept while the rotation is blocked", err)
+	}
+	if result.RotationDeferred == nil {
+		t.Fatal("Append reported no deferred rotation while the rename was blocked")
+	}
+	if errors.Is(result.RotationDeferred, ErrRotationBlocked) {
+		t.Fatalf("deferred rotation %v is reported as blocked, want it kept within the bound", result.RotationDeferred)
+	}
+	if err = os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	appendAll(t, store, connection, entry{Seq: 3})
+
+	records, _, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("read %v, want [1 2 3] once the rotation can run again", got)
+	}
+}
+
+func TestAppendRefusesWhenRotationFailsPastTheBound(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	path := store.path(connection)
+	if err := os.WriteFile(path, bytes.Repeat([]byte("\n"), 2*maxJournal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	blockRotation(t, store, connection)
+
+	if _, err := store.Append(connection, entry{Seq: 2}); !errors.Is(err, ErrRotationBlocked) {
+		t.Fatalf("Append = %v, want ErrRotationBlocked", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != 2*maxJournal {
+		t.Fatalf("refused append left the journal at %d bytes, want it unchanged at %d", info.Size(), 2*maxJournal)
+	}
+}
+
+func writeJournal(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), fileMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func withoutGC(t *testing.T) {
+	t.Helper()
+	previous := debug.SetGCPercent(-1)
+	t.Cleanup(func() { debug.SetGCPercent(previous) })
+}
+
+func openDescriptors(t *testing.T) int {
+	t.Helper()
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
+}
+
+func TestReadsReleaseEveryJournalFile(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("counts open descriptors through /proc/self/fd")
+	}
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	path := store.path(connection)
+	writeJournal(t, path+rotatedSuffix, `{"seq":1}`+"\n")
+	writeJournal(t, path, `{"seq":2}`+"\n")
+	withoutGC(t)
+
+	reads := publicReads(store, connection)
+	for _, read := range reads {
+		if err := read.run(); err != nil {
+			t.Fatalf("%s: %v", read.name, err)
+		}
+	}
+	before := openDescriptors(t)
+	for range 50 {
+		for _, read := range reads {
+			if err := read.run(); err != nil {
+				t.Fatalf("%s: %v", read.name, err)
+			}
+		}
+	}
+	if after := openDescriptors(t); after > before {
+		t.Fatalf("reads left %d descriptors open over 50 rounds, want none", after-before)
+	}
+}
+
+func TestReadsReleaseTheRotatedJournalWhenTheCurrentOneFailsToOpen(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("uses a symbolic link loop, which only Linux opens with ELOOP")
+	}
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	path := store.path(connection)
+	writeJournal(t, path+rotatedSuffix, `{"seq":1}`+"\n")
+	if err := os.Symlink(path, path); err != nil {
+		t.Fatal(err)
+	}
+	withoutGC(t)
+
+	reads := publicReads(store, connection)
+	for _, read := range reads {
+		if err := read.run(); err == nil {
+			t.Fatalf("%s returned no error for a journal that cannot be opened", read.name)
+		}
+	}
+	before := openDescriptors(t)
+	for range 50 {
+		for _, read := range reads {
+			if err := read.run(); err == nil {
+				t.Fatalf("%s returned no error for a journal that cannot be opened", read.name)
+			}
+		}
+	}
+	if after := openDescriptors(t); after > before {
+		t.Fatalf("failed reads left %d descriptors open over 50 rounds, want none", after-before)
 	}
 }

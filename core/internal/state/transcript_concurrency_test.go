@@ -27,7 +27,7 @@ func TestConcurrentAppendsAcrossCompactionLoseNoEntry(t *testing.T) {
 	}
 	wg.Wait()
 
-	assertNoGapPerWriter(t, ReadTranscript(log, path, 0), writers)
+	assertNoGapPerWriter(t, ReadTranscript(log, path, 0), perWriter)
 }
 
 func fillPastCompaction(t *testing.T, log *slog.Logger, path string) {
@@ -52,9 +52,9 @@ func appendTaggedEntries(t *testing.T, log *slog.Logger, path string, writer, co
 	}
 }
 
-func assertNoGapPerWriter(t *testing.T, entries []TranscriptEntry, writers int) {
+func assertNoGapPerWriter(t *testing.T, entries []TranscriptEntry, perWriter int) {
 	t.Helper()
-	next := make(map[int]int, writers)
+	next := make(map[int]int)
 	for index := range entries {
 		writer, seq, ok := parseTurnTag(entries[index].TurnID)
 		if !ok {
@@ -65,8 +65,10 @@ func assertNoGapPerWriter(t *testing.T, entries []TranscriptEntry, writers int) 
 		}
 		next[writer] = seq + 1
 	}
-	if len(next) != writers {
-		t.Fatalf("entries of %d writers survive, want %d", len(next), writers)
+	for writer, end := range next {
+		if end != perWriter {
+			t.Fatalf("writer %d lost its newest entries: last survivor %d, want %d", writer, end-1, perWriter-1)
+		}
 	}
 }
 

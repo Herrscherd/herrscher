@@ -46,15 +46,23 @@ func (p sessionPRs) grant(ctx context.Context, language i18n.Language, repo cont
 	return credentials, nil
 }
 
+func (p sessionPRs) grantVerifiedOrigin(ctx context.Context, language i18n.Language, dir string, effect contracts.Effect) (contracts.ForgeRepoRef, contracts.ForgeCredentials, error) {
+	repo, err := prOriginRepo(ctx, dir)
+	if err != nil {
+		return repo, nil, p.failure(language, err)
+	}
+	if refusal := p.refusePRRedirection(ctx, language, dir); refusal != nil {
+		return repo, nil, refusal
+	}
+	credentials, err := p.grant(ctx, language, repo, effect)
+	return repo, credentials, err
+}
+
 func (p sessionPRs) admitSession(ctx context.Context, language i18n.Language, name string, sess state.Session, effect contracts.Effect) error {
 	dir, err := p.workDir(language, name, sess)
 	if err != nil {
 		return err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return p.failure(language, err)
-	}
-	_, err = p.grant(ctx, language, repo, effect)
+	_, _, err = p.grantVerifiedOrigin(ctx, language, dir, effect)
 	return err
 }

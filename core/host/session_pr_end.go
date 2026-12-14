@@ -83,15 +83,14 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil {
 		return sessionEndTarget{}, err
 	}
-	branch, err := p.git(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || branch == "" {
-		return sessionEndTarget{}, p.messages.Failure(language, errSessionEndDetached, errSessionEndDetached.key, clitext.Params{clitext.ParamName: escapeLine(name)})
-	}
-	repo, err := prOriginRepo(ctx, dir)
+	branch, detached, err := p.currentBranch(ctx, dir)
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}
-	credentials, err := p.grant(ctx, language, repo, contracts.EffectWrite)
+	if detached {
+		return sessionEndTarget{}, p.messages.Failure(language, errSessionEndDetached, errSessionEndDetached.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectWrite)
 	if err != nil {
 		return sessionEndTarget{}, err
 	}

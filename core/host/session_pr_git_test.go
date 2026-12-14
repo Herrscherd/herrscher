@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -65,8 +66,14 @@ func TestPRGitReportsAContextEndedBeforeOrDuringTheCommandAsTheContextError(t *t
 			ctx, end := tc.ended(t.Context())
 			t.Cleanup(end)
 			_, err := prGit(ctx, dir, nil, "rev-parse", "HEAD")
+			if errors.Unwrap(err) == nil {
+				t.Fatalf("prGit under an ended context returned the bare %v, want it wrapped with the command", err)
+			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("prGit under an ended context = %v, want %v", err, tc.want)
+			}
+			if !strings.Contains(err.Error(), "git rev-parse HEAD") {
+				t.Fatalf("prGit under an ended context = %q, want the message to name the command", err)
 			}
 		})
 	}

@@ -177,7 +177,6 @@ type State struct {
 	flushedGen      uint64                                                 `json:"-"`
 	flushedErr      error                                                  `json:"-"`
 	openingPR       map[string]bool                                        `json:"-"`
-	Format          int                                                    `json:"format"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
@@ -261,7 +260,7 @@ func NewState(path string, opts ...Option) *State {
 
 // NewStateWith returns an empty state of the current format bound to path whose file writes go through write.
 func NewStateWith(path string, write func(name string, data []byte, perm os.FileMode) error, opts ...Option) *State {
-	store := &State{path: path, write: write, Format: CurrentFormat}
+	store := &State{path: path, write: write}
 	for _, opt := range opts {
 		opt(store)
 	}
@@ -302,7 +301,7 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 	}
 }
 
-// LoadState reads state from path; a missing file yields an empty state, and a file of another format is refused.
+// LoadState reads state from path; a missing file yields an empty state.
 func LoadState(path string, opts ...Option) (*State, error) {
 	return readState(path, opts...)
 }
@@ -321,9 +320,6 @@ func readState(path string, opts ...Option) (*State, error) {
 	}
 	if err != nil {
 		return nil, err
-	}
-	if len(buf) == 0 {
-		return nil, &IncompatibleFormatError{Path: path, Found: 0, Supported: CurrentFormat}
 	}
 	if err := fresh.decode(buf); err != nil {
 		return nil, err

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -220,7 +219,7 @@ func TestPrincipalOfCarriesTheGatewayGroups(t *testing.T) {
 
 func TestStateWithoutRoleMappingsLoadsWithNone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	raw := fmt.Sprintf(`{"format":%d,"roles":{"chat:1":{"role":"owner"}}}`, state.CurrentFormat)
+	raw := `{"roles":{"chat:1":{"role":"owner"}}}`
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}

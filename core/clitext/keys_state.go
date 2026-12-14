@@ -5,7 +5,6 @@ const (
 	InstanceGenerated     = "cli.instance.generated"
 	InstanceStoredInvalid = "cli.instance.stored_invalid"
 	InstanceUnset         = "cli.instance.unset"
-	StateIncompatible     = "cli.state.incompatible"
 )
 
 func stateKeys() map[Key][]string {
@@ -13,6 +12,5 @@ func stateKeys() map[Key][]string {
 		InstanceGenerated:     {ParamValue},
 		InstanceStoredInvalid: {ParamPath, ParamValue},
 		InstanceUnset:         {ParamPath},
-		StateIncompatible:     {ParamPath},
 	}
 }

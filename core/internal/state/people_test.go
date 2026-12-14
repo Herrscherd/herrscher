@@ -41,7 +41,6 @@ func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
 
 func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
 	path := writeRawState(t, map[string]any{
-		"format":   CurrentFormat,
 		"people":   []map[string]any{{"id": "sam", "identities": []string{"chat:1"}}},
 		"sessions": []map[string]any{{"name": "alpha", "person": "sam", "channelID": "c1"}},
 	})
@@ -60,8 +59,7 @@ func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
 func TestARoleNameThisBuildNoLongerDefinesRefusesTheState(t *testing.T) {
 	for _, retired := range []string{"observer", "approver"} {
 		path := writeRawState(t, map[string]any{
-			"format": CurrentFormat,
-			"roles":  map[string]any{"chat:1": map[string]any{"role": retired}},
+			"roles": map[string]any{"chat:1": map[string]any{"role": retired}},
 		})
 		_, err := LoadState(path)
 		var unknown *UnknownRoleError
@@ -79,7 +77,6 @@ func TestARoleNameThisBuildNoLongerDefinesRefusesTheState(t *testing.T) {
 
 func TestAStateWithCurrentRolesLoads(t *testing.T) {
 	path := writeRawState(t, map[string]any{
-		"format": CurrentFormat,
 		"roles": map[string]any{
 			"chat:1": map[string]any{"role": "owner"},
 			"chat:2": map[string]any{"role": "member"},
@@ -159,8 +156,7 @@ func TestAHumanHoldingASessionOnlyRoleRefusesTheState(t *testing.T) {
 	for _, principal := range []string{"chat:1", "device:abc"} {
 		for _, role := range []string{"steward", "agent"} {
 			path := writeRawState(t, map[string]any{
-				"format": CurrentFormat,
-				"roles":  map[string]any{principal: map[string]any{"role": role}},
+				"roles": map[string]any{principal: map[string]any{"role": role}},
 			})
 			_, err := LoadState(path)
 			var unknown *UnknownRoleError
@@ -173,8 +169,7 @@ func TestAHumanHoldingASessionOnlyRoleRefusesTheState(t *testing.T) {
 
 func TestASessionMayHoldTheStewardRole(t *testing.T) {
 	path := writeRawState(t, map[string]any{
-		"format": CurrentFormat,
-		"roles":  map[string]any{"session:revue": map[string]any{"role": "steward"}},
+		"roles": map[string]any{"session:revue": map[string]any{"role": "steward"}},
 	})
 	if _, err := LoadState(path); err != nil {
 		t.Fatalf("a session holding steward gave %v, want it to load", err)

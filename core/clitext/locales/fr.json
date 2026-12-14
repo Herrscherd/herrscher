@@ -8413,11 +8413,6 @@
     "other": "{{.Calls}} (non mesurés : {{.Unmeasured}})"
   },
   {
-    "id": "cli.state.incompatible",
-    "description": "Refus d'un fichier d'état que ce herrscher ne sait pas lire",
-    "other": "l'état {{.Path}} n'est pas au format que ce herrscher lit : supprimez ce fichier, puis relancez herrscher serve pour en créer un neuf"
-  },
-  {
     "id": "cli.help.cmd.routes",
     "description": "Aide de la commande routes",
     "other": "liste les routes que le daemon sert aux appareils, et l'empreinte de son autorité sur ses routes TLS"

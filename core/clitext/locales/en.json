@@ -8428,11 +8428,6 @@
     "other": "{{.Calls}} (not measured: {{.Unmeasured}})"
   },
   {
-    "id": "cli.state.incompatible",
-    "description": "Refusal of a state file this herrscher cannot read",
-    "other": "state {{.Path}} is not in the format this herrscher reads: delete that file, then start herrscher serve again to create a new state"
-  },
-  {
     "id": "cli.help.cmd.routes",
     "description": "Help of the command routes",
     "other": "list the routes the daemon serves to devices, and the authority pin of its TLS routes"

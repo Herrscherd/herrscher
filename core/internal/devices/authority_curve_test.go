@@ -11,9 +11,10 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-)
 
-const p256Refusal = "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
 
 func TestAnAuthorityOnP256IsRefusedWithATypedError(t *testing.T) {
 	dir := t.TempDir()
@@ -50,8 +51,22 @@ func TestAPairedP256AuthoritySaysTheRemedyInOrder(t *testing.T) {
 	dir := t.TempDir()
 	writeP256Authority(t, dir)
 	_, _, _, err := loadOrCreateAuthorityCertificate(dir, time.Now(), rand.Reader, true)
-	if err == nil || err.Error() != p256Refusal {
-		t.Fatalf("a paired P-256 authority = %v, want %q", err, p256Refusal)
+	if !errors.Is(err, ErrAuthorityCurve) {
+		t.Fatalf("a paired P-256 authority = %v, want ErrAuthorityCurve", err)
+	}
+	english, textErr := clitext.Text(i18n.English, clitext.HostFaultAuthorityCurve, nil)
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if err.Error() != english {
+		t.Fatalf("a paired P-256 authority = %q, want the English catalogue text %q", err.Error(), english)
+	}
+	french, textErr := clitext.Text(i18n.French, clitext.HostFaultAuthorityCurve, nil)
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if french == english || french == string(clitext.HostFaultAuthorityCurve) {
+		t.Fatalf("the French catalogue text %q must differ from English and from the raw key", french)
 	}
 }
 

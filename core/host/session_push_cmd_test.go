@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -192,6 +193,19 @@ func TestSessionPushCountsFromTheRemoteHeadWithoutATrackingRef(t *testing.T) {
 	}
 }
 
+func TestSessionPushRefusesAnAbsentBaseWithALocalizedGitReadError(t *testing.T) {
+	work, _ := gitFixture(t)
+	newWipBranch(t, work)
+
+	_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work, Base: "develop"}))
+	if err == nil {
+		t.Fatal("push against a base absent from the repository succeeded")
+	}
+	if want := englishSessionGitText(t, clitext.SessionGitRead); err.Error() != want {
+		t.Fatalf("error = %q, want %q", err.Error(), want)
+	}
+}
+
 func TestSessionPushRefusesRemoteUnauthenticatedWithALocalizedError(t *testing.T) {
 	work, _ := gitFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -247,6 +261,9 @@ func TestSessionPushProtectsTheDefaultBranchesWhateverTheRegisteredBase(t *testi
 }
 
 func TestSessionPushRunsItsRemoteGitWithoutATerminalPrompt(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the recording git shim is an extensionless POSIX script, which PATHEXT never runs on Windows")
+	}
 	work, _ := gitFixture(t)
 	newWipBranch(t, work)
 	calls := shimRemoteGit(t)
@@ -258,7 +275,7 @@ func TestSessionPushRunsItsRemoteGitWithoutATerminalPrompt(t *testing.T) {
 	if _, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work})); err != nil {
 		t.Fatal(err)
 	}
-	seen := map[string]bool{}
+	seen := make(map[string]bool)
 	for _, line := range strings.Split(strings.TrimSpace(readFileOrFail(t, calls)), "\n") {
 		command, prompt, _ := strings.Cut(line, " ")
 		seen[command] = true

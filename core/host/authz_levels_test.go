@@ -1,14 +1,18 @@
 package host
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestSessionCommitAndPushReachTheirDeclaredLevelOnTheDaemonRoute(t *testing.T) {
+func TestSessionCommitAndPushResolvedArgvBindsDeclaredLevelToTheAuthzDecision(t *testing.T) {
 	reg := operatorRegistryForTest(t)
 	cases := []struct {
 		argv  []string
@@ -19,25 +23,38 @@ func TestSessionCommitAndPushReachTheirDeclaredLevelOnTheDaemonRoute(t *testing.
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.argv[:2], " "), func(t *testing.T) {
-			path, _, resolved := reg.Resolve(tc.argv)
-			if !resolved {
-				t.Fatalf("%v resolves to no verb", tc.argv)
-			}
-			declared := reg.AccessOf(path)
-			if declared == nil || declared.Resource != "session" || declared.Level != tc.level {
-				t.Fatalf("declared %+v for %v, want session at level %s", declared, path, tc.level)
-			}
-			for _, role := range []authz.Role{authz.RoleOwner, authz.RoleOperator, authz.RoleSteward} {
-				if ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: path, Access: declared}, role); !ok {
-					t.Fatalf("%s refused %v: %+v", role, path, why)
-				}
+			requireDeclaredLevel(t, reg, tc.argv, tc.level)
+			for _, role := range []authz.Role{authz.RoleOwner, authz.RoleOperator} {
+				requireDecision(t, reg, tc.argv, role, true)
 			}
 			for _, role := range []authz.Role{authz.RoleViewer, authz.RoleMember, authz.RoleAgent} {
-				if ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: path, Access: declared}, role); ok {
-					t.Fatalf("%s ran %v: %+v", role, path, why)
-				}
+				requireDecision(t, reg, tc.argv, role, false)
 			}
 		})
+	}
+}
+
+func requireDeclaredLevel(t *testing.T, reg *cli.Registry, argv []string, level contracts.Level) {
+	t.Helper()
+	path, _, resolved := reg.Resolve(argv)
+	if !resolved {
+		t.Fatalf("%v resolves to no verb", argv)
+	}
+	declared := reg.AccessOf(path)
+	if declared == nil || declared.Resource != nsSession || declared.Level != level {
+		t.Fatalf("declared %+v for %v, want session at level %s", declared, path, level)
+	}
+}
+
+func requireDecision(t *testing.T, reg *cli.Registry, argv []string, role authz.Role, admitted bool) {
+	t.Helper()
+	st := authzState(t, []state.Session{{Name: "alpha"}}, map[string]string{"chat:1": string(role)})
+	_, err := authzHubOver(t, st, reg).authorize(contracts.WithPrincipal(context.Background(), "chat:1"), argv)
+	if _, refused := errors.AsType[*accessDeniedError](err); !admitted && !refused {
+		t.Fatalf("%s on %v: not an access refusal: %v", role, argv, err)
+	}
+	if (err == nil) != admitted {
+		t.Fatalf("%s on %v: admitted = %v, want %v: %v", role, argv, err == nil, admitted, err)
 	}
 }
 

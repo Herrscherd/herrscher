@@ -78,7 +78,7 @@ func TestStateLockSitsBesideTheStateFile(t *testing.T) {
 	}
 }
 
-func TestCacheLockHoldsOffASecondWriter(t *testing.T) {
+func TestCacheUpdateHoldsOffASecondWriter(t *testing.T) {
 	path := filepath.Join(t.TempDir(), discoveryCacheName)
 	entered := make(chan struct{})
 	release := make(chan struct{})

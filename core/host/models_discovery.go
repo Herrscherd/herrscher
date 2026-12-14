@@ -36,8 +36,8 @@ const (
 )
 
 const (
-	cacheDirMode     = 0o700
-	cacheLockTimeout = 10 * time.Second
+	cacheDirMode       = 0o700
+	cacheUpdateTimeout = 10 * time.Second
 )
 
 var (
@@ -334,7 +334,7 @@ func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path stri
 }
 
 func persistRefreshed(ctx context.Context, messages *hostMessages, path string, next discoveryCache, outcomes []discoveryOutcome) error {
-	lockCtx, cancel := context.WithTimeout(ctx, cacheLockTimeout)
+	lockCtx, cancel := context.WithTimeout(ctx, cacheUpdateTimeout)
 	defer cancel()
 	err := updateDiscoveryCache(lockCtx, messages, path, func(latest discoveryCache) discoveryCache {
 		for _, outcome := range outcomes {

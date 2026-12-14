@@ -178,7 +178,7 @@ func optionalConnectionOperand(input contracts.Input) string {
 }
 
 func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
-	return contracts.New("connection", "list").Reads().
+	return contracts.New("connection", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpConnectionList).
 		Param(connSharedParam, clitext.CmdParamConnectionShared, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

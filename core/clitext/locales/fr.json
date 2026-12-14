@@ -6331,6 +6331,11 @@
     "other": "forge de code"
   },
   {
+    "id": "cli.health.group.interfaces",
+    "description": "Nom du groupe des interfaces de plugin dans health",
+    "other": "interfaces de plugin"
+  },
+  {
     "id": "cli.health.facts.forge_source",
     "description": "Ligne de détail de la forge de code, Source est l'origine du jeton",
     "other": "origine du jeton : {{.Source}}"
@@ -10276,6 +10281,11 @@
     "id": "cli.host.fault.ui_profile_no_person",
     "description": "Error of a host command shown to the operator (caller linked to no person)",
     "other": "cet appelant n'est relié à aucune personne, il n'a donc pas de profil d'interface : reliez-le avec `person link`"
+  },
+  {
+    "id": "cli.host.fault.ui_catalog",
+    "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
+    "other": "le catalogue du plugin est illisible ou dépasse 256 KiB"
   },
   {
     "id": "cli.usage.group.access",

@@ -6346,6 +6346,11 @@
     "other": "code forge"
   },
   {
+    "id": "cli.health.group.interfaces",
+    "description": "Name of the plugin interfaces group in health",
+    "other": "plugin interfaces"
+  },
+  {
     "id": "cli.health.facts.forge_source",
     "description": "Detail line of the code forge, Source is where its token comes from",
     "other": "token source: {{.Source}}"
@@ -10276,6 +10281,11 @@
     "id": "cli.host.fault.ui_profile_no_person",
     "description": "Error of a host command shown to the operator (caller linked to no person)",
     "other": "this caller is linked to no person, so it has no interface profile: link it with `person link`"
+  },
+  {
+    "id": "cli.host.fault.ui_catalog",
+    "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
+    "other": "the plugin catalog is unreadable or larger than 256 KiB"
   },
   {
     "id": "cli.usage.group.access",

@@ -122,7 +122,11 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	if _, found := store.ShareOf(shareTestConnection, reviewAna); found {
 		t.Fatal("an answer created a share for an ex-member")
 	}
-	if _, spent, _ := store.TakeOnceGrant(shareTestConnection, reviewAna, string(accessLevel), clock); spent {
+	_, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, string(accessLevel), clock)
+	if err != nil {
+		t.Fatalf("take: %v", err)
+	}
+	if spent {
 		t.Fatal("an answer created a once grant for an ex-member")
 	}
 }

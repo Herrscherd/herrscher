@@ -144,7 +144,11 @@ func TestARefusedPersonGetsNoOnceGrantBack(t *testing.T) {
 	if err := memoized.refundOnceGrant(); err != nil {
 		t.Fatalf("refund: %v", err)
 	}
-	if _, spent, _ := store.TakeOnceGrant(shareTestConnection, req.Person, string(accessLevel), clock); spent {
+	_, spent, err := store.TakeOnceGrant(shareTestConnection, req.Person, string(accessLevel), clock)
+	if err != nil {
+		t.Fatalf("take: %v", err)
+	}
+	if spent {
 		t.Fatal("a refused person got the once grant back")
 	}
 }

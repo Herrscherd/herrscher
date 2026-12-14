@@ -145,6 +145,7 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 
 type heldLease struct {
 	keyproxy.Lease
+
 	stillHeld func() bool
 }
 

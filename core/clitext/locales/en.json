@@ -10115,7 +10115,7 @@
   {
     "id": "cli.host.fault.connection_log_right",
     "description": "Refusal to read a connection log without the Gérer right on the connection",
-    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
+    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_right",

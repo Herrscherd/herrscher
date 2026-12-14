@@ -390,7 +390,7 @@ func (e *envNoSuchKeyError) Unwrap() error {
 }
 
 func (e *envNoSuchKeyError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeEntityNotFound, Args: []contracts.Arg{contracts.Text("Kind", kindVariable), contracts.Text("Name", e.Key)}}
+	return (&NotFoundError{Kind: kindVariable, Name: e.Key}).Notice()
 }
 
 func renderEnv(doc envDocument, secrets []string, key string) (string, error) {

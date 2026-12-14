@@ -181,7 +181,11 @@ func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) 
 	if slices.Contains(project.Repos, repo) {
 		return contracts.Result{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("repository %q is already in project %q", repo, project.Name), clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
 	}
-	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo) }); err != nil {
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
+	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo, actor) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	added := state.Project{Name: project.Name, Repos: append(slices.Clone(project.Repos), repo)}
@@ -197,7 +201,11 @@ func (h *Handler) projectRepoRemoveRun(ctx context.Context, input contracts.Inpu
 	if !slices.Contains(project.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project.Name}
 	}
-	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo) }); err != nil {
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
+	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo, actor) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
 	}
 	removed := state.Project{Name: project.Name, Repos: slices.DeleteFunc(slices.Clone(project.Repos), func(listed string) bool { return listed == repo })}

@@ -79,37 +79,31 @@ func (s *State) AddProject(project Project) error {
 	return s.saveProjectsLocked(previous)
 }
 
-// AddProjectRepo adds repo to project and saves.
-func (s *State) AddProjectRepo(project, repo string) error {
+// AddProjectRepo adds repo to project on behalf of actor, who must administer a governed project.
+func (s *State) AddProjectRepo(project, repo, actor string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx, ok := s.projectIndexLocked(project)
-	if !ok {
-		return fmt.Errorf("%w: %q", ErrNoProject, project)
-	}
-	if slices.Contains(s.Projects[idx].Repos, repo) {
-		return fmt.Errorf("%w: %q in %q", ErrRepoListed, repo, project)
-	}
-	previous := s.cloneProjectsLocked()
-	s.Projects[idx].Repos = append(s.Projects[idx].Repos, repo)
-	return s.saveProjectsLocked(previous)
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
+		if slices.Contains(target.Repos, repo) {
+			return fmt.Errorf("%w: %q in %q", ErrRepoListed, repo, project)
+		}
+		target.Repos = append(target.Repos, repo)
+		return nil
+	})
 }
 
-// RemoveProjectRepo drops repo from project and saves.
-func (s *State) RemoveProjectRepo(project, repo string) error {
+// RemoveProjectRepo drops repo from project on behalf of actor, who must administer a governed project.
+func (s *State) RemoveProjectRepo(project, repo, actor string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx, ok := s.projectIndexLocked(project)
-	if !ok {
-		return fmt.Errorf("%w: %q", ErrNoProject, project)
-	}
-	position := slices.Index(s.Projects[idx].Repos, repo)
-	if position < 0 {
-		return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, project)
-	}
-	previous := s.cloneProjectsLocked()
-	s.Projects[idx].Repos = slices.Delete(s.Projects[idx].Repos, position, position+1)
-	return s.saveProjectsLocked(previous)
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
+		position := slices.Index(target.Repos, repo)
+		if position < 0 {
+			return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, project)
+		}
+		target.Repos = slices.Delete(target.Repos, position, position+1)
+		return nil
+	})
 }
 
 // EnsureMonoProject adds a project name holding only the repository name, unless name is already a project.

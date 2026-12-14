@@ -107,18 +107,18 @@ func TestAddAndRemoveProjectRepo(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	must(t, s.AddProject(Project{Name: "neublox"}))
-	must(t, s.AddProjectRepo("neublox", "api"))
-	must(t, s.AddProjectRepo("neublox", "web"))
+	must(t, s.AddProjectRepo("neublox", "api", ""))
+	must(t, s.AddProjectRepo("neublox", "web", ""))
 
-	if err := s.AddProjectRepo("neublox", "api"); !errors.Is(err, ErrRepoListed) {
+	if err := s.AddProjectRepo("neublox", "api", ""); !errors.Is(err, ErrRepoListed) {
 		t.Fatalf("repeat add = %v, want ErrRepoListed", err)
 	}
-	if err := s.AddProjectRepo("ghost", "api"); !errors.Is(err, ErrNoProject) {
+	if err := s.AddProjectRepo("ghost", "api", ""); !errors.Is(err, ErrNoProject) {
 		t.Fatalf("add to unknown project = %v, want ErrNoProject", err)
 	}
 
-	must(t, s.RemoveProjectRepo("neublox", "api"))
-	if err := s.RemoveProjectRepo("neublox", "api"); !errors.Is(err, ErrRepoNotListed) {
+	must(t, s.RemoveProjectRepo("neublox", "api", ""))
+	if err := s.RemoveProjectRepo("neublox", "api", ""); !errors.Is(err, ErrRepoNotListed) {
 		t.Fatalf("remove of an absent repo = %v, want ErrRepoNotListed", err)
 	}
 
@@ -180,7 +180,7 @@ func TestSetSessionProjectRefusesARepoRemovedFromTheProject(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api", "web"}}))
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}))
-	must(t, s.RemoveProjectRepo("platform", "web"))
+	must(t, s.RemoveProjectRepo("platform", "web", ""))
 
 	if _, err := s.SetSessionProject("lead", "platform", "web"); !errors.Is(err, ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
@@ -226,8 +226,8 @@ func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
 
 	steps := map[string]func() error{
 		"add project": func() error { return s.AddProject(Project{Name: "platform"}) },
-		"add repo":    func() error { return s.AddProjectRepo("neublox", "web") },
-		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api") },
+		"add repo":    func() error { return s.AddProjectRepo("neublox", "web", "") },
+		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api", "") },
 		"ensure mono": func() error { _, err := s.EnsureMonoProject("platform"); return err },
 	}
 	for name, step := range steps {

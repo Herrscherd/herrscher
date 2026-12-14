@@ -98,7 +98,7 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 		return "", err
 	}
 	var token string
-	err := s.changeProjectLocked(project, func(target *Project) error {
+	err := s.changeProjectLocked(project, actor, func(target *Project) error {
 		if kind == ElementRepo && !slices.Contains(target.Repos, ref) {
 			return fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, ref, project)
 		}

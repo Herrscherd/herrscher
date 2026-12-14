@@ -210,7 +210,7 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.CreateOrg("vsk", "carol"))
-	must(t, st.AddProjectRepo("herrscher", "banyan"))
+	must(t, st.AddProjectRepo("herrscher", "banyan", "alice"))
 	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, "alice", orgNow()))
 	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "banyan", ElementOrg, "alice", orgNow()); err != nil {
 		t.Fatal(err)

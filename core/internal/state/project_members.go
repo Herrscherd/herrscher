@@ -331,7 +331,7 @@ func (s *State) AddProjectMember(project, member string, role ProjectRole, actor
 	if err := s.checkMemberLocked(member); err != nil {
 		return err
 	}
-	return s.changeProjectLocked(project, func(target *Project) error {
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		return addMemberTo(target, member, role, actor, now)
 	})
 }
@@ -357,7 +357,7 @@ func addMemberTo(target *Project, member string, role ProjectRole, actor string,
 func (s *State) RemoveProjectMember(project, member, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.changeProjectLocked(project, func(target *Project) error {
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		idx := memberIndex(target.Members, member)
 		if idx < 0 {
 			return fmt.Errorf("%w: %q in %q", ErrProjectMemberUnknown, member, project)
@@ -383,7 +383,7 @@ func (s *State) SetProjectMemberRole(project, member string, role ProjectRole, a
 	if role.rank() == 0 {
 		return fmt.Errorf("%w: %q", ErrUnknownProjectRole, role)
 	}
-	return s.changeProjectLocked(project, func(target *Project) error {
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		idx := memberIndex(target.Members, member)
 		if idx < 0 {
 			return fmt.Errorf("%w: %q in %q", ErrProjectMemberUnknown, member, project)
@@ -404,7 +404,7 @@ func (s *State) AddProjectHost(project, host, actor string, now time.Time) error
 	if !s.hostRecordedLocked(host) {
 		return fmt.Errorf("%w: %q", ErrUnknownHost, host)
 	}
-	return s.changeProjectLocked(project, func(target *Project) error {
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		if slices.Contains(target.Hosts, host) {
 			return fmt.Errorf("%w: %q for %q", ErrProjectHostListed, host, project)
 		}
@@ -421,7 +421,7 @@ func (s *State) SetProjectVisibility(project string, visibility Visibility, acto
 	if _, err := ParseVisibility(string(visibility)); err != nil {
 		return err
 	}
-	return s.changeProjectLocked(project, func(target *Project) error {
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		target.Visibility = visibility
 		recordProjectChange(target, now, actor, ProjectActionVisibility, string(visibility), "")
 		return nil
@@ -435,7 +435,7 @@ func (s *State) AttachProjectConnection(project, connID, actor string, now time.
 	if s.markIndexLocked(connID) < 0 {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
 	}
-	return s.changeProjectLocked(project, func(target *Project) error {
+	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		if slices.Contains(target.Connections, connID) {
 			return fmt.Errorf("%w: %q in %q", ErrProjectConnectionListed, connID, project)
 		}
@@ -445,10 +445,13 @@ func (s *State) AttachProjectConnection(project, connID, actor string, now time.
 	})
 }
 
-func (s *State) changeProjectLocked(project string, change func(*Project) error) error {
+func (s *State) changeProjectLocked(project, actor string, change func(*Project) error) error {
 	idx, ok := s.projectIndexLocked(project)
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoProject, project)
+	}
+	if err := s.requireRoleAtLocked(idx, actor, ProjectRoleAdmin); err != nil {
+		return err
 	}
 	previous := s.cloneProjectsLocked()
 	if err := change(&s.Projects[idx]); err != nil {

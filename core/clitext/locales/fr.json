@@ -10003,6 +10003,11 @@
     "other": "aucun appel enregistré pour cette connexion"
   },
   {
+    "id": "cli.host.connection.log_cut",
+    "description": "Marqueur ajouté à une ligne du journal de connexion dont la méthode ou le chemin a été coupé à sa taille conservée",
+    "other": "  [méthode ou chemin coupé]"
+  },
+  {
     "id": "cli.host.connection.log_row",
     "description": "Un appel du journal ; Time, Method, Path, Status, Outcome, Level, Person et Session s’affichent dans cet ordre",
     "other": "{{.Time}}  {{.Method}} {{.Path}}  {{.Status}}  {{.Outcome}}  niveau {{.Level}}  personne {{.Person}}  session {{.Session}}"

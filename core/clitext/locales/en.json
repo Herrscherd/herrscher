@@ -10018,6 +10018,11 @@
     "other": "no call recorded for this connection"
   },
   {
+    "id": "cli.host.connection.log_cut",
+    "description": "Marker added to a line of connection log whose method or path was cut to its kept size",
+    "other": "  [method or path cut]"
+  },
+  {
     "id": "cli.host.connection.log_row",
     "description": "One call of connection log; Time, Method, Path, Status, Outcome, Level, Person and Session are shown in that order",
     "other": "{{.Time}}  {{.Method}} {{.Path}}  {{.Status}}  {{.Outcome}}  level {{.Level}}  person {{.Person}}  session {{.Session}}"

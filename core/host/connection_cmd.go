@@ -174,7 +174,11 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 			if err != nil {
 				return nil, err
 			}
-			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: hasCalls})
+			skipped, err := journalSkipped(relay.journalOf(), connID)
+			if err != nil {
+				return nil, err
+			}
+			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Skipped: skipped, Truncated: hasCalls})
 			continue
 		}
 		read, skipped, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
@@ -192,19 +196,23 @@ func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.L
 		body, err := json.Marshal(group.Calls)
 		return string(body), err
 	}
+	return renderConnectionLogText(cliMessages, lang, group), nil
+}
+
+func renderConnectionLogText(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
 	text := replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil)
 	if len(group.Calls) > 0 {
-		rows, err := formatConnectionLogRows(cliMessages, lang, group.Calls)
-		if err != nil {
-			return "", err
-		}
-		text = rows
+		text = formatConnectionLogRows(cliMessages, lang, group.Calls)
 	}
-	if group.Skipped == 0 {
-		return text, nil
+	return withSkippedNote(text, cliMessages, lang, group.Skipped)
+}
+
+func withSkippedNote(text string, cliMessages *clitext.Messages, lang i18n.Language, skipped int) string {
+	if skipped == 0 {
+		return text
 	}
-	skipped := replyText(cliMessages, lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: group.Skipped})
-	return text + "\n" + skipped, nil
+	note := replyText(cliMessages, lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: skipped})
+	return text + "\n" + note
 }
 
 func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, groups []connectionLogGroup) (string, error) {
@@ -215,23 +223,19 @@ func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
 		header := replyText(cliMessages, lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
-		rows, err := renderGroupRows(cliMessages, lang, group)
-		if err != nil {
-			return "", err
-		}
-		sections = append(sections, header+"\n"+rows)
+		sections = append(sections, header+"\n"+renderGroupRows(cliMessages, lang, group))
 	}
 	return strings.Join(sections, "\n\n"), nil
 }
 
-func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
+func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
 	if group.Truncated {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), nil
+		return withSkippedNote(replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), cliMessages, lang, group.Skipped)
 	}
-	return renderConnectionLog(false, cliMessages, lang, group)
+	return renderConnectionLogText(cliMessages, lang, group)
 }
 
-func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
+func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) string {
 	var body strings.Builder
 	for _, raw := range records {
 		var call *keyproxy.Call
@@ -253,7 +257,7 @@ func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, 
 		}
 		body.WriteString(row + "\n")
 	}
-	return strings.TrimRight(body.String(), "\n"), nil
+	return strings.TrimRight(body.String(), "\n")
 }
 
 func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMessage, int, error) {
@@ -297,6 +301,13 @@ func journalHasCalls(journal *connlog.Store, connID string) (bool, error) {
 		return false, nil
 	}
 	return journal.HasCalls(connID)
+}
+
+func journalSkipped(journal *connlog.Store, connID string) (int, error) {
+	if journal == nil {
+		return 0, nil
+	}
+	return journal.SkippedLines(connID)
 }
 
 func connectionLogLimit(messages *hostMessages, raw string) (int, error) {

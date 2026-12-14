@@ -16,11 +16,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 )
 
-const skippedTestConnection = "testbackend:work"
+const (
+	skippedTestConnection          = "testbackend:work"
+	skippedTestFullConnection      = "testbackend:full"
+	skippedTestTruncatedConnection = "testbackend:cut"
+)
 
-func appendLineTooLongToRead(t *testing.T, dir string) {
+func appendLineTooLongToRead(t *testing.T, dir, connection string) {
 	t.Helper()
-	file, err := os.OpenFile(filepath.Join(dir, url.QueryEscape(skippedTestConnection)+".jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(filepath.Join(dir, url.QueryEscape(connection)+".jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +51,7 @@ func TestConnectionLogNotesTheLinesTooLongToReadEndToEnd(t *testing.T) {
 				t.Fatal(err)
 			}
 			appendCall(t, journal, "/before")
-			appendLineTooLongToRead(t, dir)
+			appendLineTooLongToRead(t, dir, skippedTestConnection)
 			appendCall(t, journal, "/after")
 			relay := &relayHub{}
 			relay.attach(nil, journal)
@@ -73,7 +77,7 @@ func TestGroupedConnectionLogJSONCountsTheLinesTooLongToRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	appendCall(t, journal, "/only")
-	appendLineTooLongToRead(t, dir)
+	appendLineTooLongToRead(t, dir, skippedTestConnection)
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 	input := contracts.Input{JSON: true, Args: map[string]string{connRefParam: skippedTestConnection, connGroupParam: "true"}}
@@ -91,5 +95,32 @@ func TestGroupedConnectionLogJSONCountsTheLinesTooLongToRead(t *testing.T) {
 	}
 	if len(groups) != 1 || groups[0].Skipped != 1 || len(groups[0].Calls) != 1 {
 		t.Fatalf("groups = %+v, want one group with one call and one skipped line", groups)
+	}
+}
+
+func TestGroupedConnectionLogCountsTheLinesTooLongOfATruncatedGroup(t *testing.T) {
+	dir := t.TempDir()
+	journal, err := connlog.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range connectionLogMaximum {
+		if err = journal.Append(skippedTestFullConnection, map[string]string{"verb": "call"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = journal.Append(skippedTestTruncatedConnection, map[string]string{"verb": "call"}); err != nil {
+		t.Fatal(err)
+	}
+	appendLineTooLongToRead(t, dir, skippedTestTruncatedConnection)
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	groups, err := readConnectionLogGroups(relay, []string{skippedTestFullConnection, skippedTestTruncatedConnection}, connectionLogMaximum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 2 || !groups[1].Truncated || groups[1].Skipped != 1 {
+		t.Fatalf("groups = %+v, want the truncated group to count its line too long to read", groups)
 	}
 }

@@ -109,25 +109,63 @@ func (s *Store) HasCalls(connection string) (bool, error) {
 	return false, nil
 }
 
-func hasRecord(path string) (bool, error) {
-	file, err := os.Open(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
+// SkippedLines reports how many lines of connection, across its rotated and current journal, are too long to read back.
+func (s *Store) SkippedLines(connection string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := s.path(connection)
+	older, err := countSkipped(path + rotatedSuffix)
 	if err != nil {
-		return false, fmt.Errorf("open connection journal: %w", err)
+		return 0, err
 	}
-	found, scanErr := containsRecord(file)
-	closeErr := file.Close()
-	if err := errors.Join(scanErr, closeErr); err != nil {
-		return false, err
+	current, err := countSkipped(path)
+	if err != nil {
+		return 0, err
 	}
-	return found, nil
+	return older + current, nil
 }
 
-func containsRecord(file *os.File) (bool, error) {
+func hasRecord(path string) (bool, error) {
 	found := false
-	err := forEachLine(file, func(line []byte, tooLong bool) bool {
+	err := scanFile(path, func(source io.Reader) error {
+		var scanErr error
+		found, scanErr = containsRecord(source)
+		return scanErr
+	})
+	return found, err
+}
+
+func countSkipped(path string) (int, error) {
+	skipped := 0
+	err := scanFile(path, func(source io.Reader) error {
+		return forEachLine(source, func(_ []byte, tooLong bool) bool {
+			if tooLong {
+				skipped++
+			}
+			return false
+		})
+	})
+	if err != nil {
+		return 0, err
+	}
+	return skipped, nil
+}
+
+func scanFile(path string, scan func(source io.Reader) error) error {
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open connection journal: %w", err)
+	}
+	scanErr := scan(file)
+	return errors.Join(scanErr, file.Close())
+}
+
+func containsRecord(source io.Reader) (bool, error) {
+	found := false
+	err := forEachLine(source, func(line []byte, tooLong bool) bool {
 		found = !tooLong && isRecord(line)
 		return found
 	})
@@ -190,22 +228,23 @@ func endsWithNewline(file *os.File) (bool, error) {
 }
 
 func readLines(path string) ([]json.RawMessage, int, error) {
-	file, err := os.Open(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, 0, nil
-	}
-	if err != nil {
-		return nil, 0, fmt.Errorf("open connection journal: %w", err)
-	}
-	records, skipped, scanErr := scanJournal(file)
-	closeErr := file.Close()
-	return records, skipped, errors.Join(scanErr, closeErr)
-}
-
-func scanJournal(file *os.File) ([]json.RawMessage, int, error) {
 	var records []json.RawMessage
 	skipped := 0
-	err := forEachLine(file, func(line []byte, tooLong bool) bool {
+	err := scanFile(path, func(source io.Reader) error {
+		var scanErr error
+		records, skipped, scanErr = scanJournal(source)
+		return scanErr
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return records, skipped, nil
+}
+
+func scanJournal(source io.Reader) ([]json.RawMessage, int, error) {
+	var records []json.RawMessage
+	skipped := 0
+	err := forEachLine(source, func(line []byte, tooLong bool) bool {
 		if tooLong {
 			skipped++
 		} else if record, ok := validRecord(line); ok {

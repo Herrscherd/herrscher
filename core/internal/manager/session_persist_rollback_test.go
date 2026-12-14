@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"

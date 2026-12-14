@@ -175,12 +175,14 @@ func renderedBanner(t *testing.T, repo, name, worktree, branch, cmd, modelID str
 }
 
 type recordingNoticeRouter struct {
+	sessions []string
 	channels []string
 	gateways [][]string
 	notices  []contracts.Notice
 }
 
-func (r *recordingNoticeRouter) Notify(_ context.Context, _ string, _ state.HomeRef, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
+func (r *recordingNoticeRouter) Notify(_ context.Context, session string, _ state.HomeRef, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
+	r.sessions = append(r.sessions, session)
 	r.channels = append(r.channels, channelID)
 	r.gateways = append(r.gateways, gateways)
 	r.notices = append(r.notices, notice)
@@ -214,6 +216,9 @@ func assertCreateBanner(t *testing.T, tc createBannerCase) {
 	sess, _ := st.FindSession("demo")
 	if router.channels[0] != sess.ChannelID {
 		t.Errorf("banner went to %q, want session channel %q", router.channels[0], sess.ChannelID)
+	}
+	if router.sessions[0] != "" {
+		t.Errorf("banner carried session %q, want none: the banner is not a session notice", router.sessions[0])
 	}
 	banner := renderedNotice(t, router.notices[0])
 	for _, s := range tc.wantSend {

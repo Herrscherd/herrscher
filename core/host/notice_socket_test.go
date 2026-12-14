@@ -73,6 +73,17 @@ func TestVendorOutageNoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.
 	assertNoticeOnSocket(t, recorder, contracts.CodeAgentVendorDown)
 }
 
+func TestAgentFallbackDownNoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) {
+	recorder := &socketRecorder{}
+	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
+	notice := contracts.Notice{Code: contracts.CodeAgentFallbackDown, Args: []contracts.Arg{contracts.Text("Vendor", "vendor-a"), contracts.Text("FallbackVendor", "vendor-b")}}
+
+	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Wait()
+
+	assertNoticeOnSocket(t, recorder, contracts.CodeAgentFallbackDown)
+}
+
 func TestSessionCINoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) {
 	recorder := &socketRecorder{}
 	table := &sessionTable{notices: recorder.sink()}

@@ -21,6 +21,7 @@ type fakeAccountFallback struct {
 	balanced     []string
 	notices      []contracts.Notice
 	gateways     [][]string
+	sessions     []string
 	tokenDefault bool
 }
 
@@ -33,10 +34,11 @@ func (f *fakeAccountFallback) TokenConnection(context.Context, string, string) b
 	return f.tokenDefault
 }
 
-func (f *fakeAccountFallback) Notify(_ context.Context, _ string, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
+func (f *fakeAccountFallback) Notify(_ context.Context, session string, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
 	if notice.Code != contracts.CodeAccountFallback && notice.Code != contracts.CodeAccountNoQuota && notice.Code != contracts.CodeAgentVendorDown && notice.Code != contracts.CodeAgentFallbackDown {
 		return
 	}
+	f.sessions = append(f.sessions, session)
 	f.gateways = append(f.gateways, gateways)
 	f.notices = append(f.notices, notice)
 }
@@ -160,6 +162,9 @@ func TestTheOnlySpentAccountIsAnnouncedToTheHomeGateway(t *testing.T) {
 	}
 	if len(fallback.notices) != 1 || fallback.notices[0].Code != contracts.CodeAccountNoQuota {
 		t.Fatalf("notices = %+v, want the only spent account announced once as no-quota", fallback.notices)
+	}
+	if fallback.sessions[0] != "stuck" {
+		t.Fatalf("notice session = %q, want the session whose creation spent the account", fallback.sessions[0])
 	}
 	if text := renderedNotice(t, fallback.notices[0]); !strings.Contains(text, "work") {
 		t.Fatalf("rendered notice %q does not name the only spent account", text)

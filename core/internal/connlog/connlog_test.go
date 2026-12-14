@@ -207,3 +207,20 @@ func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
 		t.Fatalf("read %v, want [1 3]", got)
 	}
 }
+
+func TestAppendAfterATruncatedLineStartsANewLine(t *testing.T) {
+	store, _ := openStore(t)
+	path := store.path("provider:arbor")
+	if err := os.WriteFile(path, []byte(`{"seq":1}`+"\n"+`{"seq":2,"padd`), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	appendAll(t, store, "provider:arbor", entry{Seq: 3})
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("read %v, want [1 3]", got)
+	}
+}

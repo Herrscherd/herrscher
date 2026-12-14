@@ -105,16 +105,43 @@ func fileSize(path string) (int64, error) {
 }
 
 func appendLine(path string, line []byte) error {
-	file, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	file, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return fmt.Errorf("open connection journal: %w", err)
 	}
-	_, writeErr := file.Write(line)
+	writeErr := writeTerminatedLine(file, line)
 	closeErr := file.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		return fmt.Errorf("write connection journal: %w", err)
 	}
 	return nil
+}
+
+func writeTerminatedLine(file *os.File, line []byte) error {
+	terminated, err := endsWithNewline(file)
+	if err != nil {
+		return err
+	}
+	if !terminated {
+		line = append([]byte{'\n'}, line...)
+	}
+	_, err = file.Write(line)
+	return err
+}
+
+func endsWithNewline(file *os.File) (bool, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return false, fmt.Errorf("inspect connection journal: %w", err)
+	}
+	if info.Size() == 0 {
+		return true, nil
+	}
+	last := make([]byte, 1)
+	if _, err := file.ReadAt(last, info.Size()-1); err != nil {
+		return false, fmt.Errorf("read connection journal tail: %w", err)
+	}
+	return last[0] == '\n', nil
 }
 
 func readLines(path string) ([]json.RawMessage, error) {

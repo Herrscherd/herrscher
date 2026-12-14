@@ -123,7 +123,6 @@ func hostErrorKeys() []hostErrorKey {
 		{errWarningAbandoned, "cli.host.fault.warning_abandoned"},
 		{errWarningLate, "cli.host.fault.warning_late"},
 		{errRequestNameMissing, "cli.host.fault.request_name_missing"},
-		{errApproveModeUsage, "cli.host.fault.approve_mode_usage"},
 		{errApproveRuleUsesRules, "cli.host.fault.approve_rule_uses_rules"},
 		{errApproveAskUnauthenticated, "cli.host.fault.approve_ask_unauthenticated"},
 		{errMCPHeaderUnauthenticated, "cli.host.fault.mcp_header_unauthenticated"},

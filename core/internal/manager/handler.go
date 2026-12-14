@@ -370,11 +370,18 @@ type approvalGate struct {
 	why      string
 }
 
+// GateResolver reports the approval grain of a vendor's backend ("tool" when the host's hook sees every call) and why.
+type GateResolver func(vendor string) (grain, why string)
+
 func (h *Handler) gateFor(vendor string) approvalGate {
-	if h.gate == nil {
+	return gateOf(h.gate, vendor)
+}
+
+func gateOf(resolve GateResolver, vendor string) approvalGate {
+	if resolve == nil {
 		return approvalGate{why: "this daemon was built without a way to tell what its backends enforce"}
 	}
-	grain, why := h.gate(vendor)
+	grain, why := resolve(vendor)
 	return approvalGate{enforced: grain == "tool", why: why}
 }
 

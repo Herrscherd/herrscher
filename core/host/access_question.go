@@ -367,8 +367,10 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 			return ledger.store.RestoreOnceGrant(grant, ledger.sessions.access.now())
 		})
 		return heldLease{
-			Lease:     sharedLease(req, level),
-			stillHeld: func() bool { return ledger.store.RightOn(req.Connection, person).Kept },
+			Lease: sharedLease(req, level),
+			stillHeld: func() bool {
+				return ledger.store.RightOn(req.Connection, person).Kept && !ledger.store.AccessDenied(req.Connection, person, ledger.sessions.access.now())
+			},
 		}, nil
 	}
 	if ledger.store.AccessDenied(req.Connection, person, now) {

@@ -108,7 +108,7 @@ func relayLease(connection string, owner relayOwner) (keyproxy.Lease, error) {
 	return keyproxy.Lease{
 		Connection: connection,
 		Session:    owner.Session,
-		Person:     owner.Person,
+		Person:     state.PersonOrLocal(owner.Person),
 		Level:      level,
 		TTL:        relayLeaseTTL,
 	}, nil

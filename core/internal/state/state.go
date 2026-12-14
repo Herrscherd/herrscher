@@ -558,9 +558,7 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
-	if sess.Person == "" {
-		sess.Person = LocalPersonID
-	}
+	sess.Person = PersonOrLocal(sess.Person)
 	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)
 	if err := s.saveLocked(); err != nil {

@@ -59,3 +59,39 @@ func TestALocalRequestLeaseIsRevokedByTheLocalPerson(t *testing.T) {
 		t.Fatalf("lease person = %q, want %q", lease.Person, state.LocalPersonID)
 	}
 }
+
+func TestAShareLeaseOfALocalRequestIsRevokedByTheLocalPerson(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	req := BackendRequest{Connection: shareTestConnection, Session: "s1", Shares: newShareLedger(store)}
+	held, err := req.shareLease()
+	if err != nil {
+		t.Fatalf("lease: %v", err)
+	}
+	if held.Person != state.LocalPersonID {
+		t.Fatalf("lease person = %q, want %q", held.Person, state.LocalPersonID)
+	}
+}
+
+func TestAOnceLeaseDeniedBeforeItsGrantIsNoLongerHeld(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	sessions := accessTestSessions(&clock)
+	once := state.AccessGrant{Connection: shareTestConnection, Person: "ana", Kind: state.AccessGrantOnce, Level: string(accessLevel), Expires: clock.Add(time.Hour)}
+	if err := store.PutAccessGrant(once, clock); err != nil {
+		t.Fatal(err)
+	}
+	held, err := accessLease(context.Background(), accessTestRequest(store, sessions), accessLevel)
+	if err != nil {
+		t.Fatalf("lease: %v", err)
+	}
+	if !held.stillHeld() {
+		t.Fatal("a fresh once lease is not held")
+	}
+	denial := state.AccessGrant{Connection: shareTestConnection, Person: "ana", Kind: state.AccessGrantDenied, Expires: clock.Add(time.Hour)}
+	if err := store.PutAccessGrant(denial, clock); err != nil {
+		t.Fatal(err)
+	}
+	if held.stillHeld() {
+		t.Fatal("a once lease denied before its grant is still held")
+	}
+}

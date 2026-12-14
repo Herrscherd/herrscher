@@ -246,7 +246,7 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 		{principal: authz.SessionPrefix + "mine", wantPerson: "sam"},
 		{principal: "chat:9", wantPerson: ""},
 		{principal: authz.SessionPrefix + "guest", wantPerson: ""},
-		{principal: authz.SessionPrefix + "orphan", wantPerson: ""},
+		{principal: authz.SessionPrefix + "orphan", wantPerson: LocalPersonID},
 		{principal: authz.SessionPrefix + "missing", wantPerson: ""},
 	}
 	for _, tc := range cases {

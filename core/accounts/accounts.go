@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,7 +145,7 @@ func compareProfiles(left, right Profile) int {
 }
 
 // SetDefault makes a stored profile the vendor default.
-func (s Store) SetDefault(vendor string, name contracts.ProfileName) error {
+func (s Store) SetDefault(ctx context.Context, vendor string, name contracts.ProfileName) error {
 	dir, err := s.Dir(vendor, name)
 	if err != nil {
 		return err
@@ -152,7 +153,7 @@ func (s Store) SetDefault(vendor string, name contracts.ProfileName) error {
 	if _, statErr := os.Stat(dir); statErr != nil {
 		return fmt.Errorf("%s/%s: %w", vendor, name, ErrNotFound)
 	}
-	return s.updateDefaults(func(defaults map[string]string) {
+	return s.updateDefaults(ctx, func(defaults map[string]string) {
 		defaults[vendor] = string(name)
 	})
 }
@@ -167,7 +168,7 @@ func (s Store) Default(vendor string) (string, error) {
 }
 
 // Remove deletes a profile directory unless a live session uses it.
-func (s Store) Remove(vendor string, name contracts.ProfileName, inUse bool) error {
+func (s Store) Remove(ctx context.Context, vendor string, name contracts.ProfileName, inUse bool) error {
 	dir, err := s.Dir(vendor, name)
 	if err != nil {
 		return err
@@ -181,7 +182,7 @@ func (s Store) Remove(vendor string, name contracts.ProfileName, inUse bool) err
 	if err = os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove profile dir: %w", err)
 	}
-	return s.updateDefaults(func(defaults map[string]string) {
+	return s.updateDefaults(ctx, func(defaults map[string]string) {
 		if defaults[vendor] == string(name) {
 			delete(defaults, vendor)
 		}
@@ -241,20 +242,24 @@ func parseDefaults(raw []byte) (map[string]string, error) {
 	return defaults, nil
 }
 
-func (s Store) updateDefaults(change func(defaults map[string]string)) error {
+func (s Store) updateDefaults(ctx context.Context, change func(defaults map[string]string)) error {
 	if err := os.MkdirAll(s.Root, dirMode); err != nil {
 		return fmt.Errorf("create accounts root: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), defaultsLockWait)
+	lockCtx, cancel := context.WithTimeout(ctx, defaultsLockWait)
 	defer cancel()
 	path := s.defaultsPath()
 	atomicfile.SweepLogged(path)
-	err := atomicfile.Update(ctx, path, fileMode, func(current []byte) ([]byte, error) {
+	err := atomicfile.Update(lockCtx, path, fileMode, func(current []byte) ([]byte, error) {
 		defaults, err := parseDefaults(current)
 		if err != nil {
 			return nil, err
 		}
+		before := maps.Clone(defaults)
 		change(defaults)
+		if maps.Equal(before, defaults) {
+			return current, nil
+		}
 		return json.MarshalIndent(defaults, "", "  ")
 	})
 	if err != nil {

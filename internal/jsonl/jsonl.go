@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 )
 
 const (
@@ -24,21 +25,24 @@ type Rotation struct {
 	Generations int
 }
 
-// Journal is one journal file, opened for each append rather than held. Its callers serialize the appends that rotate; concurrent appends that do not rotate are safe, since each record is one write to a file opened for appending.
+// Journal is one journal file, opened for each append rather than held. The appends made through one Journal value are serialized by its lock; callers serialize the appends made through different values or processes, which a rotation needs.
 type Journal struct {
 	path     string
 	mode     os.FileMode
 	rotation Rotation
+	lock     *sync.Mutex
 }
 
 // New configures the journal at path, whose files are created with mode and rotated as rotation says.
 func New(path string, mode os.FileMode, rotation Rotation) Journal {
-	return Journal{path: path, mode: mode, rotation: rotation}
+	return Journal{path: path, mode: mode, rotation: rotation, lock: new(sync.Mutex)}
 }
 
 // AppendLine writes line as one record of its own, ending it with a newline when it has none, and starts a new line first when the last record is torn. It returns the number of bytes written.
 func (j Journal) AppendLine(line []byte) (int, error) {
 	payload := terminated(line)
+	j.lock.Lock()
+	defer j.lock.Unlock()
 	if err := j.rotateFor(len(payload)); err != nil {
 		return 0, err
 	}

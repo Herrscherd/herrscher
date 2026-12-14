@@ -16,7 +16,7 @@ func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource
 		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,
 			valueParam:    value.Shown(),
-			reasonParam:   value.Reason.Error(),
+			detailParam:   value.Reason,
 			fallbackParam: messages.text(lang(), "config.fallback."+value.Fallback.String(), nil),
 		})
 	}

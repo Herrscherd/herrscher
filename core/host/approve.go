@@ -307,7 +307,7 @@ func operatorDenial(reason string) denial {
 	if reason == "" {
 		return denial{key: "approval.denied"}
 	}
-	return denial{key: "approval.operator_refused", params: map[string]any{reasonParam: reason}}
+	return denial{key: "approval.operator_refused", params: map[string]any{detailParam: reason}}
 }
 
 func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(), denial) {

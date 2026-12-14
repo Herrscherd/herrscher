@@ -46,7 +46,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"handoff.brief_from", map[string]any{"Source": "alpha", "Detail": "boom"}, `le brief de "alpha" : boom`, `the brief from "alpha": boom`},
 		},
 		"turn": {
-			{"turn.budget_refused", map[string]any{"Reason": "daily"}, "tour refusé, plafond de budget atteint (daily) ; augmentez le plafond puis renvoyez le message", "turn refused, budget ceiling reached (daily); raise the ceiling, then resend the message"},
+			{"turn.budget_refused", map[string]any{"Detail": "daily"}, "tour refusé, plafond de budget atteint ; augmentez le plafond puis renvoyez le message : daily", "turn refused, budget ceiling reached; raise the ceiling, then resend the message: daily"},
 			{"turn.member_left", map[string]any{"Name": "revue"}, "session revue arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session", "session revue stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"},
 		},
 		"models": {
@@ -71,7 +71,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"approval.policy_denied", map[string]any{"Request": "Bash(ls)"}, "herrscher : Bash(ls) a été refusé par la politique", "herrscher: Bash(ls) was denied by policy"},
 			{"approval.fleet_full", map[string]any{"Request": "Bash(ls)", "Limit": 8}, "herrscher : Bash(ls) a été refusé : 8 appels d'outils de la flotte sont déjà en attente d'un humain, c'est la limite ; chaque réponse libère une place", "herrscher: Bash(ls) was denied: 8 tool calls across the fleet are already waiting for a human, which is the limit; each one answered frees a slot"},
 			{"approval.session_full", map[string]any{"Request": "Bash(ls)", "Session": "s1", "Limit": 3}, `herrscher : Bash(ls) a été refusé : la session « s1 » a déjà 3 appels d'outils qui sont en attente d'un humain, c'est la limite ; attendez leurs réponses, et demandez moins de choses à la fois`, `herrscher: Bash(ls) was denied: session "s1" already has 3 tool calls waiting for a human, which is the limit; wait for those to be answered, and ask about fewer things at once`},
-			{"approval.operator_refused", map[string]any{"Reason": "use make clean instead"}, "herrscher : l'opérateur a refusé : use make clean instead", "herrscher: the operator refused: use make clean instead"},
+			{"approval.operator_refused", map[string]any{"Detail": "use make clean instead"}, "herrscher : l'opérateur a refusé : use make clean instead", "herrscher: the operator refused: use make clean instead"},
 			{"approval.session_not_running", map[string]any{"Request": "Bash(ls)", "Session": "s1"}, "approbations : Bash(ls) a été autorisé une fois : la session « s1 » ne tourne pas, elle ne peut donc pas retenir la réponse", `approvals: Bash(ls) was allowed once: session "s1" is not running, so it cannot remember the answer`},
 			{"approval.no_exact_subject", map[string]any{"Request": "Bash(ls)"}, "approbations : Bash(ls) a été autorisé une fois : il n'a pas de sujet exact qu'une règle puisse nommer sans couvrir plus que cette demande", "approvals: Bash(ls) was allowed once: it has no exact subject a rule could name without matching more"},
 			{"approval.no_rule_store", map[string]any{"Request": "Bash(ls)"}, "approbations : Bash(ls) a été autorisé une fois : aucun magasin de règles n'est attaché, donc aucune règle n'a été écrite", "approvals: Bash(ls) was allowed once: no rule store is attached, so no rule was written"},
@@ -125,7 +125,7 @@ func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
 	err := busyRewindError(newHostMessages(), "alpha")
 	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}), err).Error()
-	want := `la session "alpha" : a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
+	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}

@@ -148,6 +148,11 @@
     "other": "la session \"{{.Name}}\""
   },
   {
+    "id": "session.turn_in_flight",
+    "description": "A session whose rewind is refused while one of its turns runs, Name names the session",
+    "other": "la session \"{{.Name}}\" a un tour en cours : interrompez-le (échap) avant de revenir en arrière"
+  },
+  {
     "id": "checkpoint.index",
     "description": "An invalid checkpoint number, Detail describes the error and Got gives the value received",
     "other": "numéro de point de contrôle invalide, reçu \"{{.Got}}\""
@@ -775,7 +780,7 @@
   {
     "id": "turn.budget_refused",
     "description": "A turn refused because the budget ceiling is reached, Reason gives the reason",
-    "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
+    "other": "tour refusé, plafond de budget atteint ; augmentez le plafond puis renvoyez le message"
   },
   {
     "id": "turn.member_left",
@@ -1111,7 +1116,7 @@
   {
     "id": "approval.operator_refused",
     "description": "L'opérateur a refusé une demande d'outil en donnant un motif, que l'agent reçoit, Reason porte ce motif",
-    "other": "herrscher : l'opérateur a refusé : {{.Reason}}"
+    "other": "herrscher : l'opérateur a refusé"
   },
   {
     "id": "approval.session_not_running",
@@ -1392,7 +1397,7 @@
   {
     "id": "warn.config_ignored",
     "description": "Warning at startup: a config.json value the daemon does not accept. Name is the key, Value the value quoted, Reason why it is refused and Fallback what the daemon reads instead",
-    "other": "herrscher : config.json {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas ({{.Reason}}), donc il le lit comme {{.Fallback}}."
+    "other": "herrscher : config.json {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas, donc il le lit comme {{.Fallback}}"
   },
   {
     "id": "config.fallback.unset",
@@ -1412,7 +1417,7 @@
   {
     "id": "warn.env_ignored",
     "description": "Warning at startup: a switch in the daemon's environment holds neither on nor off. Name is the variable, Value the value quoted, Reason the accepted values and Fallback what the daemon reads instead",
-    "other": "herrscher : {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas ({{.Reason}}), donc il le lit comme {{.Fallback}}."
+    "other": "herrscher : {{.Name}} vaut {{.Value}}, que le daemon n'accepte pas, donc il le lit comme {{.Fallback}}"
   },
   {
     "id": "warn.self_tools_hand_edited",

@@ -28,7 +28,7 @@ func TestTheConfigLineNamesEachIgnoredValueAndWhatIsReadInstead(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := tableOf(t, decoded)
-	for _, want := range []string{`compactAt "150" read as unset (out of range)`, `approvals.pluginWrites "alow" read as ask (the accepted values are allow and ask)`} {
+	for _, want := range []string{`compactAt "150" read as unset: out of range`, `approvals.pluginWrites "alow" read as ask: the accepted values are allow and ask`} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("table:\n%s\nwant %q", out, want)
 		}

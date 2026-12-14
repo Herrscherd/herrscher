@@ -43,7 +43,6 @@ var (
 	errWhatInvalid       = localized.NewSentinel(clitext.HostFaultWhatInvalid, "--what must be code, conversation or both")
 	errRewindNeedsDaemon = localized.NewSentinel(clitext.HostFaultRewindNeedsDaemon, "session rewind is only available from the running daemon")
 	errForkNeedsDaemon   = localized.NewSentinel(clitext.HostFaultForkNeedsDaemon, "session fork is only available from the running daemon")
-	errTurnInFlight      = localized.NewSentinel(clitext.HostFaultTurnInFlight, "has a turn in flight: interrupt it (esc) before rewinding")
 	errCheckpointNumber  = localized.NewSentinel(clitext.HostFaultCheckpointNumber, "checkpoint number must be a positive integer")
 	errNotCheckpointable = localized.NewSentinel(clitext.HostFaultNotCheckpointable, "has no checkpoints: it runs in no worktree of its own")
 	errForkNoWorktree    = localized.NewSentinel(clitext.HostFaultForkNoWorktree, "the new session has no worktree")
@@ -415,7 +414,7 @@ func checkpointIndex(messages *hostMessages, raw string) (int, error) {
 }
 
 func busyRewindError(messages *hostMessages, name string) error {
-	return wrapHost(messages, errTurnInFlight, "session.refused", map[string]any{nameParam: name})
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, nil, "session.turn_in_flight", localized.Params{nameParam: name})}
 }
 
 func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktree, key string) ([]checkpointView, error) {

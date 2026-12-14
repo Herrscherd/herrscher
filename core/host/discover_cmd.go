@@ -105,8 +105,7 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report, ta
 	for _, source := range report.Unavailable {
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverSourceUnavailable, clitext.Params{
 			clitext.ParamSource: source.Source,
-			clitext.ParamReason: translator.Text(reasonKey(source.Reason), nil),
-		}))
+		})+clitext.DetailOf(translator, localized.CauseError(translator.Text(reasonKey(source.Reason), nil))))
 	}
 	if report.Dropped > 0 {
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverDropped, clitext.Params{clitext.ParamCount: report.Dropped}))

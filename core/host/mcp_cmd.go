@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -159,8 +160,7 @@ func mcpWeightLine(text *clitext.Translator, result mcpweight.Result) string {
 	line := text.Text(clitext.ToolWeightFailed, clitext.Params{
 		clitext.ParamName:      result.Name,
 		clitext.ParamTransport: result.Transport,
-		clitext.ParamReason:    text.Text(mcpWeightCauseKey(result.Cause), nil),
-	})
+	}) + clitext.DetailOf(text, localized.CauseError(text.Text(mcpWeightCauseKey(result.Cause), nil)))
 	return withServerStderr(text, line, result.Stderr)
 }
 
@@ -176,9 +176,8 @@ func mcpMeasuredLine(text *clitext.Translator, result mcpweight.Result) string {
 		return line
 	}
 	stopped := text.Text(clitext.ToolWeightStopped, clitext.Params{
-		clitext.ParamName:   result.Name,
-		clitext.ParamReason: text.Text(mcpWeightCauseKey(result.Cause), nil),
-	})
+		clitext.ParamName: result.Name,
+	}) + clitext.DetailOf(text, localized.CauseError(text.Text(mcpWeightCauseKey(result.Cause), nil)))
 	return withServerStderr(text, line+"\n"+stopped, result.Stderr)
 }
 

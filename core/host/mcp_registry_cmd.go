@@ -433,7 +433,7 @@ func causeText(text *clitext.Translator, server state.MCPServer) string {
 	case server.Status == state.MCPFailed && server.Cause == mcpregistry.CauseOAuthUnavailable:
 		return text.Text(clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: server.Name})
 	case server.Status == state.MCPFailed:
-		return text.Text(clitext.MCPListCause, clitext.Params{clitext.ParamReason: text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)})
+		return text.Text(clitext.MCPListCause, nil) + clitext.DetailOf(text, localized.CauseError(text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil)))
 	}
 	return ""
 }

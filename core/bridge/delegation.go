@@ -61,7 +61,7 @@ func delegationBlock(log *slog.Logger, roster contracts.RosterProvider, lang i18
 }
 
 func unreadableRolesLine(log *slog.Logger, agent, cause string, lang i18n.Language) string {
-	text := newBridgeMessages(log).render(lang, "delegation.roles_unreadable", map[string]any{"Name": agent, detailParam: cause})
+	text := newBridgeMessages(log).renderCaused(lang, "delegation.roles_unreadable", map[string]any{"Name": agent}, cause)
 	return "    " + text + "\n"
 }
 

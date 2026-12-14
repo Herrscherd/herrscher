@@ -213,6 +213,8 @@ type State struct {
 	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
 	MCPPending      []string            `json:"mcpPending,omitempty"`
 	People          []Person            `json:"people,omitempty"`
+	Orgs            []Org               `json:"orgs,omitempty"`
+	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	Shares          []Share             `json:"shares,omitempty"`
 	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`

@@ -2,17 +2,19 @@
 package connlog
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+
+	"github.com/Herrscherd/herrscher/core/internal/boundedlines"
 )
 
 const (
@@ -22,13 +24,12 @@ const (
 	journalSuffix  = ".jsonl"
 	rotatedSuffix  = ".1"
 	maxJournalLine = 2 * maxJournal
-	scanStartSize  = 4 << 10
 )
 
 // ErrEncode reports a record that could not be written as one JSON line.
 var ErrEncode = errors.New("connection journal record is not encodable")
 
-// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read can scan back.
+// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read keeps, so Read would skip it.
 var ErrRecordTooLarge = errors.New("connection journal record is too large to read back")
 
 // Store is a directory holding one journal per connection.
@@ -48,7 +49,7 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 
-// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read cannot scan back.
+// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read would skip.
 func (s *Store) Append(connection string, record any) error {
 	line, err := json.Marshal(record)
 	if err != nil {
@@ -74,27 +75,27 @@ func (s *Store) Append(connection string, record any) error {
 	return appendLine(path, line)
 }
 
-// Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less.
-func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
+// Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less, with the number of lines too long to read back that it skipped.
+func (s *Store) Read(connection string, limit int) ([]json.RawMessage, int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	path := s.path(connection)
-	older, err := readLines(path + rotatedSuffix)
+	older, skippedOlder, err := readLines(path + rotatedSuffix)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	current, err := readLines(path)
+	current, skippedCurrent, err := readLines(path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	records := slices.Concat(older, current)
 	if limit > 0 && len(records) > limit {
 		records = slices.Clone(records[len(records)-limit:])
 	}
-	return records, nil
+	return records, skippedOlder + skippedCurrent, nil
 }
 
-// HasCalls reports whether connection has a valid record before its first line too long to read, which is an error when reached first.
+// HasCalls reports whether connection has a valid record, skipping the lines too long to read back.
 func (s *Store) HasCalls(connection string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -108,33 +109,67 @@ func (s *Store) HasCalls(connection string) (bool, error) {
 	return false, nil
 }
 
-func hasRecord(path string) (bool, error) {
-	file, err := os.Open(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
+// SkippedLines reports how many lines of connection, across its rotated and current journal, are too long to read back.
+func (s *Store) SkippedLines(connection string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := s.path(connection)
+	older, err := countSkipped(path + rotatedSuffix)
 	if err != nil {
-		return false, fmt.Errorf("open connection journal: %w", err)
+		return 0, err
 	}
-	found, scanErr := containsRecord(file)
-	closeErr := file.Close()
-	if err := errors.Join(scanErr, closeErr); err != nil {
-		return false, err
+	current, err := countSkipped(path)
+	if err != nil {
+		return 0, err
 	}
-	return found, nil
+	return older + current, nil
 }
 
-func containsRecord(file *os.File) (bool, error) {
-	scanner := newJournalScanner(file)
-	for scanner.Scan() {
-		if isRecord(scanner.Bytes()) {
-			return true, nil
-		}
+func hasRecord(path string) (bool, error) {
+	found := false
+	err := scanFile(path, func(source io.Reader) error {
+		var scanErr error
+		found, scanErr = containsRecord(source)
+		return scanErr
+	})
+	return found, err
+}
+
+func countSkipped(path string) (int, error) {
+	skipped := 0
+	err := scanFile(path, func(source io.Reader) error {
+		return forEachLine(source, func(_ []byte, tooLong bool) bool {
+			if tooLong {
+				skipped++
+			}
+			return false
+		})
+	})
+	if err != nil {
+		return 0, err
 	}
-	if err := scanner.Err(); err != nil {
-		return false, fmt.Errorf("read connection journal: %w", err)
+	return skipped, nil
+}
+
+func scanFile(path string, scan func(source io.Reader) error) error {
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
 	}
-	return false, nil
+	if err != nil {
+		return fmt.Errorf("open connection journal: %w", err)
+	}
+	scanErr := scan(file)
+	return errors.Join(scanErr, file.Close())
+}
+
+func containsRecord(source io.Reader) (bool, error) {
+	found := false
+	err := forEachLine(source, func(line []byte, tooLong bool) bool {
+		found = !tooLong && isRecord(line)
+		return found
+	})
+	return found, err
 }
 
 func (s *Store) path(connection string) string {
@@ -192,37 +227,51 @@ func endsWithNewline(file *os.File) (bool, error) {
 	return last[0] == '\n', nil
 }
 
-func readLines(path string) ([]json.RawMessage, error) {
-	file, err := os.Open(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+func readLines(path string) ([]json.RawMessage, int, error) {
+	var records []json.RawMessage
+	skipped := 0
+	err := scanFile(path, func(source io.Reader) error {
+		var scanErr error
+		records, skipped, scanErr = scanJournal(source)
+		return scanErr
+	})
 	if err != nil {
-		return nil, fmt.Errorf("open connection journal: %w", err)
+		return nil, 0, err
 	}
-	records, scanErr := scanJournal(file)
-	closeErr := file.Close()
-	return records, errors.Join(scanErr, closeErr)
+	return records, skipped, nil
 }
 
-func scanJournal(file *os.File) ([]json.RawMessage, error) {
+func scanJournal(source io.Reader) ([]json.RawMessage, int, error) {
 	var records []json.RawMessage
-	scanner := newJournalScanner(file)
-	for scanner.Scan() {
-		if record, ok := validRecord(scanner.Bytes()); ok {
+	skipped := 0
+	err := forEachLine(source, func(line []byte, tooLong bool) bool {
+		if tooLong {
+			skipped++
+		} else if record, ok := validRecord(line); ok {
 			records = append(records, record)
 		}
+		return false
+	})
+	if err != nil {
+		return nil, 0, err
 	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read connection journal: %w", err)
-	}
-	return records, nil
+	return records, skipped, nil
 }
 
-func newJournalScanner(file *os.File) *bufio.Scanner {
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, scanStartSize), maxJournalLine)
-	return scanner
+func forEachLine(source io.Reader, visit func(line []byte, tooLong bool) bool) error {
+	lines := boundedlines.New(source, maxJournalLine)
+	for {
+		line, err := lines.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read connection journal: %w", err)
+		}
+		if visit(line.Data, line.TooLong) {
+			return nil
+		}
+	}
 }
 
 func isRecord(line []byte) bool {

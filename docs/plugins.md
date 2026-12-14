@@ -305,9 +305,10 @@ cannot write them, since `ui apps set` and `ui apps delete` are kept from sessio
 like `ui prefs`. `set` and `delete` take `--if-revision`, and a stale revision is
 refused with nothing written, as for the profile.
 
-`set` without `--if-revision` only creates. An app that already exists is refused with
-the typed error `errUIAppExists` (text key `cli.host.fault.ui_app_exists`), and nothing
-is written. Replacing an app takes `--if-revision` with the revision that `get` returned.
+`set` without `--if-revision` only creates. When an app with that identifier already
+exists, the command is refused with the message that the person already has an app with
+this identifier, and nothing is written. Replacing an app takes `--if-revision` with the
+revision that `get` returned.
 `list` gives each app a `served` boolean: `true` only when the app is served in the
 person's bundles (valid, and without a collision with an installed plugin of the same
 kind), `false` when it is left out. The verb reuses the per-person cache and the
@@ -323,8 +324,10 @@ changes nothing itself. A binding may read only a shared verb that is read-only,
 is, a verb no plugin owns and that does not write. A binding to a plugin verb or to a
 write verb is refused. To refuse an identifier that collides with an installed plugin,
 the host reads the plugin list, and its error names no plugin. The validated apps are
-cached per person and dropped on each `set` and `delete`. The plugin list and the shared
-verbs are read once per process, so a plugin installed or removed needs a restart.
+cached per person and dropped on each `set` and `delete`. The shared verbs are read once
+per process. The plugin list is read again each time the cache is rebuilt, at the first
+call and after an app write, so a plugin installed or removed is seen at the latest after
+a daemon restart.
 
 The skill `skills/ui-apps` is installed with the other shipped skills. A session agent
 drafts the document and hands it to the person, who installs it from their own shell:

@@ -90,7 +90,7 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	return records, nil
 }
 
-// HasCalls reports whether connection has at least one valid record before any line too long to read, stopping at the first one.
+// HasCalls reports whether connection has a valid record before its first line too long to read, which is an error when reached first.
 func (s *Store) HasCalls(connection string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -271,3 +271,31 @@ func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
 		t.Fatal("HasCalls = true for a journal whose only line is truncated, want false")
 	}
 }
+
+func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
+	store, _ := openStore(t)
+	journal := `{"seq":1}` + "\n" + strings.Repeat("a", 3<<20)
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got {
+		t.Fatal("HasCalls = false for a journal whose first line is a valid record, want true")
+	}
+}
+
+func TestHasCallsFailsOnALineTooLongBeforeAnyRecord(t *testing.T) {
+	store, _ := openStore(t)
+	journal := strings.Repeat("a", 3<<20) + "\n" + `{"seq":2}`
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.HasCalls("provider:arbor"); err == nil {
+		t.Fatal("HasCalls returned no error for a line too long before any record")
+	}
+}

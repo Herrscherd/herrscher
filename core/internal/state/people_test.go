@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func writeRawState(t *testing.T, body map[string]any) string {
@@ -212,4 +214,46 @@ func sameJSON(got, want any) bool {
 	gotJSON, gotErr := json.Marshal(got)
 	wantJSON, wantErr := json.Marshal(want)
 	return gotErr == nil && wantErr == nil && bytes.Equal(gotJSON, wantJSON)
+}
+
+func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	st.Sessions = append(st.Sessions,
+		Session{Name: "mine", Person: "sam"},
+		Session{Name: "guest", Person: "", Guest: true},
+		Session{Name: "orphan", Person: ""},
+	)
+
+	cases := []struct {
+		principal string
+		want      string
+		unlinked  bool
+	}{
+		{principal: "", want: LocalPersonID},
+		{principal: authz.LocalPrincipal, want: LocalPersonID},
+		{principal: "chat:1", want: "sam"},
+		{principal: authz.SessionPrefix + "mine", want: "sam"},
+		{principal: "chat:9", unlinked: true},
+		{principal: authz.SessionPrefix + "guest", unlinked: true},
+		{principal: authz.SessionPrefix + "orphan", unlinked: true},
+		{principal: authz.SessionPrefix + "missing", unlinked: true},
+	}
+	for _, tc := range cases {
+		got, err := st.ActorOfPrincipal(tc.principal)
+		if tc.unlinked {
+			if !errors.Is(err, ErrCallerUnlinked) {
+				t.Fatalf("%q gave %q, %v; want ErrCallerUnlinked", tc.principal, got, err)
+			}
+			continue
+		}
+		if err != nil || got != tc.want {
+			t.Fatalf("%q gave %q, %v; want %q", tc.principal, got, err, tc.want)
+		}
+	}
 }

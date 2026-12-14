@@ -35,7 +35,10 @@ func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) 
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	actor := h.personOfCaller(ctx)
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
 	var token string
 	saved := h.persisted(func() error {
 		issued, setErr := h.st.SetProjectElementVisibility(project.Name, kind, ref, visibility, actor, time.Now())
@@ -71,10 +74,10 @@ func projectElementVisibilityInput(input contracts.Input) (state.ElementVisibili
 }
 
 func (h *Handler) projectAsSeenBy(ctx context.Context, project state.Project) state.Project {
-	person := h.personOfCaller(ctx)
+	viewer := h.viewerOf(ctx)
 	seen := state.Project{ID: project.ID, Name: project.Name, Visibility: project.Visibility}
 	seen.Repos = slices.DeleteFunc(slices.Clone(project.Repos), func(repo string) bool {
-		return !h.st.ElementVisibleTo(project.Name, state.ElementRepo, repo, person, "")
+		return !h.st.ElementVisibleTo(project.Name, state.ElementRepo, repo, viewer, "")
 	})
 	return seen
 }

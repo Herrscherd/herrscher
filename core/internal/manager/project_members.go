@@ -109,7 +109,11 @@ func (h *Handler) projectManaged(ctx context.Context, input contracts.Input) (st
 	if err != nil {
 		return state.Project{}, err
 	}
-	if adminErr := h.st.RequireProjectAdmin(project.Name, h.personOfCaller(ctx)); adminErr != nil {
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return state.Project{}, h.projectFault(project.Name, err)
+	}
+	if adminErr := h.st.RequireProjectAdmin(project.Name, actor); adminErr != nil {
 		return state.Project{}, h.projectFault(project.Name, adminErr)
 	}
 	return project, nil
@@ -120,7 +124,11 @@ func (h *Handler) checkProjectWriter(ctx context.Context, input contracts.Input)
 	if _, known := h.st.FindProject(project); !known {
 		return nil
 	}
-	return h.projectFault(project, h.st.RequireProjectRole(project, h.personOfCaller(ctx), state.ProjectRoleWrite))
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return h.projectFault(project, err)
+	}
+	return h.projectFault(project, h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite))
 }
 
 func (h *Handler) projectHostFor(input contracts.Input, requested string) (string, error) {
@@ -133,7 +141,10 @@ func (h *Handler) projectHostFor(input contracts.Input, requested string) (strin
 }
 
 func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input, project state.Project, change projectChange, text string) (contracts.Result, error) {
-	by := h.personOfCaller(ctx)
+	by, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
 	saved := h.persisted(func() error { return change(by, time.Now()) })
 	if saved != nil {
 		return contracts.Result{}, h.projectFault(project.Name, saved)
@@ -165,6 +176,8 @@ func (h *Handler) projectFault(project string, err error) error {
 		return h.keyed(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
 	case errors.Is(err, state.ErrProjectHostListed):
 		return h.localized(state.ErrProjectHostListed, clitext.ProjectHostListed)
+	case errors.Is(err, state.ErrCallerUnlinked):
+		return h.localized(state.ErrCallerUnlinked, clitext.ProjectCallerUnlinked)
 	case errors.Is(err, state.ErrProjectNotGoverned):
 		return h.localized(state.ErrProjectNotGoverned, clitext.ProjectNotGoverned)
 	case errors.Is(err, state.ErrInviteExpired):
@@ -210,8 +223,8 @@ func projectVisibilityInput(input contracts.Input) (state.Visibility, error) {
 }
 
 func (h *Handler) visibleProjects(ctx context.Context) []state.Project {
-	person := h.personOfCaller(ctx)
+	viewer := h.viewerOf(ctx)
 	return slices.DeleteFunc(h.st.SnapshotProjects(), func(project state.Project) bool {
-		return !h.st.ProjectVisibleTo(project.Name, person)
+		return !h.st.ProjectVisibleTo(project.Name, viewer)
 	})
 }

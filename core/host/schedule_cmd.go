@@ -107,7 +107,11 @@ func requireScheduleWriter(store *state.State, principal authz.Principal, projec
 	if project == "" || principal.ID == authz.LocalPrincipal {
 		return nil
 	}
-	return projectRoleFault(store.RequireProjectRole(project, personOf(store, principal), state.ProjectRoleWrite))
+	actor, err := store.ActorOfPrincipal(principal.ID)
+	if err != nil {
+		return err
+	}
+	return projectRoleFault(store.RequireProjectRole(project, actor, state.ProjectRoleWrite))
 }
 
 func checkNewSchedule(store *state.State, agents agentLookup, definition schedule.Schedule, now time.Time) error {

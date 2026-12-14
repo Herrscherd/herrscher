@@ -1,0 +1,43 @@
+package manager
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestAnUnlinkedHumanCannotChangeAnOpenProject(t *testing.T) {
+	h, _, st := projectFixture(t, t.TempDir())
+	addProjectFixture(t, st, "shop", "api")
+	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.projectAddRun(asPrincipal("chat:9"), args("project", "shop", "member", "sam", "role", "lire"))
+	if !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("an unlinked human must not act as the local owner of an open project: got %v", err)
+	}
+	if project, _ := st.FindProject("shop"); len(project.Members) != 0 {
+		t.Fatalf("the refused add must leave no member behind: %v", project.Members)
+	}
+}
+
+func TestAnUnlinkedHumanCannotJoinAProject(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddPerson(state.Person{ID: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil && !errors.Is(err, state.ErrPersonExists) {
+		t.Fatal(err)
+	}
+	const token = "invitation-token"
+	if err := st.IssueProjectInvite("shop", state.ProjectRoleRead, "sam", state.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.projectJoinRun(asPrincipal("chat:9"), contracts.Input{Rest: []string{token}})
+	if !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("an unlinked human must not join through an invitation: got %v", err)
+	}
+	if right := st.ProjectRightOn("shop", state.LocalPersonID); right.Member {
+		t.Fatal("the local person must not be recorded as a member of the project")
+	}
+}

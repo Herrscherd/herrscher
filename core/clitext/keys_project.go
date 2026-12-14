@@ -62,6 +62,7 @@ const (
 	ProjectInviteExpired   = "cli.project.invite_expired"
 	ProjectInviteUnknown   = "cli.project.invite_unknown"
 	ProjectNotGoverned     = "cli.project.not_governed"
+	ProjectCallerUnlinked  = "cli.project.caller_unlinked"
 	SessionProjectSet      = "cli.session.project_set"
 )
 
@@ -121,6 +122,7 @@ func projectKeys() map[Key][]string {
 		ProjectInviteExpired:             nil,
 		ProjectInviteUnknown:             nil,
 		ProjectNotGoverned:               nil,
+		ProjectCallerUnlinked:            nil,
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
 }

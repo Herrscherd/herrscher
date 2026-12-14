@@ -27,7 +27,10 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 	}
 	now := time.Now()
 	expires := now.Add(projectInviteTTL)
-	issuer := h.personOfCaller(ctx)
+	issuer, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
 	err = h.persisted(func() error {
 		return h.st.IssueProjectInvite(project.Name, role, issuer, state.InviteDigest(token), expires, now)
 	})
@@ -50,9 +53,13 @@ func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (co
 	}
 	var name string
 	var role state.ProjectRole
-	err := h.persisted(func() error {
+	joiner, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault("", err)
+	}
+	err = h.persisted(func() error {
 		var joinErr error
-		name, role, joinErr = h.st.AcceptProjectInvite(state.InviteDigest(token), h.personOfCaller(ctx), time.Now())
+		name, role, joinErr = h.st.AcceptProjectInvite(state.InviteDigest(token), joiner, time.Now())
 		return joinErr
 	})
 	if err != nil {

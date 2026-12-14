@@ -10252,6 +10252,7 @@
   {"id": "cli.project.invite_expired", "description": "Erreur quand une invitation au projet a expiré", "other": "l'invitation a expiré"},
   {"id": "cli.project.invite_unknown", "description": "Erreur quand une invitation au projet est inconnue ou déjà utilisée", "other": "invitation inconnue, ou déjà utilisée"},
   {"id": "cli.project.not_governed", "description": "Erreur quand une invitation vise un projet sans aucun membre", "other": "le projet n'a encore aucun membre : ajoutez un membre avant d'inviter quelqu'un"},
+  {"id": "cli.project.caller_unlinked", "description": "Erreur quand l'appelant n'est lié à aucune personne et n'a aucun droit sur le projet", "other": "votre identifiant n'est lié à aucune personne : demandez à un administrateur du projet de vous ajouter, ou rejoignez avec une invitation"},
   {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"},
   {
     "id": "cli.agent.self_bin_unnamed",

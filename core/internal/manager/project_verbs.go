@@ -73,7 +73,10 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	if !slices.Contains(target.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	}
-	person := h.personOfCaller(ctx)
+	person, actorErr := h.actorOfCaller(ctx)
+	if actorErr != nil {
+		return contracts.Result{}, h.projectFault(project, actorErr)
+	}
 	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(name, person, state.ProjectRoleWrite)); err != nil {
 		return contracts.Result{}, err
 	}
@@ -138,7 +141,7 @@ func (h *Handler) projectShowRun(ctx context.Context, input contracts.Input) (co
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if !h.st.ProjectVisibleTo(project.Name, h.personOfCaller(ctx)) {
+	if !h.st.ProjectVisibleTo(project.Name, h.viewerOf(ctx)) {
 		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
 	return h.projectReply(input, project, projectRow(h, h.projectAsSeenBy(ctx, project)))

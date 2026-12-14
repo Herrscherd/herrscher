@@ -27,6 +27,7 @@ var (
 	ErrUnknownPerson = errors.New("no such person")
 	// ErrIdentityLinked reports an identity that another person already holds.
 	ErrIdentityLinked = errors.New("the identity is already linked to a person")
+	ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
 )
 
 // Person is someone the daemon acts for: sessions, approvals and identities belong to a person.
@@ -87,6 +88,25 @@ func (s *State) PersonOfPrincipal(principal string) string {
 		return person
 	}
 	return LocalPersonID
+}
+
+// ActorOfPrincipal returns the person whose project rights a principal exercises, or ErrCallerUnlinked when it has none.
+func (s *State) ActorOfPrincipal(principal string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case principal == "" || principal == authz.LocalPrincipal:
+		return LocalPersonID, nil
+	case strings.HasPrefix(principal, authz.SessionPrefix):
+		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok && !s.Sessions[idx].Guest && s.Sessions[idx].Person != "" {
+			return s.Sessions[idx].Person, nil
+		}
+	default:
+		if person, linked := s.personOfLocked(principal); linked {
+			return person, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %q", ErrCallerUnlinked, principal)
 }
 
 // PersonOfSession returns the person a session belongs to, or empty when there is no such session.

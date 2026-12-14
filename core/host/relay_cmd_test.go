@@ -188,6 +188,34 @@ func TestConnectionLogShowsTheCallsOldestFirst(t *testing.T) {
 	}
 }
 
+func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/first")
+	for _, foreign := range []any{[]int{1, 2}, "x", nil} {
+		if err = journal.Append("testbackend:work", foreign); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendCall(t, journal, "/second")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	if err != nil {
+		t.Fatalf("connection log with foreign records: %v, want them skipped", err)
+	}
+	first, second := strings.Index(text, "/first"), strings.Index(text, "/second")
+	if first < 0 || second < 0 || first > second {
+		t.Fatalf("log = %q, want /first then /second", text)
+	}
+	if rows := strings.Count(text, "\n") + 1; rows != 2 {
+		t.Fatalf("log = %q, want exactly the two calls", text)
+	}
+}
+
 func TestConnectionLogJSONIsTheRecords(t *testing.T) {
 	journal, err := connlog.Open(t.TempDir())
 	if err != nil {

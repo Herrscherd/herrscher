@@ -223,9 +223,9 @@ func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group co
 func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
 	var body strings.Builder
 	for _, raw := range records {
-		var call keyproxy.Call
-		if err := json.Unmarshal(raw, &call); err != nil {
-			return "", err
+		var call *keyproxy.Call
+		if err := json.Unmarshal(raw, &call); err != nil || call == nil {
+			continue
 		}
 		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),

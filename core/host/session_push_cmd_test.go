@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -42,6 +45,11 @@ func runSessionPush(t *testing.T, st *state.State) (sessionPushView, error) {
 func branchOnBare(t *testing.T, bare, branch string) string {
 	t.Helper()
 	return gitOutput(t, bare, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+}
+
+func refOnBare(t *testing.T, bare, branch string) string {
+	t.Helper()
+	return gitOutput(t, bare, "for-each-ref", "--format=%(objectname)", "refs/heads/"+branch)
 }
 
 func newWipBranch(t *testing.T, work string) {
@@ -203,31 +211,91 @@ func TestSessionPushRefusesRemoteUnauthenticatedWithALocalizedError(t *testing.T
 	}
 }
 
-func TestSessionPushProtectsMainWhateverTheRegisteredBase(t *testing.T) {
+func TestSessionPushProtectsTheDefaultBranchesWhateverTheRegisteredBase(t *testing.T) {
 	cases := []struct {
-		name string
-		base string
+		name       string
+		base       string
+		branch     string
+		baseExists bool
 	}{
-		{"unresolvable base", "-bad"},
-		{"base missing on this repository", "develop"},
+		{"unresolvable base", "-bad", "main", false},
+		{"base missing on this repository", "develop", "main", false},
+		{"master on an existing develop base", "develop", "master", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			work, bare := gitFixture(t)
-			gitIn(t.Context(), t, work, "checkout", "-q", "main")
-			commitFrame(t, work, "on main\n")
-			before := branchOnBare(t, bare, "main")
+			if tc.baseExists {
+				gitIn(t.Context(), t, work, "branch", tc.base, "main")
+			}
+			gitIn(t.Context(), t, work, "checkout", "-q", "-B", tc.branch)
+			commitFrame(t, work, "on "+tc.branch+"\n")
+			before := refOnBare(t, bare, tc.branch)
 
 			_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work, Base: tc.base}))
 			if err == nil {
-				t.Fatal("push of main succeeded")
+				t.Fatalf("push of %s succeeded", tc.branch)
 			}
 			if want := englishSessionGitText(t, clitext.SessionPushBase); err.Error() != want {
 				t.Fatalf("error = %q, want %q", err.Error(), want)
 			}
-			if got := branchOnBare(t, bare, "main"); got != before {
-				t.Fatalf("origin main moved from %s to %s", before, got)
+			if got := refOnBare(t, bare, tc.branch); got != before {
+				t.Fatalf("origin %s moved from %s to %s", tc.branch, before, got)
 			}
 		})
 	}
+}
+
+func TestSessionPushRunsItsRemoteGitWithoutATerminalPrompt(t *testing.T) {
+	work, _ := gitFixture(t)
+	newWipBranch(t, work)
+	calls := shimRemoteGit(t)
+	t.Setenv("GIT_TERMINAL_PROMPT", "")
+	if err := os.Unsetenv("GIT_TERMINAL_PROMPT"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work})); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(readFileOrFail(t, calls)), "\n") {
+		command, prompt, _ := strings.Cut(line, " ")
+		seen[command] = true
+		if prompt != "0" {
+			t.Fatalf("git %s ran with GIT_TERMINAL_PROMPT=%s, want 0", command, prompt)
+		}
+	}
+	for _, command := range []string{"ls-remote", "push"} {
+		if !seen[command] {
+			t.Fatalf("git %s never ran through the recording shim", command)
+		}
+	}
+}
+
+func shimRemoteGit(t *testing.T) string {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls.log")
+	script := "#!/bin/sh\n" +
+		"case \"$1\" in ls-remote|push) echo \"$1 ${GIT_TERMINAL_PROMPT-unset}\" >> '" + calls + "' ;; esac\n" +
+		"exec '" + realGit + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return calls
+}
+
+func readFileOrFail(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }

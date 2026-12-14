@@ -22,6 +22,8 @@ var (
 	ErrShareTargetUnknown = errors.New("herrscher: no person with that identifier: the share is not created")
 	// ErrShareKindUnsupported reports a share toward a kind of target the daemon does not keep yet.
 	ErrShareKindUnsupported = errors.New("herrscher: the daemon only shares a connection with a person")
+	// ErrSharePermission reports a share refused because its writer does not hold the right the caller asked for.
+	ErrSharePermission = errors.New("herrscher: the share was refused: its writer does not hold the right on this connection")
 )
 
 // Share lets a target use a connection at a level, within a scope. It is not a secret: it lives beside the connection marks.
@@ -84,6 +86,20 @@ func (s *State) shareOfLocked(connID, person string) (Share, bool) {
 func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.putShareLocked(share, computed)
+}
+
+// PutShareWhen stores a share only while permit accepts the right actor holds on its connection, the check and the write sharing one lock.
+func (s *State) PutShareWhen(share Share, computed func() (map[string]bool, error), actor string, permit func(Right) bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !permit(s.rightOnLocked(share.Connection, actor)) {
+		return ErrSharePermission
+	}
+	return s.putShareLocked(share, computed)
+}
+
+func (s *State) putShareLocked(share Share, computed func() (map[string]bool, error)) error {
 	if err := s.checkShareLocked(share, computed); err != nil {
 		return err
 	}

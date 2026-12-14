@@ -18,6 +18,7 @@ const (
 	originRemote   = "origin"
 	gitMissingKey  = 1
 	gitDetachedKey = 1
+	gitUnbornKey   = 1
 )
 
 type prOriginError struct {
@@ -48,15 +49,17 @@ func prOriginRepo(ctx context.Context, dir string) (contracts.ForgeRepoRef, erro
 }
 
 func missingOriginCause(err error) error {
-	var exited *exec.ExitError
-	if errors.As(err, &exited) && exited.ExitCode() == gitMissingKey {
+	if exitedWith(err, gitMissingKey) {
 		return errPRNoOrigin
 	}
 	return err
 }
 
 func branchPushed(ctx context.Context, dir, branch string, env []string) (bool, error) {
-	head, err := prGit(ctx, dir, nil, "rev-parse", "HEAD")
+	head, err := prGit(ctx, dir, nil, "rev-parse", "--verify", "--quiet", "HEAD")
+	if exitedWith(err, gitUnbornKey) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -80,8 +83,12 @@ func (p sessionPRs) currentBranch(ctx context.Context, dir string) (string, bool
 }
 
 func detachedHead(err error) bool {
+	return exitedWith(err, gitDetachedKey)
+}
+
+func exitedWith(err error, code int) bool {
 	var exited *exec.ExitError
-	return errors.As(err, &exited) && exited.ExitCode() == gitDetachedKey
+	return errors.As(err, &exited) && exited.ExitCode() == code
 }
 
 func defaultBranch(ctx context.Context, dir string) (string, error) {

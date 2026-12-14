@@ -14,10 +14,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 // Decision is one operator answer inside a composition change. There are two
@@ -100,7 +102,7 @@ func restoreComposition(messages *clitext.Messages, dir string, saved map[string
 				err = nil
 			}
 		} else {
-			err = os.WriteFile(path, body, modeFile)
+			err = atomicfile.Write(path, body, modeFile)
 		}
 		if err != nil {
 			return failure(messages, err, clitext.ManageRestoreFailed, clitext.Params{clitext.ParamPath: name, clitext.ParamErr: err.Error()})

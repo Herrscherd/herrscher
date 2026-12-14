@@ -1,6 +1,6 @@
 //go:build !windows
 
-package devices
+package atomicfile
 
 import (
 	"errors"

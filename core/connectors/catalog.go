@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const (

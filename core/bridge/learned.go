@@ -10,8 +10,8 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 type skillSource interface {

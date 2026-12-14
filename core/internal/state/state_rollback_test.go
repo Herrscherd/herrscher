@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestAddSessionRollsBackWhenTheWriteFails(t *testing.T) {

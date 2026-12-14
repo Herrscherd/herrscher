@@ -16,7 +16,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (

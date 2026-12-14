@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // StateLockPath is the lock a daemon holds for the whole time it serves. It sits

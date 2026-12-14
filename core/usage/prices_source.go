@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 // PricesURL is the LiteLLM price list the cost of the transcripts is computed from.

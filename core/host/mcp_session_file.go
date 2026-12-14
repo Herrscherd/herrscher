@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -87,27 +88,9 @@ func writeSessionConfig(dir string, body []byte) (string, error) {
 	if err := os.MkdirAll(dir, mcpSessionDirOK); err != nil {
 		return "", err
 	}
-	tmp, err := os.CreateTemp(dir, ".mcp-*")
-	if err != nil {
+	path := filepath.Join(dir, mcpSessionFile)
+	if err := atomicfile.Write(path, body, mcpSessionMode); err != nil {
 		return "", err
 	}
-	tmpPath := tmp.Name()
-	if err := fillPrivateFile(tmp, body); err != nil {
-		return "", errors.Join(err, os.Remove(tmpPath))
-	}
-	path := filepath.Join(dir, mcpSessionFile)
-	if err := os.Rename(tmpPath, path); err != nil {
-		return "", errors.Join(err, os.Remove(tmpPath))
-	}
 	return path, nil
-}
-
-func fillPrivateFile(file *os.File, body []byte) error {
-	if err := file.Chmod(mcpSessionMode); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	if _, err := file.Write(body); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	return file.Close()
 }

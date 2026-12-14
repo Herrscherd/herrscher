@@ -17,11 +17,11 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const (
@@ -37,7 +37,6 @@ const (
 	serverKeyFile      = "server-key.pem"
 	serialBytes        = 16
 	authorityLockFile  = "authority.lock"
-	temporarySuffix    = ".tmp-"
 	serialTopBitMask   = 0x7f
 	clockSkew          = time.Minute
 	pemECKey           = "EC PRIVATE KEY"
@@ -129,17 +128,8 @@ func unspecifiedHost(host string) bool {
 }
 
 func sweepTemporaries(dir string) error {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
+	if err := atomicfile.SweepDir(dir, ".pem"); err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.Contains(entry.Name(), temporarySuffix) {
-			continue
-		}
-		if err := removeTemporary(filepath.Join(dir, entry.Name())); err != nil {
-			return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-		}
 	}
 	return nil
 }
@@ -460,36 +450,8 @@ func writePair(certPath, keyPath string, der []byte, key *ecdsa.PrivateKey) erro
 }
 
 func writePrivate(path string, data []byte) error {
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+temporarySuffix+"*")
-	if err != nil {
+	if err := atomicfile.Write(path, data, privateFileMode); err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-	}
-	temporary := file.Name()
-	if err := writeSynced(file, data); err != nil {
-		return fmt.Errorf("%w: %w", ErrAuthorityFiles, errors.Join(err, removeTemporary(temporary)))
-	}
-	if err := os.Rename(temporary, path); err != nil {
-		return fmt.Errorf("%w: %w", ErrAuthorityFiles, errors.Join(err, removeTemporary(temporary)))
-	}
-	if err := syncDirectory(filepath.Dir(path)); err != nil {
-		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-	}
-	return nil
-}
-
-func writeSynced(file *os.File, data []byte) error {
-	if _, err := file.Write(data); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	if err := file.Sync(); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	return file.Close()
-}
-
-func removeTemporary(name string) error {
-	if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
 	}
 	return nil
 }

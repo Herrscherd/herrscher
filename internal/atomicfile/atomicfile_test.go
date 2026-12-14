@@ -1,6 +1,7 @@
 package atomicfile
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -210,4 +211,46 @@ func TestSweepDirOfAMissingDirectoryIsNotAnError(t *testing.T) {
 	if err := SweepDir(filepath.Join(t.TempDir(), "absent"), ".jsonl"); err != nil {
 		t.Fatalf("SweepDir of a missing directory: %v", err)
 	}
+}
+
+func TestReadersNeverSeeAPartialReplacement(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state")
+	first := bytes.Repeat([]byte("a"), 1<<16)
+	second := bytes.Repeat([]byte("b"), 1<<16)
+	if err := Write(path, first, 0o600); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	stop := make(chan struct{})
+	var readers sync.WaitGroup
+	readers.Add(1)
+	go func() {
+		defer readers.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Errorf("read during replacement: %v", err)
+				return
+			}
+			if !bytes.Equal(raw, first) && !bytes.Equal(raw, second) {
+				t.Errorf("reader saw %d bytes that are neither the old nor the new file", len(raw))
+				return
+			}
+		}
+	}()
+	for round := range 200 {
+		content := first
+		if round%2 == 0 {
+			content = second
+		}
+		if err := Write(path, content, 0o600); err != nil {
+			t.Fatalf("Write round %d: %v", round, err)
+		}
+	}
+	close(stop)
+	readers.Wait()
 }

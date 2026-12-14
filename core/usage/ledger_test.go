@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 func discardLog() *slog.Logger {

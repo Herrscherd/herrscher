@@ -27,6 +27,9 @@ func Write(path string, data []byte, perm os.FileMode) error {
 	if err := os.Rename(name, path); err != nil {
 		return fmt.Errorf("write %s: %w", path, errors.Join(err, remove(name)))
 	}
+	if err := syncDirectory(filepath.Dir(path)); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
 	return nil
 }
 

@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const reserveSuffix = ".reserve"

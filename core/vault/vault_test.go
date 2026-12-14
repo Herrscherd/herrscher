@@ -18,7 +18,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const sentinel = "sk-sentinel-7f3a91c2-do-not-print"

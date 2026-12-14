@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // Retention is how long a daily ledger file is kept before it is pruned.

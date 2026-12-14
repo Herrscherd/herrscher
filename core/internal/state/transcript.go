@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/timeline"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 // KindTurnInterrupted marks the transcript entry that records a turn ended without a reply.

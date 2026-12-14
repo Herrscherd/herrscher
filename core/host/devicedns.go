@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -11,10 +10,12 @@ import (
 
 	"github.com/hashicorp/mdns"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/discovery"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -27,11 +28,11 @@ const (
 )
 
 var (
-	errAnnounceDisabled  = errors.New("the local network announcement is switched off by deviceAnnounce")
-	errAnnounceNoDirect  = errors.New("no direct device listener runs to announce")
-	errAnnounceNoAddress = errors.New("no address of the direct device listener can be announced")
-	errAnnounceStart     = errors.New("the local network announcement could not start")
-	errAnnounceStopped   = errors.New("the daemon is stopping and announces nothing more")
+	errAnnounceDisabled  = localized.NewSentinel(clitext.HostFaultAnnounceDisabled, "the local network announcement is switched off by deviceAnnounce")
+	errAnnounceNoDirect  = localized.NewSentinel(clitext.HostFaultAnnounceNoDirect, "no direct device listener runs to announce")
+	errAnnounceNoAddress = localized.NewSentinel(clitext.HostFaultAnnounceNoAddress, "no address of the direct device listener can be announced")
+	errAnnounceStart     = localized.NewSentinel(clitext.HostFaultAnnounceStart, "the local network announcement could not start")
+	errAnnounceStopped   = localized.NewSentinel(clitext.HostFaultAnnounceStopped, "the daemon is stopping and announces nothing more")
 )
 
 type pairingAnnouncer interface {

@@ -11,7 +11,7 @@ import (
 func TestSessionArchivedWhileItsBridgeStartsIsNotLeftLive(t *testing.T) {
 	h := newTestHub(t)
 	name := "archived-mid-start-" + newTurnID()
-	sess := state.Session{Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	if err := h.st.AddSession(sess); err != nil {
 		t.Fatal(err)
 	}

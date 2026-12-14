@@ -1,6 +1,8 @@
 package host
 
-import "github.com/Herrscherd/herrscher/core/internal/agent"
+import (
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+)
 
 const (
 	paramName       = "name"
@@ -22,8 +24,10 @@ const (
 	kindWorker      = "worker"
 	kindAgent       = "agent"
 	kindSchedule    = "schedule"
+	kindProject     = "project"
 	liveSessionKind = "live session"
 	kindTerminal    = "terminal"
+	kindVariable    = "variable"
 	roleSession     = "session"
 	roleLead        = "lead"
 	roleParent      = "parent"

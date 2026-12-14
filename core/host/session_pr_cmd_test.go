@@ -180,7 +180,7 @@ func prState(t *testing.T, dir, language string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Language: language}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Language: language}); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -199,7 +199,7 @@ func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Regist
 
 func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	res, err := reg.Dispatch(withLocalPrincipal(t.Context()), append([]string{nsSession, verbPR}, args...))
+	res, err := reg.Dispatch(WithLocalOperator(t.Context()), append([]string{nsSession, verbPR}, args...))
 	if err != nil {
 		return "", err
 	}

@@ -126,7 +126,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	isolateSeedAgent(t, dir, "reviewer")
 	path := filepath.Join(dir, "state.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Name: "solo", ChannelID: "channel", Agent: "reviewer"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Agent: "reviewer"}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("solo")

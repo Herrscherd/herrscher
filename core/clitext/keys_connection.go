@@ -14,9 +14,15 @@ const (
 	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
 	CmdParamConnectionSession             = "cli.help.param.connection.session"
 	CmdParamConnectionLimit               = "cli.help.param.connection.limit"
+	CmdParamConnectionGroup               = "cli.help.param.connection.group"
+	HostConnectionLogGroup                = "cli.host.connection.log_group"
+	HostFaultConnectionLogRight           = "cli.host.fault.connection_log_right"
 	HostConnectionRevoked                 = "cli.host.connection.revoked"
 	HostConnectionLogEmpty                = "cli.host.connection.log_empty"
+	HostConnectionLogNone                 = "cli.host.connection.log_none"
+	HostConnectionLogTruncated            = "cli.host.connection.log_truncated"
 	HostConnectionLogRow                  = "cli.host.connection.log_row"
+	HostConnectionLogCut                  = "cli.host.connection.log_cut"
 	HostConnectionAdded                   = "cli.host.connection.added"
 	HostConnectionDefault                 = "cli.host.connection.default"
 	HostConnectionRow                     = "cli.host.connection.row"
@@ -32,6 +38,7 @@ const (
 	HostFaultSignInKindMissing            = "cli.host.fault.sign_in_kind_missing"
 	HostFaultConnectionNoAuth             = "cli.host.fault.connection_no_token"
 	HostFaultConnectionLimit              = "cli.host.fault.connection_limit"
+	HostFaultConnectionLimitMaximum       = "cli.host.fault.connection_limit_maximum"
 	HostFaultAuthExhausted                = "cli.host.fault.token_exhausted"
 	HostFaultAuthRefused                  = "cli.host.fault.token_refused"
 	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
@@ -81,9 +88,15 @@ func connectionKeys() map[Key][]string {
 		CmdHelpConnectionLog:                  nil,
 		CmdParamConnectionSession:             nil,
 		CmdParamConnectionLimit:               nil,
+		CmdParamConnectionGroup:               nil,
+		HostConnectionLogGroup:                {ParamConnection},
+		HostFaultConnectionLogRight:           nil,
 		HostConnectionRevoked:                 {ParamCount},
 		HostConnectionLogEmpty:                nil,
+		HostConnectionLogNone:                 nil,
+		HostConnectionLogTruncated:            nil,
 		HostConnectionLogRow:                  {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},
+		HostConnectionLogCut:                  nil,
 		HostConnectionAdded:                   {ParamID},
 		HostConnectionDefault:                 {ParamID},
 		HostConnectionRow:                     {ParamID, ParamType, ParamOwner, ParamSource, ParamDefault, ParamLastUsed},
@@ -102,6 +115,7 @@ func connectionKeys() map[Key][]string {
 		HostFaultSignInKindMissing:            nil,
 		HostFaultConnectionNoAuth:             nil,
 		HostFaultConnectionLimit:              nil,
+		HostFaultConnectionLimitMaximum:       nil,
 		HostFaultAuthExhausted:                nil,
 		HostFaultAuthRefused:                  nil,
 		CmdHelpConnectionShare:                nil,

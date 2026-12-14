@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -19,7 +19,7 @@ const (
 	paramSinceTurn = "since-turn"
 )
 
-var errSessionWatchLocalOnly = errors.New("session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
+var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
 func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
 	return contracts.New(nsSession, "watch").

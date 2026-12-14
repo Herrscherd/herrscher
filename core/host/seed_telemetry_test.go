@@ -15,7 +15,7 @@ func TestSeedTurnIsExportedAsASpan(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return seedBackend{reply: "fait"}, nil
 	}
-	sess := state.Session{Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{
 		desk:        seedDesk(t),
 		persists:    newPersistWrites(),

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -79,7 +80,7 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 
 func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
 	t.Helper()
-	lease, err := relayLease(connection, relayOwner{Session: session})
+	lease, err := relayLease(connection, relayOwner{Session: session, Person: state.LocalPersonID})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
 	}
@@ -133,14 +134,14 @@ func TestRevokeVerbReportsTheCountAndNeedsAReference(t *testing.T) {
 	relay.attach(proxy, nil)
 	messages := clitext.NewMessages()
 
-	text, err := revokeRelayedGrants(withLocalPrincipal(t.Context()), messages, i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := revokeRelayedGrants(WithLocalOperator(t.Context()), messages, i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if text != "2 grants ended" {
 		t.Fatalf("reply = %q, want %q", text, "2 grants ended")
 	}
-	if _, err := revokeRelayedGrants(withLocalPrincipal(t.Context()), messages, i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+	if _, err := revokeRelayedGrants(WithLocalOperator(t.Context()), messages, i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
 		t.Fatalf("no reference: err = %v, want errConnectionRefMissing", err)
 	}
 }
@@ -159,7 +160,7 @@ func TestRemovingAConnectionThroughItsVerbEndsItsGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := reg.Dispatch(withLocalPrincipal(t.Context()), []string{"connection", "remove", "testbackend:work"}); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{"connection", "remove", "testbackend:work"}); err != nil {
 		t.Fatalf("connection remove: %v", err)
 	}
 	if left := relay.revoke("testbackend:work", ""); left != 0 {
@@ -177,13 +178,41 @@ func TestConnectionLogShowsTheCallsOldestFirst(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	first, second := strings.Index(text, "/first"), strings.Index(text, "/second")
 	if first < 0 || second < 0 || first > second {
 		t.Fatalf("log = %q, want /first then /second", text)
+	}
+}
+
+func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/first")
+	for _, foreign := range []any{[]int{1, 2}, "x", nil} {
+		if err = journal.Append("testbackend:work", foreign); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendCall(t, journal, "/second")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	if err != nil {
+		t.Fatalf("connection log with foreign records: %v, want them skipped", err)
+	}
+	first, second := strings.Index(text, "/first"), strings.Index(text, "/second")
+	if first < 0 || second < 0 || first > second {
+		t.Fatalf("log = %q, want /first then /second", text)
+	}
+	if rows := strings.Count(text, "\n") + 1; rows != 2 {
+		t.Fatalf("log = %q, want exactly the two calls", text)
 	}
 }
 
@@ -198,7 +227,7 @@ func TestConnectionLogJSONIsTheRecords(t *testing.T) {
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
 	input.JSON = true
 
-	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +250,7 @@ func TestConnectionLogLimitKeepsTheLatestCalls(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: "1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +264,7 @@ func TestConnectionLogRefusesALimitThatIsNotAPositiveNumber(t *testing.T) {
 	relay.attach(nil, nil)
 	for _, raw := range []string{"0", "-3", "many"} {
 		input := connectionInput(map[string]string{connRefParam: "testbackend:work", connLimitParam: raw})
-		if _, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input); !errors.Is(err, errConnectionLimit) {
+		if _, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input); !errors.Is(err, errConnectionLimit) {
 			t.Fatalf("limit %q: err = %v, want errConnectionLimit", raw, err)
 		}
 	}
@@ -249,7 +278,7 @@ func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	text, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
+	text, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:nobody"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +290,7 @@ func TestConnectionLogOfAnUnknownConnectionIsEmpty(t *testing.T) {
 func TestConnectionLogNeedsAReference(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, nil)
-	if _, err := connectionLogText(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
+	if _, err := connectionLogText(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(nil)); !errors.Is(err, errConnectionRefMissing) {
 		t.Fatalf("err = %v, want errConnectionRefMissing", err)
 	}
 }
@@ -339,7 +368,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, &journalSpy{})
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1"}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: state.LocalPersonID}
 
 	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

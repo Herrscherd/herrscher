@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -32,12 +33,12 @@ const (
 )
 
 var (
-	errConnectorProposalName      = errors.New("name a proposal (see the proposals verb of its family)")
-	errConnectorProposalMissing   = errors.New("no proposal of that identifier is waiting")
-	errConnectorProposalOperation = errors.New("the proposal names an operation this connector does not propose")
-	errConnectorProposalBusy      = errors.New("the proposal is being decided: try again once it is done")
-	errConnectorProposalsRead     = errors.New("the waiting proposals cannot be read from their ledger")
-	errConnectorProposalsWrite    = errors.New("the waiting proposals cannot be written to their ledger")
+	errConnectorProposalName      = localized.NewSentinel(clitext.HostFaultConnectorProposalName, "name a proposal (see the proposals verb of its family)")
+	errConnectorProposalMissing   = localized.NewSentinel(clitext.HostFaultConnectorProposalMissing, "no proposal of that identifier is waiting")
+	errConnectorProposalOperation = localized.NewSentinel(clitext.HostFaultConnectorProposalOperation, "the proposal names an operation this connector does not propose")
+	errConnectorProposalBusy      = localized.NewSentinel(clitext.HostFaultConnectorProposalBusy, "the proposal is being decided: try again once it is done")
+	errConnectorProposalsRead     = localized.NewSentinel(clitext.HostFaultConnectorProposalsRead, "the waiting proposals cannot be read from their ledger")
+	errConnectorProposalsWrite    = localized.NewSentinel(clitext.HostFaultConnectorProposalsWrite, "the waiting proposals cannot be written to their ledger")
 )
 
 type proposalsFullError struct {

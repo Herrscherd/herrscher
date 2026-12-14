@@ -8,11 +8,12 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const contractsModule = "github.com/Herrscherd/herrscher-contracts"
 
-var errNoVersions = clitext.SentinelError("no published versions")
+var errNoVersions = localized.CauseError("no published versions")
 
 // PluginVersion is one row of `herrscher plugin list`: what is compiled in, what
 // the operator asked to hold still, and what could be taken instead.

@@ -31,6 +31,13 @@ func (n *sessionNotices) emit(session string, event contracts.Event) {
 	n.publish(session, event)
 }
 
+func (n *sessionNotices) notice(session string, notice contracts.Notice) {
+	if session == "" {
+		return
+	}
+	n.emit(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+}
+
 func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecord) error {
 	if err := p.store.RefreshPullRequest(name, record); err != nil {
 		return err
@@ -55,5 +62,5 @@ func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
 	if !claimed {
 		return
 	}
-	p.notices.emit(name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+	p.notices.notice(name, notice)
 }

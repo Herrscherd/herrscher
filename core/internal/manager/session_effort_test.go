@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -23,7 +22,7 @@ func TestSessionCreateAppendsTheCheckedEffortToItsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5", "effort", "high")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5", "effort", "high")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -46,7 +45,7 @@ func TestSessionCreateRefusesAnEffortTheModelDoesNotOffer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5", "effort", "max"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5", "effort", "max"))
 	if !errors.Is(err, errEffortNotOffered) {
 		t.Fatalf("error = %v, want the effort refusal", err)
 	}
@@ -63,7 +62,7 @@ func TestSessionCreateWithoutAnEffortSkipsTheEffortCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("a create without --effort must not call the effort check: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); strings.Contains(sess.Cmd, "--effort") {

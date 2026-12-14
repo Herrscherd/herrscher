@@ -126,7 +126,7 @@ func TestSessionHistoryAttachesALateEntryToItsTurn(t *testing.T) {
 
 func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "quiet", ChannelID: "c1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "quiet", ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), lang: i18n.English, st: st}

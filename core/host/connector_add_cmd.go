@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -33,14 +34,14 @@ const (
 )
 
 var (
-	errConnectorAddOutside    = errors.New("add from the daemon is how a session asks the operator for an instance; from a terminal, run `herrscher <family> add`")
-	errConnectorAddParameter  = errors.New("add takes a name, --kind, --folders, --agents and the settings of the kinds that are not secret; never a secret, which the operator types in a terminal")
-	errConnectorAddKind       = errors.New("add needs --kind")
-	errConnectorAddValue      = errors.New("an add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
-	errConnectorAddFolder     = errors.New("an add folder holds a backquote")
-	errConnectorSignInBusy    = errors.New("another sign in is waiting for the operator: try again once it ends")
-	errConnectorSignInLate    = errors.New("the operator did not sign in before the deadline, so nothing was connected")
-	errConnectorSignInNowhere = errors.New("none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`")
+	errConnectorAddOutside    = localized.NewSentinel(clitext.HostFaultConnectorAddOutside, "add from the daemon is how a session asks the operator for an instance; from a terminal, run `herrscher <family> add`")
+	errConnectorAddParameter  = localized.NewSentinel(clitext.HostFaultConnectorAddParameter, "add takes a name, --kind, --folders, --agents and the settings of the kinds that are not secret; never a secret, which the operator types in a terminal")
+	errConnectorAddKind       = localized.NewSentinel(clitext.HostFaultConnectorAddKind, "add needs --kind")
+	errConnectorAddValue      = localized.NewSentinel(clitext.HostFaultConnectorAddValue, "an add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
+	errConnectorAddFolder     = localized.NewSentinel(clitext.HostFaultConnectorAddFolder, "an add folder holds a backquote")
+	errConnectorSignInBusy    = localized.NewSentinel(clitext.HostFaultConnectorSignInBusy, "another sign in is waiting for the operator: try again once it ends")
+	errConnectorSignInLate    = localized.NewSentinel(clitext.HostFaultConnectorSignInLate, "the operator did not sign in before the deadline, so nothing was connected")
+	errConnectorSignInNowhere = localized.NewSentinel(clitext.HostFaultConnectorSignInNowhere, "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`")
 )
 
 type addRequest struct {
@@ -178,7 +179,7 @@ func (v *connectorVerbs) addSettings(input contracts.Input) ([]addSetting, error
 	return settings, nil
 }
 
-var errConnectorAddSetting = errors.New("add needs every setting that is not a secret and that its kind requires")
+var errConnectorAddSetting = localized.NewSentinel(clitext.HostFaultConnectorAddSetting, "add needs every setting that is not a secret and that its kind requires")
 
 type missingSettingError struct {
 	Kind    string
@@ -351,20 +352,28 @@ func (v *connectorVerbs) signInAndAdd(ctx context.Context, caller connectors.Cal
 	return v.runSignIn(ctx, caller.Session, instance)
 }
 
-func (v *connectorVerbs) ownerOf(caller connectors.Caller) string {
-	if owner := v.store.PersonOfSession(caller.Session); owner != "" {
-		return owner
+func (v *connectorVerbs) ownerOf(caller connectors.Caller) (string, error) {
+	if caller.Session == "" {
+		return state.LocalPersonID, nil
 	}
-	return state.LocalPersonID
+	return requiredPersonOf(v.store, authz.SessionPrincipal(caller.Session))
 }
 
 func (v *connectorVerbs) checkClaim(caller connectors.Caller, request addRequest) error {
-	return v.store.CheckNewConnection(connectorConnectionID(v.family, request.name.String()), v.ownerOf(caller))
+	owner, err := v.ownerOf(caller)
+	if err != nil {
+		return err
+	}
+	return v.store.CheckNewConnection(connectorConnectionID(v.family, request.name.String()), owner)
 }
 
 func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, request addRequest) error {
 	name := request.name.String()
-	err := v.store.AttachConnection(connectorConnectionID(v.family, name), v.family, v.ownerOf(caller), request.makeDefault)
+	owner, ownerErr := v.ownerOf(caller)
+	if ownerErr != nil {
+		return ownerErr
+	}
+	err := v.store.AttachConnection(connectorConnectionID(v.family, name), v.family, owner, request.makeDefault)
 	if err == nil {
 		return nil
 	}

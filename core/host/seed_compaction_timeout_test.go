@@ -59,7 +59,7 @@ func seedWithAutomaticCompactionAndPublish(backend contracts.Backend, timeout ti
 			return backend, nil
 		},
 	}
-	sess := state.Session{Name: "seed-a", Vendor: backendfixture.Kind, ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "seed-a", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-1", nil, runtime)
 }
 

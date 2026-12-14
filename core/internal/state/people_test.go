@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func writeRawState(t *testing.T, body map[string]any) string {
@@ -40,11 +42,14 @@ func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
 func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *testing.T) {
 	path := writeRawState(t, map[string]any{
 		"format":   CurrentFormat,
-		"sessions": []map[string]any{{"name": "alpha", "channelID": "c1"}, {"name": "beta", "agent": "coder", "channelID": "c2"}},
+		"sessions": []map[string]any{{"name": "alpha", "channelID": "c1"}, {"name": "beta", "agent": "coder", "channelID": "c2"}, {"name": "visitor", "channelID": "c3", "guest": true}},
 	})
 	st, err := LoadState(path)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := st.PersonOfSession("visitor"); got != "" {
+		t.Fatalf("the guest session belongs to %q after the migration, want nobody", got)
 	}
 	if got := st.SnapshotPeople(); !sameJSON(got, localOnly()) {
 		t.Fatalf("migrated people = %+v, want only the local person", got)
@@ -166,7 +171,7 @@ func TestLinkingTheSameIdentityTwiceKeepsOneCopy(t *testing.T) {
 	}
 }
 
-func TestASessionWithoutAPersonBelongsToTheLocalPerson(t *testing.T) {
+func TestASessionAddedWithoutAPersonBelongsToNobody(t *testing.T) {
 	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -174,8 +179,8 @@ func TestASessionWithoutAPersonBelongsToTheLocalPerson(t *testing.T) {
 	if err := st.AddSession(Session{Name: "alpha", ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := st.PersonOfSession("alpha"); got != LocalPersonID {
-		t.Fatalf("alpha belongs to %q, want local", got)
+	if got := st.PersonOfSession("alpha"); got != "" {
+		t.Fatalf("alpha belongs to %q, want nobody", got)
 	}
 	if got := st.PersonOfSession("missing"); got != "" {
 		t.Fatalf("an unknown session belongs to %q, want nobody", got)
@@ -212,4 +217,46 @@ func sameJSON(got, want any) bool {
 	gotJSON, gotErr := json.Marshal(got)
 	wantJSON, wantErr := json.Marshal(want)
 	return gotErr == nil && wantErr == nil && bytes.Equal(gotJSON, wantJSON)
+}
+
+func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	st.Sessions = append(st.Sessions,
+		Session{Name: "mine", Person: "sam"},
+		Session{Name: "guest", Person: "", Guest: true},
+		Session{Name: "orphan", Person: ""},
+	)
+
+	refused := []string{""}
+	for _, principal := range refused {
+		if _, err := st.ActorOfPrincipal(principal); !errors.Is(err, ErrCallerUnlinked) {
+			t.Fatalf("%q gave err %v; want ErrCallerUnlinked", principal, err)
+		}
+	}
+
+	cases := []struct {
+		principal  string
+		wantPerson string
+	}{
+		{principal: authz.LocalPrincipal, wantPerson: LocalPersonID},
+		{principal: "chat:1", wantPerson: "sam"},
+		{principal: authz.SessionPrefix + "mine", wantPerson: "sam"},
+		{principal: "chat:9", wantPerson: ""},
+		{principal: authz.SessionPrefix + "guest", wantPerson: ""},
+		{principal: authz.SessionPrefix + "orphan", wantPerson: ""},
+		{principal: authz.SessionPrefix + "missing", wantPerson: ""},
+		{principal: "unverified:" + authz.LocalPrincipal, wantPerson: ""},
+	}
+	for _, tc := range cases {
+		got, err := st.ActorOfPrincipal(tc.principal)
+		if err != nil || got.Principal != tc.principal || got.Person != tc.wantPerson {
+			t.Fatalf("%q gave %+v, %v; want person %q", tc.principal, got, err, tc.wantPerson)
+		}
+	}
 }

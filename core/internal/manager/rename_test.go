@@ -17,7 +17,7 @@ func TestSessionRenameCarriesTheTranscriptAndTheJournal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "avant")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "avant")); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := st.FindSession("avant")
@@ -87,7 +87,7 @@ func TestSessionRenameRefusesTheImpossible(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"un", "deux"} {
-		if _, err := h.sessionCreateRun(context.Background(), args("name", n)); err != nil {
+		if _, err := h.sessionCreateRun(localCtx(), args("name", n)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -114,7 +114,7 @@ func TestSessionRenameCarriesTheSchedulesThatTargetIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "avant")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "avant")); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{Name: "veille", Session: "avant", Task: "regarde", Every: "1h", CreatedAt: "2026-01-01T00:00:00Z"}); err != nil {
@@ -148,7 +148,7 @@ func TestSessionRenameWarnsWhenAScheduleOwnsTheName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "schedule-veille")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "schedule-veille")); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{Name: "veille", Agent: "scout", Task: "regarde", Every: "1h", CreatedAt: "2026-01-01T00:00:00Z"}); err != nil {

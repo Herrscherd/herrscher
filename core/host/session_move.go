@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -29,17 +31,17 @@ const (
 )
 
 var (
-	errMoveNoName         = errors.New("name the session to move with --name")
-	errMoveNoHost         = errors.New("name the host to move the session to with --host")
-	errMoveSameHost       = errors.New("the session already runs on that host: name another host to move it")
-	errMoveBusy           = errors.New("the session is in a turn or has messages waiting: move it between two turns")
-	errMoveFailed         = errors.New("the session move stopped and the session stays on its origin host")
-	errMoveScratch        = errors.New("a scratch session has no worktree to move")
-	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
-	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
-	errMoveHandoffRefused = errors.New("the destination did not take the conversation handoff")
-	errMoveStopping       = errors.New("the daemon is stopping: ask for the move again once it is back")
-	errMovePending        = errors.New("a move of this session already waits for the end of its turn: wait for it to run before asking again")
+	errMoveNoName         = localized.NewSentinel(clitext.HostFaultMoveNoName, "name the session to move with --name")
+	errMoveNoHost         = localized.NewSentinel(clitext.HostFaultMoveNoHost, "name the host to move the session to with --host")
+	errMoveSameHost       = localized.NewSentinel(clitext.HostFaultMoveSameHost, "the session already runs on that host: name another host to move it")
+	errMoveBusy           = localized.NewSentinel(clitext.HostFaultMoveBusy, "the session is in a turn or has messages waiting: move it between two turns")
+	errMoveFailed         = localized.NewSentinel(clitext.HostFaultMoveFailed, "the session move stopped and the session stays on its origin host")
+	errMoveScratch        = localized.NewSentinel(clitext.HostFaultMoveScratch, "a scratch session has no worktree to move")
+	errMoveRunDir         = localized.NewSentinel(clitext.HostFaultMoveRunDir, "the session runs in a subdirectory of its worktree: that layout cannot move yet")
+	errMoveNotGit         = localized.NewSentinel(clitext.HostFaultMoveNotGit, "the destination project is not a git repository: nothing to carry the session into")
+	errMoveHandoffRefused = localized.NewSentinel(clitext.HostFaultMoveHandoffRefused, "the destination did not take the conversation handoff")
+	errMoveStopping       = localized.NewSentinel(clitext.HostFaultMoveStopping, "the daemon is stopping: ask for the move again once it is back")
+	errMovePending        = localized.NewSentinel(clitext.HostFaultMovePending, "a move of this session already waits for the end of its turn: wait for it to run before asking again")
 )
 
 type moveTarget struct {
@@ -214,10 +216,13 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
+	if err := d.checkWriter(ctx, sess); err != nil {
+		return "", err
+	}
 	if sess.Host == destination {
 		return "", errMoveSameHost
 	}
-	if err := d.checkDestination(destination, sess.Project); err != nil {
+	if err := d.checkDestination(destination, sess); err != nil {
 		return "", err
 	}
 	if principalOf(ctx).Session == name {
@@ -233,7 +238,28 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))
 }
 
-func (d moveDeps) checkDestination(destination, project string) error {
+func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
+	actor, err := d.store.ActorOfPrincipal(principalOf(ctx).ID)
+	if err != nil {
+		return err
+	}
+	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite))
+}
+
+func projectRoleFault(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+		return fmt.Errorf("%w: %w", errProjectRoleTooLow, err)
+	}
+	return err
+}
+
+func (d moveDeps) checkDestination(destination string, sess state.Session) error {
+	if _, err := d.store.SessionProjectHost(sess.Name, destinationHostName(destination)); err != nil {
+		return projectHostFault(err)
+	}
 	if destination == "" {
 		return nil
 	}
@@ -241,7 +267,21 @@ func (d moveDeps) checkDestination(destination, project string) error {
 	if !ok {
 		return unknownHost(d.store, destination, "")
 	}
-	return checkProject(host, project)
+	return checkProject(host, sess.Project)
+}
+
+func destinationHostName(destination string) string {
+	if destination == "" {
+		return state.LocalHost
+	}
+	return destination
+}
+
+func projectHostFault(err error) error {
+	if errors.Is(err, state.ErrProjectHostUnknown) {
+		return fmt.Errorf("%w: %w", errProjectHostDenied, err)
+	}
+	return err
 }
 
 func (d moveDeps) execute(ctx context.Context, name, destination string, wait bool) (string, error) {
@@ -287,7 +327,7 @@ func (d moveDeps) checkAtExecution(name, destination string) (state.Session, err
 	if sess.Host == destination {
 		return state.Session{}, errMoveSameHost
 	}
-	return sess, d.checkDestination(destination, sess.Project)
+	return sess, d.checkDestination(destination, sess)
 }
 
 func (d moveDeps) deferred(name, destination string) func(ctx context.Context) {

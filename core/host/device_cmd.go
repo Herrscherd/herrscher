@@ -17,12 +17,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errDeviceIDMissing   = errors.New("name a device (see `device list`)")
-	errDeviceCodeMissing = errors.New("name the pairing code that `device pair` printed")
-	errDeviceNeedsRoles  = errors.New("the device verbs need a role table: grant a role with `role grant` first, until then only the local operator runs them")
+	errDeviceIDMissing   = localized.NewSentinel(clitext.HostDeviceIDMissing, "name a device (see `device list`)")
+	errDeviceCodeMissing = localized.NewSentinel(clitext.HostDeviceCodeMissing, "name the pairing code that `device pair` printed")
+	errDeviceNeedsRoles  = localized.NewSentinel(clitext.DeviceFaultNeedsRoles, "the device verbs need a role table: grant a role with `role grant` first, until then only the local operator runs them")
 )
 
 type deviceView struct {

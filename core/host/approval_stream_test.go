@@ -298,7 +298,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 
 	runtime := oneShotSeedRuntime{messages: newHostMessages(), warnings: io.Discard, publish: es.Publish}
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English)}
-	gate := attachOneShotTaps(driver, state.Session{Name: "seed"}, runtime)
+	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed"}, runtime)
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	sessions.observe("seed", driver)
 	approvals := newApprovalTable(io.Discard)

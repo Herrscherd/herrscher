@@ -37,7 +37,7 @@ func TestOneShotSeedReturnsOnlyAfterTheTurnIsObserved(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
-	sess := state.Session{Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend}
 
 	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, runtime)
@@ -80,7 +80,7 @@ func TestOneShotSeedReturnsWithinItsGraceWhenObserveNeverReturns(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
-	sess := state.Session{Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
 
 	type outcome struct {
@@ -159,7 +159,7 @@ func TestOneShotSeedConsolidatesOnlyAfterTheBridgeReturns(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
-	sess := state.Session{Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, joinGrace: 2 * gatedHoldWindow}
 
 	returned := make(chan error, 1)

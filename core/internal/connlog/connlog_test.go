@@ -1,7 +1,9 @@
 package connlog
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -185,5 +187,176 @@ func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
 	}
 	if seqs[0] == 1 {
 		t.Fatalf("read %v kept the oldest generation past its rotation", seqs)
+	}
+}
+
+func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
+	store, _ := openStore(t)
+	path := store.path("provider:arbor")
+	journal := []byte(`{"seq":1}` + "\n" + `{"seq":2,"padd` + "\n" + `{"seq":3}` + "\n")
+	if err := os.WriteFile(path, journal, fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatalf("Read: %v, want the truncated line skipped", err)
+	}
+	if _, err := json.Marshal(records); err != nil {
+		t.Fatalf("marshal read records: %v", err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("read %v, want [1 3]", got)
+	}
+}
+
+func TestAppendAfterATruncatedLineStartsANewLine(t *testing.T) {
+	store, _ := openStore(t)
+	path := store.path("provider:arbor")
+	if err := os.WriteFile(path, []byte(`{"seq":1}`+"\n"+`{"seq":2,"padd`), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	appendAll(t, store, "provider:arbor", entry{Seq: 3})
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("read %v, want [1 3]", got)
+	}
+}
+
+func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
+	const connection = "provider:arbor"
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{name: "absent journal", want: false},
+		{name: "empty current journal", files: map[string]string{"": ""}, want: false},
+		{name: "current journal of blanks only", files: map[string]string{"": " \n\t\n"}, want: false},
+		{name: "current journal with a call", files: map[string]string{"": "{\"seq\":1}\n"}, want: true},
+		{name: "only the rotated generation", files: map[string]string{rotatedSuffix: "{\"seq\":1}\n"}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := openStore(t)
+			for suffix, content := range tt.files {
+				if err := os.WriteFile(store.path(connection)+suffix, []byte(content), fileMode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := store.HasCalls(connection)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("HasCalls = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
+	store, _ := openStore(t)
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(`{"seq":1,"ver`), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got {
+		t.Fatal("HasCalls = true for a journal whose only line is truncated, want false")
+	}
+}
+
+func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
+	store, _ := openStore(t)
+	journal := `{"seq":1}` + "\n" + strings.Repeat("a", 3<<20)
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got {
+		t.Fatal("HasCalls = false for a journal whose first line is a valid record, want true")
+	}
+}
+
+func TestHasCallsFailsOnALineTooLongBeforeAnyRecord(t *testing.T) {
+	store, _ := openStore(t)
+	journal := strings.Repeat("a", 3<<20) + "\n" + `{"seq":2}`
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.HasCalls("provider:arbor"); err == nil {
+		t.Fatal("HasCalls returned no error for a line too long before any record")
+	}
+}
+
+func recordOfLineLength(t *testing.T, length int) entry {
+	t.Helper()
+	probe, err := json.Marshal(entry{Seq: 1, Padding: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overhead := len(probe) - 1
+	return entry{Seq: 1, Padding: strings.Repeat("x", length-1-overhead)}
+}
+
+func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	appendAll(t, store, connection, entry{Seq: 1})
+	before, err := os.ReadFile(store.path(connection))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
+	if !errors.Is(err, ErrRecordTooLarge) {
+		t.Fatalf("Append = %v, want ErrRecordTooLarge", err)
+	}
+	after, err := os.ReadFile(store.path(connection))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("refused record changed the current journal")
+	}
+	if _, statErr := os.Stat(store.path(connection) + rotatedSuffix); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("refused record rotated the journal (stat: %v)", statErr)
+	}
+	records, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 1 || got[0] != 1 {
+		t.Fatalf("read %v after a refused record, want [1]", got)
+	}
+}
+
+func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	appendAll(t, store, connection, recordOfLineLength(t, maxJournalLine), entry{Seq: 2})
+
+	records, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatalf("Read: %v, want the record at the limit read back", err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 2 {
+		t.Fatalf("read %v, want [1 2]", got)
+	}
+	if len(records[0]) != maxJournalLine-1 {
+		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), maxJournalLine-1)
 	}
 }

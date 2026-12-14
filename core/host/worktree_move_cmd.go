@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -12,11 +11,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errMoveForeignPath = errors.New("the move may only act on a session worktree this instance recorded under its repository")
-	errMoveManifest    = errors.New("the move manifest is not valid JSON")
+	errMoveForeignPath = localized.NewSentinel(clitext.HostFaultMoveForeignPath, "the move may only act on a session worktree this instance recorded under its repository")
+	errMoveManifest    = localized.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
 )
 
 func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts worktreeFlags) error {

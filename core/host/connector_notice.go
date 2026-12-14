@@ -2,12 +2,13 @@ package host
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -15,7 +16,7 @@ const (
 	withdrawWarnAfter = 3
 )
 
-var errNoticeWithdrawPending = errors.New("the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds")
+var errNoticeWithdrawPending = localized.NewSentinel(clitext.HostFaultNoticeWithdrawPending, "the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds")
 
 type noticeKey struct {
 	instance string

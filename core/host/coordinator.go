@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -211,6 +212,9 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		return "", wrapHost(c.messages, err, "coordination.wrap", nil)
 	}
 	c.unmarkOrphan(bName)
+	if contracts.PrincipalFrom(ctx) == "" {
+		ctx = WithLocalOperator(ctx)
+	}
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,
 		Project: from.Project,
@@ -312,7 +316,7 @@ func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, na
 	return worker, nil
 }
 
-func (c *coordinator) resolveRole(operation string, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
+func (c *coordinator) resolveRole(operation localized.Key, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
 	if target.WorkerModelsErr != nil {
 		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, operation, nil)
 	}

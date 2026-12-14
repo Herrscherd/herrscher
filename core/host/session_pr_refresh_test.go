@@ -112,7 +112,7 @@ func TestPRStatusStillReadsThePullRequestWhenTheStateCannotBeSaved(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.AddSession(state.Session{Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
+	if err = st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if err = st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {

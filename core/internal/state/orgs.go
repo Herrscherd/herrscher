@@ -1,13 +1,14 @@
 package state
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // OrgRole is the role a person holds in an organisation. It is not a daemon role: an organisation admin gets no authz role from it.
@@ -37,7 +38,7 @@ var (
 	// ErrOrgOwnsConnections reports a departure of the last member of an organisation that still owns connections.
 	ErrOrgOwnsConnections = errors.New("the organisation still owns connections, so its last member cannot leave")
 	// ErrConnectionNotMember reports a request or an answer that would reach an organisation connection for a person who is not a member of its organisation.
-	ErrConnectionNotMember = errors.New("herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access")
+	ErrConnectionNotMember = localized.NewSentinel(clitext.HostFaultConnectionNotMember, "herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access")
 	// ErrConnectionAlreadyInOrg reports a move of a connection the organisation already owns.
 	ErrConnectionAlreadyInOrg = errors.New("the connection already belongs to this organisation")
 	// ErrInviteUnknown reports an invitation that is not held, or was already used.
@@ -92,12 +93,6 @@ func OrgOwner(org string) string {
 // OrgOfOwner returns the organisation a connection owner names, if it names one.
 func OrgOfOwner(owner string) (string, bool) {
 	return strings.CutPrefix(owner, OrgOwnerPrefix)
-}
-
-// InviteDigest is the value the daemon stores in place of an invitation token.
-func InviteDigest(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
 }
 
 // SnapshotOrgs returns a copy of the organisations.
@@ -387,5 +382,5 @@ func (s *State) otherAdminsLocked(orgIdx int, person string) int {
 }
 
 func pruneInvites(invites []OrgInvite, now time.Time) []OrgInvite {
-	return slices.DeleteFunc(slices.Clone(invites), func(invite OrgInvite) bool { return !now.Before(invite.ExpiresAt) })
+	return dropExpired(invites, func(invite OrgInvite) time.Time { return invite.ExpiresAt }, now)
 }

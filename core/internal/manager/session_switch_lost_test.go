@@ -73,7 +73,7 @@ func TestSessionSwitchNamesTheLostSessionWhenRestartAndRollbackFail(t *testing.T
 func switchWithLostRollback(t *testing.T, path string, lang i18n.Language, restartErr error) error {
 	t.Helper()
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "42", Type: "text", Vendor: "banyan", Cmd: "banyan"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "42", Type: "text", Vendor: "banyan", Cmd: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	sup := &jammedRestartSup{t: t, statePath: path, restartErr: restartErr}

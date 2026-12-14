@@ -52,6 +52,7 @@ func TestRevokeRefusesAUserWithoutTheManageRight(t *testing.T) {
 	if !strings.Contains(err.Error(), "Gérer") {
 		t.Fatalf("refusal %q does not name the Gérer right", err)
 	}
+	requireAccessRefusedNotice(t, err)
 }
 
 func TestRevokeRefusesAShareHolderBelowAdministrator(t *testing.T) {
@@ -91,8 +92,8 @@ func TestLogRefusesAUserWithoutTheManageRight(t *testing.T) {
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
 	relay := shareTestRelay(t, shareTestConnection)
 	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
-	if !errors.Is(err, errConnectionRight) {
-		t.Fatalf("err = %v, want errConnectionRight", err)
+	if !errors.Is(err, errConnectionLogRight) {
+		t.Fatalf("err = %v, want errConnectionLogRight", err)
 	}
 }
 
@@ -266,7 +267,7 @@ func TestRevokeBySessionAllowsThePersonOfTheSession(t *testing.T) {
 	if err := store.AddSession(state.Session{Name: "s-ana", Person: "ana"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "s-local"}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s-local"}); err != nil {
 		t.Fatal(err)
 	}
 	relay := shareTestRelay(t)

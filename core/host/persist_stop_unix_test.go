@@ -53,7 +53,7 @@ func unblockTranscript(path string) {
 
 func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struct{} {
 	t.Helper()
-	sink := h.liveSink(t.Context(), state.Session{Name: name, ChannelID: "c1"})
+	sink := h.liveSink(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"})
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
@@ -187,7 +187,7 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 	taking := newBlockingCheckpoints()
 	h.checkpoints = taking
 	t.Cleanup(taking.unblock)
-	sess := state.Session{Name: name, Incarnation: "inc_test", ChannelID: "c1", Worktree: t.TempDir()}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "inc_test", ChannelID: "c1", Worktree: t.TempDir()}
 	taken := runInBackground(func() { h.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
 	select {
 	case <-taking.entered:

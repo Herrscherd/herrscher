@@ -299,7 +299,7 @@ func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
 func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
-	lead := state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"}
+	lead := state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"}
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
 		lead, &seeded)

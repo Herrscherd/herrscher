@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -26,7 +27,7 @@ const seedTurnTimeout = 120 * time.Second
 
 const seedJoinGrace = 2 * time.Second
 
-var errSeedWithoutApprovalDesk = errors.New("the seed runtime has no approval desk")
+var errSeedWithoutApprovalDesk = localized.NewSentinel(clitext.HostFaultSeedWithoutApprovalDesk, "the seed runtime has no approval desk")
 
 type oneShotSeedRuntime struct {
 	messages        *hostMessages
@@ -112,7 +113,8 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if runtime.shares == nil {
 		runtime.shares = newShareLedger(store)
 	}
-	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess)
+	memProject, _ := sess.MemoryRoots()
+	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject))
 	if err != nil {
 		return "", localizeHostError(runtime.messages, runtime.cliMessages, runtime.languageOf(sess)(), err)
 	}

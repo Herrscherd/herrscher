@@ -33,7 +33,7 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 		slog.Warn("account fallback skipped, vendor not resolved", "err", err)
 		return planned, nil
 	}
-	if h.fallback.TokenConnection(ctx, h.personOfCaller(ctx), vendor) {
+	if actor, err := h.actorOfCaller(ctx); err == nil && actor.Linked() && h.fallback.TokenConnection(ctx, actor.Person, vendor) {
 		return "", nil
 	}
 	choice := h.fallback.Balance(ctx, vendor, planned)
@@ -67,17 +67,17 @@ func (h *Handler) fallbackTargetUsable(hostName string, runtime runtimeChoice, a
 func (h *Handler) announceAccount(ctx context.Context, req createRequest, channelID string) {
 	for _, notice := range []*contracts.Notice{req.notice, req.outage} {
 		if notice != nil {
-			h.notifyChannel(ctx, req, channelID, *notice)
+			h.notifyChannel(ctx, req.name, req, channelID, *notice)
 		}
 	}
 }
 
-func (h *Handler) notifyChannel(ctx context.Context, req createRequest, channelID string, notice contracts.Notice) {
+func (h *Handler) notifyChannel(ctx context.Context, session string, req createRequest, channelID string, notice contracts.Notice) {
 	var gateways []string
 	if req.adopted != "" {
 		gateways = req.options.gateways
 	}
 	if h.notices != nil {
-		h.notices.Notify(ctx, req.home, gateways, channelID, h.noticeLanguage(req.lang), notice)
+		h.notices.Notify(ctx, session, req.home, gateways, channelID, h.noticeLanguage(req.lang), notice)
 	}
 }

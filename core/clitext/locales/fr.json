@@ -7492,6 +7492,81 @@
     "other": "réponse postée dans un fil de revue de la pull request #{{.Number}}"
   },
   {
+    "id": "cli.help.cmd.session.pr.approve",
+    "description": "Help of the command session pr approve",
+    "other": "approuver la pull request d'une session par une revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.request_changes",
+    "description": "Help of the command session pr request-changes",
+    "other": "demander des modifications sur la pull request d'une session, avec le texte de la revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.merge",
+    "description": "Help of the command session pr merge",
+    "other": "fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne"
+  },
+  {
+    "id": "cli.help.param.session.pr.verdict_body",
+    "description": "Help of the parameter body of session pr approve and request-changes",
+    "other": "le texte de la revue, en Markdown (obligatoire pour request-changes)"
+  },
+  {
+    "id": "cli.help.param.session.pr.confirm",
+    "description": "Help of the parameter confirm of session pr merge",
+    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+  },
+  {
+    "id": "cli.session.pr.approved",
+    "description": "Reply of session pr approve",
+    "other": "pull request #{{.Number}} approuvée"
+  },
+  {
+    "id": "cli.session.pr.changes_requested",
+    "description": "Reply of session pr request-changes",
+    "other": "modifications demandées sur la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.merged",
+    "description": "Reply of session pr merge",
+    "other": "pull request #{{.Number}} fusionnée par un commit de fusion"
+  },
+  {
+    "id": "cli.session.pr.head_moved",
+    "description": "Error: the head of the pull request is no longer the one the action named",
+    "other": "la tête de la pull request #{{.Number}} n'est plus {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_unrecorded",
+    "description": "Error: the session records no head for its pull request",
+    "other": "la pull request #{{.Number}} n'a pas de tête enregistrée : lance d'abord session pr status, rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_unconfirmed",
+    "description": "Error: session pr merge ran without a valid --confirm head",
+    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_refused",
+    "description": "Error: the forge refused the merge with the state of the pull request",
+    "other": "le forge a refusé la fusion de la pull request #{{.Number}} : elle est {{.Merge}}"
+  },
+  {
+    "id": "cli.session.pr.review_body_required",
+    "description": "Error: session pr request-changes ran with no text",
+    "other": "une demande de modifications exige un texte : rien n'a été envoyé à la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.write_refused",
+    "description": "Error: the forge refused the review or the merge as invalid",
+    "other": "le forge a refusé l'écriture sur la pull request #{{.Number}} comme invalide"
+  },
+  {
+    "id": "cli.session.pr.review_unsupported",
+    "description": "Error: the forge plugin cannot move a pull request through review",
+    "other": "le forge {{.Forge}} ne permet pas d'approuver, de demander des modifications ni de fusionner une pull request depuis herrscher"
+  },
+  {
     "id": "cli.health.facts.rtk",
     "description": "Faits de la sonde rtk quand rtk est installé",
     "other": "rtk {{.Version}} : les agents peuvent faire condenser leur sortie Bash par rtk, désactivé par défaut et par agent"

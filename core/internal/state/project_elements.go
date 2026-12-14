@@ -81,6 +81,8 @@ func DefaultElementVisibility(kind ElementKind) ElementVisibility {
 	switch kind {
 	case ElementRepo, ElementMemory:
 		return ElementProject
+	case ElementSchedule, ElementSession:
+		return ElementPrivate
 	}
 	return ElementPrivate
 }

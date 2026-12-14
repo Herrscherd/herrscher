@@ -86,7 +86,7 @@ func TestEachPublicLinkGetsAFreshToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPrivate, "alice", orgNow()); err != nil {
+	if _, err = st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPrivate, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	second, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
@@ -105,15 +105,15 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alice", "carol"} {
-		if err := st.AddPerson(Person{ID: person, Name: person}); err != nil {
-			t.Fatal(err)
+		if addErr := st.AddPerson(Person{ID: person, Name: person}); addErr != nil {
+			t.Fatal(addErr)
 		}
 	}
-	if err := st.AddProject(Project{Name: "herrscher", Repos: []string{"herrscher"}}); err != nil {
-		t.Fatal(err)
+	if addErr := st.AddProject(Project{Name: "herrscher", Repos: []string{"herrscher"}}); addErr != nil {
+		t.Fatal(addErr)
 	}
-	if err := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, "alice", orgNow()); err != nil {
-		t.Fatal(err)
+	if addErr := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, "alice", orgNow()); addErr != nil {
+		t.Fatal(addErr)
 	}
 	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
 	if err != nil {

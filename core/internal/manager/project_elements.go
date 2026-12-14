@@ -35,10 +35,10 @@ func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) 
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	by := h.personOfCaller(ctx)
+	actor := h.personOfCaller(ctx)
 	var token string
 	saved := h.persisted(func() error {
-		issued, setErr := h.st.SetProjectElementVisibility(project.Name, kind, ref, visibility, by, time.Now())
+		issued, setErr := h.st.SetProjectElementVisibility(project.Name, kind, ref, visibility, actor, time.Now())
 		token = issued
 		return setErr
 	})

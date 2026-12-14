@@ -44,7 +44,7 @@ func TestAPrivateRepositoryIsHiddenFromAReadOnlyMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := admin.Data().(string); !strings.Contains(got, "web") {
+	if got, isText := admin.Data().(string); !isText || !strings.Contains(got, "web") {
 		t.Fatalf("admin sees %q, want web too", got)
 	}
 }
@@ -63,8 +63,8 @@ func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text, _ := res.Data().(string)
-	if !strings.Contains(text, "lnk_") {
+	text, isText := res.Data().(string)
+	if !isText || !strings.Contains(text, "lnk_") {
 		t.Fatalf("reply %q carries no link token", text)
 	}
 	if st.ProjectElementVisibility("shop", state.ElementSession, "lead") != state.ElementPublicLink {

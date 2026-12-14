@@ -18,13 +18,13 @@ func TestAnInvitedPersonJoinsWithTheInvitedRole(t *testing.T) {
 	name, role, err := st.AcceptProjectInvite(InviteDigest("token-bob"), "bob", orgNow())
 	must(t, err)
 	if name != "herrscher" || role != ProjectRoleWrite {
-		t.Fatalf("joined %q as %q, want herrscher as ecrire", name, role)
+		t.Fatalf("joined %q as %q, want herrscher as write", name, role)
 	}
 	if err := st.RequireProjectRole("herrscher", "bob", ProjectRoleWrite); err != nil {
 		t.Fatalf("bob cannot write after joining: %v", err)
 	}
 	if !errors.Is(st.RequireProjectAdmin("herrscher", "bob"), ErrProjectRole) {
-		t.Fatal("bob manages the project through an ecrire invitation")
+		t.Fatal("bob manages the project through an write invitation")
 	}
 	project, _ := st.FindProject("herrscher")
 	last := project.Journal[len(project.Journal)-1]

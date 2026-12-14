@@ -61,7 +61,7 @@ func TestAWriterSessionPassesTheProjectRoleCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := recordAs(st, authz.Principal{ID: "chat:2", Session: "lead"}); errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("an ecrire member's session was refused: %v", err)
+		t.Fatalf("an write member's session was refused: %v", err)
 	}
 }
 

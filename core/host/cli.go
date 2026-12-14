@@ -224,6 +224,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
 	addApprovalModeHelp(reg)
+	addProjectHelp(reg)
 	return reg
 }
 

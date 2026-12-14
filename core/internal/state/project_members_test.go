@@ -97,7 +97,7 @@ func TestAnOrgMemberInheritsTheOrgRole(t *testing.T) {
 		t.Fatalf("org member does not inherit the org's project role: %v", err)
 	}
 	if !errors.Is(st.RequireProjectAdmin("herrscher", "carol"), ErrProjectRole) {
-		t.Fatal("org role of ecrire granted admin")
+		t.Fatal("org role of write granted admin")
 	}
 }
 
@@ -209,7 +209,7 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 	must(t, st.CreateOrg("vsk", "carol"))
 	must(t, st.AddProjectRepo("herrscher", "banyan", "alice"))
 	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, "alice", orgNow()))
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "banyan", ElementOrg, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "banyan", VisibilityOrg, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), "alice", orgNow()))
@@ -218,7 +218,7 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 	if !slices.Equal(project.Repos, []string{"herrscher", "banyan"}) {
 		t.Fatalf("repos after the org left = %v, want both kept", project.Repos)
 	}
-	if got := st.ProjectElementVisibility("herrscher", ElementRepo, "banyan"); got != ElementOrg {
+	if got := st.ProjectElementVisibility("herrscher", ElementRepo, "banyan"); got != VisibilityOrg {
 		t.Fatalf("repository visibility after the org left = %q, want org", got)
 	}
 	if err := st.RequireProjectAdmin("herrscher", "alice"); err != nil {
@@ -233,7 +233,7 @@ func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.CreateOrg("vsk", "carol"))
 	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, "alice", orgNow()))
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementMemory, "notes", ElementOrg, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementMemory, "notes", VisibilityOrg, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", Person: "alice"}))
@@ -246,7 +246,7 @@ func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	if kept, ok := st.FindProject("herrscher"); !ok || kept.ID != project.ID {
 		t.Fatalf("the project did not survive its org leaving: %+v", kept)
 	}
-	if got := st.ProjectElementVisibility("herrscher", ElementMemory, "notes"); got != ElementOrg {
+	if got := st.ProjectElementVisibility("herrscher", ElementMemory, "notes"); got != VisibilityOrg {
 		t.Fatalf("the memory element changed to %q after the org left", got)
 	}
 	after, _ := st.FindSession("lead")

@@ -59,7 +59,7 @@ func TestOnlyTheAdminChangesAnElementVisibility(t *testing.T) {
 
 func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	h, st := governedShopWithRepos(t)
-	res, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "lead", "visibility", "public-link"))
+	res, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "lead", "visibility", "public"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +67,8 @@ func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	if !isText || !strings.Contains(text, "lnk_") {
 		t.Fatalf("reply %q carries no link token", text)
 	}
-	if st.ProjectElementVisibility("shop", state.ElementSession, "lead") != state.ElementPublicLink {
-		t.Fatal("the public-link visibility was not recorded")
+	if st.ProjectElementVisibility("shop", state.ElementSession, "lead") != state.VisibilityPublic {
+		t.Fatal("the public visibility was not recorded")
 	}
 }
 

@@ -48,10 +48,10 @@ func TestAWriterPassesTheRoleCheckToForgetAndUnlink(t *testing.T) {
 	}
 	principal := authz.Principal{ID: "chat:2", Session: "lead"}
 	if err := forgetAs(st, principal); errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("an ecrire member was refused forget: %v", err)
+		t.Fatalf("an write member was refused forget: %v", err)
 	}
 	if err := unlinkAs(st, principal); errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("an ecrire member was refused unlink: %v", err)
+		t.Fatalf("an write member was refused unlink: %v", err)
 	}
 }
 

@@ -30,7 +30,7 @@ func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "ecrire"))
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "write"))
 	if err != nil {
 		t.Fatalf("the admin issues an invitation: %v", err)
 	}
@@ -42,13 +42,13 @@ func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 		t.Fatalf("max does not write: %v", err)
 	}
 	if !errors.Is(st.RequireProjectAdmin("shop", "max"), state.ErrProjectRole) {
-		t.Fatal("max holds more than ecrire")
+		t.Fatal("max holds more than write")
 	}
 }
 
 func TestAReadOnlyMemberCannotInviteToTheProject(t *testing.T) {
 	h, _ := governedShop(t)
-	_, err := h.projectInviteRun(asPrincipal("chat:2"), args("project", "shop", "role", "ecrire"))
+	_, err := h.projectInviteRun(asPrincipal("chat:2"), args("project", "shop", "role", "write"))
 	if !errors.Is(err, state.ErrProjectRole) {
 		t.Fatalf("a read-only member must not invite: got %v", err)
 	}
@@ -59,7 +59,7 @@ func TestAnAdminRevokesAnInvitationSoItCannotBeJoined(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "ecrire"))
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "write"))
 	if err != nil {
 		t.Fatalf("the admin issues an invitation: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestAnAdminRevokesAnInvitationSoItCannotBeJoined(t *testing.T) {
 
 func TestAReadOnlyMemberCannotRevokeAnInvitation(t *testing.T) {
 	h, _ := governedShop(t)
-	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "ecrire"))
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "write"))
 	if err != nil {
 		t.Fatalf("the admin issues an invitation: %v", err)
 	}

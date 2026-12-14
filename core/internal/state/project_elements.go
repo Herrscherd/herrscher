@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -26,77 +25,55 @@ const (
 	ElementSession ElementKind = "session"
 )
 
-// ElementVisibility says who may see one element of a project. It is set per element and starts from the kind of the element.
-type ElementVisibility string
-
-const (
-	// ElementPrivate shows the element to the admins of the project only.
-	ElementPrivate ElementVisibility = "private"
-	// ElementProject shows the element to every member of the project.
-	ElementProject ElementVisibility = "project"
-	// ElementOrg shows the element to the members of the organisations the project holds, and to its direct members.
-	ElementOrg ElementVisibility = "org"
-	// ElementPublicLink shows the element to anyone holding its link token, and to every member.
-	ElementPublicLink ElementVisibility = "public-link"
-)
+// ElementKinds lists every element kind a project can hold.
+func ElementKinds() []ElementKind {
+	return []ElementKind{ElementRepo, ElementMemory, ElementSchedule, ElementSession}
+}
 
 // ProjectActionElement is the journal action of an element visibility change.
 const ProjectActionElement = "element.visibility"
 
 var (
-	// ErrUnknownElementKind reports an element kind that is neither repo, memory, schedule nor session.
-	ErrUnknownElementKind = errors.New("the element kind must be repo, memory, schedule or session")
-	// ErrUnknownElementVisibility reports a visibility that is neither private, project, org nor public-link.
-	ErrUnknownElementVisibility = errors.New("the element visibility must be private, project, org or public-link")
+	// ErrUnknownElementKind reports an element kind that is not one of ElementKinds.
+	ErrUnknownElementKind = errors.New("unknown element kind")
 )
 
-// ProjectElement is one element of a project whose visibility differs from the start its kind gives. Token is the opaque link of a public-link element, empty otherwise.
+// ProjectElement is one element of a project whose visibility differs from the start its kind gives. Token is the opaque link of a public element, empty otherwise.
 type ProjectElement struct {
-	Kind       ElementKind       `json:"kind"`
-	Ref        string            `json:"ref"`
-	Visibility ElementVisibility `json:"visibility"`
-	Token      string            `json:"token,omitempty"`
+	Kind       ElementKind `json:"kind"`
+	Ref        string      `json:"ref"`
+	Visibility Visibility  `json:"visibility"`
+	Token      string      `json:"token,omitempty"`
 }
 
-// ParseElementKind reads an element kind word: repo, memory, schedule or session.
+// ParseElementKind reads an element kind word, one of the values of ElementKinds.
 func ParseElementKind(text string) (ElementKind, error) {
-	kind := ElementKind(strings.ToLower(strings.TrimSpace(text)))
-	switch kind {
-	case ElementRepo, ElementMemory, ElementSchedule, ElementSession:
-		return kind, nil
+	kind, ok := parseClosed(text, ElementKinds())
+	if !ok {
+		return "", fmt.Errorf("%w: %q", ErrUnknownElementKind, text)
 	}
-	return "", fmt.Errorf("%w: %q", ErrUnknownElementKind, text)
-}
-
-// ParseElementVisibility reads an element visibility word: private, project, org or public-link.
-func ParseElementVisibility(text string) (ElementVisibility, error) {
-	visibility := ElementVisibility(strings.ToLower(strings.TrimSpace(text)))
-	switch visibility {
-	case ElementPrivate, ElementProject, ElementOrg, ElementPublicLink:
-		return visibility, nil
-	}
-	return "", fmt.Errorf("%w: %q", ErrUnknownElementVisibility, text)
+	return kind, nil
 }
 
 // DefaultElementVisibility is the visibility an element starts with, given its kind: repositories and memory follow the project, schedules and sessions stay private to its admins until shared.
-func DefaultElementVisibility(kind ElementKind) ElementVisibility {
+func DefaultElementVisibility(kind ElementKind) Visibility {
 	switch kind {
 	case ElementRepo, ElementMemory:
-		return ElementProject
+		return VisibilityProject
 	case ElementSchedule, ElementSession:
-		return ElementPrivate
+		return VisibilityPrivate
 	}
-	return ElementPrivate
+	return VisibilityPrivate
 }
 
-// SetProjectElementVisibility sets who may see one element of a project and journals the change under the name of actor. A public-link element gets a fresh opaque token, and moving it to any other visibility revokes that token. It returns the token of the element, empty unless it is public-link.
-func (s *State) SetProjectElementVisibility(project string, kind ElementKind, ref string, visibility ElementVisibility, actor string, now time.Time) (string, error) {
+// SetProjectElementVisibility sets who may see one element of a project and journals the change under the name of actor. A public element gets a fresh opaque token, and moving it to any other visibility revokes that token. It returns the token of the element, empty unless it is public.
+func (s *State) SetProjectElementVisibility(project string, kind ElementKind, ref string, visibility Visibility, actor string, now time.Time) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := ParseElementKind(string(kind)); err != nil {
 		return "", err
 	}
-	if _, err := ParseElementVisibility(string(visibility)); err != nil {
+	if _, err := ParseVisibility(string(visibility)); err != nil {
 		return "", err
 	}
 	var token string
@@ -112,7 +89,7 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 		element := &target.Elements[idx]
 		element.Visibility = visibility
 		element.Token = ""
-		if visibility == ElementPublicLink {
+		if visibility == VisibilityPublic {
 			token = newElementToken()
 			element.Token = tokenDigest(token)
 		}
@@ -123,7 +100,7 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 }
 
 // ProjectElementVisibility returns the visibility of one element of a project, or the start its kind gives when it has never been changed.
-func (s *State) ProjectElementVisibility(project string, kind ElementKind, ref string) ElementVisibility {
+func (s *State) ProjectElementVisibility(project string, kind ElementKind, ref string) Visibility {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.projectIndexLocked(project)
@@ -133,7 +110,7 @@ func (s *State) ProjectElementVisibility(project string, kind ElementKind, ref s
 	return elementVisibilityOf(s.Projects[idx], kind, ref)
 }
 
-// ElementVisibleTo reports whether a person may see one element of a project. A project with no member shows every element to everyone, except a private element to anyone but the local person, as before members existed. A public-link element is also shown to whoever holds its token.
+// ElementVisibleTo reports whether a person may see one element of a project. A project with no member shows every element to everyone, except a private element to anyone but the local person, as before members existed. A public element is also shown to whoever holds its token.
 func (s *State) ElementVisibleTo(project string, kind ElementKind, ref, person, token string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -143,23 +120,23 @@ func (s *State) ElementVisibleTo(project string, kind ElementKind, ref, person, 
 	}
 	target := s.Projects[idx]
 	visibility := elementVisibilityOf(target, kind, ref)
-	if visibility == ElementPublicLink && tokenMatches(elementOf(target, kind, ref).Token, token) {
+	if visibility == VisibilityPublic && tokenMatches(elementOf(target, kind, ref).Token, token) {
 		return true
 	}
 	if !target.governed() {
-		return visibility != ElementPrivate || person == LocalPersonID
+		return visibility != VisibilityPrivate || person == LocalPersonID
 	}
 	role, member := s.memberRoleLocked(target.Members, person)
 	if !member {
 		return false
 	}
-	if visibility == ElementPrivate {
+	if visibility == VisibilityPrivate {
 		return role == ProjectRoleAdmin
 	}
 	return true
 }
 
-func elementVisibilityOf(target Project, kind ElementKind, ref string) ElementVisibility {
+func elementVisibilityOf(target Project, kind ElementKind, ref string) Visibility {
 	if element := elementOf(target, kind, ref); element != nil {
 		return element.Visibility
 	}

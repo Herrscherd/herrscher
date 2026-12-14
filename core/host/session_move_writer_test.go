@@ -34,7 +34,7 @@ func TestAWriterSessionMayBeMovedInAGovernedProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := checkWriterAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}, "lead"); err != nil {
-		t.Fatalf("an ecrire session refused: err = %v", err)
+		t.Fatalf("an write session refused: err = %v", err)
 	}
 }
 

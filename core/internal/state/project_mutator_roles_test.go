@@ -63,6 +63,6 @@ func TestAnOpenProjectKeepsItsRepositoryChangesWithoutAnActor(t *testing.T) {
 }
 
 func elementVisibilityError(st *State, actor string) error {
-	_, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", ElementOrg, actor, orgNow())
+	_, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityOrg, actor, orgNow())
 	return err
 }

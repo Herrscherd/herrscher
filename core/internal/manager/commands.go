@@ -114,7 +114,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(kindInput, clitext.CmdParamProjectKind, true).
 			Param(refInput, clitext.CmdParamProjectRef, true).
-			Param(visibilityInput, clitext.CmdParamProjectElementVisibility, true).
+			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
 			Do(h.projectElementRun),
 		contracts.New("session", "close").
 			Help(clitext.CmdHelpSessionClose).

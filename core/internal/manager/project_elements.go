@@ -49,7 +49,7 @@ func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) 
 		return contracts.Result{}, h.projectFault(project.Name, saved)
 	}
 	text := h.text(clitext.ProjectElementSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamKind: string(kind), clitext.ParamRef: ref, clitext.ParamVisibility: string(visibility)})
-	if visibility == state.ElementPublicLink {
+	if visibility == state.VisibilityPublic {
 		text += "\n" + h.text(clitext.ProjectElementLink, clitext.Params{clitext.ParamToken: token})
 	}
 	return h.projectReply(input, project, text)
@@ -59,16 +59,16 @@ func (h *Handler) projectElementKindInput(input contracts.Input) (state.ElementK
 	text, _ := input.Lookup(kindInput)
 	kind, err := state.ParseElementKind(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: kindInput, Value: text, Hint: h.text(clitext.ProjectHintElementKind, nil)}
+		return "", &InvalidValueError{Field: kindInput, Value: text, Hint: h.text(clitext.ProjectHintElementKind, allowedParams(state.ElementKinds()))}
 	}
 	return kind, nil
 }
 
-func (h *Handler) projectElementVisibilityInput(input contracts.Input) (state.ElementVisibility, error) {
+func (h *Handler) projectElementVisibilityInput(input contracts.Input) (state.Visibility, error) {
 	text, _ := input.Lookup(visibilityInput)
-	visibility, err := state.ParseElementVisibility(text)
+	visibility, err := state.ParseVisibility(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: h.text(clitext.ProjectHintElementVisibility, nil)}
+		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: h.text(clitext.ProjectHintVisibility, allowedParams(state.Visibilities()))}
 	}
 	return visibility, nil
 }

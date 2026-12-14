@@ -39,7 +39,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 	}
 	reply := h.text(clitext.ProjectInvited, clitext.Params{
 		clitext.ParamName:    project.Name,
-		clitext.ParamRole:    string(role),
+		clitext.ParamRole:    h.roleLabel(role),
 		clitext.ParamExpires: expires.Format(time.RFC3339),
 		clitext.ParamToken:   token,
 	})
@@ -86,7 +86,7 @@ func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (co
 	if err != nil {
 		return contracts.Result{}, h.projectFault("", err)
 	}
-	return contracts.DataResult(h.text(clitext.ProjectJoined, clitext.Params{clitext.ParamName: name, clitext.ParamRole: string(role)})), nil
+	return contracts.DataResult(h.text(clitext.ProjectJoined, clitext.Params{clitext.ParamName: name, clitext.ParamRole: h.roleLabel(role)})), nil
 }
 
 func firstOperand(input contracts.Input) string {

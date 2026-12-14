@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -15,24 +14,34 @@ const (
 	// ProjectRoleAdmin owns the project: it manages the members, the hosts and the visibility.
 	ProjectRoleAdmin ProjectRole = "admin"
 	// ProjectRoleWrite launches sessions in the project and writes its memory.
-	ProjectRoleWrite ProjectRole = "ecrire"
+	ProjectRoleWrite ProjectRole = "write"
 	// ProjectRoleRead sees the project and launches nothing.
-	ProjectRoleRead ProjectRole = "lire"
+	ProjectRoleRead ProjectRole = "read"
 )
 
-// Visibility says who may see a project beyond the reach of its members.
+// ProjectRoles lists every project role, from the most powerful to the least.
+func ProjectRoles() []ProjectRole {
+	return []ProjectRole{ProjectRoleAdmin, ProjectRoleWrite, ProjectRoleRead}
+}
+
+// Visibility says who may see a project or an element of a project beyond the reach of its members.
 type Visibility string
 
 const (
-	// VisibilityPrivate shows the project to its admins only.
+	// VisibilityPrivate shows the project or element to its admins only.
 	VisibilityPrivate Visibility = "private"
-	// VisibilityProject shows the project to every member.
+	// VisibilityProject shows the project or element to every member.
 	VisibilityProject Visibility = "project"
-	// VisibilityOrg shows the project to the members of the organisations it holds, and to its direct members.
+	// VisibilityOrg shows the project or element to the members of the organisations it holds, and to its direct members.
 	VisibilityOrg Visibility = "org"
-	// VisibilityPublic shows the project to anyone who asks.
+	// VisibilityPublic shows the project to anyone who asks, and an element to whoever holds its link.
 	VisibilityPublic Visibility = "public"
 )
+
+// Visibilities lists every visibility, from the most restricted to the most open.
+func Visibilities() []Visibility {
+	return []Visibility{VisibilityPrivate, VisibilityProject, VisibilityOrg, VisibilityPublic}
+}
 
 // Project change actions recorded in the journal.
 const (
@@ -45,10 +54,10 @@ const (
 )
 
 var (
-	// ErrUnknownProjectRole reports a project role that is neither admin, ecrire nor lire.
-	ErrUnknownProjectRole = errors.New("the project role must be admin, ecrire or lire")
-	// ErrUnknownVisibility reports a visibility that is neither private, project, org nor public.
-	ErrUnknownVisibility = errors.New("the visibility must be private, project, org or public")
+	// ErrUnknownProjectRole reports a project role that is not one of ProjectRoles.
+	ErrUnknownProjectRole = errors.New("unknown project role")
+	// ErrUnknownVisibility reports a visibility that is not one of Visibilities.
+	ErrUnknownVisibility = errors.New("unknown visibility")
 	// ErrProjectLastOwner reports a removal or a demotion that would leave a project with no admin.
 	ErrProjectLastOwner = errors.New("the last owner of a project cannot leave it")
 	// ErrProjectNotMember reports an action by a person who holds no role in the project.
@@ -101,23 +110,22 @@ func (e *ProjectRoleError) Is(target error) bool {
 	return target == ErrProjectRole
 }
 
-// ParseProjectRole reads a project role word: admin, ecrire or lire.
+// ParseProjectRole reads a project role word, one of the values of ProjectRoles.
 func ParseProjectRole(text string) (ProjectRole, error) {
-	role := ProjectRole(strings.ToLower(strings.TrimSpace(text)))
-	if role.rank() == 0 {
+	role, ok := parseClosed(text, ProjectRoles())
+	if !ok {
 		return "", fmt.Errorf("%w: %q", ErrUnknownProjectRole, text)
 	}
 	return role, nil
 }
 
-// ParseVisibility reads a visibility word: private, project, org or public.
+// ParseVisibility reads a visibility word, one of the values of Visibilities.
 func ParseVisibility(text string) (Visibility, error) {
-	visibility := Visibility(strings.ToLower(strings.TrimSpace(text)))
-	switch visibility {
-	case VisibilityPrivate, VisibilityProject, VisibilityOrg, VisibilityPublic:
-		return visibility, nil
+	visibility, ok := parseClosed(text, Visibilities())
+	if !ok {
+		return "", fmt.Errorf("%w: %q", ErrUnknownVisibility, text)
 	}
-	return "", fmt.Errorf("%w: %q", ErrUnknownVisibility, text)
+	return visibility, nil
 }
 
 const (

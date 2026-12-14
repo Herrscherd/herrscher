@@ -79,7 +79,7 @@ func TestAWriterCanRemoveASchedule(t *testing.T) {
 	}
 	verb := scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st)
 	if _, err := verb.Run(withPrincipal(authz.Principal{ID: "chat:2"}), contracts.Input{Args: map[string]string{paramName: "nightly"}}); err != nil {
-		t.Fatalf("an ecrire member could not remove the schedule: %v", err)
+		t.Fatalf("an write member could not remove the schedule: %v", err)
 	}
 }
 

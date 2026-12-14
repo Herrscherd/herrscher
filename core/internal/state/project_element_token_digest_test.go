@@ -8,7 +8,7 @@ import (
 
 func TestAPublicLinkTokenIsStoredAsADigest(t *testing.T) {
 	st := newElementState(t)
-	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
+	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}

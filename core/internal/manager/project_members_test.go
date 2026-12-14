@@ -71,14 +71,14 @@ func TestAReadOnlyMemberCannotManageTheProject(t *testing.T) {
 
 func TestAnAdminManagesTheMembersOfTheProject(t *testing.T) {
 	h, st := governedShop(t)
-	if _, err := h.projectRoleRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea", "role", "ecrire")); err != nil {
+	if _, err := h.projectRoleRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea", "role", "write")); err != nil {
 		t.Fatalf("the admin promotes lea: %v", err)
 	}
 	if err := st.RequireProjectRole("shop", "lea", state.ProjectRoleWrite); err != nil {
 		t.Fatalf("lea does not write: %v", err)
 	}
 	if !errors.Is(st.RequireProjectAdmin("shop", "lea"), state.ErrProjectRole) {
-		t.Fatal("lea holds more than ecrire")
+		t.Fatal("lea holds more than write")
 	}
 	if _, err := h.projectRemoveRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea")); err != nil {
 		t.Fatalf("the admin removes lea: %v", err)
@@ -98,7 +98,7 @@ func TestTheLastOwnerCannotBeRemoved(t *testing.T) {
 
 func TestAnUnknownMemberIsRefused(t *testing.T) {
 	h, _ := governedShop(t)
-	_, err := h.projectAddRun(asPrincipal("chat:1"), args("project", "shop", "member", "ghost", "role", "lire"))
+	_, err := h.projectAddRun(asPrincipal("chat:1"), args("project", "shop", "member", "ghost", "role", "read"))
 	if !errors.Is(err, state.ErrProjectMemberUnknown) {
 		t.Fatalf("an identifier nobody holds must be refused: got %v", err)
 	}

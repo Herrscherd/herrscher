@@ -15,7 +15,7 @@ func TestAnUnlinkedHumanCannotChangeAnOpenProject(t *testing.T) {
 	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.projectAddRun(asPrincipal("chat:9"), args("project", "shop", "member", "sam", "role", "lire"))
+	_, err := h.projectAddRun(asPrincipal("chat:9"), args("project", "shop", "member", "sam", "role", "read"))
 	if !errors.Is(err, state.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked human must not act as the local owner of an open project: got %v", err)
 	}

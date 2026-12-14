@@ -39,7 +39,7 @@ func TestAWriterSchedulesCarryTheProjectIdentifier(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{ID: "chat:2"}); err != nil {
-		t.Fatalf("an ecrire member schedules: %v", err)
+		t.Fatalf("an write member schedules: %v", err)
 	}
 	shop, _ := st.FindProject("shop")
 	for _, sched := range st.SnapshotSchedules() {

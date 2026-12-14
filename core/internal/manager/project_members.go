@@ -34,7 +34,7 @@ func (h *Handler) projectAddRun(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	text := h.text(clitext.ProjectMemberAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: string(role)})
+	text := h.text(clitext.ProjectMemberAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: h.roleLabel(role)})
 	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
 		return h.st.AddProjectMember(project.Name, member, role, by, now)
 	}, text)
@@ -68,7 +68,7 @@ func (h *Handler) projectRoleRun(ctx context.Context, input contracts.Input) (co
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	text := h.text(clitext.ProjectMemberRoleSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: string(role)})
+	text := h.text(clitext.ProjectMemberRoleSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: h.roleLabel(role)})
 	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
 		return h.st.SetProjectMemberRole(project.Name, member, role, by, now)
 	}, text)
@@ -157,7 +157,7 @@ func (h *Handler) projectFault(project string, err error) error {
 		return nil
 	}
 	if errors.Is(err, state.ErrProjectRole) {
-		return h.keyed(clitext.ProjectRoleTooLow, clitext.Params{clitext.ParamProject: project, clitext.ParamRole: requiredRole(err)}, err)
+		return h.keyed(clitext.ProjectRoleTooLow, clitext.Params{clitext.ParamProject: project, clitext.ParamRole: h.roleLabel(requiredRole(err))}, err)
 	}
 	switch {
 	case errors.Is(err, state.ErrNoProject):
@@ -192,12 +192,20 @@ func (h *Handler) projectFault(project string, err error) error {
 	return h.labelled("persist", clitext.HostErrPersist, err)
 }
 
-func requiredRole(err error) string {
+func requiredRole(err error) state.ProjectRole {
 	roleErr, ok := errors.AsType[*state.ProjectRoleError](err)
 	if !ok {
 		return ""
 	}
-	return string(roleErr.Required)
+	return roleErr.Required
+}
+
+func allowedParams[T ~string](values []T) clitext.Params {
+	return clitext.Params{clitext.ParamAllowed: clitext.JoinWords(values, ", ")}
+}
+
+func (h *Handler) roleLabel(role state.ProjectRole) string {
+	return h.text(clitext.ProjectRoleLabel(string(role)), nil)
 }
 
 func (h *Handler) requiredInput(input contracts.Input, field string, hint clitext.Key) (string, error) {
@@ -212,7 +220,7 @@ func (h *Handler) projectRoleInput(input contracts.Input) (state.ProjectRole, er
 	text, _ := input.Lookup(roleInput)
 	role, err := state.ParseProjectRole(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: roleInput, Value: text, Hint: h.text(clitext.ProjectHintRole, nil)}
+		return "", &InvalidValueError{Field: roleInput, Value: text, Hint: h.text(clitext.ProjectHintRole, allowedParams(state.ProjectRoles()))}
 	}
 	return role, nil
 }
@@ -221,7 +229,7 @@ func (h *Handler) projectVisibilityInput(input contracts.Input) (state.Visibilit
 	text, _ := input.Lookup(visibilityInput)
 	visibility, err := state.ParseVisibility(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: h.text(clitext.ProjectHintVisibility, nil)}
+		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: h.text(clitext.ProjectHintVisibility, allowedParams(state.Visibilities()))}
 	}
 	return visibility, nil
 }

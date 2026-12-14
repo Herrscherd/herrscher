@@ -17,10 +17,10 @@ func newElementState(t *testing.T) *State {
 
 func TestAnElementStartsFromTheVisibilityOfItsKind(t *testing.T) {
 	st := newElementState(t)
-	if got := st.ProjectElementVisibility("herrscher", ElementRepo, "herrscher"); got != ElementProject {
+	if got := st.ProjectElementVisibility("herrscher", ElementRepo, "herrscher"); got != VisibilityProject {
 		t.Fatalf("repo starts at %q, want project", got)
 	}
-	if got := st.ProjectElementVisibility("herrscher", ElementSession, "lead"); got != ElementPrivate {
+	if got := st.ProjectElementVisibility("herrscher", ElementSession, "lead"); got != VisibilityPrivate {
 		t.Fatalf("session starts at %q, want private", got)
 	}
 }
@@ -43,7 +43,7 @@ func TestAnElementOfAGovernedProjectIsHiddenFromStrangersAndFromWhatItsKindHides
 
 func TestAPrivateElementIsShownToTheAdminsOnly(t *testing.T) {
 	st := newElementState(t)
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", ElementPrivate, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityPrivate, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if st.ElementVisibleTo("herrscher", ElementRepo, "herrscher", "bob", "") {
@@ -56,12 +56,12 @@ func TestAPrivateElementIsShownToTheAdminsOnly(t *testing.T) {
 
 func TestAPublicLinkElementIsShownToItsTokenAndRevokedWhenMovedAway(t *testing.T) {
 	st := newElementState(t)
-	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
+	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if token == "" {
-		t.Fatal("a public-link element got no token")
+		t.Fatal("a public element got no token")
 	}
 	if !st.ElementVisibleTo("herrscher", ElementSession, "lead", "carol", token) {
 		t.Fatal("the token holder is refused")
@@ -72,7 +72,7 @@ func TestAPublicLinkElementIsShownToItsTokenAndRevokedWhenMovedAway(t *testing.T
 	if st.ElementVisibleTo("herrscher", ElementSession, "lead", "carol", "") {
 		t.Fatal("a stranger without token sees the element")
 	}
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPrivate, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPrivate, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if st.ElementVisibleTo("herrscher", ElementSession, "lead", "carol", token) {
@@ -82,14 +82,14 @@ func TestAPublicLinkElementIsShownToItsTokenAndRevokedWhenMovedAway(t *testing.T
 
 func TestEachPublicLinkGetsAFreshToken(t *testing.T) {
 	st := newElementState(t)
-	first, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
+	first, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPrivate, "alice", orgNow()); err != nil {
+	if _, err = st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPrivate, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	second, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
+	second, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 	if addErr := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, "alice", orgNow()); addErr != nil {
 		t.Fatal(addErr)
 	}
-	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", ElementPublicLink, "alice", orgNow())
+	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 
 func TestAnElementChangeIsJournaledWithItsAuthor(t *testing.T) {
 	st := newElementState(t)
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", ElementOrg, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityOrg, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	journal := st.Projects[0].Journal
@@ -142,7 +142,7 @@ func TestAnElementChangeIsJournaledWithItsAuthor(t *testing.T) {
 
 func TestAnElementOfAProjectRepoIsRefusedWhenNotARepo(t *testing.T) {
 	st := newElementState(t)
-	_, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "stranger", ElementProject, "alice", orgNow())
+	_, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "stranger", VisibilityProject, "alice", orgNow())
 	if !errors.Is(err, ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
 	}
@@ -152,11 +152,11 @@ func TestAnUnknownElementKindOrVisibilityIsRefused(t *testing.T) {
 	if _, err := ParseElementKind("pipeline"); !errors.Is(err, ErrUnknownElementKind) {
 		t.Fatalf("kind err = %v, want ErrUnknownElementKind", err)
 	}
-	if _, err := ParseElementVisibility("everyone"); !errors.Is(err, ErrUnknownElementVisibility) {
-		t.Fatalf("visibility err = %v, want ErrUnknownElementVisibility", err)
+	if _, err := ParseVisibility("everyone"); !errors.Is(err, ErrUnknownVisibility) {
+		t.Fatalf("visibility err = %v, want ErrUnknownVisibility", err)
 	}
-	if got, err := ParseElementVisibility(" Public-Link "); err != nil || got != ElementPublicLink {
-		t.Fatalf("ParseElementVisibility = %q, %v", got, err)
+	if got, err := ParseVisibility(" Public "); err != nil || got != VisibilityPublic {
+		t.Fatalf("ParseVisibility = %q, %v", got, err)
 	}
 }
 

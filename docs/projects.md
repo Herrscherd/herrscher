@@ -14,15 +14,15 @@ governed: every action goes through the roles below.
 | Role | What it allows on the project |
 |------|-------------------------------|
 | `admin` | Manages members, hosts and visibility, and adds or removes repositories. The last admin cannot be removed nor remove themselves. |
-| `ecrire` | Launches sessions in the project, moves and resumes them, and writes to its memory. |
-| `lire` | Sees the project, without launching anything. |
+| `write` (écriture) | Launches sessions in the project, moves and resumes them, and writes to its memory. |
+| `read` (lecture) | Sees the project, without launching anything. |
 
 A member can be a person or an organisation. A session launched in a governed
-project requires the `ecrire` or `admin` role; a `lire` member is refused before
+project requires the `write` or `admin` role; a `read` member is refused before
 any slot is reserved. A session that writes to the project's memory with
 `memory record`, or with `memory forget` and `memory unlink`, and a schedule
-created in the project with `schedule add`, also require `ecrire`. Removing,
-pausing or resuming a schedule requires `ecrire` on the project it reaches, and
+created in the project with `schedule add`, also require `write`. Removing,
+pausing or resuming a schedule requires `write` on the project it reaches, and
 that check runs under the state lock, so a role lowered during the request cannot
 slip through. Running a schedule requires the same role at the command, and the
 scheduler checks the creator again before each firing. A schedule records the
@@ -49,9 +49,9 @@ A private project appears neither in `project list` nor in `project show` for a
 person who is not an admin.
 
 Each element of a project (a repository, its memory, a schedule or a session)
-has its own visibility: `private`, `project`, `org`, or `public-link`, which
+has its own visibility: `private`, `project`, `org`, or `public`, which
 gives a link carrying an opaque token. Repositories and memory start as
-`project`; schedules and sessions start as `private`. Moving a `public-link`
+`project`; schedules and sessions start as `private`. Moving a `public`
 element to another visibility revokes its link. The token is shown once, when
 the link is created: the state keeps only its SHA-256 digest, so a state file
 read by someone else does not reveal a working link.
@@ -81,7 +81,7 @@ every project is taken as governed, so the stricter rule applies.
 | `project host-add <project> --host <host>` | Declares a host the project runs on. | Admin of the project |
 | `project visibility <project> --visibility <visibility>` | Sets the visibility of the project. | Admin of the project |
 | `project repo-add`, `project repo-remove` | Add or remove a repository. | Admin of the project, or the local person if the project is open |
-| `session set-project <session> --project <project>` | Moves the session to another project, to the repository the session already works on. | `ecrire` on the session's current project and on the target project when they are governed; a guest session is refused on a governed project |
+| `session set-project <session> --project <project>` | Moves the session to another project, to the repository the session already works on. | `write` on the session's current project and on the target project when they are governed; a guest session is refused on a governed project |
 
 An invitation reuses the same add path as `project add`: accepting it records the
 member and the journal entry exactly as a direct add would. An open project has

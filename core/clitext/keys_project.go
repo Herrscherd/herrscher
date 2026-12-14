@@ -34,50 +34,51 @@ const (
 	CmdHelpProjectElement            = "cli.help.cmd.project.element"
 	CmdParamProjectKind              = "cli.help.param.project.kind"
 	CmdParamProjectRef               = "cli.help.param.project.ref"
-	CmdParamProjectElementVisibility = "cli.help.param.project.element_visibility"
+	ProjectRoleLabelAdmin            = "cli.project.role.admin"
+	ProjectRoleLabelWrite            = "cli.project.role.write"
+	ProjectRoleLabelRead             = "cli.project.role.read"
 
-	ProjectRow                   = "cli.project.row"
-	ProjectListEmpty             = "cli.project.list_empty"
-	ProjectCreated               = "cli.project.created"
-	ProjectRepoAdded             = "cli.project.repo_added"
-	ProjectRepoRemoved           = "cli.project.repo_removed"
-	ProjectRepoAlready           = "cli.project.repo_already"
-	ProjectMemberAdded           = "cli.project.member_added"
-	ProjectMemberRemoved         = "cli.project.member_removed"
-	ProjectMemberRoleSet         = "cli.project.member_role_set"
-	ProjectHostAdded             = "cli.project.host_added"
-	ProjectVisibilitySet         = "cli.project.visibility_set"
-	ProjectElementSet            = "cli.project.element_set"
-	ProjectElementLink           = "cli.project.element_link"
-	ProjectLastOwner             = "cli.project.last_owner"
-	ProjectMemberUnknown         = "cli.project.member_unknown"
-	ProjectMemberListed          = "cli.project.member_listed"
-	ProjectNotMember             = "cli.project.not_member"
-	ProjectRoleTooLow            = "cli.project.role_too_low"
-	ProjectHostUnknown           = "cli.project.host_unknown"
-	ProjectHostNotDeclared       = "cli.project.host_not_declared"
-	ProjectHostListed            = "cli.project.host_listed"
-	ProjectInvited               = "cli.project.invited"
-	ProjectInviteWarning         = "cli.project.invite_warning"
-	ProjectJoined                = "cli.project.joined"
-	ProjectInviteExpired         = "cli.project.invite_expired"
-	ProjectInviteUnknown         = "cli.project.invite_unknown"
-	ProjectInviteRevoked         = "cli.project.invite_revoked"
-	ProjectHintMember            = "cli.project.hint_member"
-	ProjectHintHost              = "cli.project.hint_host"
-	ProjectHintRole              = "cli.project.hint_role"
-	ProjectHintVisibility        = "cli.project.hint_visibility"
-	ProjectHintElementRef        = "cli.project.hint_element_ref"
-	ProjectHintElementKind       = "cli.project.hint_element_kind"
-	ProjectHintElementVisibility = "cli.project.hint_element_visibility"
-	ProjectHintToken             = "cli.project.hint_token"
-	ProjectHintName              = "cli.project.hint_name"
-	ProjectHintRepoProject       = "cli.project.hint_repo_project"
-	ProjectConnectionListed      = "cli.project.connection_listed"
-	ProjectRepoListed            = "cli.project.repo_listed"
-	ProjectNotGoverned           = "cli.project.not_governed"
-	ProjectCallerUnlinked        = "cli.project.caller_unlinked"
-	SessionProjectSet            = "cli.session.project_set"
+	ProjectRow              = "cli.project.row"
+	ProjectListEmpty        = "cli.project.list_empty"
+	ProjectCreated          = "cli.project.created"
+	ProjectRepoAdded        = "cli.project.repo_added"
+	ProjectRepoRemoved      = "cli.project.repo_removed"
+	ProjectRepoAlready      = "cli.project.repo_already"
+	ProjectMemberAdded      = "cli.project.member_added"
+	ProjectMemberRemoved    = "cli.project.member_removed"
+	ProjectMemberRoleSet    = "cli.project.member_role_set"
+	ProjectHostAdded        = "cli.project.host_added"
+	ProjectVisibilitySet    = "cli.project.visibility_set"
+	ProjectElementSet       = "cli.project.element_set"
+	ProjectElementLink      = "cli.project.element_link"
+	ProjectLastOwner        = "cli.project.last_owner"
+	ProjectMemberUnknown    = "cli.project.member_unknown"
+	ProjectMemberListed     = "cli.project.member_listed"
+	ProjectNotMember        = "cli.project.not_member"
+	ProjectRoleTooLow       = "cli.project.role_too_low"
+	ProjectHostUnknown      = "cli.project.host_unknown"
+	ProjectHostNotDeclared  = "cli.project.host_not_declared"
+	ProjectHostListed       = "cli.project.host_listed"
+	ProjectInvited          = "cli.project.invited"
+	ProjectInviteWarning    = "cli.project.invite_warning"
+	ProjectJoined           = "cli.project.joined"
+	ProjectInviteExpired    = "cli.project.invite_expired"
+	ProjectInviteUnknown    = "cli.project.invite_unknown"
+	ProjectInviteRevoked    = "cli.project.invite_revoked"
+	ProjectHintMember       = "cli.project.hint_member"
+	ProjectHintHost         = "cli.project.hint_host"
+	ProjectHintRole         = "cli.project.hint_role"
+	ProjectHintVisibility   = "cli.project.hint_visibility"
+	ProjectHintElementRef   = "cli.project.hint_element_ref"
+	ProjectHintElementKind  = "cli.project.hint_element_kind"
+	ProjectHintToken        = "cli.project.hint_token"
+	ProjectHintName         = "cli.project.hint_name"
+	ProjectHintRepoProject  = "cli.project.hint_repo_project"
+	ProjectConnectionListed = "cli.project.connection_listed"
+	ProjectRepoListed       = "cli.project.repo_listed"
+	ProjectNotGoverned      = "cli.project.not_governed"
+	ProjectCallerUnlinked   = "cli.project.caller_unlinked"
+	SessionProjectSet       = "cli.session.project_set"
 )
 
 func projectKeys() map[Key][]string {
@@ -101,11 +102,13 @@ func projectKeys() map[Key][]string {
 		CmdHelpProjectInviteRevoke:       nil,
 		ProjectHintMember:                nil,
 		ProjectHintHost:                  nil,
-		ProjectHintRole:                  nil,
-		ProjectHintVisibility:            nil,
+		ProjectRoleLabelAdmin:            nil,
+		ProjectRoleLabelWrite:            nil,
+		ProjectRoleLabelRead:             nil,
+		ProjectHintRole:                  {ParamAllowed},
+		ProjectHintVisibility:            {ParamAllowed},
 		ProjectHintElementRef:            nil,
-		ProjectHintElementKind:           nil,
-		ProjectHintElementVisibility:     nil,
+		ProjectHintElementKind:           {ParamAllowed},
 		ProjectHintToken:                 nil,
 		ProjectHintName:                  nil,
 		ProjectHintRepoProject:           nil,
@@ -115,13 +118,12 @@ func projectKeys() map[Key][]string {
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,
 		CmdParamProjectMember:            nil,
-		CmdParamProjectRole:              nil,
+		CmdParamProjectRole:              {ParamAllowed},
 		CmdParamProjectHost:              nil,
-		CmdParamProjectVisibility:        nil,
+		CmdParamProjectVisibility:        {ParamAllowed},
 		CmdHelpProjectElement:            nil,
-		CmdParamProjectKind:              nil,
+		CmdParamProjectKind:              {ParamAllowed},
 		CmdParamProjectRef:               nil,
-		CmdParamProjectElementVisibility: nil,
 		ProjectRow:                       {ParamName, ParamRepos},
 		ProjectListEmpty:                 {},
 		ProjectCreated:                   {ParamName},
@@ -153,4 +155,9 @@ func projectKeys() map[Key][]string {
 		ProjectCallerUnlinked:            nil,
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
+}
+
+// ProjectRoleLabel names the catalog key that renders a project role in the language of the caller.
+func ProjectRoleLabel(role string) Key {
+	return Key("cli.project.role." + role)
 }

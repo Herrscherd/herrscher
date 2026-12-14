@@ -74,12 +74,19 @@ func branchPushed(ctx context.Context, dir, branch string, env []string) (bool, 
 func (p sessionPRs) currentBranch(ctx context.Context, dir string) (string, bool, error) {
 	branch, err := p.git(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if detachedHead(err) {
-		return "", true, nil
+		return p.detachedHeadState(ctx, dir)
 	}
 	if err != nil {
 		return "", false, err
 	}
 	return branch, branch == "", nil
+}
+
+func (p sessionPRs) detachedHeadState(ctx context.Context, dir string) (string, bool, error) {
+	if _, err := p.git(ctx, dir, nil, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
+		return "", false, err
+	}
+	return "", true, nil
 }
 
 func detachedHead(err error) bool {

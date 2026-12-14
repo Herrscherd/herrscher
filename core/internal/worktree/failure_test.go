@@ -38,7 +38,7 @@ func TestEveryFailureKeyRendersInEachLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
 	failures := []FailureError{
 		NewFailure(messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: `"-x"`}, nil),
-		NewFailure(messages, clitext.WorktreeOrphanRecovery, clitext.Params{clitext.ParamRemove: NewFailure(messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: "o", clitext.ParamErr: cause}, nil), clitext.ParamRecovery: cause}, nil),
+		NewFailure(messages, clitext.WorktreeOrphanRecovery, clitext.Params{clitext.ParamRemove: NewFailure(messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: "o"}, cause), clitext.ParamRecovery: cause}, nil),
 		NewFailure(messages, clitext.WorktreeOtherBranch, clitext.Params{clitext.ParamPath: `"p"`, clitext.ParamTip: `"t"`, clitext.ParamBranch: `"b"`}, nil),
 	}
 	for _, failure := range failures {

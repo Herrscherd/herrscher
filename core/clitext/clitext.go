@@ -176,7 +176,6 @@ func messageIDs(fsys fs.FS) ([]string, error) {
 
 // Names of the params shared by several keys.
 const (
-	ParamErr        = "Err"
 	ParamStage      = "Stage"
 	ParamDetail     = "Detail"
 	ParamKey        = "Key"

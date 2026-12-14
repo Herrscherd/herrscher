@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -66,6 +67,27 @@ func TestBranchResolutionReportsAnUnbornBranchAsUnpushed(t *testing.T) {
 	_, err := p.pushedBranch(t.Context(), i18n.English, dir, prRepoRef(t), nil)
 	if !errors.Is(err, errPRBranchUnpushed) || err.Error() != want {
 		t.Fatalf("pushedBranch on an unborn branch = %v, want %q as the unpushed verdict", err, want)
+	}
+}
+
+func TestBranchResolutionReportsAHeadPointingAtAMissingCommitAsAGitFailure(t *testing.T) {
+	dir := prFixtureRepo(t)
+	const absentCommit = "0123456789abcdef0123456789abcdef01234567"
+	if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte(absentCommit+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+		t.Fatal(err)
+	}
+	p := endPRs(t, st, nil)
+	_, err := p.pushedBranch(t.Context(), i18n.English, dir, prRepoRef(t), nil)
+	if err == nil || errors.Is(err, errPRBranchUnpushed) || errors.Is(err, errSessionEndDetached) {
+		t.Fatalf("pushedBranch with HEAD on a missing commit = %v, want a git failure and no branch verdict", err)
+	}
+	_, err = p.endTarget(t.Context(), "alpha")
+	if err == nil || errors.Is(err, errSessionEndDetached) {
+		t.Fatalf("endTarget with HEAD on a missing commit = %v, want a git failure and no detached verdict", err)
 	}
 }
 

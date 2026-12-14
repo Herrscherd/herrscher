@@ -50,6 +50,7 @@ const (
 	vaultFamily       = "vault *"
 	personFamily      = "person *"
 	connFamily        = "connection *"
+	orgFamily         = "org *"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
@@ -292,11 +293,12 @@ func viewerVerbs() []string {
 		"session issue list", "session issue show",
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
+		"org join", "org leave", "org members", "org usage",
 	}
 }
 
 func memberVerbs() []string {
-	return []string{"session changes"}
+	return []string{"session changes", "org create", "org invite", "org remove"}
 }
 
 func levelsOf(role Role) []contracts.Level {
@@ -317,7 +319,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, vaultFamily}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

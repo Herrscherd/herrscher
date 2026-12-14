@@ -54,6 +54,34 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	}
 }
 
+func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
+	human := Principal{ID: "chat:ana"}
+	cases := []struct {
+		path   []string
+		viewer bool
+		member bool
+	}{
+		{[]string{"org", "join"}, true, true},
+		{[]string{"org", "leave"}, true, true},
+		{[]string{"org", "members"}, true, true},
+		{[]string{"org", "usage"}, true, true},
+		{[]string{"org", "create"}, false, true},
+		{[]string{"org", "invite"}, false, true},
+		{[]string{"org", "remove"}, false, true},
+	}
+	for _, tc := range cases {
+		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
+			t.Errorf("viewer %v = %v, want %v", tc.path, ok, tc.viewer)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleMember); ok != tc.member {
+			t.Errorf("member %v = %v, want %v", tc.path, ok, tc.member)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleOwner); !ok {
+			t.Errorf("owner refused %v", tc.path)
+		}
+	}
+}
+
 func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Role{RoleViewer, RoleAgent} {
@@ -263,6 +291,11 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"approve", "deny"}, never, never},
 		{[]string{"role", "grant"}, never, never},
 		{[]string{"session", "issue", "open"}, runs, runs},
+		{[]string{"org", "join"}, never, never},
+		{[]string{"org", "usage"}, never, never},
+		{[]string{"org", "create"}, never, never},
+		{[]string{"org", "invite"}, never, never},
+		{[]string{"org", "remove"}, never, never},
 	}
 	verdict := func(role Role, path []string) int {
 		request := req(session, path...)

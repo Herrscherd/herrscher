@@ -394,6 +394,9 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return manageErr
+	}
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return err
@@ -414,15 +417,18 @@ func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages
 	return contracts.New("connection", "default").
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(defaultConnection(messages, cliMessages, lang(), store, catalog, in))
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(defaultConnection(ctx, messages, cliMessages, lang(), store, catalog, in))
 		})
 }
 
-func defaultConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func defaultConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
+	}
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return "", manageErr
 	}
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {

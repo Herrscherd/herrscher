@@ -87,6 +87,8 @@ const (
 	HostErrUnsupportedLang          = "cli.host.err.unsupported_lang"
 	HostErrSessionLimit             = "cli.host.err.session_limit"
 	HostFaultUnsupportedLang        = "cli.host.fault.unsupported_lang"
+	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
+	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"
 	HostServiceUpdateFailed         = "cli.host.service.update_failed"
 	HostServiceRebuildFailed        = "cli.host.service.rebuilt_restart_failed"

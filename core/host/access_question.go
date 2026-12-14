@@ -172,7 +172,7 @@ func (t *accessTable) pruneLocked() {
 	}
 }
 
-func (s *sessionTable) ownerDriver(store *state.State, owner string) (string, *sessionDriver) {
+func (s *sessionTable) ownerDriver(store *state.State, approvers []string) (string, *sessionDriver) {
 	s.mu.Lock()
 	names := make([]string, 0, len(s.m))
 	drivers := make(map[string]*sessionDriver, len(s.m))
@@ -185,7 +185,7 @@ func (s *sessionTable) ownerDriver(store *state.State, owner string) (string, *s
 	var chosen string
 	var chosenAt time.Time
 	for _, name := range names {
-		if store.PersonOfSession(name) != owner {
+		if !slices.Contains(approvers, store.PersonOfSession(name)) {
 			continue
 		}
 		activeAt := s.lastActivity(name)
@@ -212,7 +212,7 @@ func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connec
 		return errConnectionNotShared
 	}
 	owner := store.ConnectionOwner(connection)
-	session, driver := s.ownerDriver(store, owner)
+	session, driver := s.ownerDriver(store, store.ConnectionApprovers(connection))
 	now := s.access.now()
 	question := &accessQuestion{
 		id:         newApprovalID(),
@@ -308,7 +308,11 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	case accessAlways:
 		return putAccessShare(store, sessions.liveness, shareOffer{connection: question.connection, person: question.person, level: question.level, origin: question.origin, grantedBy: grantorOf(ctx, store), at: now})
 	case accessDeny:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)}, now)
+		if err := store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)}, now); err != nil {
+			return err
+		}
+		sessions.relay.revokePerson(question.connection, question.person)
+		return nil
 	}
 	return errNoPendingChoice
 }
@@ -324,7 +328,7 @@ func tokenLeaseLevel(req BackendRequest, vendor string) contracts.Level {
 
 type leaseMemo struct {
 	ready  bool
-	lease  keyproxy.Lease
+	lease  heldLease
 	err    error
 	refund func() error
 }
@@ -344,37 +348,42 @@ func (req BackendRequest) refundOnceGrant() error {
 	return refund()
 }
 
-func accessLease(ctx context.Context, req BackendRequest, level contracts.Level) (keyproxy.Lease, error) {
+func accessLease(ctx context.Context, req BackendRequest, level contracts.Level) (heldLease, error) {
 	ledger := req.Shares
 	if ledger == nil || ledger.sessions == nil || ledger.sessions.access == nil || ledger.store == nil {
-		return keyproxy.Lease{}, errConnectionNotShared
+		return heldLease{}, errConnectionNotShared
 	}
-	person := req.Person
-	if person == "" {
-		person = state.LocalPersonID
+	person := state.PersonOrLocal(req.Person)
+	if !ledger.store.RightOn(req.Connection, person).Kept {
+		return heldLease{}, errConnectionNotShared
 	}
 	now := ledger.sessions.access.now()
 	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
 	if err != nil {
-		return keyproxy.Lease{}, err
+		return heldLease{}, err
 	}
 	if spent {
 		req.keepOnceGrant(func() error {
-			return ledger.store.PutAccessGrant(grant, ledger.sessions.access.now())
+			return ledger.store.RestoreOnceGrant(grant, ledger.sessions.access.now())
 		})
-		return sharedLease(req, level), nil
+		return heldLease{
+			Lease: sharedLease(req, level),
+			stillHeld: func() bool {
+				return ledger.store.RightOn(req.Connection, person).Kept && !ledger.store.AccessDenied(req.Connection, person, ledger.sessions.access.now())
+			},
+		}, nil
 	}
 	if ledger.store.AccessDenied(req.Connection, person, now) {
-		return keyproxy.Lease{}, errAccessDenied
+		return heldLease{}, errAccessDenied
 	}
-	return keyproxy.Lease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, state.ShareOriginAlways)
+	return heldLease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, state.ShareOriginAlways)
 }
 
 func sharedLease(req BackendRequest, level contracts.Level) keyproxy.Lease {
 	return keyproxy.Lease{
 		Connection: req.Connection,
 		Session:    req.Session,
-		Person:     req.Person,
+		Person:     state.PersonOrLocal(req.Person),
 		Level:      level,
 		TTL:        relayLeaseTTL,
 	}
@@ -431,15 +440,13 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	if err != nil {
 		return "", err
 	}
-	person := personOf(store, principalOf(ctx))
-	if person == "" {
-		person = state.LocalPersonID
-	}
+	person := state.PersonOrLocal(personOf(store, principalOf(ctx)))
 	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
-	if store.ConnectionOwner(connID) == person {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
+	right := store.RightOn(connID, person)
+	if !right.Kept {
+		return "", state.ErrConnectionNotMember
 	}
-	if _, held := store.ShareOf(connID, person); held {
+	if right.Holds || right.Shared {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
 	if store.AccessDenied(connID, person, sessions.accessNow()) {

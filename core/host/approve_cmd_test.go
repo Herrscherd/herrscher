@@ -20,12 +20,17 @@ import (
 
 func approveReg(t *testing.T, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
 	t.Helper()
+	return approveRegIn(t, i18n.English, approvalTab, sessionTab)
+}
+
+func approveRegIn(t *testing.T, lang i18n.Language, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
+	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	return reg, st
@@ -115,7 +120,7 @@ func TestApproveModeRefusesUnknownMode(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "loose"}); err == nil {
-		t.Fatal("an unknown mode must be refused, and name the three that exist")
+		t.Fatal("an unknown mode must be refused")
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "bypass"}); err != nil {
 		t.Fatalf("bypass: %v", err)
@@ -125,6 +130,54 @@ func TestApproveModeRefusesUnknownMode(t *testing.T) {
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1"}); err == nil {
 		t.Fatal("a mode with no stance to set must be refused")
+	}
+}
+
+func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	reg, st := approveReg(t, approvalTab, sessionTab)
+	if err := st.AddSession(state.Session{Name: "s1", ChannelID: "c1"}); err != nil {
+		t.Fatalf("AddSession: %v", err)
+	}
+	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "plan"})
+	if err == nil || !strings.Contains(err.Error(), "cannot run in plan mode") {
+		t.Fatalf("approve mode plan = %v, want the plan refusal that session set-mode gives", err)
+	}
+	if got := sessionMode(st, "s1"); got != "" {
+		t.Fatalf("a refused plan stored %q, want the mode kept", got)
+	}
+}
+
+func TestApproveModeNamesEveryModeItAccepts(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	reg, _ := approveReg(t, approvalTab, sessionTab)
+	_, usageErr := reg.Dispatch(context.Background(), []string{"approve", "mode"})
+	_, unknownErr := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "loose"})
+	for _, mode := range approval.Modes() {
+		if usageErr == nil || !strings.Contains(usageErr.Error(), mode.String()) {
+			t.Fatalf("usage = %v, want the mode %q listed", usageErr, mode)
+		}
+		if unknownErr == nil || !strings.Contains(unknownErr.Error(), mode.String()) {
+			t.Fatalf("unknown mode = %v, want the mode %q listed", unknownErr, mode)
+		}
+	}
+}
+
+func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	reg, _ := approveRegIn(t, i18n.French, approvalTab, sessionTab)
+	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode"})
+	if err == nil {
+		t.Fatal("approve mode with no operand must be refused")
+	}
+	if !strings.Contains(err.Error(), "usage : ") {
+		t.Fatalf("usage = %q, want the French usage line", err)
+	}
+	if !strings.Contains(err.Error(), approval.ModeNames("|")) {
+		t.Fatalf("usage = %q, want the full list %q", err, approval.ModeNames("|"))
 	}
 }
 

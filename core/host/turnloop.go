@@ -127,6 +127,8 @@ type sessionDriver struct {
 
 	gate budgetGate
 
+	keepsAccess func() bool
+
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
 

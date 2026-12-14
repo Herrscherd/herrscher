@@ -88,11 +88,8 @@ func (t *rotatingTransport) RoundTrip(outbound *http.Request) (*http.Response, e
 		if !pool.fails(status) {
 			return response, nil
 		}
-		if pool.rotates() && !pool.hasRoom(now, tried) {
-			return response, nil
-		}
 		pool.cool(index, now, retryAfter(response.Header, now), status)
-		if !pool.rotates() {
+		if !pool.rotates() || !pool.hasRoom(now, tried) {
 			return response, nil
 		}
 		t.proxy.log.Info("key proxy moved to another key", "provider", pool.name, "key", pool.key(index).Name(), "status", response.StatusCode)

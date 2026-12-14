@@ -6667,6 +6667,66 @@
     "other": "git could not commit the changes of session {{.Name}}"
   },
   {
+    "id": "cli.help.cmd.session.revert",
+    "description": "Help of the command session revert",
+    "other": "restore a tracked file of a session to its last commit, only when its content still has the fingerprint given with --hash; untracked files are never touched"
+  },
+  {
+    "id": "cli.help.param.session.revert.name",
+    "description": "Help of the --name param of the command session revert",
+    "other": "session name"
+  },
+  {
+    "id": "cli.help.param.session.revert.path",
+    "description": "Help of the --path param of the command session revert",
+    "other": "path of the file, relative to the session folder"
+  },
+  {
+    "id": "cli.help.param.session.revert.hash",
+    "description": "Help of the --hash param of the command session revert",
+    "other": "git hash-object of the file as shown before the revert; the revert is refused when the file changed since"
+  },
+  {
+    "id": "cli.session.revert.bad_path",
+    "description": "Error: the path is empty, absolute, contains .. or leaves the session folder",
+    "other": "session {{.Name}}: the path {{.Path}} is refused, it must be relative to the session folder and stay inside it"
+  },
+  {
+    "id": "cli.session.revert.git_dir",
+    "description": "Error: the path is inside a .git directory",
+    "other": "session {{.Name}}: the path {{.Path}} is inside a .git directory and is refused"
+  },
+  {
+    "id": "cli.session.revert.bad_hash",
+    "description": "Error: the fingerprint is not a git object id",
+    "other": "session {{.Name}}: the fingerprint is not a git object id, nothing was reverted"
+  },
+  {
+    "id": "cli.session.revert.absent",
+    "description": "Error: the path is not a regular file of the session folder",
+    "other": "session {{.Name}}: {{.Path}} is not a regular file of the session folder, nothing was reverted"
+  },
+  {
+    "id": "cli.session.revert.symlink",
+    "description": "Error: a symbolic link is on the path",
+    "other": "session {{.Name}}: {{.Path}} goes through a symbolic link, symbolic links are never reverted"
+  },
+  {
+    "id": "cli.session.revert.untracked",
+    "description": "Error: the path is not tracked by the last commit",
+    "other": "session {{.Name}}: {{.Path}} is not tracked by the last commit, so it cannot be reverted to it; nothing was touched"
+  },
+  {
+    "id": "cli.session.revert.stale",
+    "description": "Error: the file changed since its fingerprint was read",
+    "other": "session {{.Name}}: {{.Path}} changed since it was read, the revert is refused and the file is untouched"
+  },
+  {
+    "id": "cli.session.revert.failed",
+    "description": "Error: git could not restore the file",
+    "other": "git could not revert {{.Path}} in session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Help of the command session push",
     "other": "push the branch of a session to origin, setting its upstream on the first push; never forces"

@@ -1,0 +1,36 @@
+package clitext
+
+// Keys of the session revert verb: its usage and its refusals.
+const (
+	CmdHelpSessionRevert      = "cli.help.cmd.session.revert"
+	CmdParamSessionRevertName = "cli.help.param.session.revert.name"
+	CmdParamSessionRevertPath = "cli.help.param.session.revert.path"
+	CmdParamSessionRevertHash = "cli.help.param.session.revert.hash"
+
+	SessionRevertBadPath   = "cli.session.revert.bad_path"
+	SessionRevertGitDir    = "cli.session.revert.git_dir"
+	SessionRevertBadHash   = "cli.session.revert.bad_hash"
+	SessionRevertAbsent    = "cli.session.revert.absent"
+	SessionRevertSymlink   = "cli.session.revert.symlink"
+	SessionRevertUntracked = "cli.session.revert.untracked"
+	SessionRevertStale     = "cli.session.revert.stale"
+	SessionRevertFailed    = "cli.session.revert.failed"
+)
+
+func sessionRevertKeys() map[Key][]string {
+	return map[Key][]string{
+		CmdHelpSessionRevert:      nil,
+		CmdParamSessionRevertName: nil,
+		CmdParamSessionRevertPath: nil,
+		CmdParamSessionRevertHash: nil,
+
+		SessionRevertBadPath:   {ParamName, ParamPath},
+		SessionRevertGitDir:    {ParamName, ParamPath},
+		SessionRevertBadHash:   {ParamName},
+		SessionRevertAbsent:    {ParamName, ParamPath},
+		SessionRevertSymlink:   {ParamName, ParamPath},
+		SessionRevertUntracked: {ParamName, ParamPath},
+		SessionRevertStale:     {ParamName, ParamPath},
+		SessionRevertFailed:    {ParamName, ParamPath},
+	}
+}

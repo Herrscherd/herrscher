@@ -149,7 +149,8 @@ func uiAction(t *testing.T, kind string, verb ...string) contracts.Plugin {
 func uiContributionKinds(cmds []contracts.Cmd, contributed, hostedConnectors []string, plugins []contracts.Plugin) string {
 	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
 	owners := verbOwners{contributed: isContributed, hostedConnectors: hostedConnectors}
-	got := uiBundlesOf(uiServedBy(cmds, owners, plugins, slog.New(slog.DiscardHandler)))
+	served, _ := uiServedBy(cmds, owners, plugins, slog.New(slog.DiscardHandler))
+	got := uiBundlesOf(served)
 	kinds := make([]string, 0, len(got))
 	for index := range got {
 		kinds = append(kinds, got[index].Kind)
@@ -338,7 +339,8 @@ func uiCatalogPlugin(t *testing.T, kind string, catalogs fstest.MapFS) contracts
 
 func uiServedFor(cmds []contracts.Cmd, contributed []string, plugins []contracts.Plugin) []uiServed {
 	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
-	return uiServedBy(cmds, verbOwners{contributed: isContributed}, plugins, slog.New(slog.DiscardHandler))
+	served, _ := uiServedBy(cmds, verbOwners{contributed: isContributed}, plugins, slog.New(slog.DiscardHandler))
+	return served
 }
 
 func TestUICatalogAnswersInTheLanguageAsked(t *testing.T) {
@@ -433,11 +435,11 @@ func TestUICatalogLeavesOutAPluginWhoseEnglishFileIsBroken(t *testing.T) {
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums FR"}]`)},
 	})
 	var logs bytes.Buffer
-	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.NewTextHandler(&logs, nil)))
-	if len(got) != 0 {
-		t.Fatalf("ui catalog = %s, want the plugin left out when its English file is broken", catalogSummary(got))
+	served, rejected := uiServedBy(nil, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.NewTextHandler(&logs, nil)))
+	if len(served) != 0 || len(rejected) != 1 {
+		t.Fatalf("served = %s, rejected = %+v, want the plugin left out when its English file is broken", catalogSummary(uiCatalogOf(served, i18n.French, slog.New(slog.DiscardHandler))), rejected)
 	}
-	if !strings.Contains(logs.String(), "plugin catalog left out") {
+	if !strings.Contains(logs.String(), "plugin interface left out") {
 		t.Fatalf("log = %q, want a warning for the plugin left out", logs.String())
 	}
 }
@@ -465,11 +467,11 @@ func TestUICatalogLeavesOutACatalogOverTheLimit(t *testing.T) {
 	oversized := `[{"id":"album.label","other":"` + strings.Repeat("a", uiCatalogMaxBytes) + `"}]`
 	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{"en.json": {Data: []byte(oversized)}})
 	var logs bytes.Buffer
-	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)))
-	if len(got) != 0 {
-		t.Fatalf("ui catalog = %s, want the oversized catalog left out", catalogSummary(got))
+	served, rejected := uiServedBy(nil, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.NewTextHandler(&logs, nil)))
+	if len(served) != 0 || len(rejected) != 1 {
+		t.Fatalf("served = %d, rejected = %+v, want the oversized catalog left out", len(served), rejected)
 	}
-	if !strings.Contains(logs.String(), "plugin catalog left out") {
+	if !strings.Contains(logs.String(), "plugin interface left out") {
 		t.Fatalf("log = %q, want a warning for the oversized catalog", logs.String())
 	}
 }

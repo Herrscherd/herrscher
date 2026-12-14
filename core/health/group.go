@@ -24,6 +24,8 @@ const (
 	GroupKeys
 	// GroupForge holds the code forge the host is connected to.
 	GroupForge
+	// GroupInterfaces holds the plugin interfaces the host left out, one check each.
+	GroupInterfaces
 )
 
 // ErrUnknownGroup is returned for text, or a value, that names no group. Match
@@ -32,7 +34,7 @@ var ErrUnknownGroup = errors.New("unknown health group")
 
 // Groups lists every group, in report order.
 func Groups() []Group {
-	return []Group{GroupCore, GroupGateways, GroupBackends, GroupCompaction, GroupMemory, GroupKeys, GroupForge}
+	return []Group{GroupCore, GroupGateways, GroupBackends, GroupCompaction, GroupMemory, GroupKeys, GroupInterfaces, GroupForge}
 }
 
 // String renders the group as its text form, the one [ParseGroup] reads back.
@@ -52,6 +54,8 @@ func (g Group) String() string {
 		return "keys"
 	case GroupForge:
 		return "forge"
+	case GroupInterfaces:
+		return "interfaces"
 	}
 	return fmt.Sprintf("Group(%d)", int(g))
 }

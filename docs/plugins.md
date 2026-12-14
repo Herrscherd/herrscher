@@ -227,9 +227,12 @@ reach includes that plugin. A native verb without a declared reach is usable by
 no interface. The native verbs opened to all are `health`, `skill list`,
 `memory search`, `session list`, `session overview`, `session changes`,
 `connection list` and `worktree list`. A broken `ui.json`, an unsafe icon, a
-text missing from the catalog or a verb out of reach leaves that interface out,
-with a warning in the log the first time `ui contributions` runs, and the others
-are still served. The host names no plugin.
+text missing from the catalog, an English catalog that cannot be read or exceeds
+256 KiB, or a verb out of reach leaves that interface out, and the others are
+still served. Each left-out interface gets a warning in the log the first time
+`ui contributions` runs, and a degraded check in the `interfaces` group of
+`herrscher health`, which names the reason (declaration, icon, text, catalog or
+verb). The desktop Health view shows the same checks. The host names no plugin.
 
 `herrscher ui contributions --json` prints the list, the `UIContributions` message
 of the protocol. Every role may read it.
@@ -241,10 +244,10 @@ language of the request, else the daemon's own). Each message gives the text of
 every plural form the catalog defines. A key the caller's language lacks is
 given in English, one key at a time. The fallback to the English file applies
 only to a message with no `other` form, which replaces the caller's file as a
-whole with a warning in the log; a language file that does not parse is a broken
-plugin, so `LoadUI` leaves the whole plugin out with a warning. A catalog larger
-than 256 KiB is left out with a warning in the log, as an interface is. Every
-role may read it.
+whole with a warning in the log. The English file is checked with the interface,
+so a broken English file leaves the whole interface out. A file in another
+language that does not parse leaves only that plugin's bundle out of the catalog,
+with a warning in the log. Every role may read it.
 
 `herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
 keep the interface profile of the caller: one JSON value per person, at most

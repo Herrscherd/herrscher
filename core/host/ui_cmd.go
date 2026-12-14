@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -38,21 +39,31 @@ var (
 	errUIProfileTooLarge = errors.New("the interface profile is larger than 256 KiB")
 	errUIProfileNotJSON  = errors.New("the interface profile is not a JSON value")
 	errUIProfileNoPerson = errors.New("this caller is linked to no person, so it has no interface profile: link it with `person link`")
+	errUICatalog         = errors.New("the plugin catalog is unreadable or larger than 256 KiB")
 )
 
-func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) []contracts.Cmd {
+func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection) {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
-	served := sync.OnceValue(func() []uiServed {
+	checked := sync.OnceValues(func() ([]uiServed, []uiRejection) {
 		owners := verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
 		return uiServedBy(reg.Commands(), owners, plugins(), log)
 	})
-	return []contracts.Cmd{
+	served := func() []uiServed {
+		kept, _ := checked()
+		return kept
+	}
+	verbs := []contracts.Cmd{
 		uiContributionsVerb(served),
 		uiCatalogVerb(served, operator, log),
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Reads().Do(profiles.get),
 		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).Do(profiles.set),
 		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).Do(profiles.reset),
 	}
+	rejected := func() []uiRejection {
+		_, left := checked()
+		return left
+	}
+	return verbs, rejected
 }
 
 func uiContributionsVerb(served func() []uiServed) contracts.Cmd {
@@ -91,25 +102,64 @@ type uiServed struct {
 	bundle contracts.UIBundle
 }
 
-func uiServedBy(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) []uiServed {
+type uiRejection struct {
+	kind string
+	code contracts.Code
+}
+
+func uiServedBy(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) ([]uiServed, []uiRejection) {
 	verbs := owners.verbs(cmds, plugins)
 	served := []uiServed{}
+	var rejected []uiRejection
 	for index := range plugins {
 		plugin := &plugins[index]
 		if plugin.UI == nil {
 			continue
 		}
-		bundle, err := contracts.LoadUI(plugin)
+		err := checkUICatalog(plugin.Catalog)
+		var bundle contracts.UIBundle
+		if err == nil {
+			bundle, err = contracts.LoadUI(plugin)
+		}
 		if err == nil {
 			err = bundle.CheckVerbs(verbs)
 		}
 		if err != nil {
 			log.Warn("plugin interface left out", "plugin", plugin.Manifest.Kind, "err", err)
+			rejected = append(rejected, uiRejection{kind: plugin.Manifest.Kind, code: uiRejectionCode(err)})
 			continue
 		}
 		served = append(served, uiServed{plugin: plugin, bundle: bundle})
 	}
-	return served
+	return served, rejected
+}
+
+func uiRejectionCode(err error) contracts.Code {
+	switch {
+	case errors.Is(err, contracts.ErrUIIcon), errors.Is(err, contracts.ErrUIIconFile):
+		return contracts.CodeHealthInterfaceIcon
+	case errors.Is(err, contracts.ErrUIText):
+		return contracts.CodeHealthInterfaceText
+	case errors.Is(err, errUICatalog):
+		return contracts.CodeHealthInterfaceCatalog
+	case errors.Is(err, contracts.ErrUIVerb), errors.Is(err, contracts.ErrUIWrite), errors.Is(err, contracts.ErrUIReach):
+		return contracts.CodeHealthInterfaceVerb
+	}
+	return contracts.CodeHealthInterfaceDeclaration
+}
+
+func checkUICatalog(source fs.FS) error {
+	size, err := uiCatalogSize(source)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errUICatalog, err)
+	}
+	if size > uiCatalogMaxBytes {
+		return fmt.Errorf("%w: %d", errUICatalog, size)
+	}
+	if _, err := i18n.Messages(i18n.English, source); err != nil {
+		return fmt.Errorf("%w: %w", errUICatalog, err)
+	}
+	return nil
 }
 
 func uiBundlesOf(served []uiServed) protocol.UIContributions {
@@ -124,15 +174,6 @@ func uiCatalogOf(served []uiServed, lang i18n.Language, log *slog.Logger) protoc
 	catalog := protocol.UICatalog{}
 	for index := range served {
 		entry := served[index]
-		size, err := uiCatalogSize(entry.plugin.Catalog)
-		if err != nil {
-			log.Warn("plugin catalog left out", "plugin", entry.bundle.Kind, "err", err)
-			continue
-		}
-		if size > uiCatalogMaxBytes {
-			log.Warn("plugin catalog left out", "plugin", entry.bundle.Kind, "size", size, "limit", uiCatalogMaxBytes)
-			continue
-		}
 		bundle, err := uiBundleOf(entry.bundle.Kind, entry.plugin.Catalog, lang)
 		if errors.Is(err, i18n.ErrMessageWithoutOther) && lang != i18n.English {
 			log.Warn("plugin catalog answered in English", "plugin", entry.bundle.Kind, "language", lang.String(), "err", err)

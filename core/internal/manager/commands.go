@@ -159,6 +159,76 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("name", clitext.CmdParamAgentSetReplyName, false).
 			Param("rule", clitext.CmdParamAgentSetReplyRule, false).
 			Do(h.agentSetReplyRun),
+		contracts.New("agent", "rename").
+			Help(clitext.CmdHelpAgentRename).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("new-name", clitext.CmdParamAgentNewName, true).
+			Do(h.agentRenameRun),
+		contracts.New("agent", "delete").
+			Help(clitext.CmdHelpAgentDelete).
+			Param("name", clitext.CmdParamAgentName, true).
+			Do(h.agentDeleteRun),
+		contracts.New("agent", "set-description").
+			Help(clitext.CmdHelpAgentSetDescription).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("description", h.agents.SetDescription)),
+		contracts.New("agent", "set-color").
+			Help(clitext.CmdHelpAgentSetColor).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("color", h.agents.SetColor)),
+		contracts.New("agent", "set-avatar").
+			Help(clitext.CmdHelpAgentSetAvatar).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("avatar", h.agents.SetAvatar)),
+		contracts.New("agent", "set-language").
+			Help(clitext.CmdHelpAgentSetLanguage).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("language", h.agents.SetLanguage)),
+		contracts.New("agent", "set-tags").
+			Help(clitext.CmdHelpAgentSetTags).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("tags", h.setTags)),
+		contracts.New("agent", "set-model").
+			Help(clitext.CmdHelpAgentSetModel).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("model", h.agents.SetModel)),
+		contracts.New("agent", "set-host").
+			Help(clitext.CmdHelpAgentSetHost).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("host", h.agents.SetHost)),
+		contracts.New("agent", "set-account").
+			Help(clitext.CmdHelpAgentSetAccount).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("account", h.agents.SetAccount)),
+		contracts.New("agent", "set-fallback").
+			Help(clitext.CmdHelpAgentSetFallback).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("value", clitext.CmdParamAgentValue, true).
+			Do(h.agentSetFieldRun("account-fallback", h.setFallback)),
+		contracts.New("agent", "set-budget").
+			Help(clitext.CmdHelpAgentSetBudget).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("session-cost", clitext.CmdParamAgentSessionCost, false).
+			Do(h.agentSetBudgetRun),
+		contracts.New("agent", "set-memory-budget").
+			Help(clitext.CmdHelpAgentSetMemoryBudget).
+			Param("name", clitext.CmdParamAgentName, true).
+			Param("memory-recall", clitext.CmdParamAgentMemoryRecall, false).
+			Param("skills-menu", clitext.CmdParamAgentSkillsMenu, false).
+			Param("skills-expansion", clitext.CmdParamAgentSkillsExpansion, false).
+			Do(h.agentSetBudgetRun),
+		contracts.New("agent", "set-default").
+			Help(clitext.CmdHelpAgentSetDefault).
+			Param("name", clitext.CmdParamAgentName, false).
+			Do(h.agentSetDefaultRun),
 		contracts.New("set", "home").
 			Help(clitext.CmdHelpSetHome).
 			Param("channel", clitext.CmdParamSetHomeChannel, true).

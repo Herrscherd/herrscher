@@ -34,7 +34,7 @@ func (f *fakeAccountFallback) TokenConnection(context.Context, string, string) b
 }
 
 func (f *fakeAccountFallback) Notify(_ context.Context, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
-	if notice.Code != contracts.CodeAccountFallback && notice.Code != contracts.CodeAccountNoQuota {
+	if notice.Code != contracts.CodeAccountFallback && notice.Code != contracts.CodeAccountNoQuota && notice.Code != contracts.CodeAgentVendorDown && notice.Code != contracts.CodeAgentFallbackDown {
 		return
 	}
 	f.gateways = append(f.gateways, gateways)

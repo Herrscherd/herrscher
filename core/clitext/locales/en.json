@@ -3175,11 +3175,6 @@
     "other": "unsupported language \"{{.Lang}}\", use {{.Choices}}"
   },
   {
-    "id": "cli.host.err.unsupported_lang_no_auto",
-    "description": "Error of a host command, unsupported language where auto is refused",
-    "other": "unsupported language \"{{.Lang}}\", use {{.ChoicesWithoutAuto}}"
-  },
-  {
     "id": "cli.host.agent.created",
     "description": "Reply of a host command, agent created",
     "other": "agent {{.Name}} created at \"{{.Home}}\"."
@@ -4625,11 +4620,6 @@
     "id": "cli.host.session.lang.reset",
     "description": "Réponse de session lang, retour à la langue de l'opérateur",
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
-  },
-  {
-    "id": "cli.host.fault.unsupported_lang",
-    "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "unsupported language, use {{.Choices}}"
   },
   {
     "id": "cli.terminal.no_session_control",

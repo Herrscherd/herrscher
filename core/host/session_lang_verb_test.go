@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
@@ -59,36 +60,39 @@ func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *testing.T) {
 	st := languageStore(t, state.Session{Name: "alpha", Language: "fr"})
 	_, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "klingon")
-	if !errors.Is(err, errUnsupportedLang) {
-		t.Fatalf("setSessionLang(klingon) = %v, want errUnsupportedLang", err)
+	if !errors.Is(err, language.ErrUnsupportedLang) {
+		t.Fatalf("setSessionLang(klingon) = %v, want language.ErrUnsupportedLang", err)
 	}
-	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.unsupported_lang"), nil)
-	if textErr != nil {
-		t.Fatal(textErr)
-	}
+	phrase := frenchRendering(t, clitext.UnsupportedLangFailure("klingon"))
 	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}), err).Error()
-	if !strings.Contains(got, phrase) || strings.Contains(got, errUnsupportedLang.Error()) {
+	if !strings.Contains(got, phrase) || strings.Contains(got, language.ErrUnsupportedLang.Error()) {
 		t.Fatalf("error for a french session = %q, want the french phrase %q", got, phrase)
 	}
 }
 
 func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
-	err := fmt.Errorf("%w; %w", errNoPendingChoice, errUnsupportedLang)
+	unsupported := clitext.UnsupportedLangFailure("klingon")
+	err := fmt.Errorf("%w; %w", errNoPendingChoice, unsupported)
 	got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
-	for _, sentinel := range []error{errNoPendingChoice, errUnsupportedLang} {
+	for _, sentinel := range []error{errNoPendingChoice, unsupported} {
 		if strings.Contains(got, sentinel.Error()) {
 			t.Fatalf("%q still carries the english sentinel %q", got, sentinel.Error())
 		}
 	}
-	for _, key := range []string{"cli.host.fault.no_pending_choice", "cli.host.fault.unsupported_lang"} {
-		phrase, textErr := clitext.Text(i18n.French, clitext.Key(key), nil)
-		if textErr != nil {
-			t.Fatal(textErr)
-		}
+	for _, phrase := range []string{frenchRendering(t, errNoPendingChoice), frenchRendering(t, unsupported)} {
 		if !strings.Contains(got, phrase) {
-			t.Fatalf("%q does not carry the french phrase of %s (%q)", got, key, phrase)
+			t.Fatalf("%q does not carry the french phrase %q", got, phrase)
 		}
 	}
+}
+
+func frenchRendering(t *testing.T, failure *clitext.MessageError) string {
+	t.Helper()
+	text, err := clitext.NewMessages().Text(i18n.French, failure.Key(), failure.Params())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return text
 }
 
 func TestCommandErrorsUseTheTargetSessionLanguage(t *testing.T) {

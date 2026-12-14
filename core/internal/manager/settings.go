@@ -47,15 +47,15 @@ func (h *Handler) setLangRun(_ context.Context, input contracts.Input) (contract
 	if raw == "" || raw == language.AutoTag {
 		return h.resetLang()
 	}
-	lang, err := language.Parse(raw)
+	lang, err := language.FromLocale(raw)
 	if err != nil {
 		return contracts.Result{}, h.localized(clitext.UnsupportedLangFailure(raw))
 	}
-	if err := h.persisted(func() error { return h.st.SetOperatorLang(raw) }); err != nil {
+	if err := h.persisted(func() error { return h.st.SetOperatorLang(lang.String()) }); err != nil {
 		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	h.changeLanguage(lang)
-	return contracts.DataResult(h.text(clitext.HostLangSet, clitext.Params{clitext.ParamLang: raw})), nil
+	return contracts.DataResult(h.text(clitext.HostLangSet, clitext.Params{clitext.ParamLang: lang.String()})), nil
 }
 
 func (h *Handler) resetLang() (contracts.Result, error) {

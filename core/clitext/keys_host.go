@@ -93,9 +93,7 @@ const (
 	HostErrMissingNewName           = "cli.host.err.missing_new_name"
 	HostErrMissingPath              = "cli.host.err.missing_path"
 	HostErrUnsupportedLang          = "cli.host.err.unsupported_lang"
-	HostErrUnsupportedLangNoAuto    = "cli.host.err.unsupported_lang_no_auto"
 	HostErrSessionLimit             = "cli.host.err.session_limit"
-	HostFaultUnsupportedLang        = "cli.host.fault.unsupported_lang"
 	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
 	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"
@@ -196,7 +194,6 @@ func hostKeys() map[Key][]string {
 		HostSessionLangSet:              {ParamName, ParamLang},
 		HostSessionLangReset:            {ParamName, ParamLang},
 		HostErrUnsupportedLang:          {ParamLang, ParamChoices},
-		HostErrUnsupportedLangNoAuto:    {ParamLang, ParamChoicesWithoutAuto},
 		HostErrSessionLimit:             {ParamCount},
 		HostServiceRestartFailed:        {ParamErr},
 		HostServiceUpdateFailed:         {ParamErr},

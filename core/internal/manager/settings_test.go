@@ -117,8 +117,25 @@ func TestSetLangAutoAndEmptyRestoreTheDefault(t *testing.T) {
 	}
 }
 
+func TestSetLangStoresTheCanonicalTagOfALocale(t *testing.T) {
+	for _, value := range []string{"FR", "fr_FR.UTF-8"} {
+		t.Run(value, func(t *testing.T) {
+			h, _, _, _, _, st := newTestHandler(t, "category")
+			if _, err := h.setLangRun(context.Background(), args("lang", value)); err != nil {
+				t.Fatal(err)
+			}
+			if st.OperatorLang != "fr" {
+				t.Fatalf("stored language = %q, want the canonical fr", st.OperatorLang)
+			}
+			if h.lang != i18n.French {
+				t.Fatalf("handler language = %v, want French", h.lang)
+			}
+		})
+	}
+}
+
 func TestSetLangRejectsAnythingOutsideTheClosedSet(t *testing.T) {
-	for _, value := range []string{"en_US", "FR", "fr_FR.UTF-8", "klingon"} {
+	for _, value := range []string{"de", "klingon"} {
 		t.Run(value, func(t *testing.T) {
 			h, _, _, _, _, st := newTestHandler(t, "category")
 			if _, err := h.setLangRun(context.Background(), args("lang", "fr")); err != nil {

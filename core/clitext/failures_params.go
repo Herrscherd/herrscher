@@ -53,12 +53,12 @@ func WorkspaceSharedFailure(name, owner, path, from, file string) *MessageError 
 
 // UnsupportedLangFailure reports a language tag that names no supported language where auto is accepted.
 func UnsupportedLangFailure(tag string) *MessageError {
-	return newParamErrorFor(HostErrUnsupportedLang, Params{ParamLang: tag}, language.ErrUnsupportedLang)
+	return newParamErrorFor(HostErrUnsupportedLang, Params{ParamLang: tag, ParamChoices: choiceList(language.Choices)}, language.ErrUnsupportedLang)
 }
 
 // UnsupportedLangWithoutAutoFailure reports a language tag that names no supported language where auto is refused.
 func UnsupportedLangWithoutAutoFailure(tag string) *MessageError {
-	return newParamErrorFor(HostErrUnsupportedLangNoAuto, Params{ParamLang: tag}, language.ErrUnsupportedLang)
+	return newParamErrorFor(HostErrUnsupportedLang, Params{ParamLang: tag, ParamChoices: choiceList(language.ChoicesWithoutAuto)}, language.ErrUnsupportedLang)
 }
 
 // SessionLimitFailure reports a session creation that would exceed the maximum number of sessions.

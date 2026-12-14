@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -22,10 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
-var (
-	errNoPendingChoice = clitext.NewMessageError(clitext.HostFaultNoPendingChoice)
-	errUnsupportedLang = clitext.NewMessageErrorFor(clitext.HostFaultUnsupportedLang, language.ErrUnsupportedLang)
-)
+var errNoPendingChoice = clitext.NewMessageError(clitext.HostFaultNoPendingChoice)
 
 func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
 	return cliMessages.For(i18n.Resolve(lang))
@@ -363,9 +359,9 @@ func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator
 }
 
 func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
-	choice, reset, ok := parseSessionLangChoice(strings.TrimSpace(raw))
-	if !ok {
-		return "", fmt.Errorf("%w: %q", errUnsupportedLang, raw)
+	choice, reset, err := parseSessionLangChoice(strings.TrimSpace(raw))
+	if err != nil {
+		return "", clitext.UnsupportedLangFailure(raw)
 	}
 	stored := ""
 	if !reset {
@@ -384,10 +380,10 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 	return replyText(cliMessages, choice).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: name, clitext.ParamLang: choice.String()}), nil
 }
 
-func parseSessionLangChoice(raw string) (i18n.Language, bool, bool) {
+func parseSessionLangChoice(raw string) (i18n.Language, bool, error) {
 	if raw == "" || raw == language.AutoTag {
-		return 0, true, true
+		return 0, true, nil
 	}
-	lang, err := language.Parse(raw)
-	return lang, false, err == nil
+	lang, err := language.FromLocale(raw)
+	return lang, false, err
 }

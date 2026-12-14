@@ -46,7 +46,7 @@ func (e *ForeignFileError) Error() string {
 	return e.Path + " exists and was not written by Herrscher, remove it or rename it"
 }
 
-// FootprintFormatError reports a footprint file that is not in the validated and pending form, which Herrscher refuses rather than migrates.
+// FootprintFormatError reports a footprint file that does not hold the form Herrscher writes.
 type FootprintFormatError struct {
 	Path string
 }
@@ -101,7 +101,6 @@ type footprints struct {
 	Validated map[string]string          `json:"validated"`
 	Pending   map[string]string          `json:"pending"`
 	Merged    map[string]mergedFootprint `json:"merged,omitempty"`
-	Settings  *legacySettings            `json:"settings,omitempty"`
 }
 
 func newFootprints() footprints {

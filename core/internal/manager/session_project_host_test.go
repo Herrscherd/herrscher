@@ -1,0 +1,52 @@
+package manager
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func declareProjectHost(t *testing.T, st *state.State, project, host string) {
+	t.Helper()
+	if err := st.AddHost(state.Host{Name: host}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProject(state.Project{Name: project, Repos: []string{project}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProjectHost(project, host, state.LocalPersonID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st, "app", "build1")
+	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "app")); err != nil {
+		t.Fatal(err)
+	}
+	if len(hs.wt.created) != 1 || len(localWT.created) != 0 {
+		t.Fatalf("the session must run on the project's host, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if sess, _ := st.FindSession("demo"); sess.Host != "build1" {
+		t.Fatalf("the session must record the project's host, got %q", sess.Host)
+	}
+}
+
+func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st, "app", "build1")
+	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "app", "host", "build2"))
+	if !errors.Is(err, state.ErrProjectHostUnknown) {
+		t.Fatalf("an undeclared host must be refused with ErrProjectHostUnknown, got %v", err)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused host must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if _, ok := st.FindSession("demo"); ok {
+		t.Fatal("a refused host must not record the session")
+	}
+}

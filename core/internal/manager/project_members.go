@@ -123,6 +123,15 @@ func (h *Handler) checkProjectWriter(ctx context.Context, input contracts.Input)
 	return h.projectFault(project, h.st.RequireProjectRole(project, h.personOfCaller(ctx), state.ProjectRoleWrite))
 }
 
+func (h *Handler) projectHostFor(input contracts.Input, requested string) (string, error) {
+	project, _ := input.Lookup(projectParam)
+	host, err := h.st.ProjectHostFor(project, requested)
+	if err != nil {
+		return "", h.projectFault(project, err)
+	}
+	return host, nil
+}
+
 func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input, project state.Project, change projectChange, text string) (contracts.Result, error) {
 	by := h.personOfCaller(ctx)
 	saved := h.persisted(func() error { return change(by, time.Now()) })
@@ -152,6 +161,8 @@ func (h *Handler) projectFault(project string, err error) error {
 		return h.localized(state.ErrProjectMemberListed, clitext.ProjectMemberListed)
 	case errors.Is(err, state.ErrUnknownHost):
 		return h.localized(state.ErrUnknownHost, clitext.ProjectHostUnknown)
+	case errors.Is(err, state.ErrProjectHostUnknown):
+		return h.keyed(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
 	case errors.Is(err, state.ErrProjectHostListed):
 		return h.localized(state.ErrProjectHostListed, clitext.ProjectHostListed)
 	}

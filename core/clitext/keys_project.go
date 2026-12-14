@@ -29,25 +29,26 @@ const (
 	CmdParamProjectHost              = "cli.help.param.project.host"
 	CmdParamProjectVisibility        = "cli.help.param.project.visibility"
 
-	ProjectRow           = "cli.project.row"
-	ProjectListEmpty     = "cli.project.list_empty"
-	ProjectCreated       = "cli.project.created"
-	ProjectRepoAdded     = "cli.project.repo_added"
-	ProjectRepoRemoved   = "cli.project.repo_removed"
-	ProjectRepoAlready   = "cli.project.repo_already"
-	ProjectMemberAdded   = "cli.project.member_added"
-	ProjectMemberRemoved = "cli.project.member_removed"
-	ProjectMemberRoleSet = "cli.project.member_role_set"
-	ProjectHostAdded     = "cli.project.host_added"
-	ProjectVisibilitySet = "cli.project.visibility_set"
-	ProjectLastOwner     = "cli.project.last_owner"
-	ProjectMemberUnknown = "cli.project.member_unknown"
-	ProjectMemberListed  = "cli.project.member_listed"
-	ProjectNotMember     = "cli.project.not_member"
-	ProjectRoleTooLow    = "cli.project.role_too_low"
-	ProjectHostUnknown   = "cli.project.host_unknown"
-	ProjectHostListed    = "cli.project.host_listed"
-	SessionProjectSet    = "cli.session.project_set"
+	ProjectRow             = "cli.project.row"
+	ProjectListEmpty       = "cli.project.list_empty"
+	ProjectCreated         = "cli.project.created"
+	ProjectRepoAdded       = "cli.project.repo_added"
+	ProjectRepoRemoved     = "cli.project.repo_removed"
+	ProjectRepoAlready     = "cli.project.repo_already"
+	ProjectMemberAdded     = "cli.project.member_added"
+	ProjectMemberRemoved   = "cli.project.member_removed"
+	ProjectMemberRoleSet   = "cli.project.member_role_set"
+	ProjectHostAdded       = "cli.project.host_added"
+	ProjectVisibilitySet   = "cli.project.visibility_set"
+	ProjectLastOwner       = "cli.project.last_owner"
+	ProjectMemberUnknown   = "cli.project.member_unknown"
+	ProjectMemberListed    = "cli.project.member_listed"
+	ProjectNotMember       = "cli.project.not_member"
+	ProjectRoleTooLow      = "cli.project.role_too_low"
+	ProjectHostUnknown     = "cli.project.host_unknown"
+	ProjectHostNotDeclared = "cli.project.host_not_declared"
+	ProjectHostListed      = "cli.project.host_listed"
+	SessionProjectSet      = "cli.session.project_set"
 )
 
 func projectKeys() map[Key][]string {
@@ -90,6 +91,7 @@ func projectKeys() map[Key][]string {
 		ProjectNotMember:                 {ParamProject},
 		ProjectRoleTooLow:                {ParamProject, ParamRole},
 		ProjectHostUnknown:               {},
+		ProjectHostNotDeclared:           {ParamProject},
 		ProjectHostListed:                {},
 		SessionProjectSet:                {ParamName, ParamProject},
 	}

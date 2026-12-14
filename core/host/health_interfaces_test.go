@@ -18,7 +18,7 @@ import (
 func TestARejectedInterfaceReachesTheHealthReportWithItsReason(t *testing.T) {
 	for name, tc := range rejectedInterfaceCases(t) {
 		t.Run(name, func(t *testing.T) {
-			check := rejectedInterfaceCheck(t, tc.plugin)
+			check := rejectedInterfaceCheck(t, tc.cmds, tc.plugin)
 			if check.Group != health.GroupInterfaces || check.Name != "album" || check.Report.State != contracts.HealthDegraded {
 				t.Fatalf("check = %+v, want a degraded interfaces check named album", check)
 			}
@@ -37,6 +37,7 @@ func TestARejectedInterfaceReachesTheHealthReportWithItsReason(t *testing.T) {
 }
 
 type rejectedInterfaceCase struct {
+	cmds   []contracts.Cmd
 	plugin contracts.Plugin
 	want   contracts.Code
 }
@@ -64,12 +65,17 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			plugin: uiBinding(t, "album", "album", "missing"),
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
+		"native verb out of reach": {
+			cmds:   []contracts.Cmd{contracts.New("health").Reads().Do(uiNoop)},
+			plugin: uiBinding(t, "album", "health"),
+			want:   contracts.CodeHealthInterfaceVerb,
+		},
 	}
 }
 
-func rejectedInterfaceCheck(t *testing.T, plugin contracts.Plugin) health.Check {
+func rejectedInterfaceCheck(t *testing.T, cmds []contracts.Cmd, plugin contracts.Plugin) health.Check {
 	t.Helper()
-	_, rejected := uiServedBy(nil, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.DiscardHandler))
+	_, rejected := uiServedBy(cmds, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.DiscardHandler))
 	inputs := healthInputs{now: time.Now, interfaces: func() []uiRejection { return rejected }}
 	checks, _ := health.Runner{Now: time.Now}.Run(context.Background(), uiInterfaceProbes(inputs), false)
 	if len(checks) != 1 {

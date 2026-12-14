@@ -274,7 +274,7 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 }
 
 func approveModeUsageError(cliMessages *clitext.Messages, lang i18n.Language) error {
-	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: approval.ModeNames("|")}), cause: errApproveModeUsage}
+	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: approval.ModeNames("|")}), cause: approveModeSyntaxError{}}
 }
 
 func unknownApproveModeError(cliMessages *clitext.Messages, lang i18n.Language, mode string) error {

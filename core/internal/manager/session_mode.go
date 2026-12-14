@@ -40,12 +40,12 @@ func (h *Handler) sessionSetModeRun(ctx context.Context, input contracts.Input) 
 }
 
 // CheckSessionMode returns the session named name when it may take mode, and the refusal otherwise: an unknown mode, a missing session, or plan on a backend that cannot enforce it.
-func CheckSessionMode(st *state.State, resolve GateResolver, name, mode string) (state.Session, error) {
+func CheckSessionMode(store *state.State, resolve GateResolver, name, mode string) (state.Session, error) {
 	parsed, ok := approval.ParseMode(mode)
 	if !ok {
 		return state.Session{}, &UnknownApprovalModeError{Mode: mode}
 	}
-	sess, found := st.FindSession(name)
+	sess, found := store.FindSession(name)
 	if !found {
 		return state.Session{}, &SessionNotFoundError{Name: name}
 	}

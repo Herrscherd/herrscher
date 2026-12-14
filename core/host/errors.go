@@ -20,7 +20,6 @@ var ErrStateLockBusy = errors.New("the state lock is held by another process (a 
 
 var (
 	errRequestNameMissing          = errors.New("name a request (see `approve list`)")
-	errApproveModeUsage            = errors.New("usage: approve mode <session> <" + approval.ModeNames("|") + ">")
 	errApproveRuleUsesRules        = errors.New("approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
 	errMemoryLocateUnsupported     = errors.New("memory backend does not support locate")
 	errMemoryForgetUnsupported     = errors.New("memory backend does not support forget")
@@ -111,6 +110,12 @@ type noSuchRuleError struct {
 
 func (e *noSuchRuleError) Error() string {
 	return "no such rule: " + e.Rule
+}
+
+type approveModeSyntaxError struct{}
+
+func (approveModeSyntaxError) Error() string {
+	return "usage: approve mode <session> <" + approval.ModeNames("|") + ">"
 }
 
 type unknownModeError struct {

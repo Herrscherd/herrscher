@@ -538,6 +538,8 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 		return p.messages.Failure(language, err, clitext.SessionPRRedirected, nil)
 	case errors.As(err, &gitFailed) && gitFailed.output != "":
 		return p.messages.Failure(language, err, clitext.SessionPRGitFailed, clitext.Params{clitext.ParamOutput: escapeLine(gitFailed.output)})
+	case errors.As(err, &gitFailed):
+		return p.messages.Failure(language, err, clitext.SessionPRGitExited, clitext.Params{clitext.ParamCode: gitFailed.code})
 	}
 	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
 }
@@ -546,7 +548,7 @@ func (p sessionPRs) originFailure(language i18n.Language, origin prOriginError) 
 	if errors.Is(origin.cause, errPRNoOrigin) {
 		return p.messages.Failure(language, origin, clitext.SessionPRNoOrigin, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
 	}
-	return p.messages.Failure(language, origin, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.cause.Error())})
+	return p.messages.Failure(language, origin, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.reason())})
 }
 
 func compareThreads(a, b contracts.ReviewThread) int {

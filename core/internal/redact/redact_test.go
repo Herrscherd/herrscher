@@ -25,6 +25,8 @@ func TestOutputMasksSecrets(t *testing.T) {
 		{"env variable", "ORCHARD_API_KEY=sk-live-ABC123 rejected", "sk-live-ABC123", "ORCHARD_API_KEY="},
 		{"snake case key", "x_api_key=ZZ1 rejected", "ZZ1", "rejected"},
 		{"x-api-key header", "request headers: X-Api-Key: HDR123 refused", "HDR123", "refused"},
+		{"basic authorization header", "Authorization: Basic dXNlcjpzM2NyZXQ= refused", "dXNlcjpzM2NyZXQ=", "refused"},
+		{"authorization header without scheme", "authorization: tok_Q7xZ refused", "tok_Q7xZ", "refused"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

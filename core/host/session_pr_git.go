@@ -32,6 +32,14 @@ func (e prOriginError) Error() string { return e.cause.Error() }
 
 func (e prOriginError) Unwrap() error { return e.cause }
 
+func (e prOriginError) reason() string {
+	var gitFailed prGitFailedError
+	if errors.As(e.cause, &gitFailed) && gitFailed.output != "" {
+		return gitFailed.output
+	}
+	return e.cause.Error()
+}
+
 func prOriginRepo(ctx context.Context, dir string) (contracts.ForgeRepoRef, error) {
 	raw, err := prGit(ctx, dir, nil, "config", "--get", "remote."+originRemote+".url")
 	if err != nil {
@@ -130,38 +138,52 @@ func prGit(ctx context.Context, dir string, env []string, args ...string) (strin
 	cmd.Stderr = stderr
 	out, err := cmd.Output()
 	text := strings.TrimSpace(string(out))
+	verb := prGitVerb(args)
 	if err != nil && ctx.Err() != nil {
-		return "", prGitInterruptedError{args: args, cause: ctx.Err()}
+		return "", prGitInterruptedError{verb: verb, cause: ctx.Err()}
 	}
-	if err != nil {
-		return text, prGitFailedError{args: args, output: redact.Output([]byte(stderr.String())), cause: err}
+	var exited *exec.ExitError
+	if errors.As(err, &exited) {
+		return text, prGitFailedError{verb: verb, code: exited.ExitCode(), output: prGitOutput(stderr), cause: err}
 	}
-	return text, nil
+	return text, err
+}
+
+func prGitVerb(args []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	return args[0]
+}
+
+func prGitOutput(stderr *syncBuffer) string {
+	output := redact.Output([]byte(stderr.String()))
+	if stderr.Dropped() {
+		return redact.TruncatedMarker + " " + output
+	}
+	return output
 }
 
 type prGitFailedError struct {
-	args   []string
+	verb   string
+	code   int
 	output string
 	cause  error
 }
 
 func (e prGitFailedError) Error() string {
-	command := "git " + strings.Join(e.args, " ")
-	if e.output == "" {
-		return command + ": " + e.cause.Error()
-	}
-	return command + ": " + e.output + ": " + e.cause.Error()
+	return "git " + e.verb + ": " + e.cause.Error()
 }
 
 func (e prGitFailedError) Unwrap() error { return e.cause }
 
 type prGitInterruptedError struct {
-	args  []string
+	verb  string
 	cause error
 }
 
 func (e prGitInterruptedError) Error() string {
-	return "git " + strings.Join(e.args, " ") + ": " + e.cause.Error()
+	return "git " + e.verb + ": " + e.cause.Error()
 }
 
 func (e prGitInterruptedError) Unwrap() error { return e.cause }

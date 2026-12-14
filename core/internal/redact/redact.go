@@ -38,7 +38,11 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)(x-api-key:\s*)[^\s"']+`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(authorization:\s*(?:(?:basic|bearer|token|digest)\s+)?)[^\s"']+`), `${1}` + mask},
 }
+
+// TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.
+const TruncatedMarker = "… (truncated)"
 
 const gluedMinPrefixLen = 4
 
@@ -126,7 +130,7 @@ func Output(b []byte) string {
 		text = re.ReplaceAllString(text, `${1}`+mask)
 	}
 	if rs := []rune(text); len(rs) > maxOutputRunes {
-		text = string(rs[:maxOutputRunes]) + "… (truncated)"
+		text = string(rs[:maxOutputRunes]) + TruncatedMarker
 	}
 	return text
 }

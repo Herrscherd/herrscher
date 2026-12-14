@@ -111,9 +111,10 @@ func (c *ProxyConn) Close() error {
 }
 
 type syncBuffer struct {
-	mu    sync.Mutex
-	buf   []byte
-	limit int
+	mu      sync.Mutex
+	buf     []byte
+	limit   int
+	dropped bool
 }
 
 func (b *syncBuffer) Write(data []byte) (int, error) {
@@ -122,6 +123,7 @@ func (b *syncBuffer) Write(data []byte) (int, error) {
 	b.buf = append(b.buf, data...)
 	if excess := len(b.buf) - b.limit; excess > 0 {
 		b.buf = b.buf[excess:]
+		b.dropped = true
 	}
 	return len(data), nil
 }
@@ -130,4 +132,10 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return string(b.buf)
+}
+
+func (b *syncBuffer) Dropped() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.dropped
 }

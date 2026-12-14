@@ -6982,6 +6982,11 @@
     "other": "la commande pull request a échoué, git a répondu : {{.Output}}"
   },
   {
+    "id": "cli.session.pr.git_exited",
+    "description": "Échec : git a refusé la commande sans écrire de sortie d'erreur, seul son code de sortie est donné",
+    "other": "la commande pull request a échoué, git a quitté avec le code {{.Code}}"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Repli pour une valeur d'énumération que ce build ne connaît pas",
     "other": "valeur inconnue {{.Value}}"

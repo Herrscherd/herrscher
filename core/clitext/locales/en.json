@@ -6997,6 +6997,11 @@
     "other": "the pull request command failed, git reported: {{.Output}}"
   },
   {
+    "id": "cli.session.pr.git_exited",
+    "description": "Failure: git refused the command without any error output, so only its exit status is given",
+    "other": "the pull request command failed, git exited with status {{.Code}}"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Fallback for an enum value this build does not know",
     "other": "unknown value {{.Value}}"

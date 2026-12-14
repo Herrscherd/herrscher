@@ -48,6 +48,7 @@ const (
 	SessionPRPagesExceeded     = "cli.session.pr.pages_exceeded"
 	SessionPRFailed            = "cli.session.pr.failed"
 	SessionPRGitFailed         = "cli.session.pr.git_failed"
+	SessionPRGitExited         = "cli.session.pr.git_exited"
 	SessionPRUnknownValue      = "cli.session.pr.unknown_value"
 	SessionPRReviewNudge       = "cli.session.pr.review_nudge"
 	SessionPREndedMerged       = "cli.session.pr.ended_merged"
@@ -152,6 +153,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRPagesExceeded:     {ParamPages},
 		SessionPRFailed:            {ParamErr},
 		SessionPRGitFailed:         {ParamOutput},
+		SessionPRGitExited:         {ParamCode},
 		SessionPRUnknownValue:      {ParamValue},
 		SessionPRReviewNudge:       {ParamNumber, ParamCount, ParamData},
 		SessionPREndedMerged:       {ParamName, ParamNumber},

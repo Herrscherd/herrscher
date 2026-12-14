@@ -5,7 +5,7 @@ import "testing"
 func TestPinningAMemoryProjectRecordsItsIdentifier(t *testing.T) {
 	st := newIdentityState(t)
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"api"}}))
-	must(t, st.AddSession(Session{Name: "lead", Project: "shop", Repo: "api"}))
+	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "shop", Repo: "api"}, nil))
 	must(t, st.SetProjectPinned("lead", "shop"))
 	shop, _ := st.FindProject("shop")
 	if got, _ := st.FindSession("lead"); got.MemoryProjectID != shop.ID || got.MemoryProject != "shop" {

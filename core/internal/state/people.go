@@ -88,16 +88,17 @@ func sessionPersonLocked(sess Session) string {
 	return sess.Person
 }
 
-// Actor is the caller of a state operation: its principal and the person it acts for, empty when it is linked to no person.
+// Actor is the caller of a state operation: its principal, the person it acts for (empty when it is linked to no person), and whether it is a guest. A session opened by a session of a guest is a guest too.
 type Actor struct {
 	Principal string
 	Person    string
+	Guest     bool
 }
 
-// SessionOwner is the person a session opened by the actor belongs to: the local person when the actor is linked to none, and nobody for a guest session.
-func (actor Actor) SessionOwner(guest bool) string {
+// SessionOwner is the person a session opened by the actor belongs to: nobody for a guest, the local person when the actor is linked to none, and the actor's person otherwise.
+func (actor Actor) SessionOwner() string {
 	switch {
-	case guest:
+	case actor.Guest:
 		return ""
 	case actor.Person == "":
 		return LocalPersonID
@@ -157,9 +158,11 @@ func (s *State) actorOfPrincipalLocked(principal string) Actor {
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
 			actor.Person = sessionPersonLocked(s.Sessions[idx])
+			actor.Guest = s.Sessions[idx].Guest
 		}
 	default:
 		actor.Person, _ = s.personOfLocked(principal)
+		actor.Guest = actor.Person == "" && !strings.HasPrefix(principal, authz.DevicePrefix)
 	}
 	return actor
 }

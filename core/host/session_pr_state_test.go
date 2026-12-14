@@ -54,7 +54,7 @@ func TestPRStatusRefreshesTheRecordedState(t *testing.T) {
 
 func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}); err != nil {
@@ -73,7 +73,7 @@ func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 
 func TestSessionInfoOmitsAPullRequestWhoseStateIsUnknown(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber}, nil); err != nil {
 		t.Fatal(err)
 	}
 

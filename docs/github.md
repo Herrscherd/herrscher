@@ -378,9 +378,6 @@ at the next change or after a restart.
   created at that exact instant. A comment created before that time counts as
   seen, so deleting an earlier comment does not hide the next one. A message that
   no live session takes is not recorded, and it is retried on the next observation.
-- A state written with the former per-thread counts is converted on its first
-  observation: each thread it knows is marked at its latest comment, so nothing it
-  already held is sent again, and a thread it does not know is handed over in full.
 - The marks of a thread move only once its message is delivered. The reply
   command and the watcher share one review loop, and the observations of one
   session and pull request run one at a time on it, so two observations never

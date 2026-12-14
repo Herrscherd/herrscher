@@ -122,7 +122,7 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	f := &moveFixture{st: st, log: &moveLog{}}

@@ -46,7 +46,7 @@ func TestSessionsOnCountsOnlyLiveSessionsOfTheHost(t *testing.T) {
 		{Name: "c", Host: "build2"},
 		{Name: "d", Host: ""},
 	} {
-		if err := st.AddSession(sess); err != nil {
+		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

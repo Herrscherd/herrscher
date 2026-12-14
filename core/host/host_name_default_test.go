@@ -50,7 +50,7 @@ func TestRmListsTheCloseCommandOfEachCarriedSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, session := range []string{"alpha", "beta"} {
-		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: session, ChannelID: "c1", Incarnation: session, Host: "build1"}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: session, ChannelID: "c1", Incarnation: session, Host: "build1"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

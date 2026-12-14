@@ -8,12 +8,12 @@ import (
 func TestAPersonalProjectKeepsItsSessionsReposAndMemoriesAcrossALoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	seeded := NewState(path)
-	must(t, seeded.AddSession(Session{
+	must(t, seeded.AddSessionInSlot(Session{
 		Name: "lead", Project: "neublox", Repo: "web", ChannelID: "1",
 		Agent: "builder", MemoryProject: "neublox-lore", MemoryAgent: "lead-agent", ProjectPinned: true,
-	}))
-	must(t, seeded.AddSession(Session{Name: "bob", Project: "neublox", Repo: "api", ChannelID: "2"}))
-	must(t, seeded.AddSession(Session{Name: "solo", Project: "api", ChannelID: "3"}))
+	}, nil))
+	must(t, seeded.AddSessionInSlot(Session{Name: "bob", Project: "neublox", Repo: "api", ChannelID: "2"}, nil))
+	must(t, seeded.AddSessionInSlot(Session{Name: "solo", Project: "api", ChannelID: "3"}, nil))
 	before, err := LoadState(path)
 	must(t, err)
 	wantLead, _ := before.FindSession("lead")

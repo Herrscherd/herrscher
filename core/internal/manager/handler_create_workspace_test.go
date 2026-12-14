@@ -194,7 +194,7 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range maxSessions {
-		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: fmt.Sprintf("s%d", i), ChannelID: fmt.Sprintf("c%d", i), Type: "text"}); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: fmt.Sprintf("s%d", i), ChannelID: fmt.Sprintf("c%d", i), Type: "text"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

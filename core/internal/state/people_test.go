@@ -141,7 +141,7 @@ func TestASessionAddedWithoutAPersonBelongsToNobody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(Session{Name: "alpha", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "alpha", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := st.PersonOfSession("alpha"); got != "" {

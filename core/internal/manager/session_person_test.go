@@ -63,6 +63,22 @@ func TestASessionStartedByAnUnlinkedIdentityIsAGuest(t *testing.T) {
 	}
 }
 
+func TestASessionOpenedBySessionOfAGuestIsAGuestWithoutPerson(t *testing.T) {
+	h, _, _ := homedRenamedHandler(t)
+	if err := h.st.AddSessionInSlot(state.Session{Name: "guest", Guest: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(asPrincipal(authz.SessionPrefix+"guest"), args("name", "child")); err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	if !h.st.IsGuestSession("child") {
+		t.Fatal("a session opened by a guest session must be a guest")
+	}
+	if got := h.st.PersonOfSession("child"); got != "" {
+		t.Fatalf("child belongs to %q, want no person", got)
+	}
+}
+
 func TestASessionStartedByALinkedIdentityIsNotAGuest(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
 	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {

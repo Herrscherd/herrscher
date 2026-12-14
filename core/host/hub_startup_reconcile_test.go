@@ -12,7 +12,7 @@ import (
 
 func TestStartupReconcileBridgesUnderTheDispatchLock(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "resumed", ChannelID: "c1", Incarnation: "resumed"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "resumed", ChannelID: "c1", Incarnation: "resumed"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))

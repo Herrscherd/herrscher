@@ -21,7 +21,7 @@ func TestLoadStateKeepsAnExistingRepoOfASession(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	must(t, s.AddProject(Project{Name: "neublox", Repos: []string{"api", "web"}}))
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "web", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "web", ChannelID: "1"}, nil))
 
 	back, err := LoadState(path)
 	must(t, err)
@@ -74,7 +74,7 @@ func TestSetSessionProjectMovesOnlyTheProjectAndRepo(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api"}}))
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", Worktree: "/wt/api/lead", Dir: "/wt/api/lead", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "api", Worktree: "/wt/api/lead", Dir: "/wt/api/lead", ChannelID: "1"}, nil))
 	changed, err := s.SetSessionProject("lead", "platform", "api", PersonActor(""))
 	must(t, err)
 	if !changed {
@@ -100,7 +100,7 @@ func TestSetSessionProjectMovesOnlyTheProjectAndRepo(t *testing.T) {
 func TestSetSessionProjectRefusesARepoRemovedFromTheProject(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api", "web"}}))
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}, nil))
 	must(t, s.RemoveProjectRepo("platform", "web", PersonActor("")))
 
 	if _, err := s.SetSessionProject("lead", "platform", "web", PersonActor("")); !errors.Is(err, ErrRepoNotInProject) {
@@ -113,7 +113,7 @@ func TestSetSessionProjectRefusesARepoRemovedFromTheProject(t *testing.T) {
 
 func TestSetSessionProjectRefusesAnUnknownProject(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}, nil))
 
 	if _, err := s.SetSessionProject("lead", "ghost", "api", PersonActor("")); !errors.Is(err, ErrNoProject) {
 		t.Fatalf("err = %v, want ErrNoProject", err)
@@ -149,7 +149,9 @@ func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
 		"add project": func() error { return s.AddProject(Project{Name: "platform"}) },
 		"add repo":    func() error { return s.AddProjectRepo("neublox", "web", PersonActor("")) },
 		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api", PersonActor("")) },
-		"add session": func() error { return s.AddSession(Session{Name: "lead", Project: "platform", ChannelID: "9"}) },
+		"add session": func() error {
+			return s.AddSessionInSlot(Session{Name: "lead", Project: "platform", ChannelID: "9"}, nil)
+		},
 	}
 	for name, step := range steps {
 		if err := step(); err == nil {
@@ -164,7 +166,7 @@ func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
 func TestSetSessionProjectRollsBackWhenTheWriteFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api"}}))
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}, nil))
 	s.write = failEveryWrite
 
 	if _, err := s.SetSessionProject("lead", "platform", "api", PersonActor("")); err == nil {
@@ -177,8 +179,8 @@ func TestSetSessionProjectRollsBackWhenTheWriteFails(t *testing.T) {
 
 func TestAddSessionRegistersItsProjectWithItsIdentifier(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}))
-	must(t, s.AddSession(Session{Name: "bob", Project: "neublox", Repo: "neublox", ChannelID: "2"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}, nil))
+	must(t, s.AddSessionInSlot(Session{Name: "bob", Project: "neublox", Repo: "neublox", ChannelID: "2"}, nil))
 
 	projects := s.SnapshotProjects()
 	if len(projects) != 1 || projects[0].Name != "neublox" || projects[0].ID == "" {

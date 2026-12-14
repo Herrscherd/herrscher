@@ -107,7 +107,7 @@ func TestWorktreeListReportsLinkedAndOrphanWorktrees(t *testing.T) {
 	linked := managedWorktree(t, repo, "linked")
 	commitFrame(t, linked, "v2\n")
 	orphan := managedWorktree(t, repo, "old")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -130,10 +130,10 @@ func TestWorktreeListReportsDirtyAndMissingWorktrees(t *testing.T) {
 	linked := managedWorktree(t, repo, "linked")
 	writeFrame(t, linked, "edited\n")
 	missing := filepath.Join(repo, ".herrscher-sessions", worktreeListInstance, "gone")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gone", ChannelID: "chan-gone", Worktree: missing}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gone", ChannelID: "chan-gone", Worktree: missing}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -150,7 +150,7 @@ func TestWorktreeListReportsDirtyAndMissingWorktrees(t *testing.T) {
 func TestWorktreeListLeavesStateUntouched(t *testing.T) {
 	repo, st := worktreeListFixture(t)
 	linked := managedWorktree(t, repo, "linked")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
 	before := allSessionsJSON(t, st)
@@ -166,7 +166,7 @@ func TestWorktreeListSkipsStrayDirectoriesThatAreNotTheirOwnWorktree(t *testing.
 	repo, st := worktreeListFixture(t)
 	linked := managedWorktree(t, repo, "linked")
 	orphan := managedWorktree(t, repo, "old")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
 	stray := filepath.Join(repo, ".herrscher-sessions", worktreeListInstance, "stray")
@@ -193,10 +193,10 @@ func TestWorktreeListMarksLinkedWorktreeWhoseGitStateIsBrokenWithoutFailing(t *t
 	if err := os.Remove(filepath.Join(linked, ".git")); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "healthy", ChannelID: "chan-healthy", Worktree: healthy}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "healthy", ChannelID: "chan-healthy", Worktree: healthy}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -214,10 +214,10 @@ func TestWorktreeListMarksAWorktreeThatCannotBeInspectedWithoutFailing(t *testin
 	repo, st := worktreeListFixture(t)
 	healthy := managedWorktree(t, repo, "healthy")
 	unreadable := filepath.Join(repo, ".herrscher-sessions", worktreeListInstance, "unreadable") + "\x00"
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "healthy", ChannelID: "chan-healthy", Worktree: healthy}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "healthy", ChannelID: "chan-healthy", Worktree: healthy}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "unreadable", ChannelID: "chan-unreadable", Worktree: unreadable}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "unreadable", ChannelID: "chan-unreadable", Worktree: unreadable}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var logged bytes.Buffer
@@ -239,7 +239,7 @@ func TestWorktreeListResolvesTheBaseOncePerRepository(t *testing.T) {
 	linked := managedWorktree(t, repo, "one")
 	managedWorktree(t, repo, "two")
 	managedWorktree(t, repo, "three")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "one", ChannelID: "chan-one", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "one", ChannelID: "chan-one", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
 	calls := recordGitCalls(t)
@@ -279,7 +279,7 @@ func TestWorktreeListQueriesAtMostEightWorktreesAtOnce(t *testing.T) {
 	for i := range 10 {
 		managedWorktree(t, repo, fmt.Sprintf("orphan%02d", i))
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "linked", ChannelID: "chan-linked", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
 	inFlight := timedGit(t, "no-such-worktree", 50*time.Millisecond)
@@ -299,7 +299,7 @@ func TestWorktreeListReportsEntriesInPathOrderWhateverTheReplyOrder(t *testing.T
 	slow := managedWorktree(t, repo, "aaa-slow")
 	linked := managedWorktree(t, repo, "mmm")
 	last := managedWorktree(t, repo, "zzz")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "mmm", ChannelID: "chan-mmm", Worktree: linked}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "mmm", ChannelID: "chan-mmm", Worktree: linked}, nil); err != nil {
 		t.Fatal(err)
 	}
 	timedGit(t, "aaa-slow", 300*time.Millisecond)

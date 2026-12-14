@@ -552,10 +552,10 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Person: state.LocalPersonID, Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err = st.AddSession(state.Session{Person: state.LocalPersonID, Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(50)
@@ -588,7 +588,7 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSession(state.Session{Person: state.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	terms := func(session state.Session) modelTerms {

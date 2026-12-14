@@ -16,7 +16,7 @@ func TestSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	if out, err := cli.Plain(h.sessionListRun(context.Background(), args())); err != nil || out != "Aucune session active." {
 		t.Fatalf("empty list in French: out=%q err=%v", out, err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := cli.Plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.HasPrefix(out, "Sessions actives :\n") {

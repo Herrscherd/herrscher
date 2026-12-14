@@ -23,7 +23,7 @@ func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 	t.Cleanup(h.stopLive)
 
 	sess := state.Session{Person: state.LocalPersonID, Name: "orphan", ChannelID: "c1", Type: "text"}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup.Start(sess)
@@ -53,7 +53,7 @@ func TestReconcileStopsTheBridgeOfAnArchivedSession(t *testing.T) {
 	t.Cleanup(h.stopLive)
 
 	sess := state.Session{Person: state.LocalPersonID, Name: "shelved", ChannelID: "c1", Type: "text"}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup.Start(sess)

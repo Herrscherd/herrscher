@@ -13,7 +13,7 @@ import (
 func TestSessionChangesRecordedBaseIsUsed(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, Base: "feat"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, Base: "feat"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -63,7 +63,7 @@ func TestSessionChangesOldSessionIsInferred(t *testing.T) {
 func TestSessionChangesRefusesRecordedBaseLikeFlag(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, Base: "--output=x"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, Base: "--output=x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -76,7 +76,7 @@ func TestSessionChangesRefusesRecordedBaseLikeFlag(t *testing.T) {
 
 func TestSessionInfosExposeRecordedBase(t *testing.T) {
 	st := prState(t, t.TempDir(), "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Base: "develop"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Base: "develop"}, nil); err != nil {
 		t.Fatal(err)
 	}
 

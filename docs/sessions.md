@@ -170,13 +170,10 @@ workspace, so no other path is read. The verb is read-only and writes nothing.
 
 ## The state file
 
-`state.json` carries a `format` number. This build reads and writes format 1
-and no other. A file of another format, older or newer, or one with no `format`
-field, is refused by `herrscher serve` and by every command that reads the
-state, and the refusal names the file and says to delete it, then start
-`herrscher serve` again to create a new state. Nothing is converted and no copy
-is kept: the file is left as it is, and the worktrees and branches its sessions
-used stay in their repositories.
+`state.json` is a JSON document that the daemon reads at start and writes on
+each change. A file that does not decode is refused by `herrscher serve` and by
+every command that reads the state, with the JSON decoding error. The file is
+left as it is.
 
 The daemon writes the file only when its bytes change, in the order the changes
 were made, so an older state never replaces a newer one on disk. A change whose

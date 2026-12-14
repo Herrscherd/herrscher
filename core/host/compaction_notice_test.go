@@ -251,7 +251,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	name := "lang-" + newTurnID()
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	h := newHub(

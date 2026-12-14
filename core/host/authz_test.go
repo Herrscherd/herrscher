@@ -53,7 +53,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 	}
 	for idx := range sessions {
 		s := sessions[idx]
-		if err := st.AddSession(s); err != nil {
+		if err := st.AddSessionInSlot(s, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

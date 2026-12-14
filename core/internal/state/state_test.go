@@ -10,7 +10,7 @@ import (
 func TestSessionIncarnationIsStableUntilRecreation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := NewState(path)
-	if err := st.AddSession(Session{Name: "alpha", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "alpha", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	first, ok := st.FindSession("alpha")
@@ -30,10 +30,10 @@ func TestSessionIncarnationIsStableUntilRecreation(t *testing.T) {
 	if err := reloaded.RemoveSession("alpha"); err != nil {
 		t.Fatal(err)
 	}
-	if err := reloaded.AddSession(Session{
+	if err := reloaded.AddSessionInSlot(Session{
 		Name: "alpha", ChannelID: "c2",
 		Incarnation: first.Incarnation,
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	recreated, ok := reloaded.FindSession("alpha")
@@ -45,24 +45,27 @@ func TestSessionIncarnationIsStableUntilRecreation(t *testing.T) {
 	}
 }
 
-func TestSaveEnsuresEveryPersistedSessionHasIncarnation(t *testing.T) {
+func TestAddedSessionsGetDistinctIncarnationsThatPersist(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := NewState(path)
-	st.Sessions = []Session{{Name: "direct", ChannelID: "c1"}}
-	if err := st.Save(); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"first", "second"} {
+		if err := st.AddSessionInSlot(Session{Name: name, ChannelID: "c1"}, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if st.Sessions[0].Incarnation == "" {
-		t.Fatal("Save left an in-memory session without an incarnation")
+	first, _ := st.FindSession("first")
+	second, _ := st.FindSession("second")
+	if first.Incarnation == "" || first.Incarnation == second.Incarnation {
+		t.Fatalf("incarnations = %q and %q, want two distinct non-empty values", first.Incarnation, second.Incarnation)
 	}
 
 	reloaded, err := LoadState(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	persisted, ok := reloaded.FindSession("direct")
-	if !ok || persisted.Incarnation != st.Sessions[0].Incarnation {
-		t.Fatalf("persisted incarnation = %q, in-memory = %q", persisted.Incarnation, st.Sessions[0].Incarnation)
+	persisted, ok := reloaded.FindSession("first")
+	if !ok || persisted.Incarnation != first.Incarnation {
+		t.Fatalf("persisted incarnation = %q, in-memory = %q", persisted.Incarnation, first.Incarnation)
 	}
 }
 
@@ -96,13 +99,13 @@ func TestLoadStateMissingFileIsEmpty(t *testing.T) {
 
 func TestSessionMutations(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "s.json"))
-	if err := s.AddSession(Session{Name: "a", ChannelID: "c1"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.FindSession("a"); !ok {
 		t.Fatal("expected to find a")
 	}
-	if err := s.AddSession(Session{Name: "a"}); err == nil {
+	if err := s.AddSessionInSlot(Session{Name: "a"}, nil); err == nil {
 		t.Fatal("duplicate session name should error")
 	}
 	if err := s.RemoveSession("a"); err != nil {
@@ -187,7 +190,7 @@ func TestSetWorkspacePersists(t *testing.T) {
 func TestSessionProjectRoundTrips(t *testing.T) {
 	p := t.TempDir() + "/s.json"
 	s := NewState(p)
-	if err := s.AddSession(Session{Name: "x", ChannelID: "c", Project: "myproj"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "x", ChannelID: "c", Project: "myproj"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	reloaded, err := LoadState(p)
@@ -201,10 +204,10 @@ func TestSessionProjectRoundTrips(t *testing.T) {
 func TestSessionLearningConfigRoundTrips(t *testing.T) {
 	p := t.TempDir() + "/s.json"
 	s := NewState(p)
-	if err := s.AddSession(Session{
+	if err := s.AddSessionInSlot(Session{
 		Name: "x", ChannelID: "c",
 		Extractor: "roblox", Journal: ".neublox/calls.log", ConsolidateEvery: 5,
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	reloaded, err := LoadState(p)
@@ -242,7 +245,7 @@ func TestSetBackendTargetRewritesVendorCmdAndClearsResume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSession(Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8 --effort high", ResumeToken: "tok-abc"}))
+	must(t, st.AddSessionInSlot(Session{Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8 --effort high", ResumeToken: "tok-abc"}, nil))
 
 	if ok, setErr := st.SetBackendTarget("alpha", "cedar", "cedar --model gum-5-cedar", ""); setErr != nil || !ok {
 		t.Fatal("expected SetBackendTarget to report a match")
@@ -271,7 +274,7 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSession(Session{Name: "alpha", CostCap: 5, PausedReason: "cost"}))
+	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: "cost"}, nil))
 
 	if err := st.SetBudget("alpha", 20, 1000, 30, 2000, ""); err != nil {
 		t.Fatalf("SetBudget: %v", err)

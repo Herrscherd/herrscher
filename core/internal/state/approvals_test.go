@@ -69,7 +69,7 @@ func TestApprovalWaitDefaultsAndParses(t *testing.T) {
 
 func TestSetSessionApprovals(t *testing.T) {
 	st := newTestState(t)
-	if err := st.AddSession(Session{Name: "s1", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if err := st.SetSessionApprovals("s1", "bypass"); err != nil {

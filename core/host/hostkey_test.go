@@ -15,7 +15,7 @@ import (
 func placerWithSession(t *testing.T, h state.Host) hostPlacer {
 	t.Helper()
 	p := placerWith(t, h, "")
-	if err := p.st.AddSession(state.Session{Person: state.LocalPersonID, Name: h.Name + "-run-a", Host: h.Name}); err != nil {
+	if err := p.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: h.Name + "-run-a", Host: h.Name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return p

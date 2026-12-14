@@ -18,7 +18,7 @@ func TestARefusedCloseLeavesTheSessionAnswering(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("uncommitted changes")
@@ -39,7 +39,7 @@ func TestAForcedCloseStillRemovesEverything(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("uncommitted changes")
@@ -88,7 +88,7 @@ func refusedDirtyClose(t *testing.T) error {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/ws/.herrscher-sessions/inst/dirty"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/ws/.herrscher-sessions/inst/dirty"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("uncommitted changes")

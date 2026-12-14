@@ -340,28 +340,17 @@ func newSessionID(name string, existing map[string]bool) string {
 	return baseID
 }
 
-func newSessionIncarnation(existing map[string]bool) string {
+func (s *State) freshSessionIncarnationLocked() string {
+	existing := make(map[string]bool, len(s.Sessions))
+	for idx := range s.Sessions {
+		existing[s.Sessions[idx].Incarnation] = true
+	}
 	for {
 		incarnationID := "inc_" + rand.Text()
 		if !existing[incarnationID] {
 			return incarnationID
 		}
 	}
-}
-
-func (s *State) ensureSessionIncarnationsLocked() bool {
-	incarnations := make(map[string]bool)
-	dirty := false
-	for idx := range s.Sessions {
-		incarnation := s.Sessions[idx].Incarnation
-		if incarnation == "" || incarnations[incarnation] {
-			incarnation = newSessionIncarnation(incarnations)
-			s.Sessions[idx].Incarnation = incarnation
-			dirty = true
-		}
-		incarnations[incarnation] = true
-	}
-	return dirty
 }
 
 // Save atomically writes state to its path.
@@ -444,7 +433,6 @@ func (s *State) revert(undo func()) error {
 }
 
 func (s *State) stageLocked() (uint64, error) {
-	s.ensureSessionIncarnationsLocked()
 	buf, err := s.encodeLocked()
 	if err != nil {
 		return 0, err
@@ -518,13 +506,6 @@ func (s *State) FindSession(name string) (Session, bool) {
 	return Session{}, false
 }
 
-// AddSession adds a session, erroring if the name is taken, and persists.
-func (s *State) AddSession(sess Session) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.addSessionLocked(sess)
-}
-
 func (s *State) addSessionLocked(sess Session) error {
 	for i := range s.Sessions {
 		if s.Sessions[i].Name == sess.Name {
@@ -538,7 +519,7 @@ func (s *State) addSessionLocked(sess Session) error {
 		}
 		sess.ID = newSessionID(sess.Name, seen)
 	}
-	sess.Incarnation = ""
+	sess.Incarnation = s.freshSessionIncarnationLocked()
 	previousProjects := s.cloneProjectsLocked()
 	if sess.Project != "" {
 		s.ensureMonoProjectLocked(sess.Project)

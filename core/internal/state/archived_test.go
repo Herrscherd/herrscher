@@ -8,7 +8,7 @@ import (
 func TestSetArchivedPersistsOnChange(t *testing.T) {
 	dir := t.TempDir()
 	st := NewState(filepath.Join(dir, "state.json"))
-	if err := st.AddSession(Session{Name: "s", ChannelID: "c", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "s", ChannelID: "c", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetArchived("s", true); err != nil {

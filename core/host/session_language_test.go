@@ -17,7 +17,7 @@ func languageStore(t *testing.T, sessions ...state.Session) *state.State {
 		t.Fatalf("LoadState: %v", err)
 	}
 	for i := range sessions {
-		if err := st.AddSession(sessions[i]); err != nil {
+		if err := st.AddSessionInSlot(sessions[i], nil); err != nil {
 			t.Fatalf("AddSession(%q): %v", sessions[i].Name, err)
 		}
 	}

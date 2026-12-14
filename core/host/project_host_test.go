@@ -55,10 +55,10 @@ func TestHubCreateForwardsTheRepo(t *testing.T) {
 
 func TestSessionInfosCarryTheRepo(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "legacy", Project: "solo"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "legacy", Project: "solo"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := make(map[string]string)

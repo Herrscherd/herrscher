@@ -786,14 +786,7 @@ Not covered. These are the limits of this model:
   before its window opens, so the fingerprint that command prints is the one the
   device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
   the curve of the internal CA and of the server certificate, for post-quantum
-  margin. An authority created earlier as P-256 with no paired device is
-  replaced by a P-384 one at the next start, and the log says that the old
-  authority was replaced. An authority on P-256 with a paired device is refused
-  with an error that gives the order to follow: revoke each paired device with
-  `herrscher device revoke`, then restart the daemon, which replaces the
-  authority once no device is paired, and pair the devices again. Deleting the
-  authority files while a device is still paired does not help, since the next
-  start would refuse the missing authority. The device key in the signing
+  margin. The device key in the signing
   request is ECDSA P-256 or P-384, the two curves accepted for devices. A device
   whose hardware keystore signs only with P-256, as the Secure Enclave and the
   platform keystores of phones do today, keeps pairing with P-256, and a

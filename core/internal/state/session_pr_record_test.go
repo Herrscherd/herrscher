@@ -54,7 +54,7 @@ func TestPullRequestRecordIsKnownOnlyWithANumberAndAForgeState(t *testing.T) {
 func TestRefreshPullRequestReplacesStateDraftAndURL(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen, Draft: true, URL: "https://example.test/pull/7"}))
 
 	refreshed := PullRequestRecord{Number: 7, State: contracts.PullRequestMerged, Draft: false, URL: "https://example.test/pull/7/merged"}
@@ -70,7 +70,7 @@ func TestRefreshPullRequestReplacesStateDraftAndURL(t *testing.T) {
 
 func TestRefreshPullRequestRefusesAnotherNumber(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
 	err := s.RefreshPullRequest("main", PullRequestRecord{Number: 8, State: contracts.PullRequestClosed})
@@ -84,7 +84,7 @@ func TestRefreshPullRequestRefusesAnotherNumber(t *testing.T) {
 
 func TestRefreshPullRequestRollsBackWhenSaveFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	original := PullRequestRecord{Number: 7, State: contracts.PullRequestOpen, Draft: true, URL: "https://example.test/pull/7"}
 	must(t, s.RecordPullRequest("main", original))
 	s.write = failEveryWrite
@@ -101,7 +101,7 @@ func TestRefreshPullRequestRollsBackWhenSaveFails(t *testing.T) {
 func TestRefreshPullRequestWithTheSameRecordDoesNotSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	record := PullRequestRecord{Number: 7, State: contracts.PullRequestOpen, URL: "https://example.test/pull/7"}
 	must(t, s.RecordPullRequest("main", record))
 

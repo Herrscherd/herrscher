@@ -468,8 +468,8 @@ is therefore priced at the standard cache-read rate even when the session ran fa
 
 A failed compaction keeps the class of its error in the ledger, never its text: an
 unknown error is recorded as `unknown failure`, a stage that failed without an error
-as `fell back`. `herrscher health` shows that class in words. A note written by an
-earlier version as free text is never shown: it reads as an unknown failure.
+as `fell back`. `herrscher health` shows that class in words. A note that is not one of
+the known classes reads as an unknown failure.
 
 ## Model routing
 

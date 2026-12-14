@@ -35,7 +35,7 @@ func TestTheSessionOfAProjectCarriesItsIdentifier(t *testing.T) {
 	must(t, st.AddProject(Project{Name: "blog", Repos: []string{"site"}}))
 	shop, _ := st.FindProject("shop")
 	blog, _ := st.FindProject("blog")
-	must(t, st.AddSession(Session{Name: "lead", Project: "shop", Repo: "web"}))
+	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "shop", Repo: "web"}, nil))
 	if got, _ := st.FindSession("lead"); got.ProjectID != shop.ID {
 		t.Fatalf("lead carries %q, want %q", got.ProjectID, shop.ID)
 	}

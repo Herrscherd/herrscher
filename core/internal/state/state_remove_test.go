@@ -11,10 +11,10 @@ func TestRemoveSessionStaysInPlaceWhenTheWriteFails(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
 	s := NewState(path)
-	if err := s.AddSession(Session{Name: "kept", ChannelID: "1"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "kept", ChannelID: "1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddSession(Session{Name: "other", ChannelID: "2"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "other", ChannelID: "2"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	told := 0

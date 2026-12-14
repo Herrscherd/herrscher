@@ -15,13 +15,11 @@ OpenSSH installed on the machine, and which stay outside what herrscher can cont
 | TLS links between herrscher processes | the device listener, the device pairing, renewal and the tailnet probe | `core/host`, `core/discovery` |
 | TLS clients of third-party services | the key proxy to the model providers, the attachment and price downloads, the forge sign-in flow and the OTLP exporter | `core/keyproxy`, `core/bridge`, `core/usage`, `core/internal/oauthflow`, `core/otelexport` |
 | Device authority | ECDSA P-384, certificates signed with SHA-384 | `core/internal/devices` |
-| Authority from before | an authority on P-256 with no paired device is replaced by a P-384 one at start, and the log says so. With paired devices it is refused with an error that gives the order to follow: revoke the paired devices, restart, which replaces the authority, then pair the devices again | `core/internal/devices`, [remote](remote.md) |
 | ssh key exchange | `mlkem768x25519-sha256,sntrup761x25519-sha512` on OpenSSH 9.9 and later, `sntrup761x25519-sha512@openssh.com` on 8.5 to 9.8 | `core/internal/runner`, on every `ssh`, `scp` and host key scan |
 | ssh host and login keys | `ssh-ed25519,rsa-sha2-512` only, which leaves out `ssh-rsa` (SHA-1) and the ECDSA keys | `core/internal/runner`, the same calls |
 | RSA host key size | an RSA host key under 3072 bits is refused when `host add` learns it | `core/internal/runner` and `core/host` |
 
-The version-dependent rules refuse instead of falling back: an old ssh stops with a typed error that names the fix, and
-an authority on P-256 stops with an error that names the fix when devices are paired to it.
+The version-dependent rules refuse instead of falling back: an old ssh stops with a typed error that names the fix.
 
 ## What depends on the system
 

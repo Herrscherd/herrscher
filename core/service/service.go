@@ -310,7 +310,7 @@ func validateSource(messages *clitext.Messages, lang i18n.Language, src string) 
 	}
 	data, err := os.ReadFile(filepath.Clean(filepath.Join(src, "go.mod")))
 	if err != nil {
-		return messages.Failure(lang, errNotSourceCheckout, clitext.ServiceNotCheckoutNoModule, clitext.Params{clitext.ParamPath: src, clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(lang, fmt.Errorf("%w: %w", errNotSourceCheckout, err), clitext.ServiceNotCheckoutNoModule, clitext.Params{clitext.ParamPath: src})
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		if strings.TrimSpace(line) == "module github.com/Herrscherd/herrscher" {
@@ -327,7 +327,7 @@ func Pull(ctx context.Context, messages *clitext.Messages, lang i18n.Language, s
 		return err
 	}
 	if out, err := runCapture(ctx, src, "git", "pull", "--ff-only"); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceGitPullFailed, clitext.Params{clitext.ParamErr: err.Error(), clitext.ParamOutput: redact.Output(out)})
+		return messages.CausedFailure(lang, err, clitext.ServiceGitPullFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)})
 	}
 	return nil
 }
@@ -343,7 +343,7 @@ func Build(ctx context.Context, messages *clitext.Messages, lang i18n.Language, 
 		return messages.Failure(lang, errNoGoToolchain, clitext.ServiceNoGoToolchain, nil)
 	}
 	if out, err := runCapture(ctx, src, "go", "build", "-o", binPath, "."); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceGoBuildFailed, clitext.Params{clitext.ParamErr: err.Error(), clitext.ParamOutput: redact.Output(out)})
+		return messages.CausedFailure(lang, err, clitext.ServiceGoBuildFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)})
 	}
 	return nil
 }
@@ -364,10 +364,9 @@ func BuildFor(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 	cmd.Env = append(gitenv.Environ(), "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return messages.Failure(lang, err, clitext.ServiceGoBuildForFailed, clitext.Params{
+		return messages.CausedFailure(lang, err, clitext.ServiceGoBuildForFailed, clitext.Params{
 			clitext.ParamOS:     goos,
 			clitext.ParamArch:   goarch,
-			clitext.ParamErr:    err.Error(),
 			clitext.ParamOutput: redact.Output(out),
 		})
 	}
@@ -393,9 +392,8 @@ func Smoke(ctx context.Context, messages *clitext.Messages, lang i18n.Language, 
 		return messages.Failure(lang, errNoBinaryPath, clitext.ServiceNoBinaryPath, nil)
 	}
 	if out, err := runCapture(ctx, "", binPath, "--help"); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceSmokeFailed, clitext.Params{
+		return messages.CausedFailure(lang, err, clitext.ServiceSmokeFailed, clitext.Params{
 			clitext.ParamPath:   binPath,
-			clitext.ParamErr:    err.Error(),
 			clitext.ParamOutput: redact.Output(out),
 		})
 	}
@@ -774,11 +772,11 @@ func DefaultConfig(messages *clitext.Messages) (Config, error) {
 	translator := messages.For(lang)
 	bin, err := os.Executable()
 	if err != nil {
-		return Config{}, messages.Failure(lang, err, clitext.ServiceLocateBinary, clitext.Params{clitext.ParamErr: err.Error()})
+		return Config{}, messages.CausedFailure(lang, err, clitext.ServiceLocateBinary, nil)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return Config{}, messages.Failure(lang, err, clitext.ServiceLocateHome, clitext.Params{clitext.ParamErr: err.Error()})
+		return Config{}, messages.CausedFailure(lang, err, clitext.ServiceLocateHome, nil)
 	}
 	uname := ""
 	if current, userErr := user.Current(); userErr == nil {
@@ -917,15 +915,15 @@ func writeFile(messages *clitext.Messages, write FileWrite) error {
 		case err == nil:
 			return nil
 		case !errors.Is(err, fs.ErrNotExist):
-			return messages.Failure(lang, err, clitext.ServiceStatFailed, clitext.Params{clitext.ParamPath: write.Path, clitext.ParamErr: err.Error()})
+			return messages.CausedFailure(lang, err, clitext.ServiceStatFailed, clitext.Params{clitext.ParamPath: write.Path})
 		}
 	}
 	dir := filepath.Dir(write.Path)
 	if err := os.MkdirAll(dir, privateDirMode); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceMkdirFailed, clitext.Params{clitext.ParamPath: dir, clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(lang, err, clitext.ServiceMkdirFailed, clitext.Params{clitext.ParamPath: dir})
 	}
 	if err := os.WriteFile(write.Path, []byte(write.Content), write.Mode); err != nil {
-		return messages.Failure(lang, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: write.Path, clitext.ParamErr: err.Error()})
+		return messages.CausedFailure(lang, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: write.Path})
 	}
 	return nil
 }

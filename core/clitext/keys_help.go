@@ -333,7 +333,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpApproveRule:                    nil,
 		CmdHelpApproveRules:                   nil,
 		CmdHelpCommands:                       nil,
-		CmdHelpCommandsWarning:                {ParamErr},
+		CmdHelpCommandsWarning:                nil,
 		CmdHelpHostAdd:                        nil,
 		CmdHelpHostCheck:                      nil,
 		CmdHelpHostList:                       nil,

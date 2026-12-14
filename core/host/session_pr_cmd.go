@@ -330,11 +330,10 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	number := opened.Ref.Number()
 	record := state.NewPullRequestRecord(number, opened)
 	if err := p.store.RecordPullRequest(name, record); err != nil {
-		return "", p.messages.Failure(language, err, clitext.SessionPROpenedUnrecorded, clitext.Params{
+		return "", p.messages.CausedFailure(language, lineCause{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
 			clitext.ParamName:   escapeLine(name),
 			clitext.ParamNumber: number,
 			clitext.ParamURL:    escapeLine(opened.URL),
-			clitext.ParamErr:    escapeLine(err.Error()),
 		})
 	}
 	return p.messages.Text(language, clitext.SessionPROpened, clitext.Params{clitext.ParamName: escapeLine(name), clitext.ParamNumber: number, clitext.ParamURL: escapeLine(opened.URL)})
@@ -537,14 +536,14 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 	case errors.As(err, &origin):
 		return p.originFailure(language, origin)
 	}
-	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
+	return p.messages.CausedFailure(language, lineCause{err}, clitext.SessionPRFailed, nil)
 }
 
 func (p sessionPRs) originFailure(language i18n.Language, origin prOriginError) error {
 	if errors.Is(origin.cause, errPRNoOrigin) {
 		return p.messages.Failure(language, origin, clitext.SessionPRNoOrigin, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
 	}
-	return p.messages.Failure(language, origin, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.cause.Error())})
+	return p.messages.CausedFailure(language, lineCause{origin.cause}, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
 }
 
 func compareThreads(a, b contracts.ReviewThread) int {
@@ -580,4 +579,16 @@ func escapeLine(text string) string {
 
 func escapeLines(text string) string {
 	return termpaint.EscapeLines(text).String()
+}
+
+type lineCause struct {
+	err error
+}
+
+func (c lineCause) Error() string {
+	return escapeLine(c.err.Error())
+}
+
+func (c lineCause) Unwrap() error {
+	return c.err
 }

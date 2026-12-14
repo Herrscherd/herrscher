@@ -8,9 +8,11 @@ package clitext
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
+	"strings"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -38,7 +40,7 @@ var (
 )
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys())
 }
 
 var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
@@ -290,9 +292,6 @@ const (
 	ParamChannels   = "Channels"
 )
 
-// ParamRollbackErr names the error of the rollback that followed a failed session switch.
-const ParamRollbackErr = "RollbackErr"
-
 // ParamRollback names the error of putting the previous MCP set back.
 const ParamRollback = "Rollback"
 
@@ -336,6 +335,54 @@ func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Para
 		return err
 	}
 	return localized.Wrap(m, lang, cause, key, params)
+}
+
+func (m *Messages) CausedFailure(lang i18n.Language, cause error, key Key, params Params) error {
+	if _, err := m.Text(lang, key, params); err != nil {
+		return err
+	}
+	return localized.WrapDetailed(m, lang, cause, key, params, func(lang i18n.Language) string {
+		return m.CauseDetail(lang, cause)
+	})
+}
+
+// CauseDetail renders the cause as the detail that follows a phrase: a localized failure keeps its translation, and any other error stays in its own words.
+func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
+	return m.separator(lang, DetailCause, ": ") + m.renderCauses(lang, cause)
+}
+
+func (m *Messages) renderCauses(lang i18n.Language, cause error) string {
+	joined, several := cause.(interface{ Unwrap() []error })
+	if !several {
+		return m.renderCause(lang, cause)
+	}
+	parts := make([]string, 0, len(joined.Unwrap()))
+	for _, part := range joined.Unwrap() {
+		parts = append(parts, m.renderCause(lang, part))
+	}
+	return strings.Join(parts, m.separator(lang, DetailCauses, "; "))
+}
+
+func (m *Messages) separator(lang i18n.Language, key Key, fallback string) string {
+	text, err := m.Text(lang, key, nil)
+	if err != nil {
+		return fallback
+	}
+	return text
+}
+
+func (m *Messages) renderCause(lang i18n.Language, cause error) string {
+	if failure, found := errors.AsType[*localized.Error](cause); found {
+		if text, err := failure.Render(lang); err == nil {
+			return text
+		}
+	}
+	if sentinel, found := errors.AsType[localized.SentinelError](cause); found {
+		if text, err := m.Text(lang, sentinel.Key(), nil); err == nil {
+			return text
+		}
+	}
+	return cause.Error()
 }
 
 // Text renders key in lang with params against a catalog built for this call.

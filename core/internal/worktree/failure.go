@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // FailureError is an error a person reads. Its message is a key of the catalog and
@@ -43,7 +44,20 @@ func (f FailureError) Text(lang i18n.Language) string {
 	if err != nil {
 		return string(f.Key)
 	}
-	return text
+	if f.Cause == nil {
+		return text
+	}
+	return text + f.messages.CauseDetail(lang, f.causeIn(lang))
+}
+
+func (f FailureError) causeIn(lang i18n.Language) error {
+	if failure, found := errors.AsType[FailureError](f.Cause); found {
+		return localized.CauseError(failure.Text(lang))
+	}
+	if _, local, isGitRefusal := f.messages.GitRefusal(lang, f.Cause); isGitRefusal {
+		return localized.CauseError(local)
+	}
+	return f.Cause
 }
 
 func (f FailureError) renderParam(lang i18n.Language, value any) any {

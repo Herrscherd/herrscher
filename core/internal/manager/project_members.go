@@ -152,6 +152,31 @@ func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input
 	return h.projectReply(input, project, text)
 }
 
+type projectFaultRow struct {
+	sentinel    error
+	key         clitext.Key
+	withProject bool
+}
+
+func projectFaultRows() []projectFaultRow {
+	return []projectFaultRow{
+		{state.ErrProjectNotMember, clitext.ProjectNotMember, true},
+		{state.ErrProjectLastOwner, clitext.ProjectLastOwner, false},
+		{state.ErrProjectMemberUnknown, clitext.ProjectMemberUnknown, false},
+		{state.ErrProjectMemberListed, clitext.ProjectMemberListed, false},
+		{state.ErrUnknownHost, clitext.ProjectHostUnknown, false},
+		{state.ErrProjectHostUnknown, clitext.ProjectHostNotDeclared, true},
+		{state.ErrRepoListed, clitext.ProjectRepoListed, false},
+		{state.ErrElementUnknown, clitext.ProjectElementUnknown, false},
+		{state.ErrProjectConnectionListed, clitext.ProjectConnectionListed, false},
+		{state.ErrProjectHostListed, clitext.ProjectHostListed, false},
+		{state.ErrCallerUnlinked, clitext.ProjectCallerUnlinked, false},
+		{state.ErrProjectNotGoverned, clitext.ProjectNotGoverned, false},
+		{state.ErrInviteExpired, clitext.ProjectInviteExpired, false},
+		{state.ErrInviteUnknown, clitext.ProjectInviteUnknown, false},
+	}
+}
+
 func (h *Handler) projectFault(project string, err error) error {
 	if err == nil {
 		return nil
@@ -159,39 +184,20 @@ func (h *Handler) projectFault(project string, err error) error {
 	if errors.Is(err, state.ErrProjectRole) {
 		return h.failure(clitext.ProjectRoleTooLow, clitext.Params{clitext.ParamProject: project, clitext.ParamRole: h.roleLabel(requiredRole(err))}, err)
 	}
-	switch {
-	case errors.Is(err, state.ErrNoProject):
+	if errors.Is(err, state.ErrNoProject) {
 		return &ProjectNotFoundError{Name: project}
-	case errors.Is(err, state.ErrProjectNotMember):
-		return h.failure(clitext.ProjectNotMember, clitext.Params{clitext.ParamProject: project}, err)
-	case errors.Is(err, state.ErrProjectLastOwner):
-		return h.failure(clitext.ProjectLastOwner, nil, state.ErrProjectLastOwner)
-	case errors.Is(err, state.ErrProjectMemberUnknown):
-		return h.failure(clitext.ProjectMemberUnknown, nil, state.ErrProjectMemberUnknown)
-	case errors.Is(err, state.ErrProjectMemberListed):
-		return h.failure(clitext.ProjectMemberListed, nil, state.ErrProjectMemberListed)
-	case errors.Is(err, state.ErrUnknownHost):
-		return h.failure(clitext.ProjectHostUnknown, nil, state.ErrUnknownHost)
-	case errors.Is(err, state.ErrProjectHostUnknown):
-		return h.failure(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
-	case errors.Is(err, state.ErrRepoListed):
-		return h.failure(clitext.ProjectRepoListed, nil, state.ErrRepoListed)
-	case errors.Is(err, state.ErrElementUnknown):
-		return h.failure(clitext.ProjectElementUnknown, nil, state.ErrElementUnknown)
-	case errors.Is(err, state.ErrProjectConnectionListed):
-		return h.failure(clitext.ProjectConnectionListed, nil, state.ErrProjectConnectionListed)
-	case errors.Is(err, state.ErrProjectHostListed):
-		return h.failure(clitext.ProjectHostListed, nil, state.ErrProjectHostListed)
-	case errors.Is(err, state.ErrCallerUnlinked):
-		return h.failure(clitext.ProjectCallerUnlinked, nil, state.ErrCallerUnlinked)
-	case errors.Is(err, state.ErrProjectNotGoverned):
-		return h.failure(clitext.ProjectNotGoverned, nil, state.ErrProjectNotGoverned)
-	case errors.Is(err, state.ErrInviteExpired):
-		return h.failure(clitext.ProjectInviteExpired, nil, state.ErrInviteExpired)
-	case errors.Is(err, state.ErrInviteUnknown):
-		return h.failure(clitext.ProjectInviteUnknown, nil, state.ErrInviteUnknown)
 	}
-	return h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+	for _, row := range projectFaultRows() {
+		if !errors.Is(err, row.sentinel) {
+			continue
+		}
+		var params clitext.Params
+		if row.withProject {
+			params = clitext.Params{clitext.ParamProject: project}
+		}
+		return h.failure(row.key, params, err)
+	}
+	return h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 }
 
 func requiredRole(err error) state.ProjectRole {

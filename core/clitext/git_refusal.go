@@ -49,7 +49,11 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	}
 	var settings gitenv.SettingsError
 	if errors.As(err, &settings) {
-		return m.localizeRefusal(lang, settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()})
+		local, err := m.Text(lang, GitSettingsUnreadable, nil)
+		if err != nil {
+			return "", "", false
+		}
+		return settings.Error(), local + m.CauseDetail(lang, settings.Err), true
 	}
 	return "", "", false
 }

@@ -56,7 +56,7 @@ func RunCondense(ctx context.Context, messages *Messages, stdout, stderr io.Writ
 	}
 	code, err := rtk.Run(ctx, job)
 	if err != nil {
-		logWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, condenseFailedKey, map[string]any{detailParam: err.Error()})))
+		logWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, condenseFailedKey, map[string]any{detailParam: err})))
 	}
 	return code
 }

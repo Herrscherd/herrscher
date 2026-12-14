@@ -347,8 +347,7 @@ func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, 
 	notice := replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
 		clitext.ParamName: name,
 		clitext.ParamHost: host,
-		clitext.ParamErr:  reason,
-	})
+	}) + d.cliMessages.CauseDetail(i18n.Resolve(lang), localized.CauseError(reason))
 	if !manager.DeliverSeed(ctx, d.seed, name, notice) {
 		d.store.Log().Warn("session move notice not delivered", "session", name)
 	}
@@ -438,7 +437,7 @@ func (e *moveStateError) Error() string {
 }
 
 func (e *moveStateError) render(cliMessages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
-	return moveText(cliMessages, lang, clitext.HostFaultMoveStateAtDest, clitext.Params{clitext.ParamErr: localize(e.cause)})
+	return moveText(cliMessages, lang, clitext.HostFaultMoveStateAtDest, nil) + cliMessages.CauseDetail(lang, localized.CauseError(localize(e.cause)))
 }
 
 func (e *moveStateError) Unwrap() []error {
@@ -472,10 +471,9 @@ func (e *moveStoppedError) Error() string {
 func (e *moveStoppedError) render(cliMessages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
 	text := moveText(cliMessages, lang, clitext.HostFaultMoveStopped, clitext.Params{
 		clitext.ParamStage: moveStageText(cliMessages, lang, e.stage.Stage),
-		clitext.ParamErr:   localize(e.stage.Err),
-	})
+	}) + cliMessages.CauseDetail(lang, localized.CauseError(localize(e.stage.Err)))
 	if e.stage.Partial() {
-		text += " " + moveText(cliMessages, lang, clitext.HostFaultMovePartial, clitext.Params{clitext.ParamErr: localize(e.stage.Cleanup)})
+		text += " " + moveText(cliMessages, lang, clitext.HostFaultMovePartial, nil) + cliMessages.CauseDetail(lang, localized.CauseError(localize(e.stage.Cleanup)))
 	}
 	return text
 }
@@ -679,7 +677,7 @@ func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, s
 	}
 	out := text.Text(key, clitext.Params{clitext.ParamName: name, clitext.ParamHost: host})
 	if outcome.OriginLeft != nil {
-		out += "\n" + text.Text(clitext.SessionMoveOriginLeft, clitext.Params{clitext.ParamName: name, clitext.ParamErr: outcome.OriginLeft.Error()})
+		out += "\n" + text.Text(clitext.SessionMoveOriginLeft, clitext.Params{clitext.ParamName: name}) + d.cliMessages.CauseDetail(i18n.Resolve(lang), outcome.OriginLeft)
 	}
 	return out
 }

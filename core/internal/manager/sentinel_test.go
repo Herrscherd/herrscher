@@ -43,7 +43,7 @@ func TestAccountVendorErrorIsFrozenInEnglishAndFrench(t *testing.T) {
 	french := newAccountHandler(t, func(_, _ string) error { return nil }, unresolved)
 	french.SetLanguage(i18n.French)
 	frErr := french.checkAccount(runtimeChoice{}, "ghost")
-	if want := `erreur inattendue : compte "ghost" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND: no backend`; renderNotice(t, i18n.French, frErr) != want {
+	if want := `erreur inattendue : compte "ghost" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND : no backend`; renderNotice(t, i18n.French, frErr) != want {
 		t.Fatalf("fr notice = %q, want %q", renderNotice(t, i18n.French, frErr), want)
 	}
 }

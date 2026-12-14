@@ -22,7 +22,7 @@ func gitKeys() map[Key][]string {
 		GitRecursionRefused:     {ParamOption},
 		GitUploadPackRefused:    {ParamKey},
 		GitConfigRefused:        {ParamKey},
-		GitSettingsUnreadable:   {ParamErr},
+		GitSettingsUnreadable:   nil,
 		GitCommandConfigRefused: {ParamVerb, ParamKey},
 		GitProgramOptionRefused: {ParamOption},
 		GitOriginRefused:        {ParamOrigin},

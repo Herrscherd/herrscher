@@ -359,11 +359,11 @@ func commandsVerb(cliMessages *clitext.Messages, lang languageSource, reg *cli.R
 			if helpErr == nil {
 				return contracts.DataResult(help), nil
 			}
-			warning, renderErr := cliMessages.For(lang()).Render(clitext.CmdHelpCommandsWarning, clitext.Params{clitext.ParamErr: helpErr.Error()})
+			warning, renderErr := cliMessages.For(lang()).Render(clitext.CmdHelpCommandsWarning, nil)
 			if renderErr != nil {
 				return contracts.Result{}, renderErr
 			}
-			return contracts.DataResult(help + "\n" + warning), nil
+			return contracts.DataResult(help + "\n" + warning + cliMessages.CauseDetail(lang(), helpErr)), nil
 		})
 }
 

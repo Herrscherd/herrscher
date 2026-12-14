@@ -146,12 +146,16 @@ func (p sessionPRs) endOutcome(ctx context.Context, name string, target sessionE
 	}
 	var remoteKey clitext.Key = clitext.SessionEndRemoteKept
 	remoteParams := branchParams(target)
+	var remoteCause error
 	if target.record.State == contracts.PullRequestMerged {
-		remoteKey, remoteParams = p.remoteOutcome(ctx, target)
+		remoteKey, remoteParams, remoteCause = p.remoteOutcome(ctx, target)
 	}
 	remote, err := p.messages.Text(target.language, remoteKey, remoteParams)
 	if err != nil {
 		return contracts.Result{}, err
+	}
+	if remoteCause != nil {
+		remote += p.messages.CauseDetail(target.language, lineCause{remoteCause})
 	}
 	localKey, localParams := p.deleteLocalBranch(ctx, target)
 	local, err := p.messages.Text(target.language, localKey, localParams)
@@ -161,11 +165,11 @@ func (p sessionPRs) endOutcome(ctx context.Context, name string, target sessionE
 	return cli.Data(strings.Join([]string{closed, remote, local}, "\n"), nil)
 }
 
-func (p sessionPRs) remoteOutcome(ctx context.Context, target sessionEndTarget) (clitext.Key, clitext.Params) {
+func (p sessionPRs) remoteOutcome(ctx context.Context, target sessionEndTarget) (clitext.Key, clitext.Params, error) {
 	if err := p.deleteRemoteBranch(ctx, target); err != nil {
-		return clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: escapeLine(target.branch), clitext.ParamErr: escapeLine(err.Error())}
+		return clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: escapeLine(target.branch)}, err
 	}
-	return clitext.SessionEndRemoteDeleted, branchParams(target)
+	return clitext.SessionEndRemoteDeleted, branchParams(target), nil
 }
 
 func branchParams(target sessionEndTarget) clitext.Params {

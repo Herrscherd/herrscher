@@ -31,7 +31,7 @@ func (w *Worktreer) Scratch(root, name string) (string, error) {
 	}
 	scratchPath := w.ScratchPath(root, name)
 	if err := os.MkdirAll(scratchPath, scratchDirMode); err != nil {
-		return "", NewFailure(w.messages, clitext.WorktreeScratchCreate, clitext.Params{clitext.ParamPath: strconv.Quote(scratchPath), clitext.ParamErr: err}, err)
+		return "", NewFailure(w.messages, clitext.WorktreeScratchCreate, clitext.Params{clitext.ParamPath: strconv.Quote(scratchPath)}, err)
 	}
 	return scratchPath, nil
 }
@@ -46,7 +46,7 @@ func (w *Worktreer) RemoveScratch(root, name string) error {
 		return nil
 	}
 	if err := os.RemoveAll(scratchPath); err != nil {
-		return NewFailure(w.messages, clitext.WorktreeScratchRemove, clitext.Params{clitext.ParamPath: strconv.Quote(scratchPath), clitext.ParamErr: err}, err)
+		return NewFailure(w.messages, clitext.WorktreeScratchRemove, clitext.Params{clitext.ParamPath: strconv.Quote(scratchPath)}, err)
 	}
 	removeLogged(filepath.Dir(scratchPath))
 	return nil

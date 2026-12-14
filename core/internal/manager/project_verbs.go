@@ -103,7 +103,7 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
 		return contracts.Result{}, h.projectFault(project, err)
 	case err != nil:
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	if changed {
 		h.announceProject(name, project)
@@ -166,7 +166,7 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	}
 	created := state.Project{Name: name, Repos: []string{}}
 	if err := h.persisted(func() error { return h.st.AddProject(created) }); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
@@ -191,7 +191,7 @@ func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) 
 		return contracts.Result{}, h.projectFault(project.Name, err)
 	}
 	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo, actor) }); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	added := state.Project{Name: project.Name, Repos: append(slices.Clone(project.Repos), repo)}
 	return h.projectReply(input, added, h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
@@ -211,7 +211,7 @@ func (h *Handler) projectRepoRemoveRun(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, h.projectFault(project.Name, err)
 	}
 	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo, actor) }); err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	removed := state.Project{Name: project.Name, Repos: slices.DeleteFunc(slices.Clone(project.Repos), func(listed string) bool { return listed == repo })}
 	return h.projectReply(input, removed, h.text(clitext.ProjectRepoRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))

@@ -108,7 +108,7 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 	}
 	out, err := gitenv.Command(ctx, args...).CombinedOutput()
 	if err != nil {
-		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 	}
 	return Checkout{Path: wtPath, Base: applied}, nil
 }
@@ -151,7 +151,7 @@ func (w *Worktreer) reusable(ctx context.Context, repo, path, branch string) (bo
 
 	if !registered {
 		if statErr != nil && !missing {
-			return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: statErr}, statErr)
+			return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, statErr)
 		}
 		if !missing {
 			return false, NewFailure(w.messages, clitext.WorktreeNotAWorktree, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, nil)
@@ -162,12 +162,12 @@ func (w *Worktreer) reusable(ctx context.Context, repo, path, branch string) (bo
 	if missing {
 		out, pruneErr := gitenv.Command(ctx, "-C", repo, subWorktree, "prune").CombinedOutput()
 		if pruneErr != nil {
-			return false, NewFailure(w.messages, clitext.WorktreePruneFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: pruneErr}, pruneErr)
+			return false, NewFailure(w.messages, clitext.WorktreePruneFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, pruneErr)
 		}
 		return false, nil
 	}
 	if statErr != nil {
-		return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: statErr}, statErr)
+		return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, statErr)
 	}
 
 	tip, err := w.BranchAt(ctx, path)
@@ -184,7 +184,7 @@ func (w *Worktreer) reusable(ctx context.Context, repo, path, branch string) (bo
 func (w *Worktreer) BranchAt(ctx context.Context, path string) (string, error) {
 	out, err := gitenv.Command(ctx, "-C", path, "symbolic-ref", "--short", "HEAD").Output()
 	if err != nil {
-		return "", NewFailure(w.messages, clitext.WorktreeBranchUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
+		return "", NewFailure(w.messages, clitext.WorktreeBranchUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, err)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
@@ -197,7 +197,7 @@ func (w *Worktreer) IsCleanAt(ctx context.Context, path string) (bool, error) {
 	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0")
 	out, err := cmd.Output()
 	if err != nil {
-		return false, NewFailure(w.messages, clitext.WorktreeCleanUnverified, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
+		return false, NewFailure(w.messages, clitext.WorktreeCleanUnverified, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, err)
 	}
 	return strings.TrimSpace(string(out)) == "", nil
 }
@@ -217,7 +217,7 @@ func (w *Worktreer) BranchExistsAt(ctx context.Context, path, branch string) (bo
 	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
 		return false, nil
 	}
-	return false, NewFailure(w.messages, clitext.WorktreeBranchUnverified, clitext.Params{clitext.ParamBranch: strconv.Quote(branch), clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
+	return false, NewFailure(w.messages, clitext.WorktreeBranchUnverified, clitext.Params{clitext.ParamBranch: strconv.Quote(branch), clitext.ParamPath: strconv.Quote(path)}, err)
 }
 
 // MergeOutcome classifies a MergeInto result.
@@ -242,7 +242,7 @@ const (
 func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (MergeOutcome, []string, error) {
 	pre, err := w.headAt(ctx, leadPath)
 	if err != nil {
-		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeHeadUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(leadPath), clitext.ParamErr: err}, err)
+		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeHeadUnreadable, clitext.Params{clitext.ParamPath: strconv.Quote(leadPath)}, err)
 	}
 	if err := gitref.CheckBranch(branch); err != nil {
 		return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeFlagBranch, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
@@ -251,7 +251,7 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 	if mergeErr == nil {
 		post, err := w.headAt(ctx, leadPath)
 		if err != nil {
-			return MergeApplied, nil, NewFailure(w.messages, clitext.WorktreeHeadUnreadableAfterMerge, clitext.Params{clitext.ParamPath: strconv.Quote(leadPath), clitext.ParamErr: err}, err)
+			return MergeApplied, nil, NewFailure(w.messages, clitext.WorktreeHeadUnreadableAfterMerge, clitext.Params{clitext.ParamPath: strconv.Quote(leadPath)}, err)
 		}
 		if post == pre {
 			return MergeUpToDate, nil, nil
@@ -263,7 +263,7 @@ func (w *Worktreer) MergeInto(ctx context.Context, leadPath, branch string) (Mer
 	if len(conflicts) > 0 {
 		return MergeConflict, conflicts, nil
 	}
-	return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeMergeFailed, clitext.Params{clitext.ParamBranch: branch, clitext.ParamPath: strconv.Quote(leadPath), clitext.ParamOutput: redact.Output(out), clitext.ParamErr: mergeErr}, mergeErr)
+	return MergeConflict, nil, NewFailure(w.messages, clitext.WorktreeMergeFailed, clitext.Params{clitext.ParamBranch: branch, clitext.ParamPath: strconv.Quote(leadPath), clitext.ParamOutput: redact.Output(out)}, mergeErr)
 }
 
 func (w *Worktreer) headAt(ctx context.Context, path string) (string, error) {
@@ -293,7 +293,7 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 	if !force {
 		clean, err := w.IsCleanAt(ctx, wtPath)
 		if err != nil {
-			return NewFailure(w.messages, clitext.WorktreeUncommittedRemove, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamErr: err}, err)
+			return NewFailure(w.messages, clitext.WorktreeUncommittedRemove, clitext.Params{clitext.ParamName: strconv.Quote(name)}, err)
 		}
 		if !clean {
 			return NewFailure(w.messages, clitext.WorktreeUncommitted, clitext.Params{clitext.ParamName: strconv.Quote(name)}, nil)
@@ -302,7 +302,7 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 	args := subWorktreeArgs(repo, removeWorktreeArgs(wtPath, force))
 	out, err := gitenv.Command(ctx, args...).CombinedOutput()
 	if err != nil {
-		removeErr := NewFailure(w.messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: redact.Output(out), clitext.ParamErr: err}, err)
+		removeErr := NewFailure(w.messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 		if force {
 			recovered, recoverErr := w.recoverEmptyOrphan(ctx, repo, name)
 			if recoverErr != nil {
@@ -334,7 +334,7 @@ func (w *Worktreer) recoverEmptyOrphan(ctx context.Context, repo, name string) (
 	case os.IsNotExist(err):
 		return true, nil
 	case err != nil:
-		return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
+		return false, NewFailure(w.messages, clitext.WorktreeInspect, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, err)
 	case len(entries) != 0:
 		return false, nil
 	}
@@ -343,7 +343,7 @@ func (w *Worktreer) recoverEmptyOrphan(ctx context.Context, repo, name string) (
 		return false, nil
 	}
 	if err := os.Remove(path); err != nil {
-		return false, NewFailure(w.messages, clitext.WorktreeOrphanRemove, clitext.Params{clitext.ParamPath: strconv.Quote(path), clitext.ParamErr: err}, err)
+		return false, NewFailure(w.messages, clitext.WorktreeOrphanRemove, clitext.Params{clitext.ParamPath: strconv.Quote(path)}, err)
 	}
 	return true, nil
 }
@@ -400,7 +400,7 @@ func (w *Worktreer) registeredWorktree(ctx context.Context, repo, target string)
 	}
 	canonicalTarget, err := canonicalPathForComparison(target)
 	if err != nil {
-		return false, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(target), clitext.ParamErr: err}, err)
+		return false, NewFailure(w.messages, clitext.WorktreeResolveTarget, clitext.Params{clitext.ParamPath: strconv.Quote(target)}, err)
 	}
 	return slices.ContainsFunc(entries, func(entry registeredEntry) bool { return samePath(entry.path, canonicalTarget) }), nil
 }

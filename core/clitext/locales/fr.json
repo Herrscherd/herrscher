@@ -182,7 +182,7 @@
   {
     "id": "cli.process.not_hardened",
     "description": "Avertissement quand le processus ne peut pas empêcher les autres processus de son utilisateur de lire son environnement et sa mémoire",
-    "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire : {{.Err}} (le démarrage se poursuit)"
+    "other": "herrscher : impossible de marquer le processus comme non dumpable, les autres processus de cet utilisateur peuvent lire son environnement et sa mémoire (le démarrage se poursuit)"
   },
   {
     "id": "cli.plugin.env_prefix_refused",
@@ -212,12 +212,12 @@
   {
     "id": "cli.env.open_failed",
     "description": "Erreur quand un fichier d'environnement nommé explicitement ne s'ouvre pas",
-    "other": "ouverture du fichier d'environnement : {{.Err}}"
+    "other": "ouverture du fichier d'environnement"
   },
   {
     "id": "cli.env.set_failed",
     "description": "Erreur quand une variable du fichier d'environnement ne peut pas être définie",
-    "other": "définition de {{.Key}} : {{.Err}}"
+    "other": "définition de {{.Key}}"
   },
   {
     "id": "cli.flag.channel",
@@ -257,17 +257,17 @@
   {
     "id": "cli.plugin_host.failed",
     "description": "Erreur relayée par plugin-host",
-    "other": "plugin-host : {{.Err}}"
+    "other": "plugin-host"
   },
   {
     "id": "cli.plugin_host.orchestrator",
     "description": "Erreur du plugin orchestrateur",
-    "other": "plugin-host orchestrateur : {{.Err}}"
+    "other": "plugin-host orchestrateur"
   },
   {
     "id": "cli.plugin_host.backend",
     "description": "Erreur du plugin backend",
-    "other": "plugin-host backend : {{.Err}}"
+    "other": "plugin-host backend"
   },
   {
     "id": "cli.plugin_host.no_orchestrator",
@@ -282,7 +282,7 @@
   {
     "id": "cli.skills.retire_failed",
     "description": "Avertissement quand les compétences plus livrées ne peuvent pas être retirées",
-    "other": "herrscher : retrait des compétences qui ne sont plus livrées : {{.Err}}"
+    "other": "herrscher : retrait des compétences qui ne sont plus livrées"
   },
   {
     "id": "cli.skills.removed",
@@ -322,12 +322,12 @@
   {
     "id": "cli.skills.not_configured",
     "description": "Notice d'un plugin de compétences ignoré faute de configuration",
-    "other": "herrscher : compétences non configurées, ignorées : {{.Kind}} : {{.Err}}"
+    "other": "herrscher : compétences non configurées, ignorées : {{.Kind}}"
   },
   {
     "id": "cli.skills.plugin_failed",
     "description": "Notice d'un plugin qui n'a fourni aucune compétence",
-    "other": "herrscher : aucune compétence du plugin {{.Kind}} : {{.Err}}"
+    "other": "herrscher : aucune compétence du plugin {{.Kind}}"
   },
   {
     "id": "cli.skills.no_content",
@@ -337,7 +337,7 @@
   {
     "id": "cli.skills.install_failed",
     "description": "Notice d'un plugin dont les compétences ne peuvent pas être installées",
-    "other": "herrscher : installation des compétences du plugin {{.Kind}} : {{.Err}}"
+    "other": "herrscher : installation des compétences du plugin {{.Kind}}"
   },
   {
     "id": "cli.skills.duplicate",
@@ -407,7 +407,7 @@
   {
     "id": "cli.serve.gateway_commands",
     "description": "Erreur quand les commandes des passerelles ne peuvent pas être rattachées",
-    "other": "commandes de passerelle : {{.Err}}"
+    "other": "commandes de passerelle"
   },
   {
     "id": "cli.serve.session_started",
@@ -427,7 +427,7 @@
   {
     "id": "cli.bare.daemon_start_failed",
     "description": "Erreur quand le démon lancé par un herrscher nu se termine ou ne peut pas être lancé",
-    "other": "Le démon herrscher n’a pas démarré : {{.Err}}. Les détails sont dans {{.Path}}."
+    "other": "Le démon herrscher n’a pas démarré, les détails sont dans {{.Path}}"
   },
   {
     "id": "cli.bare.daemon_start_timeout",
@@ -437,7 +437,7 @@
   {
     "id": "cli.serve.session_failed",
     "description": "Erreur d'un prompt dont la session n'a pas répondu",
-    "other": "session {{.Name}} : {{.Err}}"
+    "other": "session {{.Name}}"
   },
   {
     "id": "cli.bridge.flag.session",
@@ -542,7 +542,7 @@
   {
     "id": "cli.bridge.env_stdin_failed",
     "description": "Erreur quand une ligne KEY=VALUE lue sur l'entrée standard ne peut pas être posée dans l'environnement",
-    "other": "application de {{.Key}} depuis l'entrée standard : {{.Err}}"
+    "other": "application de {{.Key}} depuis l'entrée standard"
   },
   {
     "id": "cli.service.usage",
@@ -622,7 +622,7 @@
   {
     "id": "cli.service.not_checkout.no_module",
     "description": "Erreur : le dossier source n'a pas de fichier go.mod",
-    "other": "pas un dépôt source de herrscher (pas de go.mod) : {{.Path}} : {{.Err}}"
+    "other": "pas un dépôt source de herrscher (pas de go.mod) : {{.Path}}"
   },
   {
     "id": "cli.service.not_checkout.wrong_module",
@@ -642,47 +642,47 @@
   {
     "id": "cli.service.git_pull_failed",
     "description": "Erreur : git pull --ff-only a échoué sur le dépôt source",
-    "other": "git pull : {{.Err}} : {{.Output}}"
+    "other": "git pull : {{.Output}}"
   },
   {
     "id": "cli.service.go_build_failed",
     "description": "Erreur : go build a échoué sur le dépôt source",
-    "other": "go build : {{.Err}} : {{.Output}}"
+    "other": "go build : {{.Output}}"
   },
   {
     "id": "cli.service.go_build_for_failed",
     "description": "Erreur : go build a échoué pour une autre plateforme",
-    "other": "go build ({{.OS}}/{{.Arch}}) : {{.Err}} : {{.Output}}"
+    "other": "go build ({{.OS}}/{{.Arch}}) : {{.Output}}"
   },
   {
     "id": "cli.service.smoke_failed",
     "description": "Erreur : le binaire fraîchement compilé ne répond pas à --help",
-    "other": "le nouveau binaire échoue au test de fumée ({{.Path}} --help) : {{.Err}} : {{.Output}}"
+    "other": "le nouveau binaire échoue au test de fumée ({{.Path}} --help) : {{.Output}}"
   },
   {
     "id": "cli.service.locate_binary",
     "description": "Erreur : le chemin du binaire herrscher en cours d'exécution est illisible",
-    "other": "localisation du binaire herrscher : {{.Err}}"
+    "other": "localisation du binaire herrscher"
   },
   {
     "id": "cli.service.locate_home",
     "description": "Erreur : le dossier personnel est introuvable",
-    "other": "localisation du dossier personnel : {{.Err}}"
+    "other": "localisation du dossier personnel"
   },
   {
     "id": "cli.service.stat_failed",
     "description": "Erreur : un fichier du service ne peut pas être examiné",
-    "other": "impossible d'examiner {{.Path}} : {{.Err}}"
+    "other": "impossible d'examiner {{.Path}}"
   },
   {
     "id": "cli.service.mkdir_failed",
     "description": "Erreur : un dossier du service ne peut pas être créé",
-    "other": "création du dossier {{.Path}} : {{.Err}}"
+    "other": "création du dossier {{.Path}}"
   },
   {
     "id": "cli.service.write_failed",
     "description": "Erreur : un fichier du service ne peut pas être écrit",
-    "other": "écriture de {{.Path}} : {{.Err}}"
+    "other": "écriture de {{.Path}}"
   },
   {
     "id": "cli.service.note.unit_path",
@@ -712,7 +712,7 @@
   {
     "id": "cli.account.resolve_home",
     "description": "Erreur : herrscher account ne trouve pas le dossier personnel",
-    "other": "dossier personnel introuvable : {{.Err}}"
+    "other": "dossier personnel introuvable"
   },
   {
     "id": "cli.account.default",
@@ -747,7 +747,7 @@
   {
     "id": "cli.account.login_failed",
     "description": "Erreur : la connexion du fournisseur pour un nouveau profil a échoué, et son dossier est conservé",
-    "other": "connexion {{.Vendor}} pour {{.Name}} : {{.Err}} (le dossier du profil est conservé, relancez add ou supprimez-le)"
+    "other": "connexion {{.Vendor}} pour {{.Name}} échouée, le dossier du profil est conservé, relancez add ou supprimez-le"
   },
   {
     "id": "cli.account.added",
@@ -762,7 +762,7 @@
   {
     "id": "cli.account.read_confirmation",
     "description": "Erreur : la réponse à la question de suppression n'a pas pu être lue",
-    "other": "lecture de la confirmation : {{.Err}}"
+    "other": "lecture de la confirmation"
   },
   {
     "id": "cli.account.cancelled",
@@ -783,12 +783,12 @@
   {
     "id": "cli.env.vault_read",
     "description": "Erreur : le coffre n'a pas pu être lu pour charger ses variables d'environnement",
-    "other": "lecture du coffre : {{.Err}}"
+    "other": "lecture du coffre"
   },
   {
     "id": "cli.env.read_failed",
     "description": "Erreur : le fichier d'environnement a été ouvert mais n'a pas pu être lu jusqu'au bout",
-    "other": "lecture du fichier d'environnement : {{.Err}}"
+    "other": "lecture du fichier d'environnement"
   },
   {
     "id": "cli.transport.announce_key_unset",
@@ -798,7 +798,7 @@
   {
     "id": "cli.transport.announce_key_invalid",
     "description": "Erreur : la clé d'annonce est définie mais refusée par le transport",
-    "other": "HERRSCHER_ANNOUNCE_KEY : {{.Err}}"
+    "other": "HERRSCHER_ANNOUNCE_KEY"
   },
   {
     "id": "cli.manage.plugin.usage",
@@ -943,27 +943,27 @@
   {
     "id": "cli.manage.read_failed",
     "description": "Error: a file could not be read",
-    "other": "lecture de {{.Path}} : {{.Err}}"
+    "other": "lecture de {{.Path}}"
   },
   {
     "id": "cli.manage.write_failed",
     "description": "Error: a file could not be written",
-    "other": "écriture de {{.Path}} : {{.Err}}"
+    "other": "écriture de {{.Path}}"
   },
   {
     "id": "cli.manage.save_failed",
     "description": "Error: the composition files could not be saved before a change",
-    "other": "sauvegarde de {{.Path}} : {{.Err}}"
+    "other": "sauvegarde de {{.Path}}"
   },
   {
     "id": "cli.manage.restore_failed",
     "description": "Error: the composition files could not be put back after a failure",
-    "other": "restauration de {{.Path}} : {{.Err}}"
+    "other": "restauration de {{.Path}}"
   },
   {
     "id": "cli.manage.command_failed",
     "description": "Error: a command run by the verb failed",
-    "other": "échec de {{.Name}} : {{.Err}}"
+    "other": "échec de {{.Name}}"
   },
   {
     "id": "cli.manage.unknown_kind.listed",
@@ -1028,17 +1028,17 @@
   {
     "id": "cli.manage.go_list_parse_module",
     "description": "Erreur : la sortie de go list -m -json pour un module n'a pas pu être lue",
-    "other": "analyse de go list -m -json {{.Module}}@{{.Version}} : {{.Err}}"
+    "other": "analyse de go list -m -json {{.Module}}@{{.Version}}"
   },
   {
     "id": "cli.manage.go_list_parse",
     "description": "Erreur : la sortie de go list -m -json n'a pas pu être lue",
-    "other": "analyse de go list -m -json : {{.Err}}"
+    "other": "analyse de go list -m -json"
   },
   {
     "id": "cli.manage.go_list",
     "description": "Erreur : l'outil go a refusé un appel à go list",
-    "other": "go list {{.Args}} : {{.Err}} : {{.Output}}"
+    "other": "échec de go list {{.Args}} ({{.Output}})"
   },
   {
     "id": "cli.manage.no_versions",
@@ -1139,7 +1139,7 @@
   {
     "id": "cli.manage.seed_failed",
     "description": "Error: setup could not copy .env.example to .env",
-    "other": "amorçage de {{.Path}} : {{.Err}}"
+    "other": "amorçage de {{.Path}}"
   },
   {
     "id": "cli.manage.seeded",
@@ -1149,7 +1149,7 @@
   {
     "id": "cli.manage.env_write_failed",
     "description": "Error: setup could not write the secrets",
-    "other": "écriture des secrets : {{.Err}}"
+    "other": "écriture des secrets"
   },
   {
     "id": "cli.manage.route.policy_all",
@@ -1384,7 +1384,7 @@
   {
     "id": "cli.session.close.unsaved",
     "description": "Erreur de fermeture de session dont la suppression n'a pas pu être écrite dans le fichier d'état : la session est remise en place, arrêtée, et reste listée",
-    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée ({{.Err}}) : elle reste listée et arrêtée tant que ce démon tourne. Rétablissez l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus."
+    "other": "la session « {{.Name}} » est arrêtée, mais sa suppression n'a pas pu être enregistrée : elle reste listée et arrêtée tant que ce démon tourne. Rétablissez l'écriture (espace disque, droits sur le fichier d'état), puis fermez-la à nouveau, avec force:true si son dossier n'existe plus. Si le démon redémarre avant, la session revient dans la liste : si son dossier a été supprimé, elle apparaît en pause, car ce dossier n'existe plus"
   },
   {"id": "cli.session.workdir_gone", "description": "Erreur d'une reprise de session refusée parce que son dossier n'existe plus, Name nomme la session", "other": "la session {{.Name}} ne peut pas être reprise, son dossier n'existe plus. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier."},
   {
@@ -1410,17 +1410,17 @@
   {
     "id": "cli.session.channel.left_open",
     "description": "Note après la fermeture ou l'archivage d'une session dont le salon n'a pas pu être archivé",
-    "other": "⚠️ le salon est resté ouvert : {{.Err}}"
+    "other": "⚠️ le salon est resté ouvert"
   },
   {
     "id": "cli.session.rename.transcript_left",
     "description": "Note après un renommage dont la transcription n'a pas pu être déplacée",
-    "other": "⚠️ la transcription est restée sous {{.Name}} : {{.Err}}"
+    "other": "⚠️ la transcription est restée sous {{.Name}}"
   },
   {
     "id": "cli.session.rename.participants_left",
     "description": "Note après un renommage dont le journal des participants n'a pas pu être déplacé",
-    "other": "⚠️ le journal des participants est resté sous {{.Name}} : {{.Err}}"
+    "other": "⚠️ le journal des participants est resté sous {{.Name}}"
   },
   {
     "id": "cli.session.rename.schedule_owns",
@@ -1446,7 +1446,7 @@
   {
     "id": "cli.session.move.origin_left",
     "description": "Note ajoutée à la réponse quand l'ancien worktree n'a pas pu être retiré après le déplacement",
-    "other": "l'ancien worktree de {{.Name}} reste sur son hôte d'origine : {{.Err}}"
+    "other": "l'ancien worktree de {{.Name}} reste sur son hôte d'origine"
   },
   {
     "id": "cli.session.move.deferred",
@@ -1456,7 +1456,7 @@
   {
     "id": "cli.session.move.deferred_failed",
     "description": "Notice seeded into a session whose deferred move failed: it stayed on its origin host, and why",
-    "other": "le déplacement de {{.Name}} vers {{.Host}} n'a pas eu lieu, la session reste sur son hôte d'origine : {{.Err}}"
+    "other": "le déplacement de {{.Name}} vers {{.Host}} n'a pas eu lieu, la session reste sur son hôte d'origine"
   },
   {
     "id": "cli.help.cmd.session.move",
@@ -1551,17 +1551,17 @@
   {
     "id": "cli.host.fault.move_stopped",
     "description": "Erreur de session move arrêtée à une de ses étapes, avec l'étape et sa cause",
-    "other": "le déplacement de session s'est arrêté à l'étape {{.Stage}} et la session reste sur son hôte d'origine : {{.Err}}"
+    "other": "le déplacement de session s'est arrêté à l'étape {{.Stage}} et la session reste sur son hôte d'origine"
   },
   {
     "id": "cli.host.fault.move_partial",
     "description": "Note ajoutée à une session move arrêtée quand la destination peut garder une copie partielle",
-    "other": "(la destination peut contenir une copie partielle : supprimez-la à la main, nettoyage : {{.Err}})"
+    "other": "(la destination peut contenir une copie partielle : supprimez-la à la main, le nettoyage a échoué)"
   },
   {
     "id": "cli.host.fault.move_state_at_destination",
     "description": "Erreur de session move dont l'origine n'a pas pu être rétablie dans l'état du démon",
-    "other": "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main ({{.Err}})"
+    "other": "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main"
   },
   {
     "id": "cli.host.fault.move_stage_transcript",
@@ -1656,17 +1656,17 @@
   {
     "id": "cli.session.switch.restart_restored",
     "description": "Erreur de session switch quand le redémarrage du backend a échoué et que la session a été remise sur sa cible précédente",
-    "other": "redémarrage backend : {{.Err}} (session {{.Name}} restaurée sur {{.Vendor}})"
+    "other": "redémarrage backend échoué (session {{.Name}} restaurée sur {{.Vendor}})"
   },
   {
     "id": "cli.session.switch.prepare_kept",
     "description": "Erreur de session switch quand l'espace de travail de la nouvelle cible n'a pas pu être préparé et que la session est restée sur sa cible",
-    "other": "espace de travail non préparé : {{.Err}} (session {{.Name}} reste sur {{.Vendor}})"
+    "other": "espace de travail non préparé (session {{.Name}} reste sur {{.Vendor}})"
   },
   {
     "id": "cli.session.switch.restart_lost",
     "description": "Erreur de session switch quand le redémarrage du backend a échoué et que la cible précédente n'a pas pu non plus être restaurée",
-    "other": "redémarrage backend : {{.Err}} ; le retour arrière a échoué, session {{.Name}} hors service : {{.RollbackErr}}"
+    "other": "redémarrage backend échoué, le retour arrière a échoué aussi, session {{.Name}} hors service"
   },
   {
     "id": "cli.session.approvals.unenforced",
@@ -1696,7 +1696,7 @@
   {
     "id": "cli.session.approvals.hook_failed",
     "description": "Avertissement à la création de session : le point d'accroche des approbations n'a pas pu être écrit, la session tourne sans contrôle (Err est la cause)",
-    "other": "⚠️ approbations : le point d'accroche n'a pas pu être écrit ({{.Err}}), donc **{{.Name}}** tourne sans contrôle."
+    "other": "⚠️ approbations : le point d'accroche n'a pas pu être écrit, donc **{{.Name}}** tourne sans contrôle"
   },
   {
     "id": "cli.session.banner.ready",
@@ -2006,7 +2006,7 @@
   {
     "id": "cli.help.commands_warning",
     "description": "Avertissement affiché sous la liste des commandes quand des textes d'aide ne sont pas rendus",
-    "other": "certains textes d'aide ne sont pas rendus, la liste ci-dessus reste complète : {{.Err}}"
+    "other": "certains textes d'aide ne sont pas rendus, la liste ci-dessus reste complète"
   },
   {
     "id": "cli.help.param.memory.locate.key",
@@ -3262,12 +3262,12 @@
   {
     "id": "cli.host.err.read_voice",
     "description": "Réponse d'une commande de l'hôte, erreur de lecture de la voix",
-    "other": "lecture de la règle ou des salons : {{.Err}}"
+    "other": "lecture de la règle ou des salons"
   },
   {
     "id": "cli.host.err.set_voice",
     "description": "Réponse d'une commande de l'hôte, erreur d'écriture de la voix",
-    "other": "écriture de la règle ou des salons : {{.Err}}"
+    "other": "écriture de la règle ou des salons"
   },
   {
     "id": "cli.host.service.restarting",
@@ -3282,22 +3282,22 @@
   {
     "id": "cli.host.session.budget_persist",
     "description": "Erreur d'une commande hôte, le budget d'une session n'a pas pu être enregistré",
-    "other": "impossible d'enregistrer le budget de {{.Name}} : {{.Err}}"
+    "other": "impossible d'enregistrer le budget de {{.Name}}"
   },
   {
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Erreur d'une commande hôte, le démon est reconstruit mais son redémarrage a échoué",
-    "other": "{{.Version}} reconstruit, mais le redémarrage a échoué : {{.Err}}"
+    "other": "{{.Version}} reconstruit, mais le redémarrage a échoué"
   },
   {
     "id": "cli.host.service.update_failed",
     "description": "Erreur d'une commande hôte, la mise à jour du démon a échoué",
-    "other": "mise à jour : {{.Err}}"
+    "other": "mise à jour"
   },
   {
     "id": "cli.host.service.restart_failed",
     "description": "Erreur d'une commande hôte, le redémarrage du démon a échoué",
-    "other": "redémarrage : {{.Err}}"
+    "other": "redémarrage"
   },
   {
     "id": "cli.host.session.started_post",
@@ -3398,7 +3398,7 @@
   {
     "id": "cli.host.models.discovery_kept",
     "description": "Reply of a host command, models discovery kept",
-    "other": "découverte échouée ({{.Err}}), dernière liste connue conservée"
+    "other": "découverte échouée, dernière liste connue conservée"
   },
   {
     "id": "cli.host.role.none",
@@ -3478,7 +3478,7 @@
   {
     "id": "cli.host.models.discovery_static",
     "description": "Reply of a host command, models discovery static",
-    "other": "découverte échouée ({{.Err}}), catalogue statique seul"
+    "other": "découverte échouée, catalogue statique seul"
   },
   {
     "id": "cli.host.memory.forgotten",
@@ -3628,7 +3628,7 @@
   {
     "id": "cli.host.err.clone_failed",
     "description": "Reply of a host command, err clone failed",
-    "other": "clonage : {{.Err}}"
+    "other": "clonage"
   },
   {
     "id": "cli.host.err.repo_spec",
@@ -3648,7 +3648,7 @@
   {
     "id": "cli.host.err.account_resolve",
     "description": "Reply of a host command, err account resolve",
-    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND: {{.Err}}"
+    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
   },
   {
     "id": "cli.host.err.account_remote",
@@ -3714,7 +3714,7 @@
   {
     "id": "cli.host.err.worktree",
     "description": "Reply of a host command, err worktree",
-    "other": "worktree : {{.Err}}"
+    "other": "worktree"
   },
   {
     "id": "cli.host.err.workspace_taken",
@@ -3744,7 +3744,7 @@
   {
     "id": "cli.host.err.declaration",
     "description": "Réponse de la vérification au démarrage, erreur d'une déclaration de backend invalide",
-    "other": "la déclaration du plugin {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée : {{.Err}}"
+    "other": "la déclaration du plugin {{.Kind}} est invalide, herrscher ne démarrera pas tant qu'elle n'est pas corrigée"
   },
   {
     "id": "cli.help.param.mcp.weight.role",
@@ -3804,37 +3804,37 @@
   {
     "id": "cli.host.err.provision_agent",
     "description": "Reply of a host command, err provision agent",
-    "other": "provisionnement de l'agent \"{{.Agent}}\" : {{.Err}}"
+    "other": "provisionnement de l'agent \"{{.Agent}}\""
   },
   {
     "id": "cli.host.err.create_channel",
     "description": "Reply of a host command, err create channel",
-    "other": "création du salon : {{.Err}}"
+    "other": "création du salon"
   },
   {
     "id": "cli.host.err.create_forum_post",
     "description": "Reply of a host command, err create forum post",
-    "other": "création du message de forum : {{.Err}}"
+    "other": "création du message de forum"
   },
   {
     "id": "cli.host.err.persist",
     "description": "Reply of a host command, err persist",
-    "other": "enregistrement : {{.Err}}"
+    "other": "enregistrement"
   },
   {
     "id": "cli.host.err.inspect_channel",
     "description": "Reply of a host command, err inspect channel",
-    "other": "inspection du salon : {{.Err}}"
+    "other": "inspection du salon"
   },
   {
     "id": "cli.host.err.read_soul",
     "description": "Reply of a host command, err read soul",
-    "other": "lecture de l'âme : {{.Err}}"
+    "other": "lecture de l'âme"
   },
   {
     "id": "cli.host.err.account_of_agent",
     "description": "Reply of a host command, err account of agent",
-    "other": "le compte de l'agent \"{{.Agent}}\" : {{.Err}}"
+    "other": "le compte de l'agent \"{{.Agent}}\""
   },
   {
     "id": "cli.host.agent.list_header",
@@ -4364,17 +4364,17 @@
   {
     "id": "cli.worktree.remote_materialize",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_materialize)",
-    "other": "matérialisation sur {{.Where}} : {{.Err}}"
+    "other": "matérialisation sur {{.Where}}"
   },
   {
     "id": "cli.worktree.remote_call",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_call)",
-    "other": "{{.Command}} sur {{.Where}} : {{.Err}}"
+    "other": "{{.Command}} sur {{.Where}}"
   },
   {
     "id": "cli.worktree.remote_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_unreadable)",
-    "other": "{{.Command}} sur {{.Where}} : réponse illisible {{.Output}} : {{.Err}}"
+    "other": "{{.Command}} sur {{.Where}} : réponse illisible {{.Output}}"
   },
   {
     "id": "cli.worktree.scratch_no_root",
@@ -4404,12 +4404,12 @@
   {
     "id": "cli.worktree.scratch_create",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_create)",
-    "other": "répertoire de travail {{.Path}} : {{.Err}}"
+    "other": "répertoire de travail {{.Path}}"
   },
   {
     "id": "cli.worktree.scratch_remove",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_remove)",
-    "other": "suppression du répertoire de travail {{.Path}} : {{.Err}}"
+    "other": "suppression du répertoire de travail {{.Path}}"
   },
   {
     "id": "cli.worktree.flag_base",
@@ -4439,22 +4439,22 @@
   {
     "id": "cli.worktree.uncommitted_remove",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.uncommitted_remove)",
-    "other": "worktree {{.Name}} : {{.Err}} ; fermez-le avec force:true pour le supprimer quand même"
+    "other": "worktree {{.Name}} a des modifications, fermez-le avec force:true pour le supprimer quand même"
   },
   {
     "id": "cli.worktree.add_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.add_failed)",
-    "other": "ajout du worktree : {{.Output}} : {{.Err}}"
+    "other": "ajout du worktree : {{.Output}}"
   },
   {
     "id": "cli.worktree.prune_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.prune_failed)",
-    "other": "élagage des worktrees : {{.Output}} : {{.Err}}"
+    "other": "élagage des worktrees : {{.Output}}"
   },
   {
     "id": "cli.worktree.remove_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remove_failed)",
-    "other": "suppression du worktree : {{.Output}} : {{.Err}}"
+    "other": "suppression du worktree : {{.Output}}"
   },
   {
     "id": "cli.worktree.orphan_recovery",
@@ -4464,17 +4464,17 @@
   {
     "id": "cli.worktree.orphan_remove",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_remove)",
-    "other": "suppression du répertoire orphelin vide {{.Path}} : {{.Err}}"
+    "other": "suppression du répertoire orphelin vide {{.Path}}"
   },
   {
     "id": "cli.worktree.inspect",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.inspect)",
-    "other": "inspection de {{.Path}} : {{.Err}}"
+    "other": "inspection de {{.Path}}"
   },
   {
     "id": "cli.worktree.branch_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unreadable)",
-    "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?) : {{.Err}}"
+    "other": "impossible de lire la branche extraite dans {{.Path}} (HEAD détaché ?)"
   },
   {
     "id": "cli.worktree.git_recursion_refused",
@@ -4494,7 +4494,7 @@
   {
     "id": "cli.worktree.git_settings_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
-    "other": "impossible de lire les réglages de commande du dépôt : {{.Err}}"
+    "other": "impossible de lire les réglages de commande du dépôt"
   },
   {
     "id": "cli.worktree.git_command_config_refused",
@@ -4529,42 +4529,42 @@
   {
     "id": "cli.worktree.clean_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
-    "other": "impossible de vérifier l'état propre de {{.Path}} : {{.Err}}"
+    "other": "impossible de vérifier l'état propre de {{.Path}}"
   },
   {
     "id": "cli.worktree.branch_unverified",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unverified)",
-    "other": "impossible de vérifier la branche {{.Branch}} dans {{.Path}} : {{.Err}}"
+    "other": "impossible de vérifier la branche {{.Branch}} dans {{.Path}}"
   },
   {
     "id": "cli.worktree.head_unreadable",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.head_unreadable)",
-    "other": "fusion : impossible de lire HEAD de {{.Path}} : {{.Err}}"
+    "other": "fusion : impossible de lire HEAD de {{.Path}}"
   },
   {
     "id": "cli.worktree.head_unreadable_after_merge",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.head_unreadable_after_merge)",
-    "other": "fusion : impossible de lire HEAD de {{.Path}} après la fusion : {{.Err}}"
+    "other": "fusion : impossible de lire HEAD de {{.Path}} après la fusion"
   },
   {
     "id": "cli.worktree.merge_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.merge_failed)",
-    "other": "fusion de {{.Branch}} dans {{.Path}} : {{.Output}} : {{.Err}}"
+    "other": "fusion de {{.Branch}} dans {{.Path}} : {{.Output}}"
   },
   {
     "id": "cli.worktree.list_failed",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.list_failed)",
-    "other": "liste des worktrees enregistrés : {{.Output}} : {{.Err}}"
+    "other": "liste des worktrees enregistrés : {{.Output}}"
   },
   {
     "id": "cli.worktree.resolve_target",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.resolve_target)",
-    "other": "résolution du chemin cible du worktree {{.Path}} : {{.Err}}"
+    "other": "résolution du chemin cible du worktree {{.Path}}"
   },
   {
     "id": "cli.worktree.resolve_registered",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.resolve_registered)",
-    "other": "résolution du chemin d'un worktree enregistré : {{.Err}}"
+    "other": "résolution du chemin d'un worktree enregistré"
   },
   {
     "id": "cli.service.env.owner_id",
@@ -5719,7 +5719,7 @@
   {
     "id": "cli.setup.failed",
     "description": "Error: the setup screen stopped on an error",
-    "other": "le setup s'est arrêté : {{.Err}}"
+    "other": "le setup s'est arrêté"
   },
   {
     "id": "cli.setup.title",
@@ -5960,7 +5960,7 @@
   {
     "id": "cli.setup.route.catalog_failed",
     "description": "The model list could not be read",
-    "other": "liste des modèles indisponible : {{.Err}}"
+    "other": "liste des modèles indisponible"
   },
   {
     "id": "cli.setup.lang.en",
@@ -6198,12 +6198,12 @@
   {
     "id": "cli.setup.forge.failed",
     "description": "Connections screen: the forge connection failed",
-    "other": "la connexion a échoué : {{.Err}}"
+    "other": "la connexion a échoué"
   },
   {
     "id": "cli.setup.forge.status_failed",
     "description": "Connections screen: the forge state could not be read",
-    "other": "la connexion n'a pas pu être vérifiée : {{.Err}}"
+    "other": "la connexion n'a pas pu être vérifiée"
   },
   {
     "id": "cli.setup.forge.refused",
@@ -6218,7 +6218,7 @@
   {
     "id": "cli.setup.forge.unreadable",
     "description": "Écran des connexions : la forge n'a pas pu indiquer qui est le compte",
-    "other": "le compte {{.Name}} n'a pas pu être lu : {{.Err}}"
+    "other": "le compte {{.Name}} n'a pas pu être lu"
   },
   {
     "id": "cli.setup.keys.move",
@@ -6253,7 +6253,7 @@
   {
     "id": "cli.setup.probe.failed",
     "description": "A check could not run",
-    "other": "vérification impossible : {{.Err}}"
+    "other": "vérification impossible"
   },
   {
     "id": "cli.setup.key_accepted",
@@ -6288,7 +6288,7 @@
   {
     "id": "cli.connect.host_invalid",
     "description": "Erreur : l'hôte donné à connect n'est pas un hôte de forge",
-    "other": "hôte forge invalide : {{.Err}}"
+    "other": "hôte forge invalide"
   },
   {
     "id": "cli.connect.done",
@@ -6298,7 +6298,7 @@
   {
     "id": "cli.connect.failed",
     "description": "Erreur : la connexion d'un hôte de forge a échoué pour une raison que le message nomme",
-    "other": "échec de la connexion à {{.Host}} : {{.Err}}"
+    "other": "échec de la connexion à {{.Host}}"
   },
   {
     "id": "cli.connect.status.line",
@@ -6704,7 +6704,7 @@
   {
     "id": "cli.session.pr.opened_unrecorded",
     "description": "Échec : la forge a ouvert la pull request mais la session ne l'a pas enregistrée",
-    "other": "session {{.Name}} : pull request #{{.Number}} ouverte à {{.URL}} mais non enregistrée dans la session : {{.Err}}"
+    "other": "session {{.Name}} : pull request #{{.Number}} ouverte à {{.URL}} mais non enregistrée dans la session"
   },
   {
     "id": "cli.session.pr.refresh_unrecorded",
@@ -6794,7 +6794,7 @@
   {
     "id": "cli.session.end.remote_failed",
     "description": "Résultat de session end : la session est fermée mais la branche distante n'a pas pu être supprimée, avec la commande à lancer à la main",
-    "other": "session fermée, mais la branche {{.Branch}} n'a pas pu être supprimée sur origin ({{.Err}}). Supprimez-la à la main : git push origin --delete {{.Branch}}"
+    "other": "session fermée, mais la branche {{.Branch}} n'a pas pu être supprimée sur origin. Supprimez-la à la main : git push origin --delete {{.Branch}}"
   },
   {
     "id": "cli.session.pr.state.draft",
@@ -6829,12 +6829,12 @@
   {
     "id": "cli.session.pr.origin_read",
     "description": "Échec : git n'a pas pu lire le remote origin",
-    "other": "lecture de l'origine de {{.Path}} impossible : {{.Err}}"
+    "other": "lecture de l'origine de {{.Path}} impossible"
   },
   {
     "id": "cli.session.pr.failed",
     "description": "Échec : une cause sans clé du catalogue, transmise telle quelle",
-    "other": "la commande pull request a échoué : {{.Err}}"
+    "other": "la commande pull request a échoué"
   },
   {
     "id": "cli.session.pr.unknown_value",
@@ -9747,7 +9747,7 @@
   {
     "id": "cli.env.continuing",
     "description": "Avertissement quand le fichier d'environnement par défaut est illisible",
-    "other": "herrscher : {{.Err}} (le démarrage se poursuit)"
+    "other": "herrscher (le démarrage se poursuit)"
   },
   {
     "id": "cli.host.err.payload_syntax",
@@ -9772,7 +9772,7 @@
   {
     "id": "cli.host.err.provision_session",
     "description": "Reply of a host command, the MCP servers of a session without agent could not be written",
-    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\" : {{.Err}}"
+    "other": "provisionnement des serveurs MCP de la session \"{{.Session}}\""
   },
   {
     "id": "cli.host.fault.connector_forget_stalled",
@@ -10395,7 +10395,7 @@
   {
     "id": "cli.agent.self_bin_unnamed",
     "description": "Warning on the daemon's standard error when its binary cannot name itself, so its sessions materialize with no approval hook; Err is the reason",
-    "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation : {{.Err}}"
+    "other": "approbations : ce binaire ne peut pas se nommer, les sessions se matérialisent donc sans crochet d'approbation"
   },
   {
     "id": "cli.connect.status.none",
@@ -11011,5 +11011,7 @@
   {"id": "cli.state.err.person_unknown", "description": "Message of the state failure ErrUnknownPerson, rendered at the operator boundary", "other": "personne inconnue"},
   {"id": "cli.state.err.project_role_unknown", "description": "Message of the state failure ErrUnknownProjectRole, rendered at the operator boundary", "other": "rôle de projet inconnu"},
   {"id": "cli.state.err.visibility_unknown", "description": "Message of the state failure ErrUnknownVisibility, rendered at the operator boundary", "other": "visibilité inconnue"},
-  {"id": "cli.state.err.repo_not_listed", "description": "Message of the state failure ErrRepoNotListed, rendered at the operator boundary", "other": "le dépôt n'est pas dans le projet"}
+  {"id": "cli.state.err.repo_not_listed", "description": "Message of the state failure ErrRepoNotListed, rendered at the operator boundary", "other": "le dépôt n'est pas dans le projet"},
+  {"id": "cli.detail.cause", "description": "Separator between a phrase and the cause that follows it", "other": " : "},
+  {"id": "cli.detail.causes", "description": "Separator between the causes that follow a phrase", "other": " ; "}
 ]

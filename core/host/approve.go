@@ -167,7 +167,7 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 	}
 	if err != nil {
 		params := displayedRequestParams(req)
-		params["Detail"] = err.Error()
+		params["Detail"] = err
 		warnTo(t.messages, t.warn, t.lang(), "approval.smart_rate_failed", params)
 		return fallback
 	}
@@ -393,7 +393,7 @@ func (t *approvalTable) addRule(req approval.Request) {
 		return
 	}
 	if err := t.rules.AddApprovalRule(rule.String()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), "approval.rule_not_saved", map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err})
 	}
 }
 

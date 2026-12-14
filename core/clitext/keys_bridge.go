@@ -47,6 +47,6 @@ func bridgeKeys() map[Key][]string {
 		BridgeFlagAccount:          nil,
 		BridgeFlagStream:           nil,
 		BridgeModelNotRoutable:     {ParamModel},
-		BridgeEnvStdinFailed:       {ParamKey, ParamErr},
+		BridgeEnvStdinFailed:       {ParamKey},
 	}
 }

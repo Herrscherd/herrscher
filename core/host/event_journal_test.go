@@ -300,20 +300,39 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 	}
 }
 
-func TestEventSocketSignalsACursorThatCameTooLate(t *testing.T) {
-	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
-	defer es.closeAll()
-	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
-	es.add(server)
+func subscribeWithLateCursor(t *testing.T, es *eventSocket, cursor EventCursor) *socketReader {
+	t.Helper()
+	reader := subscribeToSocket(t, es, nil)
 	time.Sleep(cursorWait * 2)
-	logCleanup(client.SetWriteDeadline(time.Now().Add(5 * time.Second)))
-	if _, err := client.Write([]byte(`{"session":"a"}` + "\n")); err != nil {
+	line, err := json.Marshal(cursor)
+	if err != nil {
 		t.Fatal(err)
 	}
-	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
+	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	if _, err := reader.conn.Write(append(line, '\n')); err != nil {
+		t.Fatal(err)
+	}
+	return reader
+}
+
+func TestEventSocketSendsNoGapToALateCursorThatMissedNothing(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
+	reader := subscribeWithLateCursor(t, es, EventCursor{Session: "a", Since: since(es.journal.current())})
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+	if event := reader.next(); event.T != eventwire.EventStatus || event.Text != "live" {
+		t.Fatalf("a late cursor with nothing to replay must not gap the live stream, got %+v", event)
+	}
+}
+
+func TestEventSocketSignalsADroppedGapToALateCursorThatMissedEvents(t *testing.T) {
+	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
+	defer es.closeAll()
+	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
+	reader := subscribeWithLateCursor(t, es, EventCursor{Session: "a", Since: since(journalTestBase)})
 	if event := reader.next(); event.T != eventwire.EventGap || event.Value != eventwire.GapDropped {
-		t.Fatalf("a cursor sent after the deadline must be answered by a dropped gap, got %+v", event)
+		t.Fatalf("a late cursor whose replay held events must be answered by a dropped gap, got %+v", event)
 	}
 }
 

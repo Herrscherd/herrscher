@@ -233,6 +233,15 @@ func (j *eventJournal) catchUp(cursor EventCursor, upTo uint64) []wireEvent {
 	return append(replay, wireEvent{Event: caughtUp, Session: cursor.Session})
 }
 
+func (j *eventJournal) owes(cursor EventCursor, upTo uint64) bool {
+	for _, frame := range j.catchUp(cursor, upTo) {
+		if frame.T != eventwire.EventCaughtUp {
+			return true
+		}
+	}
+	return false
+}
+
 func (j *eventJournal) rename(from, target string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()

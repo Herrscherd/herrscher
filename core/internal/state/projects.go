@@ -179,21 +179,21 @@ func (s *State) projectIDOfLocked(name string) string {
 
 func (s *State) newProjectIDLocked() string {
 	for {
-		id := "prj_" + rand.Text()
-		if !s.projectIDTakenLocked(id) {
-			return id
+		projectID := "prj_" + rand.Text()
+		if !s.projectIDTakenLocked(projectID) {
+			return projectID
 		}
 	}
 }
 
-func (s *State) projectIDTakenLocked(id string) bool {
-	_, taken := s.projectIndexByIDLocked(id)
+func (s *State) projectIDTakenLocked(projectID string) bool {
+	_, taken := s.projectIndexByIDLocked(projectID)
 	return taken
 }
 
-func (s *State) projectIndexByIDLocked(id string) (int, bool) {
+func (s *State) projectIndexByIDLocked(projectID string) (int, bool) {
 	for idx := range s.Projects {
-		if s.Projects[idx].ID == id {
+		if s.Projects[idx].ID == projectID {
 			return idx, true
 		}
 	}
@@ -207,6 +207,7 @@ func (s *State) projectOfSessionLocked(sess Session) (int, bool) {
 	return s.projectIndexLocked(sess.Project)
 }
 
+// SessionProjectName returns the name of the project a session belongs to, found by its identifier before its recorded name.
 func (s *State) SessionProjectName(session string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

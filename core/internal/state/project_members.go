@@ -134,10 +134,22 @@ func ParseVisibility(text string) (Visibility, error) {
 	return "", fmt.Errorf("%w: %q", ErrUnknownVisibility, text)
 }
 
-var projectRoleRanks = map[ProjectRole]int{ProjectRoleAdmin: 3, ProjectRoleWrite: 2, ProjectRoleRead: 1}
+const (
+	projectRoleRankRead = iota + 1
+	projectRoleRankWrite
+	projectRoleRankAdmin
+)
 
 func (r ProjectRole) rank() int {
-	return projectRoleRanks[r]
+	switch r {
+	case ProjectRoleAdmin:
+		return projectRoleRankAdmin
+	case ProjectRoleWrite:
+		return projectRoleRankWrite
+	case ProjectRoleRead:
+		return projectRoleRankRead
+	}
+	return 0
 }
 
 // ProjectRightOn resolves what a person holds on a project. A person holds the role of their own membership, or of an organisation they belong to that is a member, whichever is higher.

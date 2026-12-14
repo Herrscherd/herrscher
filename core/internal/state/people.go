@@ -81,6 +81,7 @@ func (s *State) PersonOf(identity string) (string, bool) {
 	return s.personOfLocked(identity)
 }
 
+// PersonOfPrincipal returns the person a principal acts for, or the local person when the principal has no registered identity.
 func (s *State) PersonOfPrincipal(principal string) string {
 	if person, linked := s.PersonOf(principal); linked {
 		return person

@@ -13,5 +13,10 @@ func LoadCatalog(log *slog.Logger, fsys fs.FS) (*i18n.Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return i18n.NewCatalog(log, sub)
+	return LoadLocales(log, sub)
+}
+
+// LoadLocales builds the message catalogue of the locales directories dirs.
+func LoadLocales(log *slog.Logger, dirs ...fs.FS) (*i18n.Catalog, error) {
+	return i18n.NewCatalog(log, dirs...)
 }

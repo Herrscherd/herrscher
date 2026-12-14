@@ -17,6 +17,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -126,7 +127,7 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 	sources := []fs.FS{host}
 	for idx := range plugins {
 		plugin := plugins[idx]
-		if _, err := i18n.NewCatalog(nil, plugin.fsys); err != nil {
+		if _, err := language.LoadLocales(nil, plugin.fsys); err != nil {
 			return nil, fmt.Errorf("plugin %s message catalog: %w", plugin.kind, err)
 		}
 		if err := claimMessages(owners, plugin); err != nil {
@@ -134,7 +135,7 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 		}
 		sources = append(sources, plugin.fsys)
 	}
-	catalog, err := i18n.NewCatalog(nil, sources...)
+	catalog, err := language.LoadLocales(nil, sources...)
 	if err != nil {
 		return nil, fmt.Errorf("message catalogs: %w", err)
 	}

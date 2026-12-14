@@ -129,14 +129,14 @@ func hasRecord(path string) (bool, error) {
 func containsNonBlank(file *os.File) (bool, error) {
 	reader := bufio.NewReaderSize(file, journalProbeSize)
 	for {
-		r, _, err := reader.ReadRune()
+		character, _, err := reader.ReadRune()
 		if errors.Is(err, io.EOF) {
 			return false, nil
 		}
 		if err != nil {
 			return false, fmt.Errorf("read connection journal: %w", err)
 		}
-		if !unicode.IsSpace(r) {
+		if !unicode.IsSpace(character) {
 			return true, nil
 		}
 	}

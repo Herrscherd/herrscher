@@ -10028,6 +10028,32 @@
     "other": "  [method or path cut]"
   },
   {
+    "id": "cli.host.connection.log_skipped",
+    "description": "Line of connection log telling how many lines too long to read back were skipped; Count is their number",
+    "one": "1 line too long to read was skipped",
+    "other": "{{.Count}} lines too long to read were skipped"
+  },
+  {
+    "id": "cli.host.connection.level_read",
+    "description": "Level lire of a connection call, shown in connection log",
+    "other": "read"
+  },
+  {
+    "id": "cli.host.connection.level_write",
+    "description": "Level écrire of a connection call, shown in connection log",
+    "other": "write"
+  },
+  {
+    "id": "cli.host.connection.level_send",
+    "description": "Level envoyer of a connection call, shown in connection log",
+    "other": "send"
+  },
+  {
+    "id": "cli.host.connection.level_admin",
+    "description": "Level administrer of a connection call, shown in connection log",
+    "other": "administer"
+  },
+  {
     "id": "cli.host.connection.log_row",
     "description": "One call of connection log; Time, Method, Path, Status, Outcome, Level, Person and Session are shown in that order",
     "other": "{{.Time}}  {{.Method}} {{.Path}}  {{.Status}}  {{.Outcome}}  level {{.Level}}  person {{.Person}}  session {{.Session}}"

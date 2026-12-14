@@ -414,8 +414,17 @@ of the connection, so a session that still holds the old grant is refused with a
   Since the client fields are bounded, every record of a relayed call fits in a
   line of 2 MiB, so the store never refuses one; a line that would exceed 2 MiB
   is refused anyway and the daemon logs a warning, so the journal stays readable.
+  A line longer than 2 MiB that a file holds anyway (written by an older build or
+  damaged) is skipped when reading, without loading it in memory: the other lines
+  are still read, and `connection log` notes how many were skipped.
 - **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
-  records as a JSON array, and `--limit N` keeps only the last `N`.
+  records as a JSON array, and `--limit N` keeps only the last `N`. The text view
+  prints one line per call: the method, path, person and session are shown with
+  their control characters escaped (a newline in a path cannot start a new row),
+  and the level is shown in the language of the reply (`lire`, `écrire`, `envoyer`
+  or `administrer` in French, `read`, `write`, `send` or `administer` in English). The
+  `--json` output keeps the stored values unchanged; the grouped output carries a
+  `skipped` count of the lines that were not read.
 
 Not covered yet:
 

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -51,7 +53,7 @@ func TestReadReturnsRecordsInWrittenOrder(t *testing.T) {
 	store, _ := openStore(t)
 	appendAll(t, store, "provider:arbor", entry{Seq: 1}, entry{Seq: 2}, entry{Seq: 3})
 
-	records, err := store.Read("provider:arbor", 0)
+	records, _, err := store.Read("provider:arbor", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +66,7 @@ func TestReadKeepsTheLastLimitRecords(t *testing.T) {
 	store, _ := openStore(t)
 	appendAll(t, store, "provider:arbor", entry{Seq: 1}, entry{Seq: 2}, entry{Seq: 3})
 
-	records, err := store.Read("provider:arbor", 2)
+	records, _, err := store.Read("provider:arbor", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +78,7 @@ func TestReadKeepsTheLastLimitRecords(t *testing.T) {
 func TestUnknownConnectionReadsEmpty(t *testing.T) {
 	store, _ := openStore(t)
 
-	records, err := store.Read("provider:never", 10)
+	records, _, err := store.Read("provider:never", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +133,7 @@ func TestHostileConnectionNamesStayInsideTheDirectory(t *testing.T) {
 	if _, statErr := os.Stat(filepath.Join(outside, "escape.jsonl")); statErr == nil {
 		t.Fatal("a journal escaped the directory")
 	}
-	records, err := store.Read("../escape", 0)
+	records, _, err := store.Read("../escape", 0)
 	if err != nil || len(records) != 1 {
 		t.Fatalf("read of a hostile name returned %d records (%v), want 1", len(records), err)
 	}
@@ -159,7 +161,7 @@ func TestJournalRotatesOnceAndKeepsOneGeneration(t *testing.T) {
 		t.Fatalf("journal files %v, want the current journal and one rotated generation", names)
 	}
 
-	records, err := store.Read("provider:arbor", 0)
+	records, _, err := store.Read("provider:arbor", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +179,7 @@ func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
 	}
 	appendAll(t, store, "provider:arbor", entries...)
 
-	records, err := store.Read("provider:arbor", 0)
+	records, _, err := store.Read("provider:arbor", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +200,7 @@ func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	records, err := store.Read("provider:arbor", 0)
+	records, _, err := store.Read("provider:arbor", 0)
 	if err != nil {
 		t.Fatalf("Read: %v, want the truncated line skipped", err)
 	}
@@ -218,7 +220,7 @@ func TestAppendAfterATruncatedLineStartsANewLine(t *testing.T) {
 	}
 	appendAll(t, store, "provider:arbor", entry{Seq: 3})
 
-	records, err := store.Read("provider:arbor", 0)
+	records, _, err := store.Read("provider:arbor", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,15 +292,19 @@ func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
 	}
 }
 
-func TestHasCallsFailsOnALineTooLongBeforeAnyRecord(t *testing.T) {
+func TestHasCallsAnswersTrueWhenAValidRecordFollowsALineTooLong(t *testing.T) {
 	store, _ := openStore(t)
 	journal := strings.Repeat("a", 3<<20) + "\n" + `{"seq":2}`
 	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := store.HasCalls("provider:arbor"); err == nil {
-		t.Fatal("HasCalls returned no error for a line too long before any record")
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got {
+		t.Fatal("HasCalls = false for a journal whose valid record follows a line too long, want true")
 	}
 }
 
@@ -335,7 +341,7 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 	if _, statErr := os.Stat(store.path(connection) + rotatedSuffix); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("refused record rotated the journal (stat: %v)", statErr)
 	}
-	records, err := store.Read(connection, 0)
+	records, _, err := store.Read(connection, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +355,7 @@ func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	const connection = "provider:arbor"
 	appendAll(t, store, connection, recordOfLineLength(t, maxJournalLine), entry{Seq: 2})
 
-	records, err := store.Read(connection, 0)
+	records, _, err := store.Read(connection, 0)
 	if err != nil {
 		t.Fatalf("Read: %v, want the record at the limit read back", err)
 	}
@@ -358,5 +364,62 @@ func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
 	}
 	if len(records[0]) != maxJournalLine-1 {
 		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), maxJournalLine-1)
+	}
+}
+
+func TestReadSkipsALineTooLongToReadBack(t *testing.T) {
+	tooLong := strings.Repeat("a", maxJournalLine+1)
+	tests := []struct {
+		name    string
+		journal string
+		want    []int
+	}{
+		{name: "at the start", journal: tooLong + "\n" + `{"seq":2}` + "\n" + `{"seq":3}` + "\n", want: []int{2, 3}},
+		{name: "in the middle", journal: `{"seq":1}` + "\n" + tooLong + "\n" + `{"seq":3}` + "\n", want: []int{1, 3}},
+		{name: "at the end", journal: `{"seq":1}` + "\n" + `{"seq":2}` + "\n" + tooLong + "\n", want: []int{1, 2}},
+		{name: "at the end without a newline", journal: `{"seq":1}` + "\n" + tooLong, want: []int{1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := openStore(t)
+			if err := os.WriteFile(store.path("provider:arbor"), []byte(tt.journal), fileMode); err != nil {
+				t.Fatal(err)
+			}
+
+			records, skipped, err := store.Read("provider:arbor", 0)
+			if err != nil {
+				t.Fatalf("Read: %v, want the line too long skipped", err)
+			}
+			if got := decodeSeqs(t, records); !slices.Equal(got, tt.want) {
+				t.Fatalf("read %v, want %v", got, tt.want)
+			}
+			if skipped != 1 {
+				t.Fatalf("skipped %d lines, want 1", skipped)
+			}
+		})
+	}
+}
+
+func TestReadOfALineTooLongKeepsMemoryBounded(t *testing.T) {
+	const lineLength = 32 << 20
+	const maxAllocated = 16 << 20
+	store, _ := openStore(t)
+	journal := `{"seq":1}` + "\n" + strings.Repeat("a", lineLength) + "\n" + `{"seq":2}` + "\n"
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	records, skipped, err := store.Read("provider:arbor", 0)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > maxAllocated {
+		t.Fatalf("Read allocated %d bytes for a %d-byte line, want at most %d", allocated, lineLength, maxAllocated)
+	}
+	if got := decodeSeqs(t, records); !slices.Equal(got, []int{1, 2}) || skipped != 1 {
+		t.Fatalf("read %v skipping %d lines, want [1 2] skipping 1", got, skipped)
 	}
 }

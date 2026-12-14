@@ -9,8 +9,8 @@ import (
 )
 
 func TestAHostCommandOverlappingAContributedOneIsRefusedWhateverTheOrder(t *testing.T) {
-	plugin := contracts.New("alpha", "keyed", "--key").Do(nil)
-	host := contracts.New("alpha", "keyed").Do(nil)
+	plugin := contracts.New("alpha", "keyed", "key").Do(noopRun)
+	host := contracts.New("alpha", "keyed").Do(noopRun)
 	reg := NewRegistry(clitext.NewMessages())
 	if err := reg.Add(plugin); err != nil {
 		t.Fatalf("Add(plugin): %v", err)

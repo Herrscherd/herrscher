@@ -35,7 +35,7 @@ func TestEveryDeclaredKeyHasItsTextInEveryLanguage(t *testing.T) {
 }
 
 func TestEveryKeyFileIsDeclaredOnce(t *testing.T) {
-	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys()}
+	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys()}
 	total := 0
 	for _, group := range groups {
 		total += len(group)

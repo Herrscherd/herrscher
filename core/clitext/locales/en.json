@@ -6567,6 +6567,56 @@
     "other": "session {{.Name}} runs on another machine, its changes cannot be read from here"
   },
   {
+    "id": "cli.help.cmd.session.git",
+    "description": "Help of the command session git",
+    "other": "git state of a session's branch: commits ahead and behind its upstream and its base, and the commits not pushed yet"
+  },
+  {
+    "id": "cli.help.param.session.git.name",
+    "description": "Help of the --name param of the command session git",
+    "other": "session name"
+  },
+  {
+    "id": "cli.session.git.no_base",
+    "description": "Error: no base branch can be found for the session's repository",
+    "other": "session {{.Name}} has no base branch: the repository has neither origin/HEAD nor a local main or master"
+  },
+  {
+    "id": "cli.session.git.no_dir",
+    "description": "Error: the session has no directory to read its git state from",
+    "other": "session {{.Name}} has no directory to read its git state from"
+  },
+  {
+    "id": "cli.session.git.remote",
+    "description": "Error: the session runs on another machine",
+    "other": "session {{.Name}} runs on another machine, its git state cannot be read from here"
+  },
+  {
+    "id": "cli.session.git.bad_base",
+    "description": "Error: the base recorded for the session starts with a dash and is refused",
+    "other": "the base recorded for session {{.Name}} starts with a dash, it is refused and the git state is not read"
+  },
+  {
+    "id": "cli.session.git.not_repo",
+    "description": "Error: the session directory is not a git repository",
+    "other": "session {{.Name}} is not in a git repository, its git state cannot be read"
+  },
+  {
+    "id": "cli.session.git.detached",
+    "description": "Error: the session HEAD is detached, so there is no branch to read",
+    "other": "session {{.Name}} has a detached HEAD: there is no branch to read the git state of"
+  },
+  {
+    "id": "cli.session.git.read",
+    "description": "Error: git could not read the git state of the session",
+    "other": "git could not read the git state of session {{.Name}}"
+  },
+  {
+    "id": "cli.session.git.gone",
+    "description": "Error: the session folder no longer exists, so its git state cannot be read",
+    "other": "the folder of session {{.Name}} no longer exists, so its git state cannot be read. Restore the folder first"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "show the pull request recorded for a session"

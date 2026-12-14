@@ -1,11 +1,13 @@
 package manager
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func jsonArgs(kv ...string) contracts.Input {
@@ -90,5 +92,27 @@ func TestSessionSetProjectAnswersSessionProjectAndRepoWithJSON(t *testing.T) {
 	want := `{"session":"demo","project":"other","repo":"api"}`
 	if got := jsonBody(t, res); got != want {
 		t.Fatalf("set-project --json = %s, want %s", got, want)
+	}
+}
+
+func TestProjectInviteJSONCarriesTheToken(t *testing.T) {
+	h, st := governedShop(t)
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), jsonArgs("project", "shop", "role", "read"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Name  string `json:"name"`
+		Role  string `json:"role"`
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(jsonBody(t, res)), &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.Name != "shop" || view.Role != "read" || view.Token == "" {
+		t.Fatalf("the invitation JSON is %+v, want the project, the role and the token", view)
+	}
+	if len(st.ProjectInvites) == 0 || st.ProjectInvites[len(st.ProjectInvites)-1].Digest != state.InviteDigest(view.Token) {
+		t.Fatal("the token in the JSON is not the one the invitation was issued with")
 	}
 }

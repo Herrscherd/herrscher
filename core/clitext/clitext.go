@@ -374,6 +374,7 @@ func (m *Messages) separator(lang i18n.Language, key Key, fallback string) strin
 	return text
 }
 
+// DetailOf renders cause as the detail that follows a phrase in the language of translator.
 func DetailOf(translator *Translator, cause error) string {
 	return translator.Text(DetailCause, nil) + cause.Error()
 }

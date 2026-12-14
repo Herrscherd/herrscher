@@ -216,6 +216,7 @@ type State struct {
 	People          []Person            `json:"people,omitempty"`
 	Orgs            []Org               `json:"orgs,omitempty"`
 	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
+	ProjectInvites  []ProjectInvite     `json:"projectInvites,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	Shares          []Share             `json:"shares,omitempty"`
 	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`

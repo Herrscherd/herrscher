@@ -65,6 +65,8 @@ var (
 	ErrProjectHostListed = errors.New("the host is already a host of the project")
 	// ErrProjectConnectionListed reports an attach of a connection the project already holds.
 	ErrProjectConnectionListed = errors.New("the connection is already attached to the project")
+	// ErrProjectNotGoverned reports an invitation to a project that has no member yet: an open project is joined by nobody.
+	ErrProjectNotGoverned = errors.New("the project has no member yet, so nobody can be invited to it")
 )
 
 // ProjectMember is one member of a project: a registered person, or an organisation written org:<name>, whose role its members inherit.
@@ -179,6 +181,10 @@ func (s *State) RequireProjectRole(project, person string, required ProjectRole)
 func (s *State) RequireProjectAdmin(project, person string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.requireProjectAdminLocked(project, person)
+}
+
+func (s *State) requireProjectAdminLocked(project, person string) error {
 	idx, ok := s.projectIndexLocked(project)
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoProject, project)
@@ -301,20 +307,24 @@ func (s *State) AddProjectMember(project, member string, role ProjectRole, actor
 		return err
 	}
 	return s.changeProjectLocked(project, func(target *Project) error {
-		if !target.governed() && actor != "" {
-			target.Members = append(target.Members, ProjectMember{Member: actor, Role: ProjectRoleAdmin})
-			recordProjectChange(target, now, actor, ProjectActionMemberAdded, actor, ProjectRoleAdmin)
-			if member == actor {
-				return nil
-			}
-		}
-		if memberIndex(target.Members, member) >= 0 {
-			return fmt.Errorf("%w: %q in %q", ErrProjectMemberListed, member, project)
-		}
-		target.Members = append(target.Members, ProjectMember{Member: member, Role: role})
-		recordProjectChange(target, now, actor, ProjectActionMemberAdded, member, role)
-		return nil
+		return addMemberTo(target, member, role, actor, now)
 	})
+}
+
+func addMemberTo(target *Project, member string, role ProjectRole, actor string, now time.Time) error {
+	if !target.governed() && actor != "" {
+		target.Members = append(target.Members, ProjectMember{Member: actor, Role: ProjectRoleAdmin})
+		recordProjectChange(target, now, actor, ProjectActionMemberAdded, actor, ProjectRoleAdmin)
+		if member == actor {
+			return nil
+		}
+	}
+	if memberIndex(target.Members, member) >= 0 {
+		return fmt.Errorf("%w: %q in %q", ErrProjectMemberListed, member, target.Name)
+	}
+	target.Members = append(target.Members, ProjectMember{Member: member, Role: role})
+	recordProjectChange(target, now, actor, ProjectActionMemberAdded, member, role)
+	return nil
 }
 
 // RemoveProjectMember removes a person or an organisation from a project. The last owner is never removed.

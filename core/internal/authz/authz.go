@@ -295,12 +295,12 @@ func viewerVerbs() []string {
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
 		"org join", "org leave", "org members", "org usage",
-		"project list", "project show",
+		"project list", "project show", "project join",
 	}
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project element"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project element", "project invite"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {

@@ -165,6 +165,12 @@ func (h *Handler) projectFault(project string, err error) error {
 		return h.keyed(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
 	case errors.Is(err, state.ErrProjectHostListed):
 		return h.localized(state.ErrProjectHostListed, clitext.ProjectHostListed)
+	case errors.Is(err, state.ErrProjectNotGoverned):
+		return h.localized(state.ErrProjectNotGoverned, clitext.ProjectNotGoverned)
+	case errors.Is(err, state.ErrInviteExpired):
+		return h.localized(state.ErrInviteExpired, clitext.ProjectInviteExpired)
+	case errors.Is(err, state.ErrInviteUnknown):
+		return h.localized(state.ErrInviteUnknown, clitext.ProjectInviteUnknown)
 	}
 	return h.labelled("persist", clitext.HostErrPersist, err)
 }

@@ -77,6 +77,14 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(memberInput, clitext.CmdParamProjectMember, true).
 			Param(roleInput, clitext.CmdParamProjectRole, true).
 			Do(h.projectAddRun),
+		contracts.New("project", "invite").
+			Help(clitext.CmdHelpProjectInvite).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectInviteRun),
+		contracts.New("project", "join").
+			Help(clitext.CmdHelpProjectJoin).
+			Do(h.projectJoinRun),
 		contracts.New("project", "remove").
 			Help(clitext.CmdHelpProjectRemove).
 			Param(projectParam, clitext.CmdParamProjectProject, true).

@@ -1,0 +1,69 @@
+package manager
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const projectInviteTTL = 24 * time.Hour
+
+func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	role, err := projectRoleInput(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	token, err := state.NewInviteToken()
+	if err != nil {
+		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+	}
+	now := time.Now()
+	expires := now.Add(projectInviteTTL)
+	issuer := h.personOfCaller(ctx)
+	err = h.persisted(func() error {
+		return h.st.IssueProjectInvite(project.Name, role, issuer, state.InviteDigest(token), expires, now)
+	})
+	if err != nil {
+		return contracts.Result{}, h.projectFault(project.Name, err)
+	}
+	reply := h.text(clitext.ProjectInvited, clitext.Params{
+		clitext.ParamName:    project.Name,
+		clitext.ParamRole:    string(role),
+		clitext.ParamExpires: expires.Format(time.RFC3339),
+		clitext.ParamToken:   token,
+	})
+	return h.projectReply(input, project, reply+"\n"+h.text(clitext.ProjectInviteWarning, nil))
+}
+
+func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	token := strings.TrimSpace(firstOperand(input))
+	if token == "" {
+		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: "name the invitation token"}
+	}
+	var name string
+	var role state.ProjectRole
+	err := h.persisted(func() error {
+		var joinErr error
+		name, role, joinErr = h.st.AcceptProjectInvite(state.InviteDigest(token), h.personOfCaller(ctx), time.Now())
+		return joinErr
+	})
+	if err != nil {
+		return contracts.Result{}, h.projectFault("", err)
+	}
+	return contracts.DataResult(h.text(clitext.ProjectJoined, clitext.Params{clitext.ParamName: name, clitext.ParamRole: string(role)})), nil
+}
+
+func firstOperand(input contracts.Input) string {
+	if len(input.Rest) == 0 {
+		return ""
+	}
+	return input.Rest[0]
+}

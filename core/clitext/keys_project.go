@@ -21,6 +21,8 @@ const (
 	CmdHelpProjectRole               = "cli.help.cmd.project.role"
 	CmdHelpProjectHostAdd            = "cli.help.cmd.project.host_add"
 	CmdHelpProjectVisibility         = "cli.help.cmd.project.visibility"
+	CmdHelpProjectInvite             = "cli.help.cmd.project.invite"
+	CmdHelpProjectJoin               = "cli.help.cmd.project.join"
 	CmdParamProjectName              = "cli.help.param.project.name"
 	CmdParamProjectProject           = "cli.help.param.project.project"
 	CmdParamProjectRepo              = "cli.help.param.project.repo"
@@ -54,6 +56,12 @@ const (
 	ProjectHostUnknown     = "cli.project.host_unknown"
 	ProjectHostNotDeclared = "cli.project.host_not_declared"
 	ProjectHostListed      = "cli.project.host_listed"
+	ProjectInvited         = "cli.project.invited"
+	ProjectInviteWarning   = "cli.project.invite_warning"
+	ProjectJoined          = "cli.project.joined"
+	ProjectInviteExpired   = "cli.project.invite_expired"
+	ProjectInviteUnknown   = "cli.project.invite_unknown"
+	ProjectNotGoverned     = "cli.project.not_governed"
 	SessionProjectSet      = "cli.session.project_set"
 )
 
@@ -73,6 +81,8 @@ func projectKeys() map[Key][]string {
 		CmdHelpProjectRole:               nil,
 		CmdHelpProjectHostAdd:            nil,
 		CmdHelpProjectVisibility:         nil,
+		CmdHelpProjectInvite:             nil,
+		CmdHelpProjectJoin:               nil,
 		CmdParamProjectName:              nil,
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,
@@ -105,6 +115,12 @@ func projectKeys() map[Key][]string {
 		ProjectHostUnknown:               {},
 		ProjectHostNotDeclared:           {ParamProject},
 		ProjectHostListed:                {},
+		ProjectInvited:                   {ParamName, ParamRole, ParamExpires, ParamToken},
+		ProjectInviteWarning:             nil,
+		ProjectJoined:                    {ParamName, ParamRole},
+		ProjectInviteExpired:             nil,
+		ProjectInviteUnknown:             nil,
+		ProjectNotGoverned:               nil,
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
 }

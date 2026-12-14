@@ -51,7 +51,7 @@ func scheduleAddVerb(messages *hostMessages, cliMessages *clitext.Messages, lang
 func currentScheduleTime(messages *hostMessages) (time.Time, error) {
 	clock, err := schedulerClock()
 	if err != nil {
-		return time.Time{}, wrapHost(messages, err, "serve.scheduler_clock", map[string]any{detailParam: err.Error()})
+		return time.Time{}, wrapHost(messages, err, "serve.scheduler_clock", nil)
 	}
 	return clock(), nil
 }

@@ -25,7 +25,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"checkpoint": {
 			{"checkpoint.rewind_resume", map[string]any{"Name": "alpha", "Detail": "boom"}, "retour arrière de alpha : conversation non reprise : boom", "rewind alpha: conversation not resumed: boom"},
-			{"checkpoint.index", map[string]any{"Detail": "boom", "Got": "x"}, `boom, reçu "x"`, `boom, got "x"`},
+			{"checkpoint.index", map[string]any{"Detail": "boom", "Got": "x"}, `numéro de point de contrôle invalide, reçu "x" : boom`, `invalid checkpoint number, got "x": boom`},
 		},
 		"gateway": {
 			{"gateway.model", map[string]any{"Model": "m1", "Detail": "boom"}, `le modèle "m1" exige une passerelle : boom`, `model "m1" needs a gateway: boom`},
@@ -78,7 +78,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 			{"approval.rule_not_saved", map[string]any{"Request": "Bash(ls)", "Rule": "Bash(ls)", "Detail": "boom"}, "approbations : Bash(ls) a été autorisé une fois : la règle « Bash(ls) » n'a pas été enregistrée : boom", `approvals: Bash(ls) was allowed once: the rule "Bash(ls)" was not saved: boom`},
 			{"approval.secret_not_ruled", map[string]any{"Request": "Herrscher(env set --key K --value …)"}, "approbations : Herrscher(env set --key K --value …) a été autorisé une fois : son sujet est affiché masqué, donc aucune règle n'est écrite, car une règle ne doit ni garder la partie cachée ni accepter n'importe quelle valeur à sa place", "approvals: Herrscher(env set --key K --value …) was allowed once: its subject is shown masked, so no rule is written, since a rule must neither keep the hidden part nor match any value in its place"},
 			{"approval.smart_no_model", map[string]any{"Request": "Bash(ls)"}, "approbations : le mode smart n'a pas de modèle pour évaluer Bash(ls), il est donc décidé comme en mode demande", "approvals: smart mode has no model to rate Bash(ls), so it is decided as in ask mode"},
-			{"approval.smart_rate_failed", map[string]any{"Request": "Bash(ls)", "Detail": "boom"}, "approbations : le mode smart n'a pas pu évaluer Bash(ls) (boom), il est donc décidé comme en mode demande", "approvals: smart mode could not rate Bash(ls) (boom), so it is decided as in ask mode"},
+			{"approval.smart_rate_failed", map[string]any{"Request": "Bash(ls)", "Detail": "boom"}, "approbations : le mode smart n'a pas pu évaluer Bash(ls), il est donc décidé comme en mode demande : boom", "approvals: smart mode could not rate Bash(ls), so it is decided as in ask mode: boom"},
 		},
 		"provision": {
 			{"provision.smoke", map[string]any{"Host": "h", "Detail": "boom"}, "le binaire déposé sur h échoue à son test de fumée : boom", "the binary put on h fails its smoke test: boom"},
@@ -125,7 +125,7 @@ func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
 	err := busyRewindError(newHostMessages(), "alpha")
 	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}), err).Error()
-	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
+	want := `la session "alpha" : a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}

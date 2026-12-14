@@ -159,7 +159,7 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 			ID string `json:"ID"`
 		}
 		if json.Unmarshal([]byte(value), &envelope) == nil && envelope.ID != "" {
-			writeBridgeAnswer(conn, approvals.refusal(envelope.ID, hostApprovalRequestUnreadable, map[string]any{detailParam: err.Error()}))
+			writeBridgeAnswer(conn, approvals.refusal(envelope.ID, hostApprovalRequestUnreadable, map[string]any{detailParam: err}))
 		}
 		return
 	}

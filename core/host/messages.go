@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -71,17 +72,73 @@ func buildHostCatalog() (*i18n.Catalog, error) {
 
 func (m *hostMessages) Text(lang i18n.Language, key localized.Key, params localized.Params) (string, error) {
 	lang = language.Effective(lang)
-	params = renderableParams(m, lang, params)
+	phrase, causes := splitCauses(params)
 	catalog, err := m.catalog()
 	if err != nil {
 		return "", err
 	}
-	text, err := catalog.Message(lang, string(key), params)
+	rendered := lang
+	text, err := catalog.Message(lang, string(key), phrase)
 	if err != nil && lang != i18n.English {
 		slog.Error("host message does not render, using english", "key", key, "lang", lang.String(), "err", err)
-		text, err = catalog.Message(i18n.English, string(key), params)
+		rendered = i18n.English
+		text, err = catalog.Message(rendered, string(key), phrase)
 	}
-	return text, err
+	if err != nil {
+		return text, err
+	}
+	return text + m.causesDetail(rendered, lang, causes), nil
+}
+
+func splitCauses(params localized.Params) (localized.Params, []any) {
+	phrase := make(localized.Params, len(params))
+	var causes []any
+	for _, name := range slices.Sorted(maps.Keys(params)) {
+		value := params[name]
+		if isCauseValue(name, value) {
+			causes = append(causes, value)
+			continue
+		}
+		phrase[name] = value
+	}
+	return phrase, causes
+}
+
+func isCauseValue(name string, value any) bool {
+	switch typed := value.(type) {
+	case error:
+		return true
+	case string:
+		return name == detailParam && typed != ""
+	}
+	return false
+}
+
+func (m *hostMessages) causesDetail(phraseLang, causeLang i18n.Language, causes []any) string {
+	var detail strings.Builder
+	for _, cause := range causes {
+		detail.WriteString(m.causeSeparator(phraseLang))
+		detail.WriteString(causeDetailText(m, causeLang, cause))
+	}
+	return detail.String()
+}
+
+func causeDetailText(messages *hostMessages, lang i18n.Language, cause any) string {
+	switch typed := cause.(type) {
+	case string:
+		return typed
+	case error:
+		return errorTextIn(messages, lang, typed)
+	}
+	return ""
+}
+
+func (m *hostMessages) causeSeparator(lang i18n.Language) string {
+	text, err := m.gitRefusal.Text(lang, clitext.DetailCause, nil)
+	if err != nil {
+		return ": "
+	}
+	return text
 }
 
 func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {
@@ -253,22 +310,4 @@ func wrapHost(messages *hostMessages, cause error, key localized.Key, params loc
 		detailed[detailParam] = cause
 	}
 	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, key, detailed)}
-}
-
-func renderableParams(messages *hostMessages, lang i18n.Language, params map[string]any) map[string]any {
-	var out map[string]any
-	for key, value := range params {
-		err, isErr := value.(error)
-		if !isErr {
-			continue
-		}
-		if out == nil {
-			out = maps.Clone(params)
-		}
-		out[key] = errorTextIn(messages, lang, err)
-	}
-	if out == nil {
-		return params
-	}
-	return out
 }

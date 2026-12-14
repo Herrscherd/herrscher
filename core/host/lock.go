@@ -92,7 +92,7 @@ func takeLock(messages *hostMessages, path string) (func(), error) {
 	}
 	lockFile, err := filelock.Open(path)
 	if err != nil {
-		return nil, wrapHost(messages, lockOpenFailure(err), "lock.unsafe", map[string]any{pathParam: path, detailParam: err.Error()})
+		return nil, wrapHost(messages, lockOpenFailure(err), "lock.unsafe", map[string]any{pathParam: path, detailParam: err})
 	}
 	locked, err := filelock.TryLock(lockFile)
 	if err != nil {

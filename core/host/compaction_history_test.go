@@ -200,9 +200,9 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 		lang   i18n.Language
 		remedy string
 	}{
-		{i18n.English, `compactStack "oak": `},
+		{i18n.English, `compactStack "oak" failed: `},
 		{i18n.English, "fix it or remove it from compactStack, then herrscher service restart"},
-		{i18n.French, `compactStack "oak" : `},
+		{i18n.French, `compactStack "oak" a échoué : `},
 		{i18n.French, "corrigez-la ou retirez-la de compactStack, puis herrscher service restart"},
 	}
 	registerSettingsCompactor(t, keyedFactory(new([]string)))

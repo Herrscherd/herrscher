@@ -102,7 +102,7 @@ func (d *sessionDriver) logRefusal(refusal string, err error) {
 	warnTo(d.messages, d.warnings, d.textLanguage()(), "warn.coordination_refused", map[string]any{
 		nameParam:   d.name,
 		"Refusal":   refusal,
-		detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error(),
+		detailParam: localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err),
 	})
 }
 

@@ -712,7 +712,7 @@ func (e *orphanedSessionError) Unwrap() []error {
 }
 
 func (e *orphanedSessionError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "coordination.orphaned", map[string]any{nameParam: e.Session, detailParam: errorTextIn(messages, lang, e.rollback)})
+	return messages.text(lang, "coordination.orphaned", map[string]any{nameParam: e.Session, detailParam: e.rollback})
 }
 
 type orphanReportError struct {

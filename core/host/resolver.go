@@ -252,7 +252,7 @@ func (e *RemoteResolveError) render(messages *hostMessages, lang i18n.Language) 
 		"Category":  string(e.Category),
 		"Attempts":  e.Attempts,
 		"Elapsed":   e.Elapsed.String(),
-		detailParam: errorTextIn(messages, lang, e.Err),
+		detailParam: e.Err,
 	})
 }
 

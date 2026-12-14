@@ -69,7 +69,7 @@ type issueTriggers struct {
 func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]config.IssueTriggerConfig) ([]issuetrigger.Target, error) {
 	targets, err := issueTriggerTargets(triggers)
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.issue_trigger", map[string]any{detailParam: err.Error()})
+		return nil, wrapHost(messages, err, "serve.issue_trigger", nil)
 	}
 	return targets, nil
 }

@@ -383,7 +383,7 @@ func handoffPointer(cliMessages *clitext.Messages, lang i18n.Language, source st
 	text := replyText(cliMessages, lang)
 	where := text.Text(clitext.HostHandoffSession, nil)
 	if source != "" {
-		where = text.Text(clitext.HostHandoffSessionNamed, clitext.Params{clitext.ParamName: source})
+		where = text.Text(clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: source})
 	}
 	return text.Text(clitext.HostHandoffPointer, clitext.Params{clitext.ParamWhere: where, clitext.ParamTo: paramTo})
 }

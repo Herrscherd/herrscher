@@ -9,7 +9,7 @@ import (
 const (
 	truncationTestBusy     = "testbackend:busy"
 	truncationTestEmpty    = "testbackend:empty"
-	truncationTestWithCall = "testbackend:silent"
+	truncationTestWithCall = "testbackend:withcall"
 )
 
 func TestConnectionWithoutCallsIsNotMarkedTruncatedAfterTheGlobalCap(t *testing.T) {

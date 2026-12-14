@@ -77,7 +77,7 @@ func TestAnAccessQuestionIsAnsweredOnlyOnce(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	owner := withLocalPrincipal(context.Background())
+	owner := WithLocalOperator(context.Background())
 
 	if err := answerAccessQuestion(owner, store, sessions, id, accessDeny); err != nil {
 		t.Fatalf("first answer: %v", err)
@@ -99,7 +99,7 @@ func TestAFailedBackendBuildGivesTheOnceGrantBack(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessOnce); err != nil {
 		t.Fatalf("once: %v", err)
 	}
 
@@ -128,7 +128,7 @@ func TestARefusedPersonGetsNoOnceGrantBack(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessOnce); err != nil {
 		t.Fatalf("once: %v", err)
 	}
 
@@ -162,7 +162,7 @@ func TestAnAlwaysAnswerStampsTheShareWithTheInjectedClock(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessAlways); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessAlways); err != nil {
 		t.Fatalf("always: %v", err)
 	}
 	share, found := store.ShareOf(shareTestConnection, "ana")
@@ -182,13 +182,13 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	req := BackendRequest{Connection: "testbackend:work", Person: "ana", Session: "s1", Shares: newShareLedger(fx.store).withSessions(sessions)}
-	if _, err := accessLease(withLocalPrincipal(context.Background()), req, accessLevel); !errors.Is(err, errAccessAsked) {
+	if _, err := accessLease(WithLocalOperator(context.Background()), req, accessLevel); !errors.Is(err, errAccessAsked) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	question := accessTestPending(t, sessions)
 	requireNoToken(t, "the question", strings.Join([]string{question.id, question.connection, question.person, question.session, question.origin, question.owner}, " "))
 
-	for _, entry := range accessPendingEntries(withLocalPrincipal(context.Background()), fx.store, sessions, clock) {
+	for _, entry := range accessPendingEntries(WithLocalOperator(context.Background()), fx.store, sessions, clock) {
 		requireNoToken(t, "the approve list", entry.ID+" "+entry.Session+" "+entry.Subject)
 	}
 
@@ -222,7 +222,7 @@ func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessOnce); err != nil {
 		t.Fatalf("once: %v", err)
 	}
 

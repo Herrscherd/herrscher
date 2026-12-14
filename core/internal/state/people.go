@@ -160,12 +160,12 @@ func (s *State) creatorActorLocked(creator string) Actor {
 	return s.actorOfPrincipalLocked(creator)
 }
 
-// PersonOfSession returns the person a session belongs to, or empty when there is no such session.
+// PersonOfSession returns the person a session acts for, or empty for a guest session or when there is no such session.
 func (s *State) PersonOfSession(name string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if idx, ok := s.sessionIndexLocked(name); ok {
-		return s.Sessions[idx].Person
+		return sessionPersonLocked(s.Sessions[idx])
 	}
 	return ""
 }
@@ -250,7 +250,7 @@ func (s *State) ensurePeopleLocked() bool {
 	}
 	s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 	for idx := range s.Sessions {
-		if s.Sessions[idx].Person == "" {
+		if s.Sessions[idx].Person == "" && !s.Sessions[idx].Guest {
 			s.Sessions[idx].Person = LocalPersonID
 		}
 	}

@@ -22,7 +22,7 @@ func (r *removeDuringTokenPrompt) Read(p []byte) (int, error) {
 	if !r.fired {
 		r.fired = true
 		input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-		if err := removeConnectionWithToken(withLocalPrincipal(r.t.Context()), newHostMessages(), r.fx.store, r.fx.catalog, r.fx.tokens, input); err != nil {
+		if err := removeConnectionWithToken(WithLocalOperator(r.t.Context()), newHostMessages(), r.fx.store, r.fx.catalog, r.fx.tokens, input); err != nil {
 			r.t.Errorf("the remove that runs during the token prompt failed: %v", err)
 		}
 	}
@@ -33,11 +33,11 @@ func TestRemoveDuringTokenPromptLeavesNoOrphanToken(t *testing.T) {
 	fx := isolateTokenTest(t)
 	prompt := &removeDuringTokenPrompt{t: t, fx: fx, token: strings.NewReader(tokenSentinel + "\n")}
 	args := map[string]string{connRefParam: "testbackend:work", connTokenParam: "true"}
-	_, err := addConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, secretSource{in: prompt, prompt: io.Discard}, fx.tokens, connectionInput(args))
+	_, err := addConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, secretSource{in: prompt, prompt: io.Discard}, fx.tokens, connectionInput(args))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("err = %v, want the add refused with ErrConnectionUnknown once the connection was removed", err)
 	}
-	if got, found, loadErr := fx.tokens.load(withLocalPrincipal(t.Context()), "testbackend:work"); loadErr != nil || found {
+	if got, found, loadErr := fx.tokens.load(WithLocalOperator(t.Context()), "testbackend:work"); loadErr != nil || found {
 		t.Fatalf("token found %v (%q), err %v: a removed connection must leave no token in the vault", found, got, loadErr)
 	}
 	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 0 {

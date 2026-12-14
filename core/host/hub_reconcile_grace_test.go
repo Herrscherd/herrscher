@@ -53,7 +53,7 @@ func TestStuckBridgesDoNotAddAGracePerSessionToAnUnrelatedCommand(t *testing.T) 
 		}
 
 		started := time.Now()
-		out, err := cli.Plain(h.Dispatch(withLocalPrincipal(t.Context()), []string{"session", "list"}))
+		out, err := cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), []string{"session", "list"}))
 		elapsed := time.Since(started)
 		if err != nil {
 			t.Fatalf("Dispatch beside three stuck bridges: %v", err)

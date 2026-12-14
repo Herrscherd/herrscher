@@ -554,7 +554,7 @@ func resultText(t *testing.T, res contracts.Result, err error) string {
 
 func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
 	verbs, _ := operatorUsageRig(t)
-	res, err := verbs.usage(withLocalPrincipal(t.Context()), contracts.Input{})
+	res, err := verbs.usage(WithLocalOperator(t.Context()), contracts.Input{})
 	out := resultText(t, res, err)
 	for _, want := range []string{"worker  lead", "unknown", "tree lead:", "in all:"} {
 		if !strings.Contains(out, want) {
@@ -565,7 +565,7 @@ func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
 
 func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
 	verbs, catalog := operatorUsageRig(t)
-	ctx := withLocalPrincipal(t.Context())
+	ctx := WithLocalOperator(t.Context())
 	if _, err := verbs.prune(ctx, contracts.Input{Args: make(map[string]string)}); !errors.Is(err, errConnectorPruneTarget) {
 		t.Fatalf("a prune naming nothing: err = %v", err)
 	}
@@ -651,7 +651,7 @@ func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 			t.Errorf("%s: err = %v, want errConnectorLocalForbidden", name, err)
 		}
 	}
-	if _, err := verbs.runOperation(withLocalPrincipal(t.Context()), read, input); err != nil {
+	if _, err := verbs.runOperation(WithLocalOperator(t.Context()), read, input); err != nil {
 		t.Fatalf("the operator's terminal: %v", err)
 	}
 	if raw, err := os.ReadFile(dest); err != nil || string(raw) != "x" {

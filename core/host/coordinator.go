@@ -212,7 +212,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}
 	c.unmarkOrphan(bName)
 	if contracts.PrincipalFrom(ctx) == "" {
-		ctx = withLocalPrincipal(ctx)
+		ctx = WithLocalOperator(ctx)
 	}
 	if _, err := c.creator.CreateCoordinated(ctx, contracts.CreateSession{
 		Name:    bName,

@@ -52,11 +52,11 @@ func TestMemorySearchVerbRawFlag(t *testing.T) {
 
 func TestMemoryUnlinkVerbDispatchesToMemory(t *testing.T) {
 	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
-	reg, err := NewRegistry(withLocalPrincipal(context.Background()), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := NewRegistry(WithLocalOperator(context.Background()), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(context.Background()), []string{"memory", "unlink", "--from", "facts/a", "--to", "facts/b"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"memory", "unlink", "--from", "facts/a", "--to", "facts/b"}))
 	if err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}

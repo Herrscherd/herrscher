@@ -58,7 +58,7 @@ func TestScheduleAddRefusesWhatCannotRun(t *testing.T) {
 		{"bad grace", []string{"schedule", "add", "--name", "d", "--agent", "scout", "--every", "30m", "--task", "t", "--grace", "later"}},
 	}
 	for _, tc := range cases {
-		if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), tc.args); err == nil {
+		if _, err := reg.Dispatch(WithLocalOperator(context.Background()), tc.args); err == nil {
 			t.Errorf("schedule add (%s) accepted, want an error", tc.name)
 		}
 	}
@@ -70,7 +70,7 @@ func TestScheduleAddRefusesWhatCannotRun(t *testing.T) {
 func TestScheduleAddStampsCreatedAtSoTheFirstWindowIsCounted(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), []string{
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{
 		"schedule", "add", "--name", "digest",
 		"--agent", "scout", "--every", "30m", "--task", "t",
 	}); err != nil {
@@ -88,7 +88,7 @@ func TestScheduleAddStampsCreatedAtSoTheFirstWindowIsCounted(t *testing.T) {
 func TestScheduleAddThenListThenRemove(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	ctx := withLocalPrincipal(context.Background())
+	ctx := WithLocalOperator(context.Background())
 	if _, err := reg.Dispatch(ctx, []string{
 		"schedule", "add", "--name", "digest",
 		"--agent", "scout", "--cron", "0 9 * * 1-5", "--task", "read the PRs",
@@ -154,7 +154,7 @@ func assertUnknownScheduleRejected(ctx context.Context, t *testing.T, reg *cli.R
 func TestScheduleResumeRestartsTheCadenceFromNow(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	ctx := withLocalPrincipal(context.Background())
+	ctx := WithLocalOperator(context.Background())
 	if _, err := reg.Dispatch(ctx, []string{
 		"schedule", "add", "--name", "digest",
 		"--agent", "scout", "--every", "30m", "--task", "t",
@@ -178,7 +178,7 @@ func TestScheduleResumeRestartsTheCadenceFromNow(t *testing.T) {
 func TestScheduleAddSaysWhenTheNamedSessionIsNotThere(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(context.Background()), []string{
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{
 		"schedule", "add", "--name", "digest",
 		"--session", "typo", "--every", "30m", "--task", "t",
 	}))
@@ -203,7 +203,7 @@ func TestScheduleListCountsTheNextWindowFromTheAnchor(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "list"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "list"}))
 	if err != nil {
 		t.Fatalf("schedule list: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestScheduleListNamesNoWindowForAPausedSchedule(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "list"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "list"}))
 	if err != nil {
 		t.Fatalf("schedule list: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestScheduleListNamesNoWindowForAPausedSchedule(t *testing.T) {
 func TestScheduleListSaysWhenThereIsNothing(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "list"}))
+	out, err := cli.Plain(reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "list"}))
 	if err != nil {
 		t.Fatalf("schedule list: %v", err)
 	}
@@ -246,7 +246,7 @@ func TestScheduleListSaysWhenThereIsNothing(t *testing.T) {
 func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	_, err := reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "run", "--name", "digest"})
+	_, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "run", "--name", "digest"})
 	if err == nil || !strings.Contains(err.Error(), "serve") {
 		t.Fatalf("schedule run without a daemon = %v, want an error pointing at `herrscher serve`", err)
 	}
@@ -255,7 +255,7 @@ func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
 func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
 	approvalTab := newApprovalTable(io.Discard)
 	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	ctx, cancel := context.WithCancel(withLocalPrincipal(context.Background()))
+	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
 	defer cancel()
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "s.json"))
@@ -291,14 +291,14 @@ func TestScheduleRunReachesTheLoop(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	runner := &fakeScheduleRunner{}
 	reg := testScheduleRegistry(t, st, &schedulerSlot{sched: runner})
-	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "run", "--name", "digest"}); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "run", "--name", "digest"}); err != nil {
 		t.Fatalf("schedule run: %v", err)
 	}
 	if len(runner.fired) != 1 || runner.fired[0] != "digest" {
 		t.Fatalf("fired = %v, want digest", runner.fired)
 	}
 	runner.err = errors.New("no schedule named \"ghost\"")
-	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "run", "--name", "ghost"}); err == nil {
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "run", "--name", "ghost"}); err == nil {
 		t.Error("schedule run on an unknown name accepted, want the loop's error surfaced")
 	}
 }
@@ -307,11 +307,11 @@ func TestScheduleAddRefusesANameAlreadyTaken(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
 	add := []string{"schedule", "add", "--name", "d", "--agent", "scout", "--every", "30m", "--task", "t"}
-	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), add); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), add); err != nil {
 		t.Fatal(err)
 	}
 	var taken *scheduleExistsError
-	if _, err := reg.Dispatch(withLocalPrincipal(context.Background()), add); !errors.As(err, &taken) {
+	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), add); !errors.As(err, &taken) {
 		t.Fatalf("a second schedule named d: err = %v, want scheduleExistsError", err)
 	}
 	if got := st.SnapshotSchedules(); len(got) != 1 {

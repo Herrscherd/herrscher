@@ -323,7 +323,7 @@ func (s *scheduler) target(ctx context.Context, definition schedule.Schedule) (s
 	if s.live(want) {
 		return want, true
 	}
-	if _, err := s.creator.Create(withLocalPrincipal(ctx), contracts.CreateSession{
+	if _, err := s.creator.Create(WithLocalOperator(ctx), contracts.CreateSession{
 		Name:    want,
 		Agent:   definition.Agent,
 		Project: definition.Project,

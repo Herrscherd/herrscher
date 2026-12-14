@@ -145,7 +145,7 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Dispatch(withLocalPrincipal(t.Context()), []string{"connection", "remove", relayConnection}); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{"connection", "remove", relayConnection}); err != nil {
 		t.Fatalf("connection remove: %v", err)
 	}
 
@@ -225,7 +225,7 @@ func TestRawConnectionTokenReachesAnAdminShare(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := shareRelayConnection(t, fx, contracts.LevelAdmin)
-	env, release, err := sessionEnv(withLocalPrincipal(t.Context()), newHostMessages(), req, relayTokenKind, modelRoute{})
+	env, release, err := sessionEnv(WithLocalOperator(t.Context()), newHostMessages(), req, relayTokenKind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 		},
 	}
 	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
-	if err := req.connectionTokenRefusal(withLocalPrincipal(t.Context()), newHostMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("err = %v, want errConnectionNotShared", err)
 	}
 	if probed {

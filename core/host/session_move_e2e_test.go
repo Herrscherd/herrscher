@@ -139,7 +139,7 @@ func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string,
 		},
 		handoff: func(context.Context, string) bool { return true },
 	})
-	return deps.run(withLocalPrincipal(w.t.Context()), moveInput(moveSessionName, host))
+	return deps.run(WithLocalOperator(w.t.Context()), moveInput(moveSessionName, host))
 }
 
 func (w *moveWorld) localSnapshot(path string) string {

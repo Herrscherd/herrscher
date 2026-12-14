@@ -67,7 +67,7 @@ func newPRWatchTestWatcher(t *testing.T, st *state.State, client contracts.Forge
 
 func prWatchTestContext(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
+	ctx, cancel := context.WithCancel(WithLocalOperator(t.Context()))
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -372,7 +372,7 @@ func TestRunReturnsOnlyAfterEveryWatchEnds(t *testing.T) {
 	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
-	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
+	ctx, cancel := context.WithCancel(WithLocalOperator(t.Context()))
 	defer cancel()
 	returned := make(chan struct{})
 	go func() {

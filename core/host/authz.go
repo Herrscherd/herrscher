@@ -23,14 +23,10 @@ func withSessionPrincipal(ctx context.Context, session string) context.Context {
 	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 
-func withLocalPrincipal(ctx context.Context) context.Context {
-	ctx = contracts.WithPrincipal(ctx, authz.LocalPrincipal)
-	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
-}
-
 // WithLocalOperator carries the local operator principal into a command run in this process.
 func WithLocalOperator(ctx context.Context) context.Context {
-	return withLocalPrincipal(ctx)
+	ctx = contracts.WithPrincipal(ctx, authz.LocalPrincipal)
+	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
 
 const unverifiedPrefix = "unverified:"
@@ -70,7 +66,7 @@ type asOperator struct {
 }
 
 func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error) {
-	res, err := a.disp.Dispatch(withLocalPrincipal(ctx), args)
+	res, err := a.disp.Dispatch(WithLocalOperator(ctx), args)
 	return cli.Render(a.messages, res, err, a.lang())
 }
 

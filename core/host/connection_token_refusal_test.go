@@ -55,7 +55,7 @@ func tokenRefusal(t *testing.T, req BackendRequest, plugin contracts.Plugin) err
 	if req.Limits == nil {
 		req.Limits = newLimitsCache()
 	}
-	return req.connectionTokenRefusal(withLocalPrincipal(t.Context()), newHostMessages(), plugin)
+	return req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin)
 }
 
 func exhaustedLimits() []contracts.Limit {
@@ -180,7 +180,7 @@ func TestBuildBackendRefusesAnExhaustedTokenConnectionBeforeStarting(t *testing.
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, _, err := buildBackend(withLocalPrincipal(t.Context()), newHostMessages(), req)
+	_, _, err := buildBackend(WithLocalOperator(t.Context()), newHostMessages(), req)
 	if !errors.Is(err, errTokenExhausted) {
 		t.Fatalf("err = %v, want the exhausted refusal before the backend starts", err)
 	}
@@ -202,7 +202,7 @@ func TestBuildBackendStartsAToken(t *testing.T) {
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, _, err := buildBackend(withLocalPrincipal(t.Context()), newHostMessages(), req)
+	_, _, err := buildBackend(WithLocalOperator(t.Context()), newHostMessages(), req)
 	if !errors.Is(err, errBackendStarted) {
 		t.Fatalf("err = %v, want the backend to start with quota left", err)
 	}
@@ -259,17 +259,17 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 	reader := &fakeTokenReader{err: refusedByVendor()}
 	req := BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID, Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
 	plugin := fixturePlugin(reader.read)
-	if err := req.connectionTokenRefusal(withLocalPrincipal(t.Context()), newHostMessages(), plugin); !errors.Is(err, errTokenRefused) {
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin); !errors.Is(err, errTokenRefused) {
 		t.Fatalf("err = %v, want the refused token", err)
 	}
 
 	const renewed = "herrscher-sentinel-testbackend-oauth-renewed"
-	if err := fx.tokens.store(withLocalPrincipal(t.Context()), "testbackend:work", renewed); err != nil {
+	if err := fx.tokens.store(WithLocalOperator(t.Context()), "testbackend:work", renewed); err != nil {
 		t.Fatal(err)
 	}
 	reader.err = nil
 	reader.limits = []contracts.Limit{{UsedPercent: 20}}
-	if err := req.connectionTokenRefusal(withLocalPrincipal(t.Context()), newHostMessages(), plugin); err != nil {
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin); err != nil {
 		t.Fatalf("err = %v, want the renewed token to start the session at once", err)
 	}
 	if reader.seen != renewed {

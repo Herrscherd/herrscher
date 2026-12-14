@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -25,7 +24,7 @@ func declareProjectHost(t *testing.T, st *state.State, project, host string) {
 func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st, "app", "build1")
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "app")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
 	if len(hs.wt.created) != 1 || len(localWT.created) != 0 {
@@ -39,7 +38,7 @@ func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st, "app", "build1")
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "app", "host", "build2"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "build2"))
 	if !errors.Is(err, state.ErrProjectHostUnknown) {
 		t.Fatalf("an undeclared host must be refused with ErrProjectHostUnknown, got %v", err)
 	}
@@ -54,7 +53,7 @@ func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testi
 func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st, "app", "build1")
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "app", "host", "local"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "local"))
 	if !errors.Is(err, state.ErrProjectHostUnknown) {
 		t.Fatalf("the local host must be refused for a project on build1, got %v", err)
 	}

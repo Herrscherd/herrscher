@@ -163,7 +163,7 @@ func banyanOnBox() state.Session {
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
-	reply, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	reply, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare"))
 	if err != nil {
 		t.Fatalf("move: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestMoveBackendWithoutTranscriptStartsWithoutResume(t *testing.T) {
 	sess := banyanOnBox()
 	sess.Vendor = "pine"
 	f := newMoveFixture(t, sess, provisioned("spare"))
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	moved, _ := f.st.FindSession("alpha")
@@ -207,14 +207,14 @@ func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
 	sess := banyanOnBox()
 	sess.Host = "spare"
 	f := newMoveFixture(t, sess, provisioned("spare"))
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errMoveSameHost) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errMoveSameHost) {
 		t.Fatalf("err = %v, want errMoveSameHost", err)
 	}
 }
 
 func TestMoveToThisMachineFromThisMachineIsTheSameHost(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox())
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); !errors.Is(err, errMoveSameHost) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", state.LocalHost)); !errors.Is(err, errMoveSameHost) {
 		t.Fatalf("err = %v, want errMoveSameHost", err)
 	}
 }
@@ -227,7 +227,7 @@ func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
 		reserved++
 		return state.NoHostSlot(), nil
 	}
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errMoveBusy) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errMoveBusy) {
 		t.Fatalf("err = %v, want errMoveBusy", err)
 	}
 	if reserved != 0 {
@@ -241,7 +241,7 @@ func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
 func TestMoveRefusesAFullDestination(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) { return nil, errHostFull }
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errHostFull) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errHostFull) {
 		t.Fatalf("err = %v, want errHostFull", err)
 	}
 	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" {
@@ -253,24 +253,24 @@ func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
 	spare := provisioned("spare")
 	spare.Projects = []string{"other"}
 	f := newMoveFixture(t, banyanOnBox(), spare)
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
 		t.Fatalf("err = %v, want errProjectNotAllowed", err)
 	}
 }
 
 func TestMoveToAnUnknownHostIsRefused(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox())
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "nowhere")); err == nil {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "nowhere")); err == nil {
 		t.Fatal("a move to an unregistered host must be refused")
 	}
 }
 
 func TestMoveNeedsASessionAndAHost(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
-	if _, err := f.deps.run(t.Context(), moveInput("", "spare")); !errors.Is(err, errMoveNoName) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("", "spare")); !errors.Is(err, errMoveNoName) {
 		t.Fatalf("no name: err = %v, want errMoveNoName", err)
 	}
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "")); !errors.Is(err, errMoveNoHost) {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "")); !errors.Is(err, errMoveNoHost) {
 		t.Fatalf("no host: err = %v, want errMoveNoHost", err)
 	}
 }
@@ -293,7 +293,7 @@ func TestMoveRefusesASessionRunningInASubdirectoryOfItsWorktree(t *testing.T) {
 func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.target.applyErr = sessionmove.ErrHeadMismatch
-	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	_, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare"))
 	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrHeadMismatch) || !strings.Contains(err.Error(), "apply") {
 		t.Fatalf("err = %v, want errMoveFailed keeping ErrHeadMismatch and naming the apply stage", err)
 	}
@@ -313,7 +313,7 @@ func TestMoveFailureLeavesTheSessionOnItsOrigin(t *testing.T) {
 func TestMoveRefusesABundleWhoseDigestDiffersFromTheOrigin(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.target.digest = "tampered"
-	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	_, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare"))
 	if !errors.Is(err, sessionmove.ErrDigestMismatch) {
 		t.Fatalf("err = %v, want ErrDigestMismatch", err)
 	}
@@ -332,7 +332,7 @@ func TestMoveRestartFailureRevertsToTheOrigin(t *testing.T) {
 		}
 		return nil
 	}
-	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	_, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare"))
 	if !errors.Is(err, errMoveFailed) || !strings.Contains(err.Error(), errMoveFakeRestore.Error()) {
 		t.Fatalf("err = %v, want errMoveFailed carrying the restart failure", err)
 	}
@@ -363,7 +363,7 @@ func TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination(t *testi
 		seeded = append(seeded, name)
 		return true
 	}
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if !slices.Equal(seeded, []string{"alpha"}) {
@@ -380,7 +380,7 @@ func TestMoveResumedSessionSendsNoHandoff(t *testing.T) {
 		t.Fatal("a session that resumes its conversation must not receive a handoff")
 		return false
 	}
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", "spare")); err != nil {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 }
@@ -390,7 +390,7 @@ func TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin(t *testing.T) {
 	sess.Vendor = "pine"
 	f := newMoveFixture(t, sess, provisioned("spare"))
 	f.deps.handoff = func(context.Context, string) bool { return false }
-	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	_, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare"))
 	if !errors.Is(err, errMoveFailed) || !errors.Is(err, errMoveHandoffRefused) {
 		t.Fatalf("err = %v, want errMoveFailed wrapping errMoveHandoffRefused", err)
 	}
@@ -415,7 +415,7 @@ func TestMoveBackToThisMachineByItsLocalName(t *testing.T) {
 		}
 		return moveTarget{origin: &fakeOrigin{log: f.log}, destination: f.target, worktree: "/wt/origin"}, nil
 	}
-	if _, err := f.deps.run(t.Context(), moveInput("alpha", state.LocalHost)); err != nil {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", state.LocalHost)); err != nil {
 		t.Fatalf("move back: %v", err)
 	}
 	back, _ := f.st.FindSession("alpha")
@@ -440,7 +440,7 @@ func TestMoveRevertFailureKeepsTheDestinationAndSaysSo(t *testing.T) {
 		}
 		return nil
 	}
-	_, err := f.deps.run(t.Context(), moveInput("alpha", "spare"))
+	_, err := f.deps.run(withLocalPrincipal(t.Context()), moveInput("alpha", "spare"))
 	if !errors.Is(err, errMoveFailed) || !errors.Is(err, sessionmove.ErrStateAtDestination) || !errors.Is(err, errMoveFakeRestore) {
 		t.Fatalf("err = %v, want errMoveFailed wrapping ErrStateAtDestination and the cause", err)
 	}
@@ -468,7 +468,7 @@ func TestMoveWithWaitMovesOnceTheTurnEnds(t *testing.T) {
 		claims++
 		return func() {}, claims > 3
 	}
-	if _, err := f.deps.run(t.Context(), contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}}); err != nil {
+	if _, err := f.deps.run(withLocalPrincipal(t.Context()), contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}}); err != nil {
 		t.Fatalf("move --wait: %v", err)
 	}
 	if claims != 4 {
@@ -489,7 +489,7 @@ func TestMoveWithWaitGivesUpAtItsLimitAndReservesNothing(t *testing.T) {
 		reserved++
 		return state.NoHostSlot(), nil
 	}
-	_, err := f.deps.run(t.Context(), contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}})
+	_, err := f.deps.run(withLocalPrincipal(t.Context()), contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}})
 	if !errors.Is(err, errMoveBusy) {
 		t.Fatalf("err = %v, want errMoveBusy after the limit", err)
 	}
@@ -502,7 +502,7 @@ func TestMoveWithWaitStopsWhenTheCallerIsGone(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	f.deps.wait = moveWaitPolicy{poll: time.Millisecond, limit: time.Minute}
 	f.deps.claim = func(string) (func(), bool) { return nil, false }
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
 	cancel()
 	_, err := f.deps.run(ctx, contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}})
 	if !errors.Is(err, context.Canceled) {

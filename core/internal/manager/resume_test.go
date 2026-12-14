@@ -15,15 +15,15 @@ func TestSessionResumeRunUnarchivesAndStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionArchiveRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionArchiveRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatalf("archive: %v", err)
 	}
 	sup.started = nil
 
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
 	sess, ok := st.FindSession("keep")
@@ -40,7 +40,7 @@ func TestSessionResumeRunUnarchivesAndStarts(t *testing.T) {
 
 func TestSessionResumeRunUnknownSessionErrors(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "category")
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "ghost")); err == nil {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "ghost")); err == nil {
 		t.Fatalf("expected error resuming an unknown session")
 	}
 }
@@ -71,7 +71,7 @@ func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
 	sup.started = nil
 
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "parked")); !errors.Is(err, state.ErrHostFull) {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "parked")); !errors.Is(err, state.ErrHostFull) {
 		t.Fatalf("a resume onto a full host must be refused, got %v", err)
 	}
 	if sess, _ := st.FindSession("parked"); !sess.Archived {
@@ -91,7 +91,7 @@ func TestResumeOfALiveSessionTakesNoNewPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "live")); err != nil {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "live")); err != nil {
 		t.Fatalf("resuming a live session holds the place it already has: %v", err)
 	}
 }
@@ -102,7 +102,7 @@ func TestResumeOfAnArchivedSessionWithRoomGoesLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "parked")); err != nil {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "parked")); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
 	if sess, _ := st.FindSession("parked"); sess.Archived {

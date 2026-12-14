@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +29,7 @@ func TestProjectVerbsAnswerTheWireFormWithJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _, _ := projectFixture(t, workspace)
-	ctx := context.Background()
+	ctx := localCtx()
 
 	steps := []struct {
 		name string
@@ -66,7 +65,7 @@ func TestProjectVerbsAnswerTheWireFormWithJSON(t *testing.T) {
 
 func TestProjectListWithJSONIsAnEmptyArrayWhenNoProject(t *testing.T) {
 	h, _, _ := projectFixture(t, t.TempDir())
-	res, err := h.projectListRun(context.Background(), jsonArgs())
+	res, err := h.projectListRun(localCtx(), jsonArgs())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +78,7 @@ func TestSessionSetProjectAnswersSessionProjectAndRepoWithJSON(t *testing.T) {
 	h, _, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "other", "api")
-	ctx := context.Background()
+	ctx := localCtx()
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "project", "shop")); err != nil {
 		t.Fatal(err)
 	}

@@ -103,7 +103,7 @@ func (s *State) ActorOfPrincipal(principal string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
-	case principal == "" || principal == authz.LocalPrincipal:
+	case principal == authz.LocalPrincipal:
 		return LocalPersonID, nil
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {

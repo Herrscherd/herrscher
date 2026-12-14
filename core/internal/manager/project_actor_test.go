@@ -41,3 +41,12 @@ func TestAnUnlinkedHumanCannotJoinAProject(t *testing.T) {
 		t.Fatal("the local person must not be recorded as a member of the project")
 	}
 }
+
+func TestAnEmptyPrincipalCannotChangeAnOpenProject(t *testing.T) {
+	h, _, st := projectFixture(t, t.TempDir())
+	addProjectFixture(t, st, "shop", "api")
+	_, err := h.projectAddRun(asPrincipal(""), args("project", "shop", "member", "sam", "role", "read"))
+	if !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("a caller without identity acted as the local owner: got %v", err)
+	}
+}

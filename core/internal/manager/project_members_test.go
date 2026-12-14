@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -45,7 +46,7 @@ func TestAnOpenProjectIsManagedOnlyByTheLocalPerson(t *testing.T) {
 	if !errors.Is(err, state.ErrProjectRole) {
 		t.Fatalf("a linked person must not take over an open project: got %v", err)
 	}
-	if _, err := h.projectAddRun(context.Background(), args("project", "shop", "member", "sam", "role", "admin")); err != nil {
+	if _, err := h.projectAddRun(localCtx(), args("project", "shop", "member", "sam", "role", "admin")); err != nil {
 		t.Fatalf("the local person manages the open project: %v", err)
 	}
 }
@@ -178,7 +179,7 @@ func TestTheLocalPersonAddsARepositoryToAnOpenProject(t *testing.T) {
 	}
 	h, _, st := projectFixture(t, workspace)
 	addProjectFixture(t, st, "shop", "api")
-	if _, err := h.projectRepoAddRun(context.Background(), args("project", "shop", "repo", "web")); err != nil {
+	if _, err := h.projectRepoAddRun(localCtx(), args("project", "shop", "repo", "web")); err != nil {
 		t.Fatalf("the local person manages an open project: %v", err)
 	}
 	if !slices.Contains(mustProject(t, st, "shop").Repos, "web") {
@@ -200,4 +201,8 @@ func mustProject(t *testing.T, st *state.State, name string) state.Project {
 		t.Fatalf("no project %q", name)
 	}
 	return project
+}
+
+func localCtx() context.Context {
+	return asPrincipal(authz.LocalPrincipal)
 }

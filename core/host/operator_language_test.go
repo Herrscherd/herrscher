@@ -62,7 +62,7 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 		t.Fatalf("PutSchedule: %v", err)
 	}
 	live.set(i18n.French)
-	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"schedule", "rm", "--name", "digest"}))
+	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(context.Background()), []string{"schedule", "rm", "--name", "digest"}))
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	options := Options{DefaultCmd: "banyan", live: live}
 	hdl := newManagerHandler(newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
-	if _, err := setLang.Run(t.Context(), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
+	if _, err := setLang.Run(withLocalPrincipal(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
@@ -94,7 +94,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"schedule", "rm", "--name", "digest"}))
+	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(t.Context()), []string{"schedule", "rm", "--name", "digest"}))
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
 	}
@@ -117,10 +117,10 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 		t.Fatal(err)
 	}
 	setLang := mustCommand(t, hdl.Commands(), "set", "lang")
-	if _, err := setLang.Run(t.Context(), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
+	if _, err := setLang.Run(withLocalPrincipal(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
-	out, err := cli.Plain(reg.Dispatch(t.Context(), []string{"commands"}))
+	out, err := cli.Plain(reg.Dispatch(withLocalPrincipal(t.Context()), []string{"commands"}))
 	if err != nil {
 		t.Fatalf("commands: %v", err)
 	}
@@ -174,7 +174,7 @@ func TestHubWarningFollowsALiveLanguageChange(t *testing.T) {
 
 func missingScheduleRemoval(t *testing.T, disp dispatcher, name string) string {
 	t.Helper()
-	_, err := disp.Dispatch(t.Context(), []string{"schedule", "rm", "--name", name})
+	_, err := disp.Dispatch(withLocalPrincipal(t.Context()), []string{"schedule", "rm", "--name", name})
 	if err == nil {
 		t.Fatalf("schedule rm %s succeeded, want a not-found error", name)
 	}

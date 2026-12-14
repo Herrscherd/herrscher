@@ -42,7 +42,7 @@ func TestCreateRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
-	_, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "secret"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "secret"))
 	if !errors.Is(err, errProjectRefused) {
 		t.Fatalf("a project off the host's list must be refused, got %v", err)
 	}
@@ -55,7 +55,7 @@ func TestResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	}
 	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
 	sup.started = nil
-	_, err := h.sessionResumeRun(t.Context(), args("name", "api"))
+	_, err := h.sessionResumeRun(localCtx(), args("name", "api"))
 	if !errors.Is(err, errProjectRefused) {
 		t.Fatalf("a resume of a session whose project the host no longer takes must be refused, got %v", err)
 	}

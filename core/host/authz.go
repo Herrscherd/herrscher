@@ -511,6 +511,7 @@ func (h *hub) localized(err error) error {
 }
 
 func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {
+	ctx = contracts.WithPrincipal(ctx, principal.ID)
 	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 

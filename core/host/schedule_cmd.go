@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -118,11 +117,7 @@ func scheduleCreatorOf(store *state.State, principal authz.Principal) (string, e
 	if principal.ID == authz.LocalPrincipal {
 		return state.LocalPersonID, nil
 	}
-	actor, err := store.ActorOfPrincipal(principal.ID)
-	if errors.Is(err, state.ErrCallerUnlinked) {
-		return "", nil
-	}
-	return actor, err
+	return store.ActorOfPrincipal(principal.ID)
 }
 
 func scheduleActor(store *state.State, principal authz.Principal) (string, error) {

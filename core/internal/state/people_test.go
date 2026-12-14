@@ -235,7 +235,7 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 		want      string
 		unlinked  bool
 	}{
-		{principal: "", want: LocalPersonID},
+		{principal: "", unlinked: true},
 		{principal: authz.LocalPrincipal, want: LocalPersonID},
 		{principal: "chat:1", want: "sam"},
 		{principal: authz.SessionPrefix + "mine", want: "sam"},

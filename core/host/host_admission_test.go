@@ -197,6 +197,13 @@ func TestHostTrustKeepsTheStateUnconfirmedWhenItsWriteFailsAfterThePin(t *testin
 	if host, ok := st.FindHost("build1"); !ok || host.HostKey != "" {
 		t.Fatalf("a trust whose state write failed must leave the host unconfirmed, got %+v (found %v)", host, ok)
 	}
+	pinned, err := os.ReadFile(knownHosts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(pinned), server.publicKeyBody(t)) {
+		t.Fatalf("the pin written before the failed state write must be in known_hosts, got %q", pinned)
+	}
 }
 
 func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {

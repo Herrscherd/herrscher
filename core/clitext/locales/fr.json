@@ -10278,6 +10278,11 @@
     "other": "connexions d'un fournisseur pour un propriétaire"
   },
   {
+    "id": "cli.usage.org.verbs",
+    "description": "Ligne d'usage : les verbes d'organisation",
+    "other": "organisations, leurs membres et leur usage"
+  },
+  {
     "id": "cli.usage.device.verbs",
     "description": "Ligne d'usage : les verbes d'appareil",
     "other": "fenêtres d'appairage et appareils appairés"

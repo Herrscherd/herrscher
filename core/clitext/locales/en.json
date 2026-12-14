@@ -10278,6 +10278,11 @@
     "other": "connections of a vendor type for an owner"
   },
   {
+    "id": "cli.usage.org.verbs",
+    "description": "Usage line: the organisation verbs",
+    "other": "organisations, their members and their usage"
+  },
+  {
     "id": "cli.usage.device.verbs",
     "description": "Usage line: the device verbs",
     "other": "pairing windows and paired devices"

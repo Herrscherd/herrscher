@@ -80,6 +80,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			clitext.UsageGroupAccess,
 			row("host       <add|list|check|provision|rm>", clitext.UsageHostVerbs),
 			row("connection <add|list|remove|…>", clitext.UsageConnectionVerbs),
+			row("org        <create|invite|join|members|leave|usage>", clitext.UsageOrgVerbs),
 			row("device     <pair|list|revoke|…>", clitext.UsageDeviceVerbs),
 			row("role       <list|show|grant|revoke>", clitext.UsageRoleVerbs),
 			row("approve    <list|allow|deny|rule|mode>", clitext.UsageApproveVerbs),

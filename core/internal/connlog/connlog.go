@@ -135,7 +135,7 @@ func scanJournal(file *os.File) ([]json.RawMessage, error) {
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 0, maxJournal), maxJournalLine)
 	for scanner.Scan() {
-		if line := bytes.TrimSpace(scanner.Bytes()); len(line) > 0 {
+		if line := bytes.TrimSpace(scanner.Bytes()); json.Valid(line) {
 			records = append(records, json.RawMessage(bytes.Clone(line)))
 		}
 	}

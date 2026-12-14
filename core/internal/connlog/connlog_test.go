@@ -187,3 +187,23 @@ func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
 		t.Fatalf("read %v kept the oldest generation past its rotation", seqs)
 	}
 }
+
+func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
+	store, _ := openStore(t)
+	path := store.path("provider:arbor")
+	journal := []byte(`{"seq":1}` + "\n" + `{"seq":2,"padd` + "\n" + `{"seq":3}` + "\n")
+	if err := os.WriteFile(path, journal, fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatalf("Read: %v, want the truncated line skipped", err)
+	}
+	if _, err := json.Marshal(records); err != nil {
+		t.Fatalf("marshal read records: %v", err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("read %v, want [1 3]", got)
+	}
+}

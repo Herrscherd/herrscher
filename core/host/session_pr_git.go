@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -82,12 +83,30 @@ func defaultBranch(ctx context.Context, dir string) (string, error) {
 
 type gitRunner func(ctx context.Context, dir string, env []string, args ...string) (string, error)
 
+func (p sessionPRs) refusePRRedirection(ctx context.Context, language i18n.Language, dir string) error {
+	if err := gitenv.RefuseRemoteRedirection(ctx, dir, originRemote); err != nil {
+		return p.failure(language, err)
+	}
+	return nil
+}
+
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
 	out, err := cmd.Output()
 	if err != nil && ctx.Err() != nil {
-		return "", ctx.Err()
+		return "", prGitInterruptedError{args: args, cause: ctx.Err()}
 	}
 	return strings.TrimSpace(string(out)), err
 }
+
+type prGitInterruptedError struct {
+	args  []string
+	cause error
+}
+
+func (e prGitInterruptedError) Error() string {
+	return "git " + strings.Join(e.args, " ") + ": " + e.cause.Error()
+}
+
+func (e prGitInterruptedError) Unwrap() error { return e.cause }

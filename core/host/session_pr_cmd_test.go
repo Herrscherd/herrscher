@@ -158,13 +158,23 @@ func prFixtureRepo(t *testing.T) string {
 	gitIn(ctx, t, dir, "init", "-q", "-b", "master")
 	commitFrame(t, dir, "v1\n")
 	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
-	gitIn(ctx, t, dir, "config", "url."+bare+".insteadOf", prForgeURL)
+	routeForgeGlobally(t, bare)
 	gitIn(ctx, t, dir, "push", "-q", originRemote, "master")
 	gitIn(ctx, t, dir, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
 	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
 	commitFrame(t, dir, "v2\n")
 	gitIn(ctx, t, dir, "push", "-q", originRemote, "feat")
 	return dir
+}
+
+func routeForgeGlobally(t *testing.T, target string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "gitconfig")
+	content := "[url \"" + target + "\"]\n\tinsteadOf = " + prForgeURL + "\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", path)
 }
 
 func commitFrame(t *testing.T, dir, content string) {

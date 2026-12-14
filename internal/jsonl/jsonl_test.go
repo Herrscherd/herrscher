@@ -35,7 +35,7 @@ func TestRotationKeepsEachFileWithinItsSize(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "journal.jsonl")
 	journal := New(path, 0o600, Rotation{Bytes: 10, Generations: 2})
 	for index := range 5 {
-		if err := journal.Append([]byte(fmt.Sprintf("r%d:\n", index))); err != nil {
+		if _, err := journal.AppendLine([]byte(fmt.Sprintf(`{"r":%d}`, index))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -52,21 +52,21 @@ func TestRotationKeepsEachFileWithinItsSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if last := string(records[len(records)-1]); last != "r4:" {
-		t.Fatalf("newest record = %q, want r4:", last)
+	if last := string(records[len(records)-1]); last != `{"r":4}` {
+		t.Fatalf("newest record = %q, want {\"r\":4}", last)
 	}
 }
 
 func TestRotationStartsANewFileAtTheThreshold(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "journal.jsonl")
 	journal := New(path, 0o600, Rotation{Bytes: 10, Generations: 1})
-	if err := journal.Append([]byte("aaaa\n")); err != nil {
+	if _, err := journal.AppendLine([]byte("aaaa")); err != nil {
 		t.Fatal(err)
 	}
-	if err := journal.Append([]byte("bbbb\n")); err != nil {
+	if _, err := journal.AppendLine([]byte("bbbb")); err != nil {
 		t.Fatal(err)
 	}
-	if err := journal.Append([]byte("cccc\n")); err != nil {
+	if _, err := journal.AppendLine([]byte("cccc")); err != nil {
 		t.Fatal(err)
 	}
 	older, err := os.ReadFile(Generation(path, 1))
@@ -162,6 +162,40 @@ func TestAppendLineInAppendsWithinItsRootAndRepairsATornLine(t *testing.T) {
 	}
 	if want := []string{`{"torn"`, `{"whole":1}`}; !slices.Equal(got, want) {
 		t.Fatalf("records = %q, want %q", got, want)
+	}
+}
+
+func TestRecordsSkipALineTornByACrash(t *testing.T) {
+	journal := New(filepath.Join(t.TempDir(), "journal.jsonl"), 0o600, Rotation{})
+	if err := os.WriteFile(journal.Files()[0], []byte("{\"seq\":1}\n{\"seq\":2,\"ver\n{\"seq\":3}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	records, err := journal.Records()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(records))
+	for _, record := range records {
+		got = append(got, string(record))
+	}
+	if want := []string{`{"seq":1}`, `{"seq":3}`}; !slices.Equal(got, want) {
+		t.Fatalf("records = %q, want %q", got, want)
+	}
+}
+
+func TestHasRecordIgnoresAJournalWhoseOnlyLineIsTorn(t *testing.T) {
+	journal := New(filepath.Join(t.TempDir(), "journal.jsonl"), 0o600, Rotation{})
+	if err := os.WriteFile(journal.Files()[0], []byte(`{"seq":1,"ver`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	found, err := journal.HasRecord()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found {
+		t.Fatal("HasRecord = true for a journal whose only line is torn, want false")
 	}
 }
 

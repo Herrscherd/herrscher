@@ -93,6 +93,7 @@ func (h homeFS) write(rel string, content []byte, mode fs.FileMode) error {
 	if err != nil {
 		return fmt.Errorf("open %s: %w", dir, err)
 	}
+	atomicfile.SweepLogged(filepath.Join(h.root.Name(), rel))
 	return errors.Join(renameFailure(rel, atomicfile.WriteIn(parent, filepath.Base(rel), content, mode), lockedByOpenFile), parent.Close())
 }
 

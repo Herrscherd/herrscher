@@ -4,17 +4,19 @@ package jsonl
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
-	"sync"
-	"unicode"
 )
 
-const probeSize = 4 << 10
+const (
+	probeSize     = 4 << 10
+	maxRecordLine = 2 << 20
+)
 
 // Rotation says when a journal moves its file aside. A zero Bytes never rotates; otherwise a record that would take the file past Bytes starts a new file, and at least one generation is kept beside it.
 type Rotation struct {
@@ -34,15 +36,21 @@ func New(path string, mode os.FileMode, rotation Rotation) Journal {
 	return Journal{path: path, mode: mode, rotation: rotation}
 }
 
-// Append writes record as it is, rotating the journal first when the record would take its file past the rotation size.
-func (j Journal) Append(record []byte) error {
-	_, err := j.write(record, false)
-	return err
-}
-
 // AppendLine writes line as one record of its own, ending it with a newline when it has none, and starts a new line first when the last record is torn. It returns the number of bytes written.
 func (j Journal) AppendLine(line []byte) (int, error) {
-	return j.write(line, true)
+	payload := terminated(line)
+	if err := j.rotateFor(len(payload)); err != nil {
+		return 0, err
+	}
+	file, err := j.open()
+	if err != nil {
+		return 0, err
+	}
+	path := filepath.Clean(j.path)
+	written, err := appendRecord(file, func() (*os.File, error) {
+		return os.Open(path)
+	}, payload)
+	return written, errors.Join(err, file.Close())
 }
 
 // Writer is a journal file held open between appends, reopened after each rotation.
@@ -60,7 +68,7 @@ func (j Journal) Hold() (*Writer, error) {
 	return &Writer{journal: j, file: file}, nil
 }
 
-// Append writes record as one record of the held file, rotating the journal first when the record would take it past the rotation size.
+// Append writes record as it is, with no newline added or repaired, rotating the journal first when the record would take it past the rotation size. It serves a byte stream whose chunks split lines, which a line-oriented append would corrupt.
 func (w *Writer) Append(record []byte) error {
 	info, err := w.file.Stat()
 	if err != nil {
@@ -109,20 +117,20 @@ func (j Journal) Files() []string {
 	return append(files, j.path)
 }
 
-// Records returns the records of every file of the journal, oldest first, each as its line without the newline.
+// Records returns the records of every file of the journal, oldest first, each as its line without the newline. A record is a complete line that is valid JSON, so a line torn by a crash is not one; a line longer than the reader accepts is an error.
 func (j Journal) Records() ([][]byte, error) {
 	var records [][]byte
 	for _, file := range j.Files() {
-		lines, err := Lines(file)
+		fileRecords, err := recordsIn(file)
 		if err != nil {
 			return nil, err
 		}
-		records = append(records, lines...)
+		records = append(records, fileRecords...)
 	}
 	return records, nil
 }
 
-// HasRecord reports whether any file of the journal holds a record, reading each file only up to its first non-blank character.
+// HasRecord reports whether any file of the journal holds a record, reading each file only up to its first record. It applies the same definition of a record as Records.
 func (j Journal) HasRecord() (bool, error) {
 	for _, file := range j.Files() {
 		found, err := hasRecord(file)
@@ -141,24 +149,54 @@ func hasRecord(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	found, scanErr := containsNonBlank(file)
+	found, scanErr := containsRecord(file)
 	return found, errors.Join(scanErr, file.Close())
 }
 
-func containsNonBlank(file *os.File) (bool, error) {
-	reader := bufio.NewReaderSize(file, probeSize)
-	for {
-		character, _, err := reader.ReadRune()
-		if errors.Is(err, io.EOF) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		if !unicode.IsSpace(character) {
+func containsRecord(file *os.File) (bool, error) {
+	scanner := newRecordScanner(file)
+	for scanner.Scan() {
+		if isRecord(scanner.Bytes()) {
 			return true, nil
 		}
 	}
+	return false, scanner.Err()
+}
+
+func recordsIn(path string) ([][]byte, error) {
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	records, scanErr := scanRecords(file)
+	if err := errors.Join(scanErr, file.Close()); err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+func scanRecords(file *os.File) ([][]byte, error) {
+	var records [][]byte
+	scanner := newRecordScanner(file)
+	for scanner.Scan() {
+		if isRecord(scanner.Bytes()) {
+			records = append(records, bytes.Clone(bytes.TrimSpace(scanner.Bytes())))
+		}
+	}
+	return records, scanner.Err()
+}
+
+func newRecordScanner(file *os.File) *bufio.Scanner {
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 0, probeSize), maxRecordLine)
+	return scanner
+}
+
+func isRecord(line []byte) bool {
+	return json.Valid(bytes.TrimSpace(line))
 }
 
 // Lines returns the non-blank lines of the file at path, each without its surrounding white space. A missing file has no lines.
@@ -182,43 +220,24 @@ func Generation(path string, index int) string {
 	return path + "." + strconv.Itoa(index)
 }
 
-func (j Journal) generations() int {
-	return max(j.rotation.Generations, 1)
-}
-
-func (j Journal) write(record []byte, line bool) (int, error) {
-	payload := record
-	if line {
-		payload = terminated(record)
-	}
-	if err := j.rotateFor(len(payload)); err != nil {
-		return 0, err
-	}
-	file, err := j.open()
-	if err != nil {
-		return 0, err
-	}
-	path := filepath.Clean(j.path)
-	written, err := appendRecord(file, path, func() (*os.File, error) {
-		return os.Open(path)
-	}, payload)
-	return written, errors.Join(err, file.Close())
-}
-
-func (j Journal) open() (*os.File, error) {
-	return os.OpenFile(filepath.Clean(j.path), os.O_WRONLY|os.O_APPEND|os.O_CREATE, j.mode)
-}
-
 // AppendLineIn is AppendLine for the file name inside root, confined to root and created with mode when it is missing. It repairs a torn last line as part of the append, and does not rotate.
 func AppendLineIn(root *os.Root, name string, line []byte, mode os.FileMode) (int, error) {
 	file, err := root.OpenFile(name, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
 	if err != nil {
 		return 0, err
 	}
-	written, err := appendRecord(file, filepath.Join(root.Name(), name), func() (*os.File, error) {
+	written, err := appendRecord(file, func() (*os.File, error) {
 		return root.Open(name)
 	}, terminated(line))
 	return written, errors.Join(err, file.Close())
+}
+
+func (j Journal) generations() int {
+	return max(j.rotation.Generations, 1)
+}
+
+func (j Journal) open() (*os.File, error) {
+	return os.OpenFile(filepath.Clean(j.path), os.O_WRONLY|os.O_APPEND|os.O_CREATE, j.mode)
 }
 
 func (j Journal) rotateFor(size int) error {
@@ -248,10 +267,7 @@ func (j Journal) rotate() error {
 	return nil
 }
 
-func appendRecord(file *os.File, path string, reopen func() (*os.File, error), payload []byte) (int, error) {
-	lock := recordLocks.of(path)
-	lock.Lock()
-	defer lock.Unlock()
+func appendRecord(file *os.File, reopen func() (*os.File, error), payload []byte) (int, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return 0, err
@@ -273,24 +289,6 @@ func terminated(line []byte) []byte {
 	payload = append(payload, bytes.TrimSuffix(line, []byte("\n"))...)
 	return append(payload, '\n')
 }
-
-type recordLockTable struct {
-	mu    sync.Mutex
-	locks map[string]*sync.Mutex
-}
-
-func (t *recordLockTable) of(path string) *sync.Mutex {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	lock, ok := t.locks[path]
-	if !ok {
-		lock = new(sync.Mutex)
-		t.locks[path] = lock
-	}
-	return lock
-}
-
-var recordLocks = &recordLockTable{locks: make(map[string]*sync.Mutex)}
 
 func endsWithNewline(reopen func() (*os.File, error), size int64) (bool, error) {
 	file, err := reopen()

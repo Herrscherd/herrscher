@@ -20,6 +20,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -191,7 +192,7 @@ func (s Store) Fork(srcDir, token, position, dstDir, newToken string) (string, e
 	if err := os.MkdirAll(filepath.Dir(target), dirMode); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(target, out.Bytes(), fileMode); err != nil {
+	if err := atomicfile.Write(target, out.Bytes(), fileMode); err != nil {
 		return "", err
 	}
 	return newToken, nil

@@ -72,11 +72,11 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	if err != nil {
 		return "", err
 	}
-	defer runner.DiscardPin(staged)
+	defer staged.Abort()
 	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
 		return "", hostLookupError(store, name, "trust", updateErr)
 	}
-	if commitErr := runner.CommitPin(staged, knownHosts); commitErr != nil {
+	if commitErr := staged.Commit(); commitErr != nil {
 		if _, restoreErr := store.UpdateHost(name, restorePin(host)); restoreErr != nil {
 			return "", errors.Join(commitErr, restoreErr)
 		}

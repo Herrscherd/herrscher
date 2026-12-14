@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -234,62 +233,16 @@ func PinHostKey(path string, key HostKey) error {
 	return atomicfile.Write(path, []byte(key.Line+"\n"), pinnedFilePerm)
 }
 
-// StagePinHostKey writes key to a fresh file beside path and returns its name. The pin is not live until CommitPin
-// renames it over path, so a caller that fails before recording the pin leaves the file at path untouched.
-func StagePinHostKey(path string, key HostKey) (string, error) {
+// StagePinHostKey stages key as the only line of the known_hosts file at path. The pin is not live until the staged file is committed, so a caller that fails before recording the pin aborts it and leaves path untouched.
+func StagePinHostKey(path string, key HostKey) (*atomicfile.Staged, error) {
+	if err := CheckKnownHostsPath(path); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), scratchDirPerm); err != nil {
-		return "", err
+		return nil, err
 	}
-	sweepStalePins(path)
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.staging")
-	if err != nil {
-		return "", err
-	}
-	staged := file.Name()
-	if err := file.Close(); err != nil {
-		DiscardPin(staged)
-		return "", err
-	}
-	if err := PinHostKey(staged, key); err != nil {
-		DiscardPin(staged)
-		return "", err
-	}
-	return staged, nil
-}
-
-const stalePinAge = time.Hour
-
-func sweepStalePins(path string) {
-	dir := filepath.Dir(path)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		slog.Warn("list staged known_hosts", "dir", dir, "err", err)
-		return
-	}
-	prefix := filepath.Base(path) + "."
-	cutoff := time.Now().Add(-stalePinAge)
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".staging") {
-			continue
-		}
-		info, infoErr := entry.Info()
-		if infoErr == nil && info.ModTime().Before(cutoff) {
-			DiscardPin(filepath.Join(dir, name))
-		}
-	}
-}
-
-// CommitPin puts a staged pin in place of the known_hosts file at path.
-func CommitPin(staged, path string) error {
-	return os.Rename(staged, path)
-}
-
-// DiscardPin removes a staged pin that was never committed. It is safe on a name that is already gone.
-func DiscardPin(staged string) {
-	if err := os.Remove(staged); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		slog.Warn("remove staged known_hosts", "file", staged, "err", err)
-	}
+	atomicfile.SweepLogged(path)
+	return atomicfile.Stage(path, []byte(key.Line+"\n"), pinnedFilePerm)
 }
 
 // CheckKnownHostsPath rejects a path that cannot sit between the quotes of an ssh option.

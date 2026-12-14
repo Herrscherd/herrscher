@@ -122,7 +122,7 @@ func TestCommitHostLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 	if readErr != nil || string(data) != "first pin\n" {
 		t.Fatalf("the registered host's pin must survive a refused add, got %q (%v)", data, readErr)
 	}
-	if _, statErr := os.Stat(staged); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Stat(staged.Path()); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("the refused add must remove its own staged pin, stat: %v", statErr)
 	}
 	if kept, _ := st.FindHost("build1"); kept.SSH != "me@first" {
@@ -211,8 +211,8 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(knownHosts), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	orphan := knownHosts + ".111.staging"
-	fresh := knownHosts + ".222.staging"
+	orphan := stagingBeside(knownHosts, "111")
+	fresh := stagingBeside(knownHosts, "222")
 	for _, name := range []string{orphan, fresh} {
 		if err := os.WriteFile(name, []byte("staged\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -261,7 +261,7 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(knownHosts), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	orphan := knownHosts + ".333.staging"
+	orphan := stagingBeside(knownHosts, "333")
 	if err := os.WriteFile(orphan, []byte("staged\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -277,4 +277,8 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a staged pin in a state directory with glob characters must still be swept, stat: %v", err)
 	}
+}
+
+func stagingBeside(path, suffix string) string {
+	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+"."+suffix)
 }

@@ -34,6 +34,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -499,14 +500,14 @@ func syncUnitPath(cfg Config) (bool, error) {
 			return false, nil
 		}
 		lines[idx] = want
-		return true, os.WriteFile(path, []byte(strings.Join(lines, "\n")), unitFileMode)
+		return true, atomicfile.Write(path, []byte(strings.Join(lines, "\n")), unitFileMode)
 	}
 	for idx, l := range lines {
 		if strings.TrimSpace(l) != "[Service]" {
 			continue
 		}
 		lines = append(lines[:idx+1], append([]string{want}, lines[idx+1:]...)...)
-		return true, os.WriteFile(path, []byte(strings.Join(lines, "\n")), unitFileMode)
+		return true, atomicfile.Write(path, []byte(strings.Join(lines, "\n")), unitFileMode)
 	}
 	return false, nil
 }
@@ -924,7 +925,7 @@ func writeFile(messages *clitext.Messages, write FileWrite) error {
 	if err := os.MkdirAll(dir, privateDirMode); err != nil {
 		return messages.Failure(lang, err, clitext.ServiceMkdirFailed, clitext.Params{clitext.ParamPath: dir, clitext.ParamErr: err.Error()})
 	}
-	if err := os.WriteFile(write.Path, []byte(write.Content), write.Mode); err != nil {
+	if err := atomicfile.Write(write.Path, []byte(write.Content), write.Mode); err != nil {
 		return messages.Failure(lang, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: write.Path, clitext.ParamErr: err.Error()})
 	}
 	return nil

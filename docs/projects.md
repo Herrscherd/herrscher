@@ -19,7 +19,9 @@ governed: every action goes through the roles below.
 
 A member can be a person or an organisation. A session launched in a governed
 project requires the `ecrire` or `admin` role; a `lire` member is refused before
-any slot is reserved. Project verbs are refused to sessions: only a person can
+any slot is reserved. A session that writes to the project's memory with
+`memory record`, and a schedule created in the project with `schedule add`,
+also require `ecrire`. Project verbs are refused to sessions: only a person can
 run them.
 
 ## Visibility
@@ -33,6 +35,12 @@ run them.
 
 A private project appears neither in `project list` nor in `project show` for a
 person who is not an admin.
+
+Each element of a project (a repository, its memory, a schedule or a session)
+has its own visibility: `private`, `project`, `org`, or `public-link`, which
+gives a link carrying an opaque token. Repositories and memory start as
+`project`; schedules and sessions start as `private`. Moving a `public-link`
+element to another visibility revokes its link.
 
 ## Hosts
 
@@ -50,19 +58,28 @@ no declared host accepts any host, as before.
 | `project add <project> --member <member> --role <role>` | Adds a member with its role. | Admin of the project, or the local person if the project is open |
 | `project remove <project> --member <member>` | Removes a member. | Admin of the project |
 | `project role <project> --member <member> --role <role>` | Changes the role of a member. | Admin of the project |
+| `project invite <project> --role <role>` | Prints a single-use invitation token, valid for 24 hours, that joins a person with the role. | Admin of the project |
+| `project join <token>` | Joins the project with the role of the invitation the token carries. | Any registered person holding the token |
 | `project host-add <project> --host <host>` | Declares a host the project runs on. | Admin of the project |
 | `project visibility <project> --visibility <visibility>` | Sets the visibility of the project. | Admin of the project |
 | `project repo-add`, `project repo-remove` | Add or remove a repository. | Admin of the project, or the local person if the project is open |
 
+An invitation reuses the same add path as `project add`: accepting it records the
+member and the journal entry exactly as a direct add would. An open project has
+no members yet, so it cannot be invited to; the first `project add` by the local
+person makes it governed.
+
 Every change is journaled with the person who made it.
+
+When an organisation leaves a project, its connections are detached from the
+project. The project, its repositories, its elements and the memory roots of its
+sessions stay where they are. The last admin cannot leave the project.
 
 ## Current limits
 
-- Visibility is set for the whole project. There is no per-item visibility yet.
-- A member joins a project only by a direct add from an admin. The invitation
-  link is not implemented.
-- A session that is moved, resumed or attached to a project needs the `ecrire`
-  role on that project.
-- Session lookups use the project identifier. Memory roots are not migrated yet:
-  they are keyed by the project name, and moving them needs a copy that the
-  external memory plugin must agree to.
+- Memory roots carry the project identifier next to the name, but the external
+  memory plugin still keys its knowledge by the name. Renaming a project or
+  moving its memory needs a copy that the plugin must agree to.
+- The memory orchestrator observes every turn of a session, not only the
+  explicit `memory record` writes, so memory is not limited to what a session
+  writes on purpose.

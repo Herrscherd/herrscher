@@ -54,6 +54,24 @@ func awaitProjectEvent(t *testing.T, events <-chan DaemonEvent) DaemonEvent {
 	}
 }
 
+func awaitCaughtUp(t *testing.T, events <-chan DaemonEvent) {
+	t.Helper()
+	limit := time.After(30 * time.Second)
+	for {
+		select {
+		case event, open := <-events:
+			if !open {
+				t.Fatal("the events socket closed before it caught up")
+			}
+			if event.T == eventwire.EventCaughtUp {
+				return
+			}
+		case <-limit:
+			t.Fatal("the events socket never caught up")
+		}
+	}
+}
+
 func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	statePath, layout := movableSessionState(t), isolatedRuntimeDir(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -69,11 +87,11 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	}()
 	socket := CommandSocketPathIn(layout, "inst")
 	awaitSocket(t, socket, ended)
-	awaitSocket(t, EventsSocketPathIn(layout, "inst"), ended)
-	events, err := SubscribeDaemonEvents(ctx, NewMessages(), layout, "inst")
+	events, err := SubscribeSessionEvents(ctx, NewMessages(), layout, "inst", EventCursor{Session: "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	awaitCaughtUp(t, events)
 	if _, _, err := dispatchLiveCommand(ctx, newHostMessages(), layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}

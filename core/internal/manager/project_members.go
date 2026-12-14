@@ -26,11 +26,11 @@ func (h *Handler) projectAddRun(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	member, err := requiredInput(input, memberInput, "name a person, or an organisation written org:NAME")
+	member, err := h.requiredInput(input, memberInput, clitext.ProjectHintMember)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	role, err := projectRoleInput(input)
+	role, err := h.projectRoleInput(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -45,7 +45,7 @@ func (h *Handler) projectRemoveRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	member, err := requiredInput(input, memberInput, "name a person, or an organisation written org:NAME")
+	member, err := h.requiredInput(input, memberInput, clitext.ProjectHintMember)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -60,11 +60,11 @@ func (h *Handler) projectRoleRun(ctx context.Context, input contracts.Input) (co
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	member, err := requiredInput(input, memberInput, "name a person, or an organisation written org:NAME")
+	member, err := h.requiredInput(input, memberInput, clitext.ProjectHintMember)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	role, err := projectRoleInput(input)
+	role, err := h.projectRoleInput(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -79,7 +79,7 @@ func (h *Handler) projectHostAddRun(ctx context.Context, input contracts.Input) 
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	host, err := requiredInput(input, hostInput, "name a registered host")
+	host, err := h.requiredInput(input, hostInput, clitext.ProjectHintHost)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -94,7 +94,7 @@ func (h *Handler) projectVisibilityRun(ctx context.Context, input contracts.Inpu
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	visibility, err := projectVisibilityInput(input)
+	visibility, err := h.projectVisibilityInput(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -196,28 +196,28 @@ func requiredRole(err error) string {
 	return string(roleErr.Required)
 }
 
-func requiredInput(input contracts.Input, field, hint string) (string, error) {
+func (h *Handler) requiredInput(input contracts.Input, field string, hint clitext.Key) (string, error) {
 	value, _ := input.Lookup(field)
 	if strings.TrimSpace(value) == "" {
-		return "", &InvalidValueError{Field: field, Value: value, Hint: hint}
+		return "", &InvalidValueError{Field: field, Value: value, Hint: h.text(hint, nil)}
 	}
 	return value, nil
 }
 
-func projectRoleInput(input contracts.Input) (state.ProjectRole, error) {
+func (h *Handler) projectRoleInput(input contracts.Input) (state.ProjectRole, error) {
 	text, _ := input.Lookup(roleInput)
 	role, err := state.ParseProjectRole(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: roleInput, Value: text, Hint: "use admin, ecrire or lire"}
+		return "", &InvalidValueError{Field: roleInput, Value: text, Hint: h.text(clitext.ProjectHintRole, nil)}
 	}
 	return role, nil
 }
 
-func projectVisibilityInput(input contracts.Input) (state.Visibility, error) {
+func (h *Handler) projectVisibilityInput(input contracts.Input) (state.Visibility, error) {
 	text, _ := input.Lookup(visibilityInput)
 	visibility, err := state.ParseVisibility(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: "use private, project, org or public"}
+		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: h.text(clitext.ProjectHintVisibility, nil)}
 	}
 	return visibility, nil
 }

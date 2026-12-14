@@ -36,36 +36,44 @@ const (
 	CmdParamProjectRef               = "cli.help.param.project.ref"
 	CmdParamProjectElementVisibility = "cli.help.param.project.element_visibility"
 
-	ProjectRow             = "cli.project.row"
-	ProjectListEmpty       = "cli.project.list_empty"
-	ProjectCreated         = "cli.project.created"
-	ProjectRepoAdded       = "cli.project.repo_added"
-	ProjectRepoRemoved     = "cli.project.repo_removed"
-	ProjectRepoAlready     = "cli.project.repo_already"
-	ProjectMemberAdded     = "cli.project.member_added"
-	ProjectMemberRemoved   = "cli.project.member_removed"
-	ProjectMemberRoleSet   = "cli.project.member_role_set"
-	ProjectHostAdded       = "cli.project.host_added"
-	ProjectVisibilitySet   = "cli.project.visibility_set"
-	ProjectElementSet      = "cli.project.element_set"
-	ProjectElementLink     = "cli.project.element_link"
-	ProjectLastOwner       = "cli.project.last_owner"
-	ProjectMemberUnknown   = "cli.project.member_unknown"
-	ProjectMemberListed    = "cli.project.member_listed"
-	ProjectNotMember       = "cli.project.not_member"
-	ProjectRoleTooLow      = "cli.project.role_too_low"
-	ProjectHostUnknown     = "cli.project.host_unknown"
-	ProjectHostNotDeclared = "cli.project.host_not_declared"
-	ProjectHostListed      = "cli.project.host_listed"
-	ProjectInvited         = "cli.project.invited"
-	ProjectInviteWarning   = "cli.project.invite_warning"
-	ProjectJoined          = "cli.project.joined"
-	ProjectInviteExpired   = "cli.project.invite_expired"
-	ProjectInviteUnknown   = "cli.project.invite_unknown"
-	ProjectInviteRevoked   = "cli.project.invite_revoked"
-	ProjectNotGoverned     = "cli.project.not_governed"
-	ProjectCallerUnlinked  = "cli.project.caller_unlinked"
-	SessionProjectSet      = "cli.session.project_set"
+	ProjectRow                   = "cli.project.row"
+	ProjectListEmpty             = "cli.project.list_empty"
+	ProjectCreated               = "cli.project.created"
+	ProjectRepoAdded             = "cli.project.repo_added"
+	ProjectRepoRemoved           = "cli.project.repo_removed"
+	ProjectRepoAlready           = "cli.project.repo_already"
+	ProjectMemberAdded           = "cli.project.member_added"
+	ProjectMemberRemoved         = "cli.project.member_removed"
+	ProjectMemberRoleSet         = "cli.project.member_role_set"
+	ProjectHostAdded             = "cli.project.host_added"
+	ProjectVisibilitySet         = "cli.project.visibility_set"
+	ProjectElementSet            = "cli.project.element_set"
+	ProjectElementLink           = "cli.project.element_link"
+	ProjectLastOwner             = "cli.project.last_owner"
+	ProjectMemberUnknown         = "cli.project.member_unknown"
+	ProjectMemberListed          = "cli.project.member_listed"
+	ProjectNotMember             = "cli.project.not_member"
+	ProjectRoleTooLow            = "cli.project.role_too_low"
+	ProjectHostUnknown           = "cli.project.host_unknown"
+	ProjectHostNotDeclared       = "cli.project.host_not_declared"
+	ProjectHostListed            = "cli.project.host_listed"
+	ProjectInvited               = "cli.project.invited"
+	ProjectInviteWarning         = "cli.project.invite_warning"
+	ProjectJoined                = "cli.project.joined"
+	ProjectInviteExpired         = "cli.project.invite_expired"
+	ProjectInviteUnknown         = "cli.project.invite_unknown"
+	ProjectInviteRevoked         = "cli.project.invite_revoked"
+	ProjectHintMember            = "cli.project.hint_member"
+	ProjectHintHost              = "cli.project.hint_host"
+	ProjectHintRole              = "cli.project.hint_role"
+	ProjectHintVisibility        = "cli.project.hint_visibility"
+	ProjectHintElementRef        = "cli.project.hint_element_ref"
+	ProjectHintElementKind       = "cli.project.hint_element_kind"
+	ProjectHintElementVisibility = "cli.project.hint_element_visibility"
+	ProjectHintToken             = "cli.project.hint_token"
+	ProjectNotGoverned           = "cli.project.not_governed"
+	ProjectCallerUnlinked        = "cli.project.caller_unlinked"
+	SessionProjectSet            = "cli.session.project_set"
 )
 
 func projectKeys() map[Key][]string {
@@ -87,6 +95,14 @@ func projectKeys() map[Key][]string {
 		CmdHelpProjectInvite:             nil,
 		CmdHelpProjectJoin:               nil,
 		CmdHelpProjectInviteRevoke:       nil,
+		ProjectHintMember:                nil,
+		ProjectHintHost:                  nil,
+		ProjectHintRole:                  nil,
+		ProjectHintVisibility:            nil,
+		ProjectHintElementRef:            nil,
+		ProjectHintElementKind:           nil,
+		ProjectHintElementVisibility:     nil,
+		ProjectHintToken:                 nil,
 		CmdParamProjectName:              nil,
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,

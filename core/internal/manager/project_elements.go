@@ -20,18 +20,18 @@ func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) 
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	kind, err := projectElementKindInput(input)
+	kind, err := h.projectElementKindInput(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	ref, err := requiredInput(input, refInput, "name the repository, memory, schedule or session")
+	ref, err := h.requiredInput(input, refInput, clitext.ProjectHintElementRef)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	if kind == state.ElementRepo && !slices.Contains(project.Repos, ref) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: ref, Project: project.Name}
 	}
-	visibility, err := projectElementVisibilityInput(input)
+	visibility, err := h.projectElementVisibilityInput(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -55,20 +55,20 @@ func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) 
 	return h.projectReply(input, project, text)
 }
 
-func projectElementKindInput(input contracts.Input) (state.ElementKind, error) {
+func (h *Handler) projectElementKindInput(input contracts.Input) (state.ElementKind, error) {
 	text, _ := input.Lookup(kindInput)
 	kind, err := state.ParseElementKind(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: kindInput, Value: text, Hint: "use repo, memory, schedule or session"}
+		return "", &InvalidValueError{Field: kindInput, Value: text, Hint: h.text(clitext.ProjectHintElementKind, nil)}
 	}
 	return kind, nil
 }
 
-func projectElementVisibilityInput(input contracts.Input) (state.ElementVisibility, error) {
+func (h *Handler) projectElementVisibilityInput(input contracts.Input) (state.ElementVisibility, error) {
 	text, _ := input.Lookup(visibilityInput)
 	visibility, err := state.ParseElementVisibility(text)
 	if err != nil {
-		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: "use private, project, org or public-link"}
+		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: h.text(clitext.ProjectHintElementVisibility, nil)}
 	}
 	return visibility, nil
 }

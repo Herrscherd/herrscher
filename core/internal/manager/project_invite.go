@@ -17,7 +17,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	role, err := projectRoleInput(input)
+	role, err := h.projectRoleInput(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -49,7 +49,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 func (h *Handler) projectInviteRevokeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	token := strings.TrimSpace(firstOperand(input))
 	if token == "" {
-		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: "name the invitation token"}
+		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: h.text(clitext.ProjectHintToken, nil)}
 	}
 	revoker, err := h.actorOfCaller(ctx)
 	if err != nil {
@@ -70,7 +70,7 @@ func (h *Handler) projectInviteRevokeRun(ctx context.Context, input contracts.In
 func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	token := strings.TrimSpace(firstOperand(input))
 	if token == "" {
-		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: "name the invitation token"}
+		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: h.text(clitext.ProjectHintToken, nil)}
 	}
 	var name string
 	var role state.ProjectRole

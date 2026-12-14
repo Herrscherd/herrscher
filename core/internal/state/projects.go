@@ -225,6 +225,14 @@ func (s *State) SessionProjectName(session string) string {
 }
 
 func (s *State) ensureProjectsLocked() bool {
+	adopted := s.adoptSessionProjectsLocked()
+	named := s.assignProjectIDsLocked()
+	linked := s.linkSessionProjectIDsLocked()
+	memory := s.linkMemoryProjectIDsLocked()
+	return adopted || named || linked || memory
+}
+
+func (s *State) adoptSessionProjectsLocked() bool {
 	dirty := false
 	for idx := range s.Sessions {
 		sess := &s.Sessions[idx]
@@ -240,12 +248,22 @@ func (s *State) ensureProjectsLocked() bool {
 			dirty = true
 		}
 	}
+	return dirty
+}
+
+func (s *State) assignProjectIDsLocked() bool {
+	dirty := false
 	for idx := range s.Projects {
 		if s.Projects[idx].ID == "" {
 			s.Projects[idx].ID = s.newProjectIDLocked()
 			dirty = true
 		}
 	}
+	return dirty
+}
+
+func (s *State) linkSessionProjectIDsLocked() bool {
+	dirty := false
 	for idx := range s.Sessions {
 		sess := &s.Sessions[idx]
 		if sess.ProjectID != "" {
@@ -256,6 +274,11 @@ func (s *State) ensureProjectsLocked() bool {
 			dirty = true
 		}
 	}
+	return dirty
+}
+
+func (s *State) linkMemoryProjectIDsLocked() bool {
+	dirty := false
 	for idx := range s.Sessions {
 		sess := &s.Sessions[idx]
 		if sess.MemoryProjectID != "" || sess.MemoryProject == "" {

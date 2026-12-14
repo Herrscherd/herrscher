@@ -6,14 +6,14 @@ import (
 	"time"
 )
 
-func issueProjectInvite(t *testing.T, st *State, role ProjectRole, issuer, token string, expires time.Time) {
+func issueProjectInvite(t *testing.T, st *State, role ProjectRole, token string, expires time.Time) {
 	t.Helper()
-	must(t, st.IssueProjectInvite("herrscher", role, issuer, InviteDigest(token), expires, orgNow()))
+	must(t, st.IssueProjectInvite("herrscher", role, "alice", InviteDigest(token), expires, orgNow()))
 }
 
 func TestAnInvitedPersonJoinsWithTheInvitedRole(t *testing.T) {
 	st := newGovernedProjectState(t)
-	issueProjectInvite(t, st, ProjectRoleWrite, "alice", "token-bob", orgNow().Add(time.Hour))
+	issueProjectInvite(t, st, ProjectRoleWrite, "token-bob", orgNow().Add(time.Hour))
 
 	name, role, err := st.AcceptProjectInvite(InviteDigest("token-bob"), "bob", orgNow())
 	must(t, err)
@@ -40,7 +40,7 @@ func acceptInvite(st *State, token, person string) error {
 
 func TestAnInviteIsSingleUse(t *testing.T) {
 	st := newGovernedProjectState(t)
-	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-carol", orgNow().Add(time.Hour))
+	issueProjectInvite(t, st, ProjectRoleRead, "token-carol", orgNow().Add(time.Hour))
 	must(t, acceptInvite(st, "token-carol", "carol"))
 
 	_, _, err := st.AcceptProjectInvite(InviteDigest("token-carol"), "carol", orgNow())
@@ -51,7 +51,7 @@ func TestAnInviteIsSingleUse(t *testing.T) {
 
 func TestAnExpiredInviteIsRefusedAndDropped(t *testing.T) {
 	st := newGovernedProjectState(t)
-	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-old", orgNow().Add(time.Minute))
+	issueProjectInvite(t, st, ProjectRoleRead, "token-old", orgNow().Add(time.Minute))
 
 	_, _, err := st.AcceptProjectInvite(InviteDigest("token-old"), "bob", orgNow().Add(time.Hour))
 	if !errors.Is(err, ErrInviteExpired) {
@@ -98,7 +98,7 @@ func TestAnUnknownInviteTokenIsRefused(t *testing.T) {
 
 func TestAnInviteCannotAddAnUnregisteredPerson(t *testing.T) {
 	st := newGovernedProjectState(t)
-	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-ghost", orgNow().Add(time.Hour))
+	issueProjectInvite(t, st, ProjectRoleRead, "token-ghost", orgNow().Add(time.Hour))
 	if err := acceptInvite(st, "token-ghost", "ghost"); !errors.Is(err, ErrProjectMemberUnknown) {
 		t.Fatalf("accept by an unregistered person = %v, want ErrProjectMemberUnknown", err)
 	}
@@ -107,7 +107,7 @@ func TestAnInviteCannotAddAnUnregisteredPerson(t *testing.T) {
 func TestADemotedIssuerCannotLetAnInviteJoin(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleAdmin, "alice", orgNow()))
-	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-dan", orgNow().Add(time.Hour))
+	issueProjectInvite(t, st, ProjectRoleRead, "token-dan", orgNow().Add(time.Hour))
 	must(t, st.SetProjectMemberRole("herrscher", "alice", ProjectRoleWrite, "bob", orgNow()))
 
 	if err := acceptInvite(st, "token-dan", "carol"); !errors.Is(err, ErrProjectRole) {
@@ -120,7 +120,7 @@ func TestADemotedIssuerCannotLetAnInviteJoin(t *testing.T) {
 
 func TestARevokedInviteNoLongerJoins(t *testing.T) {
 	st := newGovernedProjectState(t)
-	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-rev", orgNow().Add(time.Hour))
+	issueProjectInvite(t, st, ProjectRoleRead, "token-rev", orgNow().Add(time.Hour))
 
 	name, err := st.RevokeProjectInvite(InviteDigest("token-rev"), "alice")
 	must(t, err)
@@ -135,7 +135,7 @@ func TestARevokedInviteNoLongerJoins(t *testing.T) {
 func TestOnlyAnAdminRevokesAnInvite(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
-	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-keep", orgNow().Add(time.Hour))
+	issueProjectInvite(t, st, ProjectRoleRead, "token-keep", orgNow().Add(time.Hour))
 
 	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), "bob"); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("read-only member revoked an invite: %v, want ErrProjectRole", err)

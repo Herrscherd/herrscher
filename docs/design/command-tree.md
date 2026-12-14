@@ -263,19 +263,17 @@ Une PR par case de l'issue, dans cet ordre. La première case, celle de ce docum
 
 Les PR 6 et 7 peuvent se faire en parallèle avec la PR 8 à condition de ne pas toucher les mêmes fichiers. Les PR 8 et 9 ne touchent pas l'autorisation.
 
-## 8. Décisions ouvertes qui demandent un arbitrage
+## 8. Décisions arrêtées
 
-Ces points changent le contenu du code. Chacun a une recommandation.
-
-- D1. Abaisser un rôle dans l'arbre. Le cas `role map` l'exige. Recommandation : un geste explicite dédié (par exemple un appel distinct de `Role`), relu par la PR 1 et couvert par un test de l'oracle, pour qu'un abaissement ne passe jamais par une simple redéfinition.
-- D2. Forme de `Agents`. L'exemple de l'issue utilise `AgentsRead` et `AgentsNever`. Recommandation : trois valeurs (`Run`, `Ask`, `Never`) et la lecture seule portée par `Reads()`, pour ne pas dupliquer le même fait en deux endroits.
-- D3. Rôles humains ou rôles tout court. Recommandation : `Role` ne contient que les quatre rôles humains. `agent` et `steward` ne sont pas des rôles de l'arbre mais des principaux dont la règle est `Agents`. `local` reste `owner`.
-- D4. Héritage de `Reach`. La valeur zéro de `UIReach` signifie « propriétaire seul », pas « non renseigné ». Recommandation : un drapeau de présence, ou un type à trois états, pour distinguer « hérite » de « propriétaire seul ». Sinon l'héritage ne peut pas être exprimé.
-- D5. Paramètres. Recommandation : pas d'héritage par défaut ; un paramètre commun se déclare sur chaque sous-commande, ou sur un bloc `Shared` explicite. Les textes de paramètres sans chemin (`ParamAgentName`, etc.) gardent une clé nommée à part.
-- D6. Connecteurs. Recommandation : hors périmètre de cette série. `OperationSpec` reste séparé, mais son `Access` doit être construit à partir du même type `Access` que l'arbre. Une PR ultérieure traitera leur fusion.
-- D7. Contributions sans déclaration. Recommandation : reproduire aujourd'hui le comportement (`Role = Operator`, `Agents = Run`, pour que les plugins existants gardent leurs droits), et rendre la déclaration obligatoire dans une version ultérieure annoncée.
-- D8. Plafond de rôle pour les sessions. Aujourd'hui, une session n'exécute que des verbes de `agentVerbs`, tous au niveau `Member` ou en dessous, mais elle exécute aussi toute contribution non refusée, quel que soit le rôle de la contribution. Question : faut-il un plafond (`Agents = Run` impose `Role` au plus égal à `Member`), au prix d'une déclaration explicite pour les contributions ? Recommandation : pas de plafond automatique en PR 1, et une liste des feuilles concernées produite par l'oracle avant toute décision.
-- D9. Transport vers les plugins. Il faut confirmer si les commandes contribuées voyagent en mémoire (Go) ou en JSON, et quel format de catalogue porte le texte d'un plugin. Recommandation : la forme `Spec` sérialisée sert de contrat stable, et la déclaration Go reste une facilité de construction.
-- D10. Lecture seule. Recommandation : supprimer l'heuristique `readWords` et déclarer `Reads()` sur chaque feuille, avec un audit des verbes qui lisent sans mot-clé (`session get-mode`, `org members`, `worktree branches`). L'audit est une PR à part, pour qu'une erreur sorte dans l'oracle et non dans le produit.
-- D11. Retrait de `New` et `Cmd`. Recommandation : garder la passerelle au moins une version après la migration des plugins, puis retirer en version majeure du contrat si un module externe l'utilise encore.
-- D12. Corrections à apporter à l'issue (à faire par le mainteneur de l'issue si voulu, sans commentaire de ma part sur l'issue) : `seed_command.go` n'existe pas ; la réservation de famille est dans `core/host/cli.go`, pas dans `usage.go` ; les exemples `contracts.Family(...)`, `.Run(...)`, `contracts.Viewer`, `contracts.Member`, `AgentsRead` et `AgentsNever` ne correspondent pas à l'API v0.84.0, où le handler se pose avec `Do`.
+- D1. Un rôle ne s'abaisse que par un geste explicite distinct de `Role` (`LowerRole`), couvert par un test de l'oracle. Une redéfinition ordinaire ne peut que monter.
+- D2. `Agents` a trois valeurs : `Run`, `Ask`, `Never`. La lecture seule est portée par `Reads()` et nulle part ailleurs.
+- D3. `Role` ne contient que les quatre rôles humains. `agent` et `steward` sont des principaux réglés par `Agents`, `local` vaut `owner`.
+- D4. `Reach` est un type à trois états dont la valeur zéro signifie « hérite ». « Propriétaire seul » devient une valeur nommée.
+- D5. Les paramètres ne s'héritent pas. Un paramètre commun passe par un bloc `Shared` explicite sur le parent.
+- D6. Les connecteurs restent hors de cette série, mais `OperationSpec.Access` est construit à partir du type `Access` de l'arbre dès la PR contrat.
+- D7. Une contribution sans déclaration garde le comportement actuel (`Role = Operator`, `Agents = Run`). La déclaration devient obligatoire à la PR qui retire `contracts.New`.
+- D8. Pas de plafond automatique en PR 1. L'oracle produit la liste des feuilles `Agents = Run` au dessus de `Member`, et la décision se prend sur cette liste.
+- D9. La forme `Spec` sérialisée en JSON est le contrat stable vers les plugins. La déclaration Go n'est qu'une facilité de construction. Le texte d'un plugin vit dans son catalogue, à la clé déduite du chemin.
+- D10. L'heuristique `readWords` disparaît : `Reads()` est déclaré sur chaque feuille, après une PR d'audit des verbes qui lisent sans mot-clé.
+- D11. `contracts.New` et `Cmd` sont retirés dès que tous les plugins du projet sont migrés. Tous les dépôts étant privés et internes, aucune version de transition n'est gardée.
+- D12. L'exemple de code de l'issue décrit l'API cible, pas l'API actuelle. Les références de fichiers erronées de l'issue sont corrigées dans son corps.

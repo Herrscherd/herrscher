@@ -33,7 +33,7 @@ func openStore(t *testing.T) (*Store, string) {
 func appendAll(t *testing.T, store *Store, connection string, records ...any) {
 	t.Helper()
 	for _, record := range records {
-		if err := store.Append(connection, record); err != nil {
+		if _, err := store.Append(connection, record); err != nil {
 			t.Fatalf("Append: %v", err)
 		}
 	}
@@ -350,7 +350,7 @@ func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
+	_, err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
 	if !errors.Is(err, ErrRecordTooLarge) {
 		t.Fatalf("Append = %v, want ErrRecordTooLarge", err)
 	}
@@ -511,28 +511,44 @@ func holdRead(t *testing.T, store *Store, read func() error) *heldRead {
 	return held
 }
 
-func (h *heldRead) finish() error {
-	close(h.gate)
-	return <-h.outcome
-}
-
-func appendWhileReadHeld(t *testing.T, store *Store, connection string, record any) {
+func (h *heldRead) finish(t *testing.T) error {
 	t.Helper()
-	appended := make(chan error, 1)
-	go func() {
-		appended <- store.Append(connection, record)
-	}()
+	close(h.gate)
 	select {
-	case err := <-appended:
-		if err != nil {
-			t.Fatalf("Append: %v", err)
-		}
+	case err := <-h.outcome:
+		return err
 	case <-time.After(writeWaitLimit):
-		t.Fatal("Append waited for a read in progress")
+		t.Fatal("held read did not return once released")
+		return nil
 	}
 }
 
-func appendRaw(t *testing.T, store *Store, connection string, content string) {
+type appendOutcome struct {
+	result AppendResult
+	err    error
+}
+
+func appendWhileReadHeld(t *testing.T, store *Store, record any) AppendResult {
+	t.Helper()
+	const connection = "provider:arbor"
+	appended := make(chan appendOutcome, 1)
+	go func() {
+		result, err := store.Append(connection, record)
+		appended <- appendOutcome{result: result, err: err}
+	}()
+	select {
+	case outcome := <-appended:
+		if outcome.err != nil {
+			t.Fatalf("Append: %v", outcome.err)
+		}
+		return outcome.result
+	case <-time.After(writeWaitLimit):
+		t.Fatal("Append waited for a read in progress")
+		return AppendResult{}
+	}
+}
+
+func appendRaw(t *testing.T, store *Store, connection, content string) {
 	t.Helper()
 	file, err := os.OpenFile(store.path(connection), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
 	if err != nil {
@@ -574,8 +590,8 @@ func TestAppendDoesNotWaitForAPublicReadInProgress(t *testing.T) {
 	for _, read := range publicReads(store, connection) {
 		t.Run(read.name, func(t *testing.T) {
 			held := holdRead(t, store, read.run)
-			appendWhileReadHeld(t, store, connection, entry{Seq: 2})
-			if err := held.finish(); err != nil {
+			appendWhileReadHeld(t, store, entry{Seq: 2})
+			if err := held.finish(t); err != nil {
 				t.Fatalf("held %s: %v", read.name, err)
 			}
 		})
@@ -594,8 +610,8 @@ func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
 			records, _, err = store.Read(connection, 0)
 			return err
 		})
-		appendWhileReadHeld(t, store, connection, entry{Seq: 2})
-		if err := held.finish(); err != nil {
+		appendWhileReadHeld(t, store, entry{Seq: 2})
+		if err := held.finish(t); err != nil {
 			t.Fatalf("held Read: %v", err)
 		}
 		if got := decodeSeqs(t, records); !slices.Equal(got, []int{1}) {
@@ -612,8 +628,8 @@ func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
 			found, err = store.HasCalls(connection)
 			return err
 		})
-		appendWhileReadHeld(t, store, connection, entry{Seq: 1})
-		if err := held.finish(); err != nil {
+		appendWhileReadHeld(t, store, entry{Seq: 1})
+		if err := held.finish(t); err != nil {
 			t.Fatalf("held HasCalls: %v", err)
 		}
 		if found {
@@ -631,7 +647,7 @@ func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
 			return err
 		})
 		appendRaw(t, store, connection, strings.Repeat("a", maxJournalLine+1)+"\n")
-		if err := held.finish(); err != nil {
+		if err := held.finish(t); err != nil {
 			t.Fatalf("held SkippedLines: %v", err)
 		}
 		if skipped != 0 {
@@ -640,7 +656,7 @@ func TestPublicReadsIgnoreRecordsAppendedAfterTheyStart(t *testing.T) {
 	})
 }
 
-func TestAppendAcceptsRecordWhenRotationIsBlockedByAHeldRead(t *testing.T) {
+func TestAppendDuringAHeldReadKeepsTheRecord(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
 	path := store.path(connection)
@@ -652,12 +668,22 @@ func TestAppendAcceptsRecordWhenRotationIsBlockedByAHeldRead(t *testing.T) {
 		snapshot, _, err = store.Read(connection, 0)
 		return err
 	})
-	appendWhileReadHeld(t, store, connection, entry{Seq: 2, Padding: strings.Repeat("x", 300<<10)})
-	if err := held.finish(); err != nil {
+	result := appendWhileReadHeld(t, store, entry{Seq: 2, Padding: strings.Repeat("x", 300<<10)})
+	if err := held.finish(t); err != nil {
 		t.Fatalf("held Read: %v", err)
 	}
 	if got := decodeSeqs(t, snapshot); !slices.Equal(got, []int{1}) {
 		t.Fatalf("held Read returned %v, want the snapshot [1]", got)
+	}
+
+	_, statErr := os.Stat(path + rotatedSuffix)
+	rotated := statErr == nil
+	if runtime.GOOS == "windows" {
+		if rotated || result.RotationDeferred == nil {
+			t.Fatalf("Append under a held read rotated %v with deferred %v, want no rotation and the deferral reported", rotated, result.RotationDeferred)
+		}
+	} else if !rotated || result.RotationDeferred != nil {
+		t.Fatalf("Append under a held read rotated %v with deferred %v, want the rename to succeed with nothing deferred", rotated, result.RotationDeferred)
 	}
 
 	records, _, err := store.Read(connection, 0)
@@ -687,7 +713,7 @@ func TestAppendAcceptsRecordWhenRotationIsBlockedByAHeldRead(t *testing.T) {
 
 func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("Windows defers a rotation while a read holds the journal, see TestAppendAcceptsRecordWhenRotationIsBlockedByAHeldRead")
+		t.Skip("Windows defers a rotation while a read holds the journal, see TestAppendDuringAHeldReadKeepsTheRecord")
 	}
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
@@ -704,8 +730,8 @@ func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
 		snapshot, _, err = store.Read(connection, 0)
 		return err
 	})
-	appendWhileReadHeld(t, store, connection, entry{Seq: 4, Padding: padding})
-	if err := held.finish(); err != nil {
+	appendWhileReadHeld(t, store, entry{Seq: 4, Padding: padding})
+	if err := held.finish(t); err != nil {
 		t.Fatalf("held read: %v", err)
 	}
 	if got := decodeSeqs(t, snapshot); !slices.Equal(got, []int{1, 2, 3}) {
@@ -736,10 +762,17 @@ func TestAppendKeepsTheRecordWhenRotationFailsWithinTheBound(t *testing.T) {
 	appendAll(t, store, connection, entry{Seq: 1, Padding: strings.Repeat("x", 900<<10)})
 	blocker := blockRotation(t, store, connection)
 
-	if err := store.Append(connection, entry{Seq: 2, Padding: strings.Repeat("x", 300<<10)}); err != nil {
+	result, err := store.Append(connection, entry{Seq: 2, Padding: strings.Repeat("x", 300<<10)})
+	if err != nil {
 		t.Fatalf("Append = %v, want the record kept while the rotation is blocked", err)
 	}
-	if err := os.Remove(blocker); err != nil {
+	if result.RotationDeferred == nil {
+		t.Fatal("Append reported no deferred rotation while the rename was blocked")
+	}
+	if errors.Is(result.RotationDeferred, ErrRotationBlocked) {
+		t.Fatalf("deferred rotation %v is reported as blocked, want it kept within the bound", result.RotationDeferred)
+	}
+	if err = os.Remove(blocker); err != nil {
 		t.Fatal(err)
 	}
 	appendAll(t, store, connection, entry{Seq: 3})
@@ -762,7 +795,7 @@ func TestAppendRefusesWhenRotationFailsPastTheBound(t *testing.T) {
 	}
 	blockRotation(t, store, connection)
 
-	if err := store.Append(connection, entry{Seq: 2}); !errors.Is(err, ErrRotationBlocked) {
+	if _, err := store.Append(connection, entry{Seq: 2}); !errors.Is(err, ErrRotationBlocked) {
 		t.Fatalf("Append = %v, want ErrRotationBlocked", err)
 	}
 	info, err := os.Stat(path)
@@ -774,7 +807,7 @@ func TestAppendRefusesWhenRotationFailsPastTheBound(t *testing.T) {
 	}
 }
 
-func writeJournal(t *testing.T, path string, content string) {
+func writeJournal(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), fileMode); err != nil {
 		t.Fatal(err)

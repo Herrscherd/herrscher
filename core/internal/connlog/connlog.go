@@ -36,6 +36,11 @@ var ErrRecordTooLarge = errors.New("connection journal record is too large to re
 // ErrRotationBlocked reports a journal that stays past twice its size limit because a reader holds it open and it cannot rotate.
 var ErrRotationBlocked = errors.New("connection journal rotation is blocked")
 
+// AppendResult reports what Append kept back beyond writing the record: a RotationDeferred error means the record went into the current journal because the rename failed within the bound.
+type AppendResult struct {
+	RotationDeferred error
+}
+
 // Store is a directory holding one journal per connection.
 type Store struct {
 	dir        string
@@ -54,15 +59,15 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir, checkpoint: func() {}}, nil
 }
 
-// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read would skip.
-func (s *Store) Append(connection string, record any) error {
+// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read would skip, and reports in the result a rotation deferred while the record is kept.
+func (s *Store) Append(connection string, record any) (AppendResult, error) {
 	line, err := json.Marshal(record)
 	if err != nil {
-		return errors.Join(ErrEncode, err)
+		return AppendResult{}, errors.Join(ErrEncode, err)
 	}
 	line = append(line, '\n')
 	if len(line) > maxJournalLine {
-		return fmt.Errorf("%w: %d bytes, limit %d", ErrRecordTooLarge, len(line), maxJournalLine)
+		return AppendResult{}, fmt.Errorf("%w: %d bytes, limit %d", ErrRecordTooLarge, len(line), maxJournalLine)
 	}
 
 	s.mu.Lock()
@@ -70,21 +75,30 @@ func (s *Store) Append(connection string, record any) error {
 	path := s.path(connection)
 	size, err := fileSize(path)
 	if err != nil {
-		return err
+		return AppendResult{}, err
 	}
+	var result AppendResult
 	if grown := size + int64(len(line)); size > 0 && grown > maxJournal {
-		if err := rotate(path, grown); err != nil {
-			return err
+		result, err = rotate(path, grown)
+		if err != nil {
+			return AppendResult{}, err
 		}
 	}
-	return appendLine(path, line)
+	if err := appendLine(path, line); err != nil {
+		return AppendResult{}, err
+	}
+	return result, nil
 }
 
-func rotate(path string, grownSize int64) error {
-	if err := os.Rename(path, path+rotatedSuffix); err != nil && grownSize > maxUnrotatedJournal {
-		return fmt.Errorf("%w: %w", ErrRotationBlocked, err)
+func rotate(path string, grownSize int64) (AppendResult, error) {
+	renameErr := os.Rename(path, path+rotatedSuffix)
+	if renameErr == nil {
+		return AppendResult{}, nil
 	}
-	return nil
+	if grownSize > maxUnrotatedJournal {
+		return AppendResult{}, fmt.Errorf("%w: %w", ErrRotationBlocked, renameErr)
+	}
+	return AppendResult{RotationDeferred: fmt.Errorf("rotate connection journal: %w", renameErr)}, nil
 }
 
 // Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less, with the number of lines too long to read back that it skipped.

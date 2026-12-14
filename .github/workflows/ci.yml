@@ -175,7 +175,7 @@ jobs:
       - name: Memory cut route reaches the cut body through the default store (Obsidian file URL on Windows)
         run: go test -v -count=1 -run '^TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore$' ./core/host/
       - name: Connection journal keeps appending while a read holds it (Windows sharing, rotation blocked)
-        run: go test -v -count=1 -run '^(TestAppendDoesNotWaitForAPublicReadInProgress|TestPublicReadsIgnoreRecordsAppendedAfterTheyStart|TestAppendAcceptsRecordWhenRotationIsBlockedByAHeldRead|TestAppendKeepsTheRecordWhenRotationFailsWithinTheBound|TestAppendRefusesWhenRotationFailsPastTheBound)$' ./core/internal/connlog/
+        run: go test -v -count=1 -run '^(TestAppendDoesNotWaitForAPublicReadInProgress|TestPublicReadsIgnoreRecordsAppendedAfterTheyStart|TestAppendDuringAHeldReadKeepsTheRecord|TestAppendKeepsTheRecordWhenRotationFailsWithinTheBound|TestAppendRefusesWhenRotationFailsPastTheBound)$' ./core/internal/connlog/
   js-wasm-lock:
     runs-on: ubuntu-latest
     steps:

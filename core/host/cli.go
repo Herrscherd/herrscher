@@ -37,6 +37,7 @@ type hostDeps struct {
 	notices    *noticeSlot
 	connectors *connectorHost
 	moves      *moveRuns
+	uiRejected func() []uiRejection
 }
 
 type coordinatorSlot struct {
@@ -109,6 +110,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err := addVerbs(reg, append(append(fileVerbs(sessions.cliMessages, options, notices), options.HostCommands...), memorySearchVerb(sessions.messages, sessions.cliMessages, options.live.Get), whoamiVerb(sessions.cliMessages, options.operatorLanguage, hostState), commandsVerb(sessions.cliMessages, options.live.Get, reg), healthVerb(options.health), usageVerb(options.usage))...); err != nil {
 		return nil, hostDeps{}, err
 	}
+	var hosted *connectorHost
+	uiCmds, uiRejected := uiVerbs(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
+	if err := addVerbs(reg, uiCmds...); err != nil {
+		return nil, hostDeps{}, err
+	}
 	memoryVerbs := contracts.Default.MemoryVerbs()
 	hosted, hostErr := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
 	if hostErr != nil {
@@ -126,7 +132,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves}, nil
+	return reg, hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter) error {
@@ -167,7 +173,8 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd, openFamilies map[string]bool) error {
 	families := reg.Families()
 	var refused []error
-	for _, cmd := range cmds {
+	for index := range cmds {
+		cmd := &cmds[index]
 		if len(cmd.Path) > 0 && families[cmd.Path[0]] && !openFamilies[cmd.Path[0]] {
 			refused = append(refused, &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]})
 			continue
@@ -176,7 +183,7 @@ func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contr
 			refused = append(refused, &pluginPathOverlapError{messages: messages, Path: strings.Join(cmd.Path, " "), Existing: strings.Join(existing, " ")})
 			continue
 		}
-		if err := reg.Add(cmd); err != nil {
+		if err := reg.Add(*cmd); err != nil {
 			return err
 		}
 		reg.MarkContributed(cmd.Path)
@@ -188,9 +195,10 @@ func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, famili
 	var kept []contracts.Cmd
 	var refused []error
 	noticed := make(map[string]bool)
-	for _, cmd := range cmds {
+	for index := range cmds {
+		cmd := &cmds[index]
 		if len(cmd.Path) == 0 || !slices.Contains(families, cmd.Path[0]) {
-			kept = append(kept, cmd)
+			kept = append(kept, *cmd)
 			continue
 		}
 		kind := cmd.Path[0]
@@ -219,8 +227,8 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 }
 
 func addVerbs(reg *cli.Registry, cmds ...contracts.Cmd) error {
-	for _, cmd := range cmds {
-		if err := reg.Add(cmd); err != nil {
+	for index := range cmds {
+		if err := reg.Add(cmds[index]); err != nil {
 			return err
 		}
 	}

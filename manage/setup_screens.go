@@ -596,7 +596,8 @@ func (model *setupModel) refusal(mod *setupModule) *contracts.SetupMessage {
 		return nil
 	}
 	config := contracts.PluginConfig{Settings: make(map[string]string)}
-	for _, setting := range mod.plugin.Manifest.Config {
+	for index := range mod.plugin.Manifest.Config {
+		setting := &mod.plugin.Manifest.Config[index]
 		config.Settings[setting.Key] = setting.Default
 		if value := model.draft.applied(setting.Env); value != "" {
 			config.Settings[setting.Key] = value

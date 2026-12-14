@@ -351,9 +351,9 @@ func setupEnvKeys(modules setupModules) []string {
 		}
 	}
 	for _, mod := range modules.configurable() {
-		for _, setting := range mod.plugin.Manifest.Config {
-			if setting.Env != "" && mod.screen().Validate != nil {
-				keys = append(keys, setting.Env)
+		for index := range mod.plugin.Manifest.Config {
+			if env := mod.plugin.Manifest.Config[index].Env; env != "" && mod.screen().Validate != nil {
+				keys = append(keys, env)
 			}
 		}
 	}

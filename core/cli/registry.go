@@ -54,9 +54,9 @@ func (r *Registry) Contributed(path []string) bool {
 
 // Overlap returns the registered path that path extends, or that extends path, when one exists.
 func (r *Registry) Overlap(path []string) ([]string, bool) {
-	for _, cmd := range r.cmds {
-		if overlapping(cmd.Path, path) {
-			return cmd.Path, true
+	for index := range r.cmds {
+		if overlapping(r.cmds[index].Path, path) {
+			return r.cmds[index].Path, true
 		}
 	}
 	return nil, false
@@ -195,14 +195,14 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 	if len(cmd.Path) == 0 {
 		return errEmptyPath
 	}
-	for _, e := range r.cmds {
-		if key(e.Path) == key(cmd.Path) {
+	for index := range r.cmds {
+		if key(r.cmds[index].Path) == key(cmd.Path) {
 			return fmt.Errorf("%w %q", errDuplicateCommand, key(cmd.Path))
 		}
 	}
-	for _, registered := range r.cmds {
-		if r.contributed[key(registered.Path)] && overlapping(registered.Path, cmd.Path) {
-			return &ContributedClashError{Path: cmd.Path, Existing: registered.Path}
+	for index := range r.cmds {
+		if r.contributed[key(r.cmds[index].Path)] && overlapping(r.cmds[index].Path, cmd.Path) {
+			return &ContributedClashError{Path: cmd.Path, Existing: r.cmds[index].Path}
 		}
 	}
 	r.cmds = append(r.cmds, cmd)
@@ -212,7 +212,8 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 // Families returns the first word of every registered path.
 func (r *Registry) Families() map[string]bool {
 	families := make(map[string]bool, len(r.cmds))
-	for _, cmd := range r.cmds {
+	for index := range r.cmds {
+		cmd := r.cmds[index]
 		if len(cmd.Path) > 0 {
 			families[cmd.Path[0]] = true
 		}
@@ -476,7 +477,8 @@ func (r *Registry) Specs(lang i18n.Language) ([]Spec, error) {
 	}
 	var failures []error
 	out := make([]Spec, 0, len(r.cmds))
-	for _, cmd := range r.cmds {
+	for index := range r.cmds {
+		cmd := r.cmds[index]
 		help, err := r.helpText(translator, cmd.Help)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("command %q: %w", key(cmd.Path), err))
@@ -540,7 +542,8 @@ func (r *Registry) Help(lang i18n.Language) (string, error) {
 	}
 	var failures []error
 	lines := make([]string, 0, len(r.cmds))
-	for _, cmd := range r.cmds {
+	for index := range r.cmds {
+		cmd := r.cmds[index]
 		var line strings.Builder
 		line.WriteString("  " + strings.Join(cmd.Path, " "))
 		for _, param := range cmd.Params {
@@ -645,4 +648,9 @@ func Plain(res contracts.Result, err error) (string, error) {
 		return "", Localize(messages, err, i18n.English)
 	}
 	return Text(res, i18n.English)
+}
+
+// Commands returns a copy of the commands the registry holds, in registration order.
+func (r *Registry) Commands() []contracts.Cmd {
+	return slices.Clone(r.cmds)
 }

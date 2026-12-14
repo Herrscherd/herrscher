@@ -34,6 +34,7 @@ const (
 	UsageEnvVerbs         = "cli.usage.env.verbs"
 	UsageConfigVerbs      = "cli.usage.config.verbs"
 	UsageSetVerbs         = "cli.usage.set.verbs"
+	UsageUIVerbs          = "cli.usage.ui.verbs"
 	UsageVaultVerbs       = "cli.usage.vault.verbs"
 	UsageMCPVerbs         = "cli.usage.mcp.verbs"
 	UsageServe            = "cli.usage.serve"
@@ -91,6 +92,7 @@ func usageKeys() map[Key][]string {
 		UsageEnvVerbs:         nil,
 		UsageConfigVerbs:      nil,
 		UsageSetVerbs:         nil,
+		UsageUIVerbs:          nil,
 		UsageVaultVerbs:       nil,
 		UsageMCPVerbs:         nil,
 		UsageServe:            nil,

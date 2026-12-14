@@ -1157,3 +1157,61 @@ func TestTheLevelCheckOfSessionCreateReachesMemberAndAgentAtWriteAndRefusesAdmin
 		}
 	}
 }
+
+func TestTheCatalogIsReadByEveryRoleThatReadsTheContributions(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	session := SessionPrincipal("revue")
+	cases := []struct {
+		principal Principal
+		role      Role
+	}{
+		{human, RoleViewer},
+		{human, RoleMember},
+		{human, RoleOperator},
+		{human, RoleOwner},
+		{session, RoleAgent},
+		{session, RoleSteward},
+	}
+	for _, tc := range cases {
+		contributions, _ := Decide(req(tc.principal, "ui", "contributions"), tc.role)
+		catalog, _ := Decide(req(tc.principal, "ui", "catalog"), tc.role)
+		if !contributions || catalog != contributions {
+			t.Errorf("%s ui catalog = %v, ui contributions = %v", tc.role, catalog, contributions)
+		}
+	}
+}
+
+func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	session := SessionPrincipal("revue")
+	cases := []struct {
+		principal Principal
+		role      Role
+		reads     bool
+		writes    bool
+	}{
+		{human, RoleViewer, true, false},
+		{human, RoleMember, true, true},
+		{human, RoleOperator, true, true},
+		{human, RoleOwner, true, true},
+		{session, RoleAgent, false, false},
+		{session, RoleSteward, false, false},
+	}
+	for _, tc := range cases {
+		if ok, _ := Decide(req(tc.principal, "ui", "contributions"), tc.role); !ok {
+			t.Errorf("%s refused ui contributions", tc.role)
+		}
+		if ok, _ := Decide(req(tc.principal, "ui", "prefs", "get"), tc.role); ok != tc.reads {
+			t.Errorf("%s ui prefs get = %v, want %v", tc.role, ok, tc.reads)
+		}
+		for _, verb := range []string{"set", "reset"} {
+			request := req(tc.principal, "ui", "prefs", verb)
+			if ok, _ := Decide(request, tc.role); ok != tc.writes {
+				t.Errorf("%s ui prefs %s = %v, want %v", tc.role, verb, ok, tc.writes)
+			}
+			if Escalable(request, tc.role) {
+				t.Errorf("%s may ask for ui prefs %s", tc.role, verb)
+			}
+		}
+	}
+}

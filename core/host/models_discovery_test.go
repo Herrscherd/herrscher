@@ -431,9 +431,11 @@ func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 
 func modelsVerb(t *testing.T, verb string) contracts.Cmd {
 	t.Helper()
-	for _, cmd := range ModelsCommands(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English)) {
+	verbs := ModelsCommands(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English))
+	for index := range verbs {
+		cmd := &verbs[index]
 		if len(cmd.Path) == 2 && cmd.Path[1] == verb {
-			return cmd
+			return *cmd
 		}
 	}
 	t.Fatalf("no models %s verb", verb)

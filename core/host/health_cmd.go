@@ -11,7 +11,7 @@ import (
 )
 
 func healthVerb(source *healthSource) contracts.Cmd {
-	return contracts.New("health").
+	return contracts.New("health").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpHealth).
 		Param(healthParamDeep, clitext.CmdHelpHealthDeep, false).
 		Param(healthParamOrigin, clitext.CmdHelpHealthRepo, false).

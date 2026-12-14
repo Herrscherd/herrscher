@@ -86,6 +86,10 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.principal_missing":               nil,
 		"cli.host.fault.principal_example":               nil,
 		"cli.host.fault.local_principal_role":            nil,
+		"cli.host.fault.ui_profile_too_large":            nil,
+		"cli.host.fault.ui_profile_not_json":             nil,
+		"cli.host.fault.ui_profile_no_person":            nil,
+		"cli.host.fault.ui_catalog":                      nil,
 		"cli.host.fault.env_key":                         nil,
 		"cli.host.fault.env_value":                       nil,
 		"cli.host.fault.env_no_file":                     nil,
@@ -97,7 +101,6 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.env_request_unheard":             nil,
 		"cli.host.fault.env_quote":                       nil,
 		"cli.host.fault.self_tools_silent":               nil,
-		"cli.host.fault.access_refusal_text_unavailable": nil,
 		"cli.host.fault.source_not_set":                  nil,
 		"cli.host.fault.worktree_subcommand":             nil,
 		"cli.host.fault.worktree_materialize_required":   nil,
@@ -145,5 +148,6 @@ func hostErrKeys() map[Key][]string {
 		"cli.host.fault.empty_shell_command":             nil,
 		"cli.host.fault.unknown_shell_session":           nil,
 		"cli.host.fault.remote_shell_session":            nil,
+		"cli.host.fault.access_refusal_text_unavailable": nil,
 	}
 }

@@ -147,7 +147,9 @@ var (
 
 func coreEnvVars() []EnvVar {
 	vars := []EnvVar{{Key: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID}}
-	for _, setting := range scope.LaunchSettings() {
+	launchSettings := scope.LaunchSettings()
+	for index := range launchSettings {
+		setting := &launchSettings[index]
 		vars = append(vars, EnvVar{Key: setting.Env, Help: setting.Help})
 	}
 	return vars
@@ -158,7 +160,8 @@ func renderEnvTemplate(vars []EnvVar) string {
 	buf.WriteString("# herrscher daemon settings: keep private (chmod 600), never commit.\n")
 	buf.WriteString("# Secrets are not written here: store each one with herrscher env set KEY.\n")
 	buf.WriteString("# Fill these in, then restart the service.\n")
-	for _, value := range vars {
+	for index := range vars {
+		value := &vars[index]
 		if vault.IsSecretEnv(value.Key) {
 			continue
 		}
@@ -820,7 +823,8 @@ func registryEnvVars(translator *clitext.Translator) ([]EnvVar, error) {
 func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, seen map[string]bool) ([]EnvVar, []error) {
 	var out []EnvVar
 	var failures []error
-	for _, setting := range gateway.Manifest.Config {
+	for index := range gateway.Manifest.Config {
+		setting := &gateway.Manifest.Config[index]
 		if setting.Env == "" || seen[setting.Env] {
 			continue
 		}

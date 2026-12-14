@@ -295,6 +295,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.rtk = reusedFor(rtkReuse, time.Now, measuredRTK)
 	inputs.ledger = options.usage.ledger
 	inputs.selfToolsAnswer = askSelfToolsServer
+	inputs.interfaces = deps.uiRejected
 	options.health.bind(inputs)
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry

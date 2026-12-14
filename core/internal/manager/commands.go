@@ -85,7 +85,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param("name", clitext.CmdParamSessionRenameName, true).
 			Param("to", clitext.CmdParamSessionRenameTo, true).
 			Do(h.sessionRenameRun),
-		contracts.New("session", "list").
+		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).
 			Help(clitext.CmdHelpSessionList).
 			Do(h.sessionListRun),
 		contracts.New("session", "who").

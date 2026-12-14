@@ -46,8 +46,8 @@ func runText(r *cli.Registry, path []string, input contracts.Input) (string, err
 func build(t *testing.T, cmds ...contracts.Cmd) *cli.Registry {
 	t.Helper()
 	r := cli.NewRegistry(clitext.NewMessages())
-	for _, c := range cmds {
-		if err := r.Add(c); err != nil {
+	for index := range cmds {
+		if err := r.Add(cmds[index]); err != nil {
 			t.Fatal(err)
 		}
 	}

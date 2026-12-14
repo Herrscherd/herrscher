@@ -201,6 +201,103 @@ binary built without a module still offer it: the module shows by its path, and
 its screen appears once it is compiled in. A test compares the list with what the
 plugins of this build declare.
 
+## Declaring an interface
+
+A plugin that has something to show in the desktop app ships a `ui/` folder and
+hands it to the registry as `Plugin.UI`: a `ui.json` that places its views, rail
+entries, settings pages, panels, menus, palette actions, status items, notice
+categories and widgets, and an `icons/` folder of SVG files. A plugin with no
+screen sets nothing. The format and its rules are in the README of
+herrscher-contracts, under "Interface contributed by a plugin".
+
+At startup, `contracts.ValidateSettings` runs on every plugin next to the other
+declarations, and an invalid setting refuses the start with the plugin named. A
+screen never stops the daemon: once the registry is complete, `herrscher ui
+contributions` loads every interface with `contracts.LoadUI` and checks its
+verbs. A verb belongs to a plugin when the plugin contributes it under its kind
+(`["drive", "list"]`) or when it is a verb of the plugin's connector, whatever
+the connector's family, as long as the daemon hosts that connector. A native
+verb belongs to no plugin, even when a plugin's kind is the native family. Each
+verb declares its reach, the plugin interfaces allowed to use it: `UIReachAll()`
+opens it to every plugin, `UIReachPlugins(kinds...)` names the plugin kinds, and
+`UIReachNone()` opens it to none. The zero value opens it to the owning plugin
+only. A binding may read a verb only when the verb is read-only and its reach
+includes the interface's plugin, and an action may run a verb only when its
+reach includes that plugin. A native verb without a declared reach is usable by
+no interface. The native verbs opened to all are `health`, `skill list`,
+`memory search`, `session list`, `session overview`, `session changes`,
+`connection list` and `worktree list`. A broken `ui.json`, an unsafe icon, a
+text missing from the catalog, an English catalog that cannot be read or exceeds
+256 KiB, or a verb out of reach leaves that interface out, and the others are
+still served. Each left-out interface gets a warning in the log the first time
+`ui contributions` runs, and a degraded check in the `interfaces` group of
+`herrscher health`, which names the reason (declaration, icon, text, catalog or
+verb). The desktop Health view shows the same checks. The host names no plugin.
+
+`herrscher ui contributions --json` prints the list, the `UIContributions` message
+of the protocol. Every role may read it.
+
+The client receives the catalogs of those plugins through `herrscher ui catalog
+--json`, which prints the `UICatalog` message: one bundle per plugin that `ui
+contributions` serves, holding its messages in the language of the caller (the
+language of the request, else the daemon's own). Each message gives the text of
+every plural form the catalog defines. A key the caller's language lacks is
+given in English, one key at a time. The fallback to the English file applies
+only to a message with no `other` form, which replaces the caller's file as a
+whole with a warning in the log. The English file is checked with the interface,
+so a broken English file leaves the whole interface out. A file in another
+language that does not parse leaves only that plugin's bundle out of the catalog,
+with a warning in the log. Every role may read it.
+
+`herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
+keep the interface profile of the caller: one JSON value per person, at most
+256 KiB, that the app writes and reads back. The host checks that it is JSON and
+never reads it further. The local socket keeps the profile of the person it is
+linked to, `local` when it is linked to none; a remote caller linked to no person
+has no profile. A viewer reads the profile, a member and above also write it,
+and a session agent or steward may read the contributions but never touches a
+profile, not even through an approval. Staging files a crash left in the
+`interface` folder of the state directory are swept at startup.
+
+### The listing of a connector family
+
+A binding on `<family> list` reads the JSON that `<family> list --json` prints: an
+array with one object per instance the caller may see, in catalogue order. With no
+instance it is `[]`, never `null`. Each object has these fields:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `name` | string | always | the name of the instance |
+| `kind` | string | always | the kind of the instance |
+| `default` | string | always, `none` included | the access: `none`, `read`, `write` or `send` |
+| `folders` | array of strings | only when the instance exposes a folder | the folders it exposes |
+| `agents` | object, agent name to access | only when the caller is the operator and an agent has an entry, `none` included | the access of each agent that has one |
+| `needs_reconnect` | boolean | only when true | the sign in must be renewed |
+| `tokens_unreadable` | boolean | only when true | the stored tokens cannot be read |
+
+A pointer such as `/name`, `/kind` or `/default` resolves on every entry. `/folders/0`
+and `/agents/<agent>` resolve only where the field is present. A boolean absent from
+an entry means false.
+
+`default` is the access of the instance for an operator, and the access the caller
+itself holds for an agent, which sees no `agents`. The agent view carries
+`needs_reconnect` and `tokens_unreadable` too, computed for every caller and pinned by
+`core/connectors/listing_agent_test.go`.
+
+Every connector family serves this same listing. Each declared connector gets its own
+`list` verb (registered in `connectorVerbs.commands`, `core/host/connector_cmd.go`),
+which calls `connectorVerbs.list` (`core/host/connector_cmd.go`), which encodes the
+`[]connectors.Listing` of `Service.Visible` (`core/connectors/service.go`, type
+`Listing` in `core/connectors/instance.go`).
+
+`core/host/connector_list_json_test.go` pins the text: a renamed field, a `null` for
+the empty listing, a dropped `omitempty` on `folders` or `default`, a reordered
+catalogue or a changed type fails that test. The two flags `needs_reconnect` and
+`tokens_unreadable` are not set by that rig: `core/connectors/listing_agent_test.go`
+pins their names and their `true` value, so a renamed flag fails that test instead.
+`core/host/connector_list_agent_test.go` pins the agent view. A plugin that binds a
+pointer to this listing checks the pointer against this shape.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

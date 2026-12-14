@@ -6356,6 +6356,11 @@
     "other": "code forge"
   },
   {
+    "id": "cli.health.group.interfaces",
+    "description": "Name of the plugin interfaces group in health",
+    "other": "plugin interfaces"
+  },
+  {
     "id": "cli.health.facts.forge_source",
     "description": "Detail line of the code forge, Source is where its token comes from",
     "other": "token source: {{.Source}}"
@@ -10248,6 +10253,56 @@
     "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
   },
   {
+    "id": "cli.help.cmd.ui.contributions",
+    "description": "Help of the command ui contributions",
+    "other": "print the interface every plugin declares, as JSON, for the apps that draw it"
+  },
+  {
+    "id": "cli.help.cmd.ui.catalog",
+    "description": "Help of the command ui catalog",
+    "other": "print the messages of each plugin's catalog in your language, as JSON, for the apps that draw its interface"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.get",
+    "description": "Help of the command ui prefs get",
+    "other": "print your interface profile, as the app saved it"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.set",
+    "description": "Help of the command ui prefs set",
+    "other": "save your interface profile, a JSON value the daemon keeps without reading it"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.reset",
+    "description": "Help of the command ui prefs reset",
+    "other": "forget your interface profile, so the app starts from its defaults"
+  },
+  {
+    "id": "cli.help.param.ui.profile",
+    "description": "Help of the param profile of ui prefs set",
+    "other": "the profile to keep, a JSON value of at most 256 KiB"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_too_large",
+    "description": "Error of a host command shown to the operator (interface profile too large)",
+    "other": "the interface profile is larger than 256 KiB"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_not_json",
+    "description": "Error of a host command shown to the operator (interface profile not JSON)",
+    "other": "the interface profile is not a JSON value"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_no_person",
+    "description": "Error of a host command shown to the operator (caller linked to no person)",
+    "other": "this caller is linked to no person, so it has no interface profile: link it with `person link`"
+  },
+  {
+    "id": "cli.host.fault.ui_catalog",
+    "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
+    "other": "the plugin catalog is unreadable or larger than 256 KiB"
+  },
+  {
     "id": "cli.usage.group.access",
     "description": "Usage title: the commands on hosts and access",
     "other": "HOSTS AND ACCESS"
@@ -10316,6 +10371,11 @@
     "id": "cli.usage.config.verbs",
     "description": "Usage line: the config verbs",
     "other": "config.json values of the host"
+  },
+  {
+    "id": "cli.usage.ui.verbs",
+    "description": "Usage line: the ui verbs",
+    "other": "interface contributions, catalog and preferences"
   },
   {
     "id": "cli.usage.set.verbs",

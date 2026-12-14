@@ -1692,7 +1692,7 @@
   {
     "id": "org.owns_connections",
     "description": "org leave ou remove du dernier membre alors que l'organisation possède encore des connexions ; Name est l'organisation",
-    "other": "herrscher : {{.Name}} possède encore des connexions, son dernier membre ne peut donc pas partir ; retirez-les d'abord avec `herrscher connection remove`"
+    "other": "herrscher : {{.Name}} possède encore des connexions, son dernier membre ne peut donc pas partir : retirez-les d'abord avec `herrscher connection remove`, ou avec le verbe de retrait de leur source lorsqu'elles sont tenues ailleurs"
   },
   {
     "id": "org.member_missing",

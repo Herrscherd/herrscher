@@ -394,6 +394,9 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
+	if err = requireManage(ctx, store, connID); err != nil {
+		return err
+	}
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return err

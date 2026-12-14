@@ -1692,7 +1692,7 @@
   {
     "id": "org.owns_connections",
     "description": "org leave or remove of the last member while the organisation still owns connections; Name is the organisation",
-    "other": "herrscher: {{.Name}} still owns connections, so its last member cannot leave; remove them first with `herrscher connection remove`"
+    "other": "herrscher: {{.Name}} still owns connections, so its last member cannot leave: remove them first with `herrscher connection remove`, or with the remove verb of their source when they are stored elsewhere"
   },
   {
     "id": "org.member_missing",

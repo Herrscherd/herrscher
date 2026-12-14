@@ -40,31 +40,6 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 	}
 }
 
-func TestAnExMembersOnceGrantIsNotSpent(t *testing.T) {
-	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
-		t.Fatal(err)
-	}
-	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	sessions := accessTestSessions(&clock)
-	grant := state.AccessGrant{Connection: shareTestConnection, Person: reviewAna, Kind: state.AccessGrantOnce, Level: string(accessLevel), Expires: clock.Add(time.Hour)}
-	if err := store.PutAccessGrant(grant, clock); err != nil {
-		t.Fatal(err)
-	}
-	req := accessTestRequest(store, sessions)
-	req.Person = reviewAna
-	if _, err := accessLease(context.Background(), req, accessLevel); !errors.Is(err, errConnectionNotShared) {
-		t.Fatalf("lease: err = %v, want errConnectionNotShared", err)
-	}
-	if _, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, string(accessLevel), clock); err != nil || !spent {
-		t.Fatalf("the once grant of an ex-member was spent by a refused lease: spent = %v, err = %v", spent, err)
-	}
-}
-
 func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
@@ -96,5 +71,58 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
 		t.Fatalf("%d lease(s) survived the move of their connection", left)
+	}
+}
+
+func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
+	store := orgTestStore(t)
+	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	sessions := accessTestSessions(&clock)
+	catalog := connectionTestCatalog(t, "")
+	input := contracts.Input{Rest: []string{shareTestConnection}}
+	_, err := requestConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
+	if !errors.Is(err, state.ErrConnectionNotMember) {
+		t.Fatalf("request err = %v, want state.ErrConnectionNotMember", err)
+	}
+	if n := len(sessions.access.pending()); n != 0 {
+		t.Fatalf("%d access question(s) asked for an ex-member, want none", n)
+	}
+}
+
+func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
+	store := orgTestStore(t)
+	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	sessions := accessTestSessions(&clock)
+	req := accessTestRequest(store, sessions)
+	req.Person = reviewAna
+	if _, err := accessLease(context.Background(), req, accessLevel); !errors.Is(err, errAccessAsked) {
+		t.Fatalf("lease err = %v, want errAccessAsked", err)
+	}
+	id := accessTestPending(t, sessions).id
+	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+		t.Fatal(err)
+	}
+	owner := withLocalPrincipal(context.Background())
+	for _, scope := range []accessScope{accessOnce, accessAlways} {
+		if err := answerAccessQuestion(owner, store, sessions, id, scope); !errors.Is(err, state.ErrConnectionNotMember) {
+			t.Fatalf("answer %v err = %v, want state.ErrConnectionNotMember", scope, err)
+		}
+	}
+	if _, found := store.ShareOf(shareTestConnection, reviewAna); found {
+		t.Fatal("an answer created a share for an ex-member")
+	}
+	if _, spent, _ := store.TakeOnceGrant(shareTestConnection, reviewAna, string(accessLevel), clock); spent {
+		t.Fatal("an answer created a once grant for an ex-member")
 	}
 }

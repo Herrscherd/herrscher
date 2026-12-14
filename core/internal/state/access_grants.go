@@ -24,6 +24,9 @@ type AccessGrant struct {
 func (s *State) PutAccessGrant(grant AccessGrant, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.rightOnLocked(grant.Connection, grant.Person).Kept {
+		return ErrConnectionNotMember
+	}
 	previous := slices.Clone(s.AccessGrants)
 	s.AccessGrants = liveGrants(append(withoutSupersededGrants(s.AccessGrants, grant), grant), now)
 	return s.saveOrRevertLocked(func() { s.AccessGrants = previous })

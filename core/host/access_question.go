@@ -442,7 +442,11 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 		person = state.LocalPersonID
 	}
 	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
-	if right := store.RightOn(connID, person); right.Holds || right.Shared {
+	right := store.RightOn(connID, person)
+	if !right.Kept {
+		return "", state.ErrConnectionNotMember
+	}
+	if right.Holds || right.Shared {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
 	if store.AccessDenied(connID, person, sessions.accessNow()) {

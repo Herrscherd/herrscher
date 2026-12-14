@@ -10033,6 +10033,11 @@
     "other": "herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`"
   },
   {
+    "id": "cli.host.fault.connection_not_member",
+    "description": "Partage : cli.host.fault.connection_not_member",
+    "other": "herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access"
+  },
+  {
     "id": "cli.host.fault.connection_raw_level",
     "description": "Partage : cli.host.fault.connection_raw_level",
     "other": "herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow"

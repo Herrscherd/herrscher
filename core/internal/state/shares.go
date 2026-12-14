@@ -109,7 +109,13 @@ func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, 
 	if !live[share.Connection] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, share.Connection)
 	}
-	return s.checkShareTargetLocked(share.Kind, share.Target)
+	if err := s.checkShareTargetLocked(share.Kind, share.Target); err != nil {
+		return err
+	}
+	if share.Kind == ShareToPerson && !s.rightOnLocked(share.Connection, share.Target).Kept {
+		return ErrConnectionNotMember
+	}
+	return nil
 }
 
 // RemoveShare forgets a share by its identifier.

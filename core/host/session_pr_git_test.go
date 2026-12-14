@@ -65,6 +65,9 @@ func TestPRGitReportsAContextEndedBeforeOrDuringTheCommandAsTheContextError(t *t
 			ctx, end := tc.ended(t.Context())
 			t.Cleanup(end)
 			_, err := prGit(ctx, dir, nil, "rev-parse", "HEAD")
+			if errors.Unwrap(err) == nil {
+				t.Fatalf("prGit under an ended context returned the bare %v, want it wrapped with the command", err)
+			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("prGit under an ended context = %v, want %v", err, tc.want)
 			}

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -262,6 +263,9 @@ func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, di
 	branch, err := prGit(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if err != nil || branch == "" {
 		return "", p.messages.Failure(language, errPRBranchUnpushed, errPRBranchUnpushed.key, clitext.Params{clitext.ParamBranch: "HEAD"})
+	}
+	if refusal := p.refusePRRedirection(ctx, language, dir); refusal != nil {
+		return "", refusal
 	}
 	env, err := forge.GitEnvironment(ctx, credentials, repo.Host())
 	if err != nil {
@@ -515,6 +519,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 func (p sessionPRs) failure(language i18n.Language, err error) error {
 	var limited *contracts.ForgeRateLimitedError
 	var origin prOriginError
+	var redirection gitenv.RemoteRedirectionError
 	switch {
 	case errors.Is(err, errPRReplyRefused):
 		return p.messages.Failure(language, err, errPRReplyRefused.key, nil)
@@ -536,6 +541,8 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 		return p.messages.Failure(language, err, errPRNoBase.key, nil)
 	case errors.As(err, &origin):
 		return p.originFailure(language, origin)
+	case errors.As(err, &redirection):
+		return p.messages.Failure(language, err, clitext.SessionPRRedirected, nil)
 	}
 	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
 }

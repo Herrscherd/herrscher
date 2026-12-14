@@ -91,6 +91,9 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil {
 		return sessionEndTarget{}, p.failure(language, err)
 	}
+	if refusal := p.refusePRRedirection(ctx, language, dir); refusal != nil {
+		return sessionEndTarget{}, refusal
+	}
 	credentials, err := p.grant(ctx, language, repo, contracts.EffectWrite)
 	if err != nil {
 		return sessionEndTarget{}, err

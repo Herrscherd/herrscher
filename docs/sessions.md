@@ -60,8 +60,7 @@ one, the branch `HEAD` was on when the worktree was made, or its commit when
 `HEAD` was detached. `baseSource` is then `recorded`. When the requested base
 is not applied, because the session's branch or worktree already existed or the
 directory is not a git repository, nothing is recorded and the create reply says
-so. A session with no recorded base, including one created before the base was
-recorded, falls back to the repository's default branch on each call,
+so. A session with no recorded base falls back to the repository's default branch on each call,
 `origin/HEAD` when it is set, otherwise the local `main` or `master`, and
 `baseSource` is `inferred`. A base starting with a dash is refused, at creation
 and when reading, because git would read it as an option. The comparison starts
@@ -346,8 +345,7 @@ is refused the same way, before anything is created.
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in
 `route/research`. A role route is a separate marker from the plain `route:`, which
-still takes no role, so a trailer written before roles existed keeps its exact
-meaning.
+takes no role.
 
 The other ways to cut what a session sends to the model are in
 [Context tokens](context.md#reductions).

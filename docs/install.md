@@ -251,10 +251,7 @@ reads the id the daemon wrote into its state, and returns an error when that sta
 be read or is in a format this build refuses. An empty id names no daemon, and
 `host.EventsSocketPath` then returns an empty path. The function is documented in the `core/host` package godoc.
 
-Upgrade note: sockets moved from `/tmp` to the per-user directory described above.
-Clients built before this version must be updated to find the sockets through
-`host.EventsSocketPath` and the command socket helpers, and remote sessions must be
-restarted once so they forward the new paths. An older `/tmp/herrscher-<uid>` left with
-group or other access is refused with a message that tells you to run `chmod 700` on it.
-A directory owned by another user is refused too: ask that user or root to remove it.
+A runtime directory accessible to its group or to others is refused with a message that
+tells you to run `chmod 700` on it. A directory owned by another user is refused too: ask
+that user or root to remove it.
 

@@ -97,8 +97,7 @@ Gérer right on.
 
 Each share records its origin: `command` for a share made with `connection share`,
 `always` for an answer of "always" to an access question, and `chat` for an
-answer to a `connection request`. A share read from a state written before
-origins existed reads as `command`. `connection list --shared`
+answer to a `connection request`. `connection list --shared`
 prints the origin in its text and JSON forms, and never a token.
 
 A share belongs to the connection it names. Removing the connection, or a
@@ -414,8 +413,7 @@ of the connection, so a session that still holds the old grant is refused with a
   Since the client fields are bounded, every record of a relayed call fits in a
   line of 2 MiB, so the store never refuses one; a line that would exceed 2 MiB
   is refused anyway and the daemon logs a warning, so the journal stays readable.
-  A line longer than 2 MiB that a file holds anyway (written by an older build or
-  damaged) is skipped when reading, without loading it in memory: the other lines
+  A line longer than 2 MiB that a file holds anyway (damaged) is skipped when reading, without loading it in memory: the other lines
   are still read, and `connection log` notes how many were skipped.
 - **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
   records as a JSON array, and `--limit N` keeps only the last `N`. The text view

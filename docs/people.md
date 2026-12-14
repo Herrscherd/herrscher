@@ -93,7 +93,7 @@ command line, which may name the session, its owner and the person.
 
 ## Roles
 
-Each identity holds a role through `role grant`, as before. The roles are:
+Each identity holds a role through `role grant`. The roles are:
 
 | Role | Runs |
 |------|------|
@@ -172,11 +172,7 @@ The rules, in order:
   holds and those of the local operator, like a guest. A session of another
   person refuses it with the reason that asks the operator to link the identity.
 - A reserved identity claimed by a gateway, such as `local`, carries no groups.
-- An identity that no person holds and carries no mapped group keeps what it had
-  before the mapping existed.
-
-A state file written before role mappings existed loads unchanged, with no
-mapping.
+- An identity that no person holds and carries no mapped group keeps what it had.
 
 ## Approvals
 

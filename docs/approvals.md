@@ -114,8 +114,7 @@ global ones for the operator), `approve ask` and `approve mode` (`ask`,
 `accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) are the verbs
 this section covers.
 Flags come after the id or before it: `approve allow --session <id>` works too.
-With no rule configured nothing is ever asked, which is exactly how herrscher
-behaved before this existed.
+With no rule configured nothing is ever asked.
 
 ## MCP tool rules
 

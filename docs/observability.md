@@ -391,9 +391,7 @@ since they come from the model records and not from the tool list.
 
 `--range` takes `24h`, `7d`, `30d` or `90d`, and `--account` and `--vendor` narrow the
 figures to one account or one vendor, with the same rule as for turns: a compaction is
-kept when its vendor and account match the filter. A compaction recorded before the
-account was stored has no account, so it is counted when no filter is set and left out
-by a filter it cannot match, as an unaccounted turn is. `--json` prints the same
+kept when its vendor and account match the filter. `--json` prints the same
 figures as structured data for a script.
 
 The turns read from the transcripts are priced from the LiteLLM price list. A request whose context (input, cache

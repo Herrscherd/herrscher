@@ -146,6 +146,6 @@ The `.bak` copies open only with the key they were written under. Back up the ke
 
 ## Where the daemon reads secrets from
 
-The daemon reads secrets from the vault. Earlier plain-text locations are not read: there is no migration and no detection of them. A secret line in `herrscher.env` is applied to the environment like any other setting; `herrscher env set` is the way to keep a secret in the vault instead.
+The daemon reads secrets from the vault. A secret line in `herrscher.env` is applied to the environment like any other setting; `herrscher env set` is the way to keep a secret in the vault instead.
 
 Account profiles are not kept in the vault. An account profile is the directory a vendor's own tool uses as its home (the Claude Code configuration directory, the Codex home, the Grok home): the tool writes its login there, and herrscher keeps no secret in it. That directory stays where it is, as described above.

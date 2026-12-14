@@ -107,8 +107,8 @@ a cache row, and the free room.
   to its answers by the call id that the bridge echoes back. An answer whose
   call has already ended, such as a compaction that hit its deadline, is
   dropped, so a later call never takes it. The compaction frames carry that id,
-  so the bridge must echo it: a bridge built before this change does not, and
-  each compaction on it waits the full 10 minutes. Host and bridge must come
+  so the bridge must echo it: a bridge that does not echo it makes each
+  compaction on it wait the full 10 minutes. Host and bridge must come
   from the same build.
 - A session starts one bridge reader, on the context of its driver. A start
   after that reader has stopped is refused and logged, and the turn loop stops
@@ -136,7 +136,7 @@ For each session, `cacheRatio` is the cache read over the session's input. The
 input here counts the plain input, the cache read and the cache write together.
 Injected tokens per turn are `injection.tokens` divided by `injection.turns`.
 The text views show the first eight sessions. `--json` gives every row under
-`spend.sessionRows`. Turns recorded before the measurement existed show `n/a`.
+`spend.sessionRows`. A turn with no measurement shows `n/a`.
 See [Usage](observability.md#usage-from-the-ledger).
 
 ### Tool output tokens
@@ -475,8 +475,7 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
 
 ### Other switches that touch the context
 
-These existed before this work. They are listed here because they change the
-same blocks.
+They are listed here because they change the same blocks.
 
 - `skills.enabled` set to `false` in `config.json` turns off the skills injection.
   It is read on every turn. See [Skills](skills.md#config).
@@ -543,9 +542,8 @@ Known limits, kept on purpose:
 Open, not changed here: none of the seven reductions. The switches outside this
 epic are listed under other switches.
 
-Out of scope for #209: the switches `HERRSCHER_SELF_TOOLS` and `skills.enabled` existed
-before this epic and are not reductions of it, so they are listed in
-[Other switches](#other-switches-that-touch-the-context) and not audited here.
+Out of scope for #209: the switches `HERRSCHER_SELF_TOOLS` and `skills.enabled` are
+listed in [Other switches](#other-switches-that-touch-the-context) and not audited here.
 
 ## Measured and not shipped
 

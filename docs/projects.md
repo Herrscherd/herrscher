@@ -36,8 +36,7 @@ checked against the schedules already stored, under the write lock. A caller
 refused for rights therefore learns nothing about the names in use. A schedule
 whose project, or whose session's project, does not exist is refused at creation,
 and never fires.
-A schedule created before creators were recorded is attributed to the local
-person when the state loads, so it keeps firing. Project verbs are refused to
+Project verbs are refused to
 sessions: only a person can run them. A guest session carries no person of its
 own, so it cannot pin a governed project.
 

@@ -42,11 +42,6 @@ The remote end matters too. Its sshd must accept one of the key exchanges above:
 type `ssh-ed25519` or an RSA key of at least 3072 bits. A host whose sshd only offers an ECDSA host key cannot be added
 until it offers one of those two.
 
-A host that was pinned earlier with an ECDSA key is refused too, with an error that names the fix. The ssh options
-herrscher passes no longer accept that key, so the connection fails with a host key verification error. The fix is to
-add an ed25519 host key to the host, then pin it again with `herrscher host trust`, giving the name of the host and the
-fingerprint it shows.
-
 The TLS key exchange `X25519MLKEM768` comes from the Go standard library the herrscher binary is built with, so a
 binary built with an older Go does not offer it. Between herrscher processes the policy offers no other curve, so two
 herrscher processes built with an older Go cannot talk to each other over TLS.

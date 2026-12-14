@@ -73,7 +73,7 @@ A session without agent gets the same workspace as an agent session, with no per
 
 ## Provider configuration
 
-Herrscher no longer writes the files a provider reads. Each backend declares the files it owns in its declaration (`Owned.Worktree`, relative to the session's working directory) and a workspace preparer. When a session is provisioned, the host builds one generic `contracts.Workspace` and calls the preparer of the backend the session launches with it, which may differ from the backend of its agent (`--vendor`, `session switch`):
+Herrscher does not write the files a provider reads. Each backend declares the files it owns in its declaration (`Owned.Worktree`, relative to the session's working directory) and a workspace preparer. When a session is provisioned, the host builds one generic `contracts.Workspace` and calls the preparer of the backend the session launches with it, which may differ from the backend of its agent (`--vendor`, `session switch`):
 
 - `Dir`: a scratch directory, removed when the call returns;
 - `Agent`: the name of the agent, empty for a session without one;

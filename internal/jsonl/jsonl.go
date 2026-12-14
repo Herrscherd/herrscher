@@ -245,6 +245,8 @@ func Generation(path string, index int) string {
 
 // AppendLineIn is AppendLine for the file name inside root, confined to root and created with mode when it is missing. It repairs a torn last line as part of the append, and does not rotate.
 func AppendLineIn(root *os.Root, name string, line []byte, mode os.FileMode) (int, error) {
+	appendMu.Lock()
+	defer appendMu.Unlock()
 	file, err := root.OpenFile(name, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
 	if err != nil {
 		return 0, err

@@ -17,6 +17,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 //go:embed locales
@@ -370,10 +371,23 @@ func render(cat *i18n.Catalog, declared map[Key][]string, lang i18n.Language, ke
 	if !known {
 		return renderPluginKey(cat, lang, key, params)
 	}
+	params = withDerived(fields, lang, params)
 	if err := checkParams(fields, params); err != nil {
 		return "", fmt.Errorf("%q: %w", key, err)
 	}
 	return cat.Message(lang, string(key), params)
+}
+
+func withDerived(fields []string, lang i18n.Language, params Params) Params {
+	if !slices.Contains(fields, ParamChoices) || params[ParamChoices] != nil {
+		return params
+	}
+	derived := maps.Clone(params)
+	if derived == nil {
+		derived = Params{}
+	}
+	derived[ParamChoices] = language.Choices(lang)
+	return derived
 }
 
 func renderPluginKey(cat *i18n.Catalog, lang i18n.Language, key Key, params Params) (string, error) {

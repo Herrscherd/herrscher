@@ -194,7 +194,7 @@ func hostKeys() map[Key][]string {
 		HostLangReset:                   {ParamLang},
 		HostSessionLangSet:              {ParamName, ParamLang},
 		HostSessionLangReset:            {ParamName, ParamLang},
-		HostErrUnsupportedLang:          {ParamLang},
+		HostErrUnsupportedLang:          {ParamLang, ParamChoices},
 		HostErrSessionLimit:             {ParamCount},
 		HostServiceRestartFailed:        {ParamErr},
 		HostServiceUpdateFailed:         {ParamErr},

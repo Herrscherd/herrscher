@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 //go:embed locales/en.json locales/fr.json
@@ -42,9 +43,7 @@ func (m *bridgeMessages) render(lang i18n.Language, key string, params map[strin
 		m.log.Error("bridge message catalog unavailable", "key", key, "err", err)
 		return key
 	}
-	if lang != i18n.English && lang != i18n.French {
-		lang = i18n.English
-	}
+	lang = language.Effective(lang)
 	text, err := catalog.Message(lang, key, params)
 	if err != nil && lang != i18n.English {
 		m.log.Error("bridge message does not render, using english", "key", key, "lang", lang.String(), "err", err)

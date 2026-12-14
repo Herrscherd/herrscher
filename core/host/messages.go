@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 //go:embed locales/en.json locales/fr.json
@@ -72,15 +73,8 @@ func buildHostCatalog() (*i18n.Catalog, error) {
 	return i18n.NewCatalog(slog.Default(), sub)
 }
 
-func effectiveLanguage(lang i18n.Language) i18n.Language {
-	if lang != i18n.English && lang != i18n.French {
-		return i18n.English
-	}
-	return lang
-}
-
 func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {
-	lang = effectiveLanguage(lang)
+	lang = language.Effective(lang)
 	params = renderableParams(m, lang, params)
 	catalog, err := m.catalog()
 	if err != nil {
@@ -104,7 +98,7 @@ func (m *hostMessages) plain(lang i18n.Language, key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, err := catalog.Message(effectiveLanguage(lang), key, nil)
+	text, err := catalog.Message(language.Effective(lang), key, nil)
 	if err != nil {
 		return "", err
 	}

@@ -3107,7 +3107,7 @@
   {
     "id": "cli.help.param.set.lang.lang",
     "description": "Help of the --lang param of the command set lang",
-    "other": "en, fr or auto"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.service.update.no-pull",
@@ -3172,7 +3172,7 @@
   {
     "id": "cli.host.err.unsupported_lang",
     "description": "Error of a host command, unsupported language",
-    "other": "unsupported language \"{{.Lang}}\", use en, fr or auto"
+    "other": "unsupported language \"{{.Lang}}\", use {{.Choices}}"
   },
   {
     "id": "cli.host.agent.created",
@@ -4599,7 +4599,7 @@
   {
     "id": "cli.help.cmd.session.lang",
     "description": "Aide d'une commande de session (session lang)",
-    "other": "set the language of a session's errors and replies: en, fr or auto"
+    "other": "set the language of a session's errors and replies: {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.name",
@@ -4609,7 +4609,7 @@
   {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
-    "other": "en, fr or auto (auto follows the operator language)"
+    "other": "{{.Choices}} (auto follows the operator language)"
   },
   {
     "id": "cli.host.session.lang.set",
@@ -4624,7 +4624,7 @@
   {
     "id": "cli.host.fault.unsupported_lang",
     "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "unsupported language, use en, fr or auto"
+    "other": "unsupported language, use {{.Choices}}"
   },
   {
     "id": "cli.terminal.no_session_control",

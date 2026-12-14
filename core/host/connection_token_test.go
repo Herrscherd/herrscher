@@ -114,7 +114,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	req := BackendRequest{Connection: "testbackend:work", AccountRoot: fx.accounts}
+	req := BackendRequest{Connection: "testbackend:work", AccountRoot: fx.accounts, Person: state.LocalPersonID}
 	env, release, err := sessionEnv(withLocalPrincipal(t.Context()), newHostMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
@@ -136,7 +136,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	isolateTokenTest(t)
 	root, _ := profileRoot(t, backendfixture.Kind, "perso")
-	req := BackendRequest{Connection: "testbackend:perso", AccountRoot: root, Account: "perso"}
+	req := BackendRequest{Connection: "testbackend:perso", AccountRoot: root, Account: "perso", Person: state.LocalPersonID}
 	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)

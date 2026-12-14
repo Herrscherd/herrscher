@@ -192,6 +192,9 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 		requireNoToken(t, "the approve list", entry.ID+" "+entry.Session+" "+entry.Subject)
 	}
 
+	if err := fx.store.AddPerson(state.Person{ID: "ana", Identities: []string{"ana"}}); err != nil {
+		t.Fatal(err)
+	}
 	input := contracts.Input{Rest: []string{"testbackend:work"}}
 	reply, err := requestConnection(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, sessions, input)
 	if err != nil {

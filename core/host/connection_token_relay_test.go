@@ -63,7 +63,7 @@ func registerTokenKind(t *testing.T, upstream string) {
 
 func relaySession(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy) (map[string]string, func()) {
 	t.Helper()
-	env, release, err := relaySessionAs(t, fx, proxy, "")
+	env, release, err := relaySessionAs(t, fx, proxy, state.LocalPersonID)
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}

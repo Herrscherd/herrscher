@@ -144,7 +144,7 @@ func TestExplicitAccountSkipsTheTokenRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
-	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Account: "perso"}, fixturePlugin(reader.read)); err != nil {
+	if err := tokenRefusal(t, BackendRequest{Connection: "testbackend:work", Account: "perso", Person: state.LocalPersonID}, fixturePlugin(reader.read)); err != nil {
 		t.Fatalf("err = %v, want an explicit profile to bypass the token check", err)
 	}
 	if reader.calls != 0 {
@@ -159,7 +159,7 @@ func TestOtherVendorsSkipTheTokenRefusal(t *testing.T) {
 	}
 	reader := &fakeTokenReader{limits: exhaustedLimits()}
 	plugin := contracts.Plugin{Manifest: contracts.Manifest{Kind: backendfixture.Kind}, Limits: reader.read}
-	if err := tokenRefusal(t, BackendRequest{Connection: "cedar:work"}, plugin); err != nil {
+	if err := tokenRefusal(t, BackendRequest{Connection: "cedar:work", Person: state.LocalPersonID}, plugin); err != nil {
 		t.Fatalf("err = %v, want no token check for cedar", err)
 	}
 	if reader.calls != 0 {
@@ -176,6 +176,7 @@ func TestBuildBackendRefusesAnExhaustedTokenConnectionBeforeStarting(t *testing.
 	req := BackendRequest{
 		Vendor:     backendfixture.Kind,
 		Connection: "testbackend:work",
+		Person:     state.LocalPersonID,
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
@@ -197,6 +198,7 @@ func TestBuildBackendStartsAToken(t *testing.T) {
 	req := BackendRequest{
 		Vendor:     backendfixture.Kind,
 		Connection: "testbackend:work",
+		Person:     state.LocalPersonID,
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
@@ -236,6 +238,7 @@ func TestRefusedTokenDoesNotStartTheBackend(t *testing.T) {
 	req := BackendRequest{
 		Vendor:     backendfixture.Kind,
 		Connection: "testbackend:work",
+		Person:     state.LocalPersonID,
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
@@ -254,7 +257,7 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := &fakeTokenReader{err: refusedByVendor()}
-	req := BackendRequest{Connection: "testbackend:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
+	req := BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID, Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
 	plugin := fixturePlugin(reader.read)
 	if err := req.connectionTokenRefusal(withLocalPrincipal(t.Context()), newHostMessages(), plugin); !errors.Is(err, errTokenRefused) {
 		t.Fatalf("err = %v, want the refused token", err)
@@ -316,7 +319,7 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 		}
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 20}}}, nil
 	}
-	req := BackendRequest{Connection: "testbackend:work", Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
+	req := BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID, Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Minute}}
 	plugin := fixturePlugin(reader)
 
 	slow := make(chan error, 1)

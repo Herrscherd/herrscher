@@ -32,11 +32,11 @@ func applyBudget(session state.Session, patch budgetPatch, curCost float64, curT
 	if patch.cohortTokenCap != nil {
 		session.CohortTokenCap = *patch.cohortTokenCap
 	}
-	if session.PausedReason == "cost" && (session.CostCap == 0 || curCost < session.CostCap) {
-		session.PausedReason = ""
+	if session.PausedReason == state.PausedCost && (session.CostCap == 0 || curCost < session.CostCap) {
+		session.PausedReason = 0
 	}
-	if session.PausedReason == "tokens" && (session.TokenCap == 0 || curTokens < session.TokenCap) {
-		session.PausedReason = ""
+	if session.PausedReason == state.PausedTokens && (session.TokenCap == 0 || curTokens < session.TokenCap) {
+		session.PausedReason = 0
 	}
 	return session
 }
@@ -124,10 +124,10 @@ func (h *Handler) applyBudgetTo(target state.Session, patch budgetPatch) error {
 }
 
 func releaseCohortPause(updated *state.Session, cohort sessionUsage) {
-	if updated.PausedReason == "cohort_cost" && (updated.CohortCostCap == 0 || cohort.cost < updated.CohortCostCap) {
-		updated.PausedReason = ""
+	if updated.PausedReason == state.PausedCohortCost && (updated.CohortCostCap == 0 || cohort.cost < updated.CohortCostCap) {
+		updated.PausedReason = 0
 	}
-	if updated.PausedReason == "cohort_tokens" && (updated.CohortTokenCap == 0 || cohort.tokens < updated.CohortTokenCap) {
-		updated.PausedReason = ""
+	if updated.PausedReason == state.PausedCohortTokens && (updated.CohortTokenCap == 0 || cohort.tokens < updated.CohortTokenCap) {
+		updated.PausedReason = 0
 	}
 }

@@ -6,20 +6,20 @@ func budgetReason(sessionCost float64, sessionTokens uint64,
 	costCap float64, tokenCap uint64,
 	cohortCost float64, cohortTokens uint64,
 	cohortCostCap float64, cohortTokenCap uint64,
-) string {
+) state.PauseReason {
 	if costCap > 0 && sessionCost >= costCap {
-		return "cost"
+		return state.PausedCost
 	}
 	if tokenCap > 0 && sessionTokens >= tokenCap {
-		return "tokens"
+		return state.PausedTokens
 	}
 	if cohortCostCap > 0 && cohortCost >= cohortCostCap {
-		return "cohort_cost"
+		return state.PausedCohortCost
 	}
 	if cohortTokenCap > 0 && cohortTokens >= cohortTokenCap {
-		return "cohort_tokens"
+		return state.PausedCohortTokens
 	}
-	return ""
+	return 0
 }
 
 func remaining(limit, spent uint64) uint64 {
@@ -45,7 +45,7 @@ type sessionUsage struct {
 
 // BudgetCheck is the verdict on a live session: why it is capped, and the headroom left before its cap.
 type BudgetCheck struct {
-	Reason   string
+	Reason   state.PauseReason
 	Headroom uint64
 	Capped   bool
 }
@@ -58,7 +58,7 @@ func (h *Handler) BudgetGate() *SessionBudgetGate { return &SessionBudgetGate{h:
 // session must pause ("" = it may run), and, for the turn about to start, how
 // many tokens it may spend before a token cap trips, with capped false when no
 // token cap applies. On a trip it persists PausedReason so the session comes
-// back paused across reloads. Reason vocabulary: cost|tokens|cohort_cost|cohort_tokens.
+// back paused across reloads.
 //
 // The headroom is what the host watches the live counter against, so a single
 // runaway turn is cut mid-flight instead of only being caught at a boundary it
@@ -80,7 +80,7 @@ func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 		cohortCost, cohortTokens = cohort.cost, cohort.tokens
 	}
 	reason := budgetReason(spentCost, stk, sess.CostCap, sess.TokenCap, cohortCost, cohortTokens, sess.CohortCostCap, sess.CohortTokenCap)
-	if reason != "" {
+	if reason != 0 {
 		handler.warnIfFailed(handler.st.SetPausedReason(session, reason), "pause "+session)
 	}
 	headroom := ^uint64(0)

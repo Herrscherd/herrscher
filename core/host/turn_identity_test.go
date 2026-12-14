@@ -321,12 +321,12 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 }
 
 type scriptedBudgetGate struct {
-	reasons []string
+	reasons []state.PauseReason
 	calls   int
 }
 
 func (g *scriptedBudgetGate) Check(string) manager.BudgetCheck {
-	reason := ""
+	var reason state.PauseReason
 	if g.calls < len(g.reasons) {
 		reason = g.reasons[g.calls]
 	}
@@ -338,7 +338,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event)
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-	d.gate = &scriptedBudgetGate{reasons: []string{"monthly cap"}}
+	d.gate = &scriptedBudgetGate{reasons: []state.PauseReason{state.PausedCost}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -355,7 +355,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-	d.gate = &scriptedBudgetGate{reasons: []string{"", "monthly cap"}}
+	d.gate = &scriptedBudgetGate{reasons: []state.PauseReason{0, state.PausedCost}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)

@@ -39,7 +39,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	}
 	d.deliverPendingReply(event.Text)
 	d.metrics.TurnCompleted()
-	if verdict := d.gate.Check(d.name); verdict.Reason != "" {
+	if verdict := d.gate.Check(d.name); verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
 	}
 }

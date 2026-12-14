@@ -142,18 +142,13 @@ type Session struct {
 	MCPOff []string `json:"mcpOff,omitempty"`
 
 	// Budget caps (0 = uncapped), persisted from contracts.CreateSession.
-	CostCap        float64 `json:"cost_cap,omitempty"`
-	TokenCap       uint64  `json:"token_cap,omitempty"`
-	CompactPercent *int    `json:"compact_percent,omitempty"`
-	CohortCostCap  float64 `json:"cohort_cost_cap,omitempty"`
-	CohortTokenCap uint64  `json:"cohort_token_cap,omitempty"`
-	// PausedReason is non-empty when the session was halted by a budget cap:
-	// "cost" | "tokens" | "cohort_cost" | "cohort_tokens". Cleared on resume.
-	PausedReason string `json:"paused_reason,omitempty"`
+	CostCap        float64     `json:"cost_cap,omitempty"`
+	TokenCap       uint64      `json:"token_cap,omitempty"`
+	CompactPercent *int        `json:"compact_percent,omitempty"`
+	CohortCostCap  float64     `json:"cohort_cost_cap,omitempty"`
+	CohortTokenCap uint64      `json:"cohort_token_cap,omitempty"`
+	PausedReason   PauseReason `json:"paused_reason,omitempty"`
 }
-
-// PausedWorkdirGone is the PausedReason of a session whose folder is missing.
-const PausedWorkdirGone = "workdir_missing"
 
 // BoundGateways returns the gateway kinds this session is bound to.
 func (s Session) BoundGateways() []string {

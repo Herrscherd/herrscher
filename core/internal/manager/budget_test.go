@@ -22,22 +22,22 @@ func TestBudgetReason(t *testing.T) {
 		cohortTokens   uint64
 		cohortCostCap  float64
 		cohortTokenCap uint64
-		want           string
+		want           state.PauseReason
 	}{
-		{name: "under all caps", sc: 1, st: 100, cc: 5, tkCap: 1000, want: ""},
-		{name: "cost cap tripped", sc: 6, st: 100, cc: 5, tkCap: 1000, want: "cost"},
-		{name: "token cap tripped", sc: 1, st: 2000, cc: 5, tkCap: 1000, want: "tokens"},
-		{name: "uncapped never trips", sc: 999, st: 999999, want: ""},
-		{name: "cohort cost tripped", sc: 1, st: 10, cohortCost: 12, cohortCostCap: 10, want: "cohort_cost"},
-		{name: "cohort tokens tripped", sc: 1, st: 10, cohortTokens: 5000, cohortTokenCap: 4000, want: "cohort_tokens"},
-		{name: "session wins over cohort", sc: 6, cc: 5, cohortCost: 12, cohortCostCap: 10, want: "cost"},
+		{name: "under all caps", sc: 1, st: 100, cc: 5, tkCap: 1000, want: 0},
+		{name: "cost cap tripped", sc: 6, st: 100, cc: 5, tkCap: 1000, want: state.PausedCost},
+		{name: "token cap tripped", sc: 1, st: 2000, cc: 5, tkCap: 1000, want: state.PausedTokens},
+		{name: "uncapped never trips", sc: 999, st: 999999, want: 0},
+		{name: "cohort cost tripped", sc: 1, st: 10, cohortCost: 12, cohortCostCap: 10, want: state.PausedCohortCost},
+		{name: "cohort tokens tripped", sc: 1, st: 10, cohortTokens: 5000, cohortTokenCap: 4000, want: state.PausedCohortTokens},
+		{name: "session wins over cohort", sc: 6, cc: 5, cohortCost: 12, cohortCostCap: 10, want: state.PausedCost},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := budgetReason(tc.sc, tc.st, tc.cc, tc.tkCap,
 				tc.cohortCost, tc.cohortTokens, tc.cohortCostCap, tc.cohortTokenCap)
 			if got != tc.want {
-				t.Fatalf("budgetReason = %q, want %q", got, tc.want)
+				t.Fatalf("budgetReason = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -54,11 +54,11 @@ func TestSessionBudgetGate_CheckTrips(t *testing.T) {
 
 	gate := h.BudgetGate()
 	reason := gate.Check("game").Reason
-	if reason != "cost" {
-		t.Fatalf("reason = %q, want %q", reason, "cost")
+	if reason != state.PausedCost {
+		t.Fatalf("reason = %v, want %v", reason, state.PausedCost)
 	}
 	sess, ok := st.FindSession("game")
-	if !ok || sess.PausedReason != "cost" {
+	if !ok || sess.PausedReason != state.PausedCost {
 		t.Fatalf("PausedReason not persisted: ok=%v sess=%+v", ok, sess)
 	}
 }
@@ -121,11 +121,11 @@ func TestSessionBudgetGate_UncappedNeverTrips(t *testing.T) {
 
 	gate := h.BudgetGate()
 	reason := gate.Check("free").Reason
-	if reason != "" {
-		t.Fatalf("reason = %q, want empty", reason)
+	if reason != 0 {
+		t.Fatalf("reason = %v, want empty", reason)
 	}
 	sess, ok := st.FindSession("free")
-	if !ok || sess.PausedReason != "" {
+	if !ok || sess.PausedReason != 0 {
 		t.Fatalf("PausedReason must stay empty: ok=%v sess=%+v", ok, sess)
 	}
 }

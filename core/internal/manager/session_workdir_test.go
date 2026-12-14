@@ -122,7 +122,7 @@ func TestAResumeClearsAStalePauseWhenTheFolderIsBack(t *testing.T) {
 		t.Fatalf("resume: %v", err)
 	}
 	sess, _ := st.FindSession("keep")
-	if sess.PausedReason != "" {
+	if sess.PausedReason != 0 {
 		t.Fatalf("PausedReason = %q, want the stale folder pause cleared", sess.PausedReason)
 	}
 }
@@ -162,7 +162,7 @@ func TestAResumeRefusedForAGoneFolderKeepsABudgetPause(t *testing.T) {
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetPausedReason("keep", "cost"); err != nil {
+	if err := st.SetPausedReason("keep", state.PausedCost); err != nil {
 		t.Fatal(err)
 	}
 
@@ -173,7 +173,7 @@ func TestAResumeRefusedForAGoneFolderKeepsABudgetPause(t *testing.T) {
 		t.Fatalf("started = %v, want no bridge for a folder that is gone", sup.started)
 	}
 	sess, _ := st.FindSession("keep")
-	if sess.PausedReason != "cost" {
+	if sess.PausedReason != state.PausedCost {
 		t.Fatalf("PausedReason = %q, want the budget pause kept over the folder pause", sess.PausedReason)
 	}
 }
@@ -215,7 +215,7 @@ func TestARenameThatFailsToPersistDoesNotRelaunchAnUnrecordedSession(t *testing.
 
 func TestAStaleFolderSnapshotDoesNotClearABudgetPauseAtAdmission(t *testing.T) {
 	h, _, st, _ := archivedSessionWithFolder(t)
-	if err := st.SetPausedReason("keep", "cost"); err != nil {
+	if err := st.SetPausedReason("keep", state.PausedCost); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("keep")
@@ -226,7 +226,7 @@ func TestAStaleFolderSnapshotDoesNotClearABudgetPauseAtAdmission(t *testing.T) {
 		t.Fatalf("admitWorkdir = %v, want nil for a folder that is back", err)
 	}
 	current, _ := st.FindSession("keep")
-	if current.PausedReason != "cost" {
+	if current.PausedReason != state.PausedCost {
 		t.Fatalf("PausedReason = %q, want the budget pause kept against a stale folder snapshot", current.PausedReason)
 	}
 }

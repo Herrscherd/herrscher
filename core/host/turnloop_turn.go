@@ -127,9 +127,9 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		return event, tokenGuard{}, false
 	}
 	verdict := d.gate.Check(d.name)
-	if verdict.Reason != "" {
+	if verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
-		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("turn.budget_refused", map[string]any{reasonParam: verdict.Reason})})
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("turn.budget_refused", map[string]any{reasonParam: verdict.Reason.String()})})
 		return event, tokenGuard{}, false
 	}
 	if outcome := d.awaitSignIns(ctx); outcome != signInReady {

@@ -11,7 +11,7 @@ func TestSetPausedReasonPersists(t *testing.T) {
 	if err := s.AddSession(Session{Name: "game"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetPausedReason("game", "cost"); err != nil {
+	if err := s.SetPausedReason("game", PausedCost); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := LoadState(path)
@@ -19,11 +19,11 @@ func TestSetPausedReasonPersists(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := reloaded.FindSession("game")
-	if got.PausedReason != "cost" {
+	if got.PausedReason != PausedCost {
 		t.Fatalf("want cost, got %q", got.PausedReason)
 	}
 
-	if err = s.SetPausedReason("game", ""); err != nil {
+	if err = s.SetPausedReason("game", 0); err != nil {
 		t.Fatal(err)
 	}
 	reloaded2, err := LoadState(path)
@@ -31,22 +31,22 @@ func TestSetPausedReasonPersists(t *testing.T) {
 		t.Fatal(err)
 	}
 	got2, _ := reloaded2.FindSession("game")
-	if got2.PausedReason != "" {
-		t.Fatalf("want cleared, got %q", got2.PausedReason)
+	if got2.PausedReason != 0 {
+		t.Fatalf("want cleared, got %v", got2.PausedReason)
 	}
 }
 
 func TestSetPausedReasonUnknownSessionIsNoop(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.SetPausedReason("ghost", "cost"); err != nil {
+	if err := s.SetPausedReason("ghost", PausedCost); err != nil {
 		t.Fatalf("unknown session must be a silent no-op, got %v", err)
 	}
 }
 
 func TestSetPausedReasonUnchangedIsNoop(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "game", PausedReason: "cost"}))
-	if err := s.SetPausedReason("game", "cost"); err != nil {
+	must(t, s.AddSession(Session{Name: "game", PausedReason: PausedCost}))
+	if err := s.SetPausedReason("game", PausedCost); err != nil {
 		t.Fatalf("unchanged reason must be a no-op, got %v", err)
 	}
 }

@@ -18,11 +18,11 @@ func TestConnectionWithoutCallsIsNotMarkedTruncatedAfterTheGlobalCap(t *testing.
 		t.Fatal(err)
 	}
 	for range connectionLogMaximum {
-		if err := journal.Append(truncationTestBusy, map[string]string{"verb": "call"}); err != nil {
+		if err = journal.Append(truncationTestBusy, map[string]string{"verb": "call"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := journal.Append(truncationTestSilent, map[string]string{"verb": "call"}); err != nil {
+	if err = journal.Append(truncationTestSilent, map[string]string{"verb": "call"}); err != nil {
 		t.Fatal(err)
 	}
 	relay := &relayHub{}

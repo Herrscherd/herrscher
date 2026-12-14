@@ -12,15 +12,16 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 var (
-	errUnknownKind       = clitext.SentinelError("unknown kind")
-	errInvalidModulePath = clitext.SentinelError("invalid module path")
-	errEmptyStack        = clitext.SentinelError("empty stack: every category was set to none")
+	errUnknownKind       = localized.CauseError("unknown kind")
+	errInvalidModulePath = localized.CauseError("invalid module path")
+	errEmptyStack        = localized.CauseError("empty stack: every category was set to none")
 )
 
 const hostModule = "github.com/Herrscherd/herrscher"

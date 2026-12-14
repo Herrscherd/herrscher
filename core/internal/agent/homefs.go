@@ -11,7 +11,10 @@ import (
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
-const herrscherDir = ".herrscher"
+const (
+	herrscherDir = ".herrscher"
+	scratchDir   = herrscherDir + "/tmp"
+)
 
 // WriteFileAt writes content to rel under root through a temporary file renamed over it, so a link already at rel is replaced or refused, never written through.
 func WriteFileAt(root *os.Root, rel string, content []byte, mode fs.FileMode) error {

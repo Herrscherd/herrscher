@@ -12,14 +12,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errPersonIDMissing     = errors.New("herrscher: name the person, for example `herrscher person add sam`")
-	errPersonIDInvalid     = errors.New("herrscher: a person identifier has no space and no colon, for example sam")
-	errPersonIdentityBad   = errors.New("herrscher: an identity is local, or a kind and an id, such as chat:189234")
-	errPersonNeedsOperator = errors.New("herrscher: the person verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
-	errIdentityUnlinked    = errors.New("herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`")
+	errPersonIDMissing     = localized.NewSentinel(clitext.HostFaultPersonIDMissing, "herrscher: name the person, for example `herrscher person add sam`")
+	errPersonIDInvalid     = localized.NewSentinel(clitext.HostFaultPersonIDInvalid, "herrscher: a person identifier has no space and no colon, for example sam")
+	errPersonIdentityBad   = localized.NewSentinel(clitext.HostFaultPersonIdentityBad, "herrscher: an identity is local, or a kind and an id, such as chat:189234")
+	errPersonNeedsOperator = localized.NewSentinel(clitext.HostFaultPersonOperator, "herrscher: the person verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
+	errIdentityUnlinked    = localized.NewSentinel(clitext.HostFaultIdentityUnlinked, "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`")
 )
 
 func addPersonCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {

@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -26,12 +27,12 @@ const (
 )
 
 var (
-	errSettingsNoPlugin  = errors.New("no installed plugin has this kind")
-	errSettingUndeclared = errors.New("the plugin declares no setting with this key")
-	errSettingNoEnv      = errors.New("the setting names no environment variable, so the daemon has nowhere to keep its value")
-	errSettingNoValue    = errors.New("give the value as the third argument: an empty string clears the setting")
-	errSettingSession    = errors.New("a session never reads or sets a plugin setting: ask the operator")
-	errSettingSecretName = errors.New("a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
+	errSettingsNoPlugin  = localized.NewSentinel(clitext.HostFaultSettingsNoPlugin, "no installed plugin has this kind")
+	errSettingUndeclared = localized.NewSentinel(clitext.HostFaultSettingsUndeclared, "the plugin declares no setting with this key")
+	errSettingNoEnv      = localized.NewSentinel(clitext.HostFaultSettingsNoEnv, "the setting names no environment variable, so the daemon has nowhere to keep its value")
+	errSettingNoValue    = localized.NewSentinel(clitext.HostFaultSettingsNoValue, "give the value as the third argument: an empty string clears the setting")
+	errSettingSession    = localized.NewSentinel(clitext.HostFaultSettingsSession, "a session never reads or sets a plugin setting: ask the operator")
+	errSettingSecretName = localized.NewSentinel(clitext.HostFaultSettingSecretName, "a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
 )
 
 type settingChoiceView struct {

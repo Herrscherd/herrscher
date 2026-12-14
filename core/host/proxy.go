@@ -1,7 +1,8 @@
 package host
 
 import (
-	"errors"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // ProxyVerb is the subcommand that the operator CLI and DialProxy run on the remote machine.
@@ -18,11 +19,8 @@ const (
 )
 
 var (
-	errUnknownProxyChannel      = errors.New("unknown proxy channel: use command or events")
-	errProxyDaemonAbsent        = errors.New("the herrscher daemon does not answer on this machine: start it with herrscher serve")
-	errProxyDialFailed          = errors.New("the herrscher daemon socket cannot be opened")
-	errProxyUnsupportedPlatform = errors.New("herrscher proxy is not available on Windows: the route needs a socket that can end its write side")
-	errProxyNoHalfClose         = errors.New("the socket cannot end its write side")
+	errUnknownProxyChannel = localized.NewSentinel(clitext.HostFaultProxyUnknownChannel, "unknown proxy channel: use command or events")
+	errProxyDaemonAbsent   = localized.NewSentinel(clitext.HostFaultProxyDaemonAbsent, "the herrscher daemon does not answer on this machine: start it with herrscher serve")
 )
 
 // ParseProxyChannel reads the channel name of herrscher proxy: command or events.

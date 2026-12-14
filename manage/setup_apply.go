@@ -10,7 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -21,8 +21,8 @@ const (
 )
 
 var (
-	errInstallAborted = clitext.SentinelError("install aborted")
-	errStepStillRuns  = clitext.SentinelError("install step still running")
+	errInstallAborted = localized.CauseError("install aborted")
+	errStepStillRuns  = localized.CauseError("install step still running")
 )
 
 type installStep struct {

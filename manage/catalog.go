@@ -7,12 +7,13 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errUnknownPlugin   = clitext.SentinelError("unknown plugin")
-	errAmbiguousPlugin = clitext.SentinelError("ambiguous plugin")
-	errRemoveVersion   = clitext.SentinelError("remove takes no version")
+	errUnknownPlugin   = localized.CauseError("unknown plugin")
+	errAmbiguousPlugin = localized.CauseError("ambiguous plugin")
+	errRemoveVersion   = localized.CauseError("remove takes no version")
 )
 
 func editTarget(messages *clitext.Messages, catalog setupModules, sub, arg string) (string, string, error) {

@@ -9,7 +9,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -20,7 +23,7 @@ const (
 	accessRefusedNameTakenKey   = "access.refusal.name_taken"
 )
 
-var errAccessRefusalTextUnavailable = errors.New("access refusal text is empty or absent")
+var errAccessRefusalTextUnavailable = localized.NewSentinel(clitext.HostFaultAccessRefusalTextUnavailable, "access refusal text is empty or absent")
 
 func needsRoleRefusals() []error {
 	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}
@@ -92,7 +95,7 @@ func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (
 }
 
 func accessRefusalAttempts(lang i18n.Language, key string) []accessRefusalAttempt {
-	lang = effectiveLanguage(lang)
+	lang = language.Effective(lang)
 	attempts := []accessRefusalAttempt{
 		{lang: lang, key: key},
 		{lang: lang, key: accessRefusedGenericKey},

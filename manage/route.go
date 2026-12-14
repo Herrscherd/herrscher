@@ -2,13 +2,13 @@ package manage
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errNoGatewayCreds  = clitext.SentinelError("gateway-only with no gateway credentials: every session would fail to start")
-	errIncompleteCreds = clitext.SentinelError("incomplete gateway credentials: the URL and the token go together")
+	errNoGatewayCreds  = localized.CauseError("gateway-only with no gateway credentials: every session would fail to start")
+	errIncompleteCreds = localized.CauseError("incomplete gateway credentials: the URL and the token go together")
 )
 
 type catalogFn func(contracts.RoutePolicy) ([]host.CatalogEntry, error)

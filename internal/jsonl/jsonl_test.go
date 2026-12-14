@@ -79,10 +79,9 @@ func TestRotationStartsANewFileAtTheThreshold(t *testing.T) {
 	}
 }
 
-func TestConcurrentAppendsWithoutRotationKeepEveryLine(t *testing.T) {
+func TestConcurrentAppendsFromSeparateJournalsKeepEveryLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "participants.log")
-	journal := New(path, 0o600, Rotation{})
-	const writers, rounds = 8, 50
+	const writers, rounds = 8, 300
 	var wg sync.WaitGroup
 	errs := make(chan error, writers*rounds)
 	for writer := range writers {
@@ -90,7 +89,7 @@ func TestConcurrentAppendsWithoutRotationKeepEveryLine(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for round := range rounds {
-				_, err := journal.AppendLine([]byte(fmt.Sprintf("writer %d round %d", writer, round)))
+				_, err := New(path, 0o600, Rotation{}).AppendLine([]byte(fmt.Sprintf("writer %d round %d", writer, round)))
 				errs <- err
 			}
 		}()

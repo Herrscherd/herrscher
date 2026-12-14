@@ -24,6 +24,9 @@ const (
 // ErrEncode reports a record that could not be written as one JSON line.
 var ErrEncode = errors.New("connection journal record is not encodable")
 
+// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read can scan back.
+var ErrRecordTooLarge = errors.New("connection journal record is too large to read back")
+
 // Store is a directory holding one journal per connection.
 type Store struct {
 	dir string
@@ -41,13 +44,17 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 
-// Append writes record as one JSON line to the journal of connection, rotating that journal first
-// when the line would take it past a megabyte.
+// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read cannot scan back.
 func (s *Store) Append(connection string, record any) error {
 	line, err := json.Marshal(record)
 	if err != nil {
 		return errors.Join(ErrEncode, err)
 	}
+	line = append(line, '\n')
+	if len(line) > jsonl.MaxRecordLine {
+		return fmt.Errorf("%w: %d bytes, limit %d", ErrRecordTooLarge, len(line), jsonl.MaxRecordLine)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.journal(connection).AppendLine(line); err != nil {
@@ -56,8 +63,7 @@ func (s *Store) Append(connection string, record any) error {
 	return nil
 }
 
-// Read returns the last limit records of connection in the order they were written, across the
-// rotated and the current journal. A limit of zero or less returns every record.
+// Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less.
 func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -75,7 +81,7 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	return records, nil
 }
 
-// HasCalls reports whether connection has any journaled record, reading each journal only up to its first non-blank character.
+// HasCalls reports whether connection has any journaled record, reading each journal only up to its first record.
 func (s *Store) HasCalls(connection string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

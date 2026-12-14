@@ -277,6 +277,9 @@ linters:
       - path: ^core/internal/redact/redact\.go$
         linters: [gochecknoglobals]
         text: "^(rules|shapeMemo) is a global variable"
+      - path: ^internal/jsonl/jsonl\.go$
+        linters: [gochecknoglobals]
+        text: "^appendMu is a global variable"
       - path: ^manage/setup_(model|apply)\.go$
         linters: [containedctx]
         text: "found a struct that contains a context.Context field"
@@ -325,7 +328,7 @@ linters:
       - path: ^core/host/backendenv\.go$
         linters: [gosec]
         text: "^G101:"
-      - path: ^(core/clitext/keys_setup|core/clitext/keys_connector|manage/setup_catalog)\.go$
+      - path: ^(core/clitext/keys_setup|core/clitext/keys_connector|core/clitext/keys_hosterr|manage/setup_catalog)\.go$
         linters: [gosec]
         text: "^G101:"
       - path: ^core/host/(hosts_port|serve)\.go$

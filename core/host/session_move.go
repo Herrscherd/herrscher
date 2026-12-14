@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -30,17 +31,17 @@ const (
 )
 
 var (
-	errMoveNoName         = errors.New("name the session to move with --name")
-	errMoveNoHost         = errors.New("name the host to move the session to with --host")
-	errMoveSameHost       = errors.New("the session already runs on that host: name another host to move it")
-	errMoveBusy           = errors.New("the session is in a turn or has messages waiting: move it between two turns")
-	errMoveFailed         = errors.New("the session move stopped and the session stays on its origin host")
-	errMoveScratch        = errors.New("a scratch session has no worktree to move")
-	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
-	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
-	errMoveHandoffRefused = errors.New("the destination did not take the conversation handoff")
-	errMoveStopping       = errors.New("the daemon is stopping: ask for the move again once it is back")
-	errMovePending        = errors.New("a move of this session already waits for the end of its turn: wait for it to run before asking again")
+	errMoveNoName         = localized.NewSentinel(clitext.HostFaultMoveNoName, "name the session to move with --name")
+	errMoveNoHost         = localized.NewSentinel(clitext.HostFaultMoveNoHost, "name the host to move the session to with --host")
+	errMoveSameHost       = localized.NewSentinel(clitext.HostFaultMoveSameHost, "the session already runs on that host: name another host to move it")
+	errMoveBusy           = localized.NewSentinel(clitext.HostFaultMoveBusy, "the session is in a turn or has messages waiting: move it between two turns")
+	errMoveFailed         = localized.NewSentinel(clitext.HostFaultMoveFailed, "the session move stopped and the session stays on its origin host")
+	errMoveScratch        = localized.NewSentinel(clitext.HostFaultMoveScratch, "a scratch session has no worktree to move")
+	errMoveRunDir         = localized.NewSentinel(clitext.HostFaultMoveRunDir, "the session runs in a subdirectory of its worktree: that layout cannot move yet")
+	errMoveNotGit         = localized.NewSentinel(clitext.HostFaultMoveNotGit, "the destination project is not a git repository: nothing to carry the session into")
+	errMoveHandoffRefused = localized.NewSentinel(clitext.HostFaultMoveHandoffRefused, "the destination did not take the conversation handoff")
+	errMoveStopping       = localized.NewSentinel(clitext.HostFaultMoveStopping, "the daemon is stopping: ask for the move again once it is back")
+	errMovePending        = localized.NewSentinel(clitext.HostFaultMovePending, "a move of this session already waits for the end of its turn: wait for it to run before asking again")
 )
 
 type moveTarget struct {

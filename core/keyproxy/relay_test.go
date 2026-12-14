@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -315,6 +316,114 @@ func TestEveryCallIsRecordedWithItsOutcome(t *testing.T) {
 		if call.Connection != connection || call.Person != "person-1" || call.Method != http.MethodPost || call.Path != "/v1/messages" {
 			t.Fatalf("call %d lost its identity: %+v", index, call)
 		}
+	}
+}
+
+func TestOverlongPathIsRecordedCutAndMarked(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	recorder := &recordedCalls{}
+	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
+	admitted := grantWith(t, proxy, testLease(contracts.LevelWrite))
+
+	status, _ := postAt(t, admitted, "/v1/"+strings.Repeat("%3C", 200_000), `{}`)
+	if err := proxy.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := recorder.all()
+	if len(calls) != 1 {
+		t.Fatalf("recorded %d calls, want 1", len(calls))
+	}
+	call := calls[0]
+	if status != http.StatusOK || call.Outcome != OutcomeDone || call.Status != http.StatusOK {
+		t.Fatalf("status %d, call %+v: the admitted call must be relayed and recorded as done", status, call)
+	}
+	if !call.FieldsCut || len(call.Path) != maxCallField {
+		t.Fatalf("path of %d bytes, fieldsCut %t: want a path cut to %d bytes marked fieldsCut", len(call.Path), call.FieldsCut, maxCallField)
+	}
+}
+
+func TestOverlongMethodIsRecordedCutAndMarked(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	recorder := &recordedCalls{}
+	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
+	admitted := grantWith(t, proxy, testLease(contracts.LevelWrite))
+
+	status, _ := sendAt(t, admitted, strings.Repeat("M", 2000), "/v1/messages", "")
+	if err := proxy.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := recorder.all()
+	if len(calls) != 1 {
+		t.Fatalf("recorded %d calls, want 1", len(calls))
+	}
+	call := calls[0]
+	if status != http.StatusOK || call.Outcome != OutcomeDone {
+		t.Fatalf("status %d, call %+v: the admitted call must be relayed and recorded as done", status, call)
+	}
+	if len(call.Method) != maxCallField || !call.FieldsCut {
+		t.Fatalf("method of %d bytes, fieldsCut %t: want a method cut to %d bytes marked fieldsCut", len(call.Method), call.FieldsCut, maxCallField)
+	}
+	if call.Path != "/v1/messages" {
+		t.Fatalf("path %q, want the short path untouched", call.Path)
+	}
+}
+
+func TestLongPathCutsOnCharacterBoundary(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	recorder := &recordedCalls{}
+	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
+	admitted := grantWith(t, proxy, testLease(contracts.LevelWrite))
+
+	postAt(t, admitted, "/ab"+strings.Repeat("é", 1000), `{}`)
+	if err := proxy.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := recorder.all()
+	if len(calls) != 1 {
+		t.Fatalf("recorded %d calls, want 1", len(calls))
+	}
+	call := calls[0]
+	wantPath := "/ab" + strings.Repeat("é", 510)
+	if call.Path != wantPath || len(call.Path) != 1023 || !utf8.ValidString(call.Path) || !call.FieldsCut {
+		t.Fatalf("path of %d bytes %q, fieldsCut %t: want the 1023-byte valid prefix %q marked fieldsCut", len(call.Path), call.Path, call.FieldsCut, wantPath)
+	}
+}
+
+func TestRefusedCallWithLongPathIsRecordedCutAndMarked(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	recorder := &recordedCalls{}
+	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
+	clock := newFakeClock()
+	setClock(proxy, clock)
+	expiring := grantWith(t, proxy, Lease{Connection: "provider:" + testPool, Session: "session-1", Person: "person-1", Level: contracts.LevelWrite, TTL: time.Minute})
+	clock.advance(2 * time.Minute)
+
+	status, _ := postAt(t, expiring, "/v1/"+strings.Repeat("p", 2000), `{}`)
+	if err := proxy.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := recorder.all()
+	if len(calls) != 1 {
+		t.Fatalf("recorded %d calls, want 1", len(calls))
+	}
+	call := calls[0]
+	if status != http.StatusUnauthorized || call.Outcome != OutcomeExpired {
+		t.Fatalf("status %d, call %+v: want a refused expired call", status, call)
+	}
+	if len(call.Path) != maxCallField || !call.FieldsCut {
+		t.Fatalf("path of %d bytes, fieldsCut %t: want a refused path cut to %d bytes marked fieldsCut", len(call.Path), call.FieldsCut, maxCallField)
 	}
 }
 

@@ -1,17 +1,18 @@
 package host
 
 import (
-	"errors"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errConnectionNotShared     = errors.New("herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`")
-	errConnectionRawTokenLevel = errors.New("herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow")
+	errConnectionNotShared     = localized.NewSentinel(clitext.HostFaultConnectionNotShared, "herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`")
+	errConnectionRawTokenLevel = localized.NewSentinel(clitext.HostFaultConnectionRawLevel, "herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow")
 )
 
 type shareLedger struct {

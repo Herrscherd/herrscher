@@ -13,6 +13,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // The constants name the local API of tailscaled on Linux and bound the size of its answers.
@@ -29,9 +32,9 @@ const (
 var (
 	ErrStatus      = errors.New("tailscale refused its request")
 	ErrTooLarge    = errors.New("tailscale answer is too large to read")
-	ErrUnavailable = errors.New("tailscaled does not answer on its socket")
+	ErrUnavailable = localized.NewSentinel(clitext.DeviceFaultTailscaleUnavailable, "tailscaled does not answer on its socket")
 	ErrTimeout     = errors.New("tailscaled did not answer in time")
-	ErrNoAddress   = errors.New("this node has no address on the tailnet")
+	ErrNoAddress   = localized.NewSentinel(clitext.DeviceFaultTailnetAddress, "this node has no address on the tailnet")
 	ErrUnknownPeer = errors.New("tailscale does not know the peer")
 )
 

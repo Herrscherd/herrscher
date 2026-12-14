@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -214,24 +215,48 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (p
 	if input.hooks && input.bin == "" && input.agent == "" {
 		return preparedWorkspace{}, ErrNoSelfBinary
 	}
-	scratch, err := os.MkdirTemp("", workspaceScratchPrefix)
+	scratch, err := prepareScratch(input.worktree)
 	if err != nil {
 		return preparedWorkspace{}, err
 	}
-	completed := false
-	defer func() {
-		if !completed {
-			removeScratch(scratch)
+	defer removeScratch(scratch)
+	files, err := runPreparer(ctx, decl, scratch, input)
+	return preparedWorkspace{files: files, merged: decl.Owned.Merged}, err
+}
+
+func prepareScratch(worktree string) (string, error) {
+	var scratch string
+	err := withHome(worktree, func(home homeFS) error {
+		if err := home.refuseSymlinkedPath(scratchDir); err != nil {
+			return err
 		}
-	}()
-	files, prepareErr := runPreparer(ctx, decl, scratch, input)
-	completed = true
-	return preparedWorkspace{files: files, merged: decl.Owned.Merged}, errors.Join(prepareErr, os.RemoveAll(scratch))
+		if err := home.root.MkdirAll(scratchDir, dirMode); err != nil {
+			return fmt.Errorf("create %s: %w", scratchDir, err)
+		}
+		dir := filepath.Join(home.root.Name(), scratchDir)
+		if err := atomicfile.SweepTree(dir); err != nil {
+			slog.Debug("workspace scratch leftovers not swept", "dir", dir, "err", err)
+		}
+		created, err := os.MkdirTemp(dir, workspaceScratchPrefix)
+		scratch = created
+		return err
+	})
+	return scratch, err
 }
 
 func removeScratch(dir string) {
 	if err := os.RemoveAll(dir); err != nil {
 		slog.Warn("remove the workspace scratch directory", "dir", dir, "err", err)
+	}
+	pruneEmptyScratchParents(dir)
+}
+
+func pruneEmptyScratchParents(dir string) {
+	tmp := filepath.Dir(dir)
+	for _, parent := range []string{tmp, filepath.Dir(tmp)} {
+		if err := os.Remove(parent); err != nil {
+			return
+		}
 	}
 }
 

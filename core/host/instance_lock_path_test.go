@@ -59,7 +59,7 @@ func TestInstanceLockRefusesASymlinkAtItsPath(t *testing.T) {
 	}
 	_, err := lockInstance(newHostMessages(), layout, "t8")
 	wrapped, ok := errors.AsType[*hostWrapError](err)
-	if !ok || wrapped.key != "lock.unsafe" {
+	if !ok || wrapped.Key() != "lock.unsafe" {
 		t.Fatalf("lockInstance over a symlink = %v, want the lock.unsafe error", err)
 	}
 	if !errors.Is(err, filelock.ErrSymlink) {
@@ -79,7 +79,7 @@ func TestRuntimeDirErrorNamesTheRemedyForItsKind(t *testing.T) {
 		runtimedir.KindOther:        "runtime.unsafe_dir",
 	}
 	for kind, want := range tests {
-		if got := runtimeDirKey(kind); got != want {
+		if got := string(runtimeDirKey(kind)); got != want {
 			t.Fatalf("runtimeDirKey(%q) = %q, want %q", kind, got, want)
 		}
 	}

@@ -9,11 +9,11 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
-var errUnknownAction = clitext.SentinelError("unknown plugin action")
+var errUnknownAction = localized.CauseError("unknown plugin action")
 
 // PluginOps is the programmatic half of the plugin verbs, for a front end that
 // asks the two confirmations itself. The CLI answers them inline and so runs

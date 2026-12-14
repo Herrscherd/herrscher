@@ -14,10 +14,12 @@ import (
 	"sync"
 )
 
-const (
-	probeSize     = 4 << 10
-	maxRecordLine = 2 << 20
-)
+// MaxRecordLine is the longest line, newline included, that the journal writes and reads back.
+const MaxRecordLine = 2 << 20
+
+const probeSize = 4 << 10
+
+var appendMu sync.Mutex
 
 // Rotation says when a journal moves its file aside. A zero Bytes never rotates; otherwise a record that would take the file past Bytes starts a new file, and at least one generation is kept beside it.
 type Rotation struct {
@@ -25,24 +27,23 @@ type Rotation struct {
 	Generations int
 }
 
-// Journal is one journal file, opened for each append rather than held. The appends made through one Journal value are serialized by its lock; callers serialize the appends made through different values or processes, which a rotation needs.
+// Journal is one journal file, opened for each append rather than held.
 type Journal struct {
 	path     string
 	mode     os.FileMode
 	rotation Rotation
-	lock     *sync.Mutex
 }
 
 // New configures the journal at path, whose files are created with mode and rotated as rotation says.
 func New(path string, mode os.FileMode, rotation Rotation) Journal {
-	return Journal{path: path, mode: mode, rotation: rotation, lock: new(sync.Mutex)}
+	return Journal{path: path, mode: mode, rotation: rotation}
 }
 
 // AppendLine writes line as one record of its own, ending it with a newline when it has none, and starts a new line first when the last record is torn. It returns the number of bytes written.
 func (j Journal) AppendLine(line []byte) (int, error) {
 	payload := terminated(line)
-	j.lock.Lock()
-	defer j.lock.Unlock()
+	appendMu.Lock()
+	defer appendMu.Unlock()
 	if err := j.rotateFor(len(payload)); err != nil {
 		return 0, err
 	}
@@ -195,7 +196,7 @@ func scanRecords(file *os.File) ([][]byte, error) {
 
 func newRecordScanner(file *os.File) *bufio.Scanner {
 	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, probeSize), maxRecordLine)
+	scanner.Buffer(make([]byte, 0, probeSize), MaxRecordLine)
 	return scanner
 }
 

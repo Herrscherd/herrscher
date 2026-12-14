@@ -279,6 +279,32 @@ func SweepLogged(path string) {
 	}
 }
 
+// SweepTree removes the entries of dir, directories included, that were last modified at least ten minutes ago, the leftovers of a writer that died before cleaning up. A younger entry may belong to a live writer and is kept.
+func SweepTree(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("sweep %s: %w", dir, err)
+	}
+	var errs []error
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if time.Since(info.ModTime()) >= abandonedAfter {
+			errs = append(errs, os.RemoveAll(filepath.Join(dir, entry.Name())))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func isStagingName(name, base string) bool {
 	suffix, found := strings.CutPrefix(name, "."+base+".")
 	return found && isRandomSuffix(suffix)

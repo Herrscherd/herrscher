@@ -22,13 +22,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 var (
-	errNoHostModule  = clitext.SentinelError("no host module found (looked for plugins.go); pass --host DIR")
-	errNotCompiledIn = clitext.SentinelError("module is not compiled in; run herrscher plugin add first")
+	errNoHostModule  = localized.CauseError("no host module found (looked for plugins.go); pass --host DIR")
+	errNotCompiledIn = localized.CauseError("module is not compiled in; run herrscher plugin add first")
 )
 
 func parseExit(err error) int {

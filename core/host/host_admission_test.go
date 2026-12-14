@@ -167,7 +167,7 @@ func TestWaitingEndsWithTheLastRealAttempt(t *testing.T) {
 
 var errStateWrite = errors.New("state write refused")
 
-func TestHostTrustLeavesTheKnownHostsAloneWhenTheStateCannotSave(t *testing.T) {
+func TestHostTrustKeepsTheStateUnconfirmedWhenItsWriteFailsAfterThePin(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	var stateFails atomic.Bool
@@ -194,9 +194,8 @@ func TestHostTrustLeavesTheKnownHostsAloneWhenTheStateCannotSave(t *testing.T) {
 	if !errors.Is(err, errStateWrite) {
 		t.Fatalf("a trust whose state cannot be saved must fail with the write error, got %v", err)
 	}
-	data, err := os.ReadFile(knownHosts)
-	if err != nil || string(data) != "first pin\n" {
-		t.Fatalf("a failed trust must leave the known_hosts file as it was, got %q (%v)", data, err)
+	if host, ok := st.FindHost("build1"); !ok || host.HostKey != "" {
+		t.Fatalf("a trust whose state write failed must leave the host unconfirmed, got %+v (found %v)", host, ok)
 	}
 }
 

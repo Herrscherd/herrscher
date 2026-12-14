@@ -442,9 +442,6 @@ func relsOf(files []providerFile) []string {
 }
 
 func commitWorkspace(home homeFS, prepared preparedWorkspace, accepted map[string]string, beforeRename func(rel string) error) error {
-	if err := home.sweepScratch(); err != nil {
-		return err
-	}
 	guarded := prepared.withRole(fileGuarded)
 	if err := checkFootprints(home, relsOf(guarded), accepted); err != nil {
 		return err

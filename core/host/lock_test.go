@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestLockStateRefusesASecondDaemon(t *testing.T) {
@@ -82,16 +84,16 @@ func TestCacheLockHoldsOffASecondWriter(t *testing.T) {
 	release := make(chan struct{})
 	first := make(chan error, 1)
 	go func() {
-		first <- withCacheLock(newHostMessages(), path, func() error {
+		first <- atomicfile.Update(t.Context(), path, cacheFileMode, func([]byte) ([]byte, error) {
 			close(entered)
 			<-release
-			return nil
+			return []byte("{}\n"), nil
 		})
 	}()
 	<-entered
 	second := make(chan error, 1)
 	go func() {
-		second <- withCacheLock(newHostMessages(), path, func() error { return nil })
+		second <- persistRefreshed(t.Context(), newHostMessages(), path, emptyDiscoveryCache(), nil)
 	}()
 	select {
 	case err := <-second:

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -16,7 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -39,7 +38,6 @@ const (
 const (
 	cacheDirMode     = 0o700
 	cacheLockTimeout = 10 * time.Second
-	cacheLockPoll    = 10 * time.Millisecond
 )
 
 var (
@@ -180,7 +178,7 @@ func (d *ModelDiscovery) StartBackground(ctx context.Context, plugins []contract
 		if !anyRefreshed(outcomes) {
 			return
 		}
-		if err := persistRefreshed(d.messages, path, next, outcomes); err != nil {
+		if err := persistRefreshed(ctx, d.messages, path, next, outcomes); err != nil {
 			slog.Warn("model cache not saved", "path", path, "err", err)
 		}
 	}()
@@ -279,17 +277,24 @@ func (d *ModelDiscovery) cachePath() string {
 }
 
 func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, error) {
-	empty := discoveryCache{Vendors: make(map[string]vendorDiscovery)}
 	data, err := os.ReadFile(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
-		return empty, nil
+		return emptyDiscoveryCache(), nil
 	}
 	if err != nil {
-		return empty, wrapHost(messages, err, "models.cache_read", nil)
+		return emptyDiscoveryCache(), wrapHost(messages, err, "models.cache_read", nil)
 	}
+	return decodeDiscoveryCache(messages, data)
+}
+
+func emptyDiscoveryCache() discoveryCache {
+	return discoveryCache{Vendors: make(map[string]vendorDiscovery)}
+}
+
+func decodeDiscoveryCache(messages *hostMessages, data []byte) (discoveryCache, error) {
 	var cache discoveryCache
 	if err := json.Unmarshal(data, &cache); err != nil {
-		return empty, wrapHost(messages, err, "models.cache_decode", nil)
+		return emptyDiscoveryCache(), wrapHost(messages, err, "models.cache_decode", nil)
 	}
 	if cache.Vendors == nil {
 		cache.Vendors = make(map[string]vendorDiscovery)
@@ -297,93 +302,52 @@ func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, er
 	return cache, nil
 }
 
-func saveDiscoveryCache(messages *hostMessages, path string, cache discoveryCache) error {
-	data, err := json.MarshalIndent(cache, "", "  ")
-	if err != nil {
-		return wrapHost(messages, err, "models.cache_encode", nil)
-	}
+func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path string, change func(latest discoveryCache) discoveryCache) error {
 	dir := filepath.Dir(path)
-	if mkdirErr := os.MkdirAll(dir, cacheDirMode); mkdirErr != nil {
-		return wrapHost(messages, mkdirErr, "models.cache_dir", nil)
+	if err := os.MkdirAll(dir, cacheDirMode); err != nil {
+		return wrapHost(messages, err, "models.cache_dir", nil)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return wrapHost(messages, err, "models.cache_dir_open", nil)
 	}
-	defer func() { logCleanup(root.Close()) }()
-	name := filepath.Base(path)
-	tempName := fmt.Sprintf(".%s-%d.tmp", name, time.Now().UnixNano())
-	temp, err := root.OpenFile(tempName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, cacheFileMode)
-	if err != nil {
-		return wrapHost(messages, err, "models.cache_temp", nil)
+	update := atomicfile.UpdateIn(ctx, root, filepath.Base(path), cacheFileMode, func(current []byte) ([]byte, error) {
+		latest := emptyDiscoveryCache()
+		if len(current) > 0 {
+			decoded, decodeErr := decodeDiscoveryCache(messages, current)
+			if decodeErr != nil {
+				slog.Warn("model cache unreadable, writing only the refreshed vendors", "path", path, "err", decodeErr)
+			}
+			latest = decoded
+		}
+		data, encodeErr := json.MarshalIndent(change(latest), "", "  ")
+		if encodeErr != nil {
+			return nil, wrapHost(messages, encodeErr, "models.cache_encode", nil)
+		}
+		return data, nil
+	})
+	var replaceErr error
+	if update != nil {
+		replaceErr = wrapHost(messages, update, "models.cache_replace", nil)
 	}
-	if err := writeAndClose(temp, data); err != nil {
-		logCleanup(root.Remove(tempName))
-		return wrapHost(messages, err, "models.cache_write", nil)
-	}
-	if err := root.Rename(tempName, name); err != nil {
-		logCleanup(root.Remove(tempName))
-		return wrapHost(messages, err, "models.cache_replace", nil)
-	}
-	return nil
+	return errors.Join(replaceErr, root.Close())
 }
 
-func persistRefreshed(messages *hostMessages, path string, next discoveryCache, outcomes []discoveryOutcome) error {
-	return withCacheLock(messages, path, func() error {
-		latest, err := loadDiscoveryCache(messages, path)
-		if err != nil {
-			slog.Warn("model cache unreadable, writing only the refreshed vendors", "path", path, "err", err)
-		}
+func persistRefreshed(ctx context.Context, messages *hostMessages, path string, next discoveryCache, outcomes []discoveryOutcome) error {
+	lockCtx, cancel := context.WithTimeout(ctx, cacheLockTimeout)
+	defer cancel()
+	err := updateDiscoveryCache(lockCtx, messages, path, func(latest discoveryCache) discoveryCache {
 		for _, outcome := range outcomes {
 			if outcome.Refreshed {
 				latest.Vendors[outcome.Vendor] = next.Vendors[outcome.Vendor]
 			}
 		}
-		return saveDiscoveryCache(messages, path, latest)
+		return latest
 	})
-}
-
-func withCacheLock(messages *hostMessages, path string, critical func() error) error {
-	lockPath := cacheLockPath(path)
-	if err := os.MkdirAll(filepath.Dir(lockPath), cacheDirMode); err != nil {
-		return wrapHost(messages, err, "models.cache_dir", nil)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return errCacheLockBusy
 	}
-	lockFile, err := os.OpenFile(filepath.Clean(lockPath), os.O_CREATE|os.O_RDWR, cacheFileMode)
-	if err != nil {
-		return wrapHost(messages, err, "models.cache_lock_open", nil)
-	}
-	defer func() { logCleanup(lockFile.Close()) }()
-	if err := acquireCacheLock(messages, lockFile); err != nil {
-		return err
-	}
-	return critical()
-}
-
-func cacheLockPath(path string) string {
-	dir, base := filepath.Split(path)
-	return filepath.Join(dir, "."+base+".lock")
-}
-
-func acquireCacheLock(messages *hostMessages, lockFile *os.File) error {
-	deadline := time.Now().Add(cacheLockTimeout)
-	for {
-		locked, err := filelock.TryLock(lockFile)
-		if err != nil {
-			return wrapHost(messages, err, "models.cache_lock", nil)
-		}
-		if locked {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return errCacheLockBusy
-		}
-		time.Sleep(cacheLockPoll)
-	}
-}
-
-func writeAndClose(file *os.File, data []byte) error {
-	_, writeErr := file.Write(data)
-	return errors.Join(writeErr, file.Close())
+	return err
 }
 
 func (c discoveryCache) stale(vendor string, now time.Time, ttl time.Duration) bool {

@@ -270,15 +270,16 @@ func TestCommitStagesAgainWhenItsStagingFileWasSwept(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stage: %v", err)
 	}
+	dir := filepath.Dir(path)
 	swept := false
 	staged.rename = func(from, to string) error {
 		if !swept {
 			swept = true
-			if removeErr := os.Remove(from); removeErr != nil {
+			if removeErr := os.Remove(filepath.Join(dir, from)); removeErr != nil {
 				t.Fatalf("simulate a sweep: %v", removeErr)
 			}
 		}
-		return os.Rename(from, to)
+		return os.Rename(filepath.Join(dir, from), filepath.Join(dir, to))
 	}
 	if err = staged.Commit(); err != nil {
 		t.Fatalf("Commit after its staging file was swept: %v", err)

@@ -73,14 +73,11 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 		return "", err
 	}
 	defer staged.Abort()
+	if commitErr := staged.Commit(); commitErr != nil {
+		return "", commitErr
+	}
 	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
 		return "", hostLookupError(store, name, "trust", updateErr)
-	}
-	if commitErr := staged.Commit(); commitErr != nil {
-		if _, restoreErr := store.UpdateHost(name, restorePin(host)); restoreErr != nil {
-			return "", errors.Join(commitErr, restoreErr)
-		}
-		return "", commitErr
 	}
 	return cliMessages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }
@@ -88,13 +85,6 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 func pinKey(fingerprint, knownHosts string) func(*state.Host) error {
 	return func(host *state.Host) error {
 		host.HostKey, host.KnownHosts, host.KeyChanged = fingerprint, knownHosts, ""
-		return nil
-	}
-}
-
-func restorePin(previous state.Host) func(*state.Host) error {
-	return func(host *state.Host) error {
-		host.HostKey, host.KnownHosts, host.KeyChanged = previous.HostKey, previous.KnownHosts, previous.KeyChanged
 		return nil
 	}
 }

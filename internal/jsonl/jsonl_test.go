@@ -117,3 +117,27 @@ func TestConcurrentAppendsWithoutRotationKeepEveryLine(t *testing.T) {
 		t.Fatalf("journal holds %d lines, want %d", lines, writers*rounds)
 	}
 }
+
+func TestHeldWriterRotatesAtTheThreshold(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+	writer, err := New(path, 0o600, Rotation{Bytes: 10, Generations: 1}).Hold()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range []string{"aaaa\n", "bbbb\n", "cccc\n"} {
+		if appendErr := writer.Append([]byte(record)); appendErr != nil {
+			t.Fatalf("Append %q: %v", record, appendErr)
+		}
+	}
+	if closeErr := writer.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	rotated, err := os.ReadFile(Generation(path, 1))
+	if err != nil || string(rotated) != "aaaa\nbbbb\n" {
+		t.Fatalf("rotated generation = %q, %v; want the first two records", rotated, err)
+	}
+	current, err := os.ReadFile(path)
+	if err != nil || string(current) != "cccc\n" {
+		t.Fatalf("journal = %q, %v; want the record after the rotation", current, err)
+	}
+}

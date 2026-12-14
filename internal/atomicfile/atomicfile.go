@@ -2,19 +2,29 @@
 package atomicfile
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
-const abandonedAfter = 10 * time.Minute
+const (
+	abandonedAfter  = 10 * time.Minute
+	stagingAttempts = 16
+	stagingMode     = os.FileMode(0o600)
+)
 
-// Write replaces path with data and sets the mode of the new file to exactly perm, whatever the umask, so an existing file's mode is replaced too.
+// Write replaces path with data and sets its mode to exactly perm, whatever the umask.
 func Write(path string, data []byte, perm os.FileMode) error {
 	staged, err := Stage(path, data, perm)
 	if err != nil {
@@ -23,67 +33,192 @@ func Write(path string, data []byte, perm os.FileMode) error {
 	return staged.Commit()
 }
 
-// Staged is data written beside its target and not yet renamed over it. It keeps the data, so Commit can stage it again when a sweep removed the staging file.
+// WriteIn is Write for the file name inside root, every step of which stays confined to root.
+func WriteIn(root *os.Root, name string, data []byte, perm os.FileMode) error {
+	staged, err := StageIn(root, name, data, perm)
+	if err != nil {
+		return err
+	}
+	return staged.Commit()
+}
+
+// WriteStream replaces path with what src yields, copied to the staging file as it is read, so a large stream is never held in memory. The stream is read once: a staging file swept while its writer stalled fails the commit rather than being written again empty.
+func WriteStream(path string, src io.Reader, perm os.FileMode) error {
+	staged, err := stagePath(path, copyFill(src), perm, false)
+	if err != nil {
+		return err
+	}
+	return staged.Commit()
+}
+
+// Staged is data written beside its target and not yet renamed over it. Commit renames it into place and Abort removes it; one of the two ends it.
 type Staged struct {
-	target string
-	data   []byte
-	perm   os.FileMode
-	name   string
-	rename func(from, to string) error
+	root       *os.Root
+	opened     bool
+	name       string
+	label      string
+	staging    string
+	perm       os.FileMode
+	fill       func(io.Writer) error
+	replayable bool
+	finished   bool
+	rename     func(from, to string) error
 }
 
 // Stage writes data beside path, with the mode exactly perm, and returns the staged file. Path keeps its content until Commit.
 func Stage(path string, data []byte, perm os.FileMode) (*Staged, error) {
-	staged := &Staged{target: path, data: data, perm: perm, rename: os.Rename}
-	if err := staged.stage(); err != nil {
+	return stagePath(path, bytesFill(data), perm, true)
+}
+
+// StageIn is Stage for the file name inside root, every step of which stays confined to root. The root stays open for the caller.
+func StageIn(root *os.Root, name string, data []byte, perm os.FileMode) (*Staged, error) {
+	return stageIn(root, name, name, bytesFill(data), perm, true)
+}
+
+// Path returns the full name of the staging file, which holds the data until Commit or Abort.
+func (s *Staged) Path() string {
+	return filepath.Join(s.root.Name(), s.staging)
+}
+
+// Commit renames the staging file over the target and syncs the directory. A staging file that a sweep removed while its writer was stalled is staged again once, when the data is still at hand.
+func (s *Staged) Commit() error {
+	defer s.release()
+	err := s.rename(s.staging, s.name)
+	if errors.Is(err, fs.ErrNotExist) && s.replayable {
+		if err = s.stage(); err != nil {
+			return fmt.Errorf("write %s: %w", s.label, err)
+		}
+		err = s.rename(s.staging, s.name)
+	}
+	if err != nil {
+		return fmt.Errorf("write %s: %w", s.label, errors.Join(err, s.removeStaging()))
+	}
+	if err := syncDirectory(s.root.Name()); err != nil {
+		return fmt.Errorf("write %s: %w", s.label, err)
+	}
+	return nil
+}
+
+// Abort removes the staging file of a write that was not committed. It does nothing after Commit.
+func (s *Staged) Abort() {
+	if s.finished {
+		return
+	}
+	if err := s.removeStaging(); err != nil {
+		slog.Warn("remove staged file", "file", s.Path(), "err", err)
+	}
+	s.release()
+}
+
+func stagePath(path string, fill func(io.Writer) error, perm os.FileMode, replayable bool) (*Staged, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
+	}
+	staged, err := stageIn(root, filepath.Base(path), path, fill, perm, replayable)
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
+	}
+	staged.opened = true
+	return staged, nil
+}
+
+func stageIn(root *os.Root, name, label string, fill func(io.Writer) error, perm os.FileMode, replayable bool) (*Staged, error) {
+	staged := &Staged{root: root, name: name, label: label, perm: perm, fill: fill, replayable: replayable, rename: root.Rename}
+	if err := staged.stage(); err != nil {
+		return nil, fmt.Errorf("write %s: %w", label, err)
 	}
 	return staged, nil
 }
 
-// Path returns the name of the staging file, which holds the data until Commit or Abort.
-func (s *Staged) Path() string {
-	return s.name
+func bytesFill(data []byte) func(io.Writer) error {
+	return func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	}
 }
 
-// Commit renames the staging file over the target and syncs the directory. A staging file that a sweep removed while its writer was stalled is staged again once.
-func (s *Staged) Commit() error {
-	err := s.rename(s.name, s.target)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err = s.stage(); err != nil {
-			return fmt.Errorf("write %s: %w", s.target, err)
-		}
-		err = s.rename(s.name, s.target)
-	}
-	if err != nil {
-		return fmt.Errorf("write %s: %w", s.target, errors.Join(err, remove(s.name)))
-	}
-	if err := syncDirectory(filepath.Dir(s.target)); err != nil {
-		return fmt.Errorf("write %s: %w", s.target, err)
-	}
-	return nil
-}
-
-// Abort removes the staging file of a write that was not committed. It is safe after Commit and on a name that is already gone.
-func (s *Staged) Abort() {
-	if err := remove(s.name); err != nil {
-		slog.Warn("remove staged file", "file", s.name, "err", err)
+func copyFill(src io.Reader) func(io.Writer) error {
+	return func(w io.Writer) error {
+		_, err := io.Copy(w, src)
+		return err
 	}
 }
 
 func (s *Staged) stage() error {
-	staging, err := os.CreateTemp(filepath.Dir(s.target), "."+filepath.Base(s.target)+".*")
+	staging, name, err := s.createStaging()
 	if err != nil {
 		return err
 	}
-	s.name = staging.Name()
-	if err := writeStaged(staging, s.data, s.perm); err != nil {
-		return errors.Join(err, remove(s.name))
+	s.staging = name
+	if err := writeStaged(staging, s.fill, s.perm); err != nil {
+		return errors.Join(err, s.removeStaging())
 	}
 	return nil
 }
 
-// Sweep removes the staging files that a Write left beside path and that are at least ten minutes old, which means their writer died between staging and rename. A younger staging file may belong to a live writer, so Sweep keeps it and is safe to call while writers of path run. Sweep is not called on each save of a state file or each compaction of a transcript: the daemon sweeps those once at startup, since a directory read per save is not worth it on the hot path.
+func (s *Staged) createStaging() (*os.File, string, error) {
+	for range stagingAttempts {
+		name := "." + s.name + "." + strconv.FormatInt(time.Now().UnixNano(), 10)
+		file, err := s.root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, stagingMode)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		return file, name, err
+	}
+	return nil, "", fmt.Errorf("create a staging file for %s: %w", s.label, fs.ErrExist)
+}
+
+func (s *Staged) removeStaging() error {
+	if err := s.root.Remove(s.staging); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func (s *Staged) release() {
+	s.finished = true
+	if s.opened {
+		if err := s.root.Close(); err != nil {
+			slog.Warn("close staged directory", "file", s.label, "err", err)
+		}
+		s.opened = false
+	}
+}
+
+// Update replaces path with the content change returns for it, reading and writing under one exclusive lock of path, so two updaters never lose each other's change. A missing file reads as nil, and Update writes nothing when change returns the bytes already in the file. The lock is taken across processes.
+func Update(ctx context.Context, path string, perm os.FileMode, change func(current []byte) ([]byte, error)) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return fmt.Errorf("open the directory of %s: %w", path, err)
+	}
+	return errors.Join(UpdateIn(ctx, root, filepath.Base(path), perm, change), root.Close())
+}
+
+// UpdateIn is Update for the file name inside root, every step of which stays confined to root.
+func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode, change func(current []byte) ([]byte, error)) error {
+	release, err := filelock.Acquire(ctx, filepath.Join(root.Name(), "."+name+".lock"))
+	if err != nil {
+		return fmt.Errorf("lock %s: %w", name, err)
+	}
+	defer release()
+	current, err := root.ReadFile(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		current = nil
+	} else if err != nil {
+		return fmt.Errorf("read %s: %w", name, err)
+	}
+	next, err := change(current)
+	if err != nil {
+		return err
+	}
+	if bytes.Equal(current, next) {
+		return nil
+	}
+	return WriteIn(root, name, next, perm)
+}
+
+// Sweep removes the staging files that a Write left beside path once they are at least ten minutes old, since their writer died between staging and rename. A younger one may belong to a live writer and is kept, so Sweep is safe while writers of path run.
 func Sweep(path string) error {
 	if path == "" {
 		return nil
@@ -94,7 +229,7 @@ func Sweep(path string) error {
 	})
 }
 
-// SweepDir removes the stale staging files of the files in dir whose names end with suffix, with the same rules as Sweep. The daemon uses it at startup for the transcripts directory, so a transcript of a session no longer in state keeps no residue.
+// SweepDir removes the stale staging files of the files in dir whose names end with suffix, with the same rules as Sweep.
 func SweepDir(dir, suffix string) error {
 	return sweepDir(dir, func(name string) bool {
 		return isSuffixedStagingName(name, suffix)
@@ -166,8 +301,8 @@ func isRandomSuffix(suffix string) bool {
 	return true
 }
 
-func writeStaged(staging *os.File, data []byte, perm os.FileMode) error {
-	_, writeErr := staging.Write(data)
+func writeStaged(staging *os.File, fill func(io.Writer) error, perm os.FileMode) error {
+	writeErr := fill(staging)
 	return errors.Join(writeErr, staging.Chmod(perm), staging.Sync(), staging.Close())
 }
 

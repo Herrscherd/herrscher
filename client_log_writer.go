@@ -11,7 +11,7 @@ import (
 var errNonPositiveLimit = errors.New("client log cap must be positive")
 
 type rotatingWriter struct {
-	journal jsonl.Journal
+	journal *jsonl.Writer
 	limit   int64
 }
 
@@ -19,7 +19,11 @@ func openRotatingWriter(path string, limit int64) (*rotatingWriter, error) {
 	if limit <= 0 {
 		return nil, errNonPositiveLimit
 	}
-	return &rotatingWriter{journal: jsonl.New(path, modeSecret, jsonl.Rotation{Bytes: limit, Generations: 1}), limit: limit}, nil
+	journal, err := jsonl.New(path, modeSecret, jsonl.Rotation{Bytes: limit, Generations: 1}).Hold()
+	if err != nil {
+		return nil, err
+	}
+	return &rotatingWriter{journal: journal, limit: limit}, nil
 }
 
 func (w *rotatingWriter) Write(data []byte) (int, error) {
@@ -36,5 +40,5 @@ func (w *rotatingWriter) Write(data []byte) (int, error) {
 }
 
 func (w *rotatingWriter) Close() error {
-	return nil
+	return w.journal.Close()
 }

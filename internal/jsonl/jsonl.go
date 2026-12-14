@@ -1,4 +1,4 @@
-// Package jsonl is the append-only JSON Lines journal that the stores share. A journal is one file of records, each on a line of its own, that may rotate past a size into numbered generations, the newest of which is the file itself. Its callers serialize the appends that rotate: concurrent appends that do not rotate are safe on their own, since each record is one write to a file opened for appending.
+// Package jsonl is the append-only JSON Lines journal that the stores share, rotating past a size into numbered generations.
 package jsonl
 
 import (
@@ -18,7 +18,7 @@ type Rotation struct {
 	Generations int
 }
 
-// Journal is one journal file, opened for each append rather than held.
+// Journal is one journal file, opened for each append rather than held. Its callers serialize the appends that rotate; concurrent appends that do not rotate are safe, since each record is one write to a file opened for appending.
 type Journal struct {
 	path     string
 	mode     os.FileMode
@@ -39,6 +39,48 @@ func (j Journal) Append(record []byte) error {
 // AppendLine writes line as one record of its own, ending it with a newline when it has none. It returns the number of bytes written.
 func (j Journal) AppendLine(line []byte) (int, error) {
 	return j.write(line, true)
+}
+
+// Writer is a journal file held open between appends, reopened after each rotation.
+type Writer struct {
+	journal Journal
+	file    *os.File
+}
+
+// Hold opens the journal file for appending and keeps it open until the Writer is closed.
+func (j Journal) Hold() (*Writer, error) {
+	file, err := j.open()
+	if err != nil {
+		return nil, err
+	}
+	return &Writer{journal: j, file: file}, nil
+}
+
+// Append writes record as one record of the held file, rotating the journal first when the record would take it past the rotation size.
+func (w *Writer) Append(record []byte) error {
+	info, err := w.file.Stat()
+	if err != nil {
+		return err
+	}
+	if !w.journal.rotates(info.Size(), len(record)) {
+		_, err = w.file.Write(record)
+		return err
+	}
+	if closeErr := errors.Join(w.file.Close(), w.journal.rotate()); closeErr != nil {
+		return closeErr
+	}
+	file, openErr := w.journal.open()
+	if openErr != nil {
+		return openErr
+	}
+	w.file = file
+	_, err = w.file.Write(record)
+	return err
+}
+
+// Close closes the held file.
+func (w *Writer) Close() error {
+	return w.file.Close()
 }
 
 // Size returns the size of the journal file, zero when it does not exist yet.
@@ -109,7 +151,7 @@ func (j Journal) write(record []byte, line bool) (int, error) {
 	if err := j.rotateFor(len(payload)); err != nil {
 		return 0, err
 	}
-	file, err := os.OpenFile(filepath.Clean(j.path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, j.mode)
+	file, err := j.open()
 	if err != nil {
 		return 0, err
 	}
@@ -117,18 +159,26 @@ func (j Journal) write(record []byte, line bool) (int, error) {
 	return written, errors.Join(err, file.Close())
 }
 
+func (j Journal) open() (*os.File, error) {
+	return os.OpenFile(filepath.Clean(j.path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, j.mode)
+}
+
 func (j Journal) rotateFor(size int) error {
-	if j.rotation.Bytes <= 0 {
-		return nil
-	}
 	current, err := j.Size()
 	if err != nil {
 		return err
 	}
-	if current == 0 || current+int64(size) <= j.rotation.Bytes {
+	if !j.rotates(current, size) {
 		return nil
 	}
 	return j.rotate()
+}
+
+func (j Journal) rotates(current int64, size int) bool {
+	if j.rotation.Bytes <= 0 || current == 0 {
+		return false
+	}
+	return current+int64(size) > j.rotation.Bytes
 }
 
 func (j Journal) rotate() error {
@@ -140,15 +190,21 @@ func (j Journal) rotate() error {
 	return nil
 }
 
-// WriteLine appends line to an open journal file as one record, starting a new line first when the file's last record is unterminated, such as the tail a crash left behind. It returns the number of bytes written. The caller holds the lock that serializes the writers of the file, since the check of its last byte and the write are two steps.
+// WriteLine appends line to an open journal file as one record, starting a new line first when the file's last record is unterminated. The caller holds the lock that serializes the writers of the file.
 func WriteLine(file *os.File, line []byte) (int, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return 0, err
 	}
 	var payload []byte
-	if info.Size() > 0 && !endsWithNewline(file, info.Size()) {
-		payload = append(payload, '\n')
+	if info.Size() > 0 {
+		terminatedLast, err := endsWithNewline(file, info.Size())
+		if err != nil {
+			return 0, err
+		}
+		if !terminatedLast {
+			payload = append(payload, '\n')
+		}
 	}
 	return file.Write(append(payload, terminated(line)...))
 }
@@ -159,12 +215,12 @@ func terminated(line []byte) []byte {
 	return append(payload, '\n')
 }
 
-func endsWithNewline(file *os.File, size int64) bool {
+func endsWithNewline(file *os.File, size int64) (bool, error) {
 	var last [1]byte
 	if _, err := file.ReadAt(last[:], size-1); err != nil {
-		return false
+		return false, err
 	}
-	return last[0] == '\n'
+	return last[0] == '\n', nil
 }
 
 func readLines(file *os.File) ([][]byte, error) {

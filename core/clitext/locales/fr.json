@@ -9962,6 +9962,11 @@
     "other": "ne mettre fin qu’aux accès de cette session"
   },
   {
+    "id": "cli.help.param.connection.group",
+    "description": "Aide de l'option de regroupement du journal",
+    "other": "regrouper les appels par connexion, un bloc par connexion ; sans connexion, toutes celles que vous gérez"
+  },
+  {
     "id": "cli.help.param.connection.limit",
     "description": "Aide de l’option de limite du journal",
     "other": "afficher au plus ce nombre d’appels, les plus récents (50 par défaut)"
@@ -9971,6 +9976,21 @@
     "description": "Réponse de la révocation ; Count est le nombre d’accès terminés",
     "one": "1 accès terminé",
     "other": "{{.Count}} accès terminés"
+  },
+  {
+    "id": "cli.host.connection.log_group",
+    "description": "Titre d'une connexion dans le journal regroupé",
+    "other": "connexion {{.Connection}}"
+  },
+  {
+    "id": "cli.host.connection.log_none",
+    "description": "Refus du journal des connexions sans --ref quand l'appelant ne gère aucune connexion",
+    "other": "herrscher : aucune connexion que vous pouvez gérer"
+  },
+  {
+    "id": "cli.host.connection.log_truncated",
+    "description": "Ligne d'une connexion du journal regroupé non lue, car le plafond global d'appels est déjà atteint",
+    "other": "connexion non lue : le plafond global d'appels est atteint. Utilisez --limit ou désignez une connexion précise"
   },
   {
     "id": "cli.host.connection.log_empty",
@@ -10094,6 +10114,11 @@
     "other": "aucun partage"
   },
   {
+    "id": "cli.host.fault.connection_log_right",
+    "description": "Refus de lire le journal d'une connexion sans le droit Gérer sur elle",
+    "other": "herrscher : lire le journal de cette connexion demande le droit Gérer sur elle : son propriétaire, un détenteur du niveau administrer, ou le super administrateur"
+  },
+  {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
     "other": "herrscher : ce verbe demande le droit Gérer sur la connexion : son propriétaire, un détenteur du niveau administrer, ou le super administrateur"
@@ -10162,6 +10187,11 @@
     "id": "cli.host.fault.connection_limit",
     "description": "Erreur du journal de connexion : la limite donnée n'est pas un nombre entier positif",
     "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif"
+  },
+  {
+    "id": "cli.host.fault.connection_limit_maximum",
+    "description": "Erreur du journal de connexion : la limite donnée dépasse le plafond que le journal peut montrer",
+    "other": "herrscher : la limite du journal de connexion est plafonnée : demandez un nombre d'appels plus petit"
   },
   {
     "id": "cli.host.fault.token_exhausted",

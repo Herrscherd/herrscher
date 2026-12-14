@@ -372,6 +372,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"connection.unknown_owner":           {"Name"},
 		"connection.connectors_unreadable":   {"Family"},
 		"connection.limit_invalid":           {"Name"},
+		"connection.limit_too_large":         {"Name", "Max"},
 		"serve.connection_log":               {"Detail"},
 		"connector.add_requested":            {"Family", "Instance", "Kind", "Command"},
 		"connector.link_unrecorded":          nil,

@@ -27,6 +27,8 @@ func (e localizedHostError) Error() string { return e.text }
 
 func (e localizedHostError) Unwrap() error { return e.cause }
 
+func (localizedHostError) Phrased() {}
+
 // OAuthSignInKey returns the key of the sign-in failure that err carries, when it carries one.
 func OAuthSignInKey(err error) (clitext.Key, bool) {
 	for _, sentinel := range clitext.MessageErrorsIn(err) {

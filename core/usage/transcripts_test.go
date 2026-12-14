@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -99,6 +100,25 @@ func TestScanTranscriptJoinsALineLongerThanTheBuffer(t *testing.T) {
 	}
 	if consumed != int64(len(long)+len("end\n")) || visited != len(long)+len("end\n") {
 		t.Fatalf("consumed = %d, visited = %d", consumed, visited)
+	}
+}
+
+func TestScanTranscriptSkipsALineLongerThanTheLimitAndReadsOn(t *testing.T) {
+	source := io.MultiReader(
+		strings.NewReader("one\n"),
+		strings.NewReader(strings.Repeat("x", maxTranscriptLine)),
+		strings.NewReader("\ntwo\n"),
+	)
+	var lines []string
+	consumed, err := scanTranscript(context.Background(), source, func(line []byte) { lines = append(lines, string(line)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 2 || lines[0] != "one\n" || lines[1] != "two\n" {
+		t.Fatalf("lines = %q, want the two lines around the one too long", lines)
+	}
+	if want := int64(len("one\n") + maxTranscriptLine + len("\n") + len("two\n")); consumed != want {
+		t.Fatalf("consumed = %d, want %d: the skipped line still counts as read", consumed, want)
 	}
 }
 

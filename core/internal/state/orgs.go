@@ -308,6 +308,10 @@ type Right struct {
 func (s *State) RightOn(connID, person string) Right {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.rightOnLocked(connID, person)
+}
+
+func (s *State) rightOnLocked(connID, person string) Right {
 	owner := s.ownerLocked(connID)
 	right := Right{Kept: true}
 	if org, isOrg := OrgOfOwner(owner); isOrg {

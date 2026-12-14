@@ -119,6 +119,36 @@ func TestAFailedBackendBuildGivesTheOnceGrantBack(t *testing.T) {
 	}
 }
 
+func TestARefusedPersonGetsNoOnceGrantBack(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	sessions := accessTestSessions(&clock)
+	req := accessTestRequest(store, sessions)
+	if _, err := accessLease(context.Background(), req, accessLevel); !errors.Is(err, errAccessAsked) {
+		t.Fatalf("lease err = %v, want errAccessAsked", err)
+	}
+	id := accessTestPending(t, sessions).id
+	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+		t.Fatalf("once: %v", err)
+	}
+
+	memoized := req
+	memoized.leases = &leaseMemo{}
+	if _, err := memoized.connectionLease(context.Background(), accessLevel); err != nil {
+		t.Fatalf("lease spending the once grant: %v", err)
+	}
+	denial := state.AccessGrant{Connection: shareTestConnection, Person: req.Person, Kind: state.AccessGrantDenied, Expires: clock.Add(time.Hour)}
+	if err := store.PutAccessGrant(denial, clock); err != nil {
+		t.Fatalf("deny: %v", err)
+	}
+	if err := memoized.refundOnceGrant(); err != nil {
+		t.Fatalf("refund: %v", err)
+	}
+	if _, spent, _ := store.TakeOnceGrant(shareTestConnection, req.Person, string(accessLevel), clock); spent {
+		t.Fatal("a refused person got the once grant back")
+	}
+}
+
 func TestAnAlwaysAnswerStampsTheShareWithTheInjectedClock(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)

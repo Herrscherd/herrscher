@@ -363,7 +363,7 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 	}
 	if spent {
 		req.keepOnceGrant(func() error {
-			return ledger.store.PutAccessGrant(grant, ledger.sessions.access.now())
+			return ledger.store.RestoreOnceGrant(grant, ledger.sessions.access.now())
 		})
 		return sharedLease(req, level), nil
 	}

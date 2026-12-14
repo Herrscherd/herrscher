@@ -48,10 +48,26 @@ func (s *State) TakeOnceGrant(connID, person, level string, now time.Time) (Acce
 	return spent, true, nil
 }
 
+// RestoreOnceGrant gives back a once grant that a lease spent but could not use. It is dropped instead when the person no longer keeps the connection or has been refused it since.
+func (s *State) RestoreOnceGrant(grant AccessGrant, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.rightOnLocked(grant.Connection, grant.Person).Kept || s.deniedLocked(grant.Connection, grant.Person, now) {
+		return nil
+	}
+	previous := slices.Clone(s.AccessGrants)
+	s.AccessGrants = liveGrants(append(withoutSupersededGrants(s.AccessGrants, grant), grant), now)
+	return s.saveOrRevertLocked(func() { s.AccessGrants = previous })
+}
+
 // AccessDenied reports whether a person is refused a connection by an answer that has not expired yet.
 func (s *State) AccessDenied(connID, person string, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.deniedLocked(connID, person, now)
+}
+
+func (s *State) deniedLocked(connID, person string, now time.Time) bool {
 	return slices.ContainsFunc(s.AccessGrants, func(grant AccessGrant) bool {
 		return grant.Kind == AccessGrantDenied && grant.Connection == connID && grant.Person == person && now.Before(grant.Expires)
 	})

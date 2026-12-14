@@ -39,8 +39,11 @@ func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error
 		}
 		return "", errConnectionNotShared
 	}
-	if l.store.ConnectionOwner(connection) == person {
+	if l.store.ConnectionManagedBy(connection, person) {
 		return contracts.LevelAdmin, nil
+	}
+	if l.store.ConnectionHeldBy(connection, person) {
+		return contracts.LevelSend, nil
 	}
 	share, found := l.store.ShareOf(connection, person)
 	if !found {

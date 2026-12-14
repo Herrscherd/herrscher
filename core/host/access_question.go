@@ -172,7 +172,7 @@ func (t *accessTable) pruneLocked() {
 	}
 }
 
-func (s *sessionTable) ownerDriver(store *state.State, owner string) (string, *sessionDriver) {
+func (s *sessionTable) ownerDriver(store *state.State, approvers []string) (string, *sessionDriver) {
 	s.mu.Lock()
 	names := make([]string, 0, len(s.m))
 	drivers := make(map[string]*sessionDriver, len(s.m))
@@ -185,7 +185,7 @@ func (s *sessionTable) ownerDriver(store *state.State, owner string) (string, *s
 	var chosen string
 	var chosenAt time.Time
 	for _, name := range names {
-		if store.PersonOfSession(name) != owner {
+		if !slices.Contains(approvers, store.PersonOfSession(name)) {
 			continue
 		}
 		activeAt := s.lastActivity(name)
@@ -212,7 +212,7 @@ func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connec
 		return errConnectionNotShared
 	}
 	owner := store.ConnectionOwner(connection)
-	session, driver := s.ownerDriver(store, owner)
+	session, driver := s.ownerDriver(store, store.ConnectionApprovers(connection))
 	now := s.access.now()
 	question := &accessQuestion{
 		id:         newApprovalID(),
@@ -436,7 +436,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 		person = state.LocalPersonID
 	}
 	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
-	if store.ConnectionOwner(connID) == person {
+	if store.ConnectionHeldBy(connID, person) {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
 	if _, held := store.ShareOf(connID, person); held {

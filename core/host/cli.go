@@ -154,7 +154,10 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 }
 
 func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	return addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState)
+	if err := addPersonCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
+		return err
+	}
+	return addOrgCommands(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState)
 }
 
 func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd, openFamilies map[string]bool) error {

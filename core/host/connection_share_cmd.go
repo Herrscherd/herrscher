@@ -36,7 +36,7 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	if person == "" {
 		return errConnectionRight
 	}
-	if store.ConnectionOwner(connID) == person {
+	if store.ConnectionManagedBy(connID, person) {
 		return nil
 	}
 	if share, found := store.ShareOf(connID, person); found && contracts.Level(share.Level) == contracts.LevelAdmin {
@@ -224,7 +224,7 @@ func visibleShares(ctx context.Context, store *state.State) func(connID string) 
 		if person == "" {
 			return false
 		}
-		if store.ConnectionOwner(connID) == person {
+		if store.ConnectionManagedBy(connID, person) {
 			return true
 		}
 		share, found := store.ShareOf(connID, person)

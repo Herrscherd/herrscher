@@ -10356,5 +10356,100 @@
     "id": "cli.host.fault.connection_request_level",
     "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
     "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
+  },
+  {
+    "id": "cli.help.cmd.org.create",
+    "description": "Aide de la commande org create",
+    "other": "crée une organisation ; vous en devenez l'admin"
+  },
+  {
+    "id": "cli.help.cmd.org.invite",
+    "description": "Aide de la commande org invite",
+    "other": "crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent"
+  },
+  {
+    "id": "cli.help.cmd.org.join",
+    "description": "Aide de la commande org join",
+    "other": "rejoint une organisation avec un jeton d'invitation"
+  },
+  {
+    "id": "cli.help.cmd.org.members",
+    "description": "Aide de la commande org members",
+    "other": "liste les membres d'une organisation et leurs rôles"
+  },
+  {
+    "id": "cli.help.cmd.org.leave",
+    "description": "Aide de la commande org leave",
+    "other": "quitte une organisation ; vos connexions restent à vous, celles de l'organisation restent à elle"
+  },
+  {
+    "id": "cli.help.cmd.connection.move",
+    "description": "Aide de la commande connection move",
+    "other": "confie une connexion à une organisation : connection move <connexion> --to org:<nom>"
+  },
+  {
+    "id": "cli.help.param.org.name",
+    "description": "Aide, paramètre du nom d'une organisation",
+    "other": "le nom de l'organisation, sans espace ni deux-points"
+  },
+  {
+    "id": "cli.help.param.org.role",
+    "description": "Aide, paramètre du rôle d'une invitation",
+    "other": "le rôle de l'invité : admin ou membre (membre par défaut)"
+  },
+  {
+    "id": "cli.help.param.connection.to",
+    "description": "Aide, paramètre de la cible de connection move",
+    "other": "l'organisation qui reçoit la connexion, sous la forme org:<nom>"
+  },
+  {
+    "id": "cli.host.org.created",
+    "description": "Réponse de org create, une organisation a été créée",
+    "other": "organisation {{.Name}} créée ; vous en êtes l'admin"
+  },
+  {
+    "id": "cli.host.org.invited",
+    "description": "Réponse de org invite, un lien d'invitation a été créé",
+    "other": "invitation à {{.Name}} en tant que {{.Role}}, valide jusqu'au {{.Expires}} : herrscher org join {{.Token}}"
+  },
+  {
+    "id": "cli.host.org.joined",
+    "description": "Réponse de org join, la personne a rejoint l'organisation",
+    "other": "a rejoint {{.Name}} en tant que {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.member_row",
+    "description": "Ligne de org members, un membre et son rôle",
+    "other": "{{.Person}}  {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.left",
+    "description": "Réponse de org leave, la personne a quitté l'organisation",
+    "other": "a quitté {{.Name}}"
+  },
+  {
+    "id": "cli.host.connection.moved",
+    "description": "Réponse de connection move, la connexion change de propriétaire",
+    "other": "{{.ID}} appartient désormais à {{.Owner}}"
+  },
+  {
+    "id": "cli.whoami.org_list",
+    "description": "Ligne de whoami qui nomme les organisations de la personne",
+    "other": "organisations : {{.Names}}"
+  },
+  {
+    "id": "cli.host.fault.org_operand",
+    "description": "Erreur d'un verbe org : l'opérande d'organisation manque ou est mal formé",
+    "other": "herrscher : un opérande d'organisation manque ou est mal formé"
+  },
+  {
+    "id": "cli.host.fault.org_role_word",
+    "description": "Erreur d'un verbe org : le mot de rôle n'est ni admin ni membre",
+    "other": "herrscher : le rôle d'organisation n'est ni admin ni membre"
+  },
+  {
+    "id": "cli.host.fault.org_target_wrong",
+    "description": "Erreur de connection move : la cible n'est pas une organisation écrite org:<nom>",
+    "other": "herrscher : la cible du déplacement est une organisation écrite org:<nom>"
   }
 ]

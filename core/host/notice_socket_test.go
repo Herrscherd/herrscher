@@ -10,6 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+const testSession = "sess-1"
+
 type publishedEvent struct {
 	session string
 	event   contracts.Event
@@ -27,14 +29,14 @@ func (r *socketRecorder) sink() *sessionNotices {
 	return socket
 }
 
-func assertNoticeOnSocket(t *testing.T, r *socketRecorder, session string, code contracts.Code) {
+func assertNoticeOnSocket(t *testing.T, r *socketRecorder, code contracts.Code) {
 	t.Helper()
 	if len(r.events) != 1 {
 		t.Fatalf("published %d events on the events socket, want exactly the notice", len(r.events))
 	}
 	got := r.events[0]
-	if got.session != session || got.event.T != eventwire.EventNotice || got.event.Notice == nil || got.event.Notice.Code != code {
-		t.Fatalf("published %+v, want notice code %d for session %q", got, code, session)
+	if got.session != testSession || got.event.T != eventwire.EventNotice || got.event.Notice == nil || got.event.Notice.Code != code {
+		t.Fatalf("published %+v, want notice code %d for session %q", got, code, testSession)
 	}
 }
 
@@ -43,32 +45,32 @@ func TestAccountFallbackNoticeIsPublishedOnTheEventSocketWithItsSession(t *testi
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), "sess-1", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
-	assertNoticeOnSocket(t, recorder, "sess-1", contracts.CodeAccountFallback)
+	assertNoticeOnSocket(t, recorder, contracts.CodeAccountFallback)
 }
 
 func TestAccountNoQuotaNoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) {
 	recorder := &socketRecorder{}
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
-	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "claude"), contracts.Text("Account", "work")}}
+	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "vendor-a"), contracts.Text("Account", "work")}}
 
-	notices.Notify(t.Context(), "sess-1", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
-	assertNoticeOnSocket(t, recorder, "sess-1", contracts.CodeAccountNoQuota)
+	assertNoticeOnSocket(t, recorder, contracts.CodeAccountNoQuota)
 }
 
 func TestVendorOutageNoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) {
 	recorder := &socketRecorder{}
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
-	notice := contracts.Notice{Code: contracts.CodeAgentVendorDown, Args: []contracts.Arg{contracts.Text("Backend", "claude")}}
+	notice := contracts.Notice{Code: contracts.CodeAgentVendorDown, Args: []contracts.Arg{contracts.Text("Backend", "vendor-a")}}
 
-	notices.Notify(t.Context(), "sess-1", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
-	assertNoticeOnSocket(t, recorder, "sess-1", contracts.CodeAgentVendorDown)
+	assertNoticeOnSocket(t, recorder, contracts.CodeAgentVendorDown)
 }
 
 func TestSessionCINoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) {
@@ -76,9 +78,9 @@ func TestSessionCINoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.T) 
 	table := &sessionTable{notices: recorder.sink()}
 	notice := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", "checks")}}
 
-	table.Notify("sess-1", notice)
+	table.Notify(testSession, notice)
 
-	assertNoticeOnSocket(t, recorder, "sess-1", contracts.CodeUnexpected)
+	assertNoticeOnSocket(t, recorder, contracts.CodeUnexpected)
 }
 
 func TestNoticeWithoutSessionIsNotPublishedOnTheEventSocket(t *testing.T) {

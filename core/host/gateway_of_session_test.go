@@ -8,7 +8,7 @@ import (
 
 func TestGatewayOfSessionNeverServesTerminalHome(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	home := state.HomeRef{ID: homeTerminalID, Type: kindTerminal}
+	home := state.HomeRef{ID: homeTerminalID, Type: state.HomeTerminal}
 	if dep, ok := gatewayOfSession(gws, home, nil); ok {
 		t.Fatalf("terminal home served by %+v, want no gateway", dep)
 	}

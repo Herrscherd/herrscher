@@ -204,7 +204,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted string, terminalOnly bool) (state.HomeRef, channelAdmin, error) {
 	home, admin := h.st.Home, h.d
 	if terminalOnly && h.td != nil {
-		home = state.HomeRef{ID: terminalPlace, Type: terminalPlace}
+		home = state.HomeRef{ID: terminalPlace, Type: state.HomeTerminal}
 		admin = h.td
 	}
 	under, ok := input.Lookup("under")

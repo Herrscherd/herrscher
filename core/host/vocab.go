@@ -23,7 +23,6 @@ const (
 	kindAgent       = "agent"
 	kindSchedule    = "schedule"
 	liveSessionKind = "live session"
-	kindTerminal    = "terminal"
 	roleSession     = "session"
 	roleLead        = "lead"
 	roleParent      = "parent"

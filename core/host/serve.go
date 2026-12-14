@@ -342,7 +342,7 @@ func seedTerminalHome(hostState *state.State) {
 	if hostState.Home.ID != "" {
 		return
 	}
-	logCleanup(hostState.SetHome(state.HomeRef{ID: homeTerminalID, Type: kindTerminal}))
+	logCleanup(hostState.SetHome(state.HomeRef{ID: homeTerminalID, Type: state.HomeTerminal}))
 }
 
 func startRemotePluginHosts(ctx context.Context, self string, remote map[contracts.Category]bool, log *slog.Logger) {
@@ -403,7 +403,7 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 }
 
 func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
-	if home.Type == kindTerminal {
+	if !state.KindOfHome(home.Type).HasChatGateway() {
 		return terminal
 	}
 	if gateway, ok := gatewayForHome(gws, home); ok {
@@ -413,7 +413,7 @@ func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmi
 }
 
 func gatewayForHome(gws []Deps, home state.HomeRef) (Deps, bool) {
-	if home.Type == kindTerminal {
+	if !state.KindOfHome(home.Type).HasChatGateway() {
 		return Deps{}, false
 	}
 	for _, dep := range gws {

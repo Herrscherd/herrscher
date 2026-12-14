@@ -1,14 +1,12 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -44,15 +42,6 @@ type ForeignFileError struct {
 
 func (e *ForeignFileError) Error() string {
 	return e.Path + " exists and was not written by Herrscher, remove it or rename it"
-}
-
-// FootprintFormatError reports a footprint file that does not hold the form Herrscher writes.
-type FootprintFormatError struct {
-	Path string
-}
-
-func (e *FootprintFormatError) Error() string {
-	return e.Path + " has an incompatible format, remove it to start again"
 }
 
 type providerFile struct {
@@ -159,13 +148,8 @@ func readFootprints(home homeFS) (footprints, error) {
 		return footprints{}, fmt.Errorf("read %s: %w", footprintFile, err)
 	}
 	recorded := newFootprints()
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&recorded); err != nil {
-		return footprints{}, &FootprintFormatError{Path: footprintFile}
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return footprints{}, &FootprintFormatError{Path: footprintFile}
+	if err := json.Unmarshal(raw, &recorded); err != nil {
+		return footprints{}, fmt.Errorf("read %s: %w", footprintFile, err)
 	}
 	if recorded.Validated == nil {
 		recorded.Validated = make(map[string]string)

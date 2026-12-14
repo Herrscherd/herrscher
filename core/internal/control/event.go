@@ -32,7 +32,6 @@ const (
 )
 
 // ScanEvents decodes events from r and passes each one to fn until r ends or fn fails.
-// ScanEvents passes each event read from r to handle and rejects a malformed line.
 func ScanEvents(r io.Reader, handle func(contracts.Event) error) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, scanInitialBuffer), scanMaxLine)

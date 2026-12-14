@@ -11,7 +11,7 @@ import (
 
 func TestAnUnlinkedDeviceCreatesASessionOnAnOpenProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if _, err := h.sessionCreateRun(asPrincipal("chat:9"), args("name", "demo", "project", "app")); err != nil {
 		t.Fatalf("an unlinked device must create a session on an open project: %v", err)
 	}
@@ -22,7 +22,7 @@ func TestAnUnlinkedDeviceCreatesASessionOnAnOpenProject(t *testing.T) {
 
 func TestAGuestSessionCreatesASessionOnAnOpenProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if err := st.AddSession(state.Session{Name: "guest", Guest: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestAGuestSessionCreatesASessionOnAnOpenProject(t *testing.T) {
 
 func TestAnEmptyPrincipalIsRefusedEvenOnAnOpenProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	_, err := h.sessionCreateRun(asPrincipal(""), args("name", "demo", "project", "app"))
 	if !errors.Is(err, state.ErrCallerUnlinked) {
 		t.Fatalf("an empty principal must be refused: got %v", err)
@@ -48,7 +48,7 @@ func TestAnEmptyPrincipalIsRefusedEvenOnAnOpenProject(t *testing.T) {
 
 func TestAnUnlinkedDeviceCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestAnUnlinkedDeviceCannotCreateASessionOnAGovernedProject(t *testing.T) {
 
 func TestAGuestSessionCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}

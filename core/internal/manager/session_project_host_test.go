@@ -10,7 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func declareProjectHost(t *testing.T, st *state.State, host string) {
+func declareProjectHost(t *testing.T, st *state.State) {
+	const host = "build1"
 	t.Helper()
 	if err := st.AddHost(state.Host{Name: host}); err != nil {
 		t.Fatal(err)
@@ -25,7 +26,7 @@ func declareProjectHost(t *testing.T, st *state.State, host string) {
 
 func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 
 func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "build2"))
 	if !errors.Is(err, state.ErrProjectHostUnknown) {
 		t.Fatalf("an undeclared host must be refused with ErrProjectHostUnknown, got %v", err)
@@ -54,7 +55,7 @@ func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testi
 
 func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "local"))
 	if !errors.Is(err, state.ErrProjectHostUnknown) {
 		t.Fatalf("the local host must be refused for a project on build1, got %v", err)
@@ -66,7 +67,7 @@ func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.
 
 func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if err := st.AddSession(state.Session{Name: "demo", Repo: "app"}); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 
 func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "build1")
+	declareProjectHost(t, st)
 	if err := st.AddSession(state.Session{Name: "demo", Repo: "app"}); err != nil {
 		t.Fatal(err)
 	}

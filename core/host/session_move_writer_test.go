@@ -69,7 +69,7 @@ func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
-	err := checkWriterAs(t, st, authz.Principal{ID: "", Session: "orphan"}, "orphan")
+	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
 	if !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a session without a person moves: err = %v, want errProjectRoleTooLow", err)
 	}
@@ -93,7 +93,7 @@ func TestASessionWithoutAPersonActsForTheLocalPersonOfAGovernedProject(t *testin
 	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkWriterAs(t, st, authz.Principal{ID: "", Session: "orphan"}, "orphan"); err != nil {
+	if err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan"); err != nil {
 		t.Fatalf("a session without a person is refused for the local admin: err = %v", err)
 	}
 }

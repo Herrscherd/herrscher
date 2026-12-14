@@ -92,15 +92,17 @@ func (s *State) PersonOfPrincipal(principal string) string {
 }
 
 func sessionActorLocked(sess Session) Actor {
-	person, _ := sessionPersonLocked(sess)
-	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: person}
+	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess)}
 }
 
-func sessionPersonLocked(sess Session) (string, bool) {
-	if sess.Guest || sess.Person == "" {
-		return "", false
+func sessionPersonLocked(sess Session) string {
+	switch {
+	case sess.Guest:
+		return ""
+	case sess.Person == "":
+		return LocalPersonID
 	}
-	return sess.Person, true
+	return sess.Person
 }
 
 // Actor is the caller of a state operation: its principal and the person it acts for.
@@ -151,7 +153,7 @@ func (s *State) actorOfPrincipalLocked(principal string) Actor {
 		actor.Person = LocalPersonID
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
-			actor.Person, _ = sessionPersonLocked(s.Sessions[idx])
+			actor.Person = sessionPersonLocked(s.Sessions[idx])
 		}
 	default:
 		actor.Person, _ = s.personOfLocked(principal)

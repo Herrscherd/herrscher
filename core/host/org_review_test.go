@@ -119,7 +119,7 @@ func TestRemovingAMemberRevokesTheLeasesOnTheOrganisationsConnections(t *testing
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, shareTestConnection, "s-ana", reviewAna)
+	grantAs(t, proxy, "s-ana", reviewAna)
 	if _, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName, reviewAna}, nil)); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestLeavingRevokesTheLeasesOfTheDepartingPerson(t *testing.T) {
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, shareTestConnection, "s-ana", reviewAna)
+	grantAs(t, proxy, "s-ana", reviewAna)
 	if _, err := leaveOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
@@ -227,7 +227,7 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 			t.Fatalf("a member is refused %v", path)
 		}
 	}
-	if _, err := joinOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{tokenOfInviteText(t, text)}, nil)); err != nil {
+	if _, err = joinOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{tokenOfInviteText(t, text)}, nil)); err != nil {
 		t.Fatalf("join: %v", err)
 	}
 	members, err := listOrgMembers(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil))
@@ -237,11 +237,11 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	if !strings.Contains(members, reviewAna) {
 		t.Fatalf("members %q do not list the member", members)
 	}
-	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
+	if err = store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
-	if err := ledger.Append(t.Context(), []usage.Record{
+	if err = ledger.Append(t.Context(), []usage.Record{
 		{Time: time.Now(), Session: "beta", Person: reviewAna, Connection: shareTestConnection, In: 40, Out: 4, Cost: 1},
 		{Time: time.Now(), Session: "alpha", Person: state.LocalPersonID, Connection: shareTestConnection, In: 100, Out: 10, Cost: 2},
 	}); err != nil {

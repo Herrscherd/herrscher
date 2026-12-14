@@ -185,8 +185,8 @@ func orgLeaveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang la
 		})
 }
 
-func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, in contracts.Input) (string, error) {
-	name, err := orgNameOf(messages, in)
+func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
+	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
 	}
@@ -209,12 +209,12 @@ func orgRemoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang l
 		})
 }
 
-func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, in contracts.Input) (string, error) {
-	name, err := orgNameOf(messages, in)
+func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
+	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
 	}
-	member, err := orgMemberOperand(in)
+	member, err := orgMemberOperand(input)
 	if err != nil {
 		return "", wrapHost(messages, err, "org.member_missing", nil)
 	}
@@ -225,18 +225,18 @@ func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *c
 	if roleErr := store.RequireOrgRole(name, actor, state.OrgRoleAdmin); roleErr != nil {
 		return "", orgStoreError(messages, roleErr, name, actor)
 	}
-	if err := store.RemoveOrgMember(name, member); err != nil {
-		return "", orgStoreError(messages, err, name, member)
+	if removeErr := store.RemoveOrgMember(name, member); removeErr != nil {
+		return "", orgStoreError(messages, removeErr, name, member)
 	}
 	revokeOrgLeases(relay, store, name, member)
 	return replyText(cliMessages, lang).Text(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
 }
 
-func orgMemberOperand(in contracts.Input) (string, error) {
-	if len(in.Rest) < 2 || strings.TrimSpace(in.Rest[1]) == "" {
+func orgMemberOperand(input contracts.Input) (string, error) {
+	if len(input.Rest) < 2 || strings.TrimSpace(input.Rest[1]) == "" {
 		return "", errOrgMemberOperand
 	}
-	return strings.TrimSpace(in.Rest[1]), nil
+	return strings.TrimSpace(input.Rest[1]), nil
 }
 
 func revokeOrgLeases(relay *relayHub, store *state.State, org, person string) {
@@ -274,17 +274,17 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 	if err != nil {
 		return "", err
 	}
-	if err := requireMove(ctx, store, connID); err != nil {
-		return "", err
+	if moveErr := requireMove(ctx, store, connID); moveErr != nil {
+		return "", moveErr
 	}
 	person, err := actingPerson(ctx, messages, store)
 	if err != nil {
 		return "", err
 	}
-	if err := store.RequireOrgRole(org, person, state.OrgRoleAdmin); err != nil {
-		return "", orgStoreError(messages, err, org, person)
+	if roleErr := store.RequireOrgRole(org, person, state.OrgRoleAdmin); roleErr != nil {
+		return "", orgStoreError(messages, roleErr, org, person)
 	}
-	if err := store.MoveConnectionToOrg(connID, org); err != nil {
+	if err = store.MoveConnectionToOrg(connID, org); err != nil {
 		if errors.Is(err, state.ErrConnectionAlreadyInOrg) {
 			return "", wrapHost(messages, err, "org.connection_in_org", map[string]any{"ID": connID, nameParam: org})
 		}

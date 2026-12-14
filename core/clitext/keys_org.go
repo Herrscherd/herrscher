@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the org command: its help, its replies and its refusals.
 const (
 	CmdHelpOrgCreate          = "cli.help.cmd.org.create"
 	CmdHelpOrgInvite          = "cli.help.cmd.org.invite"

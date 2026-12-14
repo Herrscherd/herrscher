@@ -213,7 +213,7 @@ func TestOrphanTokenWarnsTheOperatorWithTheRemovalCommand(t *testing.T) {
 	}
 	const command = "herrscher vault rm " + backendfixture.TokenVaultPrefix + "work"
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		if text := warning.render(warning.messages, lang); !strings.Contains(text, command) {
+		if text := warning.render(nil, lang); !strings.Contains(text, command) {
 			t.Fatalf("%v warning = %q, want the exact removal command %q", lang, text, command)
 		}
 	}

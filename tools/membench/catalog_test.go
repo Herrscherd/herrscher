@@ -226,7 +226,7 @@ func TestParamsMismatchKeepsTheKeyAndTheGivenNames(t *testing.T) {
 	if !errors.Is(err, localized.ErrParamsMismatch) || !errors.As(err, &detail) {
 		t.Fatalf("a parameter mismatch lost its sentinel or its detail: %v", err)
 	}
-	if detail.key != msgErrRun || len(detail.given) != 1 || detail.given[0] != "bogus" {
+	if detail.Key() != msgErrRun || len(detail.Given()) != 1 || detail.Given()[0] != "bogus" {
 		t.Fatalf("the detail does not name the key and the given params: %+v", detail)
 	}
 }

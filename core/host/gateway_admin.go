@@ -2,14 +2,14 @@ package host
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-var errGatewayHasNoChannels = errors.New("this gateway manages no channels")
+var errGatewayHasNoChannels = localized.CauseError("this gateway manages no channels")
 
 type postingAdmin struct {
 	gateway contracts.Gateway

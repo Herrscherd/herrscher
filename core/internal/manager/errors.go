@@ -60,7 +60,7 @@ var (
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
 	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
-	ErrSessionLimit = errors.New("session limit reached: close a session before creating another")
+	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
 )
 
 // ChannelKindError reports a channel whose kind does not fit the requested placement.
@@ -209,15 +209,23 @@ type failureError struct {
 }
 
 func (e failureError) Error() string {
-	return e.failure.Error()
+	text, err := e.failure.Render(i18n.English)
+	if err != nil {
+		return e.failure.Error()
+	}
+	return text
 }
 
 func (e failureError) Unwrap() error {
 	return e.failure
 }
 
+func (e failureError) Text() string {
+	return e.failure.Error()
+}
+
 func (e failureError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.failure.Error())}}
+	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.Text())}}
 }
 
 func wrapFailure(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, causes ...error) error {

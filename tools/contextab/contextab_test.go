@@ -488,8 +488,8 @@ func isKey(err error, key msgKey) bool {
 func testTranslator(t *testing.T, lang i18n.Language) *translator {
 	t.Helper()
 	cat := loadCatalogue()
-	if cat.err != nil {
-		t.Fatal(cat.err)
+	if err := cat.Err(); err != nil {
+		t.Fatal(err)
 	}
 	return cat.For(lang)
 }
@@ -678,7 +678,7 @@ func TestParamsMismatchKeepsTheKeyAndTheGivenNames(t *testing.T) {
 	if !errors.Is(err, localized.ErrParamsMismatch) || !errors.As(err, &detail) {
 		t.Fatalf("a parameter mismatch lost its sentinel or its detail: %v", err)
 	}
-	if detail.key != msgErrRequired || len(detail.given) != 1 || detail.given[0] != "bogus" {
+	if detail.Key() != msgErrRequired || len(detail.Given()) != 1 || detail.Given()[0] != "bogus" {
 		t.Fatalf("the detail does not name the key and the given params: %+v", detail)
 	}
 }

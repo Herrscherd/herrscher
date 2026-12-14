@@ -103,3 +103,10 @@ func collect(err error, found *[]Sentinel) {
 		}
 	}
 }
+
+// CauseError is a cause whose English sentence only developers and logs read, since a person reads the catalog text of the key that wraps it.
+type CauseError string
+
+func (c CauseError) Error() string {
+	return string(c)
+}

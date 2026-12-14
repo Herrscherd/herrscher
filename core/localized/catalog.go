@@ -43,6 +43,7 @@ func Broken(err error) Catalogue {
 	return Catalogue{err: err}
 }
 
+// Text renders key in lang with params, or reports why the catalogue cannot.
 func (c Catalogue) Text(lang i18n.Language, key Key, params Params) (string, error) {
 	if c.err != nil {
 		return "", c.err
@@ -58,21 +59,29 @@ func (c Catalogue) Text(lang i18n.Language, key Key, params Params) (string, err
 	return c.cat.Message(lang, string(key), formatted(lang, params))
 }
 
+// Err returns the failure that broke the catalogue, or nil.
+func (c Catalogue) Err() error {
+	return c.err
+}
+
 // For returns a translator that renders every message in lang.
 func (c Catalogue) For(lang i18n.Language) *Translator {
 	return &Translator{lang: lang, cat: c, err: c.err}
 }
 
+// Translator renders messages in one language and keeps the first failure.
 type Translator struct {
 	lang i18n.Language
 	cat  Catalogue
 	err  error
 }
 
+// Lang returns the language the translator renders in.
 func (t *Translator) Lang() i18n.Language {
 	return t.lang
 }
 
+// Text renders key with params, or returns the key itself and keeps the failure.
 func (t *Translator) Text(key Key, params Params) string {
 	text, err := t.cat.Text(t.lang, key, params)
 	if err != nil {
@@ -84,6 +93,7 @@ func (t *Translator) Text(key Key, params Params) string {
 	return text
 }
 
+// Err returns the first failure of a render, or nil.
 func (t *Translator) Err() error {
 	return t.err
 }
@@ -93,6 +103,16 @@ type ParamsError struct {
 	key      Key
 	declared []string
 	given    []string
+}
+
+// Key returns the key whose params did not match.
+func (detail ParamsError) Key() Key {
+	return detail.key
+}
+
+// Given returns the param names the call passed.
+func (detail ParamsError) Given() []string {
+	return detail.given
 }
 
 func (detail ParamsError) Error() string {

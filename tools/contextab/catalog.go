@@ -18,6 +18,8 @@ type params = localized.Params
 
 type catalogue = localized.Catalogue
 
+type translator = localized.Translator
+
 func loadCatalogue() catalogue {
 	return localized.LoadCatalogue(locales, paramsOf)
 }

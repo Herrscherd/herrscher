@@ -1,23 +1,23 @@
 package manager
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
 	// ErrRepoNotInProject reports a repository that the named project does not hold.
-	ErrRepoNotInProject = errors.New("the repository is not in the project")
+	ErrRepoNotInProject = localized.CauseError("the repository is not in the project")
 	// ErrRepoAmbiguous reports a project with several repositories and no repository chosen.
-	ErrRepoAmbiguous = errors.New("the project has several repositories")
+	ErrRepoAmbiguous = localized.CauseError("the project has several repositories")
 	// ErrRepoNotFound reports a repository directory that is missing from the workspace.
-	ErrRepoNotFound = errors.New("the repository directory is not found")
+	ErrRepoNotFound = localized.CauseError("the repository directory is not found")
 	// ErrProjectNoRepo reports a known project that holds no repository yet, so no session can be placed in it.
-	ErrProjectNoRepo = errors.New("the project has no repository")
+	ErrProjectNoRepo = localized.CauseError("the project has no repository")
 )
 
 // ProjectNotFoundError reports a reference to a project that is not registered.

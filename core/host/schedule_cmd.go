@@ -71,7 +71,10 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 	if err := checkNewSchedule(store, agents, sched, now); err != nil {
 		return "", err
 	}
-	projectName, projectID := scheduleProject(store, sched)
+	projectName, projectID, err := resolveScheduleProject(store, sched)
+	if err != nil {
+		return "", err
+	}
 	if err := requireScheduleWriter(store, principalOf(ctx), projectName); err != nil {
 		return "", err
 	}
@@ -92,18 +95,23 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 	return out, nil
 }
 
-func scheduleProject(store *state.State, sched schedule.Schedule) (string, string) {
-	name := sched.Project
-	if name == "" && sched.Session != "" {
-		if sess, ok := store.FindSession(sched.Session); ok {
-			name = sess.Project
-		}
+func resolveScheduleProject(store *state.State, sched schedule.Schedule) (string, string, error) {
+	name := scheduleProjectName(store, sched)
+	if name == "" {
+		return "", "", nil
 	}
 	project, ok := store.FindProject(name)
 	if !ok {
-		return "", ""
+		return "", "", &NotFoundError{Kind: kindProject, Name: name}
 	}
-	return project.Name, project.ID
+	return project.Name, project.ID, nil
+}
+
+func scheduleProjectName(store *state.State, sched schedule.Schedule) string {
+	if sched.Project != "" {
+		return sched.Project
+	}
+	return store.SessionProjectName(sched.Session)
 }
 
 func scheduleCreatorOf(store *state.State, principal authz.Principal) (string, error) {
@@ -122,8 +130,7 @@ func requireScheduleManager(store *state.State, principal authz.Principal, name 
 	if !ok {
 		return nil
 	}
-	project, _ := scheduleProject(store, sched)
-	return requireScheduleWriter(store, principal, project)
+	return requireScheduleWriter(store, principal, scheduleProjectName(store, sched))
 }
 
 func scheduleNamed(store *state.State, name string) (schedule.Schedule, bool) {

@@ -1,6 +1,7 @@
 package state
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -15,24 +16,50 @@ func (s *State) SnapshotSchedules() []schedule.Schedule {
 	return append([]schedule.Schedule(nil), s.Schedules...)
 }
 
-// RequireScheduleCreator admits a schedule whose creator still writes the project it runs in.
+// RequireScheduleCreator admits a schedule whose creator still writes every project it reaches: the one it names and the one of its target session. A schedule naming a project that does not exist is refused.
 func (s *State) RequireScheduleCreator(sched schedule.Schedule) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if sched.CreatedBy == LocalPersonID {
 		return nil
 	}
-	project := sched.Project
-	if project == "" && sched.Session != "" {
-		if idx, ok := s.sessionIndexLocked(sched.Session); ok {
-			project = s.Sessions[idx].Project
+	reached, err := s.scheduleProjectsLocked(sched)
+	if err != nil {
+		return err
+	}
+	for _, idx := range reached {
+		if err := s.requireRoleAtLocked(idx, sched.CreatedBy, ProjectRoleWrite); err != nil {
+			return err
 		}
 	}
-	idx, ok := s.projectIndexLocked(project)
-	if !ok {
-		return nil
+	return nil
+}
+
+func (s *State) scheduleProjectsLocked(sched schedule.Schedule) ([]int, error) {
+	var reached []int
+	if sched.Project != "" {
+		idx, ok := s.projectIndexLocked(sched.Project)
+		if !ok {
+			return nil, fmt.Errorf("%w: %q", ErrNoProject, sched.Project)
+		}
+		reached = append(reached, idx)
 	}
-	return s.requireRoleAtLocked(idx, sched.CreatedBy, ProjectRoleWrite)
+	if sched.Session == "" {
+		return reached, nil
+	}
+	idx, ok := s.sessionIndexLocked(sched.Session)
+	if !ok {
+		return reached, nil
+	}
+	sess := s.Sessions[idx]
+	if sess.ProjectID == "" && sess.Project == "" {
+		return reached, nil
+	}
+	pidx, found := s.projectOfSessionLocked(sess)
+	if !found {
+		return nil, fmt.Errorf("%w: %q", ErrNoProject, sess.Project)
+	}
+	return append(reached, pidx), nil
 }
 
 // PutSchedule adds or replaces a schedule, by name.

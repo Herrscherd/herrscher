@@ -51,3 +51,21 @@ func TestAScheduleOfAnOpenProjectFiresWithoutACreator(t *testing.T) {
 		t.Fatalf("an open project's schedule was refused: %v", err)
 	}
 }
+
+func TestAScheduleFiringIntoAGovernedSessionChecksItsProject(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
+	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", Person: "alice"}))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "open", Session: "lead", Task: "build", Every: "1h", CreatedBy: "bob"}))
+	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err == nil {
+		t.Fatal("a schedule of an outsider fired into a session of a governed project it does not write")
+	}
+}
+
+func TestAScheduleNamingAnUnknownProjectDoesNotFire(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "ghost", Task: "build", Every: "1h", CreatedBy: "alice"}))
+	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err == nil {
+		t.Fatal("a schedule naming an unknown project fired")
+	}
+}

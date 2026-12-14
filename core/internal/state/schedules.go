@@ -62,6 +62,17 @@ func (s *State) scheduleProjectsLocked(sched schedule.Schedule) ([]int, error) {
 	return append(reached, pidx), nil
 }
 
+func (s *State) ensureScheduleCreatorsLocked() bool {
+	dirty := false
+	for idx := range s.Schedules {
+		if s.Schedules[idx].CreatedBy == "" {
+			s.Schedules[idx].CreatedBy = LocalPersonID
+			dirty = true
+		}
+	}
+	return dirty
+}
+
 // PutSchedule adds or replaces a schedule, by name.
 func (s *State) PutSchedule(sched schedule.Schedule) error {
 	s.mu.Lock()

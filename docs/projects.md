@@ -23,10 +23,13 @@ any slot is reserved. A session that writes to the project's memory with
 `memory record`, and a schedule created in the project with `schedule add`,
 also require `ecrire`. The same role is required to remove, pause, resume or run
 a schedule of the project. A schedule records the person who created it, and it
-fires only while that person still writes the project: once their role drops,
-the schedule stays in place but is not fired, and a warning is logged. A schedule
-with no recorded creator, in a governed project, never fires until it is
-recreated. Project verbs are refused to sessions: only a person can run them.
+fires only while that person still writes every project it reaches: the project
+it names and the project of its target session. Once their role drops, the
+schedule stays in place but is not fired, and a warning is logged. A schedule
+naming a project that does not exist is refused at creation, and never fires.
+A schedule created before creators were recorded is attributed to the local
+person when the state loads, so it keeps firing. Project verbs are refused to
+sessions: only a person can run them.
 
 ## Visibility
 

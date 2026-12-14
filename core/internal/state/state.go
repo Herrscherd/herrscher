@@ -350,7 +350,8 @@ func readState(path string, opts ...Option) (*State, bool, error) {
 	migrated := fresh.ensurePeopleLocked()
 	projects := fresh.ensureProjectsLocked()
 	origins := fresh.ensureShareOriginsLocked()
-	return fresh, backfilled || migrated || projects || origins, nil
+	creators := fresh.ensureScheduleCreatorsLocked()
+	return fresh, backfilled || migrated || projects || origins || creators, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {

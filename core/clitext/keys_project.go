@@ -74,6 +74,7 @@ const (
 	ProjectHintName              = "cli.project.hint_name"
 	ProjectHintRepoProject       = "cli.project.hint_repo_project"
 	ProjectConnectionListed      = "cli.project.connection_listed"
+	ProjectRepoListed            = "cli.project.repo_listed"
 	ProjectNotGoverned           = "cli.project.not_governed"
 	ProjectCallerUnlinked        = "cli.project.caller_unlinked"
 	SessionProjectSet            = "cli.session.project_set"
@@ -109,6 +110,7 @@ func projectKeys() map[Key][]string {
 		ProjectHintName:                  nil,
 		ProjectHintRepoProject:           nil,
 		ProjectConnectionListed:          nil,
+		ProjectRepoListed:                nil,
 		CmdParamProjectName:              nil,
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,

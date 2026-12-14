@@ -10263,6 +10263,7 @@
   {"id": "cli.project.hint_element_visibility", "description": "Indication d'un argument de projet invalide", "other": "utilisez private, project, org ou public-link"},
   {"id": "cli.project.hint_token", "description": "Indication d'un argument de projet invalide", "other": "nommez le jeton d'invitation"},
   {"id": "cli.project.not_governed", "description": "Erreur quand une invitation vise un projet sans aucun membre", "other": "le projet n'a encore aucun membre : ajoutez un membre avant d'inviter quelqu'un"},
+  {"id": "cli.project.repo_listed", "description": "Erreur quand un dépôt est ajouté à un projet qui le détient déjà", "other": "ce dépôt est déjà dans le projet"},
   {"id": "cli.project.connection_listed", "description": "Erreur quand une connexion est rattachée à un projet qui la détient déjà", "other": "cette connexion est déjà rattachée au projet"},
   {"id": "cli.project.hint_repo_project", "description": "Indication d'un dépôt donné sans son projet", "other": "nommez aussi le projet du dépôt"},
   {"id": "cli.project.hint_name", "description": "Indication d'un nom de projet invalide", "other": "utilisez un nom sans /, espace ni .."},

@@ -10288,6 +10288,7 @@
   {"id": "cli.project.hint_element_visibility", "description": "Hint of an invalid project argument", "other": "use private, project, org or public-link"},
   {"id": "cli.project.hint_token", "description": "Hint of an invalid project argument", "other": "name the invitation token"},
   {"id": "cli.project.not_governed", "description": "Error when an invitation targets a project with no member yet", "other": "the project has no member yet: add a member before inviting anyone"},
+  {"id": "cli.project.repo_listed", "description": "Error when a repository is added to a project that already holds it", "other": "the repository is already in the project"},
   {"id": "cli.project.connection_listed", "description": "Error when a connection is attached to a project that already holds it", "other": "the connection is already attached to the project"},
   {"id": "cli.project.hint_repo_project", "description": "Hint of a repository given without its project", "other": "name the project of the repository too"},
   {"id": "cli.project.hint_name", "description": "Hint of an invalid project name", "other": "use a name without /, spaces or .."},

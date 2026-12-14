@@ -2,7 +2,9 @@ package state
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -111,9 +113,9 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 		element.Visibility = visibility
 		element.Token = ""
 		if visibility == ElementPublicLink {
-			element.Token = newElementToken()
+			token = newElementToken()
+			element.Token = tokenDigest(token)
 		}
-		token = element.Token
 		recordProjectChange(target, now, actor, ProjectActionElement, string(kind)+":"+ref+"="+string(visibility), "")
 		return nil
 	})
@@ -179,7 +181,12 @@ func elementIndex(elements []ProjectElement, kind ElementKind, ref string) int {
 }
 
 func tokenMatches(stored, presented string) bool {
-	return stored != "" && presented != "" && subtle.ConstantTimeCompare([]byte(stored), []byte(presented)) == 1
+	return stored != "" && presented != "" && subtle.ConstantTimeCompare([]byte(stored), []byte(tokenDigest(presented))) == 1
+}
+
+func tokenDigest(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
 }
 
 func newElementToken() string {

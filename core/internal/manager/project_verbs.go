@@ -62,6 +62,10 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	project, _ := input.Lookup(projectParam)
+	person, actorErr := h.actorOfCaller(ctx)
+	if actorErr != nil {
+		return contracts.Result{}, h.projectFault(project, actorErr)
+	}
 	target, found := h.st.FindProject(project)
 	if !found {
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
@@ -72,10 +76,6 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	repo := sess.RepoName()
 	if !slices.Contains(target.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
-	}
-	person, actorErr := h.actorOfCaller(ctx)
-	if actorErr != nil {
-		return contracts.Result{}, h.projectFault(project, actorErr)
 	}
 	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(name, person, state.ProjectRoleWrite)); err != nil {
 		return contracts.Result{}, err

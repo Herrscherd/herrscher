@@ -132,6 +132,72 @@ func TestTheLastAdminCannotLeaveWhileMembersRemain(t *testing.T) {
 	}
 }
 
+func TestTheLastMemberLeavesAndTheEmptyOrganisationIsDropped(t *testing.T) {
+	st := newOrgState(t)
+	if err := st.CreateOrg("vsk", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("pending"), orgNow().Add(time.Hour), orgNow()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.LeaveOrg("vsk", "alice"); err != nil {
+		t.Fatalf("sole member leaving = %v, want nil", err)
+	}
+	if _, found := st.FindOrg("vsk"); found {
+		t.Fatal("the organisation survives its last member")
+	}
+	if len(st.OrgInvites) != 0 {
+		t.Fatalf("invitations of the dropped organisation remain: %v", st.OrgInvites)
+	}
+}
+
+func TestTheLastMemberCannotLeaveAnOrganisationThatOwnsAConnection(t *testing.T) {
+	st := newOrgState(t)
+	if err := st.CreateOrg("vsk", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AttachConnection("chatnet:vsk", "chatnet", "alice", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.LeaveOrg("vsk", "alice"); !errors.Is(err, ErrOrgOwnsConnections) {
+		t.Fatalf("leave = %v, want ErrOrgOwnsConnections", err)
+	}
+	if _, found := st.FindOrg("vsk"); !found {
+		t.Fatal("the organisation was dropped while it still owned a connection")
+	}
+	if _, member := st.OrgRoleOf("vsk", "alice"); !member {
+		t.Fatal("alice left despite the refusal")
+	}
+}
+
+func TestRemovingAMemberKeepsTheLastAdmin(t *testing.T) {
+	st := newOrgState(t)
+	if err := st.CreateOrg("vsk", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("m"), orgNow().Add(time.Hour), orgNow()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.AcceptInvite(InviteDigest("m"), "bob", orgNow()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemoveOrgMember("vsk", "bob"); err != nil {
+		t.Fatalf("remove member = %v, want nil", err)
+	}
+	if _, member := st.OrgRoleOf("vsk", "bob"); member {
+		t.Fatal("bob is still a member after removal")
+	}
+	if err := st.RemoveOrgMember("vsk", "alice"); !errors.Is(err, ErrOrgLastAdmin) {
+		t.Fatalf("remove the last admin = %v, want ErrOrgLastAdmin", err)
+	}
+	if err := st.RemoveOrgMember("vsk", "carol"); !errors.Is(err, ErrOrgNotMember) {
+		t.Fatalf("remove a stranger = %v, want ErrOrgNotMember", err)
+	}
+}
+
 func TestMovingAConnectionKeepsItsSharesAndGivesTheOrgTheRights(t *testing.T) {
 	st := newOrgState(t)
 	if err := st.CreateOrg("vsk", "alice"); err != nil {

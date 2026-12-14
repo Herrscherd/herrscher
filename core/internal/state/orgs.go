@@ -34,6 +34,8 @@ var (
 	ErrOrgRole = errors.New("the person's role in the organisation is too low for this action")
 	// ErrOrgLastAdmin reports a departure that would leave an organisation with members and no admin.
 	ErrOrgLastAdmin = errors.New("the last admin cannot leave while other members remain")
+	// ErrOrgOwnsConnections reports a departure of the last member of an organisation that still owns connections.
+	ErrOrgOwnsConnections = errors.New("the organisation still owns connections, so its last member cannot leave")
 	// ErrConnectionAlreadyInOrg reports a move of a connection the organisation already owns.
 	ErrConnectionAlreadyInOrg = errors.New("the connection already belongs to this organisation")
 	// ErrInviteUnknown reports an invitation that is not held, or was already used.
@@ -210,7 +212,8 @@ func (s *State) AcceptInvite(digest, person string, now time.Time) (Org, OrgRole
 	return cloneOrgs(s.Orgs[orgIdx : orgIdx+1])[0], role, err
 }
 
-// LeaveOrg removes a person from an organisation. The last admin may leave only when no other member remains.
+// LeaveOrg removes a person from an organisation. The last admin may leave only when they are alone in it.
+// The last member may leave only when the organisation owns no connection, and then the organisation is dropped with its invitations.
 func (s *State) LeaveOrg(org, person string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -225,9 +228,48 @@ func (s *State) LeaveOrg(org, person string) error {
 	if role == OrgRoleAdmin && s.otherAdminsLocked(orgIdx, person) == 0 && len(s.Orgs[orgIdx].Members) > 1 {
 		return fmt.Errorf("%w: %q", ErrOrgLastAdmin, org)
 	}
-	previous := cloneOrgs(s.Orgs)
+	return s.dropMemberLocked(orgIdx, person)
+}
+
+// RemoveOrgMember removes another member of an organisation on an admin's order. The last admin is never removed.
+func (s *State) RemoveOrgMember(org, person string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	orgIdx := s.orgIndexLocked(org)
+	if orgIdx < 0 {
+		return fmt.Errorf("%w: %q", ErrOrgUnknown, org)
+	}
+	role, member := s.orgRoleLocked(org, person)
+	if !member {
+		return fmt.Errorf("%w: %q in %q", ErrOrgNotMember, person, org)
+	}
+	if role == OrgRoleAdmin && s.otherAdminsLocked(orgIdx, person) == 0 {
+		return fmt.Errorf("%w: %q", ErrOrgLastAdmin, org)
+	}
+	return s.dropMemberLocked(orgIdx, person)
+}
+
+func (s *State) dropMemberLocked(orgIdx int, person string) error {
+	if len(s.Orgs[orgIdx].Members) == 1 && s.ownsConnectionLocked(s.Orgs[orgIdx].Name) {
+		return fmt.Errorf("%w: %q", ErrOrgOwnsConnections, s.Orgs[orgIdx].Name)
+	}
+	previousInvites, previousOrgs := slices.Clone(s.OrgInvites), cloneOrgs(s.Orgs)
+	org := s.Orgs[orgIdx].Name
 	s.Orgs[orgIdx].Members = slices.DeleteFunc(slices.Clone(s.Orgs[orgIdx].Members), func(m OrgMember) bool { return m.Person == person })
-	return s.saveOrRevertLocked(func() { s.Orgs = previous })
+	if len(s.Orgs[orgIdx].Members) == 0 {
+		s.Orgs = slices.Delete(slices.Clone(s.Orgs), orgIdx, orgIdx+1)
+		s.OrgInvites = slices.DeleteFunc(slices.Clone(s.OrgInvites), func(invite OrgInvite) bool { return invite.Org == org })
+	}
+	return s.saveOrRevertLocked(func() { s.OrgInvites, s.Orgs = previousInvites, previousOrgs })
+}
+
+func (s *State) ownsConnectionLocked(org string) bool {
+	for idx := range s.ConnectionMarks {
+		if s.ConnectionMarks[idx].Owner == OrgOwner(org) {
+			return true
+		}
+	}
+	return false
 }
 
 // MoveConnectionToOrg makes an organisation the owner of a connection the daemon holds. The shares of the connection stay in place.

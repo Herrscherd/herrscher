@@ -6547,6 +6547,51 @@
     "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"
   },
   {
+    "id": "cli.help.cmd.session.git",
+    "description": "Aide de la commande session git",
+    "other": "état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés"
+  },
+  {
+    "id": "cli.help.param.session.git.name",
+    "description": "Aide du paramètre --name de la commande session git",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.git.no_base",
+    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
+    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
+  },
+  {
+    "id": "cli.session.git.no_dir",
+    "description": "Erreur : la session n'a pas de dossier où lire son état git",
+    "other": "la session {{.Name}} n'a pas de dossier où lire son état git"
+  },
+  {
+    "id": "cli.session.git.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, son état git ne peut pas être lu d'ici"
+  },
+  {
+    "id": "cli.session.git.bad_base",
+    "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et l'état git n'est pas lu"
+  },
+  {
+    "id": "cli.session.git.not_repo",
+    "description": "Erreur : le dossier de la session n'est pas un dépôt git",
+    "other": "la session {{.Name}} n'est pas dans un dépôt git, son état git ne peut pas être lu"
+  },
+  {
+    "id": "cli.session.git.detached",
+    "description": "Erreur : le HEAD de la session est détaché, aucune branche à lire",
+    "other": "la session {{.Name}} est en HEAD détaché : il n'y a aucune branche dont lire l'état git"
+  },
+  {
+    "id": "cli.session.git.read",
+    "description": "Erreur : git n'a pas pu lire l'état git de la session",
+    "other": "git n'a pas pu lire l'état git de la session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "afficher la pull request enregistrée pour une session"

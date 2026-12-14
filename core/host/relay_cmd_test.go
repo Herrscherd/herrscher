@@ -239,7 +239,7 @@ func TestConnectionLogEscapesBidiAndControlCharactersOfAPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	appendCall(t, journal, "/v1/‮evil x\x1b[31m")
+	appendCall(t, journal, "/v1/\u202eevil\u2028x\x1b[31m")
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
@@ -247,7 +247,7 @@ func TestConnectionLogEscapesBidiAndControlCharactersOfAPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, raw := range []rune{'‮', ' ', '\x1b'} {
+	for _, raw := range []rune{'\u202e', '\u2028', '\x1b'} {
 		if strings.ContainsRune(text, raw) {
 			t.Fatalf("log = %q holds the raw character %U, want it escaped", text, raw)
 		}

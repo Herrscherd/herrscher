@@ -1,6 +1,6 @@
 package state
 
-// HomeCategory is the home type of a Discord category, which holds new conversations.
+// HomeCategory is the home type of a chat category, which holds new conversations.
 const HomeCategory = "category"
 
 // HomeForum is the home type of a forum channel, which holds new posts.

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var (
@@ -14,7 +16,7 @@ var (
 	// ErrRepoListed reports an add of a repository the project already holds.
 	ErrRepoListed = errors.New("the repository is already in the project")
 	// ErrRepoNotInProject reports a repository the project does not hold, whether it is removed or a session is moved to it.
-	ErrRepoNotInProject = errors.New("the repository is not in the project")
+	ErrRepoNotInProject = clitext.NewMessageError(clitext.ProjectRepoNotInProject)
 )
 
 // Project is a named group of repository directories under the workspace root.

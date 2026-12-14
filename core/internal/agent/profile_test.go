@@ -208,3 +208,16 @@ func TestParseAccountFallbackReadsInheritAndRefusesOthers(t *testing.T) {
 		t.Fatalf("ParseAccountFallback(maybe) = %v, want ProfileValueError", err)
 	}
 }
+
+func TestSetLanguageStoresTheCanonicalTagForAHumanSpelling(t *testing.T) {
+	for _, raw := range []string{"FR", "fr_FR", "fr_FR.UTF-8"} {
+		s := newProfileStore(t, "rin")
+		if err := s.SetLanguage("rin", raw); err != nil {
+			t.Fatalf("SetLanguage(%q): %v", raw, err)
+		}
+		agent, _ := s.Get("rin")
+		if agent.Language != "fr" {
+			t.Fatalf("SetLanguage(%q) stored %q, want the canonical fr", raw, agent.Language)
+		}
+	}
+}

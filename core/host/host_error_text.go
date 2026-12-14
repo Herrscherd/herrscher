@@ -110,7 +110,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 		}
 	}
 	for _, sentinel := range append(clitext.MessageErrorsIn(err), contractFaults(err)...) {
-		phrase, textErr := cliMessages.Text(resolved, sentinel.Key(), nil)
+		phrase, textErr := cliMessages.Text(resolved, sentinel.Key(), sentinel.Params())
 		if textErr != nil {
 			continue
 		}

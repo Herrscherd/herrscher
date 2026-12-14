@@ -362,15 +362,15 @@ func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
 
 // ErrAccountVendor is returned when an account is requested for a session whose
 // backend vendor cannot be determined, so the account cannot be checked.
-var ErrAccountVendor = clitext.NewMessageError(clitext.HostErrAccountVendor)
+var ErrAccountVendor = clitext.MatchKey(clitext.HostErrAccountVendor)
 
 // ErrAccountHost is returned when an account is requested for a session placed on
 // another host, which resolves accounts in its own store.
-var ErrAccountHost = clitext.NewMessageError(clitext.HostErrAccountHost)
+var ErrAccountHost = clitext.MatchKey(clitext.HostErrAccountHost)
 
 // ErrAccountRemote is returned when an account is requested while the backend runs
 // on a remote host, which resolves accounts in its own store.
-var ErrAccountRemote = clitext.NewMessageError(clitext.HostErrAccountRemote)
+var ErrAccountRemote = clitext.MatchKey(clitext.HostErrAccountRemote)
 
 type approvalGate struct {
 	enforced bool
@@ -419,11 +419,11 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 	}
 	vendor, err := h.launchVendor(runtime)
 	if err != nil {
-		params := clitext.Params{clitext.ParamAccount: profile}
-		return &localizedError{english: h.textIn(i18n.English, clitext.HostErrAccountVendor, params) + ": " + err.Error(), text: h.text(clitext.HostErrAccountVendor, params) + ": " + err.Error(), causes: []error{ErrAccountVendor, err}}
+		failure := clitext.AccountVendorFailure(profile)
+		return &localizedError{english: failure.Error() + ": " + err.Error(), text: h.text(failure.Key(), failure.Params()) + ": " + err.Error(), causes: []error{failure, err}}
 	}
 	if vendor == "" {
-		return localize(h.messages, h.currentLanguage(), clitext.HostErrAccountVendor, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
+		return h.localized(clitext.AccountVendorFailure(profile))
 	}
 	return h.validateAccount(vendor, profile)
 }
@@ -436,7 +436,7 @@ func (h *Handler) checkAccountUsable(hostName, account string) error {
 		return err
 	}
 	if h.remoteBackend {
-		return localize(h.messages, h.currentLanguage(), clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
+		return h.localized(clitext.AccountRemoteFailure(account))
 	}
 	return nil
 }
@@ -445,7 +445,7 @@ func (h *Handler) checkAccountHost(hostName, account string) error {
 	if hostName == "" || account == "" {
 		return nil
 	}
-	return localize(h.messages, h.currentLanguage(), clitext.HostErrAccountHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrAccountHost)
+	return h.localized(clitext.AccountHostFailure(account, hostName))
 }
 
 func (h *Handler) launchVendor(runtime runtimeChoice) (string, error) {

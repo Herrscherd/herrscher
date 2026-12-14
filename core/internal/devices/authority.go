@@ -278,7 +278,7 @@ func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, 
 			return pairCert, pairKey, false, nil
 		}
 		if enrolled {
-			return nil, nil, false, fmt.Errorf("%w: %s", ErrAuthorityCurve, pairKey.Curve.Params().Name)
+			return nil, nil, false, ErrAuthorityCurve
 		}
 		cert, key, createErr := createAuthorityCertificate(now, rnd, certPath, keyPath)
 		return cert, key, true, createErr

@@ -139,9 +139,11 @@ func (s *Store) SetAvatar(name, avatar string) error {
 func (s *Store) SetLanguage(name, lang string) error {
 	trimmed := strings.TrimSpace(lang)
 	if trimmed != "" {
-		if _, err := language.Parse(trimmed); err != nil {
+		parsed, err := language.FromLocale(trimmed)
+		if err != nil {
 			return &ProfileValueError{Field: languageFile, Value: lang}
 		}
+		trimmed = parsed.String()
 	}
 	return s.setProfileFile(name, languageFile, trimmed)
 }

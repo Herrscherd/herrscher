@@ -12,8 +12,8 @@ import (
 // AutoTag is the choice that follows the operator language instead of naming one.
 const AutoTag = "auto"
 
-// ErrUnsupportedLang reports a tag that names no language herrscher translates into. Its text lists the choices of the table.
-var ErrUnsupportedLang = errors.New("unsupported language, use " + Choices(i18n.English))
+// ErrUnsupportedLang reports a tag that names no language herrscher translates into. The text shown to a person is the catalogue message that matches it through errors.Is.
+var ErrUnsupportedLang = errors.New("language: unsupported tag")
 
 // Entry is one language herrscher translates into, with the word that joins its last two choices.
 type Entry struct {
@@ -73,6 +73,15 @@ func FromLocale(locale string) (i18n.Language, error) {
 
 // Choices lists the tags a person may type in lang, the auto choice last, such as "en, fr or auto".
 func Choices(lang i18n.Language) string {
+	return choices(lang, true)
+}
+
+// ChoicesWithoutAuto lists the tags a person may type in lang where auto is refused, such as "en or fr".
+func ChoicesWithoutAuto(lang i18n.Language) string {
+	return choices(lang, false)
+}
+
+func choices(lang i18n.Language, withAuto bool) string {
 	joiner := Table()[0].Or
 	for _, entry := range Table() {
 		if entry.Lang == Effective(lang) {
@@ -83,7 +92,9 @@ func Choices(lang i18n.Language) string {
 	for _, entry := range Table() {
 		tags = append(tags, entry.Lang.String())
 	}
-	tags = append(tags, AutoTag)
+	if withAuto {
+		tags = append(tags, AutoTag)
+	}
 	last := len(tags) - 1
 	return strings.Join(tags[:last], ", ") + " " + joiner + " " + tags[last]
 }

@@ -272,7 +272,7 @@ func (h *Handler) budgetTokens(field, text string) (int, error) {
 func (h *Handler) refuseWithTokens(name string) error {
 	for _, present := range h.tokenPresence(name) {
 		if present {
-			return localize(h.messages, h.currentLanguage(), clitext.HostErrAgentHasBot, clitext.Params{clitext.ParamName: name}, ErrAgentHasTokens)
+			return h.localized(clitext.AgentHasBotFailure(name))
 		}
 	}
 	return nil

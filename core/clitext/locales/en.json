@@ -3175,6 +3175,11 @@
     "other": "unsupported language \"{{.Lang}}\", use {{.Choices}}"
   },
   {
+    "id": "cli.host.err.unsupported_lang_no_auto",
+    "description": "Error of a host command, unsupported language where auto is refused",
+    "other": "unsupported language \"{{.Lang}}\", use {{.ChoicesWithoutAuto}}"
+  },
+  {
     "id": "cli.host.agent.created",
     "description": "Reply of a host command, agent created",
     "other": "agent {{.Name}} created at \"{{.Home}}\"."

@@ -139,7 +139,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, &SessionExistsError{Name: name}
 	}
 	if n := len(h.st.SnapshotSessions()); n >= maxSessions {
-		return createRequest{}, NewSessionLimitError(h.messages, maxSessions)
+		return createRequest{}, NewSessionLimitError(maxSessions)
 	}
 	terminalOnly := input.Bool("terminal-only")
 	adopted, _ := input.Lookup("channel-id")

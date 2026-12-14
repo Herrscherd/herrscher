@@ -3175,6 +3175,11 @@
     "other": "langue non prise en charge « {{.Lang}} », utilisez {{.Choices}}"
   },
   {
+    "id": "cli.host.err.unsupported_lang_no_auto",
+    "description": "Erreur d'une commande hôte, langue non prise en charge là où auto est refusé",
+    "other": "langue non prise en charge « {{.Lang}} », utilisez {{.ChoicesWithoutAuto}}"
+  },
+  {
     "id": "cli.host.agent.created",
     "description": "Reply of a host command, agent created",
     "other": "agent {{.Name}} créé dans \"{{.Home}}\"."

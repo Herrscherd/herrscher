@@ -186,7 +186,7 @@ func (r *rawFlags) bind(flags *flag.FlagSet) {
 func (r *rawFlags) resolve(defaultLang i18n.Language, getenv func(string) string) (config, error) {
 	lang := defaultLang
 	if r.lang != "" {
-		parsed, err := language.Parse(r.lang)
+		parsed, err := language.FromLocale(r.lang)
 		if err != nil {
 			return config{}, flagError(nameLang, r.lang)
 		}

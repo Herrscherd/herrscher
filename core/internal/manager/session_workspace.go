@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -86,7 +85,7 @@ func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hos
 	}
 	if spec, ok := input.Lookup("clone"); ok && spec != "" {
 		if hostName != "" {
-			return "", localize(h.messages, h.currentLanguage(), clitext.HostErrCloneUnsupported, clitext.Params{clitext.ParamHost: hostName}, ErrCloneUnsupported)
+			return "", h.localized(clitext.CloneUnsupportedFailure(hostName))
 		}
 		cctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 		dir, err := h.fg.Clone(cctx, spec, wtRoot)
@@ -130,8 +129,7 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 func (h *Handler) claimWorkspace(req createRequest, path string) error {
 	sess, taken := h.folderHolder(req.name, worktree.Placement{Host: req.hostName, Path: path})
 	if taken {
-		params := clitext.Params{clitext.ParamName: strconv.Quote(req.name), clitext.ParamOwner: strconv.Quote(sess.Name), clitext.ParamPath: strconv.Quote(path)}
-		return localize(h.messages, h.currentLanguage(), clitext.HostErrWorkspaceTaken, params, ErrWorkspaceTaken)
+		return h.localized(clitext.WorkspaceTakenFailure(req.name, sess.Name, path))
 	}
 	return nil
 }

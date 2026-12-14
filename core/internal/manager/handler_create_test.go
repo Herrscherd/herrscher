@@ -170,6 +170,34 @@ func TestSessionCreateRejectsUnknownLanguage(t *testing.T) {
 	}
 }
 
+func TestSessionCreateAcceptsAHumanLocaleSpellingAndRefusesAuto(t *testing.T) {
+	cases := map[string]string{"FR": "delta-upper", "fr_FR": "delta-locale"}
+	for raw, name := range cases {
+		h, _, _, _, _, st := newTestHandler(t, "")
+		if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.sessionCreateRun(context.Background(), args("name", name, "lang", raw)); err != nil {
+			t.Fatalf("create with lang %q: %v", raw, err)
+		}
+		sess, ok := st.FindSession(name)
+		if !ok || sess.Language != "fr" {
+			t.Fatalf("lang %q stored as %q, want fr", raw, sess.Language)
+		}
+	}
+	h, _, _, _, _, st := newTestHandler(t, "")
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionCreateRun(context.Background(), args("name", "epsilon", "lang", "auto"))
+	if !errors.Is(err, language.ErrUnsupportedLang) {
+		t.Fatalf("lang auto: err %v, want language.ErrUnsupportedLang", err)
+	}
+	if !strings.Contains(err.Error(), "use en or fr") {
+		t.Fatalf("lang auto: %q must list only the choices accepted at session creation", err.Error())
+	}
+}
+
 func TestSessionCreateRejectsUnsafeName(t *testing.T) {
 	for _, name := range []string{"..", "/", "---", "   ", "🙂", ""} {
 		h, d, _, wt, _, st := newTestHandler(t, "")

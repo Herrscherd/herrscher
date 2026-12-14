@@ -44,7 +44,7 @@ func TestSessionNotFoundCrossesTheSocketInTheCallerLanguage(t *testing.T) {
 }
 
 func TestSessionLimitCrossesTheSocketInTheCallerLanguage(t *testing.T) {
-	limit := manager.NewSessionLimitError(clitext.NewMessages(), 3)
+	limit := manager.NewSessionLimitError(3)
 	if got, want := renderAcrossSocket(t, limit, i18n.French), "limite de sessions atteinte : 3 sessions autorisées ; fermez-en une avant d'en créer une autre"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}

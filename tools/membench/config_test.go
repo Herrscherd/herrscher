@@ -151,3 +151,15 @@ func TestParseConfigResolvesARelativeBinaryToAnAbsolutePath(t *testing.T) {
 		t.Errorf("binary %q, want %q so a run started from its own home still finds it", cfg.binary, binary)
 	}
 }
+
+func TestLangFlagAcceptsAHumanLocaleSpelling(t *testing.T) {
+	for _, raw := range []string{"FR", "fr_FR", "fr-FR", "fr_FR.UTF-8"} {
+		cfg, err := parseConfig(flagsWith(fakeBinary(t), "-budget-tokens", "10", "-reserve-tokens", "5", "-api-key-env", "MEMBENCH_KEY", "-lang", raw), io.Discard, loadCatalogue(), i18n.English, func(string) string { return "key" })
+		if err != nil {
+			t.Fatalf("-lang %s: %v", raw, err)
+		}
+		if cfg.lang != i18n.French {
+			t.Fatalf("-lang %s = %v, want French", raw, cfg.lang)
+		}
+	}
+}

@@ -104,6 +104,9 @@ func messageErrorKeyOf(node ast.Node, constants map[string]string) (Key, bool) {
 	if !ok || len(call.Args) == 0 {
 		return "", false
 	}
+	if ident, isIdent := call.Fun.(*ast.Ident); isIdent && ident.Name == "newParamError" {
+		return keyArgument(call.Args[0], constants)
+	}
 	selector, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || !isMessageErrorConstructor(selector.Sel.Name) {
 		return "", false

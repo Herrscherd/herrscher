@@ -1,6 +1,9 @@
 package msgcat
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -65,7 +68,8 @@ func TestOnlyMsgcatBuildsCatalogsAndEmbedsLocales(t *testing.T) {
 		if entry.IsDir() || !isCatalogSource(path) {
 			return nil
 		}
-		return checkCatalogSource(t, path)
+		checkCatalogSource(t, path)
+		return nil
 	})
 	if err != nil {
 		t.Fatalf("walking the repository: %v", err)
@@ -80,17 +84,172 @@ func isCatalogSource(path string) bool {
 	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") && !strings.HasPrefix(path, filepath.Join(repositoryRoot, "core", "msgcat"))
 }
 
-func checkCatalogSource(t *testing.T, path string) error {
-	t.Helper()
-	src, err := os.ReadFile(path)
+func TestCatalogCheckRefusesAnEmbeddedCatalogueOutsideMsgcat(t *testing.T) {
+	for _, dirName := range []string{"locales", "dictionary"} {
+		dir := t.TempDir()
+		writeCatalogue(t, filepath.Join(dir, dirName))
+		path := filepath.Join(dir, "strings.go")
+		writeSource(t, path, "package strings\n\nimport \"embed\"\n\n// msgcat.Sub(messages) is not a call\n//go:embed "+dirName+"\nvar messages embed.FS\n")
+		problems, err := catalogProblems(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(problems) != 1 {
+			t.Fatalf("embedding %s outside msgcat: problems %v, want one", dirName, problems)
+		}
+	}
+}
+
+func TestCatalogCheckAcceptsAnEmbeddedCatalogueThroughMsgcat(t *testing.T) {
+	dir := t.TempDir()
+	writeCatalogue(t, filepath.Join(dir, "dictionary"))
+	path := filepath.Join(dir, "strings.go")
+	writeSource(t, path, "package strings\n\nimport \"embed\"\n\n//go:embed dictionary\nvar messages embed.FS\n\nvar _ = msgcat.Sub(messages)\n")
+	problems, err := catalogProblems(path)
 	if err != nil {
-		return err
+		t.Fatal(err)
 	}
-	if strings.Contains(string(src), "i18n.NewCatalog(") {
-		t.Errorf("%s builds a catalogue directly, use msgcat", path)
+	if len(problems) != 0 {
+		t.Fatalf("a catalogue read through msgcat: problems %v, want none", problems)
 	}
-	if strings.Contains(string(src), "go:embed locales") && !strings.Contains(string(src), "msgcat.") {
-		t.Errorf("%s embeds the locales without msgcat", path)
+}
+
+func writeCatalogue(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	return nil
+	if err := os.WriteFile(filepath.Join(dir, "en.json"), []byte("[]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeSource(t *testing.T, path, src string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkCatalogSource(t *testing.T, path string) {
+	t.Helper()
+	problems, err := catalogProblems(path)
+	if err != nil {
+		t.Errorf("%s: %v", path, err)
+	}
+	for _, problem := range problems {
+		t.Error(problem)
+	}
+}
+
+func catalogProblems(path string) ([]string, error) {
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
+	var problems []string
+	if callsSelector(file, "i18n", "NewCatalog") {
+		problems = append(problems, path+" builds a catalogue directly, use msgcat")
+	}
+	return append(problems, unownedEmbeds(path, file)...), nil
+}
+
+func unownedEmbeds(path string, file *ast.File) []string {
+	passedToMsgcat := identsPassedToMsgcat(file)
+	var problems []string
+	for _, decl := range file.Decls {
+		general, isGen := decl.(*ast.GenDecl)
+		if !isGen || general.Doc == nil {
+			continue
+		}
+		patterns := embedPatterns(general.Doc)
+		if len(patterns) == 0 || !holdsCatalogues(filepath.Dir(path), patterns) {
+			continue
+		}
+		problems = append(problems, unownedNames(path, general, passedToMsgcat)...)
+	}
+	return problems
+}
+
+func unownedNames(path string, general *ast.GenDecl, passedToMsgcat map[string]bool) []string {
+	var problems []string
+	for _, spec := range general.Specs {
+		value, isValue := spec.(*ast.ValueSpec)
+		if !isValue {
+			continue
+		}
+		for _, name := range value.Names {
+			if !passedToMsgcat[name.Name] {
+				problems = append(problems, path+" embeds catalogues through "+name.Name+" without msgcat")
+			}
+		}
+	}
+	return problems
+}
+
+func embedPatterns(doc *ast.CommentGroup) []string {
+	var patterns []string
+	for _, comment := range doc.List {
+		directive, found := strings.CutPrefix(comment.Text, "//go:embed")
+		if found {
+			patterns = append(patterns, strings.Fields(directive)...)
+		}
+	}
+	return patterns
+}
+
+func holdsCatalogues(dir string, patterns []string) bool {
+	for _, pattern := range patterns {
+		target := filepath.Join(dir, pattern)
+		if info, err := os.Stat(target); err == nil && info.IsDir() {
+			if _, err := os.Stat(filepath.Join(target, "en.json")); err == nil {
+				return true
+			}
+		}
+		if filepath.Base(target) == "en.json" {
+			return true
+		}
+	}
+	return false
+}
+
+func identsPassedToMsgcat(file *ast.File) map[string]bool {
+	passed := make(map[string]bool)
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall || !isSelectorOn(call.Fun, "msgcat") {
+			return true
+		}
+		for _, arg := range call.Args {
+			if ident, isIdent := arg.(*ast.Ident); isIdent {
+				passed[ident.Name] = true
+			}
+		}
+		return true
+	})
+	return passed
+}
+
+func callsSelector(file *ast.File, pkg, name string) bool {
+	found := false
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		if selector, isSelector := call.Fun.(*ast.SelectorExpr); isSelector && selector.Sel.Name == name && isSelectorOn(selector, pkg) {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+func isSelectorOn(expr ast.Expr, pkg string) bool {
+	selector, isSelector := expr.(*ast.SelectorExpr)
+	if !isSelector {
+		return false
+	}
+	ident, isIdent := selector.X.(*ast.Ident)
+	return isIdent && ident.Name == pkg
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -69,8 +68,7 @@ func (h *Handler) refuseSharedFolder(sess state.Session) error {
 	if !shared {
 		return nil
 	}
-	params := clitext.Params{clitext.ParamName: strconv.Quote(sess.Name), clitext.ParamOwner: strconv.Quote(holder.Name), clitext.ParamPath: strconv.Quote(sess.Worktree), clitext.ParamFrom: strconv.Quote(holder.Worktree), clitext.ParamFile: h.st.Path()}
-	return localize(h.messages, h.currentLanguage(), clitext.HostErrWorkspaceShared, params, ErrWorkspaceShared)
+	return h.localized(clitext.WorkspaceSharedFailure(sess.Name, holder.Name, sess.Worktree, holder.Worktree, h.st.Path()))
 }
 
 func (h *Handler) removeWorkspace(ctx context.Context, worktrees Worktrees, repo string, sess state.Session, force bool) error {

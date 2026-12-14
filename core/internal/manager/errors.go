@@ -11,13 +11,13 @@ import (
 
 var (
 	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
-	ErrCloneUnsupported = clitext.NewMessageError(clitext.HostErrCloneUnsupported)
+	ErrCloneUnsupported = clitext.MatchKey(clitext.HostErrCloneUnsupported)
 	// ErrMCPBusy is returned when another MCP change keeps the MCP slot until the operation deadline.
 	ErrMCPBusy = clitext.NewMessageError(clitext.HostErrMCPBusy)
 	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
-	ErrWorkspaceTaken = clitext.NewMessageError(clitext.HostErrWorkspaceTaken)
+	ErrWorkspaceTaken = clitext.MatchKey(clitext.HostErrWorkspaceTaken)
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
-	ErrWorkspaceShared = clitext.NewMessageError(clitext.HostErrWorkspaceShared)
+	ErrWorkspaceShared = clitext.MatchKey(clitext.HostErrWorkspaceShared)
 	// ErrConflictingChannel is returned when channel-id and under are both given.
 	ErrConflictingChannel = clitext.NewMessageError(clitext.HostErrConflictingChannel)
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
@@ -33,11 +33,11 @@ var (
 	// ErrMissingNewName is returned when a rename omits the new name.
 	ErrMissingNewName = clitext.NewMessageError(clitext.HostErrMissingNewName)
 	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
-	ErrAgentHasTokens = clitext.NewMessageError(clitext.HostErrAgentHasBot)
+	ErrAgentHasTokens = clitext.MatchKey(clitext.HostErrAgentHasBot)
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
-	ErrSessionCloseUnsaved = clitext.NewMessageError(clitext.SessionCloseUnsaved)
+	ErrSessionCloseUnsaved = clitext.MatchKey(clitext.SessionCloseUnsaved)
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
-	ErrSessionWorkdirGone = clitext.NewMessageError(clitext.SessionWorkdirGone)
+	ErrSessionWorkdirGone = clitext.MatchKey(clitext.SessionWorkdirGone)
 	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
 	ErrAgentMCPRemoved = clitext.NewMessageError(clitext.HostErrAgentMCPRemoved)
 	// ErrMissingPath is returned when a command omits the path it operates on.
@@ -55,7 +55,7 @@ var (
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
 	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
-	ErrSessionLimit = clitext.NewMessageError(clitext.HostErrSessionLimit)
+	ErrSessionLimit = clitext.MatchKey(clitext.HostErrSessionLimit)
 )
 
 // ChannelKindError reports a channel whose kind does not fit the requested placement.
@@ -173,25 +173,21 @@ func (e *UnsupportedHomeTypeError) Notice() contracts.Notice {
 
 // SessionLimitError reports that creating a session would exceed the maximum number of sessions.
 type SessionLimitError struct {
-	Max      int
-	messages *clitext.Messages
+	Max     int
+	failure *clitext.MessageError
 }
 
-// NewSessionLimitError builds a SessionLimitError whose text is rendered through messages.
-func NewSessionLimitError(messages *clitext.Messages, limit int) *SessionLimitError {
-	return &SessionLimitError{Max: limit, messages: messages}
+// NewSessionLimitError builds the SessionLimitError for a limit of limit sessions.
+func NewSessionLimitError(limit int) *SessionLimitError {
+	return &SessionLimitError{Max: limit, failure: clitext.SessionLimitFailure(limit)}
 }
 
 func (e *SessionLimitError) Error() string {
-	text, err := e.messages.Text(i18n.English, clitext.HostErrSessionLimit, clitext.Params{clitext.ParamCount: e.Max})
-	if err != nil {
-		return ErrSessionLimit.Error()
-	}
-	return text
+	return e.failure.Error()
 }
 
 func (e *SessionLimitError) Unwrap() error {
-	return ErrSessionLimit
+	return e.failure
 }
 
 // Notice returns the notice that renders SessionLimitError in the caller's language.
@@ -221,8 +217,12 @@ func (h *Handler) keyed(key clitext.Key, params clitext.Params, causes ...error)
 	return localize(h.messages, h.currentLanguage(), key, params, causes...)
 }
 
-func (h *Handler) localized(sentinel *clitext.MessageError) error {
-	return localize(h.messages, h.currentLanguage(), sentinel.Key(), nil, sentinel)
+func localizedFailure(messages *clitext.Messages, lang i18n.Language, failure *clitext.MessageError, causes ...error) error {
+	return localize(messages, lang, failure.Key(), failure.Params(), append([]error{failure}, causes...)...)
+}
+
+func (h *Handler) localized(failure *clitext.MessageError) error {
+	return localizedFailure(h.messages, h.currentLanguage(), failure)
 }
 
 func (h *Handler) localizedExternal(cause error, key clitext.Key) error {
@@ -239,13 +239,11 @@ func restartLostError(messages *clitext.Messages, lang i18n.Language, name strin
 }
 
 func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, name string, cause error) error {
-	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: cause.Error()}
-	return localize(messages, lang, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
+	return localizedFailure(messages, lang, clitext.SessionCloseUnsavedFailure(name, cause.Error()), cause)
 }
 
 func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name string) error {
-	params := clitext.Params{clitext.ParamName: name}
-	return localize(messages, lang, clitext.SessionWorkdirGone, params, ErrSessionWorkdirGone)
+	return localizedFailure(messages, lang, clitext.SessionWorkdirGoneFailure(name))
 }
 
 func newDirtyWorktreeError(name, branch string, cause error) error {

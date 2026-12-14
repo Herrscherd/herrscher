@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/language"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 const nonNegativeHint = "use a non-negative integer"
@@ -121,9 +121,9 @@ func parseSessionLanguage(input contracts.Input) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
-	lang, err := language.Parse(raw)
+	lang, err := language.FromLocale(raw)
 	if err != nil {
-		return "", err
+		return "", clitext.UnsupportedLangWithoutAutoFailure(raw)
 	}
 	return lang.String(), nil
 }

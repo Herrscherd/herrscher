@@ -11,7 +11,7 @@ import (
 
 var (
 	// ErrRepoNotInProject reports a repository that the named project does not hold.
-	ErrRepoNotInProject = clitext.NewMessageErrorFor(clitext.ProjectRepoNotInProject, state.ErrRepoNotInProject)
+	ErrRepoNotInProject = state.ErrRepoNotInProject
 	// ErrRepoAmbiguous reports a project with several repositories and no repository chosen.
 	ErrRepoAmbiguous = clitext.NewMessageError(clitext.ProjectRepoAmbiguous)
 	// ErrRepoNotFound reports a repository directory that is missing from the workspace.

@@ -109,7 +109,7 @@ func renderNotice(t *testing.T, lang i18n.Language, err error) string {
 }
 
 func TestSessionLimitKeepsItsEnglishTextAndItsSentinel(t *testing.T) {
-	err := NewSessionLimitError(clitext.NewMessages(), 3)
+	err := NewSessionLimitError(3)
 	if got, want := err.Error(), "session limit reached (3): close a session before creating another"; got != want {
 		t.Fatalf("Error() = %q, want %q", got, want)
 	}

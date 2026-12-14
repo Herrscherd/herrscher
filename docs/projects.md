@@ -20,16 +20,21 @@ governed: every action goes through the roles below.
 A member can be a person or an organisation. A session launched in a governed
 project requires the `ecrire` or `admin` role; a `lire` member is refused before
 any slot is reserved. A session that writes to the project's memory with
-`memory record`, and a schedule created in the project with `schedule add`,
-also require `ecrire`. The same role is required to remove, pause, resume or run
-a schedule of the project. A schedule records the person who created it, and it
+`memory record`, or with `memory forget` and `memory unlink`, and a schedule
+created in the project with `schedule add`, also require `ecrire`. Removing,
+pausing or resuming a schedule requires `ecrire` on the project it reaches, and
+that check runs under the state lock, so a role lowered during the request cannot
+slip through. Running a schedule requires the same role at the command, and the
+scheduler checks the creator again before each firing. A schedule records the
+person who created it, and it
 fires only while that person still writes every project it reaches: the project
 it names and the project of its target session. Once their role drops, the
 schedule stays in place but is not fired, and a warning is logged. A schedule
 naming a project that does not exist is refused at creation, and never fires.
 A schedule created before creators were recorded is attributed to the local
 person when the state loads, so it keeps firing. Project verbs are refused to
-sessions: only a person can run them.
+sessions: only a person can run them. A guest session carries no person of its
+own, so it cannot pin a governed project.
 
 ## Visibility
 
@@ -47,7 +52,9 @@ Each element of a project (a repository, its memory, a schedule or a session)
 has its own visibility: `private`, `project`, `org`, or `public-link`, which
 gives a link carrying an opaque token. Repositories and memory start as
 `project`; schedules and sessions start as `private`. Moving a `public-link`
-element to another visibility revokes its link.
+element to another visibility revokes its link. The token is shown once, when
+the link is created: the state keeps only its SHA-256 digest, so a state file
+read by someone else does not reveal a working link.
 
 ## Hosts
 
@@ -57,6 +64,10 @@ from that list is refused before any worktree is created, and that includes the
 local host: a project that lives on another host refuses `local`. A session
 moved to another host must land on a host the project declares. A project with
 no declared host accepts any host, as before.
+
+A session bridged to an orchestrator pins its project explicitly when the project
+is governed, so the scope check applies to it. If the state file cannot be read,
+every project is taken as governed, so the stricter rule applies.
 
 ## Commands
 
@@ -70,6 +81,7 @@ no declared host accepts any host, as before.
 | `project host-add <project> --host <host>` | Declares a host the project runs on. | Admin of the project |
 | `project visibility <project> --visibility <visibility>` | Sets the visibility of the project. | Admin of the project |
 | `project repo-add`, `project repo-remove` | Add or remove a repository. | Admin of the project, or the local person if the project is open |
+| `session set-project <session> --project <project>` | Moves the session to another project, to the repository the session already works on. | `ecrire` on the session's current project and on the target project when they are governed; a guest session is refused on a governed project |
 
 An invitation reuses the same add path as `project add`: accepting it records the
 member and the journal entry exactly as a direct add would. An open project has
@@ -90,3 +102,9 @@ sessions stay where they are. The last admin cannot leave the project.
 - The memory orchestrator observes every turn of a session, not only the
   explicit `memory record` writes, so memory is not limited to what a session
   writes on purpose.
+- The local person removes, pauses, resumes and runs any schedule, even one in a
+  governed project where it holds no membership, as the operator of the machine.
+- The command that runs a schedule checks the creator before the state lock is
+  taken. The firing path checks the creator again under the lock, so a role
+  lowered in between stops the firing, but the command may already have reported
+  that the run started.

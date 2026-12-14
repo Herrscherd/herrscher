@@ -445,8 +445,10 @@ takes `--json`.
   refused, and a refused command writes nothing. The switch is decided when the
   session is created, and only then.
   A provider is down when no key of its pool is usable and at least one of the
-  cooling keys was sent there by an overload, 529 or 503. A status cools a key
-  only when the pool's failover statuses list it, and 529 is listed by default.
+  cooling keys was sent there by an overload. A status cools a key only when
+  the pool's failover statuses list it. A 529 is listed by default and counts
+  as an overload; a 503 counts only when `statuses` under
+  `keys.providers.<provider>` in config.json lists it.
   A pool of one key follows the same rule: its key cooling on the overload keeps
   the provider down until the cooldown ends. Each key keeps the status that
   cooled it, and that status decides the outage, not the last one the pool

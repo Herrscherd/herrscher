@@ -3648,7 +3648,7 @@
   {
     "id": "cli.host.err.account_resolve",
     "description": "Reply of a host command, err account resolve",
-    "other": "account \"{{.Account}}\": {{.Err}}"
+    "other": "account \"{{.Account}}\": no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND: {{.Err}}"
   },
   {
     "id": "cli.host.err.account_remote",

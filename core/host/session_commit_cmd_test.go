@@ -2,6 +2,7 @@ package host
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -134,6 +136,18 @@ func TestSessionCommitRefusesBadInputWithItsOwnText(t *testing.T) {
 				t.Fatalf("error = %q, want %q", err.Error(), want)
 			}
 		})
+	}
+}
+
+func TestSessionCommitRefusesANonRepositoryAsATypedGitFailure(t *testing.T) {
+	plain := t.TempDir()
+
+	_, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: plain}), "--all")
+	if !errors.Is(err, sessiondiff.ErrGit) {
+		t.Fatalf("err = %v, want the typed git failure sessiondiff.ErrGit", err)
+	}
+	if want := englishSessionGitText(t, clitext.SessionGitNotRepo); err.Error() != want {
+		t.Fatalf("error = %q, want %q", err.Error(), want)
 	}
 }
 

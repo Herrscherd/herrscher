@@ -7690,6 +7690,7 @@
     "description": "Reply of a session move or set-project, the person's role in the session's project is too low",
     "other": "votre rôle dans le projet de la session est trop faible pour cela : il faut un rédacteur ou un admin"
   },
+  {"id": "cli.host.fault.caller_unlinked", "description": "Réponse quand l'appelant n'est lié à aucune personne et n'a aucun droit sur un projet", "other": "votre identité n'est liée à aucune personne et ne vous donne aucun droit sur un projet"},
   {
     "id": "cli.host.fault.project_host_not_declared",
     "description": "Reply of a session move, the destination is not a host the session's project lives on",
@@ -10262,6 +10263,9 @@
   {"id": "cli.project.hint_element_visibility", "description": "Indication d'un argument de projet invalide", "other": "utilisez private, project, org ou public-link"},
   {"id": "cli.project.hint_token", "description": "Indication d'un argument de projet invalide", "other": "nommez le jeton d'invitation"},
   {"id": "cli.project.not_governed", "description": "Erreur quand une invitation vise un projet sans aucun membre", "other": "le projet n'a encore aucun membre : ajoutez un membre avant d'inviter quelqu'un"},
+  {"id": "cli.project.connection_listed", "description": "Erreur quand une connexion est rattachée à un projet qui la détient déjà", "other": "cette connexion est déjà rattachée au projet"},
+  {"id": "cli.project.hint_repo_project", "description": "Indication d'un dépôt donné sans son projet", "other": "nommez aussi le projet du dépôt"},
+  {"id": "cli.project.hint_name", "description": "Indication d'un nom de projet invalide", "other": "utilisez un nom sans /, espace ni .."},
   {"id": "cli.project.caller_unlinked", "description": "Erreur quand l'appelant n'est lié à aucune personne et n'a aucun droit sur le projet", "other": "votre identifiant n'est lié à aucune personne : demandez à un administrateur du projet de vous ajouter, ou rejoignez avec une invitation"},
   {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"},
   {

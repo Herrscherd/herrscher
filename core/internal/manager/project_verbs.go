@@ -22,7 +22,7 @@ const (
 func (h *Handler) resolveRepo(project, repo string) (string, error) {
 	if project == "" {
 		if repo != "" {
-			return "", &InvalidValueError{Field: repoParam, Value: repo, Hint: "name the project of the repository too"}
+			return "", &InvalidValueError{Field: repoParam, Value: repo, Hint: h.text(clitext.ProjectHintRepoProject, nil)}
 		}
 		return "", nil
 	}
@@ -156,7 +156,7 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
 	}
 	if !ValidProject(name) {
-		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: name, Hint: "use a name without /, spaces or .."}
+		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: name, Hint: h.text(clitext.ProjectHintName, nil)}
 	}
 	if _, exists := h.st.FindProject(name); exists {
 		return contracts.Result{}, &ProjectExistsError{Name: name}

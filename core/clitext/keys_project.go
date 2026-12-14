@@ -71,6 +71,9 @@ const (
 	ProjectHintElementKind       = "cli.project.hint_element_kind"
 	ProjectHintElementVisibility = "cli.project.hint_element_visibility"
 	ProjectHintToken             = "cli.project.hint_token"
+	ProjectHintName              = "cli.project.hint_name"
+	ProjectHintRepoProject       = "cli.project.hint_repo_project"
+	ProjectConnectionListed      = "cli.project.connection_listed"
 	ProjectNotGoverned           = "cli.project.not_governed"
 	ProjectCallerUnlinked        = "cli.project.caller_unlinked"
 	SessionProjectSet            = "cli.session.project_set"
@@ -103,6 +106,9 @@ func projectKeys() map[Key][]string {
 		ProjectHintElementKind:           nil,
 		ProjectHintElementVisibility:     nil,
 		ProjectHintToken:                 nil,
+		ProjectHintName:                  nil,
+		ProjectHintRepoProject:           nil,
+		ProjectConnectionListed:          nil,
 		CmdParamProjectName:              nil,
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,

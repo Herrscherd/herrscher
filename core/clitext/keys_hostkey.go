@@ -39,6 +39,7 @@ const (
 	HostFaultProjectDenied    = "cli.host.fault.project_not_allowed"
 	HostFaultProjectRole      = "cli.host.fault.project_role_too_low"
 	HostFaultProjectHost      = "cli.host.fault.project_host_not_declared"
+	HostFaultCallerUnlinked   = "cli.host.fault.caller_unlinked"
 	HostFaultProjectMissing   = "cli.host.fault.project_missing"
 	HostFaultWhenFullInvalid  = "cli.host.fault.when_full_invalid"
 	HostFaultMaxInvalid       = "cli.host.fault.max_sessions_invalid"
@@ -126,6 +127,7 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultProjectDenied:    nil,
 		HostFaultProjectRole:      nil,
 		HostFaultProjectHost:      nil,
+		HostFaultCallerUnlinked:   nil,
 		HostFaultProjectMissing:   nil,
 		HostFaultWhenFullInvalid:  nil,
 		HostFaultMaxInvalid:       nil,

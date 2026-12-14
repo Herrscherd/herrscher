@@ -270,6 +270,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errProjectNotAllowed, clitext.HostFaultProjectDenied},
 		{errProjectRoleTooLow, clitext.HostFaultProjectRole},
 		{errProjectHostDenied, clitext.HostFaultProjectHost},
+		{state.ErrCallerUnlinked, clitext.HostFaultCallerUnlinked},
 		{errMoveNoName, clitext.HostFaultMoveNoName},
 		{errMoveNoHost, clitext.HostFaultMoveNoHost},
 		{errMoveSameHost, clitext.HostFaultMoveSameHost},

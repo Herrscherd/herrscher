@@ -1,11 +1,45 @@
 package host
 
 import (
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
+
+func TestSessionCommitAndPushReachTheirDeclaredLevelOnTheDaemonRoute(t *testing.T) {
+	reg := operatorRegistryForTest(t)
+	cases := []struct {
+		argv  []string
+		level contracts.Level
+	}{
+		{[]string{"session", "commit", "--name=alpha", "--message=change", "--all"}, contracts.LevelWrite},
+		{[]string{"session", "push", "--name=alpha"}, contracts.LevelSend},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.argv[:2], " "), func(t *testing.T) {
+			path, _, resolved := reg.Resolve(tc.argv)
+			if !resolved {
+				t.Fatalf("%v resolves to no verb", tc.argv)
+			}
+			declared := reg.AccessOf(path)
+			if declared == nil || declared.Resource != "session" || declared.Level != tc.level {
+				t.Fatalf("declared %+v for %v, want session at level %s", declared, path, tc.level)
+			}
+			for _, role := range []authz.Role{authz.RoleOwner, authz.RoleOperator, authz.RoleSteward} {
+				if ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: path, Access: declared}, role); !ok {
+					t.Fatalf("%s refused %v: %+v", role, path, why)
+				}
+			}
+			for _, role := range []authz.Role{authz.RoleViewer, authz.RoleMember, authz.RoleAgent} {
+				if ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: path, Access: declared}, role); ok {
+					t.Fatalf("%s ran %v: %+v", role, path, why)
+				}
+			}
+		})
+	}
+}
 
 func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testing.T) {
 	reg := operatorRegistryForTest(t)

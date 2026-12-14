@@ -112,29 +112,29 @@ func (d *sessionDriver) hostText(key string, params map[string]any) string {
 	return d.messages.text(d.textLanguage()(), key, params)
 }
 
-type hostWrap struct {
+type hostWrapError struct {
 	failure *localized.Error
 }
 
-func (w *hostWrap) Error() string {
+func (w *hostWrapError) Error() string {
 	if w == nil {
 		return nilErrorText
 	}
 	return w.failure.Error()
 }
 
-func (w *hostWrap) Unwrap() error {
+func (w *hostWrapError) Unwrap() error {
 	if w == nil {
 		return nil
 	}
 	return w.failure.Unwrap()
 }
 
-func (w *hostWrap) Key() localized.Key {
+func (w *hostWrapError) Key() localized.Key {
 	return w.failure.Key()
 }
 
-func (w *hostWrap) render(_ *hostMessages, lang i18n.Language) string {
+func (w *hostWrapError) render(_ *hostMessages, lang i18n.Language) string {
 	text, err := w.failure.Render(lang)
 	if err != nil {
 		return err.Error()
@@ -180,7 +180,7 @@ func localizedPart(messages *hostMessages, lang i18n.Language, err error) (strin
 
 func isNilLocalizable(localizable localizableError) bool {
 	switch typed := localizable.(type) {
-	case *hostWrap:
+	case *hostWrapError:
 		return typed == nil
 	case *hostNameRequiredError:
 		return typed == nil
@@ -252,7 +252,7 @@ func wrapHost(messages *hostMessages, cause error, key localized.Key, params loc
 	} else {
 		detailed[detailParam] = cause
 	}
-	return &hostWrap{failure: localized.Wrap(messages, i18n.English, cause, key, detailed)}
+	return &hostWrapError{failure: localized.Wrap(messages, i18n.English, cause, key, detailed)}
 }
 
 func renderableParams(messages *hostMessages, lang i18n.Language, params map[string]any) map[string]any {

@@ -26,9 +26,11 @@ const (
 	commandParam   = "Command"
 )
 
-var errTokenExhausted = localized.NewSentinel(clitext.HostFaultAuthExhausted, "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
-var errTokenRefused = localized.NewSentinel(clitext.HostFaultAuthRefused, "herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
-var errConnectionNoToken = localized.NewSentinel(clitext.HostFaultConnectionNoAuth, "herrscher: this connection holds no token in the vault")
+var (
+	errTokenExhausted    = localized.NewSentinel(clitext.HostFaultAuthExhausted, "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
+	errTokenRefused      = localized.NewSentinel(clitext.HostFaultAuthRefused, "herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
+	errConnectionNoToken = localized.NewSentinel(clitext.HostFaultConnectionNoAuth, "herrscher: this connection holds no token in the vault")
+)
 
 type connectionTokens struct {
 	dir string

@@ -15,7 +15,7 @@ import (
 
 var (
 	errSettingRequired = localized.NewSentinel(clitext.HostFaultSettingRequired, "this setting is required and has no default, so it cannot be cleared")
-	errSettingURL      = localized.NewSentinel(clitext.HostFaultSettingUrl, "a url setting takes an absolute http or https URL with a host")
+	errSettingURL      = localized.NewSentinel(clitext.HostFaultSettingURL, "a url setting takes an absolute http or https URL with a host")
 	errSettingNumber   = localized.NewSentinel(clitext.HostFaultSettingNumber, "a number setting takes a finite decimal number")
 	errSettingDuration = localized.NewSentinel(clitext.HostFaultSettingDuration, "a duration setting takes a duration such as 30s or 5m")
 	errSettingBool     = localized.NewSentinel(clitext.HostFaultSettingBool, "a bool setting takes true or false")

@@ -43,16 +43,16 @@ const (
 )
 
 var (
-	errUIAppTooLarge      = localized.NewSentinel(clitext.HostFaultUiAppTooLarge, "the app is larger than 256 KiB")
-	errUIAppNotJSON       = localized.NewSentinel(clitext.HostFaultUiAppNotJson, "the app is not a JSON document with a declaration and a catalog")
-	errUIAppID            = localized.NewSentinel(clitext.HostFaultUiAppId, "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
-	errUIAppInvalid       = localized.NewSentinel(clitext.HostFaultUiAppInvalid, "the app is refused by the interface contract: check its declaration and its english catalog")
-	errUIAppCollides      = localized.NewSentinel(clitext.HostFaultUiAppCollides, "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
-	errUIAppLimit         = localized.NewSentinel(clitext.HostFaultUiAppLimit, "this person already has 32 apps: delete one before adding another")
-	errUIAppExists        = localized.NewSentinel(clitext.HostFaultUiAppExists, "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
-	errUIAppMissing       = localized.NewSentinel(clitext.HostFaultUiAppMissing, "this person has no app with this identifier")
-	errUIAppRevisionStale = localized.NewSentinel(clitext.HostFaultUiAppRevisionStale, "the app changed since it was read: read it again, merge your changes, then retry")
-	errUIAppNoPerson      = localized.NewSentinel(clitext.HostFaultUiAppNoPerson, "this caller is linked to no person, so it has no apps: link it with `person link`")
+	errUIAppTooLarge      = localized.NewSentinel(clitext.HostFaultUIAppTooLarge, "the app is larger than 256 KiB")
+	errUIAppNotJSON       = localized.NewSentinel(clitext.HostFaultUIAppNotJSON, "the app is not a JSON document with a declaration and a catalog")
+	errUIAppID            = localized.NewSentinel(clitext.HostFaultUIAppID, "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
+	errUIAppInvalid       = localized.NewSentinel(clitext.HostFaultUIAppInvalid, "the app is refused by the interface contract: check its declaration and its english catalog")
+	errUIAppCollides      = localized.NewSentinel(clitext.HostFaultUIAppCollides, "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
+	errUIAppLimit         = localized.NewSentinel(clitext.HostFaultUIAppLimit, "this person already has 32 apps: delete one before adding another")
+	errUIAppExists        = localized.NewSentinel(clitext.HostFaultUIAppExists, "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
+	errUIAppMissing       = localized.NewSentinel(clitext.HostFaultUIAppMissing, "this person has no app with this identifier")
+	errUIAppRevisionStale = localized.NewSentinel(clitext.HostFaultUIAppRevisionStale, "the app changed since it was read: read it again, merge your changes, then retry")
+	errUIAppNoPerson      = localized.NewSentinel(clitext.HostFaultUIAppNoPerson, "this caller is linked to no person, so it has no apps: link it with `person link`")
 )
 
 type uiApps struct {

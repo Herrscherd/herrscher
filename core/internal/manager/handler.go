@@ -418,7 +418,7 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 	}
 	vendor, err := h.launchVendor(runtime)
 	if err != nil {
-		params := clitext.Params{clitext.ParamAccount: profile}
+		params := clitext.Params{clitext.ParamAccount: profile, clitext.ParamErr: err.Error()}
 		return h.failure(clitext.HostErrAccountResolve, params, ErrAccountVendor, err)
 	}
 	if vendor == "" {

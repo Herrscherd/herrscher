@@ -11,11 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
-var (
-	ErrUndeclaredKey  = errors.New("localized: message key not declared")
-	ErrParamsMismatch = errors.New("localized: message params do not match the key")
-	ErrLocales        = errors.New("localized: locales")
-)
+// ErrUndeclaredKey reports a key that the catalog does not declare.
+var ErrUndeclaredKey = errors.New("localized: message key not declared")
+
+// ErrParamsMismatch reports params that differ from the ones the key declares.
+var ErrParamsMismatch = errors.New("localized: message params do not match the key")
+
+// ErrLocales reports a locale file that cannot be read.
+var ErrLocales = errors.New("localized: locales")
 
 // Formatter is a parameter that renders itself in the language of the message it fills.
 type Formatter interface {

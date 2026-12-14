@@ -14,12 +14,16 @@ import (
 
 func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
-	for _, key := range clitext.HostErrorKeys() {
-		english, err := messages.Text(i18n.English, key, nil)
+	for key, fields := range clitext.HostErrorParams() {
+		params := clitext.Params{}
+		for _, field := range fields {
+			params[field] = "x"
+		}
+		english, err := messages.Text(i18n.English, key, params)
 		if err != nil {
 			t.Fatalf("%s in english: %v", key, err)
 		}
-		french, err := messages.Text(i18n.French, key, nil)
+		french, err := messages.Text(i18n.French, key, params)
 		if err != nil {
 			t.Fatalf("%s in french: %v", key, err)
 		}

@@ -464,7 +464,7 @@ func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error 
 	}
 	lang := i18n.Resolve(v.language(ctx))
 	key := clitext.Key(keyed.MessageKey())
-	params := clitext.Params(keyed.MessageParams())
+	params := keyed.MessageParams()
 	if _, textErr := v.messages.Text(lang, key, params); textErr != nil {
 		return err
 	}

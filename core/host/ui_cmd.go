@@ -40,11 +40,11 @@ const (
 )
 
 var (
-	errUIProfileTooLarge      = localized.NewSentinel(clitext.HostFaultUiProfileTooLarge, "the interface profile is larger than 256 KiB")
-	errUIProfileNotJSON       = localized.NewSentinel(clitext.HostFaultUiProfileNotJson, "the interface profile is not a JSON value")
-	errUIProfileNoPerson      = localized.NewSentinel(clitext.HostFaultUiProfileNoPerson, "this caller is linked to no person, so it has no interface profile: link it with `person link`")
-	errUIProfileRevisionStale = localized.NewSentinel(clitext.HostFaultUiProfileRevisionStale, "the interface profile changed since it was read: read it again, merge your changes, then retry")
-	errUICatalog              = localized.NewSentinel(clitext.HostFaultUiCatalog, "the plugin catalog is unreadable or larger than 256 KiB")
+	errUIProfileTooLarge      = localized.NewSentinel(clitext.HostFaultUIProfileTooLarge, "the interface profile is larger than 256 KiB")
+	errUIProfileNotJSON       = localized.NewSentinel(clitext.HostFaultUIProfileNotJSON, "the interface profile is not a JSON value")
+	errUIProfileNoPerson      = localized.NewSentinel(clitext.HostFaultUIProfileNoPerson, "this caller is linked to no person, so it has no interface profile: link it with `person link`")
+	errUIProfileRevisionStale = localized.NewSentinel(clitext.HostFaultUIProfileRevisionStale, "the interface profile changed since it was read: read it again, merge your changes, then retry")
+	errUICatalog              = localized.NewSentinel(clitext.HostFaultUICatalog, "the plugin catalog is unreadable or larger than 256 KiB")
 )
 
 func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection) {
@@ -232,8 +232,8 @@ func uiBundleOf(kind string, source fs.FS, lang i18n.Language) (protocol.UICatal
 	messages := make(map[string]protocol.UIMessage, len(english))
 	for messageID, fallback := range english {
 		text := fallback
-		if localized, found := requested[messageID]; found {
-			text = localized
+		if translated, found := requested[messageID]; found {
+			text = translated
 		}
 		messages[messageID] = uiMessageOf(text)
 	}

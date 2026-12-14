@@ -205,15 +205,13 @@ func (e *SessionLimitError) Notice() contracts.Notice {
 }
 
 type failureError struct {
-	failure *localized.Error
+	failure  *localized.Error
+	lang     i18n.Language
+	fallback string
 }
 
 func (e failureError) Error() string {
-	text, err := e.failure.Render(i18n.English)
-	if err != nil {
-		return e.failure.Error()
-	}
-	return text
+	return e.renderedIn(i18n.English)
 }
 
 func (e failureError) Unwrap() error {
@@ -221,7 +219,18 @@ func (e failureError) Unwrap() error {
 }
 
 func (e failureError) Text() string {
-	return e.failure.Error()
+	return e.renderedIn(e.lang)
+}
+
+func (e failureError) renderedIn(lang i18n.Language) string {
+	text, err := e.failure.Render(lang)
+	if err == nil {
+		return text
+	}
+	if e.fallback != "" {
+		return e.fallback
+	}
+	return err.Error()
 }
 
 func (e failureError) Notice() contracts.Notice {
@@ -229,7 +238,11 @@ func (e failureError) Notice() contracts.Notice {
 }
 
 func wrapFailure(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, causes ...error) error {
-	return failureError{failure: localized.Wrap(messages, lang, errors.Join(causes...), key, params)}
+	return failureError{failure: localized.Wrap(messages, lang, errors.Join(causes...), key, params), lang: lang}
+}
+
+func wrapFailureOr(fallback string, messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, causes ...error) error {
+	return failureError{failure: localized.Wrap(messages, lang, errors.Join(causes...), key, params), lang: lang, fallback: fallback}
 }
 
 func (h *Handler) failure(key clitext.Key, params clitext.Params, causes ...error) error {
@@ -237,13 +250,15 @@ func (h *Handler) failure(key clitext.Key, params clitext.Params, causes ...erro
 }
 
 func restartLostError(messages *clitext.Messages, lang i18n.Language, name string, restartErr, rollbackErr error) error {
+	english := fmt.Sprintf("backend restart: %v; rollback failed, session %s out of service: %v", restartErr, name, rollbackErr)
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: restartErr.Error(), clitext.ParamRollbackErr: rollbackErr.Error()}
-	return wrapFailure(messages, lang, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
+	return wrapFailureOr(english, messages, lang, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
 }
 
 func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, name string, cause error) error {
+	english := fmt.Sprintf("session %s is stopped and still listed: its removal was not saved (%v)", name, cause)
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: cause.Error()}
-	return wrapFailure(messages, lang, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
+	return wrapFailureOr(english, messages, lang, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
 }
 
 func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name string) error {

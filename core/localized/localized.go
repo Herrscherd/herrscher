@@ -1,3 +1,4 @@
+// Package localized renders failures and sentinels from catalog keys in the language of the person who reads them.
 package localized
 
 import (
@@ -15,24 +16,24 @@ type Renderer interface {
 	Text(lang i18n.Language, key Key, params Params) (string, error)
 }
 
-// Sentinel is a comparable error whose English text is paired with the catalog key that renders it in other languages.
-type Sentinel struct {
+// SentinelError is a comparable error whose English text is paired with the catalog key that renders it in other languages.
+type SentinelError struct {
 	key  Key
 	text string
 }
 
 // NewSentinel returns the sentinel that reads as text in English and renders through key.
-func NewSentinel(key Key, text string) Sentinel {
-	return Sentinel{key: key, text: text}
+func NewSentinel(key Key, text string) SentinelError {
+	return SentinelError{key: key, text: text}
 }
 
 // Error returns the English text of the sentinel.
-func (s Sentinel) Error() string {
+func (s SentinelError) Error() string {
 	return s.text
 }
 
 // Key returns the catalog key of the sentinel.
-func (s Sentinel) Key() Key {
+func (s SentinelError) Key() Key {
 	return s.key
 }
 
@@ -81,24 +82,22 @@ func (e *Error) Key() Key {
 }
 
 // Sentinels returns the sentinels that err wraps, outermost first.
-func Sentinels(err error) []Sentinel {
-	var found []Sentinel
+func Sentinels(err error) []SentinelError {
+	var found []SentinelError
 	collect(err, &found)
 	return found
 }
 
-func collect(err error, found *[]Sentinel) {
-	if err == nil {
+func collect(err error, found *[]SentinelError) {
+	switch node := any(err).(type) {
+	case nil:
 		return
-	}
-	if sentinel, isSentinel := err.(Sentinel); isSentinel {
-		*found = append(*found, sentinel)
-	}
-	switch wrapped := err.(type) {
+	case SentinelError:
+		*found = append(*found, node)
 	case interface{ Unwrap() error }:
-		collect(wrapped.Unwrap(), found)
+		collect(node.Unwrap(), found)
 	case interface{ Unwrap() []error }:
-		for _, branch := range wrapped.Unwrap() {
+		for _, branch := range node.Unwrap() {
 			collect(branch, found)
 		}
 	}
@@ -107,6 +106,7 @@ func collect(err error, found *[]Sentinel) {
 // CauseError is a cause whose English sentence only developers and logs read, since a person reads the catalog text of the key that wraps it.
 type CauseError string
 
+// Error returns the English sentence of the cause.
 func (c CauseError) Error() string {
 	return string(c)
 }

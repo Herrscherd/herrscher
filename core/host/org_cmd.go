@@ -41,7 +41,8 @@ var (
 )
 
 func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource, relay *relayHub) error {
-	return addVerbs(reg,
+	return addVerbs(
+		reg,
 		orgCreateVerb(messages, cliMessages, lang, store),
 		orgInviteVerb(messages, cliMessages, lang, store),
 		orgJoinVerb(messages, cliMessages, lang, store),

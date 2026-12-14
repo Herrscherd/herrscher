@@ -16,7 +16,8 @@ import (
 func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shared bool) contracts.Notice {
 	args := []contracts.Arg{contracts.Text(noticeNameParam, name)}
 	if repo != "" {
-		args = append(args,
+		args = append(
+			args,
 			contracts.Text(noticeProjectParam, filepath.Base(repo)),
 			contracts.Text(noticeRepoParam, " ("+fmt.Sprintf("%#q", repo)+")"),
 		)

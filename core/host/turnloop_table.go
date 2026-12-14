@@ -16,8 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
 
-var errLinkUnrecorded = localized.NewSentinel(clitext.HostFaultLinkUnrecorded, "the link was sent to the operator but its ledger entry could not be written")
-var errLinkUnconfirmed = localized.NewSentinel(clitext.HostFaultConnectorSignInUnconfirmed, "a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it")
+var (
+	errLinkUnrecorded  = localized.NewSentinel(clitext.HostFaultLinkUnrecorded, "the link was sent to the operator but its ledger entry could not be written")
+	errLinkUnconfirmed = localized.NewSentinel(clitext.HostFaultConnectorSignInUnconfirmed, "a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it")
+)
 
 type sessionTable struct {
 	mu           sync.Mutex

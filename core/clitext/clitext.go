@@ -337,6 +337,7 @@ func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Para
 	return localized.Wrap(m, lang, cause, key, params)
 }
 
+// CausedFailure returns an error that reads as key rendered in lang, followed by the detail of cause, and that wraps cause.
 func (m *Messages) CausedFailure(lang i18n.Language, cause error, key Key, params Params) error {
 	if _, err := m.Text(lang, key, params); err != nil {
 		return err

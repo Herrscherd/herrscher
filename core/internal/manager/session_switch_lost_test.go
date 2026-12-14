@@ -58,7 +58,7 @@ func TestSessionSwitchNamesTheLostSessionWhenRestartAndRollbackFail(t *testing.T
 			name:         "french",
 			lang:         i18n.French,
 			wantError:    "backend restart failed, the rollback failed too, session s1 is out of service: %[1]v; %[2]v",
-			wantRendered: "erreur inattendue : redémarrage backend échoué, le retour arrière a échoué aussi, session s1 hors service : %[1]v ; %[2]v",
+			wantRendered: "erreur inattendue : red\u00e9marrage backend \u00e9chou\u00e9, le retour arri\u00e8re a \u00e9chou\u00e9 aussi, session s1 hors service : %[1]v ; %[2]v",
 		},
 	}
 	for _, tc := range cases {

@@ -155,7 +155,7 @@ func (p sessionPRs) endOutcome(ctx context.Context, name string, target sessionE
 		return contracts.Result{}, err
 	}
 	if remoteCause != nil {
-		remote += p.messages.CauseDetail(target.language, lineCause{remoteCause})
+		remote += p.messages.CauseDetail(target.language, lineError{remoteCause})
 	}
 	localKey, localParams := p.deleteLocalBranch(ctx, target)
 	local, err := p.messages.Text(target.language, localKey, localParams)

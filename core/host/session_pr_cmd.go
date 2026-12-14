@@ -330,7 +330,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	number := opened.Ref.Number()
 	record := state.NewPullRequestRecord(number, opened)
 	if err := p.store.RecordPullRequest(name, record); err != nil {
-		return "", p.messages.CausedFailure(language, lineCause{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
+		return "", p.messages.CausedFailure(language, lineError{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
 			clitext.ParamName:   escapeLine(name),
 			clitext.ParamNumber: number,
 			clitext.ParamURL:    escapeLine(opened.URL),
@@ -536,14 +536,14 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 	case errors.As(err, &origin):
 		return p.originFailure(language, origin)
 	}
-	return p.messages.CausedFailure(language, lineCause{err}, clitext.SessionPRFailed, nil)
+	return p.messages.CausedFailure(language, lineError{err}, clitext.SessionPRFailed, nil)
 }
 
 func (p sessionPRs) originFailure(language i18n.Language, origin prOriginError) error {
 	if errors.Is(origin.cause, errPRNoOrigin) {
 		return p.messages.Failure(language, origin, clitext.SessionPRNoOrigin, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
 	}
-	return p.messages.CausedFailure(language, lineCause{origin.cause}, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
+	return p.messages.CausedFailure(language, lineError{origin.cause}, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
 }
 
 func compareThreads(a, b contracts.ReviewThread) int {
@@ -581,14 +581,14 @@ func escapeLines(text string) string {
 	return termpaint.EscapeLines(text).String()
 }
 
-type lineCause struct {
+type lineError struct {
 	err error
 }
 
-func (c lineCause) Error() string {
+func (c lineError) Error() string {
 	return escapeLine(c.err.Error())
 }
 
-func (c lineCause) Unwrap() error {
+func (c lineError) Unwrap() error {
 	return c.err
 }

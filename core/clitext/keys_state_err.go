@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the failures of the state package, rendered at the operator boundary.
 const (
 	StateFaultConnectionAlreadyInOrg = "cli.state.err.connection_already_in_org"
 	StateFaultConnectionExists       = "cli.state.err.connection_exists"

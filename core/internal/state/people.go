@@ -91,6 +91,13 @@ func (s *State) PersonOfPrincipal(principal string) string {
 	return LocalPersonID
 }
 
+func sessionPersonLocked(sess Session) (string, bool) {
+	if sess.Guest || sess.Person == "" {
+		return "", false
+	}
+	return sess.Person, true
+}
+
 // ActorOfPrincipal returns the person whose project rights a principal exercises, or ErrCallerUnlinked when it has none.
 func (s *State) ActorOfPrincipal(principal string) (string, error) {
 	s.mu.Lock()
@@ -99,8 +106,10 @@ func (s *State) ActorOfPrincipal(principal string) (string, error) {
 	case principal == "" || principal == authz.LocalPrincipal:
 		return LocalPersonID, nil
 	case strings.HasPrefix(principal, authz.SessionPrefix):
-		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok && !s.Sessions[idx].Guest && s.Sessions[idx].Person != "" {
-			return s.Sessions[idx].Person, nil
+		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
+			if person, linked := sessionPersonLocked(s.Sessions[idx]); linked {
+				return person, nil
+			}
 		}
 	default:
 		if person, linked := s.personOfLocked(principal); linked {

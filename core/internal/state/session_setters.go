@@ -97,7 +97,11 @@ func (s *State) requireProjectPinLocked(sess Session, project string) error {
 	if !ok {
 		return nil
 	}
-	return s.requireRoleAtLocked(idx, sess.Person, ProjectRoleWrite)
+	person, linked := sessionPersonLocked(sess)
+	if !linked && s.Projects[idx].governed() {
+		return fmt.Errorf("%w: %q", ErrCallerUnlinked, sess.Name)
+	}
+	return s.requireRoleAtLocked(idx, person, ProjectRoleWrite)
 }
 
 // SetPausedReason records why a session halted on a budget cap ("" clears it,

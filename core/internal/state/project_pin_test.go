@@ -94,3 +94,25 @@ func TestTheMemoryRoleCheckFollowsTheMemoryProject(t *testing.T) {
 		t.Fatalf("an open memory project refused bob: %v", err)
 	}
 }
+
+func TestAGuestSessionCannotPinAGovernedProjectOnTheLocalPersonsRights(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddSession(Session{Name: "main", Person: LocalPersonID, Guest: true, MemoryProject: "open"}))
+	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, ErrCallerUnlinked) {
+		t.Fatalf("a guest session pinned a governed project on the local person's rights: err = %v, want ErrCallerUnlinked", err)
+	}
+	got, _ := st.FindSession("main")
+	if got.MemoryProject != "open" || got.ProjectPinned {
+		t.Fatalf("refused pin changed the guest session: MemoryProject=%q ProjectPinned=%v", got.MemoryProject, got.ProjectPinned)
+	}
+}
+
+func TestTheLocalPersonsSessionKeepsItsPinRight(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddSession(Session{Name: "main", Person: LocalPersonID, MemoryProject: "open"}))
+	if err := st.SetProjectPinned("main", "herrscher"); err != nil {
+		t.Fatalf("the local person's session was refused: %v", err)
+	}
+}

@@ -64,7 +64,7 @@ func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
 	}
 	h.agents = profiledStore(t, st, `{"worker": ["alpha"]}`)
 	st.Sessions = []state.Session{{Name: "lead-session"}}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "child", "parent", "lead-session", "agent", "roblox")); err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
 	want := "Profile of role worker: loaded alpha, left out beta."

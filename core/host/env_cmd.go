@@ -38,16 +38,16 @@ const (
 const EnvFileLineMax = 1 << 20
 
 var (
-	errEnvKey            = clitext.NewSentinel(clitext.HostFaultEnvKey, "not a variable name: letters, digits and _, not starting with a digit")
-	errEnvValue          = clitext.NewSentinel(clitext.HostFaultEnvValue, "a value holds no line break and no NUL byte")
-	errEnvValueTooLong   = clitext.NewSentinel(clitext.HostFaultEnvValueTooLong, "a value this long does not fit one line of the env file")
-	errEnvNoFile         = clitext.NewSentinel(clitext.HostFaultEnvNoFile, "no settings file to edit: run `export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env`, or start serve with --env-file pointing at yours")
-	errEnvNoSuchKey      = clitext.NewSentinel(clitext.HostFaultEnvNoSuchKey, "the settings file does not set this variable")
-	errEnvNoSuchSecret   = clitext.NewSentinel(clitext.HostFaultEnvNoSuchSecret, "the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written")
-	errEnvQuote          = clitext.NewSentinel(clitext.HostFaultEnvQuote, "a value holding a single quote cannot also hold a double quote, a dollar, a backquote or a backslash")
-	errEnvRequestOutside = clitext.NewSentinel(clitext.HostFaultEnvRequestOutside, "env request is how a session asks the operator for a secret; from a terminal, run `herrscher env set`")
-	errEnvRequestUnheard = clitext.NewSentinel(clitext.HostFaultEnvRequestUnheard, "the daemon cannot reach the session's gateways yet, so nobody would read the request")
-	errSecretSession     = clitext.NewSentinel(clitext.HostFaultSecretFromSession, "a session never writes a secret or a variable it cannot read back: ask the operator with `env request`")
+	errEnvKey            = clitext.NewMessageError(clitext.HostFaultEnvKey)
+	errEnvValue          = clitext.NewMessageError(clitext.HostFaultEnvValue)
+	errEnvValueTooLong   = clitext.NewMessageError(clitext.HostFaultEnvValueTooLong)
+	errEnvNoFile         = clitext.NewMessageError(clitext.HostFaultEnvNoFile)
+	errEnvNoSuchKey      = clitext.NewMessageError(clitext.HostFaultEnvNoSuchKey)
+	errEnvNoSuchSecret   = clitext.NewMessageError(clitext.HostFaultEnvNoSuchSecret)
+	errEnvQuote          = clitext.NewMessageError(clitext.HostFaultEnvQuote)
+	errEnvRequestOutside = clitext.NewMessageError(clitext.HostFaultEnvRequestOutside)
+	errEnvRequestUnheard = clitext.NewMessageError(clitext.HostFaultEnvRequestUnheard)
+	errSecretSession     = clitext.NewMessageError(clitext.HostFaultSecretFromSession)
 	envKeyPattern        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 

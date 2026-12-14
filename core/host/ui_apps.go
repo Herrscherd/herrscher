@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/language"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
@@ -43,16 +45,16 @@ const (
 )
 
 var (
-	errUIAppTooLarge      = clitext.NewSentinel(clitext.HostFaultUiAppTooLarge, "the app is larger than 256 KiB")
-	errUIAppNotJSON       = clitext.NewSentinel(clitext.HostFaultUiAppNotJson, "the app is not a JSON document with a declaration and a catalog")
-	errUIAppID            = clitext.NewSentinel(clitext.HostFaultUiAppId, "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
-	errUIAppInvalid       = clitext.NewSentinel(clitext.HostFaultUiAppInvalid, "the app is refused by the interface contract: check its declaration and its english catalog")
-	errUIAppCollides      = clitext.NewSentinel(clitext.HostFaultUiAppCollides, "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
-	errUIAppLimit         = clitext.NewSentinel(clitext.HostFaultUiAppLimit, "this person already has 32 apps: delete one before adding another")
-	errUIAppExists        = clitext.NewSentinel(clitext.HostFaultUiAppExists, "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
-	errUIAppMissing       = clitext.NewSentinel(clitext.HostFaultUiAppMissing, "this person has no app with this identifier")
-	errUIAppRevisionStale = clitext.NewSentinel(clitext.HostFaultUiAppRevisionStale, "the app changed since it was read: read it again, merge your changes, then retry")
-	errUIAppNoPerson      = clitext.NewSentinel(clitext.HostFaultUiAppNoPerson, "this caller is linked to no person, so it has no apps: link it with `person link`")
+	errUIAppTooLarge      = clitext.NewMessageError(clitext.HostFaultUIAppTooLarge)
+	errUIAppNotJSON       = clitext.NewMessageError(clitext.HostFaultUIAppNotJSON)
+	errUIAppID            = clitext.NewMessageError(clitext.HostFaultUIAppID)
+	errUIAppInvalid       = clitext.NewMessageError(clitext.HostFaultUIAppInvalid)
+	errUIAppCollides      = clitext.NewMessageError(clitext.HostFaultUIAppCollides)
+	errUIAppLimit         = clitext.NewMessageError(clitext.HostFaultUIAppLimit)
+	errUIAppExists        = clitext.NewMessageError(clitext.HostFaultUIAppExists)
+	errUIAppMissing       = clitext.NewMessageError(clitext.HostFaultUIAppMissing)
+	errUIAppRevisionStale = clitext.NewMessageError(clitext.HostFaultUIAppRevisionStale)
+	errUIAppNoPerson      = clitext.NewMessageError(clitext.HostFaultUIAppNoPerson)
 )
 
 type uiApps struct {
@@ -448,7 +450,7 @@ func parseUIAppDocument(raw []byte) (uiAppDocument, error) {
 func (d uiAppDocument) catalog() (uiAppFS, error) {
 	files := make(uiAppFS, len(d.Catalog))
 	for name, messages := range d.Catalog {
-		lang, err := i18n.ParseLanguage(name)
+		lang, err := language.Parse(name)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 		}

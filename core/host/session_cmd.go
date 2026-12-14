@@ -23,8 +23,8 @@ import (
 )
 
 var (
-	errNoPendingChoice = clitext.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
-	errUnsupportedLang = clitext.NewSentinel(clitext.HostFaultUnsupportedLang, "unsupported language, use "+language.Choices(i18n.English))
+	errNoPendingChoice = clitext.NewMessageError(clitext.HostFaultNoPendingChoice)
+	errUnsupportedLang = clitext.NewMessageErrorFor(clitext.HostFaultUnsupportedLang, language.ErrUnsupportedLang)
 )
 
 func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
@@ -138,7 +138,7 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 		})
 }
 
-var errSessionOriginForged = clitext.NewSentinel(clitext.HostFaultSessionOriginForged, "only the operator names the gateway a message comes from: a session or a device sends it without origin")
+var errSessionOriginForged = clitext.NewMessageError(clitext.HostFaultSessionOriginForged)
 
 func messageOrigin(ctx context.Context, requested string) (contracts.Conversation, error) {
 	if requested == "" {
@@ -388,6 +388,6 @@ func parseSessionLangChoice(raw string) (i18n.Language, bool, bool) {
 	if raw == "" || raw == language.AutoTag {
 		return 0, true, true
 	}
-	lang, ok := language.Parse(raw)
-	return lang, false, ok
+	lang, err := language.Parse(raw)
+	return lang, false, err == nil
 }

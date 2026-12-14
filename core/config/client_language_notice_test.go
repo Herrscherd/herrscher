@@ -44,7 +44,7 @@ func captureStderr(t *testing.T, run func()) string {
 func TestClientLanguageLeavesAnIgnoredConfigValueToTheDaemonWarning(t *testing.T) {
 	isolateConfig(t, `{"contextDelta": {"enabled": "yes"}, "language": "fr"}`)
 	var lang string
-	out := captureStderr(t, func() { lang = ClientLanguage().String() })
+	out := captureStderr(t, func() { lang = resolveClientLanguage().String() })
 	if out != "" {
 		t.Fatalf("stderr = %q, want nothing: the daemon warns once at startup", out)
 	}

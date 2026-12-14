@@ -29,3 +29,8 @@ func Load(log *slog.Logger, embedded fs.FS) (*i18n.Catalog, error) {
 	}
 	return i18n.NewCatalog(log, sub)
 }
+
+// Merge builds one catalogue from several sources, such as the locales of the host and the catalogues of its plugins.
+func Merge(log *slog.Logger, sources ...fs.FS) (*i18n.Catalog, error) {
+	return i18n.NewCatalog(log, sources...)
+}

@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-var errApproveAskUnauthenticated = clitext.NewSentinel(clitext.HostFaultApproveAskUnauthenticated, "approve ask refused: the caller does not hold this session's approval token")
+var errApproveAskUnauthenticated = clitext.NewMessageError(clitext.HostFaultApproveAskUnauthenticated)
 
 type tokenContextKey struct{}
 

@@ -13,9 +13,7 @@ var (
 	ErrNoProject = errors.New("no such project")
 	// ErrRepoListed reports an add of a repository the project already holds.
 	ErrRepoListed = errors.New("the repository is already in the project")
-	// ErrRepoNotListed reports a removal of a repository the project does not hold.
-	ErrRepoNotListed = errors.New("the repository is not in the project")
-	// ErrRepoNotInProject reports a session move to a repository the target project does not hold.
+	// ErrRepoNotInProject reports a repository the project does not hold, whether it is removed or a session is moved to it.
 	ErrRepoNotInProject = errors.New("the repository is not in the project")
 )
 
@@ -81,7 +79,7 @@ func (s *State) RemoveProjectRepo(project, repo string) error {
 	}
 	position := slices.Index(s.Projects[idx].Repos, repo)
 	if position < 0 {
-		return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, project)
+		return fmt.Errorf("%w: %q from %q", ErrRepoNotInProject, repo, project)
 	}
 	previous := s.cloneProjectsLocked()
 	s.Projects[idx].Repos = slices.Delete(s.Projects[idx].Repos, position, position+1)

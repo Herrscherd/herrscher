@@ -20,13 +20,13 @@ const (
 )
 
 // ErrNotOwned reports a lock file that another user owns.
-var ErrNotOwned = clitext.NewSentinel(clitext.HostFaultLockNotOwned, "the lock file is not owned by this user")
+var ErrNotOwned = clitext.NewMessageError(clitext.HostFaultLockNotOwned)
 
 // ErrSymlink reports a lock path that is a symbolic link.
-var ErrSymlink = clitext.NewSentinel(clitext.HostFaultLockSymlink, "the lock file is a symbolic link")
+var ErrSymlink = clitext.NewMessageError(clitext.HostFaultLockSymlink)
 
 // ErrUnsupportedPlatform reports that this platform has no file lock to take.
-var ErrUnsupportedPlatform = clitext.NewSentinel(clitext.HostFaultLockUnsupportedPlatform, "this platform has no file lock")
+var ErrUnsupportedPlatform = clitext.NewMessageError(clitext.HostFaultLockUnsupportedPlatform)
 
 // Acquire waits until the exclusive lock of path is free and returns the
 // function that releases it. It stops with the error of ctx when ctx ends

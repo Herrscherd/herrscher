@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -88,7 +87,7 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	case errors.Is(err, state.ErrNoProject):
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
 	case err != nil:
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	if changed {
 		h.announceProject(name, project)
@@ -147,7 +146,7 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	}
 	created := state.Project{Name: name, Repos: []string{}}
 	if err := h.persisted(func() error { return h.st.AddProject(created) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
@@ -165,10 +164,10 @@ func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (c
 		return contracts.Result{}, err
 	}
 	if slices.Contains(project.Repos, repo) {
-		return contracts.Result{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("repository %q is already in project %q", repo, project.Name), clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
+		return contracts.Result{}, localize(h.messages, h.currentLanguage(), clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
 	}
 	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	added := state.Project{Name: project.Name, Repos: append(slices.Clone(project.Repos), repo)}
 	return h.projectReply(input, added, h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
@@ -184,7 +183,7 @@ func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input)
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project.Name}
 	}
 	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	removed := state.Project{Name: project.Name, Repos: slices.DeleteFunc(slices.Clone(project.Repos), func(listed string) bool { return listed == repo })}
 	return h.projectReply(input, removed, h.text(clitext.ProjectRepoRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))

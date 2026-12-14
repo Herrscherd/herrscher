@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	errNoRiskModel    = clitext.NewSentinel(clitext.HostFaultNoRiskModel, "no LLM backend is configured")
-	errRiskUnreadable = clitext.NewSentinel(clitext.HostFaultRiskUnreadable, "the model did not answer low, medium or high")
+	errNoRiskModel    = clitext.NewMessageError(clitext.HostFaultNoRiskModel)
+	errRiskUnreadable = clitext.NewMessageError(clitext.HostFaultRiskUnreadable)
 )
 
 const (

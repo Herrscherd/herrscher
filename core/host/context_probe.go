@@ -14,7 +14,7 @@ import (
 
 const defaultProbeWait = 3 * time.Second
 
-var errContextBusy = clitext.NewSentinel(clitext.HostFaultContextBusy, "the session is busy: its context was not read in time")
+var errContextBusy = clitext.NewMessageError(clitext.HostFaultContextBusy)
 
 func (d *sessionDriver) sizeContext(ctx context.Context) ([]contracts.InjectedPart, error) {
 	request := probewire.Probe(d.nextCallID())

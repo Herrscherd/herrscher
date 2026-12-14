@@ -27,8 +27,9 @@ func (e localizedHostError) Error() string { return e.text }
 
 func (e localizedHostError) Unwrap() error { return e.cause }
 
+// OAuthSignInKey returns the key of the sign-in failure that err carries, when it carries one.
 func OAuthSignInKey(err error) (clitext.Key, bool) {
-	for _, sentinel := range clitext.SentinelsIn(err) {
+	for _, sentinel := range clitext.MessageErrorsIn(err) {
 		if slices.Contains(oauthSignInFailures(), error(sentinel)) {
 			return sentinel.Key(), true
 		}
@@ -36,11 +37,11 @@ func OAuthSignInKey(err error) (clitext.Key, bool) {
 	return "", false
 }
 
-func contractFaults(err error) []*clitext.Sentinel {
-	var found []*clitext.Sentinel
-	for _, fault := range []*clitext.Sentinel{
-		clitext.NewSentinelFor(clitext.HostFaultPeerAbsent, contracts.ErrPeerAbsent.Error(), contracts.ErrPeerAbsent),
-		clitext.NewSentinelFor(clitext.HostFaultPeerNotPermitted, contracts.ErrPeerNotPermitted.Error(), contracts.ErrPeerNotPermitted),
+func contractFaults(err error) []*clitext.MessageError {
+	var found []*clitext.MessageError
+	for _, fault := range []*clitext.MessageError{
+		clitext.NewMessageErrorFor(clitext.HostFaultPeerAbsent, contracts.ErrPeerAbsent),
+		clitext.NewMessageErrorFor(clitext.HostFaultPeerNotPermitted, contracts.ErrPeerNotPermitted),
 	} {
 		if errors.Is(err, fault.Alias()) {
 			found = append(found, fault)
@@ -108,7 +109,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 			translated = true
 		}
 	}
-	for _, sentinel := range append(clitext.SentinelsIn(err), contractFaults(err)...) {
+	for _, sentinel := range append(clitext.MessageErrorsIn(err), contractFaults(err)...) {
 		phrase, textErr := cliMessages.Text(resolved, sentinel.Key(), nil)
 		if textErr != nil {
 			continue

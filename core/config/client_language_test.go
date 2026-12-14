@@ -25,7 +25,7 @@ func TestClientLanguageTakesTheConfigLanguageAheadOfTheLocale(t *testing.T) {
 	t.Setenv("HERRSCHER_LANG", "")
 	t.Setenv("LANG", "en_US.UTF-8")
 
-	if got := ClientLanguage(); got != i18n.French {
+	if got := resolveClientLanguage(); got != i18n.French {
 		t.Fatalf("ClientLanguage with language fr and LANG=en = %s, want fr", got)
 	}
 }
@@ -35,7 +35,7 @@ func TestClientLanguageHerrscherLangBeatsTheConfigLanguage(t *testing.T) {
 	t.Setenv("HERRSCHER_LANG", "en")
 	t.Setenv("LANG", "fr_FR.UTF-8")
 
-	if got := ClientLanguage(); got != i18n.English {
+	if got := resolveClientLanguage(); got != i18n.English {
 		t.Fatalf("ClientLanguage with HERRSCHER_LANG=en and language fr = %s, want en", got)
 	}
 }
@@ -49,7 +49,7 @@ func TestClientLanguageWarnsAndFallsBackWhenConfigIsUnreadable(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	if got := ClientLanguage(); got != i18n.French {
+	if got := resolveClientLanguage(); got != i18n.French {
 		t.Fatalf("ClientLanguage with an unreadable config and LANG=fr = %s, want fr", got)
 	}
 	if !strings.Contains(logs.String(), "config.json unreadable") {

@@ -11,13 +11,13 @@ import (
 
 var (
 	// ErrRepoNotInProject reports a repository that the named project does not hold.
-	ErrRepoNotInProject = clitext.NewSentinel(clitext.ProjectRepoNotInProject, "the repository is not in the project")
+	ErrRepoNotInProject = clitext.NewMessageErrorFor(clitext.ProjectRepoNotInProject, state.ErrRepoNotInProject)
 	// ErrRepoAmbiguous reports a project with several repositories and no repository chosen.
-	ErrRepoAmbiguous = clitext.NewSentinel(clitext.ProjectRepoAmbiguous, "the project has several repositories")
+	ErrRepoAmbiguous = clitext.NewMessageError(clitext.ProjectRepoAmbiguous)
 	// ErrRepoNotFound reports a repository directory that is missing from the workspace.
-	ErrRepoNotFound = clitext.NewSentinel(clitext.ProjectRepoNotFound, "the repository directory is not found")
+	ErrRepoNotFound = clitext.NewMessageError(clitext.ProjectRepoNotFound)
 	// ErrProjectNoRepo reports a known project that holds no repository yet, so no session can be placed in it.
-	ErrProjectNoRepo = clitext.NewSentinel(clitext.ProjectNoRepo, "the project has no repository")
+	ErrProjectNoRepo = clitext.NewMessageError(clitext.ProjectNoRepo)
 )
 
 // ProjectNotFoundError reports a reference to a project that is not registered.
@@ -66,8 +66,8 @@ func (e *RepoNotInProjectError) Error() string {
 	return fmt.Sprintf("repository %q is not in project %q", e.Repo, e.Project)
 }
 
-func (e *RepoNotInProjectError) Unwrap() []error {
-	return []error{ErrRepoNotInProject, state.ErrRepoNotInProject}
+func (e *RepoNotInProjectError) Unwrap() error {
+	return ErrRepoNotInProject
 }
 
 // Notice returns the shared notice naming the repository and its project.

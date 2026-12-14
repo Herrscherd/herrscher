@@ -18,39 +18,39 @@ import (
 )
 
 // ErrStateLockBusy reports a command that writes the state under its lock while another process holds that lock and no daemon answered.
-var ErrStateLockBusy = clitext.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
+var ErrStateLockBusy = clitext.NewMessageError(clitext.HostFaultStateLockBusy)
 
 var (
-	errRequestNameMissing          = clitext.NewSentinel(clitext.HostFaultRequestNameMissing, "name a request (see `approve list`)")
-	errApproveRuleUsesRules        = clitext.NewSentinel(clitext.HostFaultApproveRuleUsesRules, "approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
-	errMemoryLocateUnsupported     = clitext.NewSentinel(clitext.HostFaultMemoryLocateUnsupported, "memory backend does not support locate")
-	errMemoryForgetUnsupported     = clitext.NewSentinel(clitext.HostFaultMemoryForgetUnsupported, "memory backend does not support forget")
-	errCommandSocketEmpty          = clitext.NewSentinel(clitext.HostFaultCommandSocketEmpty, "command socket: empty response")
-	errProtocolMismatch            = clitext.NewSentinel(clitext.HostFaultProtocolMismatch, "command socket: daemon speaks another protocol version")
-	errEventProtocolMismatch       = clitext.NewSentinel(clitext.HostFaultEventProtocolMismatch, "events socket: daemon speaks another protocol version")
-	errDaemonRequired              = clitext.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
-	errNoGatewayPlugin             = clitext.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
-	errGatewayFactoryEmpty         = clitext.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
-	errHostNameMissing             = clitext.NewSentinel(clitext.HostFaultHostNameMissing, "a host needs a name")
-	errLocalHostReserved           = clitext.NewSentinel(clitext.HostFaultLocalHostReserved, "`local` is this machine and always exists: it cannot be registered")
-	errNoMemoryPlugin              = clitext.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
-	errPrincipalMissing            = clitext.NewSentinel(clitext.HostFaultPrincipalMissing, "name a principal (see `role list`)")
-	errPrincipalExample            = clitext.NewSentinel(clitext.HostFaultPrincipalExample, "name a principal: a refusal spells it, e.g. chat:1234")
-	errLocalPrincipalRole          = clitext.NewSentinel(clitext.HostFaultLocalPrincipalRole, "`"+authz.LocalPrincipal+"` is the daemon's own socket, and opening it already needs the daemon's uid: it is always `owner`")
-	errSourceNotSet                = clitext.NewSentinel(clitext.HostFaultSourceNotSet, "no source set; run /set source <path> first")
-	errWorktreeSubcommand          = clitext.NewSentinel(clitext.HostFaultWorktreeSubcommand, "worktree: want one of create, pre-existing, remove, materialize")
-	errWorktreeMaterializeRequired = clitext.NewSentinel(clitext.HostFaultWorktreeMaterializeRequired, "worktree materialize: --worktree is required")
-	errWorktreeSessionsRead        = clitext.NewSentinel(clitext.HostFaultWorktreeSessionsRead, "worktree: cannot read the sessions directory")
-	errSeedTimeout                 = clitext.NewSentinel(clitext.HostFaultSeedTimeout, "seed timeout")
-	errSeedArchivedSession         = clitext.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
-	errNoBackendPlugin             = clitext.NewSentinel(clitext.HostFaultNoBackendPlugin, "no backend plugin registered")
-	errDefaultBackendUnset         = clitext.NewSentinel(clitext.HostFaultDefaultBackendUnset, "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them")
-	errHostNoneRegistered          = clitext.NewSentinel(clitext.HostFaultHostNoneRegistered, "name a host: none is registered yet, add one with `host add <name> --ssh <target> --workspace <path>`")
-	errGatewayOnlyNoModel          = clitext.NewSentinel(clitext.HostFaultGatewayOnlyNoModel, "the gateway-only route policy forbids a spawn with no model: it would run on this machine's own vendor login")
-	errFanoutNoTasks               = clitext.NewSentinel(clitext.HostFaultFanoutNoTasks, "fanout: no tasks")
-	errRouteEmptyTask              = clitext.NewSentinel(clitext.HostFaultRouteEmptyTask, "route: empty task")
-	errRouteNoAgent                = clitext.NewSentinel(clitext.HostFaultRouteNoAgent, "route: no agent matches task")
-	errSealExpectedPositive        = clitext.NewSentinel(clitext.HostFaultSealExpectedPositive, "seal refused: expected must be > 0")
+	errRequestNameMissing          = clitext.NewMessageError(clitext.HostFaultRequestNameMissing)
+	errApproveRuleUsesRules        = clitext.NewMessageError(clitext.HostFaultApproveRuleUsesRules)
+	errMemoryLocateUnsupported     = clitext.NewMessageError(clitext.HostFaultMemoryLocateUnsupported)
+	errMemoryForgetUnsupported     = clitext.NewMessageError(clitext.HostFaultMemoryForgetUnsupported)
+	errCommandSocketEmpty          = clitext.NewMessageError(clitext.HostFaultCommandSocketEmpty)
+	errProtocolMismatch            = clitext.NewMessageError(clitext.HostFaultProtocolMismatch)
+	errEventProtocolMismatch       = clitext.NewMessageError(clitext.HostFaultEventProtocolMismatch)
+	errDaemonRequired              = clitext.NewMessageError(clitext.HostFaultDaemonRequired)
+	errNoGatewayPlugin             = clitext.NewMessageError(clitext.HostFaultNoGatewayPlugin)
+	errGatewayFactoryEmpty         = clitext.NewMessageError(clitext.HostFaultGatewayFactoryEmpty)
+	errHostNameMissing             = clitext.NewMessageError(clitext.HostFaultHostNameMissing)
+	errLocalHostReserved           = clitext.NewMessageError(clitext.HostFaultLocalHostReserved)
+	errNoMemoryPlugin              = clitext.NewMessageError(clitext.HostFaultNoMemoryPlugin)
+	errPrincipalMissing            = clitext.NewMessageError(clitext.HostFaultPrincipalMissing)
+	errPrincipalExample            = clitext.NewMessageError(clitext.HostFaultPrincipalExample)
+	errLocalPrincipalRole          = clitext.NewMessageError(clitext.HostFaultLocalPrincipalRole)
+	errSourceNotSet                = clitext.NewMessageError(clitext.HostFaultSourceNotSet)
+	errWorktreeSubcommand          = clitext.NewMessageError(clitext.HostFaultWorktreeSubcommand)
+	errWorktreeMaterializeRequired = clitext.NewMessageError(clitext.HostFaultWorktreeMaterializeRequired)
+	errWorktreeSessionsRead        = clitext.NewMessageError(clitext.HostFaultWorktreeSessionsRead)
+	errSeedTimeout                 = clitext.NewMessageError(clitext.HostFaultSeedTimeout)
+	errSeedArchivedSession         = clitext.NewMessageError(clitext.HostFaultSeedArchivedSession)
+	errNoBackendPlugin             = clitext.NewMessageError(clitext.HostFaultNoBackendPlugin)
+	errDefaultBackendUnset         = clitext.NewMessageError(clitext.HostFaultDefaultBackendUnset)
+	errHostNoneRegistered          = clitext.NewMessageError(clitext.HostFaultHostNoneRegistered)
+	errGatewayOnlyNoModel          = clitext.NewMessageError(clitext.HostFaultGatewayOnlyNoModel)
+	errFanoutNoTasks               = clitext.NewMessageError(clitext.HostFaultFanoutNoTasks)
+	errRouteEmptyTask              = clitext.NewMessageError(clitext.HostFaultRouteEmptyTask)
+	errRouteNoAgent                = clitext.NewMessageError(clitext.HostFaultRouteNoAgent)
+	errSealExpectedPositive        = clitext.NewMessageError(clitext.HostFaultSealExpectedPositive)
 )
 
 // NotFoundError reports that no entity of Kind is registered under Name.
@@ -129,10 +129,10 @@ func (e *unknownModeError) Error() string {
 }
 
 var (
-	errScopedAnswerRole = clitext.NewSentinel(clitext.FaultScopedAnswerRole, "a standing answer, with --always or --session, needs the owner or the operator role")
-	errHumanAnswerRole  = clitext.NewSentinel(clitext.FaultHumanAnswerRole, "a request about herrscher's devices or roles is answered by the owner only")
-	errVerbUndeclared   = clitext.NewSentinel(clitext.FaultVerbUndeclared, "this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it")
-	errRoleNeedsLocal   = clitext.NewSentinel(clitext.FaultRoleNeedsLocal, "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
+	errScopedAnswerRole = clitext.NewMessageError(clitext.FaultScopedAnswerRole)
+	errHumanAnswerRole  = clitext.NewMessageError(clitext.FaultHumanAnswerRole)
+	errVerbUndeclared   = clitext.NewMessageError(clitext.FaultVerbUndeclared)
+	errRoleNeedsLocal   = clitext.NewMessageError(clitext.FaultRoleNeedsLocal)
 )
 
 type approvalPersonError struct {
@@ -668,7 +668,7 @@ func (e *freeNameExhaustedError) Error() string {
 	return fmt.Sprintf("no free session name for %q after %d tries", e.Base, e.Tries)
 }
 
-var errSeedTimedOut = clitext.NewSentinel(clitext.HostFaultSeedTimedOut, "the session seeding timed out")
+var errSeedTimedOut = clitext.NewMessageError(clitext.HostFaultSeedTimedOut)
 
 type seedTimedOutError struct {
 	messages *hostMessages

@@ -11,9 +11,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-var errSessionCloseUnrecorded = clitext.NewSentinel(clitext.HostFaultSessionCloseUnrecorded, "the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone")
+var errSessionCloseUnrecorded = clitext.NewMessageError(clitext.HostFaultSessionCloseUnrecorded)
 
-var errSessionCloseInProgress = clitext.NewSentinel(clitext.HostFaultSessionCloseInProgress, "the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it")
+var errSessionCloseInProgress = clitext.NewMessageError(clitext.HostFaultSessionCloseInProgress)
 
 type closeMark struct {
 	incarnation string

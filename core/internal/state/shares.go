@@ -19,11 +19,11 @@ const (
 
 var (
 	// ErrShareUnknown reports a share that no store holds.
-	ErrShareUnknown = clitext.NewSentinel(clitext.HostFaultConnectionShareUnknown, "herrscher: no share of this connection with this target")
+	ErrShareUnknown = clitext.NewMessageError(clitext.HostFaultConnectionShareUnknown)
 	// ErrShareTargetUnknown reports a share whose person no store holds.
-	ErrShareTargetUnknown = clitext.NewSentinel(clitext.HostFaultConnectionShareTargetUnknown, "herrscher: no person with that identifier: the share is not created")
+	ErrShareTargetUnknown = clitext.NewMessageError(clitext.HostFaultConnectionShareTargetUnknown)
 	// ErrShareKindUnsupported reports a share toward a kind of target the daemon does not keep yet.
-	ErrShareKindUnsupported = clitext.NewSentinel(clitext.HostFaultConnectionShareKind, "herrscher: the daemon only shares a connection with a person")
+	ErrShareKindUnsupported = clitext.NewMessageError(clitext.HostFaultConnectionShareKind)
 	// ErrSharePermission reports a share refused because its writer does not hold the right the caller asked for.
 	ErrSharePermission = errors.New("herrscher: the share was refused: its writer does not hold the right on this connection")
 )

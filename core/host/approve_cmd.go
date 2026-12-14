@@ -21,7 +21,7 @@ import (
 
 const approvalsFile = "APPROVALS"
 
-var errScopeConflict = clitext.NewSentinel(clitext.HostFaultScopeConflict, "--session and --always are two scopes: pick one")
+var errScopeConflict = clitext.NewMessageError(clitext.HostFaultScopeConflict)
 
 type hookWriter func(ctx context.Context, session string) string
 

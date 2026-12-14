@@ -33,13 +33,13 @@ const (
 )
 
 var (
-	errConnectionLimit         = clitext.NewSentinel(clitext.HostFaultConnectionLimit, "herrscher: the connection log limit must be a positive whole number")
-	errConnectionRefMissing    = clitext.NewSentinel(clitext.HostFaultConnectionRefMissing, "herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
-	errConnectionManaged       = clitext.NewSentinel(clitext.HostFaultConnectionManaged, "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
-	errConnectionNeedsOperator = clitext.NewSentinel(clitext.HostFaultConnectionOperator, "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
-	errConnectionType          = clitext.NewSentinel(clitext.HostFaultConnectionType, "herrscher: a declared connection has a type that is neither a vendor nor a connector family")
-	errConnectionTokenVendor   = clitext.NewSentinel(clitext.HostFaultConnectionAuthVendor, "herrscher: --token applies only to a connection whose backend takes a token: drop --token")
-	errConnectionTokenEmpty    = clitext.NewSentinel(clitext.HostFaultConnectionBlankInput, "herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
+	errConnectionLimit         = clitext.NewMessageError(clitext.HostFaultConnectionLimit)
+	errConnectionRefMissing    = clitext.NewMessageError(clitext.HostFaultConnectionRefMissing)
+	errConnectionManaged       = clitext.NewMessageError(clitext.HostFaultConnectionManaged)
+	errConnectionNeedsOperator = clitext.NewMessageError(clitext.HostFaultConnectionOperator)
+	errConnectionType          = clitext.NewMessageError(clitext.HostFaultConnectionType)
+	errConnectionTokenVendor   = clitext.NewMessageError(clitext.HostFaultConnectionAuthVendor)
+	errConnectionTokenEmpty    = clitext.NewMessageError(clitext.HostFaultConnectionBlankInput)
 )
 
 type connectionRow struct {

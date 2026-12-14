@@ -12,7 +12,7 @@ import (
 
 const contractsModule = "github.com/Herrscherd/herrscher-contracts"
 
-var errNoVersions = clitext.NewSentinel(clitext.ManageErrNoVersions, "no published versions")
+var errNoVersions = clitext.NewMessageError(clitext.ManageErrNoVersions)
 
 // PluginVersion is one row of `herrscher plugin list`: what is compiled in, what
 // the operator asked to hold still, and what could be taken instead.

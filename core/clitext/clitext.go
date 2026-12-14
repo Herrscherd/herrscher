@@ -47,53 +47,17 @@ var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
 	return catalogWith(nil)
 })
 
-var pluginCatalogMemo struct {
-	mu      sync.Mutex
-	built   bool
-	plugins []namedCatalog
-	cat     *i18n.Catalog
-	err     error
-}
+var hostMessages = sync.OnceValue(func() *Messages {
+	cat, err := hostCatalog()
+	return &Messages{cat: cat, declared: declaredKeys(), err: err}
+})
 
 func loadCatalog() (*i18n.Catalog, error) {
 	plugins := pluginCatalogs()
 	if len(plugins) == 0 {
 		return hostCatalog()
 	}
-	return pluginCatalog(plugins)
-}
-
-func pluginCatalog(plugins []namedCatalog) (*i18n.Catalog, error) {
-	pluginCatalogMemo.mu.Lock()
-	defer pluginCatalogMemo.mu.Unlock()
-	if !pluginCatalogMemo.built || !sameCatalogs(pluginCatalogMemo.plugins, plugins) {
-		pluginCatalogMemo.cat, pluginCatalogMemo.err = catalogWith(plugins)
-		pluginCatalogMemo.plugins = plugins
-		pluginCatalogMemo.built = true
-	}
-	return pluginCatalogMemo.cat, pluginCatalogMemo.err
-}
-
-func sameCatalogs(previous, current []namedCatalog) bool {
-	if len(previous) != len(current) {
-		return false
-	}
-	for idx := range previous {
-		if previous[idx].kind != current[idx].kind || !sameFS(previous[idx].fsys, current[idx].fsys) {
-			return false
-		}
-	}
-	return true
-}
-
-func sameFS(left, right fs.FS) bool {
-	safe := true
-	defer func() {
-		if recover() != nil {
-			safe = false
-		}
-	}()
-	return safe && left == right
+	return catalogWith(plugins)
 }
 
 const hostCatalogName = "host"
@@ -127,7 +91,7 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 	sources := []fs.FS{host}
 	for idx := range plugins {
 		plugin := plugins[idx]
-		if _, err := i18n.NewCatalog(nil, plugin.fsys); err != nil {
+		if _, err := msgcat.Merge(nil, plugin.fsys); err != nil {
 			return nil, fmt.Errorf("plugin %s message catalog: %w", plugin.kind, err)
 		}
 		if err := claimMessages(owners, plugin); err != nil {
@@ -135,7 +99,7 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 		}
 		sources = append(sources, plugin.fsys)
 	}
-	merged, err := i18n.NewCatalog(nil, sources...)
+	merged, err := msgcat.Merge(nil, sources...)
 	if err != nil {
 		return nil, fmt.Errorf("message catalogs: %w", err)
 	}
@@ -385,7 +349,7 @@ func withDerived(fields []string, lang i18n.Language, params Params) Params {
 	}
 	derived := maps.Clone(params)
 	if derived == nil {
-		derived = Params{}
+		derived = make(Params)
 	}
 	derived[ParamChoices] = language.Choices(lang)
 	return derived

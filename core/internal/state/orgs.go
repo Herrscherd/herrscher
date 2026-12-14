@@ -39,7 +39,7 @@ var (
 	// ErrOrgOwnsConnections reports a departure of the last member of an organisation that still owns connections.
 	ErrOrgOwnsConnections = errors.New("the organisation still owns connections, so its last member cannot leave")
 	// ErrConnectionNotMember reports a request or an answer that would reach an organisation connection for a person who is not a member of its organisation.
-	ErrConnectionNotMember = clitext.NewSentinel(clitext.HostFaultConnectionNotMember, "herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access")
+	ErrConnectionNotMember = clitext.NewMessageError(clitext.HostFaultConnectionNotMember)
 	// ErrConnectionAlreadyInOrg reports a move of a connection the organisation already owns.
 	ErrConnectionAlreadyInOrg = errors.New("the connection already belongs to this organisation")
 	// ErrInviteUnknown reports an invitation that is not held, or was already used.

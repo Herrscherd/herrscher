@@ -124,7 +124,7 @@ const turnFrameQueueLimit = 256
 
 const turnFrameHardLimit = 4096
 
-var errDemuxStopped = clitext.NewSentinel(clitext.HostFaultDemuxStopped, "the bridge reader of this session has stopped")
+var errDemuxStopped = clitext.NewMessageError(clitext.HostFaultDemuxStopped)
 
 func (d *sessionDriver) startDemux(ctx context.Context) error {
 	d.demuxMu.Lock()

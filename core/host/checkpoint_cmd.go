@@ -35,17 +35,15 @@ const (
 )
 
 var (
-	errConversationRestore = clitext.NewSentinel(clitext.HostFaultConversationRestore, "conversation restore is not available at this checkpoint: "+
-		"its backend keeps no message position to return to; nothing was changed")
-	errConversationFork = clitext.NewSentinel(clitext.HostFaultConversationFork, "fork refused: the conversation cannot be taken to this checkpoint "+
-		"(its backend keeps no message position); nothing was created")
-	errWhatInvalid       = clitext.NewSentinel(clitext.HostFaultWhatInvalid, "--what must be code, conversation or both")
-	errRewindNeedsDaemon = clitext.NewSentinel(clitext.HostFaultRewindNeedsDaemon, "session rewind is only available from the running daemon")
-	errForkNeedsDaemon   = clitext.NewSentinel(clitext.HostFaultForkNeedsDaemon, "session fork is only available from the running daemon")
-	errTurnInFlight      = clitext.NewSentinel(clitext.HostFaultTurnInFlight, "has a turn in flight: interrupt it (esc) before rewinding")
-	errCheckpointNumber  = clitext.NewSentinel(clitext.HostFaultCheckpointNumber, "checkpoint number must be a positive integer")
-	errNotCheckpointable = clitext.NewSentinel(clitext.HostFaultNotCheckpointable, "has no checkpoints: it runs in no worktree of its own")
-	errForkNoWorktree    = clitext.NewSentinel(clitext.HostFaultForkNoWorktree, "the new session has no worktree")
+	errConversationRestore = clitext.NewMessageError(clitext.HostFaultConversationRestore)
+	errConversationFork    = clitext.NewMessageError(clitext.HostFaultConversationFork)
+	errWhatInvalid         = clitext.NewMessageError(clitext.HostFaultWhatInvalid)
+	errRewindNeedsDaemon   = clitext.NewMessageError(clitext.HostFaultRewindNeedsDaemon)
+	errForkNeedsDaemon     = clitext.NewMessageError(clitext.HostFaultForkNeedsDaemon)
+	errTurnInFlight        = clitext.NewMessageError(clitext.HostFaultTurnInFlight)
+	errCheckpointNumber    = clitext.NewMessageError(clitext.HostFaultCheckpointNumber)
+	errNotCheckpointable   = clitext.NewMessageError(clitext.HostFaultNotCheckpointable)
+	errForkNoWorktree      = clitext.NewMessageError(clitext.HostFaultForkNoWorktree)
 )
 
 type sessionRestarter interface {

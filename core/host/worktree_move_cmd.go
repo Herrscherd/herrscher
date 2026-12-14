@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	errMoveForeignPath = clitext.NewSentinel(clitext.HostFaultMoveForeignPath, "the move may only act on a session worktree this instance recorded under its repository")
-	errMoveManifest    = clitext.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
+	errMoveForeignPath = clitext.NewMessageError(clitext.HostFaultMoveForeignPath)
+	errMoveManifest    = clitext.NewMessageError(clitext.HostFaultMoveManifest)
 )
 
 func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts worktreeFlags) error {

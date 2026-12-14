@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the failures declared as message errors by the project and gateway commands.
 const (
 	ProjectRepoNotInProject = "cli.project.repo_not_in_project"
 	ProjectRepoAmbiguous    = "cli.project.repo_ambiguous"

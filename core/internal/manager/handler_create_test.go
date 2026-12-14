@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestSessionCreateUsesGatewayChannelRef(t *testing.T) {
@@ -161,9 +162,8 @@ func TestSessionCreateRejectsUnknownLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(context.Background(), args("name", "beta", "lang", "klingon"))
-	var invalid *InvalidValueError
-	if !errors.As(err, &invalid) || invalid.Field != langParam {
-		t.Fatalf("err %v, want InvalidValueError on %s", err, langParam)
+	if !errors.Is(err, language.ErrUnsupportedLang) {
+		t.Fatalf("err %v, want language.ErrUnsupportedLang", err)
 	}
 	if len(wt.created) != 0 || len(d.created) != 0 {
 		t.Fatalf("nothing should be created on rejection (wt=%v ch=%v)", wt.created, d.created)

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/language"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -184,7 +186,7 @@ func (r *rawFlags) bind(flags *flag.FlagSet) {
 func (r *rawFlags) resolve(defaultLang i18n.Language, getenv func(string) string) (config, error) {
 	lang := defaultLang
 	if r.lang != "" {
-		parsed, err := i18n.ParseLanguage(r.lang)
+		parsed, err := language.Parse(r.lang)
 		if err != nil {
 			return config{}, flagError(nameLang, r.lang)
 		}

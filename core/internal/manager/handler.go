@@ -2,11 +2,12 @@ package manager
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/language"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -82,7 +83,7 @@ func (h *Handler) SetWorkspaces(workspaces agent.Workspaces) { h.workspaces = wo
 func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 	if hostName == "" || h.hs == nil {
 		if hostName != "" {
-			return nil, "", localize(h.messages, h.currentLanguage(), fmt.Sprintf("session wants host %q but %v", hostName, ErrNoHostRegistered), clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: hostName}, ErrNoHostRegistered)
+			return nil, "", localize(h.messages, h.currentLanguage(), clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: hostName}, ErrNoHostRegistered)
 		}
 		return h.wt, h.st.WorkspaceRoot(), nil
 	}
@@ -236,7 +237,7 @@ func (h *Handler) textIn(lang i18n.Language, key clitext.Key, params clitext.Par
 }
 
 func (h *Handler) noticeLanguage(raw string) i18n.Language {
-	lang, err := i18n.ParseLanguage(raw)
+	lang, err := language.Parse(raw)
 	if err != nil {
 		return h.currentLanguage()
 	}
@@ -361,15 +362,15 @@ func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
 
 // ErrAccountVendor is returned when an account is requested for a session whose
 // backend vendor cannot be determined, so the account cannot be checked.
-var ErrAccountVendor = clitext.NewSentinel(clitext.HostErrAccountVendor, "no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
+var ErrAccountVendor = clitext.NewMessageError(clitext.HostErrAccountVendor)
 
 // ErrAccountHost is returned when an account is requested for a session placed on
 // another host, which resolves accounts in its own store.
-var ErrAccountHost = clitext.NewSentinel(clitext.HostErrAccountHost, "an account cannot be used for a session placed on another host; run the session on this host or drop the account")
+var ErrAccountHost = clitext.NewMessageError(clitext.HostErrAccountHost)
 
 // ErrAccountRemote is returned when an account is requested while the backend runs
 // on a remote host, which resolves accounts in its own store.
-var ErrAccountRemote = clitext.NewSentinel(clitext.HostErrAccountRemote, "an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account")
+var ErrAccountRemote = clitext.NewMessageError(clitext.HostErrAccountRemote)
 
 type approvalGate struct {
 	enforced bool
@@ -422,7 +423,7 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 		return &localizedError{english: h.textIn(i18n.English, clitext.HostErrAccountVendor, params) + ": " + err.Error(), text: h.text(clitext.HostErrAccountVendor, params) + ": " + err.Error(), causes: []error{ErrAccountVendor, err}}
 	}
 	if vendor == "" {
-		return localize(h.messages, h.currentLanguage(), fmt.Sprintf("account %q: %v", profile, ErrAccountVendor), clitext.HostErrAccountVendor, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
+		return localize(h.messages, h.currentLanguage(), clitext.HostErrAccountVendor, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
 	}
 	return h.validateAccount(vendor, profile)
 }
@@ -435,7 +436,7 @@ func (h *Handler) checkAccountUsable(hostName, account string) error {
 		return err
 	}
 	if h.remoteBackend {
-		return localize(h.messages, h.currentLanguage(), fmt.Sprintf("account %q: %v; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account", account, ErrAccountRemote), clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
+		return localize(h.messages, h.currentLanguage(), clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
 	}
 	return nil
 }
@@ -444,7 +445,7 @@ func (h *Handler) checkAccountHost(hostName, account string) error {
 	if hostName == "" || account == "" {
 		return nil
 	}
-	return localize(h.messages, h.currentLanguage(), fmt.Sprintf("account %q on host %q: %v; run the session on this host or drop the account", account, hostName, ErrAccountHost), clitext.HostErrAccountHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrAccountHost)
+	return localize(h.messages, h.currentLanguage(), clitext.HostErrAccountHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrAccountHost)
 }
 
 func (h *Handler) launchVendor(runtime runtimeChoice) (string, error) {

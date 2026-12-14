@@ -22,8 +22,8 @@ const (
 )
 
 var (
-	errWarningAbandoned = clitext.NewSentinel(clitext.HostFaultWarningAbandoned, "the warning writer stayed blocked: the warning was lost")
-	errWarningLate      = clitext.NewSentinel(clitext.HostFaultWarningLate, "the warning writer stayed blocked: the warning is not confirmed")
+	errWarningAbandoned = clitext.NewMessageError(clitext.HostFaultWarningAbandoned)
+	errWarningLate      = clitext.NewMessageError(clitext.HostFaultWarningLate)
 )
 
 type warningAwait func(budget <-chan struct{}) error

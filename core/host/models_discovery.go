@@ -45,8 +45,8 @@ const (
 )
 
 var (
-	errDiscoveryNoAnswer = clitext.NewSentinel(clitext.HostFaultDiscoveryNoAnswer, "no answer before the discovery deadline")
-	errCacheLockBusy     = clitext.NewSentinel(clitext.HostFaultCacheLockBusy, "model cache is held by another writer")
+	errDiscoveryNoAnswer = clitext.NewMessageError(clitext.HostFaultDiscoveryNoAnswer)
+	errCacheLockBusy     = clitext.NewMessageError(clitext.HostFaultCacheLockBusy)
 )
 
 type discoverySettings struct {

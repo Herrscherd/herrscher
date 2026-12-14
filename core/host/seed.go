@@ -26,7 +26,7 @@ const seedTurnTimeout = 120 * time.Second
 
 const seedJoinGrace = 2 * time.Second
 
-var errSeedWithoutApprovalDesk = clitext.NewSentinel(clitext.HostFaultSeedWithoutApprovalDesk, "the seed runtime has no approval desk")
+var errSeedWithoutApprovalDesk = clitext.NewMessageError(clitext.HostFaultSeedWithoutApprovalDesk)
 
 type oneShotSeedRuntime struct {
 	messages        *hostMessages

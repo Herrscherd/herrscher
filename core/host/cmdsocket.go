@@ -122,9 +122,9 @@ func openSocket(ctx context.Context, messages *hostMessages, layout runtimedir.L
 	return listenCommandSocket(ctx, messages, layout, path)
 }
 
-var errSocketTaken = clitext.NewSentinel(clitext.HostFaultSocketTaken, "another daemon already answers on this socket (same instance, another state file): stop it or pass --instance")
+var errSocketTaken = clitext.NewMessageError(clitext.HostFaultSocketTaken)
 
-var errInstanceLocked = clitext.NewSentinel(clitext.HostFaultInstanceLocked, "another daemon already holds the lock of this instance: stop it or pass --instance")
+var errInstanceLocked = clitext.NewMessageError(clitext.HostFaultInstanceLocked)
 
 func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
 	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {

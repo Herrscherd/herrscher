@@ -42,31 +42,31 @@ var lockWait = 10 * time.Second
 
 var (
 	// ErrUnknownVersion reports a vault file written by a format this daemon does not read.
-	ErrUnknownVersion = clitext.NewSentinel(clitext.HostFaultVaultUnknownVersion, "vault format version is not supported")
+	ErrUnknownVersion = clitext.NewMessageError(clitext.HostFaultVaultUnknownVersion)
 	// ErrKeyAbsent reports a vault whose key is missing from the keyring and the key file, so nothing in it can be read.
-	ErrKeyAbsent = clitext.NewSentinel(clitext.HostFaultVaultKeyAbsent, "vault key is missing from the system keyring and the key file")
+	ErrKeyAbsent = clitext.NewMessageError(clitext.HostFaultVaultKeyAbsent)
 	// ErrKeyringTimeout reports a system keyring that did not answer in time, so the key file is used instead.
-	ErrKeyringTimeout = clitext.NewSentinel(clitext.HostFaultVaultKeyringTimeout, "the system keyring did not answer in time")
+	ErrKeyringTimeout = clitext.NewMessageError(clitext.HostFaultVaultKeyringTimeout)
 	// ErrKeyFileOpen reports a key file readable or writable by anyone but its owner.
-	ErrKeyFileOpen = clitext.NewSentinel(clitext.HostFaultVaultKeyFileOpen, "vault key file is readable by others than its owner, chmod 600 it")
+	ErrKeyFileOpen = clitext.NewMessageError(clitext.HostFaultVaultKeyFileOpen)
 	// ErrKeyNotRegular reports a key file that is a link, pipe or device rather than a regular file.
-	ErrKeyNotRegular = clitext.NewSentinel(clitext.HostFaultVaultKeyNotRegular, "vault key file must be a regular file, not a link, pipe or device")
+	ErrKeyNotRegular = clitext.NewMessageError(clitext.HostFaultVaultKeyNotRegular)
 	// ErrKeyLength reports a key that does not hold a whole key.
-	ErrKeyLength = clitext.NewSentinel(clitext.HostFaultVaultKeyLength, "vault key does not hold a whole key")
+	ErrKeyLength = clitext.NewMessageError(clitext.HostFaultVaultKeyLength)
 	// ErrKeyEncoding reports a key in the system keyring that is not base64, so it cannot be a key.
-	ErrKeyEncoding = clitext.NewSentinel(clitext.HostFaultVaultKeyEncoding, "vault key in system keyring is not base64")
+	ErrKeyEncoding = clitext.NewMessageError(clitext.HostFaultVaultKeyEncoding)
 	// ErrLocked reports a vault entry that its key does not open.
-	ErrLocked = clitext.NewSentinel(clitext.HostFaultVaultLocked, "vault entry cannot be opened with the vault key")
+	ErrLocked = clitext.NewMessageError(clitext.HostFaultVaultLocked)
 	// ErrEmptySecret reports a secret value that is blank.
-	ErrEmptySecret = clitext.NewSentinel(clitext.HostFaultVaultEmptySecret, "secret value is empty")
+	ErrEmptySecret = clitext.NewMessageError(clitext.HostFaultVaultEmptySecret)
 	// ErrNotFound reports a name with no entry in the vault.
-	ErrNotFound = clitext.NewSentinel(clitext.HostFaultVaultNotFound, "no secret under this name")
+	ErrNotFound = clitext.NewMessageError(clitext.HostFaultVaultNotFound)
 	// ErrBadName reports a name that is empty, too long, starts with a character other than a letter or digit, or holds characters outside letters, digits, dot, dash and underscore.
-	ErrBadName = clitext.NewSentinel(clitext.HostFaultVaultBadName, "secret name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
+	ErrBadName = clitext.NewMessageError(clitext.HostFaultVaultBadName)
 	// ErrNothingToRotate reports a vault with no entry, so a key rotation has nothing to re-encrypt.
-	ErrNothingToRotate = clitext.NewSentinel(clitext.HostFaultVaultNothingToRotate, "vault holds no entry, so there is nothing to rotate")
+	ErrNothingToRotate = clitext.NewMessageError(clitext.HostFaultVaultNothingToRotate)
 	// ErrWriteInProgress reports a vault whose lock stayed held for longer than the wait allows, so the command gave up.
-	ErrWriteInProgress = clitext.NewSentinel(clitext.HostFaultVaultWriteInProgress, "a vault write holds the lock, try again once it finishes")
+	ErrWriteInProgress = clitext.NewMessageError(clitext.HostFaultVaultWriteInProgress)
 )
 
 type file struct {

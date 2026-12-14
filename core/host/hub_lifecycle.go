@@ -25,7 +25,7 @@ type liveSession struct {
 	gateways    []string
 }
 
-var errHubClosed = clitext.NewSentinel(clitext.HostFaultHubClosed, "the daemon is shutting down and starts no session")
+var errHubClosed = clitext.NewMessageError(clitext.HostFaultHubClosed)
 
 func (h *hub) goLive(ctx context.Context, sess state.Session) error {
 	h.lifecycle.Lock()

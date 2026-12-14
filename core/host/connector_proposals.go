@@ -32,12 +32,12 @@ const (
 )
 
 var (
-	errConnectorProposalName      = clitext.NewSentinel(clitext.HostFaultConnectorProposalName, "name a proposal (see the proposals verb of its family)")
-	errConnectorProposalMissing   = clitext.NewSentinel(clitext.HostFaultConnectorProposalMissing, "no proposal of that identifier is waiting")
-	errConnectorProposalOperation = clitext.NewSentinel(clitext.HostFaultConnectorProposalOperation, "the proposal names an operation this connector does not propose")
-	errConnectorProposalBusy      = clitext.NewSentinel(clitext.HostFaultConnectorProposalBusy, "the proposal is being decided: try again once it is done")
-	errConnectorProposalsRead     = clitext.NewSentinel(clitext.HostFaultConnectorProposalsRead, "the waiting proposals cannot be read from their ledger")
-	errConnectorProposalsWrite    = clitext.NewSentinel(clitext.HostFaultConnectorProposalsWrite, "the waiting proposals cannot be written to their ledger")
+	errConnectorProposalName      = clitext.NewMessageError(clitext.HostFaultConnectorProposalName)
+	errConnectorProposalMissing   = clitext.NewMessageError(clitext.HostFaultConnectorProposalMissing)
+	errConnectorProposalOperation = clitext.NewMessageError(clitext.HostFaultConnectorProposalOperation)
+	errConnectorProposalBusy      = clitext.NewMessageError(clitext.HostFaultConnectorProposalBusy)
+	errConnectorProposalsRead     = clitext.NewMessageError(clitext.HostFaultConnectorProposalsRead)
+	errConnectorProposalsWrite    = clitext.NewMessageError(clitext.HostFaultConnectorProposalsWrite)
 )
 
 type proposalsFullError struct {

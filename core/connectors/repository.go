@@ -17,7 +17,7 @@ import (
 var ErrRepositoryRefused = errors.New("no connection of this connector gives you this repository at this level")
 
 // ErrUnknownPrincipal reports a caller that is neither a session nor the operator, so no connection reaches it.
-var ErrUnknownPrincipal = clitext.NewSentinel(clitext.HostFaultUnknownPrincipal, "your identity is not recognised, so no connection of this connector reaches you")
+var ErrUnknownPrincipal = clitext.NewMessageError(clitext.HostFaultUnknownPrincipal)
 
 // ErrRepositoryMalformed reports a repository name that is not one owner and one name, each made of letters, digits, dots, dashes and underscores.
 var ErrRepositoryMalformed = errors.New("the repository is not an owner/name pair")

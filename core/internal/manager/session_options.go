@@ -5,8 +5,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/language"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -120,9 +121,9 @@ func parseSessionLanguage(input contracts.Input) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
-	lang, err := i18n.ParseLanguage(raw)
+	lang, err := language.Parse(raw)
 	if err != nil {
-		return "", &InvalidValueError{Field: langParam, Value: raw, Hint: "use en or fr"}
+		return "", err
 	}
 	return lang.String(), nil
 }

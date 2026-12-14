@@ -25,7 +25,7 @@ const (
 	operatorPostsDirMode  = 0o700
 )
 
-var errLedgerEntryWithoutToken = clitext.NewSentinel(clitext.HostFaultLedgerWithoutToken, "the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
+var errLedgerEntryWithoutToken = clitext.NewMessageError(clitext.HostFaultLedgerWithoutToken)
 
 type abandonedWait struct {
 	ID   string         `json:"id"`

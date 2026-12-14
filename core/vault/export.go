@@ -24,15 +24,15 @@ const (
 
 var (
 	// ErrNotPostQuantum reports a recipient that is not a post-quantum hybrid key, such as a classic X25519 or SSH key, so the export would not resist a quantum attacker.
-	ErrNotPostQuantum = clitext.NewSentinel(clitext.HostFaultVaultNotPostQuantum, "export recipient must be a post-quantum key starting with age1pq1: create one with age-keygen -pq")
+	ErrNotPostQuantum = clitext.NewMessageError(clitext.HostFaultVaultNotPostQuantum)
 	// ErrBadRecipient reports a post-quantum recipient whose encoding does not parse.
-	ErrBadRecipient = clitext.NewSentinel(clitext.HostFaultVaultBadRecipient, "export recipient is not a valid post-quantum age key")
+	ErrBadRecipient = clitext.NewMessageError(clitext.HostFaultVaultBadRecipient)
 	// ErrExportWrite reports an export that could not be encrypted or written to its destination.
-	ErrExportWrite = clitext.NewSentinel(clitext.HostFaultVaultExportWrite, "vault export could not be written")
+	ErrExportWrite = clitext.NewMessageError(clitext.HostFaultVaultExportWrite)
 	// ErrExportExists reports an export file that already exists, which the export never overwrites.
-	ErrExportExists = clitext.NewSentinel(clitext.HostFaultVaultExportExists, "export file already exists, choose another name")
+	ErrExportExists = clitext.NewMessageError(clitext.HostFaultVaultExportExists)
 	// ErrExportTooLarge reports an export whose armored text is past the bound a daemon reply carries, so nothing is sent.
-	ErrExportTooLarge = clitext.NewSentinel(clitext.HostFaultVaultExportTooLarge, "vault export is too large for one reply")
+	ErrExportTooLarge = clitext.NewMessageError(clitext.HostFaultVaultExportTooLarge)
 )
 
 type exportEntry struct {

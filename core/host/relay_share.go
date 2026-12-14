@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	errConnectionNotShared     = clitext.NewSentinel(clitext.HostFaultConnectionNotShared, "herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`")
-	errConnectionRawTokenLevel = clitext.NewSentinel(clitext.HostFaultConnectionRawLevel, "herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow")
+	errConnectionNotShared     = clitext.NewMessageError(clitext.HostFaultConnectionNotShared)
+	errConnectionRawTokenLevel = clitext.NewMessageError(clitext.HostFaultConnectionRawLevel)
 )
 
 type shareLedger struct {

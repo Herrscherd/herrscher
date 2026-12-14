@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 type callerLanguageKey struct{}
@@ -11,7 +12,7 @@ type callerLanguageKey struct{}
 // WithCallerLanguage carries the language of the client that sent a command
 // along its context. A tag that names no supported language leaves ctx unchanged.
 func WithCallerLanguage(ctx context.Context, tag string) context.Context {
-	lang, err := i18n.ParseLanguage(tag)
+	lang, err := language.Parse(tag)
 	if err != nil {
 		return ctx
 	}

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/language"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
@@ -123,8 +125,8 @@ func TestSetLangRejectsAnythingOutsideTheClosedSet(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := h.setLangRun(context.Background(), args("lang", value))
-			if !errors.Is(err, ErrUnsupportedLang) {
-				t.Fatalf("err = %v, want ErrUnsupportedLang", err)
+			if !errors.Is(err, language.ErrUnsupportedLang) {
+				t.Fatalf("err = %v, want language.ErrUnsupportedLang", err)
 			}
 			if st.OperatorLang != "fr" {
 				t.Fatalf("rejected value must not replace the stored language: %q", st.OperatorLang)

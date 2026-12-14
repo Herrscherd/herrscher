@@ -13,10 +13,10 @@ import (
 )
 
 // ErrNATSNeedsTLSURL reports a plaintext NATS URL that points off this machine.
-var ErrNATSNeedsTLSURL = clitext.NewSentinel(clitext.HostFaultNatsNeedsTlsUrl, "a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address")
+var ErrNATSNeedsTLSURL = clitext.NewMessageError(clitext.HostFaultNatsNeedsTLSURL)
 
 // ErrNATSURLNamesNoServer reports a NATS URL list with an empty or unreadable entry.
-var ErrNATSURLNamesNoServer = clitext.NewSentinel(clitext.HostFaultNatsUrlNamesNoServer, "a NATS URL names no server or cannot be read: give each server, separated by commas, as host:port or as a URL")
+var ErrNATSURLNamesNoServer = clitext.NewMessageError(clitext.HostFaultNatsURLNamesNoServer)
 
 // ConnectNATS dials the NATS servers listed in urls. A tls:// or wss:// server is reached under the third-party TLS
 // policy, a plaintext URL is refused unless it points at this machine, and servers announced by the cluster are ignored.

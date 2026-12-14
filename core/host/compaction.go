@@ -59,17 +59,17 @@ func queueFullCompaction(session string) error {
 }
 
 var (
-	errCompactUnsupported     = clitext.NewSentinel(clitext.HostFaultCompactUnsupported, "its backend does not implement Compactor")
-	errBridgeGone             = clitext.NewSentinel(clitext.HostFaultBridgeGone, "the bridge closed during a compaction")
-	errHistoryTimeout         = clitext.NewSentinel(clitext.HostFaultHistoryTimeout, "the bridge did not answer a history call in time")
-	errCompactionTimeout      = clitext.NewSentinel(clitext.HostFaultCompactionTimeout, "the compaction did not finish in time")
-	errTooManyEdits           = clitext.NewSentinel(clitext.HostFaultTooManyEdits, "the compaction would edit too many tool calls at once")
-	errNoCompactorFactory     = clitext.NewSentinel(clitext.HostFaultNoCompactorFactory, "is a compactor plugin but provides no Compactor factory")
-	errNilCompactor           = clitext.NewSentinel(clitext.HostFaultNilCompactor, "its Compactor factory returned no stage")
-	errNoCompactorPlugin      = clitext.NewSentinel(clitext.HostFaultNoCompactorPlugin, "no compactor plugin is registered under this name")
-	errCompactQueueFull       = clitext.NewSentinel(clitext.HostFaultCompactQueueFull, "the turn queue is full, the compaction was not queued")
-	errTurnQueueFull          = clitext.NewSentinel(clitext.HostFaultTurnQueueFull, "the turn queue filled up before the bridge answered")
-	errTurnQueueFullAfterSend = clitext.NewSentinel(clitext.HostFaultTurnQueueFullAfterSend, "the turn queue filled up after the request was handed to the bridge, which may have applied it")
+	errCompactUnsupported     = clitext.NewMessageError(clitext.HostFaultCompactUnsupported)
+	errBridgeGone             = clitext.NewMessageError(clitext.HostFaultBridgeGone)
+	errHistoryTimeout         = clitext.NewMessageError(clitext.HostFaultHistoryTimeout)
+	errCompactionTimeout      = clitext.NewMessageError(clitext.HostFaultCompactionTimeout)
+	errTooManyEdits           = clitext.NewMessageError(clitext.HostFaultTooManyEdits)
+	errNoCompactorFactory     = clitext.NewMessageError(clitext.HostFaultNoCompactorFactory)
+	errNilCompactor           = clitext.NewMessageError(clitext.HostFaultNilCompactor)
+	errNoCompactorPlugin      = clitext.NewMessageError(clitext.HostFaultNoCompactorPlugin)
+	errCompactQueueFull       = clitext.NewMessageError(clitext.HostFaultCompactQueueFull)
+	errTurnQueueFull          = clitext.NewMessageError(clitext.HostFaultTurnQueueFull)
+	errTurnQueueFullAfterSend = clitext.NewMessageError(clitext.HostFaultTurnQueueFullAfterSend)
 )
 
 type compactorSettingsError struct {

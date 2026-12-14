@@ -24,7 +24,7 @@ const (
 	mcpSessionDirOK = 0o700
 )
 
-var errMCPSessionName = clitext.NewSentinel(clitext.MCPErrSessionName, "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session")
+var errMCPSessionName = clitext.NewMessageError(clitext.MCPErrSessionName)
 
 type sessionMCPConfig struct {
 	variable string

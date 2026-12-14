@@ -14,8 +14,8 @@ import (
 
 var (
 	// ErrSignInConnectorMissing is returned when no connector of this build declares an interactive sign in with a host setting.
-	ErrSignInConnectorMissing = clitext.NewSentinel(clitext.HostFaultSignInConnectorMissing, "no connector of this build declares an interactive sign in with a host setting")
-	errSignInKindMissing      = clitext.NewSentinel(clitext.HostFaultSignInKindMissing, "the connector declares no interactive sign in with a host setting")
+	ErrSignInConnectorMissing = clitext.NewMessageError(clitext.HostFaultSignInConnectorMissing)
+	errSignInKindMissing      = clitext.NewMessageError(clitext.HostFaultSignInKindMissing)
 )
 
 // SignInConnections is the interactive sign in of one connector family, as run from a terminal.

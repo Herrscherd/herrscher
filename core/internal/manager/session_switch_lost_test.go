@@ -115,7 +115,7 @@ func assertLostSession(t *testing.T, err, restartErr error, statePath string, la
 	}
 }
 
-func TestRestartLostFallsBackToTheEnglishLineWhenTheCatalogIsBroken(t *testing.T) {
+func TestRestartLostFallsBackToTheKeyWhenTheCatalogIsBroken(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
@@ -126,7 +126,7 @@ func TestRestartLostFallsBackToTheEnglishLineWhenTheCatalogIsBroken(t *testing.T
 	}
 	restartErr := errors.New("agent exited")
 	rollbackErr := errors.New("state file jammed")
-	const want = "backend restart: agent exited; rollback failed, session s1 out of service: state file jammed"
+	const want = "cli.session.switch.restart_lost"
 	cases := []struct {
 		lang   i18n.Language
 		prefix string

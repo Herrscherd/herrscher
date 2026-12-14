@@ -48,7 +48,7 @@ var (
 	// ErrMessageNotFound is returned when a transcript has no message with the asked id.
 	ErrMessageNotFound = errors.New("message is not in the transcript")
 	// ErrInvalidToken is returned for a conversation token that is not a single file name.
-	ErrInvalidToken = clitext.NewSentinel(clitext.HostFaultConversationIDRefused, "conversation token must be a single file name")
+	ErrInvalidToken = clitext.NewMessageError(clitext.HostFaultConversationIDRefused)
 )
 
 // Store is where the backend of the kind Backend keeps the conversations of the user whose home directory is Home.

@@ -18,11 +18,8 @@ const (
 )
 
 var (
-	errUnknownProxyChannel      = clitext.NewSentinel(clitext.HostFaultProxyUnknownChannel, "unknown proxy channel: use command or events")
-	errProxyDaemonAbsent        = clitext.NewSentinel(clitext.HostFaultProxyDaemonAbsent, "the herrscher daemon does not answer on this machine: start it with herrscher serve")
-	errProxyDialFailed          = clitext.NewSentinel(clitext.HostFaultProxyDialFailed, "the herrscher daemon socket cannot be opened")
-	errProxyUnsupportedPlatform = clitext.NewSentinel(clitext.HostFaultProxyUnsupportedPlatform, "herrscher proxy is not available on Windows: the route needs a socket that can end its write side")
-	errProxyNoHalfClose         = clitext.NewSentinel(clitext.HostFaultProxyNoHalfClose, "the socket cannot end its write side")
+	errUnknownProxyChannel = clitext.NewMessageError(clitext.HostFaultProxyUnknownChannel)
+	errProxyDaemonAbsent   = clitext.NewMessageError(clitext.HostFaultProxyDaemonAbsent)
 )
 
 // ParseProxyChannel reads the channel name of herrscher proxy: command or events.

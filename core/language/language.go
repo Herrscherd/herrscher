@@ -25,7 +25,7 @@ func Pick(log *slog.Logger, sources ...Source) i18n.Language {
 		if source.Value == "" {
 			continue
 		}
-		lang, err := i18n.ParseLanguage(source.Value)
+		lang, err := FromLocale(source.Value)
 		if err == nil {
 			return lang
 		}
@@ -87,10 +87,7 @@ func Explicit(configured string) bool {
 }
 
 func supported(value string) bool {
-	if value == "" {
-		return false
-	}
-	_, err := i18n.ParseLanguage(value)
+	_, err := FromLocale(value)
 	return err == nil
 }
 

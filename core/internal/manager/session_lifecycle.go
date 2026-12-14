@@ -69,9 +69,8 @@ func (h *Handler) refuseSharedFolder(sess state.Session) error {
 	if !shared {
 		return nil
 	}
-	english := fmt.Sprintf("close session %q: %v: %s is also the folder %s of session %q", sess.Name, ErrWorkspaceShared, sess.Worktree, holder.Worktree, holder.Name)
 	params := clitext.Params{clitext.ParamName: strconv.Quote(sess.Name), clitext.ParamOwner: strconv.Quote(holder.Name), clitext.ParamPath: strconv.Quote(sess.Worktree), clitext.ParamFrom: strconv.Quote(holder.Worktree), clitext.ParamFile: h.st.Path()}
-	return localize(h.messages, h.currentLanguage(), english, clitext.HostErrWorkspaceShared, params, ErrWorkspaceShared)
+	return localize(h.messages, h.currentLanguage(), clitext.HostErrWorkspaceShared, params, ErrWorkspaceShared)
 }
 
 func (h *Handler) removeWorkspace(ctx context.Context, worktrees Worktrees, repo string, sess state.Session, force bool) error {
@@ -110,7 +109,7 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 	}
 	note := h.tidyChannel(ctx, sess)
 	if err := h.persisted(func() error { return h.st.SetArchived(name, true) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	return contracts.DataResult(h.text(clitext.SessionArchived, clitext.Params{clitext.ParamName: name}) + note), nil
 }
@@ -146,7 +145,7 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 		if !unrecorded {
 			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
 		}
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	note := ""
 	if err := h.persisted(func() error {
@@ -215,7 +214,7 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	}
 	defer place.Release()
 	if err := h.persisted(func() error { return h.st.ResumeSessionInSlot(name, place) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, err)
 	}
 	sess.Archived = false
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)

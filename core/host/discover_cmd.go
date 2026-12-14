@@ -29,7 +29,7 @@ const (
 	discoverPortFault = "discover.tailnet_port"
 )
 
-var errTailnetPort = clitext.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
+var errTailnetPort = clitext.NewMessageError(clitext.HostFaultTailnetPort)
 
 func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New("host", "discover").Reads().

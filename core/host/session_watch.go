@@ -18,7 +18,7 @@ const (
 	paramSinceTurn = "since-turn"
 )
 
-var errSessionWatchLocalOnly = clitext.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
+var errSessionWatchLocalOnly = clitext.NewMessageError(clitext.HostFaultSessionWatchLocalOnly)
 
 func sessionWatchVerb(messages *hostMessages, store *state.State, journal *eventJournal) contracts.Cmd {
 	return contracts.New(nsSession, "watch").

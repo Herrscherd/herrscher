@@ -49,7 +49,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	if persistErr != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, persistErr)
+		return contracts.Result{}, h.labelled(clitext.HostErrPersist, persistErr)
 	}
 	sess, _ := h.st.FindSession(name)
 	switchNote := h.switchApprovalsNote(sess)

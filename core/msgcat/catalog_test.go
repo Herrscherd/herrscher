@@ -53,3 +53,44 @@ func localesDirectories(t *testing.T) []string {
 	}
 	return dirs
 }
+
+func TestOnlyMsgcatBuildsCatalogsAndEmbedsLocales(t *testing.T) {
+	err := filepath.WalkDir(repositoryRoot, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() && skippedDirectory(entry.Name()) {
+			return filepath.SkipDir
+		}
+		if entry.IsDir() || !isCatalogSource(path) {
+			return nil
+		}
+		return checkCatalogSource(t, path)
+	})
+	if err != nil {
+		t.Fatalf("walking the repository: %v", err)
+	}
+}
+
+func skippedDirectory(name string) bool {
+	return name == ".git" || name == "node_modules" || name == "testdata"
+}
+
+func isCatalogSource(path string) bool {
+	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") && !strings.HasPrefix(path, filepath.Join(repositoryRoot, "core", "msgcat"))
+}
+
+func checkCatalogSource(t *testing.T, path string) error {
+	t.Helper()
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(string(src), "i18n.NewCatalog(") {
+		t.Errorf("%s builds a catalogue directly, use msgcat", path)
+	}
+	if strings.Contains(string(src), "go:embed locales") && !strings.Contains(string(src), "msgcat.") {
+		t.Errorf("%s embeds the locales without msgcat", path)
+	}
+	return nil
+}

@@ -23,7 +23,7 @@ const (
 	accessRefusedNameTakenKey   = "access.refusal.name_taken"
 )
 
-var errAccessRefusalTextUnavailable = clitext.NewSentinel(clitext.HostFaultAccessRefusalTextUnavailable, "access refusal text is empty or absent")
+var errAccessRefusalTextUnavailable = clitext.NewMessageError(clitext.HostFaultAccessRefusalTextUnavailable)
 
 func needsRoleRefusals() []error {
 	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}

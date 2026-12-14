@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
 
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 )
@@ -139,7 +139,7 @@ func (s *Store) SetAvatar(name, avatar string) error {
 func (s *Store) SetLanguage(name, lang string) error {
 	trimmed := strings.TrimSpace(lang)
 	if trimmed != "" {
-		if _, err := i18n.ParseLanguage(trimmed); err != nil {
+		if _, err := language.Parse(trimmed); err != nil {
 			return &ProfileValueError{Field: languageFile, Value: lang}
 		}
 	}

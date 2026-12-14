@@ -11,6 +11,13 @@ import (
 	"net"
 	"os"
 	"syscall"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
+
+var (
+	errProxyDialFailed  = clitext.NewMessageError(clitext.HostFaultProxyDialFailed)
+	errProxyNoHalfClose = clitext.NewMessageError(clitext.HostFaultProxyNoHalfClose)
 )
 
 // RunProxy relays stdin and stdout to the daemon socket of channel, found through the instance id of the daemon

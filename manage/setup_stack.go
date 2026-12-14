@@ -17,9 +17,9 @@ import (
 )
 
 var (
-	errUnknownKind       = clitext.NewSentinel(clitext.ManageErrUnknownKind, "unknown kind")
-	errInvalidModulePath = clitext.NewSentinel(clitext.ManageErrInvalidModulePath, "invalid module path")
-	errEmptyStack        = clitext.NewSentinel(clitext.ManageErrEmptyStack, "empty stack: every category was set to none")
+	errUnknownKind       = clitext.NewMessageError(clitext.ManageErrUnknownKind)
+	errInvalidModulePath = clitext.NewMessageError(clitext.ManageErrInvalidModulePath)
+	errEmptyStack        = clitext.NewMessageError(clitext.ManageErrEmptyStack)
 )
 
 const hostModule = "github.com/Herrscherd/herrscher"

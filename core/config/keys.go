@@ -48,7 +48,7 @@ var (
 	// ErrKeysNoSource reports a provider with no key to send requests with.
 	ErrKeysNoSource = errors.New("a provider needs at least one key source")
 	// ErrKeysVaultName reports a vault entry name that is empty or longer than 64 characters, starts with a character other than a letter or digit, or holds a character outside letters, digits, dot, dash and underscore.
-	ErrKeysVaultName = clitext.NewSentinel(clitext.HostFaultKeysVaultName, "vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore")
+	ErrKeysVaultName = clitext.NewMessageError(clitext.HostFaultKeysVaultName)
 )
 
 var vaultNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)

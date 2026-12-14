@@ -36,19 +36,19 @@ const (
 
 var (
 	// ErrNotWorktree reports a directory that is not a git worktree with at least one commit.
-	ErrNotWorktree = clitext.NewSentinel(clitext.HostFaultMoveNotWorktree, "the directory is not a git worktree with a commit")
+	ErrNotWorktree = clitext.NewMessageError(clitext.HostFaultMoveNotWorktree)
 	// ErrDigestMismatch reports a bundle whose bytes differ from the digest recorded at capture.
-	ErrDigestMismatch = clitext.NewSentinel(clitext.HostFaultMoveDigestMismatch, "the bundle digest differs from the one recorded at capture")
+	ErrDigestMismatch = clitext.NewMessageError(clitext.HostFaultMoveDigestMismatch)
 	// ErrBundleInvalid reports a bundle that git refuses to verify or to fetch from.
-	ErrBundleInvalid = clitext.NewSentinel(clitext.HostFaultMoveBundleInvalid, "the bundle does not verify")
+	ErrBundleInvalid = clitext.NewMessageError(clitext.HostFaultMoveBundleInvalid)
 	// ErrHeadMismatch reports a bundle that does not hold the commits its manifest names.
-	ErrHeadMismatch = clitext.NewSentinel(clitext.HostFaultMoveHeadMismatch, "the bundle does not hold the commits the move recorded")
+	ErrHeadMismatch = clitext.NewMessageError(clitext.HostFaultMoveHeadMismatch)
 	// ErrBundleTooLarge reports a bundle longer than the limit a move accepts.
-	ErrBundleTooLarge = clitext.NewSentinel(clitext.HostFaultMoveBundleTooLarge, "the bundle is larger than a session move accepts")
+	ErrBundleTooLarge = clitext.NewMessageError(clitext.HostFaultMoveBundleTooLarge)
 	// ErrTranscriptUnreadable reports a conversation transcript the origin cannot open.
-	ErrTranscriptUnreadable = clitext.NewSentinel(clitext.HostFaultMoveTranscriptUnreadable, "the conversation transcript of the session cannot be read on its origin")
+	ErrTranscriptUnreadable = clitext.NewMessageError(clitext.HostFaultMoveTranscriptUnreadable)
 	// ErrTranscriptTooLarge reports a conversation transcript longer than the limit a move carries.
-	ErrTranscriptTooLarge = clitext.NewSentinel(clitext.HostFaultMoveTranscriptTooLarge, "the conversation transcript of the session is larger than a session move carries")
+	ErrTranscriptTooLarge = clitext.NewMessageError(clitext.HostFaultMoveTranscriptTooLarge)
 )
 
 // Manifest is what capture records beside the bundle and what restore checks the bundle against. Snapshot holds

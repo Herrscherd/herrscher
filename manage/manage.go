@@ -26,8 +26,8 @@ import (
 )
 
 var (
-	errNoHostModule  = clitext.NewSentinel(clitext.ManageErrNoHostModule, "no host module found (looked for plugins.go); pass --host DIR")
-	errNotCompiledIn = clitext.NewSentinel(clitext.ManageErrNotCompiledIn, "module is not compiled in; run herrscher plugin add first")
+	errNoHostModule  = clitext.NewMessageError(clitext.ManageErrNoHostModule)
+	errNotCompiledIn = clitext.NewMessageError(clitext.ManageErrNotCompiledIn)
 )
 
 func parseExit(err error) int {

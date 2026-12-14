@@ -28,10 +28,10 @@ const (
 )
 
 var (
-	errMCPHeaderUnauthenticated = clitext.NewSentinel(clitext.HostFaultMcpHeaderUnauthenticated, "mcp header refused: the caller does not hold this session's token")
-	errMCPHeaderNotYours        = clitext.NewSentinel(clitext.HostFaultMcpHeaderNotYours, "mcp header refused: the server is not signed in for this session")
-	errMCPHeaderUnavailable     = clitext.NewSentinel(clitext.HostFaultMcpHeaderUnavailable, "mcp header unavailable: the provider did not answer in time")
-	errMCPHeaderNoDaemon        = clitext.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
+	errMCPHeaderUnauthenticated = clitext.NewMessageError(clitext.HostFaultMcpHeaderUnauthenticated)
+	errMCPHeaderNotYours        = clitext.NewMessageError(clitext.HostFaultMcpHeaderNotYours)
+	errMCPHeaderUnavailable     = clitext.NewMessageError(clitext.HostFaultMcpHeaderUnavailable)
+	errMCPHeaderNoDaemon        = clitext.NewMessageError(clitext.HostFaultMcpHeaderNoDaemon)
 )
 
 func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) contracts.Cmd {

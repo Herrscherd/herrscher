@@ -27,33 +27,33 @@ type Pages struct {
 
 var (
 	// ErrProviderRefused reports a provider that refused the sign in or its token exchange, without saying why to the operator's log.
-	ErrProviderRefused = clitext.NewSentinel(clitext.HostFaultOAuthRefused, "the provider refused the sign in")
+	ErrProviderRefused = clitext.NewMessageError(clitext.HostFaultOAuthRefused)
 	// ErrProviderUnavailable reports a token request the provider could not answer as a refusal: the tokens stay held, and the request can be tried again.
-	ErrProviderUnavailable = clitext.NewSentinel(clitext.HostFaultOAuthUnavailable, "the provider could not answer the token request: try again later")
+	ErrProviderUnavailable = clitext.NewMessageError(clitext.HostFaultOAuthUnavailable)
 	// ErrFlowLate reports a sign in the operator did not finish before its deadline.
-	ErrFlowLate = clitext.NewSentinel(clitext.HostFaultOAuthLate, "the operator did not finish the sign in before the deadline")
+	ErrFlowLate = clitext.NewMessageError(clitext.HostFaultOAuthLate)
 	// ErrFlowBusy reports a sign in of the same family while another waits for the operator.
-	ErrFlowBusy = clitext.NewSentinel(clitext.HostFaultOAuthBusy, "another sign in of this family is waiting for the operator")
+	ErrFlowBusy = clitext.NewMessageError(clitext.HostFaultOAuthBusy)
 	// ErrLoopbackBusy reports that the loopback address of the redirect could not be listened on.
-	ErrLoopbackBusy = clitext.NewSentinel(clitext.HostFaultOAuthLoopback, "the loopback address of the sign in could not be listened on")
+	ErrLoopbackBusy = clitext.NewMessageError(clitext.HostFaultOAuthLoopback)
 	// ErrNoLink reports a sign in started without the function that shows the operator its link.
 	ErrNoLink = errors.New("a sign in needs a function that shows the operator its link")
 	// ErrNoAccessToken reports a token answer without an access token.
 	ErrNoAccessToken = errors.New("the provider answered no access token")
 	// ErrReconnect reports an instance whose refresh the provider refused: the operator signs in again, and the other instances are unaffected.
-	ErrReconnect = clitext.NewSentinel(clitext.HostFaultOAuthReconnect, "the provider refused the refresh of this instance: sign in again")
+	ErrReconnect = clitext.NewMessageError(clitext.HostFaultOAuthReconnect)
 	// ErrUnnamedRefusal reports a refresh the provider refused without a code it names: the tokens are kept and the instance is marked to sign in again.
-	ErrUnnamedRefusal = clitext.NewSentinel(clitext.HostFaultOAuthUnnamed, "the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept")
+	ErrUnnamedRefusal = clitext.NewMessageError(clitext.HostFaultOAuthUnnamed)
 	// ErrNeedsSignIn reports an instance marked to sign in again, whose refresh the host no longer asks the provider for.
-	ErrNeedsSignIn = clitext.NewSentinel(clitext.HostFaultOAuthNeedsSignIn, "this instance is marked to sign in again: remove it, then add it again")
+	ErrNeedsSignIn = clitext.NewMessageError(clitext.HostFaultOAuthNeedsSignIn)
 	// ErrTokensBusy reports a remove or a refresh that gave up waiting for a refresh of the same instance in flight: nothing was written.
-	ErrTokensBusy = clitext.NewSentinel(clitext.HostFaultOAuthTokensBusy, "the tokens of this instance are being refreshed: try again once the refresh ends")
+	ErrTokensBusy = clitext.NewMessageError(clitext.HostFaultOAuthTokensBusy)
 	// ErrForbiddenAddress reports a call whose provider name resolved to an address the sign in may not reach.
 	ErrForbiddenAddress = errors.New("the provider name resolves to an address the sign in may not reach")
 	// ErrInsecureRedirect reports a provider that redirected the sign in to a target that is not https.
 	ErrInsecureRedirect = errors.New("the provider redirected the sign in to a target that is not https")
 	// ErrNoTokens reports an instance the host holds no token for.
-	ErrNoTokens = clitext.NewSentinel(clitext.HostFaultOAuthNoTokens, "the host holds no token for this instance: sign in again")
+	ErrNoTokens = clitext.NewMessageError(clitext.HostFaultOAuthNoTokens)
 )
 
 // Tokens are the tokens of one instance. They never leave the host except the

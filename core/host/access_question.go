@@ -33,11 +33,11 @@ const (
 )
 
 var (
-	errAccessAsked            = clitext.NewSentinel(clitext.HostFaultAccessAsked, "herrscher: an access question was sent to the owner of this connection: try again once they answer")
-	errAccessDenied           = clitext.NewSentinel(clitext.HostFaultAccessDenied, "herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
-	errAccessNotOwner         = clitext.NewSentinel(clitext.HostFaultAccessNotOwner, "herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question")
-	errAccessSessionScope     = clitext.NewSentinel(clitext.HostFaultAccessSession, "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = clitext.NewSentinel(clitext.HostFaultConnectionRequestLevel, "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
+	errAccessAsked            = clitext.NewMessageError(clitext.HostFaultAccessAsked)
+	errAccessDenied           = clitext.NewMessageError(clitext.HostFaultAccessDenied)
+	errAccessNotOwner         = clitext.NewMessageError(clitext.HostFaultAccessNotOwner)
+	errAccessSessionScope     = clitext.NewMessageError(clitext.HostFaultAccessSession)
+	errConnectionRequestLevel = clitext.NewMessageError(clitext.HostFaultConnectionRequestLevel)
 )
 
 type accessScope uint8

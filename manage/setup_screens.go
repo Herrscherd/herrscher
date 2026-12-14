@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/language"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -329,7 +331,7 @@ func languageChoice(lang i18n.Language) func(*setupModel) tea.Cmd {
 }
 
 func (model *setupModel) language() i18n.Language {
-	if lang, err := i18n.ParseLanguage(model.draft.value(envLanguage)); err == nil {
+	if lang, err := language.Parse(model.draft.value(envLanguage)); err == nil {
 		return lang
 	}
 	return config.ClientLanguage()
@@ -596,15 +598,15 @@ func (model *setupModel) refusal(mod *setupModule) *contracts.SetupMessage {
 	if validate == nil {
 		return nil
 	}
-	config := contracts.PluginConfig{Settings: make(map[string]string)}
+	pluginConfig := contracts.PluginConfig{Settings: make(map[string]string)}
 	for index := range mod.plugin.Manifest.Config {
 		setting := &mod.plugin.Manifest.Config[index]
-		config.Settings[setting.Key] = setting.Default
+		pluginConfig.Settings[setting.Key] = setting.Default
 		if value := model.draft.applied(setting.Env); value != "" {
-			config.Settings[setting.Key] = value
+			pluginConfig.Settings[setting.Key] = value
 		}
 	}
-	return validate(config)
+	return validate(pluginConfig)
 }
 
 func (model *setupModel) summary(mod *setupModule) string {

@@ -1,6 +1,9 @@
 package language
 
 import (
+	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -8,6 +11,9 @@ import (
 
 // AutoTag is the choice that follows the operator language instead of naming one.
 const AutoTag = "auto"
+
+// ErrUnsupportedLang reports a tag that names no language herrscher translates into. Its text lists the choices of the table.
+var ErrUnsupportedLang = errors.New("unsupported language, use " + Choices(i18n.English))
 
 // Entry is one language herrscher translates into, with the word that joins its last two choices.
 type Entry struct {
@@ -40,30 +46,37 @@ func Fallback() i18n.Language {
 
 // Effective returns lang when it is supported, and Fallback otherwise.
 func Effective(lang i18n.Language) i18n.Language {
-	for _, entry := range Table() {
-		if entry.Lang == lang {
-			return lang
-		}
+	if slices.Contains(Supported(), lang) {
+		return lang
 	}
 	return Fallback()
 }
 
-// Parse returns the supported language whose tag is text, and false when none is.
-func Parse(text string) (i18n.Language, bool) {
+// Parse returns the supported language whose tag is text, and wraps ErrUnsupportedLang when none is.
+func Parse(text string) (i18n.Language, error) {
 	for _, entry := range Table() {
 		if text == entry.Lang.String() {
-			return entry.Lang, true
+			return entry.Lang, nil
 		}
 	}
-	return 0, false
+	return 0, fmt.Errorf("%q: %w", text, ErrUnsupportedLang)
+}
+
+// FromLocale returns the supported language that a locale names, such as fr_FR.UTF-8 as found in the environment, and wraps ErrUnsupportedLang when none does.
+func FromLocale(locale string) (i18n.Language, error) {
+	lang, err := i18n.ParseLanguage(locale)
+	if err != nil {
+		return 0, fmt.Errorf("%q: %w", locale, ErrUnsupportedLang)
+	}
+	return Parse(lang.String())
 }
 
 // Choices lists the tags a person may type in lang, the auto choice last, such as "en, fr or auto".
 func Choices(lang i18n.Language) string {
-	or := Table()[0].Or
+	joiner := Table()[0].Or
 	for _, entry := range Table() {
 		if entry.Lang == Effective(lang) {
-			or = entry.Or
+			joiner = entry.Or
 		}
 	}
 	tags := make([]string, 0, len(Table())+1)
@@ -72,5 +85,5 @@ func Choices(lang i18n.Language) string {
 	}
 	tags = append(tags, AutoTag)
 	last := len(tags) - 1
-	return strings.Join(tags[:last], ", ") + " " + or + " " + tags[last]
+	return strings.Join(tags[:last], ", ") + " " + joiner + " " + tags[last]
 }

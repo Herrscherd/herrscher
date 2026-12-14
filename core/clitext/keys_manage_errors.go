@@ -1,5 +1,6 @@
 package clitext
 
+// ManageErr keys name the failures of the manage commands, each one a message of the catalogue.
 const (
 	ManageErrUnknownPlugin       = "cli.manage.err.unknown_plugin"
 	ManageErrAmbiguousPlugin     = "cli.manage.err.ambiguous_plugin"

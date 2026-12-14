@@ -14,15 +14,15 @@ const hostVariablePrefix = "HERRSCHER_"
 
 var (
 	// ErrSetupName reports a plugin whose kind already names a section of the setup.
-	ErrSetupName = clitext.NewSentinel(clitext.ManageErrSetupName, "another section of the setup has this name")
+	ErrSetupName = clitext.NewMessageError(clitext.ManageErrSetupName)
 	// ErrSetupModuleTaken reports two plugins that declare the same module.
-	ErrSetupModuleTaken = clitext.NewSentinel(clitext.ManageErrSetupModuleTaken, "another plugin declares this setup module")
+	ErrSetupModuleTaken = clitext.NewMessageError(clitext.ManageErrSetupModuleTaken)
 	// ErrSetupHostVariable reports a plugin that asks the setup to write a variable of the host.
-	ErrSetupHostVariable = clitext.NewSentinel(clitext.ManageErrSetupHostVariable, "the setup of a plugin may not write a variable of herrscher")
+	ErrSetupHostVariable = clitext.NewMessageError(clitext.ManageErrSetupHostVariable)
 	// ErrSetupSystemVariable reports a plugin that asks the setup to write a variable of the system.
-	ErrSetupSystemVariable = clitext.NewSentinel(clitext.ManageErrSetupSystemVariable, "the setup of a plugin may not write a variable of the system")
+	ErrSetupSystemVariable = clitext.NewMessageError(clitext.ManageErrSetupSystemVariable)
 	// ErrSetupVariableTaken reports a plugin that asks the setup to write a variable of another plugin.
-	ErrSetupVariableTaken = clitext.NewSentinel(clitext.ManageErrSetupVariableTaken, "another plugin reads this variable")
+	ErrSetupVariableTaken = clitext.NewMessageError(clitext.ManageErrSetupVariableTaken)
 )
 
 // ValidateSetups checks the setup every plugin declares, and reports the first that is invalid.

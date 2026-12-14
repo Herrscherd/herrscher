@@ -99,13 +99,13 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 	case categoryKind, terminalPlace:
 		chID, err := req.admin.CreateUnder(ctx, req.home.ID, title)
 		if err != nil {
-			return channelSlot{}, h.labelled("create channel", clitext.HostErrCreateChannel, err)
+			return channelSlot{}, h.labelled(clitext.HostErrCreateChannel, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
 	case forumKind:
 		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
-			return channelSlot{}, h.labelled("create forum post", clitext.HostErrCreateForumPost, err)
+			return channelSlot{}, h.labelled(clitext.HostErrCreateForumPost, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: forumKind}, nil
 	default:

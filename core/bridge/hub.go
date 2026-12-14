@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/language"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -541,7 +543,7 @@ func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, to
 }
 
 func languageOf(tag string) i18n.Language {
-	lang, err := i18n.ParseLanguage(tag)
+	lang, err := language.Parse(tag)
 	if err != nil {
 		return 0
 	}

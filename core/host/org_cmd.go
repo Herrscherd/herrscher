@@ -35,11 +35,11 @@ const (
 )
 
 var (
-	errOrgOperand          = clitext.NewSentinel(clitext.HostFaultOrgOperand, "herrscher: an organisation operand is missing or malformed")
-	errOrgRoleWord         = clitext.NewSentinel(clitext.HostFaultOrgRoleWord, "herrscher: the organisation role is neither admin nor membre")
-	errOrgTargetWrong      = clitext.NewSentinel(clitext.HostFaultOrgTargetWrong, "herrscher: the move target is an organisation written org:<name>")
-	errOrgMemberOperand    = clitext.NewSentinel(clitext.HostFaultOrgMemberOperand, "herrscher: name the member to remove, by identifier, after the organisation")
-	errConnectionMoveRight = clitext.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
+	errOrgOperand          = clitext.NewMessageError(clitext.HostFaultOrgOperand)
+	errOrgRoleWord         = clitext.NewMessageError(clitext.HostFaultOrgRoleWord)
+	errOrgTargetWrong      = clitext.NewMessageError(clitext.HostFaultOrgTargetWrong)
+	errOrgMemberOperand    = clitext.NewMessageError(clitext.HostFaultOrgMemberOperand)
+	errConnectionMoveRight = clitext.NewMessageError(clitext.HostFaultConnectionMove)
 )
 
 func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource, relay *relayHub) error {

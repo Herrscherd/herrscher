@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-var errSessionWorkdirGone = clitext.NewSentinel(clitext.HostFaultSessionWorkdirGone, "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first")
+var errSessionWorkdirGone = clitext.NewMessageError(clitext.HostFaultSessionWorkdirGone)
 
 func (h *hub) admitWorkdir(sess state.Session) error {
 	if dir, gone := supervisor.MissingDir(sess); gone {

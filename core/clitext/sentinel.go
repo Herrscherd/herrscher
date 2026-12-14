@@ -1,61 +1,77 @@
 package clitext
 
-// Sentinel is a failure whose message is a key of the catalogue. Its Error text is
-// the English sentence kept for developers and logs; the command line renders Key
-// in the language of the caller.
-type Sentinel struct {
-	key     Key
-	english string
-	alias   error
+import "github.com/Herrscherd/herrscher-contracts/i18n"
+
+// MessageError is a failure whose message is a key of the catalogue. Its Error text is the English rendering of that key; the command line renders Key in the language of the caller.
+type MessageError struct {
+	key   Key
+	alias error
 }
 
-// NewSentinel declares a failure with the key of its message and its English sentence.
-func NewSentinel(key Key, english string) *Sentinel {
-	return &Sentinel{key: key, english: english}
+// NewMessageError declares a failure with the key of its message.
+func NewMessageError(key Key) *MessageError {
+	return &MessageError{key: key}
 }
 
-// NewSentinelFor declares a failure owned by this module that also matches alias through errors.Is,
-// for a sentinel that another module declares and returns.
-func NewSentinelFor(key Key, english string, alias error) *Sentinel {
-	return &Sentinel{key: key, english: english, alias: alias}
+// NewMessageErrorFor declares a failure owned by this module that also matches alias through errors.Is,
+// for a failure that another module declares and returns.
+func NewMessageErrorFor(key Key, alias error) *MessageError {
+	return &MessageError{key: key, alias: alias}
 }
 
 // Is reports whether target is the alias of the failure.
-func (s *Sentinel) Is(target error) bool {
-	return s.alias != nil && target == s.alias
+func (e *MessageError) Is(target error) bool {
+	return e.alias != nil && target == e.alias
 }
 
 // Alias returns the error of another module that the failure stands for, or nil.
-func (s *Sentinel) Alias() error {
-	return s.alias
+func (e *MessageError) Alias() error {
+	return e.alias
 }
 
-// Error returns the English sentence of the failure.
-func (s *Sentinel) Error() string {
-	return s.english
+// Error returns the English rendering of the message of the failure.
+func (e *MessageError) Error() string {
+	text, err := hostMessages().Text(i18n.English, e.key, nil)
+	if err != nil {
+		return string(e.key)
+	}
+	return text
 }
 
 // Key returns the catalogue key of the message of the failure.
-func (s *Sentinel) Key() Key {
-	return s.key
+func (e *MessageError) Key() Key {
+	return e.key
 }
 
-// SentinelsIn returns every Sentinel of the error tree of err, in the order the tree reads.
-func SentinelsIn(err error) []*Sentinel {
+// MessageErrorsIn returns every MessageError of the error tree of err, in the order the tree reads.
+func MessageErrorsIn(err error) []*MessageError {
 	if err == nil {
 		return nil
 	}
-	var found []*Sentinel
-	if sentinel, isSentinel := err.(*Sentinel); isSentinel {
-		found = append(found, sentinel)
+	if leaf, isLeaf := err.(messageLeaf); isLeaf {
+		return []*MessageError{leaf.messageError()}
 	}
-	switch wrapped := err.(type) {
-	case interface{ Unwrap() []error }:
-		for _, branch := range wrapped.Unwrap() {
-			found = append(found, SentinelsIn(branch)...)
-		}
-	case interface{ Unwrap() error }:
-		found = append(found, SentinelsIn(wrapped.Unwrap())...)
+	var found []*MessageError
+	for _, branch := range unwrapBranches(err) {
+		found = append(found, MessageErrorsIn(branch)...)
 	}
 	return found
+}
+
+type messageLeaf interface {
+	messageError() *MessageError
+}
+
+func (e *MessageError) messageError() *MessageError {
+	return e
+}
+
+func unwrapBranches(err error) []error {
+	if many, isMany := err.(interface{ Unwrap() []error }); isMany {
+		return many.Unwrap()
+	}
+	if one, isOne := err.(interface{ Unwrap() error }); isOne {
+		return []error{one.Unwrap()}
+	}
+	return nil
 }

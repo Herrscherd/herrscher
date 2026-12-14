@@ -31,9 +31,9 @@ const (
 var (
 	ErrStatus      = errors.New("tailscale refused its request")
 	ErrTooLarge    = errors.New("tailscale answer is too large to read")
-	ErrUnavailable = clitext.NewSentinel(clitext.DeviceFaultTailscaleUnavailable, "tailscaled does not answer on its socket")
+	ErrUnavailable = clitext.NewMessageError(clitext.DeviceFaultTailscaleUnavailable)
 	ErrTimeout     = errors.New("tailscaled did not answer in time")
-	ErrNoAddress   = clitext.NewSentinel(clitext.DeviceFaultTailnetAddress, "this node has no address on the tailnet")
+	ErrNoAddress   = clitext.NewMessageError(clitext.DeviceFaultTailnetAddress)
 	ErrUnknownPeer = errors.New("tailscale does not know the peer")
 )
 

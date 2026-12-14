@@ -32,9 +32,9 @@ const (
 )
 
 var (
-	errIssueWebhookStopped = clitext.NewSentinel(clitext.HostFaultIssueWebhookStopped, "issue webhook stopped")
-	errOrphanClaimRelease  = clitext.NewSentinel(clitext.HostFaultOrphanClaimRelease, "issue trigger could not release a claim")
-	errWebhookUndeclared   = clitext.NewSentinel(clitext.HostFaultIssueWebhookUndeclared, "issue webhook enabled but no forge plugin declares one")
+	errIssueWebhookStopped = clitext.NewMessageError(clitext.HostFaultIssueWebhookStopped)
+	errOrphanClaimRelease  = clitext.NewMessageError(clitext.HostFaultOrphanClaimRelease)
+	errWebhookUndeclared   = clitext.NewMessageError(clitext.HostFaultIssueWebhookUndeclared)
 )
 
 type issueOffer interface {

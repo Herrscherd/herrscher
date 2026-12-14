@@ -3,6 +3,7 @@ package host
 import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func (h *hub) textLanguage() languageSource {
@@ -31,7 +32,7 @@ func sessionLanguage(sess state.Session, operator i18n.Language) i18n.Language {
 }
 
 func knownSessionLanguage(sess state.Session) i18n.Language {
-	lang, err := i18n.ParseLanguage(sess.Language)
+	lang, err := language.Parse(sess.Language)
 	if err != nil {
 		return 0
 	}

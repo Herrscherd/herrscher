@@ -54,7 +54,7 @@ type healthSource struct {
 
 type runFunc = func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Facts)
 
-var errHealthNotReady = clitext.NewSentinel(clitext.HostFaultHealthNotReady, "health probes not ready")
+var errHealthNotReady = clitext.NewMessageError(clitext.HostFaultHealthNotReady)
 
 func (s *healthSource) run(ctx context.Context, deep bool, origin string, watching bool) (health.Snapshot, error) {
 	if s == nil || !s.ready {

@@ -209,7 +209,7 @@ const EnvSelfToolsBytes = "HERRSCHER_SELF_TOOLS_BYTES"
 
 const selfToolsProbeWait = 10 * time.Second
 
-var errSelfToolsSilent = clitext.NewSentinel(clitext.HostFaultSelfToolsSilent, "herrscher mcp answered, but listed no tool")
+var errSelfToolsSilent = clitext.NewMessageError(clitext.HostFaultSelfToolsSilent)
 
 func selfToolsEnv(socket string) []string {
 	return append(gitenv.Environ(), SessionCommandSocketVar+"="+socket)

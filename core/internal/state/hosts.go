@@ -17,13 +17,13 @@ import (
 const LocalHost = "local"
 
 // ErrUnknownFullPolicy reports a when-full setting that is neither wait nor refuse.
-var ErrUnknownFullPolicy = clitext.NewSentinel(clitext.HostFaultWhenFullInvalid, "when-full must be wait or refuse")
+var ErrUnknownFullPolicy = clitext.NewMessageError(clitext.HostFaultWhenFullInvalid)
 
 // ErrUnknownHost reports an update to a host that is not registered.
-var ErrUnknownHost = clitext.NewSentinel(clitext.HostFaultUnknownHost, "no such host")
+var ErrUnknownHost = clitext.NewMessageError(clitext.HostFaultUnknownHost)
 
 // ErrHostExists reports an add of a host name that is already registered.
-var ErrHostExists = clitext.NewSentinel(clitext.HostFaultHostExists, "the host is already registered")
+var ErrHostExists = clitext.NewMessageError(clitext.HostFaultHostExists)
 
 // ErrHostFull reports a host whose live sessions and pending admissions fill its session limit.
 var ErrHostFull = errors.New("the host is at its session limit")

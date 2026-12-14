@@ -7,48 +7,45 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/language"
 )
 
 var (
 	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
-	ErrCloneUnsupported = clitext.NewSentinel(clitext.HostErrCloneUnsupported, "clone is not supported on this host: create the project locally first, then create the session with --host")
+	ErrCloneUnsupported = clitext.NewMessageError(clitext.HostErrCloneUnsupported)
 	// ErrMCPBusy is returned when another MCP change keeps the MCP slot until the operation deadline.
-	ErrMCPBusy = clitext.NewSentinel(clitext.HostErrMCPBusy, "another MCP change is still running: wait for it to finish, then run the command again")
+	ErrMCPBusy = clitext.NewMessageError(clitext.HostErrMCPBusy)
 	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
-	ErrWorkspaceTaken = clitext.NewSentinel(clitext.HostErrWorkspaceTaken, "the session folder is still the folder of another session")
+	ErrWorkspaceTaken = clitext.NewMessageError(clitext.HostErrWorkspaceTaken)
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
-	ErrWorkspaceShared = clitext.NewSentinel(clitext.HostErrWorkspaceShared, "the session folder is also the folder of another session")
+	ErrWorkspaceShared = clitext.NewMessageError(clitext.HostErrWorkspaceShared)
 	// ErrConflictingChannel is returned when channel-id and under are both given.
-	ErrConflictingChannel = clitext.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
+	ErrConflictingChannel = clitext.NewMessageError(clitext.HostErrConflictingChannel)
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
-	ErrConflictingPlacement = clitext.NewSentinel(clitext.HostErrConflictingPlacement, "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
+	ErrConflictingPlacement = clitext.NewMessageError(clitext.HostErrConflictingPlacement)
 	// ErrExplicitCmdRefused is returned when a session names a cmd under the gateway-only route policy.
 	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
 	// ErrNoChannelAdmin is returned when a home is set while no running gateway manages channels.
-	ErrNoChannelAdmin = clitext.NewSentinel(clitext.HostErrNoChannelAdmin, "no running gateway manages channels")
+	ErrNoChannelAdmin = clitext.NewMessageError(clitext.HostErrNoChannelAdmin)
 	// ErrMissingChannel is returned when a command omits the channel it targets.
-	ErrMissingChannel = clitext.NewSentinel(clitext.HostErrMissingChannel, "missing channel")
+	ErrMissingChannel = clitext.NewMessageError(clitext.HostErrMissingChannel)
 	// ErrMissingName is returned when a command omits the session name.
-	ErrMissingName = clitext.NewSentinel(clitext.HostErrMissingName, "missing name")
+	ErrMissingName = clitext.NewMessageError(clitext.HostErrMissingName)
 	// ErrMissingNewName is returned when a rename omits the new name.
-	ErrMissingNewName = clitext.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
+	ErrMissingNewName = clitext.NewMessageError(clitext.HostErrMissingNewName)
 	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
-	ErrAgentHasTokens = clitext.NewSentinel(clitext.HostErrAgentHasBot, "agent has bot tokens")
+	ErrAgentHasTokens = clitext.NewMessageError(clitext.HostErrAgentHasBot)
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
-	ErrSessionCloseUnsaved = clitext.NewSentinel(clitext.SessionCloseUnsaved, "the session is stopped and still listed, because its removal was not saved")
+	ErrSessionCloseUnsaved = clitext.NewMessageError(clitext.SessionCloseUnsaved)
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
-	ErrSessionWorkdirGone = clitext.NewSentinel(clitext.SessionWorkdirGone, "the session folder no longer exists")
+	ErrSessionWorkdirGone = clitext.NewMessageError(clitext.SessionWorkdirGone)
 	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
-	ErrAgentMCPRemoved = clitext.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
+	ErrAgentMCPRemoved = clitext.NewMessageError(clitext.HostErrAgentMCPRemoved)
 	// ErrMissingPath is returned when a command omits the path it operates on.
-	ErrMissingPath = clitext.NewSentinel(clitext.HostErrMissingPath, "missing path")
+	ErrMissingPath = clitext.NewMessageError(clitext.HostErrMissingPath)
 	// ErrMissingSoul is returned when an agent is created without a soul.
-	ErrMissingSoul = clitext.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
-	// ErrUnsupportedLang is returned when /set lang names a language outside the supported ones.
-	ErrUnsupportedLang = clitext.NewSentinel(clitext.HostErrUnsupportedLang, "unsupported language, use "+language.Choices(i18n.English))
+	ErrMissingSoul = clitext.NewMessageError(clitext.HostErrMissingSoul)
 	// ErrMissingTo is returned when a rename omits the new name.
-	ErrMissingTo = clitext.NewSentinel(clitext.HostErrMissingTo, "missing to")
+	ErrMissingTo = clitext.NewMessageError(clitext.HostErrMissingTo)
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
 	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
 	// ErrNoHome is returned when a session is created before a home channel is set.
@@ -58,7 +55,7 @@ var (
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
 	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
-	ErrSessionLimit = clitext.NewSentinel(clitext.HostErrSessionLimit, "session limit reached: close a session before creating another")
+	ErrSessionLimit = clitext.NewMessageError(clitext.HostErrSessionLimit)
 )
 
 // ChannelKindError reports a channel whose kind does not fit the requested placement.
@@ -208,49 +205,47 @@ type localizedError struct {
 	causes  []error
 }
 
-func localize(messages *clitext.Messages, lang i18n.Language, english string, key clitext.Key, params clitext.Params, causes ...error) error {
+func localize(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, causes ...error) error {
+	english, englishErr := messages.Text(i18n.English, key, params)
+	if englishErr != nil {
+		english = string(key)
+	}
 	text, err := messages.Text(lang, key, params)
 	if err != nil {
 		text = english
-	}
-	if catalogEnglish, err := messages.Text(i18n.English, key, params); err == nil {
-		english = catalogEnglish
 	}
 	return &localizedError{english: english, text: text, causes: causes}
 }
 
 func (h *Handler) keyed(key clitext.Key, params clitext.Params, causes ...error) error {
-	return localize(h.messages, h.currentLanguage(), string(key), key, params, causes...)
+	return localize(h.messages, h.currentLanguage(), key, params, causes...)
 }
 
-func (h *Handler) localized(sentinel *clitext.Sentinel) error {
-	return localize(h.messages, h.currentLanguage(), sentinel.Error(), sentinel.Key(), nil, sentinel)
+func (h *Handler) localized(sentinel *clitext.MessageError) error {
+	return localize(h.messages, h.currentLanguage(), sentinel.Key(), nil, sentinel)
 }
 
 func (h *Handler) localizedExternal(cause error, key clitext.Key) error {
-	return localize(h.messages, h.currentLanguage(), cause.Error(), key, nil, cause)
+	return localize(h.messages, h.currentLanguage(), key, nil, cause)
 }
 
-func (h *Handler) labelled(label string, key clitext.Key, err error) error {
-	return localize(h.messages, h.currentLanguage(), label+": "+err.Error(), key, clitext.Params{clitext.ParamErr: err.Error()}, err)
+func (h *Handler) labelled(key clitext.Key, err error) error {
+	return localize(h.messages, h.currentLanguage(), key, clitext.Params{clitext.ParamErr: err.Error()}, err)
 }
 
 func restartLostError(messages *clitext.Messages, lang i18n.Language, name string, restartErr, rollbackErr error) error {
-	english := fmt.Sprintf("backend restart: %v; rollback failed, session %s out of service: %v", restartErr, name, rollbackErr)
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: restartErr.Error(), clitext.ParamRollbackErr: rollbackErr.Error()}
-	return localize(messages, lang, english, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
+	return localize(messages, lang, clitext.SessionSwitchRestartLost, params, restartErr, rollbackErr)
 }
 
 func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, name string, cause error) error {
-	english := fmt.Sprintf("session %s is stopped and still listed: its removal was not saved (%v)", name, cause)
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamErr: cause.Error()}
-	return localize(messages, lang, english, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
+	return localize(messages, lang, clitext.SessionCloseUnsaved, params, ErrSessionCloseUnsaved, cause)
 }
 
-func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name, dir string) error {
-	english := fmt.Sprintf("session %s cannot be resumed: its folder %s no longer exists", name, dir)
+func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name string) error {
 	params := clitext.Params{clitext.ParamName: name}
-	return localize(messages, lang, english, clitext.SessionWorkdirGone, params, ErrSessionWorkdirGone)
+	return localize(messages, lang, clitext.SessionWorkdirGone, params, ErrSessionWorkdirGone)
 }
 
 func newDirtyWorktreeError(name, branch string, cause error) error {

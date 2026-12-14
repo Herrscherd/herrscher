@@ -19,7 +19,7 @@ import (
 const reserveSuffix = ".reserve"
 
 // ErrSignInNameBusy reports a sign in of a name that another connection holds now, before it has recorded the instance.
-var ErrSignInNameBusy = clitext.NewSentinel(clitext.HostFaultOAuthNameBusy, "another sign in of this name is in progress: try again once it ends")
+var ErrSignInNameBusy = clitext.NewMessageError(clitext.HostFaultOAuthNameBusy)
 
 // OAuthPages are the texts of the page the browser gets after the provider redirects to the host.
 type OAuthPages struct {
@@ -28,10 +28,10 @@ type OAuthPages struct {
 }
 
 // ErrRemoveAgain reports a remove whose tokens were already dropped when the connector failed to forget its own files: running remove again finishes it.
-var ErrRemoveAgain = clitext.NewSentinel(clitext.HostFaultRemoveAgain, "the tokens of this instance are already dropped: run remove again to finish")
+var ErrRemoveAgain = clitext.NewMessageError(clitext.HostFaultRemoveAgain)
 
 // ErrClientIDMissing reports a browser sign in or a token refresh of an instance whose client ID setting is empty: the operator fills it in.
-var ErrClientIDMissing = clitext.NewSentinel(clitext.HostFaultOAuthClientID, "the client ID of this instance is missing: fill in its client_id setting")
+var ErrClientIDMissing = clitext.NewMessageError(clitext.HostFaultOAuthClientID)
 
 // ErrNotOAuthKind reports a browser sign in asked of a kind that does not run one.
 var ErrNotOAuthKind = errors.New("the kind of this instance does not run a browser sign in")

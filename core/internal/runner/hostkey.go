@@ -35,34 +35,34 @@ const (
 )
 
 // ErrHostKeyUnreadable reports that no host key could be learned from the target.
-var ErrHostKeyUnreadable = clitext.NewSentinel(clitext.HostFaultKeyUnreadable, "the ssh host key could not be read")
+var ErrHostKeyUnreadable = clitext.NewMessageError(clitext.HostFaultKeyUnreadable)
 
 // ErrBinaryChanged reports a herrscher binary whose digest is not the recorded one.
-var ErrBinaryChanged = clitext.NewSentinel(clitext.HostFaultBinaryChanged, "the herrscher binary on the host is not the one recorded")
+var ErrBinaryChanged = clitext.NewMessageError(clitext.HostFaultBinaryChanged)
 
 // ErrDigestUnreadable reports a digest command whose output is not a SHA256.
-var ErrDigestUnreadable = clitext.NewSentinel(clitext.HostFaultDigestUnread, "the binary digest could not be read")
+var ErrDigestUnreadable = clitext.NewMessageError(clitext.HostFaultDigestUnread)
 
 // ErrDigestCommand reports a digest command that failed on the target: the binary is missing or the tool is absent.
-var ErrDigestCommand = clitext.NewSentinel(clitext.HostFaultDigestCommand, "the binary digest command failed on the host")
+var ErrDigestCommand = clitext.NewMessageError(clitext.HostFaultDigestCommand)
 
 // ErrLoadUnreadable reports a load average command whose output has no number.
-var ErrLoadUnreadable = clitext.NewSentinel(clitext.HostFaultLoadUnread, "the load average could not be read")
+var ErrLoadUnreadable = clitext.NewMessageError(clitext.HostFaultLoadUnread)
 
 // ErrResourcesUnreadable reports a CPU and memory command whose output lacks either figure.
 var ErrResourcesUnreadable = errors.New("the cpu count and memory could not be read")
 
 // ErrRSAKeyTooShort reports an RSA host key shorter than minRSAHostKeyBits.
-var ErrRSAKeyTooShort = clitext.NewSentinel(clitext.HostFaultRSAKeyShort, "the host RSA key is shorter than 3072 bits and is refused")
+var ErrRSAKeyTooShort = clitext.NewMessageError(clitext.HostFaultRSAKeyShort)
 
 // ErrHostKeyTypeUnsupported reports a host whose sshd offers no key type herrscher accepts: ed25519, or RSA of 3072 bits or more.
-var ErrHostKeyTypeUnsupported = clitext.NewSentinel(clitext.HostFaultHostKeyType, "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
+var ErrHostKeyTypeUnsupported = clitext.NewMessageError(clitext.HostFaultHostKeyType)
 
 // ErrPinnedHostKeyECDSA reports a host pinned with an ECDSA key, which the ssh options herrscher passes no longer accept.
-var ErrPinnedHostKeyECDSA = clitext.NewSentinel(clitext.HostFaultPinnedECDSA, "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
+var ErrPinnedHostKeyECDSA = clitext.NewMessageError(clitext.HostFaultPinnedECDSA)
 
 // ErrKnownHostsPath reports a known_hosts path that ssh options cannot carry.
-var ErrKnownHostsPath = clitext.NewSentinel(clitext.HostFaultKnownHostsPath, "the known_hosts path cannot be quoted for ssh")
+var ErrKnownHostsPath = clitext.NewMessageError(clitext.HostFaultKnownHostsPath)
 
 // HostKey is the public key an ssh server presents, kept as the line a known_hosts file holds, its key type and its
 // SHA256 fingerprint.

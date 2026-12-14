@@ -12,7 +12,7 @@ import (
 var ErrUnknownValue = errors.New("unknown usage value")
 
 // ErrEmptyValue reports a usage option given with an empty value.
-var ErrEmptyValue = clitext.NewSentinel(clitext.HostFaultUsageEmptyValue, "usage: an empty value is not accepted")
+var ErrEmptyValue = clitext.NewMessageError(clitext.HostFaultUsageEmptyValue)
 
 // Range is the period a usage report covers, counted back from now.
 type Range int

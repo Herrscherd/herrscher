@@ -16,7 +16,7 @@ const (
 	withdrawWarnAfter = 3
 )
 
-var errNoticeWithdrawPending = clitext.NewSentinel(clitext.HostFaultNoticeWithdrawPending, "the message of an earlier post of this notice is still visible: its withdrawal failed, so the notice is not posted again until the withdrawal succeeds")
+var errNoticeWithdrawPending = clitext.NewMessageError(clitext.HostFaultNoticeWithdrawPending)
 
 type noticeKey struct {
 	instance string

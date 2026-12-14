@@ -1,6 +1,7 @@
 package language
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -9,9 +10,9 @@ import (
 
 func TestTableEntriesRoundTrip(t *testing.T) {
 	for _, entry := range Table() {
-		lang, ok := Parse(entry.Lang.String())
-		if !ok || lang != entry.Lang {
-			t.Fatalf("Parse(%q) = %v, %v, want %v", entry.Lang.String(), lang, ok, entry.Lang)
+		lang, err := Parse(entry.Lang.String())
+		if err != nil || lang != entry.Lang {
+			t.Fatalf("Parse(%q) = %v, %v, want %v", entry.Lang.String(), lang, err, entry.Lang)
 		}
 		if Effective(entry.Lang) != entry.Lang {
 			t.Fatalf("Effective(%v) = %v, want itself", entry.Lang, Effective(entry.Lang))
@@ -46,7 +47,7 @@ func TestUnsupportedFallsBackToFirstEntry(t *testing.T) {
 	if got := Effective(i18n.Language(0)); got != Fallback() {
 		t.Fatalf("Effective(0) = %v, want fallback %v", got, Fallback())
 	}
-	if _, ok := Parse("klingon"); ok {
+	if _, err := Parse("klingon"); !errors.Is(err, ErrUnsupportedLang) {
 		t.Fatal("Parse(klingon) accepted an unsupported tag")
 	}
 }

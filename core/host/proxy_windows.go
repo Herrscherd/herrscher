@@ -5,7 +5,11 @@ package host
 import (
 	"context"
 	"io"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
+
+var errProxyUnsupportedPlatform = clitext.NewMessageError(clitext.HostFaultProxyUnsupportedPlatform)
 
 // RunProxy refuses at once on Windows, where the daemon pipes are byte streams that cannot
 // end their write side, so the daemon would never see end of input. No channel is opened.

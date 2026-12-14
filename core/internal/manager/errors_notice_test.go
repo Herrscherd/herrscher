@@ -180,7 +180,7 @@ func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 func TestLocalizedManagerErrorRendersInTheOperatorLanguage(t *testing.T) {
 	cause := errors.New("disk full")
 	h := &Handler{lang: i18n.French, messages: clitext.NewMessages()}
-	err := h.labelled("worktree", clitext.HostErrWorktree, cause)
+	err := h.labelled(clitext.HostErrWorktree, cause)
 	if err.Error() != "worktree: disk full" {
 		t.Fatalf("Error() = %q, want the English text", err.Error())
 	}

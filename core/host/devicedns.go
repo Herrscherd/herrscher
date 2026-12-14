@@ -28,11 +28,11 @@ const (
 )
 
 var (
-	errAnnounceDisabled  = clitext.NewSentinel(clitext.HostFaultAnnounceDisabled, "the local network announcement is switched off by deviceAnnounce")
-	errAnnounceNoDirect  = clitext.NewSentinel(clitext.HostFaultAnnounceNoDirect, "no direct device listener runs to announce")
-	errAnnounceNoAddress = clitext.NewSentinel(clitext.HostFaultAnnounceNoAddress, "no address of the direct device listener can be announced")
-	errAnnounceStart     = clitext.NewSentinel(clitext.HostFaultAnnounceStart, "the local network announcement could not start")
-	errAnnounceStopped   = clitext.NewSentinel(clitext.HostFaultAnnounceStopped, "the daemon is stopping and announces nothing more")
+	errAnnounceDisabled  = clitext.NewMessageError(clitext.HostFaultAnnounceDisabled)
+	errAnnounceNoDirect  = clitext.NewMessageError(clitext.HostFaultAnnounceNoDirect)
+	errAnnounceNoAddress = clitext.NewMessageError(clitext.HostFaultAnnounceNoAddress)
+	errAnnounceStart     = clitext.NewMessageError(clitext.HostFaultAnnounceStart)
+	errAnnounceStopped   = clitext.NewMessageError(clitext.HostFaultAnnounceStopped)
 )
 
 type pairingAnnouncer interface {

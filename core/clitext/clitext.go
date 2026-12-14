@@ -38,7 +38,7 @@ var (
 )
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCommitKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys())
 }
 
 var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
@@ -199,6 +199,7 @@ const (
 	ParamWait       = "Wait"
 	ParamModel      = "Model"
 	ParamCount      = "Count"
+	ParamLimit      = "Limit"
 	ParamCalls      = "Calls"
 	ParamUnmeasured = "Unmeasured"
 	ParamOS         = "OS"
@@ -237,7 +238,6 @@ const (
 	ParamDuration   = "Duration"
 	ParamCall       = "Call"
 	ParamError      = "Error"
-	ParamLimit      = "Limit"
 	ParamHandoff    = "Handoff"
 	ParamNote       = "Note"
 	ParamBranch     = "Branch"

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,11 @@ func runSessionGit(t *testing.T, st *state.State) (sessionGitView, error) {
 
 func englishSessionGitText(t *testing.T, key clitext.Key) string {
 	t.Helper()
-	text, err := clitext.NewMessages().Text(i18n.English, key, clitext.Params{clitext.ParamName: "alpha"})
+	params := clitext.Params{clitext.ParamName: "alpha"}
+	if key == clitext.SessionCommitTooLong {
+		params[clitext.ParamLimit] = strconv.Itoa(commitMessageLimit)
+	}
+	text, err := clitext.NewMessages().Text(i18n.English, key, params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +259,7 @@ func TestSessionGitRefusesWhatItCannotRead(t *testing.T) {
 		text string
 	}{
 		{name: "remote", sess: state.Session{Dir: work, Host: "vps"}, text: "another machine"},
-		{name: "no directory", sess: state.Session{}, text: "no directory"},
+		{name: "no directory", sess: state.Session{}, text: "no folder to work in"},
 		{name: "not a repository", sess: state.Session{Dir: plain}, text: "not in a git repository"},
 		{name: "flag-like base", sess: state.Session{Dir: work, Base: "-x"}, text: "starts with a dash"},
 		{name: "no base branch", sess: state.Session{Dir: noBase}, text: "no base branch"},

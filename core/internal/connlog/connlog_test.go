@@ -224,3 +224,35 @@ func TestAppendAfterATruncatedLineStartsANewLine(t *testing.T) {
 		t.Fatalf("read %v, want [1 3]", got)
 	}
 }
+
+func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
+	const connection = "provider:arbor"
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{name: "absent journal", want: false},
+		{name: "empty current journal", files: map[string]string{"": ""}, want: false},
+		{name: "current journal of blanks only", files: map[string]string{"": " \n\t\n"}, want: false},
+		{name: "current journal with a call", files: map[string]string{"": "{\"seq\":1}\n"}, want: true},
+		{name: "only the rotated generation", files: map[string]string{rotatedSuffix: "{\"seq\":1}\n"}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := openStore(t)
+			for suffix, content := range tt.files {
+				if err := os.WriteFile(store.path(connection)+suffix, []byte(content), fileMode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := store.HasCalls(connection)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("HasCalls = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

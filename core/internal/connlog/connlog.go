@@ -7,21 +7,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"unicode"
 )
 
 const (
-	dirMode        = 0o700
-	fileMode       = 0o600
-	maxJournal     = 1 << 20
-	journalSuffix  = ".jsonl"
-	rotatedSuffix  = ".1"
-	maxJournalLine = 2 * maxJournal
+	dirMode          = 0o700
+	fileMode         = 0o600
+	maxJournal       = 1 << 20
+	journalSuffix    = ".jsonl"
+	rotatedSuffix    = ".1"
+	maxJournalLine   = 2 * maxJournal
+	journalProbeSize = 4 << 10
 )
 
 // ErrEncode reports a record that could not be written as one JSON line.
@@ -84,9 +87,59 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	}
 	records := slices.Concat(older, current)
 	if limit > 0 && len(records) > limit {
-		records = records[len(records)-limit:]
+		records = slices.Clone(records[len(records)-limit:])
 	}
 	return records, nil
+}
+
+// HasCalls reports whether connection has any journaled record, reading each journal only up to its first non-blank character.
+func (s *Store) HasCalls(connection string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := s.path(connection)
+	for _, candidate := range []string{path + rotatedSuffix, path} {
+		found, err := hasRecord(candidate)
+		if err != nil || found {
+			return found, err
+		}
+	}
+	return false, nil
+}
+
+func hasRecord(path string) (bool, error) {
+	size, err := fileSize(path)
+	if err != nil || size == 0 {
+		return false, err
+	}
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("open connection journal: %w", err)
+	}
+	found, scanErr := containsNonBlank(file)
+	closeErr := file.Close()
+	if err := errors.Join(scanErr, closeErr); err != nil {
+		return false, err
+	}
+	return found, nil
+}
+
+func containsNonBlank(file *os.File) (bool, error) {
+	reader := bufio.NewReaderSize(file, journalProbeSize)
+	for {
+		character, _, err := reader.ReadRune()
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("read connection journal: %w", err)
+		}
+		if !unicode.IsSpace(character) {
+			return true, nil
+		}
+	}
 }
 
 func (s *Store) path(connection string) string {

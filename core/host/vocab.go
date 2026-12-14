@@ -25,6 +25,7 @@ const (
 	kindProject     = "project"
 	liveSessionKind = "live session"
 	kindTerminal    = "terminal"
+	kindVariable    = "variable"
 	roleSession     = "session"
 	roleLead        = "lead"
 	roleParent      = "parent"

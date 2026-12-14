@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestEnvNoSuchKeyNamesAPlainVariableTheFileDoesNotSet(t *testing.T) {
@@ -17,6 +19,21 @@ func TestEnvNoSuchKeyNamesAPlainVariableTheFileDoesNotSet(t *testing.T) {
 		if !errors.Is(err, errEnvNoSuchKey) || errors.Is(err, errEnvNoSuchSecret) {
 			t.Fatalf("env %s of a plain name the file does not set = %v, want errEnvNoSuchKey", verb, err)
 		}
+	}
+}
+
+func TestEnvGetOfAMissingKeyCarriesTheEntityNotFoundCode(t *testing.T) {
+	_, envFile := useEnvState(t)
+	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "HERRSCHER_FOO"})
+	noticed, ok := errors.AsType[contracts.NoticeError](err)
+	if !ok {
+		t.Fatalf("env get of a missing key = %v, want a refusal that carries a contract code", err)
+	}
+	if got := noticed.Notice().Code; got != contracts.CodeEntityNotFound {
+		t.Fatalf("env get of a missing key carries code %v, want CodeEntityNotFound", got)
+	}
+	if !errors.Is(err, errEnvNoSuchKey) {
+		t.Fatalf("env get of a missing key = %v, want it to match errEnvNoSuchKey", err)
 	}
 }
 

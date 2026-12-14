@@ -162,7 +162,7 @@ func (d *envDocument) render(key string) (string, error) {
 		out = append(out, line.key+"="+value)
 	}
 	if key != "" && len(out) == 0 {
-		return "", errEnvNoSuchKey
+		return "", &envNoSuchKeyError{Key: key}
 	}
 	return strings.Join(out, "\n"), nil
 }
@@ -377,6 +377,22 @@ func envGetVerb(path func() string) contracts.Cmd {
 		})
 }
 
+type envNoSuchKeyError struct {
+	Key string
+}
+
+func (e *envNoSuchKeyError) Error() string {
+	return errEnvNoSuchKey.Error() + ": " + e.Key
+}
+
+func (e *envNoSuchKeyError) Unwrap() error {
+	return errEnvNoSuchKey
+}
+
+func (e *envNoSuchKeyError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeEntityNotFound, Args: []contracts.Arg{contracts.Text("Kind", kindVariable), contracts.Text("Name", e.Key)}}
+}
+
 func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 	if key != "" && vault.IsSecretEnv(key) {
 		if !slices.Contains(secrets, key) {
@@ -442,7 +458,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 			}
 			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvUnset, edits, func(doc *envDocument) error {
 				if !doc.unset(key) {
-					return errEnvNoSuchKey
+					return &envNoSuchKeyError{Key: key}
 				}
 				return nil
 			}))

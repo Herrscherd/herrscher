@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 type fakeTurn struct {
@@ -537,7 +538,7 @@ func checkDemoRun(t *testing.T, demo task, want []expectation, success bool) {
 
 func TestRenderTableRefusesABrokenCatalogue(t *testing.T) {
 	rep := report{Modes: []modeSummary{{Mode: "off", Tasks: 1}}}
-	broken := catalogue{err: errors.New("catalogue broken")}
+	broken := localized.Broken(errors.New("catalogue broken"))
 	if _, err := renderTable(rep, broken.For(i18n.English)); err == nil {
 		t.Fatal("renderTable succeeded with a broken catalogue")
 	}
@@ -664,7 +665,7 @@ func TestFailureTextPrefixesARawCauseWithTheTranslatedSystemKey(t *testing.T) {
 
 func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T) {
 	t.Parallel()
-	broken := catalogue{err: errors.New("locales unreadable")}
+	broken := localized.Broken(errors.New("locales unreadable"))
 	if got := failureText(broken, i18n.French, errors.New("disk full")); got != string(msgErrSystem) {
 		t.Fatalf("failureText = %q, want the generic failure key %q", got, msgErrSystem)
 	}
@@ -672,9 +673,9 @@ func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T
 
 func TestParamsMismatchKeepsTheKeyAndTheGivenNames(t *testing.T) {
 	t.Parallel()
-	_, err := loadCatalogue().text(i18n.English, msgErrRequired, params{"bogus": 1})
-	var detail paramsError
-	if !errors.Is(err, errParamsMismatch) || !errors.As(err, &detail) {
+	_, err := loadCatalogue().Text(i18n.English, msgErrRequired, params{"bogus": 1})
+	var detail localized.ParamsError
+	if !errors.Is(err, localized.ErrParamsMismatch) || !errors.As(err, &detail) {
 		t.Fatalf("a parameter mismatch lost its sentinel or its detail: %v", err)
 	}
 	if detail.key != msgErrRequired || len(detail.given) != 1 || detail.given[0] != "bogus" {

@@ -1,0 +1,124 @@
+package localized
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"slices"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
+)
+
+var (
+	ErrUndeclaredKey  = errors.New("localized: message key not declared")
+	ErrParamsMismatch = errors.New("localized: message params do not match the key")
+	ErrLocales        = errors.New("localized: locales")
+)
+
+// Formatter is a parameter that renders itself in the language of the message it fills.
+type Formatter interface {
+	Format(lang i18n.Language) any
+}
+
+// Catalogue is the message catalogue of one package, checked against the params each key declares.
+type Catalogue struct {
+	cat    *i18n.Catalog
+	fields func(Key) []string
+	err    error
+}
+
+// LoadCatalogue builds the catalogue of the locales directory of fsys, checking params with fields.
+func LoadCatalogue(fsys fs.FS, fields func(Key) []string) Catalogue {
+	cat, err := language.LoadCatalog(nil, fsys)
+	if err != nil {
+		return Catalogue{fields: fields, err: fmt.Errorf("%w: %w", ErrLocales, err)}
+	}
+	return Catalogue{cat: cat, fields: fields}
+}
+
+// Broken returns a catalogue whose every lookup fails with err.
+func Broken(err error) Catalogue {
+	return Catalogue{err: err}
+}
+
+func (c Catalogue) Text(lang i18n.Language, key Key, params Params) (string, error) {
+	if c.err != nil {
+		return "", c.err
+	}
+	if !c.cat.Has(string(key)) {
+		return "", fmt.Errorf("%q: %w", key, ErrUndeclaredKey)
+	}
+	fields := c.fields(key)
+	if !namesExactly(fields, params) {
+		detail := ParamsError{key: key, declared: fields, given: slices.Sorted(maps.Keys(params))}
+		return "", fmt.Errorf("%w: %w", ErrParamsMismatch, detail)
+	}
+	return c.cat.Message(lang, string(key), formatted(lang, params))
+}
+
+// For returns a translator that renders every message in lang.
+func (c Catalogue) For(lang i18n.Language) *Translator {
+	return &Translator{lang: lang, cat: c, err: c.err}
+}
+
+type Translator struct {
+	lang i18n.Language
+	cat  Catalogue
+	err  error
+}
+
+func (t *Translator) Lang() i18n.Language {
+	return t.lang
+}
+
+func (t *Translator) Text(key Key, params Params) string {
+	text, err := t.cat.Text(t.lang, key, params)
+	if err != nil {
+		if t.err == nil {
+			t.err = err
+		}
+		return string(key)
+	}
+	return text
+}
+
+func (t *Translator) Err() error {
+	return t.err
+}
+
+// ParamsError reports a call whose params do not match the key declaration.
+type ParamsError struct {
+	key      Key
+	declared []string
+	given    []string
+}
+
+func (detail ParamsError) Error() string {
+	return fmt.Sprintf("%q takes %v, given %v", detail.key, detail.declared, detail.given)
+}
+
+func namesExactly(fields []string, params Params) bool {
+	if len(fields) != len(params) {
+		return false
+	}
+	for name := range params {
+		if !slices.Contains(fields, name) {
+			return false
+		}
+	}
+	return true
+}
+
+func formatted(lang i18n.Language, params Params) Params {
+	out := make(Params, len(params))
+	for name, value := range params {
+		if formatter, ok := value.(Formatter); ok {
+			out[name] = formatter.Format(lang)
+			continue
+		}
+		out[name] = value
+	}
+	return out
+}

@@ -77,73 +77,41 @@ func (s *Store) Append(connection string, record any) error {
 
 // Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less, with the number of lines too long to read back that it skipped.
 func (s *Store) Read(connection string, limit int) ([]json.RawMessage, int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	path := s.path(connection)
-	older, skippedOlder, err := readLines(path + rotatedSuffix)
+	var records []json.RawMessage
+	skipped := 0
+	err := s.visitSnapshot(connection, func(source io.Reader) (bool, error) {
+		sectionRecords, sectionSkipped, err := scanJournal(source)
+		records = append(records, sectionRecords...)
+		skipped += sectionSkipped
+		return false, err
+	})
 	if err != nil {
 		return nil, 0, err
 	}
-	current, skippedCurrent, err := readLines(path)
-	if err != nil {
-		return nil, 0, err
-	}
-	records := slices.Concat(older, current)
 	if limit > 0 && len(records) > limit {
 		records = slices.Clone(records[len(records)-limit:])
 	}
-	return records, skippedOlder + skippedCurrent, nil
+	return records, skipped, nil
 }
 
 // HasCalls reports whether connection has a valid record, skipping the lines too long to read back.
 func (s *Store) HasCalls(connection string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	path := s.path(connection)
-	for _, candidate := range []string{path + rotatedSuffix, path} {
-		found, err := hasRecord(candidate)
-		if err != nil || found {
-			return found, err
-		}
-	}
-	return false, nil
-}
-
-// SkippedLines reports how many lines of connection, across its rotated and current journal, are too long to read back.
-func (s *Store) SkippedLines(connection string) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	path := s.path(connection)
-	older, err := countSkipped(path + rotatedSuffix)
-	if err != nil {
-		return 0, err
-	}
-	current, err := countSkipped(path)
-	if err != nil {
-		return 0, err
-	}
-	return older + current, nil
-}
-
-func hasRecord(path string) (bool, error) {
 	found := false
-	err := scanFile(path, func(source io.Reader) error {
-		var scanErr error
-		found, scanErr = containsRecord(source)
-		return scanErr
+	err := s.visitSnapshot(connection, func(source io.Reader) (bool, error) {
+		var err error
+		found, err = containsRecord(source)
+		return found, err
 	})
 	return found, err
 }
 
-func countSkipped(path string) (int, error) {
+// SkippedLines reports how many lines of connection, across its rotated and current journal, are too long to read back.
+func (s *Store) SkippedLines(connection string) (int, error) {
 	skipped := 0
-	err := scanFile(path, func(source io.Reader) error {
-		return forEachLine(source, func(_ []byte, tooLong bool) bool {
-			if tooLong {
-				skipped++
-			}
-			return false
-		})
+	err := s.visitSnapshot(connection, func(source io.Reader) (bool, error) {
+		sectionSkipped, err := countSkipped(source)
+		skipped += sectionSkipped
+		return false, err
 	})
 	if err != nil {
 		return 0, err
@@ -151,16 +119,70 @@ func countSkipped(path string) (int, error) {
 	return skipped, nil
 }
 
-func scanFile(path string, scan func(source io.Reader) error) error {
+type journalPart struct {
+	file   *os.File
+	source *io.SectionReader
+}
+
+func (s *Store) visitSnapshot(connection string, visitPart func(source io.Reader) (bool, error)) error {
+	parts, err := s.snapshot(connection)
+	if err != nil {
+		return err
+	}
+	return errors.Join(visitParts(parts, visitPart), closeParts(parts))
+}
+
+func (s *Store) snapshot(connection string) ([]journalPart, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return openParts(s.path(connection))
+}
+
+func openParts(path string) ([]journalPart, error) {
+	var parts []journalPart
+	for _, candidate := range []string{path + rotatedSuffix, path} {
+		part, found, err := openPart(candidate)
+		if err != nil {
+			return nil, errors.Join(err, closeParts(parts))
+		}
+		if found {
+			parts = append(parts, part)
+		}
+	}
+	return parts, nil
+}
+
+func openPart(path string) (journalPart, bool, error) {
 	file, err := os.Open(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return journalPart{}, false, nil
 	}
 	if err != nil {
-		return fmt.Errorf("open connection journal: %w", err)
+		return journalPart{}, false, fmt.Errorf("open connection journal: %w", err)
 	}
-	scanErr := scan(file)
-	return errors.Join(scanErr, file.Close())
+	info, err := file.Stat()
+	if err != nil {
+		return journalPart{}, false, errors.Join(fmt.Errorf("inspect connection journal: %w", err), file.Close())
+	}
+	return journalPart{file: file, source: io.NewSectionReader(file, 0, info.Size())}, true, nil
+}
+
+func visitParts(parts []journalPart, visitPart func(source io.Reader) (bool, error)) error {
+	for _, part := range parts {
+		stop, err := visitPart(part.source)
+		if stop || err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func closeParts(parts []journalPart) error {
+	var errs []error
+	for _, part := range parts {
+		errs = append(errs, part.file.Close())
+	}
+	return errors.Join(errs...)
 }
 
 func containsRecord(source io.Reader) (bool, error) {
@@ -170,6 +192,17 @@ func containsRecord(source io.Reader) (bool, error) {
 		return found
 	})
 	return found, err
+}
+
+func countSkipped(source io.Reader) (int, error) {
+	skipped := 0
+	err := forEachLine(source, func(_ []byte, tooLong bool) bool {
+		if tooLong {
+			skipped++
+		}
+		return false
+	})
+	return skipped, err
 }
 
 func (s *Store) path(connection string) string {
@@ -225,20 +258,6 @@ func endsWithNewline(file *os.File) (bool, error) {
 		return false, fmt.Errorf("read connection journal tail: %w", err)
 	}
 	return last[0] == '\n', nil
-}
-
-func readLines(path string) ([]json.RawMessage, int, error) {
-	var records []json.RawMessage
-	skipped := 0
-	err := scanFile(path, func(source io.Reader) error {
-		var scanErr error
-		records, skipped, scanErr = scanJournal(source)
-		return scanErr
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-	return records, skipped, nil
 }
 
 func scanJournal(source io.Reader) ([]json.RawMessage, int, error) {

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type entry struct {
@@ -479,5 +481,115 @@ func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
 				t.Fatalf("SkippedLines = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+const writeWaitLimit = 10 * time.Second
+
+type readOutcome struct {
+	records []json.RawMessage
+	err     error
+}
+
+type heldRead struct {
+	gate    chan struct{}
+	outcome chan readOutcome
+}
+
+func startHeldRead(t *testing.T, store *Store, connection string) *heldRead {
+	t.Helper()
+	held := &heldRead{gate: make(chan struct{}), outcome: make(chan readOutcome, 1)}
+	entered := make(chan struct{})
+	go func() {
+		var records []json.RawMessage
+		firstPart := true
+		err := store.visitSnapshot(connection, func(source io.Reader) (bool, error) {
+			if firstPart {
+				firstPart = false
+				close(entered)
+				<-held.gate
+			}
+			sectionRecords, _, err := scanJournal(source)
+			records = append(records, sectionRecords...)
+			return false, err
+		})
+		held.outcome <- readOutcome{records: records, err: err}
+	}()
+	<-entered
+	return held
+}
+
+func (h *heldRead) finish() readOutcome {
+	close(h.gate)
+	return <-h.outcome
+}
+
+func appendWhileReadHeld(t *testing.T, store *Store, connection string, record any) {
+	t.Helper()
+	appended := make(chan error, 1)
+	go func() {
+		appended <- store.Append(connection, record)
+	}()
+	select {
+	case err := <-appended:
+		if err != nil {
+			t.Fatalf("Append: %v", err)
+		}
+	case <-time.After(writeWaitLimit):
+		t.Fatal("Append waited for a read in progress")
+	}
+}
+
+func TestAppendDoesNotWaitForAReadInProgress(t *testing.T) {
+	store, _ := openStore(t)
+	appendAll(t, store, "provider:arbor", entry{Seq: 1})
+
+	held := startHeldRead(t, store, "provider:arbor")
+	appendWhileReadHeld(t, store, "provider:arbor", entry{Seq: 2})
+	if out := held.finish(); out.err != nil {
+		t.Fatalf("held read: %v", out.err)
+	}
+}
+
+func TestReadIgnoresRecordsAppendedAfterItStarted(t *testing.T) {
+	store, _ := openStore(t)
+	appendAll(t, store, "provider:arbor", entry{Seq: 1})
+
+	held := startHeldRead(t, store, "provider:arbor")
+	appendWhileReadHeld(t, store, "provider:arbor", entry{Seq: 2})
+	out := held.finish()
+	if out.err != nil {
+		t.Fatalf("held read: %v", out.err)
+	}
+	if got := decodeSeqs(t, out.records); !slices.Equal(got, []int{1}) {
+		t.Fatalf("read %v, want the snapshot [1] taken before the append", got)
+	}
+}
+
+func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
+	store, _ := openStore(t)
+	padding := strings.Repeat("x", 600<<10)
+	appendAll(t, store, "provider:arbor",
+		entry{Seq: 1, Padding: padding},
+		entry{Seq: 2, Padding: padding},
+		entry{Seq: 3},
+	)
+
+	held := startHeldRead(t, store, "provider:arbor")
+	appendWhileReadHeld(t, store, "provider:arbor", entry{Seq: 4, Padding: padding})
+	out := held.finish()
+	if out.err != nil {
+		t.Fatalf("held read: %v", out.err)
+	}
+	if got := decodeSeqs(t, out.records); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Fatalf("read %v across a rotation during the read, want the snapshot [1 2 3]", got)
+	}
+
+	records, _, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); !slices.Equal(got, []int{2, 3, 4}) {
+		t.Fatalf("read %v after the rotation, want [2 3 4]", got)
 	}
 }

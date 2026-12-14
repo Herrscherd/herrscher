@@ -59,6 +59,23 @@ func TestBranchResolutionReportsACanceledContextAsTheCancellation(t *testing.T) 
 	requireCancellationNotBranch(t, "endTarget", err)
 }
 
+func TestBranchResolutionReportsAnUnbornBranchAsUnpushed(t *testing.T) {
+	dir := prRemoteFixture(t)
+	p := endPRs(t, endState(t, filepath.Join(t.TempDir(), "state.json"), dir), nil)
+	want := endText(t, clitext.SessionPRUnpushed, clitext.Params{clitext.ParamBranch: "master"})
+	_, err := p.pushedBranch(t.Context(), i18n.English, dir, prRepoRef(t), nil)
+	if !errors.Is(err, errPRBranchUnpushed) || err.Error() != want {
+		t.Fatalf("pushedBranch on an unborn branch = %v, want %q as the unpushed verdict", err, want)
+	}
+}
+
+func TestBranchPushedKeepsAGitFailureOutOfTheUnbornVerdict(t *testing.T) {
+	pushed, err := branchPushed(t.Context(), t.TempDir(), "master", nil)
+	if err == nil || errors.Is(err, errPRBranchUnpushed) || pushed {
+		t.Fatalf("branchPushed outside a repository = %v, %v, want a git failure and no unpushed verdict", pushed, err)
+	}
+}
+
 func requireCancellationNotBranch(t *testing.T, step string, err error) {
 	t.Helper()
 	if !errors.Is(err, context.Canceled) || errors.Is(err, errPRBranchUnpushed) || errors.Is(err, errSessionEndDetached) {

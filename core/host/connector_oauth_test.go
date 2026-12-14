@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -85,6 +86,7 @@ func (p *oauthProvider) linkIn(text string) string {
 }
 
 type memoryOAuthTokens struct {
+	mu    sync.Mutex
 	slots map[string]oauthflow.Tokens
 }
 
@@ -93,7 +95,7 @@ func newMemoryOAuthTokens() *memoryOAuthTokens {
 }
 
 func (m *memoryOAuthTokens) Load(_ context.Context, slot string) (oauthflow.Tokens, error) {
-	tokens, held := m.slots[slot]
+	tokens, held := m.lookup(slot)
 	if !held {
 		return oauthflow.Tokens{}, oauthflow.ErrNoTokens
 	}
@@ -101,13 +103,34 @@ func (m *memoryOAuthTokens) Load(_ context.Context, slot string) (oauthflow.Toke
 }
 
 func (m *memoryOAuthTokens) Save(_ context.Context, slot string, tokens oauthflow.Tokens) error {
-	m.slots[slot] = tokens
+	m.put(slot, tokens)
 	return nil
 }
 
 func (m *memoryOAuthTokens) Forget(_ context.Context, slot string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	delete(m.slots, slot)
 	return nil
+}
+
+func (m *memoryOAuthTokens) lookup(slot string) (oauthflow.Tokens, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	tokens, held := m.slots[slot]
+	return tokens, held
+}
+
+func (m *memoryOAuthTokens) put(slot string, tokens oauthflow.Tokens) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.slots[slot] = tokens
+}
+
+func (m *memoryOAuthTokens) count() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.slots)
 }
 
 func newOAuthAddRig(t *testing.T, provider *oauthProvider) (connRig, *memoryOAuthTokens) {
@@ -193,7 +216,7 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	if _, err := os.Stat(ledger); !os.IsNotExist(err) {
 		t.Fatalf("the ledger still notes a link after the sign in ended: %v", err)
 	}
-	if held := tokens.slots[connectorTokenSlot("box")]; held.AccessToken != "AT-host" || held.RefreshToken != "RT-host" {
+	if held, _ := tokens.lookup(connectorTokenSlot("box")); held.AccessToken != "AT-host" || held.RefreshToken != "RT-host" {
 		t.Fatalf("the vault holds %v, want the tokens of the sign in", held)
 	}
 	drive, err := rig.catalog.Find("box")
@@ -265,8 +288,8 @@ func TestAnOAuthAddIsRefusedUnlessTheOperatorAllowsIt(t *testing.T) {
 	if runs := rig.fake.SignIns(); len(runs) != 0 {
 		t.Fatalf("a refused oauth add ran a sign in: %d", len(runs))
 	}
-	if len(tokens.slots) != 0 {
-		t.Fatalf("a refused oauth add stored tokens: %d slots", len(tokens.slots))
+	if tokens.count() != 0 {
+		t.Fatalf("a refused oauth add stored tokens: %d slots", tokens.count())
 	}
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("a refused oauth add posted a link: %q", private)
@@ -325,8 +348,8 @@ func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T)
 		}
 		rig.fake.Put(t, name, "notes.md", "kept")
 	}
-	tokens.slots[connectorTokenSlot("revoked")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"}
-	tokens.slots[connectorTokenSlot("fine")] = oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)}
+	tokens.put(connectorTokenSlot("revoked"), oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"})
+	tokens.put(connectorTokenSlot("fine"), oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)})
 	provider.refuseRefresh.Store(true)
 
 	out, err := rig.dispatch(t, "alpha", "ls", "revoked")
@@ -336,13 +359,13 @@ func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T)
 	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove revoked") {
 		t.Fatalf("the operator was not told to sign the revoked instance in again: %q", rig.gateway.received())
 	}
-	if _, held := tokens.slots[connectorTokenSlot("revoked")]; held {
+	if _, held := tokens.lookup(connectorTokenSlot("revoked")); held {
 		t.Fatal("the tokens of the refused instance are still held")
 	}
 	if _, err := rig.dispatch(t, "alpha", "ls", "fine"); err != nil {
 		t.Fatalf("ls of the other instance: %v", err)
 	}
-	if held := tokens.slots[connectorTokenSlot("fine")]; held.AccessToken != "AT-live" {
+	if held, _ := tokens.lookup(connectorTokenSlot("fine")); held.AccessToken != "AT-live" {
 		t.Fatalf("the other instance's tokens changed: %v", held)
 	}
 }
@@ -355,8 +378,8 @@ func TestTheListMarksAnInstanceToReconnectOnlyAfterARealRefusal(t *testing.T) {
 			t.Fatalf("Add(%s): %v", name, err)
 		}
 	}
-	tokens.slots[connectorTokenSlot("revoked")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"}
-	tokens.slots[connectorTokenSlot("fine")] = oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)}
+	tokens.put(connectorTokenSlot("revoked"), oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-old"})
+	tokens.put(connectorTokenSlot("fine"), oauthflow.Tokens{AccessToken: "AT-live", RefreshToken: "RT-live", Expiry: time.Now().Add(time.Hour)})
 	provider.refuseRefresh.Store(true)
 
 	before, err := rig.dispatch(t, "alpha", "list")
@@ -395,13 +418,13 @@ func TestATransientRefreshFailureKeepsTheTokensAndTellsNobody(t *testing.T) {
 		t.Fatalf("Add: %v", err)
 	}
 	rig.fake.Put(t, "flaky", "notes.md", "kept")
-	tokens.slots[connectorTokenSlot("flaky")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"}
+	tokens.put(connectorTokenSlot("flaky"), oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"})
 	provider.refreshStatus.Store(http.StatusServiceUnavailable)
 
 	if _, err := rig.dispatch(t, "alpha", "ls", "flaky"); err == nil {
 		t.Fatal("ls during a provider outage succeeded")
 	}
-	if held := tokens.slots[connectorTokenSlot("flaky")]; held.RefreshToken != "RT-kept" {
+	if held, _ := tokens.lookup(connectorTokenSlot("flaky")); held.RefreshToken != "RT-kept" {
 		t.Fatalf("the tokens after a transient failure = %v, want them kept", held)
 	}
 	if received := strings.Join(rig.gateway.received(), "\n"); strings.Contains(received, "alpha remove flaky") {
@@ -423,13 +446,13 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 		t.Fatalf("Add: %v", err)
 	}
 	rig.fake.Put(t, "walled", "notes.md", "kept")
-	tokens.slots[connectorTokenSlot("walled")] = oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"}
+	tokens.put(connectorTokenSlot("walled"), oauthflow.Tokens{AccessToken: "AT-old", RefreshToken: "RT-kept"})
 	provider.refreshStatus.Store(http.StatusForbidden)
 
 	if _, err := rig.dispatch(t, "alpha", "ls", "walled"); err == nil {
 		t.Fatal("ls under an unnamed refusal succeeded")
 	}
-	held := tokens.slots[connectorTokenSlot("walled")]
+	held, _ := tokens.lookup(connectorTokenSlot("walled"))
 	if held.RefreshToken != "RT-kept" || !held.NeedsSignIn {
 		t.Fatalf("the tokens after an unnamed refusal = %v, want them kept and marked to sign in again", held)
 	}
@@ -501,7 +524,7 @@ func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(
 	provider.refuseRevoke.Store(true)
 	rig, tokens := newOAuthAddRig(t, provider)
 	addOAuthInstance(t, rig, "box")
-	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+	tokens.put(connectorTokenSlot("box"), oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"})
 
 	out, err := removeOAuthInstance(t, rig)
 	if err != nil {
@@ -510,7 +533,7 @@ func TestRemovingAnOAuthInstanceWarnsWhenTheProviderDoesNotConfirmTheRevocation(
 	if _, unconfirmed := removalReplies(t, "box"); !containsAny(out, unconfirmed) {
 		t.Fatalf("alpha remove box answered %q, want the warning that the provider did not confirm the revocation", out)
 	}
-	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
+	if _, held := tokens.lookup(connectorTokenSlot("box")); held {
 		t.Fatal("the tokens of the removed instance are still held")
 	}
 }
@@ -519,7 +542,7 @@ func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRig(t, provider)
 	addOAuthInstance(t, rig, "box")
-	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+	tokens.put(connectorTokenSlot("box"), oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"})
 
 	out, err := removeOAuthInstance(t, rig)
 	if err != nil {
@@ -528,7 +551,7 @@ func TestRemovingAnOAuthInstanceReportsAConfirmedRevocation(t *testing.T) {
 	if plain, unconfirmed := removalReplies(t, "box"); !containsAny(out, plain) || containsAny(out, unconfirmed) {
 		t.Fatalf("alpha remove box answered %q, want the plain disconnection without a warning", out)
 	}
-	if _, held := tokens.slots[connectorTokenSlot("box")]; held {
+	if _, held := tokens.lookup(connectorTokenSlot("box")); held {
 		t.Fatal("the tokens of the removed instance are still held")
 	}
 }
@@ -571,7 +594,7 @@ func TestRemovingAnOAuthInstanceKeepsTheWarningWhenItFailsAndWhenItIsRunAgain(t 
 	provider.refuseRevoke.Store(true)
 	rig, tokens := newOAuthAddRig(t, provider)
 	addOAuthInstance(t, rig, "box")
-	tokens.slots[connectorTokenSlot("box")] = oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"}
+	tokens.put(connectorTokenSlot("box"), oauthflow.Tokens{AccessToken: "AT-box", RefreshToken: "RT-box"})
 	rig.fake.SetForgetBroken(true)
 
 	out, err := removeOAuthInstance(t, rig)

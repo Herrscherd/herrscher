@@ -377,6 +377,20 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 }
 
+func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSession(state.Session{Name: "a", ChannelID: "c1"}); err != nil {
+		t.Fatal(err)
+	}
+	verb := sessionWatchVerb(newHostMessages(), st, newEventJournalFrom(journalTestBase))
+	for _, flag := range []string{paramHistory, paramSinceTurn} {
+		_, err := verb.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "a", flag: "1"}})
+		if !errors.Is(err, errSessionWatchLocalOnly) {
+			t.Fatalf("session watch --%s on the daemon = %v, want the local only refusal", flag, err)
+		}
+	}
+}
+
 func TestSessionWatchVerb(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSession(state.Session{Name: "a", ChannelID: "c1"}); err != nil {

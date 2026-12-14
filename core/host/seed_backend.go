@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -40,6 +41,7 @@ type BackendRequest struct {
 
 	mcpConfig sessionMCPConfig
 	resolver  remoteBackendResolver
+	leases    *leaseMemo
 }
 
 func (req BackendRequest) remoteResolver(messages *hostMessages) (remoteBackendResolver, error) {
@@ -76,7 +78,15 @@ func buildBackendFor(ctx context.Context, messages *hostMessages, req BackendReq
 	return lease.Wrap(backend, release), nil
 }
 
+func (req BackendRequest) withLeaseMemo() BackendRequest {
+	if req.leases == nil {
+		req.leases = &leaseMemo{}
+	}
+	return req
+}
+
 func buildBackend(ctx context.Context, messages *hostMessages, req BackendRequest) (contracts.Backend, func(), error) {
+	req = req.withLeaseMemo()
 	plugins := req.backendPlugins()
 	if req.ModelID == "" && ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
 		return nil, noRelease, errGatewayOnlyNoModel
@@ -91,7 +101,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	}
 	failWith := func(err error) (contracts.Backend, func(), error) {
 		route.lease()()
-		return nil, noRelease, err
+		return nil, noRelease, errors.Join(err, req.refundOnceGrant())
 	}
 	remote, err := req.remoteResolver(messages)
 	if err != nil {
@@ -131,7 +141,7 @@ func buildBackend(ctx context.Context, messages *hostMessages, req BackendReques
 	backend, err = plugin.Backend(ctx, cfg)
 	if err != nil {
 		release()
-		return nil, noRelease, err
+		return nil, noRelease, errors.Join(err, req.refundOnceGrant())
 	}
 	return backend, release, nil
 }

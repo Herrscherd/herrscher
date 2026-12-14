@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -24,6 +25,7 @@ const (
 	moveRestartGrace = 5 * time.Second
 	moveWaitPoll     = 200 * time.Millisecond
 	moveWaitLimit    = 30 * time.Minute
+	moveRunLimit     = 30 * time.Minute
 )
 
 var (
@@ -36,6 +38,8 @@ var (
 	errMoveRunDir         = errors.New("the session runs in a subdirectory of its worktree: that layout cannot move yet")
 	errMoveNotGit         = errors.New("the destination project is not a git repository: nothing to carry the session into")
 	errMoveHandoffRefused = errors.New("the destination did not take the conversation handoff")
+	errMoveStopping       = errors.New("the daemon is stopping: ask for the move again once it is back")
+	errMovePending        = errors.New("a move of this session already waits for the end of its turn: wait for it to run before asking again")
 )
 
 type moveTarget struct {
@@ -51,6 +55,7 @@ type moveWaitPolicy struct {
 
 type moveDeps struct {
 	cliMessages *clitext.Messages
+	messages    *hostMessages
 	lang        languageSource
 	store       *state.State
 	wait        moveWaitPolicy
@@ -60,19 +65,84 @@ type moveDeps struct {
 	setMoved    func(name, host, worktree, token string) error
 	restart     func(sess state.Session) error
 	handoff     func(ctx context.Context, name string) bool
+	seed        func(name, task string) bool
+	runs        *moveRuns
+	spawn       func(run func(ctx context.Context)) bool
 }
 
 type moveServices struct {
-	reserve func(ctx context.Context, host string) (*state.HostSlot, error)
-	sides   func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
-	claim   func(session string) (func(), bool)
-	restart func(sess state.Session) error
-	handoff func(ctx context.Context, name string) bool
+	messages *hostMessages
+	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
+	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	claim    func(session string) (func(), bool)
+	restart  func(sess state.Session) error
+	handoff  func(ctx context.Context, name string) bool
+	seed     func(name, task string) bool
 }
 
-func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *state.State, services moveServices) moveDeps {
+type moveRuns struct {
+	begin   func() (context.Context, context.CancelFunc)
+	mu      sync.Mutex
+	pending map[string]bool
+	closed  bool
+	running sync.WaitGroup
+}
+
+func newMoveRuns(lifetime context.Context) *moveRuns {
+	return &moveRuns{
+		begin: func() (context.Context, context.CancelFunc) {
+			return context.WithCancel(lifetime)
+		},
+		pending: make(map[string]bool),
+	}
+}
+
+func (r *moveRuns) claimDeferred(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.pending[name] {
+		return false
+	}
+	r.pending[name] = true
+	return true
+}
+
+func (r *moveRuns) releaseDeferred(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.pending, name)
+}
+
+func (r *moveRuns) start(run func(ctx context.Context)) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return false
+	}
+	r.running.Go(func() {
+		ctx, cancel := r.begin()
+		defer cancel()
+		run(ctx)
+	})
+	return true
+}
+
+func (r *moveRuns) stopped() <-chan struct{} {
+	r.mu.Lock()
+	r.closed = true
+	r.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.running.Wait()
+	}()
+	return done
+}
+
+func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *state.State, runs *moveRuns, services moveServices) moveDeps {
 	return moveDeps{
 		cliMessages: cliMessages,
+		messages:    services.messages,
 		lang:        lang,
 		store:       store,
 		wait:        moveWaitPolicy{poll: moveWaitPoll, limit: moveWaitLimit},
@@ -82,6 +152,9 @@ func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *stat
 		setMoved:    store.SetMovedSession,
 		restart:     services.restart,
 		handoff:     services.handoff,
+		seed:        services.seed,
+		runs:        runs,
+		spawn:       runs.start,
 	}
 }
 
@@ -96,17 +169,19 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string) contracts.Cmd {
-	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, moveServices{
-		reserve: placer.reserveMoveSlot,
-		sides:   placer.moveSidesFor,
-		claim:   sessions.claimIdle,
+func sessionMoveCmd(cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.Cmd {
+	return sessionMoveVerb(newMoveDeps(cliMessages, lang, store, runs, moveServices{
+		messages: placer.messages,
+		reserve:  placer.reserveMoveSlot,
+		sides:    placer.moveSidesFor,
+		claim:    sessions.claimIdle,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},
 		handoff: func(ctx context.Context, name string) bool {
 			return manager.DeliverHandoff(ctx, store.Log(), sessions.Seed, state.TranscriptPath(partDir, name), name)
 		},
+		seed: sessions.Seed,
 	}))
 }
 
@@ -142,20 +217,45 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if sess.Host == destination {
 		return "", errMoveSameHost
 	}
-	if destination != "" {
-		host, ok := d.store.FindHost(destination)
-		if !ok {
-			return "", unknownHost(d.store, destination, "")
-		}
-		if err := checkProject(host, sess.Project); err != nil {
-			return "", err
-		}
+	if err := d.checkDestination(destination, sess.Project); err != nil {
+		return "", err
 	}
-	release, err := d.claimTurn(ctx, name, input.Bool(paramMoveWait))
+	if principalOf(ctx).Session == name {
+		if !d.runs.claimDeferred(name) {
+			return "", errMovePending
+		}
+		if !d.spawn(d.deferred(name, destination)) {
+			d.runs.releaseDeferred(name)
+			return "", errMoveStopping
+		}
+		return d.deferredReply(name, destination), nil
+	}
+	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))
+}
+
+func (d moveDeps) checkDestination(destination, project string) error {
+	if destination == "" {
+		return nil
+	}
+	host, ok := d.store.FindHost(destination)
+	if !ok {
+		return unknownHost(d.store, destination, "")
+	}
+	return checkProject(host, project)
+}
+
+func (d moveDeps) execute(ctx context.Context, name, destination string, wait bool) (string, error) {
+	release, err := d.claimTurn(ctx, name, wait)
 	if err != nil {
 		return "", err
 	}
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, moveRunLimit)
+	defer cancel()
+	sess, err := d.checkAtExecution(name, destination)
+	if err != nil {
+		return "", err
+	}
 	slot, err := d.reserve(ctx, destination)
 	if err != nil {
 		return "", err
@@ -177,6 +277,56 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 		return "", moveFailure(err)
 	}
 	return d.reply(name, destination, outcome, sess), nil
+}
+
+func (d moveDeps) checkAtExecution(name, destination string) (state.Session, error) {
+	sess, found := d.store.FindSession(name)
+	if !found {
+		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	if sess.Host == destination {
+		return state.Session{}, errMoveSameHost
+	}
+	return sess, d.checkDestination(destination, sess.Project)
+}
+
+func (d moveDeps) deferred(name, destination string) func(ctx context.Context) {
+	return func(ctx context.Context) {
+		defer d.runs.releaseDeferred(name)
+		if _, err := d.execute(ctx, name, destination, true); err != nil {
+			d.reportDeferred(ctx, name, destination, err)
+		}
+	}
+}
+
+func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, err error) {
+	host := hostLabel(destination)
+	lang := namedSessionLanguage(d.store, name, d.lang())
+	d.store.Log().Warn("session move deferred to the end of its turn failed", "session", name, "host", host, "err", err)
+	reason := localizeHostError(d.messages, d.cliMessages, lang, err).Error()
+	notice := replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
+		clitext.ParamName: name,
+		clitext.ParamHost: host,
+		clitext.ParamErr:  reason,
+	})
+	if !manager.DeliverSeed(ctx, d.seed, name, notice) {
+		d.store.Log().Warn("session move notice not delivered", "session", name)
+	}
+}
+
+func (d moveDeps) deferredReply(name, destination string) string {
+	lang := namedSessionLanguage(d.store, name, d.lang())
+	return replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferred, clitext.Params{
+		clitext.ParamName: name,
+		clitext.ParamHost: hostLabel(destination),
+	})
+}
+
+func hostLabel(destination string) string {
+	if destination == "" {
+		return state.LocalHost
+	}
+	return destination
 }
 
 func (d moveDeps) claimTurn(ctx context.Context, name string, wait bool) (func(), error) {
@@ -482,10 +632,7 @@ func createAt(ctx context.Context, want string, create func(context.Context) (st
 func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, sess state.Session) string {
 	lang := namedSessionLanguage(d.store, sess.Name, d.lang())
 	text := replyText(d.cliMessages, lang)
-	host := destination
-	if host == "" {
-		host = state.LocalHost
-	}
+	host := hostLabel(destination)
 	key := clitext.Key(clitext.SessionMoved)
 	if !outcome.Resumed {
 		key = clitext.Key(clitext.SessionMovedNoResume)

@@ -204,16 +204,24 @@ func (e *SessionLimitError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeSessionLimit, Args: []contracts.Arg{contracts.Count(e.Max)}}
 }
 
-type localizedFailure struct {
-	*localized.Error
+type failureError struct {
+	failure *localized.Error
 }
 
-func (e localizedFailure) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.Error())}}
+func (e failureError) Error() string {
+	return e.failure.Error()
+}
+
+func (e failureError) Unwrap() error {
+	return e.failure
+}
+
+func (e failureError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", e.failure.Error())}}
 }
 
 func wrapFailure(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, causes ...error) error {
-	return localizedFailure{localized.Wrap(messages, lang, errors.Join(causes...), key, params)}
+	return failureError{failure: localized.Wrap(messages, lang, errors.Join(causes...), key, params)}
 }
 
 func (h *Handler) failure(key clitext.Key, params clitext.Params, causes ...error) error {

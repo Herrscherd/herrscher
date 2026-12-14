@@ -70,12 +70,8 @@ func requireRevoke(ctx context.Context, store *state.State, connID, session stri
 	return errConnectionRight
 }
 
-func grantorOf(ctx context.Context, store *state.State) string {
-	principal := principalOf(ctx)
-	if person := personOf(store, principal); person != "" {
-		return person
-	}
-	return state.LocalPersonID
+func grantorOf(ctx context.Context, store *state.State) (string, error) {
+	return requiredPersonOf(store, principalOf(ctx))
 }
 
 const shareArgCount = 2
@@ -134,13 +130,17 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
+	grantor, err := grantorOf(ctx, store)
+	if err != nil {
+		return "", err
+	}
 	share := state.Share{
 		Connection: connID,
 		Kind:       state.ShareToPerson,
 		Target:     person,
 		Level:      string(level),
 		Origin:     state.ShareOriginCommand,
-		GrantedBy:  grantorOf(ctx, store),
+		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
 	}
 	previous, held := store.ShareOf(connID, person)

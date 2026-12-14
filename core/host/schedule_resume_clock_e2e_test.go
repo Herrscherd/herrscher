@@ -14,7 +14,7 @@ func TestScheduleResumeStampsTheInjectedInstant(t *testing.T) {
 	t.Setenv(envSchedulerClock, "2030-01-01T09:00:00Z")
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	ctx := context.Background()
+	ctx := WithLocalOperator(context.Background())
 	for _, args := range [][]string{
 		{"schedule", "add", "--name", "digest", "--agent", "scout", "--every", "30m", "--task", "t"},
 		{"schedule", "pause", "--name", "digest"},

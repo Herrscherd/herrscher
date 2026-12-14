@@ -201,7 +201,7 @@ func assertCreateBanner(t *testing.T, tc createBannerCase) {
 	if tc.shared {
 		in.Args["shared"] = "true"
 	}
-	reply, err := cli.Plain(h.sessionCreateRun(context.Background(), in))
+	reply, err := cli.Plain(h.sessionCreateRun(localCtx(), in))
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
 	}

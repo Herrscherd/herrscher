@@ -28,7 +28,7 @@ func archivedSessionState(t *testing.T) (string, string) {
 	if err := store.SetInstanceID("inst"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "s1", Vendor: backendfixture.Kind, Worktree: worktree, Archived: true}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: backendfixture.Kind, Worktree: worktree, Archived: true}); err != nil {
 		t.Fatal(err)
 	}
 	return statePath, worktree

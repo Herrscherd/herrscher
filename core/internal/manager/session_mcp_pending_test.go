@@ -36,7 +36,7 @@ func TestChangeMCPUseRecordsItsSessionsBeforeRegenerating(t *testing.T) {
 	h, st := refreshHandler(t)
 	hosts := &recordingMCPHosts{fakeHosts: &fakeHosts{name: "far"}, st: st}
 	h.SetHosts(hosts)
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	if err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) }); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestChangeMCPUseRecordsItsSessionsBeforeRegenerating(t *testing.T) {
 func TestChangeMCPUseClearsTheRecordOnceEverySessionRegenerates(t *testing.T) {
 	h, st := refreshHandler(t)
 	h.SetHosts(&fakeHosts{name: "far"})
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	if err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) }); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestChangeMCPUseClearsTheRecordOnceEverySessionRegenerates(t *testing.T) {
 func TestChangeMCPUseKeepsTheRecordWhenTheRollbackFails(t *testing.T) {
 	h, st := refreshHandler(t)
 	h.SetHosts(alwaysFailMCPHosts{&fakeHosts{name: "far"}})
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) })
 	if _, ok := errors.AsType[*MCPRefreshError](err); !ok {
 		t.Fatalf("ChangeMCPUse = %v, want the refresh failure reported", err)
@@ -73,7 +73,7 @@ func TestChangeMCPUseKeepsTheRecordWhenTheRollbackFails(t *testing.T) {
 func TestChangeMCPUseReportsARollbackThatCouldNotPutTheSetBack(t *testing.T) {
 	h, st := refreshHandler(t)
 	h.SetHosts(alwaysFailMCPHosts{&fakeHosts{name: "far"}})
-	addRefreshSession(t, st, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
 	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) })
 	rollback, ok := errors.AsType[*MCPRollbackError](err)
 	if !ok {

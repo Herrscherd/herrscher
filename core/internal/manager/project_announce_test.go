@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -50,7 +49,7 @@ func announcedProjectFixture(t *testing.T) (*Handler, *state.State, *projectChan
 	addProjectFixture(t, st, "other", "web")
 	rec := &projectChangeRecorder{}
 	h.SetProjectChanges(rec)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "shop")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "shop")); err != nil {
 		t.Fatal(err)
 	}
 	return h, st, rec, failing
@@ -58,7 +57,7 @@ func announcedProjectFixture(t *testing.T) (*Handler, *state.State, *projectChan
 
 func TestSessionSetProjectAnnouncesTheChangeOnceAfterTheSave(t *testing.T) {
 	h, st, rec, _ := announcedProjectFixture(t)
-	if _, err := h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "lib")); err != nil {
+	if _, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "lib")); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.projects) != 1 || rec.sessions[0] != "demo" || rec.projects[0] != "lib" {
@@ -78,7 +77,7 @@ func TestSessionSetProjectAnnouncesTheChangeOnceAfterTheSave(t *testing.T) {
 
 func TestSessionSetProjectAnnouncesNothingWhenTheProjectStaysTheSame(t *testing.T) {
 	h, _, rec, _ := announcedProjectFixture(t)
-	if _, err := h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "shop")); err != nil {
+	if _, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "shop")); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.projects) != 0 {
@@ -88,7 +87,7 @@ func TestSessionSetProjectAnnouncesNothingWhenTheProjectStaysTheSame(t *testing.
 
 func TestSessionSetProjectAnnouncesNothingWhenTheMoveIsRefused(t *testing.T) {
 	h, st, rec, _ := announcedProjectFixture(t)
-	_, err := h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "other"))
+	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "other"))
 	if !errors.Is(err, ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
 	}
@@ -103,7 +102,7 @@ func TestSessionSetProjectAnnouncesNothingWhenTheMoveIsRefused(t *testing.T) {
 func TestSessionSetProjectAnnouncesNothingWhenTheSaveFails(t *testing.T) {
 	h, st, rec, failing := announcedProjectFixture(t)
 	*failing = true
-	if _, err := h.sessionSetProjectRun(context.Background(), args("name", "demo", "project", "lib")); err == nil {
+	if _, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "lib")); err == nil {
 		t.Fatal("set-project succeeded although its save failed")
 	}
 	if len(rec.projects) != 0 {

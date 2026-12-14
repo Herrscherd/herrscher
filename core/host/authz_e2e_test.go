@@ -20,7 +20,7 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if addErr := st.AddSession(state.Session{Name: "s1"}); addErr != nil {
+	if addErr := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1"}); addErr != nil {
 		t.Fatalf("AddSession: %v", addErr)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())

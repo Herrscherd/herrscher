@@ -73,7 +73,7 @@ func deadLiveSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) 
 func reconcileArchivedSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) {
 	t.Helper()
 	const name = "archived"
-	if err := h.st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.st.SetArchived(name, true); err != nil {
@@ -99,7 +99,7 @@ func startedSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) {
 		h.mu.Unlock()
 		return errBridgeRefusedStart
 	}
-	sess := state.Session{Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	return func() {
 			_, err := h.goLiveAndPersist(t.Context(), sess, func() error { return nil })
 			if err == nil {

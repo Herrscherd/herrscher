@@ -1,12 +1,13 @@
 package manager
 
 import (
-	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func jsonArgs(kv ...string) contracts.Input {
@@ -30,7 +31,7 @@ func TestProjectVerbsAnswerTheWireFormWithJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _, _ := projectFixture(t, workspace)
-	ctx := context.Background()
+	ctx := localCtx()
 
 	steps := []struct {
 		name string
@@ -66,7 +67,7 @@ func TestProjectVerbsAnswerTheWireFormWithJSON(t *testing.T) {
 
 func TestProjectListWithJSONIsAnEmptyArrayWhenNoProject(t *testing.T) {
 	h, _, _ := projectFixture(t, t.TempDir())
-	res, err := h.projectListRun(context.Background(), jsonArgs())
+	res, err := h.projectListRun(localCtx(), jsonArgs())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestSessionSetProjectAnswersSessionProjectAndRepoWithJSON(t *testing.T) {
 	h, _, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "other", "api")
-	ctx := context.Background()
+	ctx := localCtx()
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "project", "shop")); err != nil {
 		t.Fatal(err)
 	}
@@ -91,5 +92,27 @@ func TestSessionSetProjectAnswersSessionProjectAndRepoWithJSON(t *testing.T) {
 	want := `{"session":"demo","project":"other","repo":"api"}`
 	if got := jsonBody(t, res); got != want {
 		t.Fatalf("set-project --json = %s, want %s", got, want)
+	}
+}
+
+func TestProjectInviteJSONCarriesTheToken(t *testing.T) {
+	h, st := governedShop(t)
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), jsonArgs("project", "shop", "role", "read"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Name  string `json:"name"`
+		Role  string `json:"role"`
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(jsonBody(t, res)), &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.Name != "shop" || view.Role != "read" || view.Token == "" {
+		t.Fatalf("the invitation JSON is %+v, want the project, the role and the token", view)
+	}
+	if len(st.ProjectInvites) == 0 || st.ProjectInvites[len(st.ProjectInvites)-1].Digest != state.InviteDigest(view.Token) {
+		t.Fatal("the token in the JSON is not the one the invitation was issued with")
 	}
 }

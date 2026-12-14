@@ -12,7 +12,7 @@ import (
 
 func seedModeSession(t *testing.T, st *state.State, name, vendor, approvals string) {
 	t.Helper()
-	if err := st.AddSession(state.Session{Name: name, Vendor: vendor, Approvals: approvals}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Vendor: vendor, Approvals: approvals}); err != nil {
 		t.Fatal(err)
 	}
 }

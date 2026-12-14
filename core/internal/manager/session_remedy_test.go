@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,7 +28,7 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := localCtx()
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
 	}

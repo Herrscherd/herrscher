@@ -14,7 +14,7 @@ import (
 
 func TestClosingASessionWhoseFolderAnotherSessionRecordsIsRefusedEvenForced(t *testing.T) {
 	h, wt, repo := homedRenamedHandler(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
 	folder := wt.Path(repo, "alpha")
@@ -22,7 +22,7 @@ func TestClosingASessionWhoseFolderAnotherSessionRecordsIsRefusedEvenForced(t *t
 	if err := os.WriteFile(work, []byte("beta works here"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Name: "beta", ChannelID: "c-beta", Worktree: folder + string(filepath.Separator), Dir: folder}); err != nil {
+	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "c-beta", Worktree: folder + string(filepath.Separator), Dir: folder}); err != nil {
 		t.Fatal(err)
 	}
 

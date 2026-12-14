@@ -10,7 +10,7 @@ import (
 
 func TestOpenTurnMarkAnnouncesAStaleTurnBeforeReplacingIt(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	h.openTurnMark("main", "turn-2")
 
 	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
@@ -27,7 +27,7 @@ func TestOpenTurnMarkKeepsTheStaleMarkWhenItsNoticeIsRefused(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h, st := newMarkHub(t, blocked, state.Session{Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, blocked, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	h.openTurnMark("main", "turn-2")
 
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "turn-1" {
@@ -40,7 +40,7 @@ func TestStaleNoticeIsWrittenOnceWhenALaterOpenCanWrite(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h, st := newMarkHub(t, blocked, state.Session{Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, blocked, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	h.openTurnMark("main", "turn-2")
 	if err := os.Remove(blocked); err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestStaleNoticeSurvivesTheSettlingOfTheTurnThatCouldNotOpen(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newMarkHub(t, blocked, state.Session{Name: "main", InterruptedTurn: "turn-1"})
+	h, _ := newMarkHub(t, blocked, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	h.openTurnMark("main", "turn-2")
 	if err := os.Remove(blocked); err != nil {
 		t.Fatal(err)

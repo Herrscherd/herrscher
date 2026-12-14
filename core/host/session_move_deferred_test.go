@@ -143,7 +143,7 @@ func TestWaitingMoveRetriesTheClaimUntilTheTurnEnds(t *testing.T) {
 	f.deps.wait = moveWaitPolicy{poll: time.Millisecond, limit: time.Minute}
 	input := contracts.Input{Args: map[string]string{paramName: "alpha", paramMoveHost: "spare", paramMoveWait: "true"}}
 
-	if _, err := f.deps.run(t.Context(), input); err != nil {
+	if _, err := f.deps.run(WithLocalOperator(t.Context()), input); err != nil {
 		t.Fatalf("waiting move: %v", err)
 	}
 	if attempts != 3 {

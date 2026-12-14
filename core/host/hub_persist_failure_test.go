@@ -11,7 +11,7 @@ import (
 func TestFailedPersistOfALiveSessionJoinsItsGoroutine(t *testing.T) {
 	h := newTestHub(t)
 	name := "failed-persist-" + newTurnID()
-	sess := state.Session{Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	errPersist := errors.New("persist failed")
 	var done <-chan struct{}
 	h.startBridge = func(state.Session, time.Duration) error {

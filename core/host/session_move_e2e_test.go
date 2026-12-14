@@ -80,7 +80,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSession(state.Session{Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
+	if err := w.st.AddSession(state.Session{Person: state.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject}); err != nil {
 		w.t.Fatal(err)
 	}
 	return path
@@ -139,7 +139,7 @@ func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string,
 		},
 		handoff: func(context.Context, string) bool { return true },
 	})
-	return deps.run(w.t.Context(), moveInput(moveSessionName, host))
+	return deps.run(WithLocalOperator(w.t.Context()), moveInput(moveSessionName, host))
 }
 
 func (w *moveWorld) localSnapshot(path string) string {

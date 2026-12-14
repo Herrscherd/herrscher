@@ -37,7 +37,7 @@ func TestSessionOnAnOverloadedVendorMovesToTheFallbackModelOfAnotherVendor(t *te
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")
@@ -53,7 +53,7 @@ func TestSessionOnAHealthyVendorKeepsTheAgentModel(t *testing.T) {
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")
@@ -69,7 +69,7 @@ func TestSessionOnAnOverloadedVendorIgnoresAFallbackOnTheSameVendor(t *testing.T
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gum-5.6"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, ok := st.FindSession("fresh"); !ok || sess.ModelID == "gum-5.6" {
@@ -90,7 +90,7 @@ func TestRemoteHostIgnoresTheLocalOutage(t *testing.T) {
 		t.Fatalf("set-fallback: %v", err)
 	}
 	h.SetHosts(&fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin", "host", "box", "project", "app")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin", "host", "box", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")
@@ -107,7 +107,7 @@ func TestVendorSwitchAnnouncesTheFallbackModel(t *testing.T) {
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	if !hasNoticeCode(fallback.notices, contracts.CodeAgentVendorDown) {
@@ -123,7 +123,7 @@ func TestFallbackOnAnotherDownVendorKeepsTheAgentModelAndSaysSo(t *testing.T) {
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")

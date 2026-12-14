@@ -77,13 +77,13 @@ func TestEachPersonKeepsTheirOwnInterfaceProfile(t *testing.T) {
 
 func TestTheLocalSocketKeepsTheProfileOfTheLocalPerson(t *testing.T) {
 	profiles := uiTestProfiles(t)
-	if _, err := profiles.set(withLocalPrincipal(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[1]`}}); err != nil {
+	if _, err := profiles.set(WithLocalOperator(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[1]`}}); err != nil {
 		t.Fatalf("set = %v", err)
 	}
 	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != state.LocalPersonID {
 		t.Fatalf("the local socket is %q, want %q", got, state.LocalPersonID)
 	}
-	if got := uiProfileOf(withLocalPrincipal(context.Background()), t, profiles); got != `[1]` {
+	if got := uiProfileOf(WithLocalOperator(context.Background()), t, profiles); got != `[1]` {
 		t.Fatalf("the local socket reads %q, want its profile", got)
 	}
 }
@@ -254,7 +254,7 @@ func TestTheLocalSocketLinkedToAPersonKeepsThatPersonsProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	profiles := newUIProfiles(filepath.Join(dir, uiProfilesDir), store)
-	if _, err := profiles.set(withLocalPrincipal(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[2]`}}); err != nil {
+	if _, err := profiles.set(WithLocalOperator(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[2]`}}); err != nil {
 		t.Fatalf("set = %v", err)
 	}
 	if got := uiProfileOf(contracts.WithPrincipal(context.Background(), "chat:sam"), t, profiles); got != `[2]` {

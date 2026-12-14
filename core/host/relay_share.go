@@ -39,21 +39,18 @@ func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error
 		}
 		return "", errConnectionNotShared
 	}
-	if l.store.ConnectionManagedBy(connection, person) {
+	right := l.store.RightOn(connection, person)
+	if right.Manages {
 		return contracts.LevelAdmin, nil
 	}
-	if l.store.ConnectionHeldBy(connection, person) {
+	if right.Holds {
 		return contracts.LevelSend, nil
 	}
-	if !l.store.KeepsOrgAccess(connection, person) {
+	if !right.Shared {
 		return "", errConnectionNotShared
 	}
-	share, found := l.store.ShareOf(connection, person)
-	if !found {
-		return "", errConnectionNotShared
-	}
-	if err := l.store.TouchShare(share.ID, l.now()); err != nil {
+	if err := l.store.TouchShare(right.Share.ID, l.now()); err != nil {
 		return "", err
 	}
-	return contracts.Level(share.Level), nil
+	return contracts.Level(right.Share.Level), nil
 }

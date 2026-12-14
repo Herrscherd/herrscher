@@ -50,7 +50,7 @@ func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 		orgMembersVerb(messages, cliMessages, lang, store),
 		orgLeaveVerb(messages, cliMessages, lang, store, relay),
 		orgRemoveVerb(messages, cliMessages, lang, store, relay),
-		connectionMoveVerb(messages, cliMessages, lang, store),
+		connectionMoveVerb(messages, cliMessages, lang, store, relay),
 		orgUsageVerb(messages, cliMessages, lang, store, source),
 	)
 }
@@ -250,22 +250,22 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 		return nil
 	}
 	person := personOf(store, principalOf(ctx))
-	if person == "" || !store.ConnectionManagedBy(connID, person) {
+	if person == "" || !store.RightOn(connID, person).Manages {
 		return errConnectionMoveRight
 	}
 	return nil
 }
 
-func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
+func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, relay *relayHub) contracts.Cmd {
 	return contracts.New(nsConnection, verbConnMove).
 		Help(clitext.CmdHelpConnectionMove).
 		ValueParam(orgToParam, clitext.CmdParamConnectionTo, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(moveConnection(ctx, messages, cliMessages, lang(), store, in))
+			return cli.Data(moveConnection(ctx, messages, cliMessages, lang(), store, relay, in))
 		})
 }
 
-func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
@@ -290,6 +290,7 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 		}
 		return "", connectionStoreError(messages, err, connID)
 	}
+	relay.revokeConnection(connID)
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil
 }
 

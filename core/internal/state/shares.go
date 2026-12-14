@@ -53,16 +53,24 @@ func (s *State) SnapshotShares() []Share {
 func (s *State) ConnectionOwner(connID string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.ownerLocked(connID)
+}
+
+func (s *State) ownerLocked(connID string) string {
 	if idx := s.markIndexLocked(connID); idx >= 0 && s.ConnectionMarks[idx].Owner != "" {
 		return s.ConnectionMarks[idx].Owner
 	}
 	return LocalPersonID
 }
 
-// ShareOf returns the share a person holds on a connection, if one does.
+// ShareOf returns the share a person holds on a connection, if one does. It does not check that the person still has access to the connection: use RightOn for that.
 func (s *State) ShareOf(connID, person string) (Share, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.shareOfLocked(connID, person)
+}
+
+func (s *State) shareOfLocked(connID, person string) (Share, bool) {
 	for idx := range s.Shares {
 		share := s.Shares[idx]
 		if share.Connection == connID && share.Kind == ShareToPerson && share.Target == person {

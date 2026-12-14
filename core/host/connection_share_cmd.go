@@ -36,13 +36,14 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	if person == "" {
 		return errConnectionRight
 	}
-	if store.ConnectionManagedBy(connID, person) {
-		return nil
-	}
-	if share, found := store.ShareOf(connID, person); found && contracts.Level(share.Level) == contracts.LevelAdmin {
+	if managesConnection(store.RightOn(connID, person)) {
 		return nil
 	}
 	return errConnectionRight
+}
+
+func managesConnection(right state.Right) bool {
+	return right.Manages || right.Shared && contracts.Level(right.Share.Level) == contracts.LevelAdmin
 }
 
 func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
@@ -224,10 +225,6 @@ func visibleShares(ctx context.Context, store *state.State) func(connID string) 
 		if person == "" {
 			return false
 		}
-		if store.ConnectionManagedBy(connID, person) {
-			return true
-		}
-		share, found := store.ShareOf(connID, person)
-		return found && contracts.Level(share.Level) == contracts.LevelAdmin
+		return managesConnection(store.RightOn(connID, person))
 	}
 }

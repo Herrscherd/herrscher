@@ -221,7 +221,7 @@ func TestMovingAConnectionKeepsItsSharesAndGivesTheOrgTheRights(t *testing.T) {
 	if owner := st.ConnectionOwner("chatnet:vsk"); owner != OrgOwner("vsk") {
 		t.Fatalf("owner = %q, want the org", owner)
 	}
-	if !st.ConnectionHeldBy("chatnet:vsk", "bob") || !st.ConnectionManagedBy("chatnet:vsk", "alice") || st.ConnectionManagedBy("chatnet:vsk", "bob") {
+	if !st.RightOn("chatnet:vsk", "bob").Holds || !st.RightOn("chatnet:vsk", "alice").Manages || st.RightOn("chatnet:vsk", "bob").Manages {
 		t.Fatal("org members should use the connection, only admins should manage it")
 	}
 	if approvers := st.ConnectionApprovers("chatnet:vsk"); len(approvers) != 1 || approvers[0] != "alice" {

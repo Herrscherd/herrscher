@@ -253,14 +253,17 @@ func (s *State) dropMemberLocked(orgIdx int, person string) error {
 	if len(s.Orgs[orgIdx].Members) == 1 && s.ownsConnectionLocked(s.Orgs[orgIdx].Name) {
 		return fmt.Errorf("%w: %q", ErrOrgOwnsConnections, s.Orgs[orgIdx].Name)
 	}
-	previousInvites, previousOrgs := slices.Clone(s.OrgInvites), cloneOrgs(s.Orgs)
+	previousInvites, previousOrgs, previousGrants := slices.Clone(s.OrgInvites), cloneOrgs(s.Orgs), slices.Clone(s.AccessGrants)
 	org := s.Orgs[orgIdx].Name
+	s.AccessGrants = slices.DeleteFunc(slices.Clone(s.AccessGrants), func(grant AccessGrant) bool {
+		return grant.Person == person && s.ownerLocked(grant.Connection) == OrgOwner(org)
+	})
 	s.Orgs[orgIdx].Members = slices.DeleteFunc(slices.Clone(s.Orgs[orgIdx].Members), func(m OrgMember) bool { return m.Person == person })
 	if len(s.Orgs[orgIdx].Members) == 0 {
 		s.Orgs = slices.Delete(slices.Clone(s.Orgs), orgIdx, orgIdx+1)
 		s.OrgInvites = slices.DeleteFunc(slices.Clone(s.OrgInvites), func(invite OrgInvite) bool { return invite.Org == org })
 	}
-	return s.saveOrRevertLocked(func() { s.OrgInvites, s.Orgs = previousInvites, previousOrgs })
+	return s.saveOrRevertLocked(func() { s.OrgInvites, s.Orgs, s.AccessGrants = previousInvites, previousOrgs, previousGrants })
 }
 
 func (s *State) ownsConnectionLocked(org string) bool {
@@ -292,42 +295,34 @@ func (s *State) MoveConnectionToOrg(connID, org string) error {
 	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
-// KeepsOrgAccess reports whether a person may still use a connection: true unless its owner is an organisation the person has left.
-func (s *State) KeepsOrgAccess(connID, person string) bool {
-	org, isOrg := OrgOfOwner(s.ConnectionOwner(connID))
-	if !isOrg {
-		return true
-	}
-	_, member := s.OrgRoleOf(org, person)
-	return member
+// Right is what a person may do on a connection, resolved by RightOn from its owner, the organisation that owns it and the shares.
+type Right struct {
+	Holds   bool
+	Manages bool
+	Kept    bool
+	Shared  bool
+	Share   Share
 }
 
-// ConnectionHeldBy reports whether a person owns a connection, or belongs to the organisation that owns it.
-func (s *State) ConnectionHeldBy(connID, person string) bool {
-	owner := s.ConnectionOwner(connID)
-	if owner == person {
-		return true
+// RightOn resolves what a person may do on a connection. Ownership, membership and shares are all read here, so that a person who has left the organisation that owns a connection holds no right on it, its shares included.
+func (s *State) RightOn(connID, person string) Right {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	owner := s.ownerLocked(connID)
+	right := Right{Kept: true}
+	if org, isOrg := OrgOfOwner(owner); isOrg {
+		role, member := s.orgRoleLocked(org, person)
+		right.Holds = member
+		right.Manages = member && role == OrgRoleAdmin
+		right.Kept = member
+	} else if owner == person {
+		right.Holds = true
+		right.Manages = true
 	}
-	org, isOrg := OrgOfOwner(owner)
-	if !isOrg {
-		return false
+	if right.Kept {
+		right.Share, right.Shared = s.shareOfLocked(connID, person)
 	}
-	_, member := s.OrgRoleOf(org, person)
-	return member
-}
-
-// ConnectionManagedBy reports whether a person owns a connection, or is an admin of the organisation that owns it.
-func (s *State) ConnectionManagedBy(connID, person string) bool {
-	owner := s.ConnectionOwner(connID)
-	if owner == person {
-		return true
-	}
-	org, isOrg := OrgOfOwner(owner)
-	if !isOrg {
-		return false
-	}
-	role, member := s.OrgRoleOf(org, person)
-	return member && role == OrgRoleAdmin
+	return right
 }
 
 // ConnectionApprovers returns the persons who answer for a connection: its owner, or the admins of its organisation, or the local person when that organisation has none.

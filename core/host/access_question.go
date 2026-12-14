@@ -353,6 +353,9 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 	if person == "" {
 		person = state.LocalPersonID
 	}
+	if !ledger.store.RightOn(req.Connection, person).Kept {
+		return keyproxy.Lease{}, errConnectionNotShared
+	}
 	now := ledger.sessions.access.now()
 	grant, spent, err := ledger.store.TakeOnceGrant(req.Connection, person, string(level), now)
 	if err != nil {
@@ -436,10 +439,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 		person = state.LocalPersonID
 	}
 	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
-	if store.ConnectionHeldBy(connID, person) {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
-	}
-	if _, held := store.ShareOf(connID, person); held {
+	if right := store.RightOn(connID, person); right.Holds || right.Shared {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
 	if store.AccessDenied(connID, person, sessions.accessNow()) {

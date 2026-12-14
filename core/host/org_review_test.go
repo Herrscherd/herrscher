@@ -35,7 +35,7 @@ func TestAShareOfAdminDoesNotLetItsHolderMoveAConnection(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelAdmin))
-	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, reviewMoveInput(shareTestConnection))
+	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestConnection))
 	if !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("err = %v, want errConnectionMoveRight: a share never moves a connection", err)
 	}
@@ -48,7 +48,7 @@ func TestTheOwnerMovesItsConnectionOnlyWhenItAdministersTheTarget(t *testing.T) 
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, reviewMoveInput(shareTestOwnedByAna))
+	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna))
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole: a member of the target cannot move into it", err)
 	}
@@ -58,7 +58,7 @@ func TestTheOwnerWhoAdministersTheTargetMovesTheConnection(t *testing.T) {
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
-	if _, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != state.OrgOwner(orgTestName) {

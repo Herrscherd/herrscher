@@ -22,7 +22,7 @@ func sharedConnectionOf(store *state.State, person, vendor string, live map[stri
 		if mark.Type != vendor || !live[mark.ID] {
 			continue
 		}
-		if _, shared := store.ShareOf(mark.ID, person); shared && store.KeepsOrgAccess(mark.ID, person) {
+		if store.RightOn(mark.ID, person).Shared {
 			return mark.ID
 		}
 	}
@@ -48,7 +48,7 @@ func sessionKeepsAccess(store *state.State, name string) func() bool {
 	}
 	return func() bool {
 		sess, ok := findSession(store, name)
-		return !ok || sess.Connection == "" || store.KeepsOrgAccess(sess.Connection, sess.Person)
+		return !ok || sess.Connection == "" || store.RightOn(sess.Connection, sess.Person).Kept
 	}
 }
 

@@ -478,14 +478,12 @@ func TestUICatalogLeavesOutACatalogOverTheLimit(t *testing.T) {
 
 func TestUICatalogIsBuiltOncePerLanguage(t *testing.T) {
 	var built []i18n.Language
-	catalogs := newUICatalogs(func(lang i18n.Language) ([]byte, error) {
+	catalogs := newUICatalogs(func(lang i18n.Language) protocol.UICatalog {
 		built = append(built, lang)
-		return []byte(lang.String()), nil
+		return nil
 	})
 	for _, lang := range []i18n.Language{i18n.French, i18n.French, i18n.English, i18n.French} {
-		if _, err := catalogs.of(lang); err != nil {
-			t.Fatal(err)
-		}
+		catalogs.of(lang)
 	}
 	if !slices.Equal(built, []i18n.Language{i18n.French, i18n.English}) {
 		t.Fatalf("built %v, want French then English, each once", built)

@@ -1181,6 +1181,40 @@ func TestTheCatalogIsReadByEveryRoleThatReadsTheContributions(t *testing.T) {
 	}
 }
 
+func TestUIAppsVerbsAreGrantedToPeopleOnly(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	session := SessionPrincipal("revue")
+	cases := []struct {
+		principal Principal
+		role      Role
+		reads     bool
+		writes    bool
+	}{
+		{human, RoleViewer, true, false},
+		{human, RoleMember, true, true},
+		{human, RoleOperator, true, true},
+		{human, RoleOwner, true, true},
+		{session, RoleAgent, false, false},
+		{session, RoleSteward, false, false},
+	}
+	for _, tc := range cases {
+		for _, verb := range []string{"list", "get"} {
+			if ok, _ := Decide(req(tc.principal, "ui", "apps", verb), tc.role); ok != tc.reads {
+				t.Errorf("%s ui apps %s = %v, want %v", tc.role, verb, ok, tc.reads)
+			}
+		}
+		for _, verb := range []string{"set", "delete"} {
+			request := req(tc.principal, "ui", "apps", verb)
+			if ok, _ := Decide(request, tc.role); ok != tc.writes {
+				t.Errorf("%s ui apps %s = %v, want %v", tc.role, verb, ok, tc.writes)
+			}
+			if Escalable(request, tc.role) {
+				t.Errorf("%s may ask for ui apps %s", tc.role, verb)
+			}
+		}
+	}
+}
+
 func TestTheInterfaceProfileBelongsToTheHumanAlone(t *testing.T) {
 	human := Principal{ID: "chat:1"}
 	session := SessionPrincipal("revue")

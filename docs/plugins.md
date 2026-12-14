@@ -311,6 +311,57 @@ read the values, and only the owner sets one. A viewer, an agent and a steward
 read the declarations only, and no session agent or steward reads or sets a value,
 not even through an approval.
 
+### User apps
+
+`herrscher ui apps` lets a person add interfaces of their own next to the plugin
+ones: `list`, `get --id <id>`, `set --id <id> --app <json>`, and `delete --id <id>`.
+An app is declared with the same contract as a plugin `ui.json`, and the host checks
+it with `contracts.LoadUI` before it is stored, so a declaration the contract refuses
+is never kept. The document is one JSON object, `{"declaration": ..., "catalog":
+{"en": [...], "fr": [...]}}`: the declaration is a `ui.json`, and the catalog holds
+the texts the app shows, with an `en` entry required. Each identifier of the
+declaration begins with the app's id and a dot.
+
+The id is 1 to 48 lowercase letters, digits and hyphens, and it must not be the kind
+of an installed plugin nor sit inside its namespace. A person keeps at most 32 apps,
+and a document is at most 256 KiB. The `--app` argument is one command-line argument,
+so it is also bounded by the operating system, 128 KiB on Linux.
+
+Apps belong to the person linked to the caller, as the interface profile does. A
+viewer reads them, a member and above writes them, and a session agent or steward
+cannot write them, since `ui apps set` and `ui apps delete` are kept from sessions
+like `ui prefs`. `set` and `delete` take `--if-revision`, and a stale revision is
+refused with nothing written, as for the profile.
+
+`set` without `--if-revision` only creates. When an app with that identifier already
+exists, the command is refused with the message that the person already has an app with
+this identifier, and nothing is written. Replacing an app takes `--if-revision` with the
+revision that `get` returned.
+`list` gives each app a `served` boolean: `true` only when the app is served in the
+person's bundles (valid, and without a collision with an installed plugin of the same
+kind), `false` when it is left out. The verb reuses the per-person cache and the
+collision check of the load.
+
+Only the apps the contract accepts are served: `ui contributions` and `ui catalog`
+list the apps of the caller next to the plugin interfaces, and an app that the
+contract now refuses is left out with a warning in the log. The desktop cannot yet
+tell a user app from a plugin one, since the contract's bundle has no source field.
+
+An app runs no verb: an action with `run` is refused, so an app shows what it reads and
+changes nothing itself. A binding may read only a read-only verb whose reach is
+`UIReachAll()`, as `UIReach.All` tells: a binding to a write verb, or to a verb with
+any other reach, is refused, even when `UIReachPlugins` names a kind equal to the
+app's identifier. To refuse an identifier that collides with an installed plugin,
+the host reads the plugin list, and its error names no plugin. The validated apps are
+cached per person and dropped on each `set` and `delete`. The verbs and their reach are read once
+per process. The plugin list is read again each time the cache is rebuilt, at the first
+call and after an app write, so a plugin installed or removed is seen at the latest after
+a daemon restart.
+
+The skill `skills/ui-apps` is installed with the other shipped skills. A session agent
+drafts the document and hands it to the person, who installs it from their own shell:
+a session is refused every `ui apps` verb.
+
 ### The listing of a connector family
 
 A binding on `<family> list` reads the JSON that `<family> list --json` prints: an

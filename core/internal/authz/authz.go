@@ -283,7 +283,7 @@ func StewardAct(role Role, path []string, contributed bool, class ConnectorClass
 func viewerVerbs() []string {
 	return []string{
 		"commands", "whoami", "routes",
-		"ui contributions", "ui catalog", "ui prefs get", "settings describe",
+		"ui contributions", "ui catalog", "ui prefs get", "settings describe", "ui apps list", "ui apps get",
 		"session list", "session info", "session log", "session history", "session context", "session watch", "session who", "session scrollback", "session checkpoints",
 		"agent list", "agent show",
 		"models list",
@@ -299,7 +299,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "settings get", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "settings get", "ui apps set", "ui apps delete", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {
@@ -324,7 +324,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "ui apps *", "settings get", "settings set"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

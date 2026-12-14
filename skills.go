@@ -30,7 +30,8 @@ func installShippedSkills(ctx context.Context, messages *clitext.Messages, lang 
 }
 
 func installSkillsInto(ctx context.Context, translator *clitext.Translator, dst string) {
-	plug, notes := installPluginSkills(ctx, translator, contracts.Default.Plugins(), os.Getenv, dst)
+	plugins := append([]contracts.Plugin{herrscherSkillsPlugin()}, contracts.Default.Plugins()...)
+	plug, notes := installPluginSkills(ctx, translator, plugins, os.Getenv, dst)
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, termpaint.Escape(n).String())
 	}

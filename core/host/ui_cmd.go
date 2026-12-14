@@ -48,51 +48,74 @@ var (
 
 func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection) {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
+	owners := func() verbOwners {
+		return verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
+	}
 	checked := sync.OnceValues(func() ([]uiServed, []uiRejection) {
-		owners := verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
-		return uiServedBy(reg.Commands(), owners, plugins(), log)
+		return uiServedBy(reg.Commands(), owners(), plugins(), log)
 	})
 	served := func() []uiServed {
 		kept, _ := checked()
 		return kept
 	}
-	verbs := []contracts.Cmd{
-		uiContributionsVerb(served),
-		uiCatalogVerb(served, operator, log),
+	verbs := sync.OnceValue(func() []contracts.UIVerb {
+		return owners().verbs(reg.Commands(), plugins())
+	})
+	apps := newUIApps(filepath.Join(stateDir, uiAppsDir), store, plugins, verbs)
+	userServed := func(ctx context.Context) []uiServed {
+		if principalOf(ctx).Session != "" {
+			return nil
+		}
+		return apps.served(ctx, log)
+	}
+	cmds := []contracts.Cmd{
+		uiContributionsVerb(served, userServed),
+		uiCatalogVerb(served, userServed, operator, log),
 		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Param(uiRevisionParam, clitext.CmdParamUIRevision, false).Reads().Do(profiles.get),
 		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set),
 		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset),
+		contracts.New(uiFamily, uiAppsGroup, "list").Help(clitext.CmdHelpUIAppsList).Reads().Do(apps.list(log)),
+		contracts.New(uiFamily, uiAppsGroup, "get").Help(clitext.CmdHelpUIAppsGet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).Reads().Do(apps.get),
+		contracts.New(uiFamily, uiAppsGroup, "set").Help(clitext.CmdHelpUIAppsSet).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiAppDocParam, clitext.CmdParamUIAppDoc, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.set),
+		contracts.New(uiFamily, uiAppsGroup, "delete").Help(clitext.CmdHelpUIAppsDelete).ValueParam(uiAppIDParam, clitext.CmdParamUIAppID, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(apps.delete),
 	}
 	rejected := func() []uiRejection {
 		_, left := checked()
 		return left
 	}
-	return verbs, rejected
+	return cmds, rejected
 }
 
-func uiContributionsVerb(served func() []uiServed) contracts.Cmd {
-	contributions := sync.OnceValues(func() ([]byte, error) {
-		return json.Marshal(uiBundlesOf(served()))
+func uiContributionsVerb(served func() []uiServed, userApps func(context.Context) []uiServed) contracts.Cmd {
+	pluginBundles := sync.OnceValue(func() protocol.UIContributions {
+		return uiBundlesOf(served())
 	})
 	return contracts.New(uiFamily, "contributions").
 		Help(clitext.CmdHelpUIContributions).
 		Reads().
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			raw, err := contributions()
-			return contracts.DataResult(string(raw)), err
+		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+			raw, err := json.Marshal(slices.Concat(pluginBundles(), uiBundlesOf(userApps(ctx))))
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			return contracts.DataResult(string(raw)), nil
 		})
 }
 
-func uiCatalogVerb(served func() []uiServed, operator func() i18n.Language, log *slog.Logger) contracts.Cmd {
-	catalogs := newUICatalogs(func(lang i18n.Language) ([]byte, error) {
-		return json.Marshal(uiCatalogOf(served(), lang, log))
+func uiCatalogVerb(served func() []uiServed, userApps func(context.Context) []uiServed, operator func() i18n.Language, log *slog.Logger) contracts.Cmd {
+	catalogs := newUICatalogs(func(lang i18n.Language) protocol.UICatalog {
+		return uiCatalogOf(served(), lang, log)
 	})
 	return contracts.New(uiFamily, "catalog").
 		Help(clitext.CmdHelpUICatalog).
 		Reads().
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			raw, err := catalogs.of(clitext.CallerLanguage(ctx, operator))
-			return contracts.DataResult(string(raw)), err
+			lang := clitext.CallerLanguage(ctx, operator)
+			raw, err := json.Marshal(slices.Concat(catalogs.of(lang), uiCatalogOf(userApps(ctx), lang, log)))
+			if err != nil {
+				return contracts.Result{}, err
+			}
+			return contracts.DataResult(string(raw)), nil
 		})
 }
 
@@ -243,20 +266,20 @@ func uiCatalogSize(source fs.FS) (int64, error) {
 }
 
 type uiCatalogs struct {
-	build func(i18n.Language) ([]byte, error)
+	build func(i18n.Language) protocol.UICatalog
 	mu    sync.Mutex
-	done  map[i18n.Language]func() ([]byte, error)
+	done  map[i18n.Language]func() protocol.UICatalog
 }
 
-func newUICatalogs(build func(i18n.Language) ([]byte, error)) *uiCatalogs {
-	return &uiCatalogs{build: build, done: make(map[i18n.Language]func() ([]byte, error))}
+func newUICatalogs(build func(i18n.Language) protocol.UICatalog) *uiCatalogs {
+	return &uiCatalogs{build: build, done: make(map[i18n.Language]func() protocol.UICatalog)}
 }
 
-func (c *uiCatalogs) of(lang i18n.Language) ([]byte, error) {
+func (c *uiCatalogs) of(lang i18n.Language) protocol.UICatalog {
 	c.mu.Lock()
 	once, found := c.done[lang]
 	if !found {
-		once = sync.OnceValues(func() ([]byte, error) { return c.build(lang) })
+		once = sync.OnceValue(func() protocol.UICatalog { return c.build(lang) })
 		c.done[lang] = once
 	}
 	c.mu.Unlock()

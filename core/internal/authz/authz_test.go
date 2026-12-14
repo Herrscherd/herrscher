@@ -82,6 +82,45 @@ func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
 	}
 }
 
+func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
+	human := Principal{ID: "chat:ana"}
+	cases := []struct {
+		path   []string
+		viewer bool
+		member bool
+	}{
+		{[]string{"project", "list"}, true, true},
+		{[]string{"project", "show"}, true, true},
+		{[]string{"project", "add"}, false, true},
+		{[]string{"project", "remove"}, false, true},
+		{[]string{"project", "role"}, false, true},
+		{[]string{"project", "host-add"}, false, true},
+		{[]string{"project", "visibility"}, false, true},
+	}
+	for _, tc := range cases {
+		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
+			t.Errorf("viewer %v = %v, want %v", tc.path, ok, tc.viewer)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleMember); ok != tc.member {
+			t.Errorf("member %v = %v, want %v", tc.path, ok, tc.member)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleOwner); !ok {
+			t.Errorf("owner refused %v", tc.path)
+		}
+	}
+}
+
+func TestNoSessionReachesAProjectVerb(t *testing.T) {
+	session := SessionPrincipal("s1")
+	for _, path := range [][]string{{"project", "list"}, {"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}} {
+		for _, role := range []Role{RoleAgent, RoleSteward} {
+			if ok, _ := Decide(req(session, path...), role); ok {
+				t.Errorf("session as %v reached %v", role, path)
+			}
+		}
+	}
+}
+
 func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Role{RoleViewer, RoleAgent} {

@@ -2597,7 +2597,7 @@
   {
     "id": "cli.help.cmd.approve.mode",
     "description": "Help of the command approve mode",
-    "other": "set a session's stance: ask (default), accept-edits, plan, auto, bypass, strict, or smart (a model rates each call)"
+    "other": "set a session's stance: {{.Modes}}; ask is the default, and smart has a model rate each call"
   },
   {
     "id": "cli.help.param.approve.allow.id",
@@ -2657,7 +2657,7 @@
   {
     "id": "cli.help.param.approve.mode.mode",
     "description": "Help of the --mode param of the command approve mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict | smart; also takes a second bare argument"
+    "other": "{{.Modes}}; also takes a second bare argument"
   },
   {
     "id": "cli.help.cmd.session.create",
@@ -2712,7 +2712,7 @@
   {
     "id": "cli.help.cmd.session.set_mode",
     "description": "Help of the command session set-mode",
-    "other": "set a live session's approval stance: ask (manual), accept-edits, plan (read-only), auto (deny rules hold), bypass"
+    "other": "set a live session's approval stance: {{.Modes}}; ask asks for each call, plan is read-only, auto keeps the deny rules, smart has a model rate each call"
   },
   {
     "id": "cli.help.cmd.session.get_mode",
@@ -2852,7 +2852,7 @@
   {
     "id": "cli.help.param.session.create.approvals",
     "description": "Help of the --approvals param of the command session create",
-    "other": "approval stance: ask (default), accept-edits, plan, auto, bypass, strict (see `approve rule`)"
+    "other": "approval stance: {{.Modes}} (ask is the default, see `approve rule`)"
   },
   {
     "id": "cli.help.param.session.create.memory-project",
@@ -3027,7 +3027,7 @@
   {
     "id": "cli.help.param.session.set_mode.mode",
     "description": "Help of the --mode param of the command session set-mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict"
+    "other": "{{.Modes}}"
   },
   {
     "id": "cli.help.param.session.get_mode.name",
@@ -4028,8 +4028,13 @@
   },
   {
     "id": "cli.host.fault.approve_mode_usage",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage)",
-    "other": "usage: approve mode <session> <ask|bypass|strict|smart>"
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage), Modes est la liste des modes séparés par |",
+    "other": "usage: approve mode <session> <{{.Modes}}>"
+  },
+  {
+    "id": "cli.host.fault.approve_mode_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode, mode inconnu), Mode est le mode demandé, Modes la liste des modes séparés par des virgules",
+    "other": "unknown mode \"{{.Mode}}\": {{.Modes}}"
   },
   {
     "id": "cli.host.fault.approve_rule_uses_rules",
@@ -6344,6 +6349,11 @@
     "id": "cli.health.group.forge",
     "description": "Name of the forge group in health",
     "other": "code forge"
+  },
+  {
+    "id": "cli.health.group.interfaces",
+    "description": "Name of the plugin interfaces group in health",
+    "other": "plugin interfaces"
   },
   {
     "id": "cli.health.facts.forge_source",
@@ -10033,6 +10043,11 @@
     "other": "herrscher: the connection is not shared with this person: its owner shares it with `herrscher connection share`"
   },
   {
+    "id": "cli.host.fault.connection_not_member",
+    "description": "Partage : cli.host.fault.connection_not_member",
+    "other": "herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access"
+  },
+  {
     "id": "cli.host.fault.connection_raw_level",
     "description": "Partage : cli.host.fault.connection_raw_level",
     "other": "herrscher: this connection hands its raw token only to its owner or an admin share: the key proxy does not run, or the backend declares no upstream and gateway it could narrow"
@@ -10298,6 +10313,11 @@
   {"id": "cli.host.fault.ui_app_revision_stale", "description": "Error of a host command shown to the operator (interface app)", "other": "the app changed since it was read: read it again, merge your changes, then retry"},
   {"id": "cli.host.fault.ui_app_no_person", "description": "Error of a host command shown to the operator (interface app)", "other": "this caller is linked to no person, so it has no apps: link it with `person link`"},
   {
+    "id": "cli.host.fault.ui_catalog",
+    "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
+    "other": "the plugin catalog is unreadable or larger than 256 KiB"
+  },
+  {
     "id": "cli.usage.group.access",
     "description": "Usage title: the commands on hosts and access",
     "other": "HOSTS AND ACCESS"
@@ -10341,6 +10361,11 @@
     "id": "cli.usage.connection.verbs",
     "description": "Usage line: the connection verbs",
     "other": "connections of a vendor type for an owner"
+  },
+  {
+    "id": "cli.usage.org.verbs",
+    "description": "Usage line: the organisation verbs",
+    "other": "organisations, their members and their usage"
   },
   {
     "id": "cli.usage.device.verbs",
@@ -10426,5 +10451,150 @@
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
     "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
+  },
+  {
+    "id": "cli.help.cmd.org.create",
+    "description": "Aide de la commande org create",
+    "other": "create an organisation; you become its admin"
+  },
+  {
+    "id": "cli.help.cmd.org.invite",
+    "description": "Aide de la commande org invite",
+    "other": "create a single-use invitation link to an organisation; only its admins can"
+  },
+  {
+    "id": "cli.help.cmd.org.join",
+    "description": "Aide de la commande org join",
+    "other": "join an organisation with an invitation token"
+  },
+  {
+    "id": "cli.help.cmd.org.members",
+    "description": "Aide de la commande org members",
+    "other": "list the members of an organisation and their roles"
+  },
+  {
+    "id": "cli.help.cmd.org.usage",
+    "description": "Help of the org usage command",
+    "other": "show the calls and spend of an organisation connections, per connection and per member (admins); a member sees only their own"
+  },
+  {
+    "id": "cli.help.cmd.org.leave",
+    "description": "Aide de la commande org leave",
+    "other": "leave an organisation; your own connections stay yours, its connections stay with it"
+  },
+  {
+    "id": "cli.help.cmd.connection.move",
+    "description": "Aide de la commande connection move",
+    "other": "give a connection to an organisation: connection move <connection> --to org:<name>"
+  },
+  {
+    "id": "cli.help.param.org.name",
+    "description": "Aide, paramètre du nom d'une organisation",
+    "other": "the organisation name, with no space and no colon"
+  },
+  {
+    "id": "cli.help.param.org.member",
+    "description": "Help, parameter of the member to show in org usage",
+    "other": "the member to show: admins only; a member can only show themselves"
+  },
+  {
+    "id": "cli.help.param.org.role",
+    "description": "Aide, paramètre du rôle d'une invitation",
+    "other": "the role of the invitee: admin or membre (membre by default)"
+  },
+  {
+    "id": "cli.help.param.connection.to",
+    "description": "Aide, paramètre de la cible de connection move",
+    "other": "the organisation that receives the connection, as org:<name>"
+  },
+  {
+    "id": "cli.host.org.created",
+    "description": "Réponse de org create, une organisation a été créée",
+    "other": "organisation {{.Name}} created; you are its admin"
+  },
+  {
+    "id": "cli.host.org.invited",
+    "description": "Réponse de org invite, un lien d'invitation a été créé",
+    "other": "invitation to {{.Name}} as {{.Role}}, valid until {{.Expires}}: herrscher org join {{.Token}}"
+  },
+  {
+    "id": "cli.host.org.joined",
+    "description": "Réponse de org join, la personne a rejoint l'organisation",
+    "other": "joined {{.Name}} as {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.member_row",
+    "description": "Ligne de org members, un membre et son rôle",
+    "other": "{{.Person}}  {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.usage.connection_row",
+    "description": "Line of org usage, one connection of the organisation",
+    "other": "connection {{.Connection}}: {{.Calls}} calls, {{.In}} in, {{.Out}} out, ${{.Cost}}"
+  },
+  {
+    "id": "cli.host.org.usage.member_row",
+    "description": "Line of org usage, one member of the organisation",
+    "other": "member {{.Person}}: {{.Calls}} calls, {{.In}} in, {{.Out}} out, ${{.Cost}}"
+  },
+  {
+    "id": "cli.host.org.usage.empty",
+    "description": "Reply of org usage when nothing was recorded",
+    "other": "no usage recorded for this organisation in this period"
+  },
+  {
+    "id": "cli.host.org.left",
+    "description": "Réponse de org leave, la personne a quitté l'organisation",
+    "other": "left {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.org.remove",
+    "description": "Aide de la commande org remove",
+    "other": "remove a member from an organisation (admins only); the member's connections stay with the organisation"
+  },
+  {
+    "id": "cli.host.org.member_removed",
+    "description": "Réponse de org remove, la personne a été retirée",
+    "other": "removed {{.Person}} from {{.Name}}"
+  },
+  {
+    "id": "cli.host.org.invite_warning",
+    "description": "Avertissement affiché après une invitation : le jeton donne accès à son détenteur",
+    "other": "warning: the token above gives access to whoever holds it; send it privately, never in a shared channel"
+  },
+  {
+    "id": "cli.host.connection.moved",
+    "description": "Réponse de connection move, la connexion change de propriétaire",
+    "other": "{{.ID}} now belongs to {{.Owner}}"
+  },
+  {
+    "id": "cli.whoami.org_list",
+    "description": "Ligne de whoami qui nomme les organisations de la personne",
+    "other": "organisations: {{.Names}}"
+  },
+  {
+    "id": "cli.host.fault.org_operand",
+    "description": "Error of an org verb: the organisation operand is missing or malformed",
+    "other": "herrscher: an organisation operand is missing or malformed"
+  },
+  {
+    "id": "cli.host.fault.org_member_operand",
+    "description": "Erreur de org remove : le membre à retirer manque",
+    "other": "herrscher: name the member to remove, by identifier, after the organisation"
+  },
+  {
+    "id": "cli.host.fault.connection_move",
+    "description": "Erreur de connection move : seul le propriétaire ou un admin de l'organisation propriétaire peut déplacer",
+    "other": "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one"
+  },
+  {
+    "id": "cli.host.fault.org_role_word",
+    "description": "Error of an org verb: the role word is neither admin nor membre",
+    "other": "herrscher: the organisation role is neither admin nor membre"
+  },
+  {
+    "id": "cli.host.fault.org_target_wrong",
+    "description": "Error of connection move: the target is not an organisation written org:<name>",
+    "other": "herrscher: the move target is an organisation written org:<name>"
   }
 ]

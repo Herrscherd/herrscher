@@ -35,7 +35,7 @@ func noopWith(path []string, required bool, params []string) contracts.Cmd {
 func redactionHub(t *testing.T) *hub {
 	t.Helper()
 	reg := newRegistry(clitext.NewMessages())
-	for _, cmd := range []contracts.Cmd{
+	cmds := []contracts.Cmd{
 		noopCommand([]string{nsEnv, "set"}, paramKey, paramValue),
 		noopCommand([]string{nsConfig, "set"}, paramKey, paramValue),
 		noopCommand([]string{"notes", "write"}, "path"),
@@ -43,8 +43,9 @@ func redactionHub(t *testing.T) *hub {
 		optionalNoopCommand([]string{nsSession, "create"}, "name", "clone", "cmd"),
 		optionalNoopCommand([]string{nsSession, "shell"}, "name", "cmd"),
 		optionalNoopCommand([]string{nsApprove, "ask"}, "session", "tool", "subject"),
-	} {
-		if err := reg.Add(cmd); err != nil {
+	}
+	for index := range cmds {
+		if err := reg.Add(cmds[index]); err != nil {
 			t.Fatal(err)
 		}
 	}

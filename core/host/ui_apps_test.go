@@ -54,11 +54,10 @@ func uiTestAppsOwned(t *testing.T, cmds []contracts.Cmd, plugins ...contracts.Pl
 	t.Helper()
 	dir := t.TempDir()
 	store := uiTestPeople(t, dir)
-	shared := func() []contracts.Cmd {
-		_, verbs := verbOwners{contributed: func([]string) bool { return true }}.split(cmds, plugins)
-		return verbs
+	verbs := func() []contracts.UIVerb {
+		return verbOwners{contributed: func([]string) bool { return true }}.verbs(cmds, plugins)
 	}
-	return newUIApps(filepath.Join(dir, uiAppsDir), store, func() []contracts.Plugin { return plugins }, shared)
+	return newUIApps(filepath.Join(dir, uiAppsDir), store, func() []contracts.Plugin { return plugins }, verbs)
 }
 
 func uiTestVerbs(t *testing.T, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
@@ -68,7 +67,7 @@ func uiTestVerbs(t *testing.T, stateDir string, store *state.State, plugins ...c
 
 func uiTestVerbsIn(t *testing.T, reg *cli.Registry, stateDir string, store *state.State, plugins ...contracts.Plugin) map[string]contracts.Cmd {
 	t.Helper()
-	cmds := uiVerbs(reg, func() []contracts.Plugin { return plugins }, func() []string { return nil }, store, stateDir, func() i18n.Language { return i18n.English }, slog.New(slog.DiscardHandler))
+	cmds, _ := uiVerbs(reg, func() []contracts.Plugin { return plugins }, func() []string { return nil }, store, stateDir, func() i18n.Language { return i18n.English }, slog.New(slog.DiscardHandler))
 	verbs := make(map[string]contracts.Cmd, len(cmds))
 	for _, cmd := range cmds {
 		verbs[strings.Join(cmd.Path, " ")] = cmd
@@ -182,12 +181,13 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 	}
 }
 
-func TestUIAppsBindOnlyToSharedReads(t *testing.T) {
+func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	cmds := []contracts.Cmd{
 		contracts.New("album", "count").Reads().Do(noop),
 		contracts.New("ui", "prefs", "set").Do(noop),
-		contracts.New("session", "list").Reads().Do(noop),
+		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop),
+		contracts.New("memory", "list").Reads().Do(noop),
 	}
 	apps := uiTestAppsOwned(t, cmds, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
 	cases := []struct {
@@ -198,7 +198,8 @@ func TestUIAppsBindOnlyToSharedReads(t *testing.T) {
 		{"an action runs a verb", `{"type":"button","actions":[{"id":"chess.board.save","label":"chess.board.title","run":["ui","prefs","set"]}]}`, true},
 		{"a binding reads a write verb", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["ui","prefs","set"]}}`, true},
 		{"a binding reads a verb of a plugin", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["album","count"]}}`, true},
-		{"a binding reads a shared read verb", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
+		{"a binding reads a native verb open to no interface", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["memory","list"]}}`, true},
+		{"a binding reads a read verb open to every interface", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,7 +269,7 @@ func TestUIAppsListSaysWhichAppsAreServed(t *testing.T) {
 	}
 	collided := newUIApps(apps.dir, apps.store, func() []contracts.Plugin {
 		return []contracts.Plugin{uiTestPlugin(t, "chess", func(*contracts.UIDeclaration) {})}
-	}, apps.shared)
+	}, apps.verbs)
 	if got := uiTestListed(ctx, t, collided); len(got) != 1 || got[0].Served {
 		t.Fatalf("list with a plugin of the same kind = %+v, want chess not served", got)
 	}
@@ -381,7 +382,7 @@ func TestUIAppsLeaveOutAStoredAppTheContractNowRefuses(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"declaration":"text","catalog":{"en":[]}}`), uiAppFileMode); err != nil {
 		t.Fatal(err)
 	}
-	fresh := newUIApps(filepath.Dir(filepath.Dir(path)), apps.store, apps.plugins, apps.shared)
+	fresh := newUIApps(filepath.Dir(filepath.Dir(path)), apps.store, apps.plugins, apps.verbs)
 	if got := fresh.served(ctx, slog.New(slog.DiscardHandler)); len(got) != 0 {
 		t.Fatalf("served %d apps, want the invalid one left out", len(got))
 	}
@@ -472,12 +473,12 @@ func TestUIAppsReachTheInterfaceVerbsAndLeaveOutWhatTheContractNowRefuses(t *tes
 	}
 }
 
-func TestUIAppsBindOnlyToSharedVerbsOfTheRegistry(t *testing.T) {
+func TestUIAppsBindOnlyToVerbsOpenToEveryInterfaceInTheRegistry(t *testing.T) {
 	stateDir := t.TempDir()
 	store := uiTestPeople(t, stateDir)
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	reg := cli.NewRegistry(clitext.NewMessages())
-	for _, cmd := range []contracts.Cmd{contracts.New("album", "count").Reads().Do(noop), contracts.New("session", "list").Reads().Do(noop)} {
+	for _, cmd := range []contracts.Cmd{contracts.New("album", "count").Reads().Do(noop), contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop)} {
 		if err := reg.Add(cmd); err != nil {
 			t.Fatal(err)
 		}
@@ -491,7 +492,7 @@ func TestUIAppsBindOnlyToSharedVerbsOfTheRegistry(t *testing.T) {
 		refused bool
 	}{
 		{"a binding to a plugin verb is refused", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["album","count"]}}`, true},
-		{"a binding to a shared read verb is accepted", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
+		{"a binding to a read verb open to every interface is accepted", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

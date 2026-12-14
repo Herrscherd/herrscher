@@ -57,7 +57,7 @@ type uiApps struct {
 	dir     string
 	store   *state.State
 	plugins func() []contracts.Plugin
-	shared  func() []contracts.Cmd
+	verbs   func() []contracts.UIVerb
 	mu      sync.Mutex
 	cacheMu sync.Mutex
 	version uint64
@@ -85,9 +85,9 @@ type uiAppDocument struct {
 	Catalog     map[string]json.RawMessage `json:"catalog"`
 }
 
-func newUIApps(dir string, store *state.State, plugins func() []contracts.Plugin, shared func() []contracts.Cmd) *uiApps {
+func newUIApps(dir string, store *state.State, plugins func() []contracts.Plugin, verbs func() []contracts.UIVerb) *uiApps {
 	sweepUIAppDirs(dir)
-	return &uiApps{dir: dir, store: store, plugins: plugins, shared: shared, views: make(map[string][]uiServed)}
+	return &uiApps{dir: dir, store: store, plugins: plugins, verbs: verbs, views: make(map[string][]uiServed)}
 }
 
 func sweepUIAppDirs(dir string) {
@@ -162,7 +162,7 @@ func (a *uiApps) set(ctx context.Context, input contracts.Input) (contracts.Resu
 	if len(raw) > uiAppMaxBytes {
 		return contracts.Result{}, errUIAppTooLarge
 	}
-	if _, err := uiAppChecked(appID, raw, a.plugins(), a.shared()); err != nil {
+	if _, err := uiAppChecked(appID, raw, a.plugins(), a.verbs()); err != nil {
 		return contracts.Result{}, err
 	}
 	path, err := a.pathOf(ctx, appID)
@@ -261,10 +261,10 @@ func (a *uiApps) served(ctx context.Context, log *slog.Logger) []uiServed {
 }
 
 func (a *uiApps) check(stored []uiStoredApp, log *slog.Logger) []uiServed {
-	plugins, shared := a.plugins(), a.shared()
+	plugins, verbs := a.plugins(), a.verbs()
 	served := []uiServed{}
 	for _, app := range stored {
-		entry, err := uiAppChecked(app.ID, app.Raw, plugins, shared)
+		entry, err := uiAppChecked(app.ID, app.Raw, plugins, verbs)
 		if err != nil {
 			log.Warn("user app left out", "app", app.ID, "err", err)
 			continue
@@ -363,7 +363,7 @@ func readUIAppFile(root *os.Root, name string) ([]byte, error) {
 	return raw, err
 }
 
-func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, shared []contracts.Cmd) (uiServed, error) {
+func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, verbs []contracts.UIVerb) (uiServed, error) {
 	if uiAppCollides(appID, plugins) {
 		return uiServed{}, errUIAppCollides
 	}
@@ -384,7 +384,7 @@ func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, shared [
 	if err != nil {
 		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 	}
-	if err := bundle.CheckVerbs(nil, shared); err != nil {
+	if err := bundle.CheckVerbs(verbs); err != nil {
 		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 	}
 	return uiServed{plugin: &app, bundle: bundle}, nil

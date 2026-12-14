@@ -88,8 +88,8 @@ and runs `set` with `--if-revision <revision>`. `list` marks each app with `serv
 - Draft an app only when the person asked for it. Confirm the id before a delete.
 - The `--app` argument is one command-line argument, so the document must stay under
   128 KiB on Linux. The host refuses anything over 256 KiB.
-- An app can read the data the plugins and Herrscher expose through read-only
-  verbs. It cannot run actions in v1.
+- An app can read only the read-only verbs open to every interface; a refusal names
+  the verb that is not. It cannot run actions in v1.
 - A declaration that fails is not stored. Read the refusal, fix the draft, and hand
   it over again; do not work around the contract.
 - Apps are per person. Another person's apps are never visible or changed from here.

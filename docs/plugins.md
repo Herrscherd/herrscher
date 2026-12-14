@@ -217,14 +217,22 @@ contributions` loads every interface with `contracts.LoadUI` and checks its
 verbs. A verb belongs to a plugin when the plugin contributes it under its kind
 (`["drive", "list"]`) or when it is a verb of the plugin's connector, whatever
 the connector's family, as long as the daemon hosts that connector. A native
-verb belongs to no plugin, even when a plugin's kind is the native family. Every
-verb no plugin owns is shared: the native verbs, and the `memory` and `skill`
-verbs a plugin adds, unless a plugin is of that kind. A binding may read only a
-read-only verb of the plugin or a shared read-only verb, and an action may run
-only a verb of the plugin. A broken `ui.json`, an unsafe icon, a text missing
-from the catalog or a verb out of reach leaves that interface out, with a
-warning in the log the first time `ui contributions` runs, and the others are
-still served. The host names no plugin.
+verb belongs to no plugin, even when a plugin's kind is the native family. Each
+verb declares its reach, the plugin interfaces allowed to use it: `UIReachAll()`
+opens it to every plugin, `UIReachPlugins(kinds...)` names the plugin kinds, and
+`UIReachNone()` opens it to none. The zero value opens it to the owning plugin
+only. A binding may read a verb only when the verb is read-only and its reach
+includes the interface's plugin, and an action may run a verb only when its
+reach includes that plugin. A native verb without a declared reach is usable by
+no interface. The native verbs opened to all are `health`, `skill list`,
+`memory search`, `session list`, `session overview`, `session changes`,
+`connection list` and `worktree list`. A broken `ui.json`, an unsafe icon, a
+text missing from the catalog, an English catalog that cannot be read or exceeds
+256 KiB, or a verb out of reach leaves that interface out, and the others are
+still served. Each left-out interface gets a warning in the log the first time
+`ui contributions` runs, and a degraded check in the `interfaces` group of
+`herrscher health`, which names the reason (declaration, icon, text, catalog or
+verb). The desktop Health view shows the same checks. The host names no plugin.
 
 `herrscher ui contributions --json` prints the list, the `UIContributions` message
 of the protocol. Every role may read it.
@@ -236,10 +244,10 @@ language of the request, else the daemon's own). Each message gives the text of
 every plural form the catalog defines. A key the caller's language lacks is
 given in English, one key at a time. The fallback to the English file applies
 only to a message with no `other` form, which replaces the caller's file as a
-whole with a warning in the log; a language file that does not parse is a broken
-plugin, so `LoadUI` leaves the whole plugin out with a warning. A catalog larger
-than 256 KiB is left out with a warning in the log, as an interface is. Every
-role may read it.
+whole with a warning in the log. The English file is checked with the interface,
+so a broken English file leaves the whole interface out. A file in another
+language that does not parse leaves only that plugin's bundle out of the catalog,
+with a warning in the log. Every role may read it.
 
 `herrscher ui prefs get`, `ui prefs set --profile <json>` and `ui prefs reset`
 keep the interface profile of the caller: one JSON value per person, at most
@@ -320,11 +328,11 @@ contract now refuses is left out with a warning in the log. The desktop cannot y
 tell a user app from a plugin one, since the contract's bundle has no source field.
 
 An app runs no verb: an action with `run` is refused, so an app shows what it reads and
-changes nothing itself. A binding may read only a shared verb that is read-only, that
-is, a verb no plugin owns and that does not write. A binding to a plugin verb or to a
-write verb is refused. To refuse an identifier that collides with an installed plugin,
+changes nothing itself. A binding may read only a read-only verb whose reach is
+`UIReachAll()`: a binding to a write verb, to a verb of a plugin, or to a native verb
+without a declared reach is refused. To refuse an identifier that collides with an installed plugin,
 the host reads the plugin list, and its error names no plugin. The validated apps are
-cached per person and dropped on each `set` and `delete`. The shared verbs are read once
+cached per person and dropped on each `set` and `delete`. The verbs and their reach are read once
 per process. The plugin list is read again each time the cache is rebuilt, at the first
 call and after an app write, so a plugin installed or removed is seen at the latest after
 a daemon restart.

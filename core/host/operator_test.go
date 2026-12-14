@@ -20,7 +20,7 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 			return contracts.DataResult("local " + name), nil
 		}
 	}
-	for _, c := range []contracts.Cmd{
+	cmds := []contracts.Cmd{
 		contracts.New("session", "close").Param("name", "session name", true).
 			Param("force", "kill it", false).Do(local("close")),
 		contracts.New("session", "seed").Param("name", "session name", true).
@@ -29,8 +29,9 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 		contracts.New("approve", "ask").Param("session", "session name", true).Do(local("approve ask")),
 		contracts.New("approve", "list").Do(local("approve list")),
 		contracts.New("memory", "record").Param("key", "node key", true).Do(local("record")),
-	} {
-		if err := reg.Add(c); err != nil {
+	}
+	for index := range cmds {
+		if err := reg.Add(cmds[index]); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
 	}

@@ -71,9 +71,9 @@ func TestConfigUnsetSweepsTheStagingFilesOfTheConfigFile(t *testing.T) {
 
 func verbNamed(t *testing.T, verbs []contracts.Cmd, name string) contracts.Cmd {
 	t.Helper()
-	for _, verb := range verbs {
-		if verb.Path[len(verb.Path)-1] == name {
-			return verb
+	for index := range verbs {
+		if verbs[index].Path[len(verbs[index].Path)-1] == name {
+			return verbs[index]
 		}
 	}
 	t.Fatalf("no verb named %s", name)

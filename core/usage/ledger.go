@@ -45,6 +45,8 @@ type Record struct {
 	Session     string    `json:"session"`
 	Vendor      string    `json:"vendor"`
 	Account     string    `json:"account"`
+	Person      string    `json:"person,omitempty"`
+	Connection  string    `json:"connection,omitempty"`
 	Model       string    `json:"model"`
 	In          int64     `json:"in"`
 	Out         int64     `json:"out"`

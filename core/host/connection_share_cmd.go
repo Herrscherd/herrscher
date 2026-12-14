@@ -36,13 +36,23 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	if person == "" {
 		return errConnectionRight
 	}
-	if store.ConnectionOwner(connID) == person {
-		return nil
-	}
-	if share, found := store.ShareOf(connID, person); found && contracts.Level(share.Level) == contracts.LevelAdmin {
+	if managesConnection(store.RightOn(connID, person)) {
 		return nil
 	}
 	return errConnectionRight
+}
+
+func managePermit(ctx context.Context, store *state.State) (string, func(state.Right) bool) {
+	principal := principalOf(ctx)
+	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
+		return "", func(state.Right) bool { return true }
+	}
+	person := personOf(store, principal)
+	return person, func(right state.Right) bool { return person != "" && managesConnection(right) }
+}
+
+func managesConnection(right state.Right) bool {
+	return right.Manages || right.Shared && contracts.Level(right.Share.Level) == contracts.LevelAdmin
 }
 
 func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
@@ -115,9 +125,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return "", err
 	}
-	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
-		return "", manageErr
-	}
+	actor, permit := managePermit(ctx, store)
 	person, err := sharePersonOf(input)
 	if err != nil {
 		return "", err
@@ -136,7 +144,10 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 		CreatedAt:  time.Now(),
 	}
 	previous, held := store.ShareOf(connID, person)
-	if err := store.PutShare(share, catalog.liveness(messages)); err != nil {
+	if err := store.PutShareWhen(share, catalog.liveness(messages), actor, permit); err != nil {
+		if errors.Is(err, state.ErrSharePermission) {
+			return "", errConnectionRight
+		}
 		return "", connectionStoreError(messages, err, connID)
 	}
 	if held && previous.Level != share.Level {
@@ -224,10 +235,6 @@ func visibleShares(ctx context.Context, store *state.State) func(connID string) 
 		if person == "" {
 			return false
 		}
-		if store.ConnectionOwner(connID) == person {
-			return true
-		}
-		share, found := store.ShareOf(connID, person)
-		return found && contracts.Level(share.Level) == contracts.LevelAdmin
+		return managesConnection(store.RightOn(connID, person))
 	}
 }

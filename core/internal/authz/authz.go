@@ -50,6 +50,7 @@ const (
 	vaultFamily       = "vault *"
 	personFamily      = "person *"
 	connFamily        = "connection *"
+	orgFamily         = "org *"
 	connectionRequest = "connection request"
 	sessionCreate     = "session create"
 	approveAllow      = "approve allow"
@@ -210,7 +211,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOperator:
 		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
 	case RoleMember:
-		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
@@ -293,11 +294,16 @@ func viewerVerbs() []string {
 		"session issue list", "session issue show",
 		"health", "usage", "skill list", "config get", "env get", "plugin list", "connect status", "setup check",
 		"session pr status", "session pr show", "session pr checks", "session pr comments", "worktree list", "worktree branches", "session get-mode",
+		"org join", "org leave", "org members", "org usage",
 	}
 }
 
 func memberVerbs() []string {
-	return []string{"session changes", "ui prefs set", "ui prefs reset", "ui apps set", "ui apps delete"}
+	return append([]string{"session changes", "ui prefs set", "ui prefs reset", "ui apps set", "ui apps delete", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
+}
+
+func memberConnectionVerbs() []string {
+	return []string{"connection move", "connection share", "connection unshare", "connection default"}
 }
 
 func levelsOf(role Role) []contracts.Level {
@@ -318,7 +324,7 @@ func levelRefused(req Request, role Role) bool {
 }
 
 func neverForSessions() []string {
-	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "ui apps *"}, append(mcpWrites(), mcpHeader)...)
+	return append([]string{roleFamily, deviceFamily, personFamily, connFamily, orgFamily, approveAllow, approveDeny, vaultFamily, "ui prefs *", "ui apps *"}, append(mcpWrites(), mcpHeader)...)
 }
 
 const (

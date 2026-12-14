@@ -178,7 +178,7 @@ func optionalConnectionOperand(input contracts.Input) string {
 }
 
 func connectionListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog) contracts.Cmd {
-	return contracts.New("connection", "list").Reads().
+	return contracts.New("connection", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpConnectionList).
 		Param(connSharedParam, clitext.CmdParamConnectionShared, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -394,6 +394,9 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	if err != nil {
 		return err
 	}
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return manageErr
+	}
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return err
@@ -414,15 +417,18 @@ func connectionDefaultVerb(messages *hostMessages, cliMessages *clitext.Messages
 	return contracts.New("connection", "default").
 		Help(clitext.CmdHelpConnectionDefault).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
-		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			return cli.Data(defaultConnection(messages, cliMessages, lang(), store, catalog, in))
+		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+			return cli.Data(defaultConnection(ctx, messages, cliMessages, lang(), store, catalog, in))
 		})
 }
 
-func defaultConnection(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func defaultConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
+	}
+	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
+		return "", manageErr
 	}
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {

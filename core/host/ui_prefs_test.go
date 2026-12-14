@@ -281,7 +281,7 @@ func TestUIPrefsRefusalNeverCarriesTheProfile(t *testing.T) {
 }
 
 func TestUIPrefsFlagsAreDeclaredOnTheirVerbs(t *testing.T) {
-	cmds := uiVerbs(nil, nil, nil, nil, t.TempDir(), nil, nil)
+	cmds, _ := uiVerbs(nil, nil, nil, nil, t.TempDir(), nil, nil)
 	params := make(map[string][]string)
 	for _, cmd := range cmds {
 		for _, param := range cmd.Params {

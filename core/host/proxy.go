@@ -19,9 +19,8 @@ const (
 )
 
 var (
-	errUnknownProxyChannel      = localized.NewSentinel(clitext.HostFaultProxyUnknownChannel, "unknown proxy channel: use command or events")
-	errProxyDaemonAbsent        = localized.NewSentinel(clitext.HostFaultProxyDaemonAbsent, "the herrscher daemon does not answer on this machine: start it with herrscher serve")
-	errProxyUnsupportedPlatform = localized.NewSentinel(clitext.HostFaultProxyUnsupportedPlatform, "herrscher proxy is not available on Windows: the route needs a socket that can end its write side")
+	errUnknownProxyChannel = localized.NewSentinel(clitext.HostFaultProxyUnknownChannel, "unknown proxy channel: use command or events")
+	errProxyDaemonAbsent   = localized.NewSentinel(clitext.HostFaultProxyDaemonAbsent, "the herrscher daemon does not answer on this machine: start it with herrscher serve")
 )
 
 // ParseProxyChannel reads the channel name of herrscher proxy: command or events.

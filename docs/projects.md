@@ -1,66 +1,68 @@
-# Projets
+# Projects
 
-Un projet est un ensemble de dépôts sur lesquels travaillent des sessions. Il a
-un identifiant stable, `prj_…`, attribué à sa création, et un nom. Le nom sert
-aux commandes et peut changer ; l'identifiant reste, et chaque session le porte à
-côté du nom de son projet.
+A project is a set of repositories that sessions work on. It has a stable
+identifier, `prj_…`, assigned at creation, and a name. The name is used by the
+commands and can change; the identifier stays, and each session carries it next
+to the name of its project.
 
-Un projet sans membre est un projet ouvert : seule la personne locale peut le
-gérer, et il reste visible. Dès qu'un membre est ajouté, le projet devient
-gouverné : chaque action passe par les rôles ci-dessous.
+A project without members is an open project: only the local person can manage
+it, and it stays visible. As soon as a member is added, the project becomes
+governed: every action goes through the roles below.
 
-## Rôles
+## Roles
 
-| Rôle | Ce qu'il permet sur le projet |
+| Role | What it allows on the project |
 |------|-------------------------------|
-| `admin` | Gère les membres, les hôtes et la visibilité, et ajoute ou retire les dépôts. Le dernier admin ne peut pas être retiré ni se retirer. |
-| `ecrire` | Lance des sessions dans le projet et écrit dans sa mémoire. |
-| `lire` | Voit le projet, sans rien lancer. |
+| `admin` | Manages members, hosts and visibility, and adds or removes repositories. The last admin cannot be removed nor remove themselves. |
+| `ecrire` | Launches sessions in the project, moves and resumes them, and writes to its memory. |
+| `lire` | Sees the project, without launching anything. |
 
-Un membre peut être une personne ou une organisation. Une session lancée dans
-un projet gouverné exige le rôle `ecrire` ou `admin` ; un membre `lire` est
-refusé avant toute place réservée. Les verbes de projet sont refusés aux
-sessions : seule une personne peut les exécuter.
+A member can be a person or an organisation. A session launched in a governed
+project requires the `ecrire` or `admin` role; a `lire` member is refused before
+any slot is reserved. Project verbs are refused to sessions: only a person can
+run them.
 
-## Visibilité
+## Visibility
 
-| Visibilité | Qui voit le projet au-delà de ses membres |
-|------------|-------------------------------------------|
-| `private` | Personne, seuls les admins le voient. |
-| `project` | Tous les membres du projet. |
-| `org` | Les membres des organisations qui le détiennent, et les membres directs. |
-| `public` | Quiconque le demande. |
+| Visibility | Who sees the project beyond its members |
+|------------|-----------------------------------------|
+| `private` | Nobody but the admins. |
+| `project` | All the members of the project. |
+| `org` | The members of the organisations that hold it, and the direct members. |
+| `public` | Anyone who asks. |
 
-Un projet privé n'apparaît ni dans `project list` ni dans `project show` pour
-celui qui n'est pas admin.
+A private project appears neither in `project list` nor in `project show` for a
+person who is not an admin.
 
-## Hôtes
+## Hosts
 
-Un projet peut déclarer les hôtes sur lesquels il tourne. Une session qui ne
-demande aucun hôte prend le premier hôte déclaré. Une session qui demande un hôte
-absent de cette liste est refusée avant toute création de worktree. Un projet
-sans hôte déclaré accepte n'importe quel hôte, comme avant.
+A project can declare the hosts it runs on. A session that asks for no host
+takes the project's first declared host. A session that asks for a host missing
+from that list is refused before any worktree is created, and that includes the
+local host: a project that lives on another host refuses `local`. A session
+moved to another host must land on a host the project declares. A project with
+no declared host accepts any host, as before.
 
-## Commandes
+## Commands
 
-| Commande | Ce qu'elle fait | Qui peut l'exécuter |
-|----------|-----------------|---------------------|
-| `project add <projet> --member <membre> --role <rôle>` | Ajoute un membre avec son rôle. | Admin du projet, ou la personne locale si le projet est ouvert |
-| `project remove <projet> --member <membre>` | Retire un membre. | Admin du projet |
-| `project role <projet> --member <membre> --role <rôle>` | Change le rôle d'un membre. | Admin du projet |
-| `project host-add <projet> --host <hôte>` | Déclare un hôte sur lequel le projet tourne. | Admin du projet |
-| `project visibility <projet> --visibility <visibilité>` | Fixe la visibilité du projet. | Admin du projet |
-| `project repo-add`, `project repo-remove` | Ajoutent ou retirent un dépôt. | Même règle que `project add` |
+| Command | What it does | Who can run it |
+|---------|--------------|----------------|
+| `project add <project> --member <member> --role <role>` | Adds a member with its role. | Admin of the project, or the local person if the project is open |
+| `project remove <project> --member <member>` | Removes a member. | Admin of the project |
+| `project role <project> --member <member> --role <role>` | Changes the role of a member. | Admin of the project |
+| `project host-add <project> --host <host>` | Declares a host the project runs on. | Admin of the project |
+| `project visibility <project> --visibility <visibility>` | Sets the visibility of the project. | Admin of the project |
+| `project repo-add`, `project repo-remove` | Add or remove a repository. | Admin of the project, or the local person if the project is open |
 
-Chaque changement est journalisé avec la personne qui l'a fait.
+Every change is journaled with the person who made it.
 
-## Limites actuelles
+## Current limits
 
-- La visibilité se règle pour le projet entier. Il n'existe pas encore de
-  visibilité par élément.
-- Un membre ne rejoint un projet que par un ajout direct par un admin. Le lien
-  d'invitation n'est pas implémenté.
-- Une session déplacée ou reprise n'est pas encore soumise au rôle `ecrire`.
-- Les sessions s'appuient toujours sur le nom du projet pour la plupart des
-  lectures. L'identifiant `prj_…` est enregistré et migré, mais il n'est pas
-  encore la clé de recherche.
+- Visibility is set for the whole project. There is no per-item visibility yet.
+- A member joins a project only by a direct add from an admin. The invitation
+  link is not implemented.
+- A session that is moved, resumed or attached to a project needs the `ecrire`
+  role on that project.
+- Session lookups use the project identifier. Memory roots are not migrated yet:
+  they are keyed by the project name, and moving them needs a copy that the
+  external memory plugin must agree to.

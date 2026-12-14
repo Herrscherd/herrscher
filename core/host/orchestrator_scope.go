@@ -4,20 +4,39 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+// ProjectGoverned reports whether project, read from the state file at statePath, has members.
+// An empty statePath or project reports false, so a run without a state file keeps the default scope.
+func ProjectGoverned(statePath, project string) (bool, error) {
+	if statePath == "" || project == "" {
+		return false, nil
+	}
+	store, err := state.ReadState(statePath)
+	if err != nil {
+		return false, err
+	}
+	return store.ProjectGoverned(project), nil
+}
 
 // ApplyOrchestratorScope threads a session's runtime scope into an orchestrator
 // plugin's config bag. It is the single source of truth for these Settings keys,
 // shared by the live bridge (bridge.go) and the one-shot seed so the two paths
 // cannot drift when a scope key is added or renamed. Empty optional values are
 // omitted so a plain/unconfigured run's config stays byte-for-byte unchanged.
-func ApplyOrchestratorScope(cfg *contracts.PluginConfig, session, project, agent, extractor, journal string, consolidateEvery int) {
+// explicitProject is set only for a governed project, whose memory takes
+// nothing the orchestrator learns on its own.
+func ApplyOrchestratorScope(cfg *contracts.PluginConfig, session, project, agent, extractor, journal string, consolidateEvery int, explicitProject bool) {
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
 	cfg.Settings[keySession] = session
 	if project != "" {
 		cfg.Settings["memory.project"] = project
+	}
+	if explicitProject {
+		cfg.Settings["memory.project-explicit"] = "true"
 	}
 	if agent != "" {
 		cfg.Settings["memory.agent"] = agent

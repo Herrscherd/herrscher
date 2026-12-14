@@ -55,6 +55,14 @@ func (s *State) FindProject(name string) (Project, bool) {
 	return cloneProject(s.Projects[idx]), true
 }
 
+// ProjectGoverned reports whether the project named name has members, so its memory is written explicitly only.
+func (s *State) ProjectGoverned(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexLocked(name)
+	return ok && s.Projects[idx].governed()
+}
+
 // AddProject registers project and refuses a name already taken.
 func (s *State) AddProject(project Project) error {
 	s.mu.Lock()

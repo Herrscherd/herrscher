@@ -105,7 +105,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		provisionScope(ctx, mem, *project, *agent, log)
 	}
 	orch := buildOrchestrator(ctx, messages, hostMessages, mem, *session, *project, *agent,
-		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery}, log)
+		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery, explicitProject: projectGoverned(*statePath, *project, log)}, log)
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
@@ -285,6 +285,15 @@ type learnConfig struct {
 	extractor        string
 	journal          string
 	consolidateEvery int
+	explicitProject  bool
+}
+
+func projectGoverned(statePath, project string, log *slog.Logger) bool {
+	governed, err := host.ProjectGoverned(statePath, project)
+	if err != nil {
+		log.Debug("project governance unreadable, keeping the default scope", "err", err)
+	}
+	return governed
 }
 
 func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
@@ -311,7 +320,7 @@ func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMess
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)
 		}
-		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery)
+		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery, learn.explicitProject)
 		orch, err := plugin.Orchestrator(ctx, cfg, mem)
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)

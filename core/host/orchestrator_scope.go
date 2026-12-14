@@ -45,7 +45,7 @@ func ApplyOrchestratorScope(cfg *contracts.PluginConfig, session, project, agent
 		cfg.Settings["memory.project"] = project
 	}
 	if explicitProject {
-		cfg.Settings["memory.project-explicit"] = "true"
+		cfg.Settings["memory.project-explicit"] = valueTrue
 	}
 	if agent != "" {
 		cfg.Settings["memory.agent"] = agent

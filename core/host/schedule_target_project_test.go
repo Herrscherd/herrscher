@@ -19,8 +19,9 @@ func scheduleWithArgs(st *state.State, principal authz.Principal, args map[strin
 }
 
 func storedSchedule(st *state.State, name string) bool {
-	for _, sched := range st.SnapshotSchedules() {
-		if sched.Name == name {
+	schedules := st.SnapshotSchedules()
+	for idx := range schedules {
+		if schedules[idx].Name == name {
 			return true
 		}
 	}

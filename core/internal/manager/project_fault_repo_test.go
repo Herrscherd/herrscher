@@ -21,7 +21,7 @@ func TestAProjectRepositoryAlreadyListedIsWrittenInFrench(t *testing.T) {
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	localized, ok := err.(*localizedError)
+	localized, ok := errors.AsType[*localizedError](err)
 	if !ok || localized.text != want {
 		t.Fatalf("repository listed = %v, want the French text %q", err, want)
 	}

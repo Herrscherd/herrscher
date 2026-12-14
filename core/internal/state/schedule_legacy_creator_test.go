@@ -22,7 +22,7 @@ func TestAnOldScheduleOfAGovernedProjectIsAttributedToTheLocalPerson(t *testing.
 	if sched.CreatedBy != LocalPersonID {
 		t.Fatalf("an old schedule carries creator %q, want the local person", sched.CreatedBy)
 	}
-	if err := back.RequireScheduleCreator(sched); err != nil {
+	if err = back.RequireScheduleCreator(sched); err != nil {
 		t.Fatalf("an old schedule of a governed project stops firing: %v", err)
 	}
 

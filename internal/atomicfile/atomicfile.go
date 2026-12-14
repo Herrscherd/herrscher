@@ -148,13 +148,21 @@ func copyFill(src io.Reader) func(io.Writer) error {
 func (s *Staged) stage() error {
 	staging, name, err := s.createStaging()
 	if err != nil {
-		return err
+		return s.located(err)
 	}
 	s.staging = name
 	if err := writeStaged(staging, s.fill, s.perm); err != nil {
-		return errors.Join(err, s.removeStaging())
+		return errors.Join(s.located(err), s.removeStaging())
 	}
 	return nil
+}
+
+func (s *Staged) located(err error) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return &fs.PathError{Op: pathErr.Op, Path: filepath.Join(s.root.Name(), pathErr.Path), Err: pathErr.Err}
+	}
+	return err
 }
 
 func (s *Staged) createStaging() (*os.File, string, error) {

@@ -188,6 +188,8 @@ func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 		contracts.New("ui", "prefs", "set").Do(noop),
 		contracts.New("session", "list").Reads().Reach(contracts.UIReachAll()).Do(noop),
 		contracts.New("memory", "list").Reads().Do(noop),
+		contracts.New("memo", "put").Reach(contracts.UIReachAll()).Do(noop),
+		contracts.New("notes", "find").Reads().Reach(contracts.UIReachPlugins("chess")).Do(noop),
 	}
 	apps := uiTestAppsOwned(t, cmds, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
 	cases := []struct {
@@ -198,6 +200,8 @@ func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 		{"an action runs a verb", `{"type":"button","actions":[{"id":"chess.board.save","label":"chess.board.title","run":["ui","prefs","set"]}]}`, true},
 		{"a binding reads a write verb", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["ui","prefs","set"]}}`, true},
 		{"a binding reads a verb of a plugin", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["album","count"]}}`, true},
+		{"a binding reads a write verb open to every interface", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["memo","put"]}}`, true},
+		{"a binding reads a verb open to a plugin kind named like the app", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["notes","find"]}}`, true},
 		{"a binding reads a native verb open to no interface", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["memory","list"]}}`, true},
 		{"a binding reads a read verb open to every interface", `{"type":"markdown","text":"chess.board.text","bind":{"verb":["session","list"]}}`, false},
 	}

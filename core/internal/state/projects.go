@@ -237,8 +237,7 @@ func (s *State) ensureProjectsLocked() bool {
 	named := s.assignProjectIDsLocked()
 	linked := s.linkSessionProjectIDsLocked()
 	memory := s.linkMemoryProjectIDsLocked()
-	words := s.renameLegacyWordsLocked()
-	return adopted || named || linked || memory || words
+	return adopted || named || linked || memory
 }
 
 func (s *State) adoptSessionProjectsLocked() bool {

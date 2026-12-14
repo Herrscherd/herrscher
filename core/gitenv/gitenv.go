@@ -47,6 +47,12 @@ const gitlinkMode = "160000"
 
 const hooksKey = "core.hooksPath"
 
+const worktreeKey = "core.worktree"
+
+const notRepositoryExit = 128
+
+const absentKeyExit = 1
+
 const templateDirKey = "init.templateDir"
 
 const allowedProtocolsVariable = "GIT_ALLOW_PROTOCOL=file:git:ssh:http:https"
@@ -178,6 +184,9 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 	}
 	if verb < len(args) && !slices.Contains(knownVerbs(), args[verb]) {
 		return nil, nil, UnknownVerbError{Verb: args[verb]}
+	}
+	if err := refuseLocalWorktree(ctx, dir, args, verb); err != nil {
+		return nil, nil, err
 	}
 	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
 	if verb < len(args) {
@@ -537,6 +546,35 @@ func submoduleUpdateValue(entries []entry, key string) string {
 		return "checkout"
 	}
 	return values[len(values)-1]
+}
+
+// WorktreeRedirectError refuses a command in a repository whose local configuration sets core.worktree.
+type WorktreeRedirectError struct{}
+
+func (WorktreeRedirectError) Error() string {
+	return "refused: the repository sets core.worktree, which would run git on another directory"
+}
+
+func worktreeFreeVerbs() []string {
+	return []string{cloneVerb, "init", configVerb}
+}
+
+func refuseLocalWorktree(ctx context.Context, dir string, args []string, verb int) error {
+	if verb >= len(args) || slices.Contains(worktreeFreeVerbs(), args[verb]) {
+		return nil
+	}
+	out, err := gitSettingsOutput(ctx, dir, args[:verb], configVerb, "--local", "--get", worktreeKey)
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && (exitErr.ExitCode() == absentKeyExit || exitErr.ExitCode() == notRepositoryExit) {
+			return nil
+		}
+		return SettingsError{Err: err}
+	}
+	if len(out) > 0 {
+		return WorktreeRedirectError{}
+	}
+	return nil
 }
 
 // UploadPackRefusalError refuses a command that would run the transport program named by Key.

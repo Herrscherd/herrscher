@@ -4,12 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
-	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -21,8 +16,6 @@ import (
 const (
 	paramRevertPath   = "path"
 	paramRevertHash   = "hash"
-	parentDirName     = ".."
-	gitDirName        = ".git"
 	fingerprintSHA1   = 40
 	fingerprintSHA256 = 64
 )
@@ -36,6 +29,13 @@ var (
 	errSessionRevertUntracked = sessionPRError{clitext.SessionRevertUntracked}
 	errSessionRevertStale     = sessionPRError{clitext.SessionRevertStale}
 	errSessionRevertFailed    = sessionPRError{clitext.SessionRevertFailed}
+
+	revertPathErrors = sessionPathErrors{
+		outside: errSessionRevertPath,
+		gitDir:  errSessionRevertGitDir,
+		symlink: errSessionRevertSymlink,
+		absent:  errSessionRevertAbsent,
+	}
 )
 
 type sessionRevertView struct {
@@ -83,7 +83,7 @@ func revertFailureParams(target sessionGitTarget, rawPath string) clitext.Params
 }
 
 func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, rawHash string) (sessionRevertView, error) {
-	clean, err := revertPath(rawPath)
+	clean, err := relativeSessionPath(rawPath, revertPathErrors)
 	if err != nil {
 		return sessionRevertView{}, err
 	}
@@ -98,7 +98,7 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	if !tracked {
 		return sessionRevertView{}, errSessionRevertUntracked
 	}
-	if err := refuseUnsafeTarget(target.dir, clean); err != nil {
+	if err := refuseLinkedSessionPath(target.dir, clean, revertPathErrors); err != nil {
 		return sessionRevertView{}, err
 	}
 	current, err := prGit(ctx, target.dir, nil, "hash-object", "--", clean)
@@ -112,24 +112,6 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 		return sessionRevertView{}, gitFailure(errSessionRevertFailed, err)
 	}
 	return sessionRevertView{Session: target.name, Path: clean}, nil
-}
-
-func revertPath(raw string) (string, error) {
-	if raw == "" || filepath.IsAbs(raw) || slices.Contains(strings.Split(filepath.ToSlash(raw), "/"), parentDirName) {
-		return "", errSessionRevertPath
-	}
-	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(raw)))
-	if clean == "." || !filepath.IsLocal(filepath.FromSlash(clean)) {
-		return "", errSessionRevertPath
-	}
-	if slices.ContainsFunc(strings.Split(clean, "/"), isGitDirName) {
-		return "", errSessionRevertGitDir
-	}
-	return clean, nil
-}
-
-func isGitDirName(part string) bool {
-	return strings.EqualFold(part, gitDirName)
 }
 
 func parseFingerprint(raw string) (string, error) {
@@ -146,24 +128,4 @@ func parseFingerprint(raw string) (string, error) {
 func trackedInHead(ctx context.Context, dir, clean string) (bool, error) {
 	out, err := prGit(ctx, dir, nil, "--literal-pathspecs", "ls-tree", "-z", "--name-only", "HEAD", "--", clean)
 	return out != "", err
-}
-
-func refuseUnsafeTarget(dir, clean string) error {
-	current := dir
-	var info fs.FileInfo
-	for part := range strings.SplitSeq(clean, "/") {
-		current = filepath.Join(current, part)
-		var err error
-		info, err = os.Lstat(current)
-		if err != nil {
-			return fmt.Errorf("%w: %w", errSessionRevertAbsent, err)
-		}
-		if info.Mode()&fs.ModeSymlink != 0 {
-			return errSessionRevertSymlink
-		}
-	}
-	if !info.Mode().IsRegular() {
-		return errSessionRevertAbsent
-	}
-	return nil
 }

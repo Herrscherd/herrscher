@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -176,5 +178,37 @@ func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func rawGitOutput(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", args...)
+	cmd.Dir = dir
+	cmd.Env = gitenv.Environ()
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v in %s: %v", args, dir, err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestSessionCommitNeverStagesTheFilesOfARedirectedWorktree(t *testing.T) {
+	work := commitFixture(t)
+	neighbor := t.TempDir()
+	writeFile(t, filepath.Join(neighbor, "extra.txt"), "neighbour\n")
+	gitIn(t.Context(), t, work, "config", "core.worktree", neighbor)
+	if control := rawGitOutput(t, work, "status", "--porcelain"); !strings.Contains(control, "extra.txt") {
+		t.Fatalf("control: raw git did not follow core.worktree into the neighbour: %q", control)
+	}
+
+	if _, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "--all"); err == nil {
+		t.Fatal("commit succeeded through a redirected worktree, want a refusal")
+	}
+	if staged := rawGitOutput(t, work, "--work-tree="+work, "diff", "--cached", "--name-only"); staged != "" {
+		t.Fatalf("staged = %q, a file of the redirected directory must not be staged", staged)
+	}
+	if got := readRevertFile(t, filepath.Join(neighbor, "extra.txt")); got != "neighbour\n" {
+		t.Fatalf("neighbour file = %q, the commit must not touch the redirected directory", got)
 	}
 }

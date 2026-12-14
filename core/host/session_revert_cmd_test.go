@@ -119,7 +119,7 @@ func TestSessionRevertRefusesAMalformedFingerprint(t *testing.T) {
 	work := revertFixture(t)
 	writeFile(t, filepath.Join(work, revertTracked), "edited\n")
 
-	for _, hash := range []string{"abc", strings.Repeat("z", 40)} {
+	for _, hash := range []string{"abc", strings.Repeat("z", 40), "abcd", strings.Repeat("a", 42)} {
 		_, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash)
 		requireRevertRefusal(t, err, clitext.SessionRevertBadHash, revertTracked)
 	}
@@ -209,6 +209,38 @@ func TestSessionRevertRefusesATrackedPathThatIsNoLongerAFile(t *testing.T) {
 
 	_, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, revertZeroFinger)
 	requireRevertRefusal(t, err, clitext.SessionRevertAbsent, revertTracked)
+}
+
+func TestSessionRevertRefusesATrackedPathThatBecameADirectory(t *testing.T) {
+	work := revertFixture(t)
+	if err := os.Remove(filepath.Join(work, revertTracked)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(work, revertTracked), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(work, revertTracked, "inner.txt"), "inner\n")
+
+	_, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, revertZeroFinger)
+	requireRevertRefusal(t, err, clitext.SessionRevertAbsent, revertTracked)
+	if got := readRevertFile(t, filepath.Join(work, revertTracked, "inner.txt")); got != "inner\n" {
+		t.Fatalf("content = %q, a directory must not be touched", got)
+	}
+}
+
+func TestSessionRevertNeverWritesThroughACoreWorktreeRedirect(t *testing.T) {
+	work := revertFixture(t)
+	writeFile(t, filepath.Join(work, revertTracked), "edited\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	neighbor := t.TempDir()
+	writeFile(t, filepath.Join(neighbor, revertTracked), revertOutsideBody)
+	gitIn(t.Context(), t, work, "config", "core.worktree", neighbor)
+
+	_, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertFailed, revertTracked)
+	if got := readRevertFile(t, filepath.Join(neighbor, revertTracked)); got != revertOutsideBody {
+		t.Fatalf("outside file = %q, a revert must not write into the directory core.worktree points to", got)
+	}
 }
 
 func TestSessionRevertRefusesAnUnknownSession(t *testing.T) {

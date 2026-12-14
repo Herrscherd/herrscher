@@ -1,6 +1,5 @@
 package clitext
 
-// Keys of the session revert verb: its usage and its refusals.
 const (
 	CmdHelpSessionRevert      = "cli.help.cmd.session.revert"
 	CmdParamSessionRevertName = "cli.help.param.session.revert.name"

@@ -22,6 +22,7 @@ const (
 	journalSuffix  = ".jsonl"
 	rotatedSuffix  = ".1"
 	maxJournalLine = 2 * maxJournal
+	scanStartSize  = 4 << 10
 )
 
 // ErrEncode reports a record that could not be written as one JSON line.
@@ -89,7 +90,7 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	return records, nil
 }
 
-// HasCalls reports whether connection has at least one record that Read returns, stopping at the first one found.
+// HasCalls reports whether connection has at least one valid record before any line too long to read, stopping at the first one.
 func (s *Store) HasCalls(connection string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -122,7 +123,7 @@ func hasRecord(path string) (bool, error) {
 func containsRecord(file *os.File) (bool, error) {
 	scanner := newJournalScanner(file)
 	for scanner.Scan() {
-		if _, ok := validRecord(scanner.Bytes()); ok {
+		if isRecord(scanner.Bytes()) {
 			return true, nil
 		}
 	}
@@ -216,14 +217,17 @@ func scanJournal(file *os.File) ([]json.RawMessage, error) {
 
 func newJournalScanner(file *os.File) *bufio.Scanner {
 	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, maxJournal), maxJournalLine)
+	scanner.Buffer(make([]byte, 0, scanStartSize), maxJournalLine)
 	return scanner
 }
 
+func isRecord(line []byte) bool {
+	return json.Valid(bytes.TrimSpace(line))
+}
+
 func validRecord(line []byte) (json.RawMessage, bool) {
-	trimmed := bytes.TrimSpace(line)
-	if !json.Valid(trimmed) {
+	if !isRecord(line) {
 		return nil, false
 	}
-	return json.RawMessage(bytes.Clone(trimmed)), true
+	return json.RawMessage(bytes.Clone(bytes.TrimSpace(line))), true
 }

@@ -276,6 +276,29 @@ func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
 	}
 }
 
+func TestHasCallsIgnoresJournalsHoldingOnlyLinesTooLong(t *testing.T) {
+	store, _ := openStore(t)
+	journal := strings.Repeat("a", maxJournalLine+1) + "\n" + strings.Repeat("b", maxJournalLine+1) + "\n"
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got {
+		t.Fatal("HasCalls = true for a journal whose lines are all too long to read, want false")
+	}
+	records, skipped, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 0 || skipped != 2 {
+		t.Fatalf("Read = %d records skipping %d lines, want none skipping 2", len(records), skipped)
+	}
+}
+
 func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
 	store, _ := openStore(t)
 	journal := `{"seq":1}` + "\n" + strings.Repeat("a", 3<<20)

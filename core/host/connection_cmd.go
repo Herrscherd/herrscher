@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -239,16 +238,16 @@ func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, 
 		if err := json.Unmarshal(raw, &call); err != nil || call == nil {
 			continue
 		}
-		row := replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
+		row := replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Printable(clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),
-			clitext.ParamMethod:  printableField(call.Method),
-			clitext.ParamPath:    printableField(call.Path),
+			clitext.ParamMethod:  call.Method,
+			clitext.ParamPath:    call.Path,
 			clitext.ParamStatus:  call.Status,
 			clitext.ParamOutcome: string(call.Outcome),
 			clitext.ParamLevel:   levelText(cliMessages, lang, call.Level),
-			clitext.ParamPerson:  printableField(call.Person),
-			clitext.ParamSession: printableField(call.Session),
-		})
+			clitext.ParamPerson:  call.Person,
+			clitext.ParamSession: call.Session,
+		}))
 		if call.FieldsCut {
 			row += replyText(cliMessages, lang).Text(clitext.HostConnectionLogCut, nil)
 		}
@@ -269,21 +268,6 @@ func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMe
 		return []json.RawMessage{}, skipped, nil
 	}
 	return records, skipped, nil
-}
-
-func printableField(value string) string {
-	if !strings.ContainsFunc(value, unicode.IsControl) {
-		return value
-	}
-	var printable strings.Builder
-	for _, char := range value {
-		if unicode.IsControl(char) {
-			printable.WriteString(strings.Trim(strconv.QuoteRune(char), "'"))
-			continue
-		}
-		printable.WriteRune(char)
-	}
-	return printable.String()
 }
 
 func levelText(cliMessages *clitext.Messages, lang i18n.Language, level contracts.Level) string {

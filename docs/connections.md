@@ -190,7 +190,7 @@ offers is therefore this same list, for every connection type.
 | `connection unshare <type:name> <person>` | Removes a share and ends the grants it gave. | Gérer right on the connection |
 | `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
 | `connection request <type:name> [--access <level>]` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
-| `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
+| `connection log <type:name> [--limit N] [--json]`, `connection log --group [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). With `--group` and no connection, shows the calls of each connection you manage, within a cap of 500 calls in all. | Gérer right on the connection |
 | `connection move <type:name> --to org:<name>` | Moves the connection into an organisation, keeping its shares. Refused unless the caller is an admin of that organisation (see [Organisations](organisations.md)). | Gérer right on the connection, and admin of the organisation |
 
 A computed connection is created by the verb of its source:
@@ -420,11 +420,17 @@ of the connection, so a session that still holds the old grant is refused with a
 - **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
   records as a JSON array, and `--limit N` keeps only the last `N`. The text view
   prints one line per call: the method, path, person and session are shown with
-  their control characters escaped (a newline in a path cannot start a new row),
-  and the level is shown in the language of the reply (`lire`, `écrire`, `envoyer`
-  or `administrer` in French, `read`, `write`, `send` or `administer` in English). The
-  `--json` output keeps the stored values unchanged; the grouped output carries a
-  `skipped` count of the lines that were not read.
+  their control characters and bidirectional formatting characters escaped (a
+  newline in a path cannot start a new row, and a right-to-left override cannot
+  reverse the rest of the line), and the level is shown in the language of the
+  reply (`lire`, `écrire`, `envoyer` or `administrer` in French, `read`, `write`,
+  `send` or `administer` in English). The `--json` output keeps the stored values
+  unchanged.
+- **Skipped lines.** The number of lines that were not read is given by the text
+  view as a note under the calls, and by `--group --json` as a `skipped` field of
+  each group. The plain `--json` output stays a bare array of calls, with no
+  `skipped` field, so the readers of that output keep working: read the count with
+  `--group --json`.
 
 Not covered yet:
 

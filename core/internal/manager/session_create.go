@@ -178,7 +178,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	runtime = h.fallbackModelOnNoQuota(runtime, accountNotice)
+	runtime = h.fallbackModelWhenUnavailable(runtime, accountNotice)
 	repo, _ := input.Lookup(repoParam)
 	return createRequest{
 		repo:     repo,

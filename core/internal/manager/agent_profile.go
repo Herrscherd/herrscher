@@ -317,17 +317,22 @@ func (h *Handler) agentFallbackOff(name string) bool {
 	return ok && profile.AccountFallback == agent.SwitchOff
 }
 
-func (h *Handler) fallbackModelOnNoQuota(runtime runtimeChoice, notice *contracts.Notice) runtimeChoice {
-	if notice == nil || notice.Code != contracts.CodeAccountNoQuota {
-		return runtime
-	}
+func (h *Handler) fallbackModelWhenUnavailable(runtime runtimeChoice, notice *contracts.Notice) runtimeChoice {
 	profile, ok := h.agentProfile(runtime.agent)
 	if !ok || profile.FallbackModel == "" {
 		return runtime
 	}
+	current := h.vendorOf(runtime)
 	vendor := profile.FallbackVendor
 	if vendor == "" {
-		vendor = h.vendorOf(runtime)
+		vendor = current
+	}
+	spent := notice != nil && notice.Code == contracts.CodeAccountNoQuota
+	if !spent && (vendor == current || !h.vendorDown(current)) {
+		return runtime
+	}
+	if !spent {
+		h.log.Warn("agent fallback model taken, its vendor is down", "agent", runtime.agent, "vendor", current, "model", profile.FallbackModel, "fallback_vendor", vendor)
 	}
 	if err := h.checkModel(vendor, profile.FallbackModel); err != nil {
 		h.log.Warn("agent fallback model skipped, it does not fit the vendor", "agent", runtime.agent, "model", profile.FallbackModel, "vendor", vendor, "err", err)
@@ -338,6 +343,10 @@ func (h *Handler) fallbackModelOnNoQuota(runtime runtimeChoice, notice *contract
 	}
 	runtime.model = profile.FallbackModel
 	return runtime
+}
+
+func (h *Handler) vendorDown(vendor string) bool {
+	return vendor != "" && h.outage != nil && h.outage.Down(vendor)
 }
 
 func (h *Handler) withAgentCostCap(agentName string, caps budgetCaps) budgetCaps {

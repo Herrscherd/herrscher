@@ -283,6 +283,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return err
 	}
 	defer CloseKeyProxy(ctx, log, keys)
+	deps.handler.SetVendorOutage(keyOutage{keys: keys})
 	forges, err := deps.connectors.forgeConnections(ctx)
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)

@@ -28,6 +28,7 @@ type Handler struct {
 	td               channelAdmin
 	gatewayAdmins    map[string]contracts.ChannelAdmin
 	fallback         accountFallback
+	outage           vendorOutage
 	notices          noticeRouter
 	projects         projectChanges
 	sup              supervisor

@@ -131,6 +131,10 @@ type accountFallback interface {
 	TokenConnection(ctx context.Context, person, vendor string) bool
 }
 
+type vendorOutage interface {
+	Down(vendor string) bool
+}
+
 type noticeRouter interface {
 	Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
 }

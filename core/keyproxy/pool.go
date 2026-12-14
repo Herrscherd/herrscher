@@ -1,11 +1,14 @@
 package keyproxy
 
 import (
+	"net/http"
 	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/config"
 )
+
+const statusOverloaded = 529
 
 // PoolOptions are the rules a pool rotates its keys by.
 type PoolOptions struct {
@@ -36,6 +39,15 @@ type PoolState struct {
 	Usable     int
 	LastStatus int
 	CoolingFor time.Duration
+}
+
+// Overloaded reports whether every key is cooling after an overload status, so the provider cannot take a call now.
+func (s PoolState) Overloaded() bool {
+	return s.Keys > 0 && s.Usable == 0 && isOverload(s.LastStatus)
+}
+
+func isOverload(status int) bool {
+	return status == http.StatusServiceUnavailable || status == statusOverloaded
 }
 
 // NewPool builds a pool over keys with the given rules.
@@ -76,7 +88,11 @@ func (p *Pool) rotates() bool {
 }
 
 func (p *Pool) fails(status int) bool {
-	return p.rotates() && p.failures[status]
+	return p.failures[status]
+}
+
+func (p *Pool) skips(index int, now time.Time) bool {
+	return p.rotates() && p.cooling[index].After(now)
 }
 
 func (p *Pool) pick(now time.Time, tried map[int]bool) (int, bool) {
@@ -90,7 +106,7 @@ func (p *Pool) pick(now time.Time, tried map[int]bool) (int, bool) {
 	count := len(p.keys)
 	for offset := range count {
 		index := (start + offset) % count
-		if tried[index] || p.cooling[index].After(now) {
+		if tried[index] || p.skips(index, now) {
 			continue
 		}
 		if roundRobin {

@@ -438,13 +438,20 @@ takes `--json`.
 - `agent set-fallback <name> --value <value>` sets what a session of the agent
   does when its provider has no quota left. `on` and `off` switch the move to
   another account, `off` keeping its sessions on the account they were given.
-  Any other value is a model name: a session whose provider is out of quota
-  switches to that model and to the vendor that serves it, which may differ
-  from the agent's vendor. The vendor is stored next to the model
+  Any other value is a model name: a session whose provider is out of quota,
+  or down, switches to that model and to the vendor that serves it, which may
+  differ from the agent's vendor. The vendor is stored next to the model
   (`fallbackVendor` in `agent show --json`). A model that no vendor serves is
-  refused, and a refused command writes nothing. The switch happens only when
-  the quota is exhausted: no outage of a provider triggers it. `inherit`
-  (the default) follows the daemon setting and clears the model and its vendor.
+  refused, and a refused command writes nothing. The switch is decided when the
+  session is created, and only then.
+  A provider is down when every key of its pool is cooling and the status that
+  last sent a key to cool is an overload, 529 or 503. A status cools a key only
+  when the pool's failover statuses list it, and 529 is listed by default. A pool of one
+  key follows the same rule: its key cools on the overload and the provider
+  stays down until the cooldown ends. The model is taken on an outage only when
+  its vendor differs from the one that is down. A quota switch takes the model
+  whatever its vendor. `inherit` (the default) follows the daemon setting and
+  clears the model and its vendor.
 - `agent set-budget <name>` takes only `--session-cost <dollars>`, the default
   cost cap of the agent's new sessions, reusing the session cost cap; `0`
   clears it. A session created with its own `--cost-cap` keeps that value, and

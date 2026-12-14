@@ -19,6 +19,12 @@ func (h *Handler) SetAccountFallback(fallback accountFallback) {
 	h.fallback = fallback
 }
 
+// SetVendorOutage wires the provider health new sessions read to tell an overloaded vendor apart. Until it is set,
+// every vendor counts as up.
+func (h *Handler) SetVendorOutage(outage vendorOutage) {
+	h.outage = outage
+}
+
 func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hostName, planned string, explicit bool) (string, *contracts.Notice) {
 	if h.fallback == nil || explicit || hostName != "" || h.remoteBackend {
 		return planned, nil

@@ -11,8 +11,8 @@ import (
 )
 
 func declareProjectHost(t *testing.T, st *state.State) {
-	const host = "build1"
 	t.Helper()
+	const host = "build1"
 	if err := st.AddHost(state.Host{Name: host}); err != nil {
 		t.Fatal(err)
 	}

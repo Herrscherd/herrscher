@@ -16,7 +16,7 @@ func TestSessionCreateTerminalOnlyIgnoresWorkspaceProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(),
+	if _, err := h.sessionCreateRun(localCtx(),
 		args("name", "main", "terminal-only", "true", "shared", "true")); err != nil {
 		t.Fatalf("terminal-only create with workspace root should succeed, got: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestSessionCreateNoProjectRootsAtWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(),
+	if _, err := h.sessionCreateRun(localCtx(),
 		args("name", "demo", "shared", "true")); err != nil {
 		t.Fatalf("no-project create with workspace root should succeed, got: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestSessionCreateNoWorkspaceInheritsPwd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(),
+	if _, err := h.sessionCreateRun(localCtx(),
 		args("name", "demo", "shared", "true")); err != nil {
 		t.Fatalf("no-workspace create should succeed, got: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestSessionCreateTerminalOnlyRoutesToTerminalAdmin(t *testing.T) {
 	term := &fakeChannelAdmin{homeType: "terminal", idPrefix: "terminal/"}
 	h.SetTerminalAdmin(term)
 
-	if _, err := h.sessionCreateRun(context.Background(),
+	if _, err := h.sessionCreateRun(localCtx(),
 		args("name", "main", "terminal-only", "true", "shared", "true")); err != nil {
 		t.Fatalf("terminal-only create should succeed, got: %v", err)
 	}

@@ -351,20 +351,28 @@ func (v *connectorVerbs) signInAndAdd(ctx context.Context, caller connectors.Cal
 	return v.runSignIn(ctx, caller.Session, instance)
 }
 
-func (v *connectorVerbs) ownerOf(caller connectors.Caller) string {
-	if owner := v.store.PersonOfSession(caller.Session); owner != "" {
-		return owner
+func (v *connectorVerbs) ownerOf(caller connectors.Caller) (string, error) {
+	if caller.Session == "" {
+		return state.LocalPersonID, nil
 	}
-	return state.LocalPersonID
+	return requiredPersonOf(v.store, authz.SessionPrincipal(caller.Session))
 }
 
 func (v *connectorVerbs) checkClaim(caller connectors.Caller, request addRequest) error {
-	return v.store.CheckNewConnection(connectorConnectionID(v.family, request.name.String()), v.ownerOf(caller))
+	owner, err := v.ownerOf(caller)
+	if err != nil {
+		return err
+	}
+	return v.store.CheckNewConnection(connectorConnectionID(v.family, request.name.String()), owner)
 }
 
 func (v *connectorVerbs) attach(ctx context.Context, caller connectors.Caller, request addRequest) error {
 	name := request.name.String()
-	err := v.store.AttachConnection(connectorConnectionID(v.family, name), v.family, v.ownerOf(caller), request.makeDefault)
+	owner, ownerErr := v.ownerOf(caller)
+	if ownerErr != nil {
+		return ownerErr
+	}
+	err := v.store.AttachConnection(connectorConnectionID(v.family, name), v.family, owner, request.makeDefault)
 	if err == nil {
 		return nil
 	}

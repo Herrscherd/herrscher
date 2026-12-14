@@ -333,7 +333,7 @@ func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"old", "gone"} {
-		if err := st.AddSession(state.Session{Name: name, ChannelID: "c-" + name}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -379,7 +379,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 
 func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "a", ChannelID: "c1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	verb := sessionWatchVerb(newHostMessages(), st, newEventJournalFrom(journalTestBase))
@@ -393,7 +393,7 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 
 func TestSessionWatchVerb(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "a", ChannelID: "c1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	journal := newEventJournalFrom(journalTestBase)

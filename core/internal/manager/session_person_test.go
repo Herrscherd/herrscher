@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -25,7 +26,7 @@ func TestASessionStartedByAnIdentityBelongsToItsPerson(t *testing.T) {
 
 func TestASessionStartedWithoutAnIdentityBelongsToTheLocalPerson(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
 	if got := h.st.PersonOfSession("alpha"); got != state.LocalPersonID {
@@ -49,7 +50,7 @@ func TestASessionStartedByALinkedIdentityIsNotAGuest(t *testing.T) {
 	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, principal := range []string{"", "chat:1", "session:parent", "device:phone"} {
+	for _, principal := range []string{authz.LocalPrincipal, "chat:1", "session:parent", "device:phone"} {
 		ctx := contracts.WithPrincipal(context.Background(), principal)
 		name := "alpha" + principal
 		name = strings.NewReplacer(":", "-").Replace(name)

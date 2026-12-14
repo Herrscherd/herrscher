@@ -134,7 +134,7 @@ func fetchTurns(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	if err != nil {
 		return nil, err
 	}
-	res, dispatchErr := reg.Dispatch(ctx, []string{verbSession, sessionHistoryVerb, argName, name, argJSON})
+	res, dispatchErr := reg.Dispatch(host.WithLocalOperator(ctx), []string{verbSession, sessionHistoryVerb, argName, name, argJSON})
 	payload, err := cli.Render(messages, res, dispatchErr, langs.Client)
 	if err != nil {
 		return nil, err

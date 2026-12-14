@@ -104,7 +104,7 @@ func TestOnlyTheOwnerAnswersAnAccessQuestion(t *testing.T) {
 		t.Fatal("a refused answer created a share")
 	}
 
-	if err := answerAccessPick(withLocalPrincipal(context.Background()), store, sessions, accessPickPrefix+id+":deny"); err != nil {
+	if err := answerAccessPick(WithLocalOperator(context.Background()), store, sessions, accessPickPrefix+id+":deny"); err != nil {
 		t.Fatalf("owner answer: %v", err)
 	}
 	if pending := sessions.access.has(id); pending {
@@ -116,7 +116,7 @@ func TestAnAnswerToAnExpiredQuestionIsRefused(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
-	err := answerAccessPick(withLocalPrincipal(context.Background()), store, sessions, accessPickPrefix+"gone:once")
+	err := answerAccessPick(WithLocalOperator(context.Background()), store, sessions, accessPickPrefix+"gone:once")
 	if !errors.Is(err, errNoPendingChoice) {
 		t.Fatalf("err = %v, want errNoPendingChoice", err)
 	}
@@ -131,7 +131,7 @@ func TestADenialStopsTheQuestionUntilItExpires(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessDeny); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessDeny); err != nil {
 		t.Fatalf("deny: %v", err)
 	}
 
@@ -157,7 +157,7 @@ func TestAOnceAnswerIsSpentByTheFirstLease(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessOnce); err != nil {
 		t.Fatalf("once: %v", err)
 	}
 
@@ -182,7 +182,7 @@ func TestAOnceAnswerExpiresAfterItsTTL(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessOnce); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessOnce); err != nil {
 		t.Fatalf("once: %v", err)
 	}
 	clock = clock.Add(accessOnceTTL)
@@ -200,7 +200,7 @@ func TestAnAlwaysAnswerCreatesAReadShareWithItsOrigin(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessQuestion(withLocalPrincipal(context.Background()), store, sessions, id, accessAlways); err != nil {
+	if err := answerAccessQuestion(WithLocalOperator(context.Background()), store, sessions, id, accessAlways); err != nil {
 		t.Fatalf("always: %v", err)
 	}
 
@@ -222,7 +222,7 @@ func TestApproveAllowAlwaysFromTheOwnerCreatesTheShare(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := answerAccessFromApprove(withLocalPrincipal(context.Background()), store, sessions, id, scopeAlways); err != nil {
+	if err := answerAccessFromApprove(WithLocalOperator(context.Background()), store, sessions, id, scopeAlways); err != nil {
 		t.Fatalf("approve allow --always: %v", err)
 	}
 	if _, found := store.ShareOf(shareTestConnection, "ana"); !found {
@@ -243,7 +243,7 @@ func TestConnectionRequestRefusesAnUnknownConnection(t *testing.T) {
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	input := contracts.Input{Rest: []string{"testbackend:ghost"}}
-	_, err := requestConnection(withLocalPrincipal(context.Background()), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
+	_, err := requestConnection(WithLocalOperator(context.Background()), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("err = %v, want state.ErrConnectionUnknown", err)
 	}

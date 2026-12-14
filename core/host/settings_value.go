@@ -70,7 +70,7 @@ func checkSettingDuration(value string) error {
 }
 
 func checkSettingBool(value string) error {
-	if value != "true" && value != "false" {
+	if value != valueTrue && value != "false" {
 		return errSettingBool
 	}
 	return nil

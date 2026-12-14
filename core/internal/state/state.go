@@ -60,6 +60,7 @@ type Session struct {
 	Base       string `json:"base,omitempty"`
 	Project    string `json:"project,omitempty"`
 	Repo       string `json:"repo,omitempty"`
+	ProjectID  string `json:"projectId,omitempty"`
 	Agent      string `json:"agent,omitempty"`
 	Person     string `json:"person,omitempty"`
 	Guest      bool   `json:"guest,omitempty"`
@@ -75,8 +76,9 @@ type Session struct {
 	// two place the session: a workspace sub-directory, a provisioned worktree,
 	// while these only say where knowledge goes. Empty means the session
 	// contributes to no root, which is every session created before this existed.
-	MemoryProject string `json:"memoryProject,omitempty"`
-	MemoryAgent   string `json:"memoryAgent,omitempty"`
+	MemoryProject   string `json:"memoryProject,omitempty"`
+	MemoryProjectID string `json:"memoryProjectId,omitempty"`
+	MemoryAgent     string `json:"memoryAgent,omitempty"`
 	// ProjectPinned marks MemoryProject as a human's choice. A host guess is left
 	// unpinned so the session's first prompt may revise it, once.
 	ProjectPinned bool `json:"projectPinned,omitempty"`
@@ -210,6 +212,7 @@ type State struct {
 	People          []Person            `json:"people,omitempty"`
 	Orgs            []Org               `json:"orgs,omitempty"`
 	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
+	ProjectInvites  []ProjectInvite     `json:"projectInvites,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	Shares          []Share             `json:"shares,omitempty"`
 	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`
@@ -342,7 +345,8 @@ func readState(path string, opts ...Option) (*State, bool, error) {
 	migrated := fresh.ensurePeopleLocked()
 	projects := fresh.ensureProjectsLocked()
 	origins := fresh.ensureShareOriginsLocked()
-	return fresh, backfilled || migrated || projects || origins, nil
+	creators := fresh.ensureScheduleCreatorsLocked()
+	return fresh, backfilled || migrated || projects || origins || creators, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {
@@ -553,7 +557,12 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
-	sess.Person = PersonOrLocal(sess.Person)
+	if sess.Project != "" && sess.ProjectID == "" {
+		sess.ProjectID = s.projectIDOfLocked(sess.Project)
+	}
+	if sess.MemoryProject != "" && sess.MemoryProjectID == "" {
+		sess.MemoryProjectID = s.projectIDOfLocked(sess.MemoryProject)
+	}
 	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)
 	if err := s.saveLocked(); err != nil {

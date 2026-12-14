@@ -608,7 +608,7 @@ func TestCoordinationViewConcurrentWithReport(t *testing.T) {
 	for i := range 32 {
 		n := fmt.Sprintf("w%d", i)
 		names = append(names, n)
-		workers = append(workers, state.Session{Name: n, Worktree: "/wt/" + n, Parent: "lead"})
+		workers = append(workers, state.Session{Person: state.LocalPersonID, Name: n, Worktree: "/wt/" + n, Parent: "lead"})
 	}
 	c := newTestCoordinator(&fakeCreator{}, nil, true, workers, &seeded)
 	if _, err := c.Seal(context.Background(), contracts.SealRequest{FromSession: "lead", Expected: len(names)}); err != nil {
@@ -1200,7 +1200,7 @@ func TestDelegateAsRoleStartsWorkerOnRoleModel(t *testing.T) {
 	var seeded []string
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: "banyan --model opal"},
+		state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: "banyan --model opal"},
 		&seeded)
 
 	worker, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1234,7 +1234,7 @@ func TestDelegateAsRoleWithoutBackendUsesLeadVendor(t *testing.T) {
 	var seeded []string
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"summary": "gum-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "cedar"},
+		state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "cedar"},
 		&seeded)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1253,7 +1253,7 @@ func TestDelegateWithoutRoleKeepsCurrentRouting(t *testing.T) {
 	parentCmd := "banyan --model opal"
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: parentCmd},
+		state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan", Cmd: parentCmd},
 		&seeded)
 
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1277,7 +1277,7 @@ func TestDelegateUnknownRoleRefusedBeforeCreating(t *testing.T) {
 		cr := &fakeCreator{}
 		var seeded []string
 		c := newRoleCoordinator(cr, target,
-			state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
+			state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 			&seeded)
 
 		_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
@@ -1303,7 +1303,7 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 	var seeded []string
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
+		state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"},
 		&seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{

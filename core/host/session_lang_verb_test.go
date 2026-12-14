@@ -15,7 +15,7 @@ import (
 )
 
 func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "alpha"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha"})
 	got, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "fr")
 	if err != nil {
 		t.Fatalf("setSessionLang: %v", err)
@@ -31,7 +31,7 @@ func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
 }
 
 func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "alpha", Language: "fr"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
 	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", "auto")
 	if err != nil {
 		t.Fatalf("setSessionLang: %v", err)
@@ -46,7 +46,7 @@ func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testi
 }
 
 func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "alpha"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha"})
 	cmd := sessionLangVerb(clitext.NewMessages(), st, fixedLanguage(i18n.English))
 	in := contracts.Input{Args: map[string]string{paramName: "alpha", paramLang: "fr"}}
 	if _, err := cmd.Run(context.Background(), in); err != nil {
@@ -58,7 +58,7 @@ func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 }
 
 func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "alpha", Language: "fr"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
 	_, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "klingon")
 	if !errors.Is(err, errUnsupportedLang) {
 		t.Fatalf("setSessionLang(klingon) = %v, want errUnsupportedLang", err)
@@ -93,7 +93,7 @@ func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
 }
 
 func TestCommandErrorsUseTheTargetSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Name: "fr-s", Language: "fr"}, state.Session{Name: "bare"})
+	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"}, state.Session{Person: state.LocalPersonID, Name: "bare"})
 	cases := []struct {
 		name     string
 		args     map[string]string

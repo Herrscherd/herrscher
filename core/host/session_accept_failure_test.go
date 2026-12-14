@@ -70,7 +70,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 	h.listen = brokenFirstListen()
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLive(t.Context(), state.Session{Name: name, Incarnation: "first"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "first"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitWarning(t, warnings, errTerminalAccept.Error())
@@ -85,7 +85,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		t.Fatalf("the terminal accept error was not reported to the operator with its session: %q", out)
 	}
 
-	if err := h.goLive(t.Context(), state.Session{Name: name, Incarnation: "second"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "second"}); err != nil {
 		t.Fatalf("goLive after a terminal accept error: %v", err)
 	}
 	conn, err := control.Dial(control.SocketPath(layout, "", name))
@@ -119,7 +119,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 			h.runtime = layout
 			t.Cleanup(func() { h.goDead(name) })
 
-			if err := h.goLive(t.Context(), state.Session{Name: name, Incarnation: "only"}); err != nil {
+			if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "only"}); err != nil {
 				t.Fatal(err)
 			}
 			run(h, name)

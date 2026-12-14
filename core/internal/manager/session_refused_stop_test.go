@@ -11,7 +11,7 @@ import (
 
 func TestAnArchiveRefusedWhileTheBridgeIsStillStoppingKeepsTheSession(t *testing.T) {
 	h, d, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.AddSession(state.Session{Name: "busy", ChannelID: "42", Owned: true, Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "busy", ChannelID: "42", Owned: true, Type: "text", Worktree: "/wt/x"}); err != nil {
 		t.Fatal(err)
 	}
 	sup.stopErrs = []error{bridge.ErrStillStopping}
@@ -34,7 +34,7 @@ func TestAnArchiveRefusedWhileTheBridgeIsStillStoppingKeepsTheSession(t *testing
 
 func TestARenameRefusedWhileTheBridgeIsStillStoppingKeepsTheName(t *testing.T) {
 	h, _, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.AddSession(state.Session{Name: "busy", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "busy", ChannelID: "42", Type: "text", Worktree: "/wt/x"}); err != nil {
 		t.Fatal(err)
 	}
 	sup.stopErrs = []error{bridge.ErrStillStopping}

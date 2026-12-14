@@ -71,6 +71,51 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(projectParam, clitext.CmdParamProjectProject, true).
 			Param(repoParam, clitext.CmdParamProjectRepo, true).
 			Do(h.projectRepoRemoveRun),
+		contracts.New("project", "add").
+			Help(clitext.CmdHelpProjectAdd).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(memberInput, clitext.CmdParamProjectMember, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectAddRun),
+		contracts.New("project", "invite").
+			Help(clitext.CmdHelpProjectInvite).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectInviteRun),
+		contracts.New("project", "invite-revoke").
+			Help(clitext.CmdHelpProjectInviteRevoke).
+			Do(h.projectInviteRevokeRun),
+		contracts.New("project", "join").
+			Help(clitext.CmdHelpProjectJoin).
+			Do(h.projectJoinRun),
+		contracts.New("project", "remove").
+			Help(clitext.CmdHelpProjectRemove).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(memberInput, clitext.CmdParamProjectMember, true).
+			Do(h.projectRemoveRun),
+		contracts.New("project", "role").
+			Help(clitext.CmdHelpProjectRole).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(memberInput, clitext.CmdParamProjectMember, true).
+			Param(roleInput, clitext.CmdParamProjectRole, true).
+			Do(h.projectRoleRun),
+		contracts.New("project", "host-add").
+			Help(clitext.CmdHelpProjectHostAdd).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(hostInput, clitext.CmdParamProjectHost, true).
+			Do(h.projectHostAddRun),
+		contracts.New("project", "visibility").
+			Help(clitext.CmdHelpProjectVisibility).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
+			Do(h.projectVisibilityRun),
+		contracts.New("project", "element").
+			Help(clitext.CmdHelpProjectElement).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(kindInput, clitext.CmdParamProjectKind, true).
+			Param(refInput, clitext.CmdParamProjectRef, true).
+			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
+			Do(h.projectElementRun),
 		contracts.New("session", "close").
 			Help(clitext.CmdHelpSessionClose).
 			Param("name", clitext.CmdParamSessionCloseName, true).

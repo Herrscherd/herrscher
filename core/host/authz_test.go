@@ -87,7 +87,7 @@ func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := authzHub(t, st, []string{"approve", "rule"}, []string{"role", "grant"})
 	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"role", "grant"}} {
-		if _, err := h.authorize(withLocalPrincipal(context.Background()), argv); err != nil {
+		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}
 	}
@@ -301,7 +301,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	if ran {
 		t.Fatal("the handler ran, so the refusal decided nothing")
 	}
-	if _, err := h.Dispatch(withLocalPrincipal(context.Background()), []string{"approve", "rule", "allow Bash(*)"}); err != nil {
+	if _, err := h.Dispatch(WithLocalOperator(context.Background()), []string{"approve", "rule", "allow Bash(*)"}); err != nil {
 		t.Fatalf("the operator socket was refused: %v", err)
 	}
 	if !ran {
@@ -388,7 +388,7 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 		if _, err := h.authorize(ctx, other); err == nil {
 			t.Fatalf("a session may not run %v on another session", verb)
 		}
-		if _, err := h.authorize(withLocalPrincipal(context.Background()), other); err != nil {
+		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", verb, err)
 		}
 	}
@@ -413,7 +413,7 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsDevice
 	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
 	}
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"device", "list"}); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"device", "list"}); err != nil {
 		t.Fatalf("the local operator must run a device verb with no role table: %v", err)
 	}
 }
@@ -441,7 +441,7 @@ func TestOnlyOwnerAndOperatorLeaveAStandingAnswer(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 		t.Fatalf("an owner may leave a standing answer: %v", err)
 	}
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), args); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
 		t.Fatalf("the local operator may leave a standing answer: %v", err)
 	}
 }
@@ -510,7 +510,7 @@ func TestTheRoleVerbsNeedTheLocalOperatorWhileNoRoleTableExists(t *testing.T) {
 	if _, err := h.authorize(gateway, []string{"role", "list"}); err == nil {
 		t.Fatal("with no role table a gateway must not list roles either")
 	}
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"role", "grant"}); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"role", "grant"}); err != nil {
 		t.Fatalf("the local operator grants the first role: %v", err)
 	}
 }

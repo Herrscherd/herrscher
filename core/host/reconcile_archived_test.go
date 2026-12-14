@@ -22,10 +22,10 @@ func TestReconcileSkipsArchived(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	if err := st.AddSession(state.Session{Name: "recon-live", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "recon-live", ChannelID: "c1", Type: "text"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "recon-arch", ChannelID: "c2", Type: "text", Archived: true}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "recon-arch", ChannelID: "c2", Type: "text", Archived: true}); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())
@@ -53,7 +53,7 @@ func TestReconcileReapsInPlaceArchived(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	if err := st.AddSession(state.Session{Name: "s", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s", ChannelID: "c1", Type: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())

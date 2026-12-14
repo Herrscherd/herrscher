@@ -108,7 +108,7 @@ func handlerWithHosts(t *testing.T) (*Handler, *fakeHosts, *fakeWT, *state.State
 
 func TestSessionCreateOnHostUsesRemoteWorktree(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", "build1", "project", "app")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
 	if len(hs.wt.created) != 1 {
@@ -131,7 +131,7 @@ func TestSessionCreateOnHostUsesRemoteWorktree(t *testing.T) {
 
 func TestSessionCreateLocalHostIsThisMachine(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", state.LocalHost)); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", state.LocalHost)); err != nil {
 		t.Fatal(err)
 	}
 	if len(localWT.created) != 1 {
@@ -148,7 +148,7 @@ func TestSessionCreateTakesTheAgentDefaultHost(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "nova")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova")); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("demo")
@@ -166,7 +166,7 @@ func TestSessionCreateExplicitHostBeatsTheAgentDefault(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "nova", "host", state.LocalHost)); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "host", state.LocalHost)); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("demo")
@@ -180,7 +180,7 @@ func TestSessionCreateExplicitHostBeatsTheAgentDefault(t *testing.T) {
 
 func TestSessionCreateRefusesAnUnknownHost(t *testing.T) {
 	h, _, localWT, st := handlerWithHosts(t)
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", "nowhere"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", "nowhere"))
 	if err == nil {
 		t.Fatal("an unregistered host must refuse the create")
 	}
@@ -200,7 +200,7 @@ func TestSessionCreateRefusesCloneOnAHost(t *testing.T) {
 	if err := st.SetWorkspace(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", "build1", "clone", "owner/repo"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "clone", "owner/repo"))
 	if err == nil || !strings.Contains(err.Error(), "clone") {
 		t.Fatalf("clone onto a host must refuse, got %v", err)
 	}
@@ -209,7 +209,7 @@ func TestSessionCreateRefusesCloneOnAHost(t *testing.T) {
 func TestSessionCreateRefusesAHostThatIsNotReady(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
 	hs.notReady = errors.New("host \"build1\" runs herrscher abc but this daemon builds def")
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", "build1"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1"))
 	if err == nil || !strings.Contains(err.Error(), "this daemon builds def") {
 		t.Fatalf("a host that cannot carry a session must refuse the create, got %v", err)
 	}
@@ -223,11 +223,11 @@ func TestSessionCreateRefusesAHostThatIsNotReady(t *testing.T) {
 
 func TestSessionCloseWorksOnAHostThatIsNoLongerReady(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", "build1")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1")); err != nil {
 		t.Fatal(err)
 	}
 	hs.notReady = errors.New("version drift")
-	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCloseRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatalf("close must not depend on the host being ready for a new session: %v", err)
 	}
 	if len(hs.wt.removed) != 1 {
@@ -240,10 +240,10 @@ func TestSessionCloseWorksOnAHostThatIsNoLongerReady(t *testing.T) {
 
 func TestSessionCloseRemovesTheWorktreeWhereItIs(t *testing.T) {
 	h, hs, localWT, _ := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "host", "build1")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCloseRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCloseRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
 	if len(hs.wt.removed) != 1 {
@@ -256,7 +256,7 @@ func TestSessionCloseRemovesTheWorktreeWhereItIs(t *testing.T) {
 
 func TestSessionCreateRefusesUnknownApprovalMode(t *testing.T) {
 	h, _, localWT, st := handlerWithHosts(t)
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "loose"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "loose"))
 	if err == nil || !strings.Contains(err.Error(), "ask, accept-edits, plan, auto, bypass, strict, smart") {
 		t.Fatalf("got %v, want a refusal naming every mode", err)
 	}
@@ -270,7 +270,7 @@ func TestSessionCreateRefusesUnknownApprovalMode(t *testing.T) {
 
 func TestSessionCreateStoresTheApprovalMode(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "bypass")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "bypass")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -284,7 +284,7 @@ func TestSessionCreateOnHostMaterializesInBypass(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "nova", "approvals", "bypass")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "approvals", "bypass")); err != nil {
 		t.Fatal(err)
 	}
 	if len(hs.materialized) != 1 {
@@ -297,7 +297,7 @@ func TestSessionCreateOnHostMaterializesByDefault(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "nova")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova")); err != nil {
 		t.Fatal(err)
 	}
 	if len(hs.materialized) != 1 {
@@ -307,7 +307,7 @@ func TestSessionCreateOnHostMaterializesByDefault(t *testing.T) {
 
 func TestSessionCreateKeepsTheModeItWarnedAbout(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "ask")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -324,12 +324,12 @@ func TestSessionCreateOnHostDoesNotTakeTheWorktreeARenamedRemoteSessionKept(t *t
 	h, hs, _, st := handlerWithHosts(t)
 	kept := hs.wt.Path("/srv/work/app", "alpha")
 	hs.wt.path = kept
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "alpha", "host", "build1", "project", "app")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha", "host", "build1", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
 	renameSession(t, h, "alpha", "beta")
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "alpha", "host", "build1", "project", "app"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "alpha", "host", "build1", "project", "app"))
 	if !errors.Is(err, ErrWorkspaceTaken) {
 		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
 	}

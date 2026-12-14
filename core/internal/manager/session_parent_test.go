@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -51,7 +50,7 @@ func TestSessionCreateRefusesAParentThatWouldLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Sessions = []state.Session{{Name: "dangling", Parent: "fresh"}}
-	_, err := h.sessionCreateRun(context.Background(), args("name", "fresh", "parent", "dangling"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "parent", "dangling"))
 	var invalid *InvalidValueError
 	if !errors.As(err, &invalid) || invalid.Field != "parent" {
 		t.Fatalf("err = %v, want an InvalidValueError on parent", err)

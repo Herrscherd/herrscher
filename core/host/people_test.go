@@ -130,7 +130,7 @@ func TestWithNoRoleALinkedIdentityCannotRunAPersonVerb(t *testing.T) {
 
 func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
 	h, _ := linkedHub(t, nil)
-	if _, err := h.authorize(withLocalPrincipal(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
+	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{"person", "link", "local", "chat:9"}); err != nil {
 		t.Fatalf("the local owner was refused a person verb: %v", err)
 	}
 }
@@ -196,7 +196,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := whoamiDaemonOut(withLocalPrincipal(context.Background()), clitext.NewMessages(), i18n.English, false, st)
+	out, err := whoamiDaemonOut(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, false, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 			t.Fatalf("whoami %q lacks %q", out, want)
 		}
 	}
-	raw, err := whoamiDaemonOut(withLocalPrincipal(context.Background()), clitext.NewMessages(), i18n.English, true, st)
+	raw, err := whoamiDaemonOut(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, true, st)
 	if err != nil {
 		t.Fatal(err)
 	}

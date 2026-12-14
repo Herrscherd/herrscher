@@ -22,6 +22,7 @@ const (
 	kindWorker      = "worker"
 	kindAgent       = "agent"
 	kindSchedule    = "schedule"
+	kindProject     = "project"
 	liveSessionKind = "live session"
 	roleSession     = "session"
 	roleLead        = "lead"

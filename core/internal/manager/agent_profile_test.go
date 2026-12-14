@@ -208,7 +208,7 @@ func TestAgentSetFallbackOffSkipsTheAccountBalancing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan", "agent", "rin")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "agent", "rin")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")
@@ -231,7 +231,7 @@ func TestDefaultAgentAccountIsUsedWhenNoAgentIsGiven(t *testing.T) {
 	if err := h.agents.SetDefault("rin"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(t.Context(), args("name", "fresh", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("fresh")

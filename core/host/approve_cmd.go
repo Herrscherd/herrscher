@@ -56,7 +56,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 			continue
 		}
 		scopes = append(scopes, flag.scope)
-		if value != "true" {
+		if value != valueTrue {
 			operands = append(operands, value)
 		}
 	}

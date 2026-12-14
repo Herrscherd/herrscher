@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -31,10 +30,10 @@ func archivedSessionWithFolder(t *testing.T) (*Handler, *fakeSup, *state.State, 
 	}
 	dir := t.TempDir()
 	wt.path = dir
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionArchiveRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionArchiveRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatalf("archive: %v", err)
 	}
 	sup.started = nil
@@ -46,12 +45,12 @@ func TestACloseOfAnUnrecordedSessionIsNotRelaunchedAfterItsRemovalFails(t *testi
 	if err := h.st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("removal refused")
 	sup.started = nil
-	ctx := WithCloseGuard(context.Background(), scriptedCloseGuard{unrecorded: true})
+	ctx := WithCloseGuard(localCtx(), scriptedCloseGuard{unrecorded: true})
 
 	if _, err := h.sessionCloseRun(ctx, args("name", "keep")); err == nil {
 		t.Fatal("close must fail when the removal fails")
@@ -66,12 +65,12 @@ func TestACloseOfARecordedSessionIsRelaunchedAfterItsRemovalFails(t *testing.T) 
 	if err := h.st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("removal refused")
 	sup.started = nil
-	ctx := WithCloseGuard(context.Background(), scriptedCloseGuard{unrecorded: false})
+	ctx := WithCloseGuard(localCtx(), scriptedCloseGuard{unrecorded: false})
 
 	if _, err := h.sessionCloseRun(ctx, args("name", "keep")); err == nil {
 		t.Fatal("close must fail when the removal fails")
@@ -84,7 +83,7 @@ func TestACloseOfARecordedSessionIsRelaunchedAfterItsRemovalFails(t *testing.T) 
 func TestAResumeIsRefusedWhileItsCloseIsUnrecorded(t *testing.T) {
 	h, sup, _, _ := archivedSessionWithFolder(t)
 	refusal := errors.New("close unrecorded")
-	ctx := WithCloseGuard(context.Background(), scriptedCloseGuard{refuse: refusal})
+	ctx := WithCloseGuard(localCtx(), scriptedCloseGuard{refuse: refusal})
 
 	if _, err := h.sessionResumeRun(ctx, args("name", "keep")); !errors.Is(err, refusal) {
 		t.Fatalf("resume = %v, want the close guard refusal", err)
@@ -100,7 +99,7 @@ func TestAResumeRefusesASessionWhoseFolderIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "keep")); !errors.Is(err, ErrSessionWorkdirGone) {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "keep")); !errors.Is(err, ErrSessionWorkdirGone) {
 		t.Fatalf("resume = %v, want ErrSessionWorkdirGone", err)
 	}
 	if len(sup.started) != 0 {
@@ -118,7 +117,7 @@ func TestAResumeClearsAStalePauseWhenTheFolderIsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
 	sess, _ := st.FindSession("keep")
@@ -141,11 +140,11 @@ func TestARenameOfAnUnrecordedSessionDoesNotRelaunchIt(t *testing.T) {
 			if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+			if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 				t.Fatal(err)
 			}
 			sup.started = nil
-			ctx := WithCloseGuard(context.Background(), scriptedCloseGuard{unrecorded: tc.unrecorded})
+			ctx := WithCloseGuard(localCtx(), scriptedCloseGuard{unrecorded: tc.unrecorded})
 
 			if _, err := h.sessionRenameRun(ctx, args("name", "keep", "to", "moved")); err != nil {
 				t.Fatalf("rename: %v", err)
@@ -166,7 +165,7 @@ func TestAResumeRefusedForAGoneFolderKeepsABudgetPause(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionResumeRun(context.Background(), args("name", "keep")); !errors.Is(err, ErrSessionWorkdirGone) {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "keep")); !errors.Is(err, ErrSessionWorkdirGone) {
 		t.Fatalf("resume = %v, want ErrSessionWorkdirGone", err)
 	}
 	if len(sup.started) != 0 {
@@ -187,7 +186,7 @@ func failedRenameStarts(t *testing.T, unrecorded bool) int {
 	sup := &fakeSup{}
 	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{homeType: "category"}, sup, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "keep")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(path); err != nil {
@@ -197,7 +196,7 @@ func failedRenameStarts(t *testing.T, unrecorded bool) int {
 		t.Fatal(err)
 	}
 	sup.started = nil
-	ctx := WithCloseGuard(context.Background(), scriptedCloseGuard{unrecorded: unrecorded})
+	ctx := WithCloseGuard(localCtx(), scriptedCloseGuard{unrecorded: unrecorded})
 	if _, err := h.sessionRenameRun(ctx, args("name", "keep", "to", "moved")); err == nil {
 		t.Fatal("rename must fail when the state cannot be saved")
 	}

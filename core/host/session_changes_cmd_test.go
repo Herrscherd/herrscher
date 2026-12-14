@@ -124,7 +124,7 @@ func TestSessionChangesRefusesUnknownSession(t *testing.T) {
 func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSession(state.Session{Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -137,7 +137,7 @@ func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 
 func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSession(state.Session{Name: "bare", ChannelID: "chan-bare"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "bare", ChannelID: "chan-bare"}); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -151,7 +151,7 @@ func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 	plain := t.TempDir()
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSession(state.Session{Name: "plain", ChannelID: "chan-plain", Dir: plain}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "chan-plain", Dir: plain}); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)

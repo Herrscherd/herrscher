@@ -12,14 +12,6 @@ import (
 // LocalPersonID is the person who runs this machine, created on the first start.
 const LocalPersonID = "local"
 
-// PersonOrLocal names the local person when person is empty, the person of a session or a request that carries none.
-func PersonOrLocal(person string) string {
-	if person == "" {
-		return LocalPersonID
-	}
-	return person
-}
-
 var (
 	// ErrPersonExists reports an add of a person identifier that is already registered.
 	ErrPersonExists = errors.New("the person is already registered")
@@ -27,6 +19,8 @@ var (
 	ErrUnknownPerson = errors.New("no such person")
 	// ErrIdentityLinked reports an identity that another person already holds.
 	ErrIdentityLinked = errors.New("the identity is already linked to a person")
+	// ErrCallerUnlinked reports a caller that is linked to no person and holds no project right.
+	ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
 )
 
 // Person is someone the daemon acts for: sessions, approvals and identities belong to a person.
@@ -81,12 +75,97 @@ func (s *State) PersonOf(identity string) (string, bool) {
 	return s.personOfLocked(identity)
 }
 
-// PersonOfSession returns the person a session belongs to, or empty when there is no such session.
+func sessionActorLocked(sess Session) Actor {
+	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess)}
+}
+
+func sessionPersonLocked(sess Session) string {
+	if sess.Guest {
+		return ""
+	}
+	return sess.Person
+}
+
+// Actor is the caller of a state operation: its principal and the person it acts for, empty when it is linked to no person.
+type Actor struct {
+	Principal string
+	Person    string
+}
+
+// PersonActor is the actor of a person acting under their own name.
+func PersonActor(person string) Actor {
+	return Actor{Principal: person, Person: person}
+}
+
+// Linked reports whether the actor acts for a registered person.
+func (actor Actor) Linked() bool {
+	return actor.Person != ""
+}
+
+// IsLocal reports whether the actor acts for the person who runs this machine.
+func (actor Actor) IsLocal() bool {
+	return actor.Person == LocalPersonID
+}
+
+// RequireLinked refuses an actor that acts for no person with ErrCallerUnlinked.
+func (actor Actor) RequireLinked() error {
+	if actor.Linked() {
+		return nil
+	}
+	return fmt.Errorf("%w: %q", ErrCallerUnlinked, actor.Principal)
+}
+
+const unlinkedLabelPrefix = "principal:"
+
+// Label names the actor in journals and as the creator of a schedule: its person when linked, its principal otherwise, prefixed so that no principal can pass for a person.
+func (actor Actor) Label() string {
+	if actor.Linked() {
+		return actor.Person
+	}
+	return unlinkedLabelPrefix + actor.Principal
+}
+
+// ActorOfPrincipal resolves the actor behind a principal: the person the local socket is linked to, the local person by default, the person a session or an identity belongs to, and nobody otherwise.
+func (s *State) ActorOfPrincipal(principal string) (Actor, error) {
+	if principal == "" {
+		return Actor{}, ErrCallerUnlinked
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.actorOfPrincipalLocked(principal), nil
+}
+
+func (s *State) actorOfPrincipalLocked(principal string) Actor {
+	actor := Actor{Principal: principal}
+	switch {
+	case principal == authz.LocalPrincipal:
+		actor.Person = s.localPersonLocked()
+	case strings.HasPrefix(principal, authz.SessionPrefix):
+		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
+			actor.Person = sessionPersonLocked(s.Sessions[idx])
+		}
+	default:
+		actor.Person, _ = s.personOfLocked(principal)
+	}
+	return actor
+}
+
+func (s *State) creatorActorLocked(creator string) Actor {
+	if principal, unlinked := strings.CutPrefix(creator, unlinkedLabelPrefix); unlinked {
+		return s.actorOfPrincipalLocked(principal)
+	}
+	if s.personIndexLocked(creator) >= 0 {
+		return PersonActor(creator)
+	}
+	return s.actorOfPrincipalLocked(creator)
+}
+
+// PersonOfSession returns the person a session acts for, or empty for a guest session or when there is no such session.
 func (s *State) PersonOfSession(name string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if idx, ok := s.sessionIndexLocked(name); ok {
-		return s.Sessions[idx].Person
+		return sessionPersonLocked(s.Sessions[idx])
 	}
 	return ""
 }
@@ -149,6 +228,13 @@ func (s *State) personIndexLocked(person string) int {
 	return -1
 }
 
+func (s *State) localPersonLocked() string {
+	if person, linked := s.personOfLocked(authz.LocalPrincipal); linked {
+		return person
+	}
+	return LocalPersonID
+}
+
 func (s *State) personOfLocked(identity string) (string, bool) {
 	for idx := range s.People {
 		if slices.Contains(s.People[idx].Identities, identity) {
@@ -159,18 +245,16 @@ func (s *State) personOfLocked(identity string) (string, bool) {
 }
 
 func (s *State) ensurePeopleLocked() bool {
-	dirty := false
-	if len(s.People) == 0 {
-		s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
-		dirty = true
+	if len(s.People) > 0 {
+		return false
 	}
+	s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 	for idx := range s.Sessions {
-		if s.Sessions[idx].Person == "" {
+		if s.Sessions[idx].Person == "" && !s.Sessions[idx].Guest {
 			s.Sessions[idx].Person = LocalPersonID
-			dirty = true
 		}
 	}
-	return dirty
+	return true
 }
 
 func (s *State) checkRolesLocked(path string) error {

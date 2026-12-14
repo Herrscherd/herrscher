@@ -16,9 +16,9 @@ import (
 func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, string) {
 	t.Helper()
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Name: "main"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
 	h.openTurnMark("main", "turn-1")
-	sink := h.liveSink(context.Background(), state.Session{Name: "main"})
+	sink := h.liveSink(context.Background(), state.Session{Person: state.LocalPersonID, Name: "main"})
 	sink.TurnSettled = nil
 	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.gate = noBudgetGate{}

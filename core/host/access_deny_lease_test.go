@@ -53,16 +53,23 @@ func TestALeaseWhoseShareLevelDroppedBeforeItsGrantIsRefused(t *testing.T) {
 	}
 }
 
-func TestALocalRequestLeaseIsRevokedByTheLocalPerson(t *testing.T) {
-	lease := sharedLease(BackendRequest{Connection: shareTestConnection, Session: "s1"}, accessLevel)
+func TestALeaseIsHeldByThePersonOfItsRequest(t *testing.T) {
+	lease := sharedLease(BackendRequest{Connection: shareTestConnection, Session: "s1", Person: state.LocalPersonID}, accessLevel)
 	if lease.Person != state.LocalPersonID {
 		t.Fatalf("lease person = %q, want %q", lease.Person, state.LocalPersonID)
 	}
 }
 
+func TestALeaseOfARequestWithoutAPersonIsHeldByNobody(t *testing.T) {
+	lease := sharedLease(BackendRequest{Connection: shareTestConnection, Session: "guest"}, accessLevel)
+	if lease.Person != "" {
+		t.Fatalf("lease person = %q, want nobody", lease.Person)
+	}
+}
+
 func TestAShareLeaseOfALocalRequestIsRevokedByTheLocalPerson(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	req := BackendRequest{Connection: shareTestConnection, Session: "s1", Shares: newShareLedger(store)}
+	req := BackendRequest{Connection: shareTestConnection, Session: "s1", Person: state.LocalPersonID, Shares: newShareLedger(store)}
 	held, err := req.shareLease()
 	if err != nil {
 		t.Fatalf("lease: %v", err)

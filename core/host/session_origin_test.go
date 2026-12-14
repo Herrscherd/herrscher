@@ -15,7 +15,7 @@ func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
 	if err := sendToSession(withSessionPrincipal(t.Context(), "alpha"), sessions, withOrigin); !errors.Is(err, errSessionOriginForged) {
 		t.Fatalf("a session naming the gateway of a message: error = %v, want errSessionOriginForged", err)
 	}
-	if _, reached := errors.AsType[*NotFoundError](sendToSession(withLocalPrincipal(t.Context()), sessions, withOrigin)); !reached {
+	if _, reached := errors.AsType[*NotFoundError](sendToSession(WithLocalOperator(t.Context()), sessions, withOrigin)); !reached {
 		t.Fatal("the operator naming the gateway must reach the session table")
 	}
 }

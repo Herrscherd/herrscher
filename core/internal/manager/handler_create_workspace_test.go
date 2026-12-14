@@ -116,7 +116,7 @@ func TestSessionCreateRejectsProjectTraversal(t *testing.T) {
 	}
 }
 
-func TestSessionCreateLegacyNoWorkspace(t *testing.T) {
+func TestSessionCreateWithoutWorkspace(t *testing.T) {
 	h, d, _, wt, _, st := newTestHandler(t, "")
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestSessionCreateLegacyNoWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(d.created) != 1 || len(wt.created) != 1 {
-		t.Fatalf("legacy create should still work: ch=%v wt=%v", d.created, wt.created)
+		t.Fatalf("create without a workspace should still work: ch=%v wt=%v", d.created, wt.created)
 	}
 }
 

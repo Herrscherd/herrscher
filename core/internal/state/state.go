@@ -51,8 +51,8 @@ type Session struct {
 	Vendor      string `json:"vendor,omitempty"`
 	// ModelID is the catalog identifier of the chosen model. Unlike Cmd, which is
 	// an opaque invocation string, it lets a resume look up the model's ROUTE,
-	// so we know whether gateway credentials need to be re-injected. Empty for
-	// sessions created before the catalog existed.
+	// so we know whether gateway credentials need to be re-injected. Empty when
+	// the session runs a --cmd string instead of a catalog model.
 	ModelID    string `json:"modelId,omitempty"`
 	Worktree   string `json:"worktree,omitempty"`
 	Scratch    bool   `json:"scratch,omitempty"`
@@ -67,15 +67,14 @@ type Session struct {
 	Account    string `json:"account,omitempty"`
 	Connection string `json:"connection,omitempty"`
 	// Host names the place this session's process runs, as registered by
-	// `host add`. Empty means this machine, which is every session written
-	// before remote execution existed.
+	// `host add`. Empty means this machine.
 	Host      string `json:"host,omitempty"`
 	Approvals string `json:"approvals,omitempty"`
 	// MemoryProject and MemoryAgent are the memory roots this session files what
 	// it learns under. They are separate from Project and Agent on purpose: those
 	// two place the session: a workspace sub-directory, a provisioned worktree,
 	// while these only say where knowledge goes. Empty means the session
-	// contributes to no root, which is every session created before this existed.
+	// contributes to no root.
 	MemoryProject   string `json:"memoryProject,omitempty"`
 	MemoryProjectID string `json:"memoryProjectId,omitempty"`
 	MemoryAgent     string `json:"memoryAgent,omitempty"`
@@ -98,9 +97,8 @@ type Session struct {
 	// Owned marks a channel this session created, and may therefore tidy away
 	// when it closes. A session started in a conversation that already existed
 	// binds to it instead, and that channel belongs to the people who were
-	// already talking in it; closing the session must leave it alone. Absent on
-	// a row written before this field existed, which is the safe direction: the
-	// worst outcome is a channel left behind.
+	// already talking in it; closing the session must leave it alone. Absent is the
+	// safe default: the worst outcome is a channel left behind.
 	Owned bool `json:"owned,omitempty"`
 
 	// Learning config (P1 write side, opt-in). Extractor names a registered

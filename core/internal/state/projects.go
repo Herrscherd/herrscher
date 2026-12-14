@@ -20,7 +20,7 @@ var (
 	ErrRepoNotInProject = errors.New("the repository is not in the project")
 )
 
-// Project is a named group of repository directories under the workspace root. A project with no member is open to everyone, as before members existed.
+// Project is a named group of repository directories under the workspace root. A project with no member is open to everyone.
 type Project struct {
 	ID          string           `json:"id,omitempty"`
 	Name        string           `json:"name"`
@@ -238,10 +238,7 @@ func cloneProject(project Project) Project {
 	}
 }
 
-// RepoName returns the repository directory of the session, falling back to its project for sessions created before repositories.
+// RepoName returns the repository directory of the session.
 func (s Session) RepoName() string {
-	if s.Repo != "" {
-		return s.Repo
-	}
-	return s.Project
+	return s.Repo
 }

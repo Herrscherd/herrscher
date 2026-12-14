@@ -37,7 +37,7 @@ func TestTheLocalPersonsScheduleAlwaysFires(t *testing.T) {
 
 func TestAGovernedScheduleWithoutACreatorDoesNotFire(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.PutSchedule(schedule.Schedule{Name: "legacy", Project: "herrscher", Task: "build", Every: "1h"}))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "herrscher", Task: "build", Every: "1h"}))
 	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err == nil {
 		t.Fatal("an unattributed schedule of a governed project may fire")
 	}
@@ -46,7 +46,7 @@ func TestAGovernedScheduleWithoutACreatorDoesNotFire(t *testing.T) {
 func TestAScheduleOfAnOpenProjectFiresWithoutACreator(t *testing.T) {
 	st := newOrgState(t)
 	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
-	must(t, st.PutSchedule(schedule.Schedule{Name: "legacy", Project: "open", Task: "build", Every: "1h", CreatedAt: time.Now().UTC().Format(time.RFC3339)}))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "open", Task: "build", Every: "1h", CreatedAt: time.Now().UTC().Format(time.RFC3339)}))
 	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err != nil {
 		t.Fatalf("an open project's schedule was refused: %v", err)
 	}

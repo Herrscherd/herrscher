@@ -199,7 +199,7 @@ func TestSessionCreateWithoutModelIsAccepted(t *testing.T) {
 	}
 
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
-		t.Fatalf("legacy create (no model) refused: %v", err)
+		t.Fatalf("create without a model refused: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {
 		t.Fatalf("ModelID = %q, want empty", sess.ModelID)

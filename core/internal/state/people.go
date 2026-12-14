@@ -78,7 +78,7 @@ func (s *State) PersonOf(identity string) (string, bool) {
 }
 
 func sessionActorLocked(sess Session) Actor {
-	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess)}
+	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: sessionPersonLocked(sess), Guest: sess.Guest}
 }
 
 func sessionPersonLocked(sess Session) string {
@@ -157,8 +157,7 @@ func (s *State) actorOfPrincipalLocked(principal string) Actor {
 		actor.Person = s.localPersonLocked()
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
-			actor.Person = sessionPersonLocked(s.Sessions[idx])
-			actor.Guest = s.Sessions[idx].Guest
+			return sessionActorLocked(s.Sessions[idx])
 		}
 	default:
 		actor.Person, _ = s.personOfLocked(principal)

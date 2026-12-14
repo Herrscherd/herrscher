@@ -224,3 +224,19 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 		}
 	}
 }
+
+func TestTheActorOfAGuestSessionKeepsTheGuestFlag(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Sessions = append(st.Sessions, Session{Name: "guest", Guest: true})
+
+	got, err := st.ActorOfPrincipal(authz.SessionPrefix + "guest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Guest {
+		t.Fatalf("the actor of a guest session is not a guest: %+v", got)
+	}
+}

@@ -34,11 +34,11 @@ func settingsFixture() []contracts.Plugin {
 func runSettingsVerb(ctx context.Context, t *testing.T, path, verb string, plugins []contracts.Plugin, args map[string]string) (string, error) {
 	t.Helper()
 	cmds := settingsVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, func() string { return path }, newEditLock(), func() []contracts.Plugin { return plugins })
-	for _, cmd := range cmds {
-		if cmd.Path[1] != verb {
+	for index := range cmds {
+		if cmds[index].Path[1] != verb {
 			continue
 		}
-		result, err := cmd.Run(ctx, contracts.Input{Args: args})
+		result, err := cmds[index].Run(ctx, contracts.Input{Args: args})
 		if err != nil {
 			return "", err
 		}

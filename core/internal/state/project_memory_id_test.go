@@ -1,36 +1,6 @@
 package state
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
-
-func TestAnOldPinnedMemoryRootGainsTheProjectIdentifierOnce(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	old := `{"format":1,"projects":[{"name":"shop","repos":["api"]}],"sessions":[{"name":"lead","project":"shop","repo":"api","memoryProject":"shop","memoryAgent":"ops","projectPinned":true}]}`
-	must(t, os.WriteFile(path, []byte(old), 0o600))
-	st, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	shop, _ := st.FindProject("shop")
-	lead, _ := st.FindSession("lead")
-	if lead.MemoryProjectID != shop.ID || shop.ID == "" {
-		t.Fatalf("lead's memory root carries %q, want the project identifier %q", lead.MemoryProjectID, shop.ID)
-	}
-	if lead.MemoryProject != "shop" || lead.MemoryAgent != "ops" || !lead.ProjectPinned {
-		t.Fatalf("the memory root changed on migration: %+v", lead)
-	}
-	reloaded, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, _ := reloaded.FindSession("lead")
-	if again.MemoryProjectID != shop.ID {
-		t.Fatalf("a reload changed the identifier from %q to %q", shop.ID, again.MemoryProjectID)
-	}
-}
+import "testing"
 
 func TestPinningAMemoryProjectRecordsItsIdentifier(t *testing.T) {
 	st := newIdentityState(t)

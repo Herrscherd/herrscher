@@ -90,7 +90,7 @@ func TestSessionHistoryNumbersTurnsWithoutID(t *testing.T) {
 	})
 	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 2 || turns[0].TurnID != "1" || turns[1].TurnID != "2" || turns[0].Reply != "b" {
-		t.Fatalf("legacy transcript turns = %+v", turns)
+		t.Fatalf("turns = %+v", turns)
 	}
 }
 

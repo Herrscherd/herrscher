@@ -128,7 +128,6 @@ type Session struct {
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
 	ReviewNumber            int                        `json:"reviewNumber,omitempty"`
-	ReviewSeen              map[string]int             `json:"reviewSeen,omitempty"`
 	ReviewMarks             map[string]reviewloop.Mark `json:"reviewMarks,omitempty"`
 	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
 	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
@@ -304,54 +303,36 @@ func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
 }
 
 // LoadState reads state from path; a missing file yields an empty state, and a file of another format is refused.
-// A current file whose sessions lacked an incarnation is saved with the ones it is given, so only the owner of the
-// state, under its lock, loads it this way; a client reads it with [ReadState].
 func LoadState(path string, opts ...Option) (*State, error) {
-	fresh, backfilled, err := readState(path, opts...)
-	if err != nil {
-		return nil, err
-	}
-	if backfilled {
-		if err := fresh.saveLocked(); err != nil {
-			return nil, fmt.Errorf("persist session incarnation backfill: %w", err)
-		}
-	}
-	return fresh, nil
+	return readState(path, opts...)
 }
 
-// ReadState reads state from path as [LoadState] does but never writes the file, for a client that does not own the
-// state: the incarnations it backfills live in memory until a later save writes them.
+// ReadState reads state from path as [LoadState] does, for a client that does not own the state.
 func ReadState(path string, opts ...Option) (*State, error) {
-	fresh, _, err := readState(path, opts...)
-	return fresh, err
+	return readState(path, opts...)
 }
 
-func readState(path string, opts ...Option) (*State, bool, error) {
+func readState(path string, opts ...Option) (*State, error) {
 	fresh := NewState(path, opts...)
 	buf, err := os.ReadFile(filepath.Clean(path))
 	if os.IsNotExist(err) {
-		fresh.ensurePeopleLocked()
-		return fresh, false, nil
+		fresh.People = newPeople()
+		return fresh, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if len(buf) == 0 {
-		return nil, false, &IncompatibleFormatError{Path: path, Found: 0, Supported: CurrentFormat}
+		return nil, &IncompatibleFormatError{Path: path, Found: 0, Supported: CurrentFormat}
 	}
 	if err := fresh.decode(buf); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	backfilled := fresh.ensureSessionIncarnationsLocked()
-	migrated := fresh.ensurePeopleLocked()
-	projects := fresh.ensureProjectsLocked()
-	origins := fresh.ensureShareOriginsLocked()
-	creators := fresh.ensureScheduleCreatorsLocked()
-	return fresh, backfilled || migrated || projects || origins || creators, nil
+	return fresh, nil
 }
 
 func newSessionID(name string, existing map[string]bool) string {
@@ -562,8 +543,12 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
-	if sess.Project != "" && sess.ProjectID == "" {
-		sess.ProjectID = s.projectIDOfLocked(sess.Project)
+	previousProjects := s.cloneProjectsLocked()
+	if sess.Project != "" {
+		s.ensureMonoProjectLocked(sess.Project)
+		if sess.ProjectID == "" {
+			sess.ProjectID = s.projectIDOfLocked(sess.Project)
+		}
 	}
 	if sess.MemoryProject != "" && sess.MemoryProjectID == "" {
 		sess.MemoryProjectID = s.projectIDOfLocked(sess.MemoryProject)
@@ -572,6 +557,7 @@ func (s *State) addSessionLocked(sess Session) error {
 	s.Sessions = append(s.Sessions, sess)
 	if err := s.saveLocked(); err != nil {
 		s.Sessions = previous
+		s.Projects = previousProjects
 		return err
 	}
 	return nil

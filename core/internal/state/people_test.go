@@ -39,38 +39,6 @@ func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
 	}
 }
 
-func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *testing.T) {
-	path := writeRawState(t, map[string]any{
-		"format":   CurrentFormat,
-		"sessions": []map[string]any{{"name": "alpha", "channelID": "c1"}, {"name": "beta", "agent": "coder", "channelID": "c2"}, {"name": "visitor", "channelID": "c3", "guest": true}},
-	})
-	st, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := st.PersonOfSession("visitor"); got != "" {
-		t.Fatalf("the guest session belongs to %q after the migration, want nobody", got)
-	}
-	if got := st.SnapshotPeople(); !sameJSON(got, localOnly()) {
-		t.Fatalf("migrated people = %+v, want only the local person", got)
-	}
-	for _, name := range []string{"alpha", "beta"} {
-		if got := st.PersonOfSession(name); got != LocalPersonID {
-			t.Fatalf("session %s belongs to %q after the migration, want local", name, got)
-		}
-	}
-	reloaded, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := reloaded.SnapshotPeople(); !sameJSON(got, localOnly()) {
-		t.Fatalf("second load holds %+v, the migration must run once", got)
-	}
-	if got := reloaded.PersonOfSession("beta"); got != LocalPersonID {
-		t.Fatalf("second load gives beta %q, want local", got)
-	}
-}
-
 func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
 	path := writeRawState(t, map[string]any{
 		"format":   CurrentFormat,

@@ -1,8 +1,6 @@
 package state
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"slices"
@@ -16,63 +14,6 @@ func TestLoadStateWithoutSessionsCreatesNoProject(t *testing.T) {
 	must(t, err)
 	if got := back.SnapshotProjects(); len(got) != 0 {
 		t.Fatalf("projects = %+v, want none", got)
-	}
-}
-
-func TestLoadStateBackfillsOneProjectPerSessionProject(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", ChannelID: "1"}))
-	must(t, s.AddSession(Session{Name: "bob", Project: "neublox", ChannelID: "2"}))
-	must(t, s.AddSession(Session{Name: "solo", Project: "api", ChannelID: "3"}))
-	must(t, s.AddSession(Session{Name: "scratch", ChannelID: "4"}))
-
-	back, err := LoadState(path)
-	must(t, err)
-
-	want := []Project{{Name: "neublox", Repos: []string{"neublox"}}, {Name: "api", Repos: []string{"api"}}}
-	if got := back.SnapshotProjects(); !sameProjects(got, want) {
-		t.Fatalf("projects = %+v, want %+v", got, want)
-	}
-	for _, name := range []string{"lead", "bob", "solo"} {
-		sess, _ := back.FindSession(name)
-		if sess.Repo != sess.Project {
-			t.Fatalf("session %q repo = %q, want its project %q", name, sess.Repo, sess.Project)
-		}
-	}
-	if sess, _ := back.FindSession("scratch"); sess.Repo != "" {
-		t.Fatalf("a session without project got repo %q, want none", sess.Repo)
-	}
-}
-
-func TestLoadStateMigrationIsIdempotent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	seeded := NewState(path)
-	seeded.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
-	must(t, seeded.AddSession(Session{Name: "lead", Project: "neublox", Person: LocalPersonID, ChannelID: "1"}))
-	unmigrated := mustRead(t, path)
-
-	if _, err := LoadState(path); err != nil {
-		t.Fatal(err)
-	}
-	first := mustRead(t, path)
-	if bytes.Equal(unmigrated, first) {
-		t.Fatal("the first load must write the migration to the file")
-	}
-	var onDisk struct {
-		Projects []Project `json:"projects"`
-	}
-	must(t, json.Unmarshal(first, &onDisk))
-	if !sameProjects(onDisk.Projects, []Project{{Name: "neublox", Repos: []string{"neublox"}}}) {
-		t.Fatalf("projects written by the first load = %+v", onDisk.Projects)
-	}
-	second, err := LoadState(path)
-	must(t, err)
-	if !bytes.Equal(first, mustRead(t, path)) {
-		t.Fatal("a second load rewrote the file")
-	}
-	if got := second.SnapshotProjects(); len(got) != 1 || got[0].Name != "neublox" {
-		t.Fatalf("projects after second load = %+v", got)
 	}
 }
 
@@ -126,26 +67,6 @@ func TestAddAndRemoveProjectRepo(t *testing.T) {
 	must(t, err)
 	if got, _ := back.FindProject("neublox"); !slices.Equal(got.Repos, []string{"web"}) {
 		t.Fatalf("repos after remove = %+v, want [web]", got.Repos)
-	}
-}
-
-func TestEnsureMonoProjectAddsOnlyWhenAbsent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	s := NewState(path)
-	must(t, s.AddProject(Project{Name: "neublox", Repos: []string{"api", "web"}}))
-
-	added, err := s.EnsureMonoProject("neublox")
-	must(t, err)
-	if added {
-		t.Fatal("an existing project must not be replaced by a mono-repo one")
-	}
-	added, err = s.EnsureMonoProject("api")
-	must(t, err)
-	if !added {
-		t.Fatal("an unknown name must become a mono-repo project")
-	}
-	if got, _ := s.FindProject("api"); !slices.Equal(got.Repos, []string{"api"}) {
-		t.Fatalf("mono-repo project = %+v", got)
 	}
 }
 
@@ -228,7 +149,7 @@ func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
 		"add project": func() error { return s.AddProject(Project{Name: "platform"}) },
 		"add repo":    func() error { return s.AddProjectRepo("neublox", "web", PersonActor("")) },
 		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api", PersonActor("")) },
-		"ensure mono": func() error { _, err := s.EnsureMonoProject("platform"); return err },
+		"add session": func() error { return s.AddSession(Session{Name: "lead", Project: "platform", ChannelID: "9"}) },
 	}
 	for name, step := range steps {
 		if err := step(); err == nil {
@@ -251,5 +172,21 @@ func TestSetSessionProjectRollsBackWhenTheWriteFails(t *testing.T) {
 	}
 	if sess, _ := s.FindSession("lead"); sess.Project != "neublox" || sess.Repo != "api" {
 		t.Fatalf("project=%q repo=%q after a failed write, want neublox and api", sess.Project, sess.Repo)
+	}
+}
+
+func TestAddSessionRegistersItsProjectWithItsIdentifier(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}))
+	must(t, s.AddSession(Session{Name: "bob", Project: "neublox", Repo: "neublox", ChannelID: "2"}))
+
+	projects := s.SnapshotProjects()
+	if len(projects) != 1 || projects[0].Name != "neublox" || projects[0].ID == "" {
+		t.Fatalf("projects = %+v, want one project neublox with an identifier", projects)
+	}
+	for _, name := range []string{"lead", "bob"} {
+		if sess, _ := s.FindSession(name); sess.ProjectID != projects[0].ID {
+			t.Fatalf("session %s carries project identifier %q, want %q", name, sess.ProjectID, projects[0].ID)
+		}
 	}
 }

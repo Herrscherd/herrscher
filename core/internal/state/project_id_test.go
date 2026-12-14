@@ -2,7 +2,6 @@ package state
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -27,32 +26,6 @@ func TestAProjectGetsAStableIdentifier(t *testing.T) {
 	}
 	if shop.ID == blog.ID {
 		t.Fatalf("two projects share the identifier %q", shop.ID)
-	}
-}
-
-func TestAnOldStateGainsProjectIdentifiersOnce(t *testing.T) {
-	st := &State{
-		Projects: []Project{{Name: "api", Repos: []string{"api"}}, {Name: "shop", Repos: []string{"web"}}},
-		Sessions: []Session{{Name: "lead", Project: "shop", Repo: "web"}, {Name: "solo", Project: "api"}},
-	}
-	if !st.ensureProjectsLocked() {
-		t.Fatal("an old state must be migrated")
-	}
-	api, shop := st.Projects[0], st.Projects[1]
-	if api.ID == "" || shop.ID == "" || api.ID == shop.ID {
-		t.Fatalf("projects must gain distinct identifiers: api %q, shop %q", api.ID, shop.ID)
-	}
-	if st.Sessions[0].ProjectID != shop.ID || st.Sessions[1].ProjectID != api.ID {
-		t.Fatalf("sessions carry %q and %q, want %q and %q", st.Sessions[0].ProjectID, st.Sessions[1].ProjectID, shop.ID, api.ID)
-	}
-	if api.Name != "api" || !slices.Equal(api.Repos, []string{"api"}) || api.governed() {
-		t.Fatalf("the personal project changed: %+v", api)
-	}
-	if st.ensureProjectsLocked() {
-		t.Fatal("a second migration must change nothing")
-	}
-	if st.Projects[1].ID != shop.ID {
-		t.Fatalf("shop changed identifier from %q to %q", shop.ID, st.Projects[1].ID)
 	}
 }
 

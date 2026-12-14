@@ -244,17 +244,8 @@ func (s *State) personOfLocked(identity string) (string, bool) {
 	return "", false
 }
 
-func (s *State) ensurePeopleLocked() bool {
-	if len(s.People) > 0 {
-		return false
-	}
-	s.People = []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
-	for idx := range s.Sessions {
-		if s.Sessions[idx].Person == "" && !s.Sessions[idx].Guest {
-			s.Sessions[idx].Person = LocalPersonID
-		}
-	}
-	return true
+func newPeople() []Person {
+	return []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 }
 
 func (s *State) checkRolesLocked(path string) error {

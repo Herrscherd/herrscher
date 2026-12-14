@@ -48,7 +48,7 @@ func TestSessionWithoutPullRequestEnumsReadsUnknown(t *testing.T) {
 	must(t, err)
 	got, ok := s.FindSession("main")
 	if !ok {
-		t.Fatal("legacy session did not load")
+		t.Fatal("session did not load")
 	}
 	if got.PullRequestState != 0 || got.PullRequestMerge != contracts.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
 		t.Fatalf("absent enums read as %v/%v/%v, want the unknown zero values", got.PullRequestState, got.PullRequestMerge, got.PullRequestChecks)

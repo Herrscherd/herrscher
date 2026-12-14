@@ -1,7 +1,6 @@
 package state
 
 import (
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -36,20 +35,6 @@ func TestKnownHostsFileIsPerHostAndBesideTheState(t *testing.T) {
 	}
 	if st.KnownHostsFile("build2") == build {
 		t.Fatal("two hosts must never share a pinned file")
-	}
-}
-
-func TestAHostRecordWrittenBeforePinningStillLoads(t *testing.T) {
-	var host Host
-	legacy := `{"name":"build1","ssh":"me@build1","workspace":"/srv/work","bin":"/home/me/.herrscher/bin/herrscher","version":"abc1234"}`
-	if err := json.Unmarshal([]byte(legacy), &host); err != nil {
-		t.Fatal(err)
-	}
-	if host.HostKey != "" || host.KnownHosts != "" || host.BinSHA256 != "" || host.KeyChanged != "" {
-		t.Fatalf("a record from before pinning must carry no pin, got %+v", host)
-	}
-	if len(host.Projects) != 0 || host.MaxSessions != 0 || host.WhenFull != "" {
-		t.Fatalf("a record from before the limits must keep the unlimited behaviour, got %+v", host)
 	}
 }
 

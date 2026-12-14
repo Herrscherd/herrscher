@@ -106,19 +106,11 @@ func (s *State) RemoveProjectRepo(project, repo string, actor Actor) error {
 	})
 }
 
-// EnsureMonoProject adds a project name holding only the repository name, unless name is already a project.
-func (s *State) EnsureMonoProject(name string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *State) ensureMonoProjectLocked(name string) {
 	if _, ok := s.projectIndexLocked(name); ok {
-		return false, nil
+		return
 	}
-	previous := s.cloneProjectsLocked()
 	s.Projects = append(s.Projects, Project{ID: s.newProjectIDLocked(), Name: name, Repos: []string{name}})
-	if err := s.saveProjectsLocked(previous); err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 // SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone. It reports whether the project changed.
@@ -230,74 +222,6 @@ func (s *State) SessionProjectName(session string) string {
 		return s.Projects[pidx].Name
 	}
 	return s.Sessions[idx].Project
-}
-
-func (s *State) ensureProjectsLocked() bool {
-	adopted := s.adoptSessionProjectsLocked()
-	named := s.assignProjectIDsLocked()
-	linked := s.linkSessionProjectIDsLocked()
-	memory := s.linkMemoryProjectIDsLocked()
-	return adopted || named || linked || memory
-}
-
-func (s *State) adoptSessionProjectsLocked() bool {
-	dirty := false
-	for idx := range s.Sessions {
-		sess := &s.Sessions[idx]
-		if sess.Project == "" {
-			continue
-		}
-		if sess.Repo == "" {
-			sess.Repo = sess.Project
-			dirty = true
-		}
-		if _, ok := s.projectIndexLocked(sess.Project); !ok {
-			s.Projects = append(s.Projects, Project{Name: sess.Project, Repos: []string{sess.Project}})
-			dirty = true
-		}
-	}
-	return dirty
-}
-
-func (s *State) assignProjectIDsLocked() bool {
-	dirty := false
-	for idx := range s.Projects {
-		if s.Projects[idx].ID == "" {
-			s.Projects[idx].ID = s.newProjectIDLocked()
-			dirty = true
-		}
-	}
-	return dirty
-}
-
-func (s *State) linkSessionProjectIDsLocked() bool {
-	dirty := false
-	for idx := range s.Sessions {
-		sess := &s.Sessions[idx]
-		if sess.ProjectID != "" {
-			continue
-		}
-		if id := s.projectIDOfLocked(sess.Project); id != "" {
-			sess.ProjectID = id
-			dirty = true
-		}
-	}
-	return dirty
-}
-
-func (s *State) linkMemoryProjectIDsLocked() bool {
-	dirty := false
-	for idx := range s.Sessions {
-		sess := &s.Sessions[idx]
-		if sess.MemoryProjectID != "" || sess.MemoryProject == "" {
-			continue
-		}
-		if id := s.projectIDOfLocked(sess.MemoryProject); id != "" {
-			sess.MemoryProjectID = id
-			dirty = true
-		}
-	}
-	return dirty
 }
 
 func cloneProject(project Project) Project {

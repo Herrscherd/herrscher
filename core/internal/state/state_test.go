@@ -1,86 +1,11 @@
 package state
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 )
-
-func TestReadStateBackfillsInMemoryAndLeavesTheFileUntouched(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	legacy := []byte(`{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"banyan"}]}`)
-	if err := os.WriteFile(path, legacy, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	mtime := time.Now().Add(-time.Hour).Truncate(time.Second)
-	if err := os.Chtimes(path, mtime, mtime); err != nil {
-		t.Fatal(err)
-	}
-	read, err := ReadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sess, ok := read.FindSession("alpha"); !ok || sess.Incarnation == "" {
-		t.Fatalf("ReadState session = %+v, want alpha with an incarnation backfilled in memory", sess)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if onDisk := mustRead(t, path); !bytes.Equal(onDisk, legacy) || !info.ModTime().Equal(mtime) {
-		t.Fatalf("ReadState rewrote the file (mtime %v, was %v):\n%s", info.ModTime(), mtime, onDisk)
-	}
-}
-
-func TestLoadStateBackfillsAndPersistsSessionIncarnation(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state.json")
-	saved := `{"format":1,"sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"banyan"}]}`
-	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	first, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	firstSession, ok := first.FindSession("alpha")
-	if !ok {
-		t.Fatal("session alpha missing after first load")
-	}
-	if firstSession.Incarnation == "" {
-		t.Fatal("saved session should get a non-empty incarnation")
-	}
-	persistedBytes, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var persisted struct {
-		Sessions []Session `json:"sessions"`
-	}
-	if err = json.Unmarshal(persistedBytes, &persisted); err != nil {
-		t.Fatal(err)
-	}
-	if len(persisted.Sessions) != 1 || persisted.Sessions[0].Incarnation != firstSession.Incarnation {
-		t.Fatalf("backfilled incarnation was not persisted: disk=%+v memory=%q", persisted.Sessions, firstSession.Incarnation)
-	}
-
-	second, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	secondSession, ok := second.FindSession("alpha")
-	if !ok {
-		t.Fatal("session alpha missing after reload")
-	}
-	if secondSession.Incarnation != firstSession.Incarnation {
-		t.Fatalf("incarnation changed across reload: first=%q second=%q", firstSession.Incarnation, secondSession.Incarnation)
-	}
-}
 
 func TestSessionIncarnationIsStableUntilRecreation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -298,7 +223,7 @@ func TestBoundGateways(t *testing.T) {
 	}{
 		{"explicit", Session{Gateways: []string{"terminal"}}, []string{"terminal"}},
 		{"both", Session{Gateways: []string{"chat", "terminal"}}, []string{"chat", "terminal"}},
-		{"legacy with channel is empty (host resolves)", Session{ChannelID: "c1"}, nil},
+		{"a channel without gateways is empty (host resolves)", Session{ChannelID: "c1"}, nil},
 		{"empty no channel", Session{}, nil},
 	}
 	for _, tc := range cases {

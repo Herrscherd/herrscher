@@ -9,7 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func TestLegacyPullRequestNumberLoadsWithoutAState(t *testing.T) {
+func TestAPullRequestNumberWithoutItsStateIsUnknown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
 
@@ -17,14 +17,14 @@ func TestLegacyPullRequestNumberLoadsWithoutAState(t *testing.T) {
 	must(t, err)
 	got, ok := s.FindSession("main")
 	if !ok {
-		t.Fatal("legacy session did not load")
+		t.Fatal("session main did not load")
 	}
 	record := got.PullRequestRecord()
 	if record.Number != 42 {
-		t.Fatalf("legacy pull request number = %d, want 42", record.Number)
+		t.Fatalf("pull request number = %d, want 42", record.Number)
 	}
 	if record.Known() {
-		t.Fatalf("legacy record %+v reports a known state, want unknown", record)
+		t.Fatalf("record %+v reports a known state, want unknown", record)
 	}
 }
 

@@ -184,7 +184,8 @@ func TestAnElementRefIsRefusedWhenItDoesNotBelongToTheProject(t *testing.T) {
 	st := newElementState(t)
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
 	must(t, st.AddSession(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}))
-	st.Schedules = append(st.Schedules,
+	st.Schedules = append(
+		st.Schedules,
 		schedule.Schedule{Name: "digest", Task: "t", Project: "herrscher"},
 		schedule.Schedule{Name: "stray", Task: "t", Project: "shop"},
 		schedule.Schedule{Name: "via-lead", Task: "t", Session: "lead"},

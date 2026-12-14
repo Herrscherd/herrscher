@@ -227,7 +227,8 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	st.Sessions = append(st.Sessions,
+	st.Sessions = append(
+		st.Sessions,
 		Session{Name: "mine", Person: "sam"},
 		Session{Name: "guest", Person: "", Guest: true},
 		Session{Name: "orphan", Person: ""},

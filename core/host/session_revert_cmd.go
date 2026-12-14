@@ -29,18 +29,20 @@ var (
 	errSessionRevertUntracked = sessionPRError{clitext.SessionRevertUntracked}
 	errSessionRevertStale     = sessionPRError{clitext.SessionRevertStale}
 	errSessionRevertFailed    = sessionPRError{clitext.SessionRevertFailed}
-
-	revertPathErrors = sessionPathErrors{
-		outside: errSessionRevertPath,
-		gitDir:  errSessionRevertGitDir,
-		symlink: errSessionRevertSymlink,
-		absent:  errSessionRevertAbsent,
-	}
 )
 
 type sessionRevertView struct {
 	Session string `json:"session"`
 	Path    string `json:"path"`
+}
+
+func revertPathErrors() sessionPathErrors {
+	return sessionPathErrors{
+		outside: errSessionRevertPath,
+		gitDir:  errSessionRevertGitDir,
+		symlink: errSessionRevertSymlink,
+		absent:  errSessionRevertAbsent,
+	}
 }
 
 func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -83,7 +85,7 @@ func revertFailureParams(target sessionGitTarget, rawPath string) clitext.Params
 }
 
 func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, rawHash string) (sessionRevertView, error) {
-	clean, err := relativeSessionPath(rawPath, revertPathErrors)
+	clean, err := relativeSessionPath(rawPath, revertPathErrors())
 	if err != nil {
 		return sessionRevertView{}, err
 	}
@@ -98,8 +100,8 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	if !tracked {
 		return sessionRevertView{}, errSessionRevertUntracked
 	}
-	if err := refuseLinkedSessionPath(target.dir, clean, revertPathErrors); err != nil {
-		return sessionRevertView{}, err
+	if linkErr := refuseLinkedSessionPath(target.dir, clean, revertPathErrors()); linkErr != nil {
+		return sessionRevertView{}, linkErr
 	}
 	current, err := prGit(ctx, target.dir, nil, "hash-object", "--", clean)
 	if err != nil {

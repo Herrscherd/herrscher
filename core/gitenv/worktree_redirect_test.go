@@ -38,6 +38,8 @@ func TestCommandsRefuseARepositoryWhoseCoreWorktreeLeavesTheDirectory(t *testing
 		{"add", "--all"},
 		{"checkout", "--", "f.txt"},
 		{"status", "--porcelain"},
+		{"rev-parse", "--show-toplevel"},
+		{"remote", "-v"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			err := gitenv.CommandIn(t.Context(), repo, args...).Run()
@@ -91,6 +93,56 @@ func TestConfigCanRemoveACoreWorktreeRedirect(t *testing.T) {
 	}
 	if err := gitenv.CommandIn(t.Context(), repo, "status", "--porcelain").Run(); err != nil {
 		t.Fatalf("status after unset: %v", err)
+	}
+}
+
+func TestCoreWorktreeInTheWorktreeConfigIsRefused(t *testing.T) {
+	isolateGitConfig(t)
+	repo := gitenvtest.NewRepo(t, "main")
+	writeFixture(t, filepath.Join(repo, "f.txt"), "committed\n")
+	gitenvtest.Git(t, repo, "add", "f.txt")
+	gitenvtest.Git(t, repo, "commit", "-q", "-m", "f")
+	neighbor := filepath.Join(t.TempDir(), "neighbor")
+	if err := os.Mkdir(neighbor, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(neighbor, "extra.txt"), "extra\n")
+	gitenvtest.Git(t, repo, "config", "extensions.worktreeConfig", "true")
+	gitenvtest.Git(t, repo, "config", "--worktree", "core.worktree", neighbor)
+
+	control := exec.CommandContext(t.Context(), "git", "-C", repo, "status", "--porcelain")
+	if out, err := control.Output(); err != nil || !strings.Contains(string(out), "extra.txt") {
+		t.Fatalf("control: raw git did not follow the worktree config into the neighbour: %q, %v", out, err)
+	}
+	err := gitenv.CommandIn(t.Context(), repo, "status", "--porcelain").Run()
+	var refusal gitenv.WorktreeRedirectError
+	if !errors.As(err, &refusal) {
+		t.Fatalf("status with core.worktree in config.worktree: err = %v, want WorktreeRedirectError", err)
+	}
+}
+
+func TestCommandsInASubmoduleCheckoutRunWhenCoreWorktreeIsItsOwnDirectory(t *testing.T) {
+	fixture := newSubmoduleFixture(t, 0)
+	sub := filepath.Join(fixture.super, "sub")
+	out, err := exec.CommandContext(t.Context(), "git", "-C", sub, "config", "--local", "--get", "core.worktree").Output()
+	if err != nil || strings.TrimSpace(string(out)) != "../../../sub" {
+		t.Fatalf("control: core.worktree of the submodule = %q, %v, want a path back to its own checkout", out, err)
+	}
+	if err := gitenv.CommandIn(t.Context(), sub, "status", "--porcelain").Run(); err != nil {
+		t.Fatalf("status inside a submodule checkout: %v", err)
+	}
+}
+
+func TestCommandsInASubmoduleCheckoutRefuseWhenCoreWorktreeLeavesIt(t *testing.T) {
+	fixture := newSubmoduleFixture(t, 0)
+	sub := filepath.Join(fixture.super, "sub")
+	neighbor := t.TempDir()
+	gitenvtest.Git(t, sub, "config", "core.worktree", neighbor)
+
+	err := gitenv.CommandIn(t.Context(), sub, "status", "--porcelain").Run()
+	var refusal gitenv.WorktreeRedirectError
+	if !errors.As(err, &refusal) {
+		t.Fatalf("status inside a submodule whose core.worktree leaves it: err = %v, want WorktreeRedirectError", err)
 	}
 }
 

@@ -47,6 +47,10 @@ func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bo
 	if errors.As(err, &environment) {
 		return m.localizeRefusal(lang, environment, GitEnvironmentRefused, Params{ParamKey: environment.Key})
 	}
+	var worktree gitenv.WorktreeRedirectError
+	if errors.As(err, &worktree) {
+		return m.localizeRefusal(lang, worktree, GitWorktreeRefused, nil)
+	}
 	var settings gitenv.SettingsError
 	if errors.As(err, &settings) {
 		return m.localizeRefusal(lang, settings, GitSettingsUnreadable, Params{ParamErr: settings.Err.Error()})

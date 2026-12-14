@@ -202,8 +202,10 @@ func TestSessionCommitNeverStagesTheFilesOfARedirectedWorktree(t *testing.T) {
 		t.Fatalf("control: raw git did not follow core.worktree into the neighbour: %q", control)
 	}
 
-	if _, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "--all"); err == nil {
-		t.Fatal("commit succeeded through a redirected worktree, want a refusal")
+	_, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "--all")
+	var refusal gitenv.WorktreeRedirectError
+	if !errors.As(err, &refusal) {
+		t.Fatalf("commit through a redirected worktree: err = %v, want WorktreeRedirectError", err)
 	}
 	if staged := rawGitOutput(t, work, "--work-tree="+work, "diff", "--cached", "--name-only"); staged != "" {
 		t.Fatalf("staged = %q, a file of the redirected directory must not be staged", staged)

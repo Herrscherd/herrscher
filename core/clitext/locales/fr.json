@@ -4522,6 +4522,11 @@
     "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"
   },
   {
+    "id": "cli.worktree.git_worktree_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "other": "refusé : le dépôt définit core.worktree vers un autre dossier, git travaillerait donc dans ce dossier à la place"
+  },
+  {
     "id": "cli.worktree.git_environment_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
     "other": "refusé : l'environnement fixerait {{.Key}}, ce qui lancerait un programme ou un hook"
@@ -6684,7 +6689,7 @@
   {
     "id": "cli.session.revert.bad_hash",
     "description": "Erreur : l'empreinte n'est pas un identifiant d'objet git",
-    "other": "session {{.Name}} : l'empreinte n'est pas un identifiant d'objet git, rien n'a été annulé"
+    "other": "session {{.Name}} : l'empreinte de {{.Path}} n'est pas un identifiant d'objet git, rien n'a été annulé"
   },
   {
     "id": "cli.session.revert.absent",

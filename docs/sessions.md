@@ -141,9 +141,10 @@ caller read it: the daemon recomputes it and refuses the revert, touching
 nothing, when the file changed since. The check protects against a stale view
 of the session, not against an agent that rewrites the file while the revert
 runs: the fingerprint check and the restore are two git calls, not one atomic
-step. A repository whose local configuration sets `core.worktree` is refused by
-every session git command, so git never works in a directory other than the
-session folder. The path is relative to the session
+step. A repository whose local or worktree configuration sets `core.worktree`
+to a directory other than its own is refused by every session git command, so
+git never works in a directory other than the repository's own working tree.
+The path is relative to the session
 folder and must not be absolute, contain `..`, lead into `.git`, or go through
 a symbolic link. A file the last commit does not track is refused rather than
 deleted, because deleting unsaved work cannot be undone. A tracked file that is

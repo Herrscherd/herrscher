@@ -49,10 +49,6 @@ const hooksKey = "core.hooksPath"
 
 const worktreeKey = "core.worktree"
 
-const notRepositoryExit = 128
-
-const absentKeyExit = 1
-
 const templateDirKey = "init.templateDir"
 
 const allowedProtocolsVariable = "GIT_ALLOW_PROTOCOL=file:git:ssh:http:https"
@@ -185,9 +181,6 @@ func harden(ctx context.Context, dir string, args []string) ([]string, []string,
 	if verb < len(args) && !slices.Contains(knownVerbs(), args[verb]) {
 		return nil, nil, UnknownVerbError{Verb: args[verb]}
 	}
-	if err := refuseLocalWorktree(ctx, dir, args, verb); err != nil {
-		return nil, nil, err
-	}
 	state := hardening{settings: baseOverrides(), variables: []string{allowedProtocolsVariable}}
 	if verb < len(args) {
 		if err := state.apply(ctx, dir, args, verb); err != nil {
@@ -219,11 +212,17 @@ func (state *hardening) apply(ctx context.Context, dir string, args []string, ve
 	case runsConfiguredCommands(args[verb:]):
 		return state.configured(ctx, dir, args, verb)
 	case isLocalVerb(args[verb]):
+		if err := refuseLocalRedirect(ctx, dir, args, verb); err != nil {
+			return err
+		}
 		if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
 			return err
 		}
 		state.variables = append(state.variables, noLazyFetchVariable)
 	default:
+		if err := refuseLocalRedirect(ctx, dir, args, verb); err != nil {
+			return err
+		}
 		return refuseProgramOptions(args[verb], args[verb+1:])
 	}
 	return nil
@@ -388,7 +387,11 @@ func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry,
 		}
 		return nil, SettingsError{Err: err}
 	}
-	return parseEntries(out), nil
+	entries := parseEntries(out)
+	if err := refuseWorktreeRedirect(ctx, dir, globals, entries); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 func listSubmoduleEntries(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
@@ -548,7 +551,7 @@ func submoduleUpdateValue(entries []entry, key string) string {
 	return values[len(values)-1]
 }
 
-// WorktreeRedirectError refuses a command in a repository whose local configuration sets core.worktree.
+// WorktreeRedirectError refuses a command in a repository whose configuration sets core.worktree to a directory other than its own.
 type WorktreeRedirectError struct{}
 
 func (WorktreeRedirectError) Error() string {
@@ -559,22 +562,63 @@ func worktreeFreeVerbs() []string {
 	return []string{cloneVerb, "init", configVerb}
 }
 
-func refuseLocalWorktree(ctx context.Context, dir string, args []string, verb int) error {
-	if verb >= len(args) || slices.Contains(worktreeFreeVerbs(), args[verb]) {
+func refuseLocalRedirect(ctx context.Context, dir string, args []string, verb int) error {
+	if slices.Contains(worktreeFreeVerbs(), args[verb]) {
 		return nil
 	}
-	out, err := gitSettingsOutput(ctx, dir, args[:verb], configVerb, "--local", "--get", worktreeKey)
+	_, err := listOwnEntries(ctx, dir, args[:verb])
+	return err
+}
+
+func refuseWorktreeRedirect(ctx context.Context, dir string, globals []string, entries []entry) error {
+	redirects := worktreeRedirects(entries)
+	if len(redirects) == 0 {
+		return nil
+	}
+	gitDir, top, err := repositoryLocations(ctx, dir, globals)
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && (exitErr.ExitCode() == absentKeyExit || exitErr.ExitCode() == notRepositoryExit) {
-			return nil
-		}
 		return SettingsError{Err: err}
 	}
-	if len(out) > 0 {
-		return WorktreeRedirectError{}
+	for _, value := range redirects {
+		if resolvedPath(redirectTarget(gitDir, value)) != resolvedPath(top) {
+			return WorktreeRedirectError{}
+		}
 	}
 	return nil
+}
+
+func worktreeRedirects(entries []entry) []string {
+	var values []string
+	for _, current := range entries {
+		if isLocal(current.scope) && strings.EqualFold(current.key, worktreeKey) {
+			values = append(values, current.value)
+		}
+	}
+	return values
+}
+
+func repositoryLocations(ctx context.Context, dir string, globals []string) (string, string, error) {
+	out, err := gitSettingsOutput(ctx, dir, globals, "rev-parse", "--absolute-git-dir", "--show-toplevel")
+	if err != nil {
+		return "", "", err
+	}
+	gitDir, top, _ := strings.Cut(strings.TrimSuffix(string(out), "\n"), "\n")
+	return gitDir, top, nil
+}
+
+func redirectTarget(gitDir, value string) string {
+	if filepath.IsAbs(value) {
+		return value
+	}
+	return filepath.Join(gitDir, value)
+}
+
+func resolvedPath(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return resolved
 }
 
 // UploadPackRefusalError refuses a command that would run the transport program named by Key.

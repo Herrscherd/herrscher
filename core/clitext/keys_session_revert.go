@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the session revert verb: its usage, its refusals and the paths and fingerprints it refuses.
 const (
 	CmdHelpSessionRevert      = "cli.help.cmd.session.revert"
 	CmdParamSessionRevertName = "cli.help.param.session.revert.name"
@@ -25,7 +26,7 @@ func sessionRevertKeys() map[Key][]string {
 
 		SessionRevertBadPath:   {ParamName, ParamPath},
 		SessionRevertGitDir:    {ParamName, ParamPath},
-		SessionRevertBadHash:   {ParamName},
+		SessionRevertBadHash:   {ParamName, ParamPath},
 		SessionRevertAbsent:    {ParamName, ParamPath},
 		SessionRevertSymlink:   {ParamName, ParamPath},
 		SessionRevertUntracked: {ParamName, ParamPath},

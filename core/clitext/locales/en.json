@@ -4522,6 +4522,11 @@
     "other": "refused: {{.Verb}} is not a command herrscher allows, so git could run it as an alias, a helper or a program"
   },
   {
+    "id": "cli.worktree.git_worktree_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "other": "refused: the repository sets core.worktree to another directory, so git would run in that directory instead"
+  },
+  {
     "id": "cli.worktree.git_environment_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
     "other": "refused: the environment would set {{.Key}}, which would run a program or a hook"
@@ -6699,7 +6704,7 @@
   {
     "id": "cli.session.revert.bad_hash",
     "description": "Error: the fingerprint is not a git object id",
-    "other": "session {{.Name}}: the fingerprint is not a git object id, nothing was reverted"
+    "other": "session {{.Name}}: the fingerprint of {{.Path}} is not a git object id, nothing was reverted"
   },
   {
     "id": "cli.session.revert.absent",

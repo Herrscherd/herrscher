@@ -10093,6 +10093,32 @@
     "other": "  [méthode ou chemin coupé]"
   },
   {
+    "id": "cli.host.connection.log_skipped",
+    "description": "Ligne du journal de connexion indiquant combien de lignes trop longues pour être lues ont été ignorées ; Count est leur nombre",
+    "one": "1 ligne trop longue pour être lue a été ignorée",
+    "other": "{{.Count}} lignes trop longues pour être lues ont été ignorées"
+  },
+  {
+    "id": "cli.host.connection.level_read",
+    "description": "Niveau lire d’un appel de connexion, affiché dans le journal de connexion",
+    "other": "lire"
+  },
+  {
+    "id": "cli.host.connection.level_write",
+    "description": "Niveau écrire d’un appel de connexion, affiché dans le journal de connexion",
+    "other": "écrire"
+  },
+  {
+    "id": "cli.host.connection.level_send",
+    "description": "Niveau envoyer d’un appel de connexion, affiché dans le journal de connexion",
+    "other": "envoyer"
+  },
+  {
+    "id": "cli.host.connection.level_admin",
+    "description": "Niveau administrer d’un appel de connexion, affiché dans le journal de connexion",
+    "other": "administrer"
+  },
+  {
     "id": "cli.host.connection.log_row",
     "description": "Un appel du journal ; Time, Method, Path, Status, Outcome, Level, Person et Session s’affichent dans cet ordre",
     "other": "{{.Time}}  {{.Method}} {{.Path}}  {{.Status}}  {{.Outcome}}  niveau {{.Level}}  personne {{.Person}}  session {{.Session}}"

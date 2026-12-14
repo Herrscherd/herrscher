@@ -216,6 +216,101 @@ func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
 	}
 }
 
+func TestConnectionLogShowsOneLinePerCallWhenAPathHoldsALineBreak(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/v1/x\n2026-12-14 09:00 POST /v1/forged  200  done")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "\n") || !strings.Contains(text, `/v1/x\n2026-12-14`) {
+		t.Fatalf("log = %q, want one line with the line break escaped", text)
+	}
+}
+
+func TestConnectionLogEscapesBidiAndControlCharactersOfAPath(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/v1/\u202eevil\u2028x\x1b[31m")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+
+	text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []rune{'\u202e', '\u2028', '\x1b'} {
+		if strings.ContainsRune(text, raw) {
+			t.Fatalf("log = %q holds the raw character %U, want it escaped", text, raw)
+		}
+	}
+	if want := "/v1/\\u202eevil\\u2028x\\x1b[31m"; !strings.Contains(text, want) {
+		t.Fatalf("log = %q, want the path shown as %q", text, want)
+	}
+}
+
+func TestConnectionLogNamesTheLevelInTheLanguageOfTheReply(t *testing.T) {
+	journal, err := connlog.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendCall(t, journal, "/only")
+	relay := &relayHub{}
+	relay.attach(nil, journal)
+	tests := []struct {
+		name string
+		lang i18n.Language
+		want string
+	}{
+		{name: "english", lang: i18n.English, want: "level write"},
+		{name: "french", lang: i18n.French, want: "niveau écrire"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text, err := connectionLogText(WithLocalOperator(t.Context()), clitext.NewMessages(), tt.lang, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(text, tt.want) {
+				t.Fatalf("log = %q, want it to name the level %q", text, tt.want)
+			}
+		})
+	}
+}
+
+func TestConnectionLogNotesTheLinesTooLongToReadInEachLanguage(t *testing.T) {
+	tests := []struct {
+		name    string
+		lang    i18n.Language
+		skipped int
+		want    string
+	}{
+		{name: "english one", lang: i18n.English, skipped: 1, want: "1 line too long to read was skipped"},
+		{name: "english several", lang: i18n.English, skipped: 2, want: "2 lines too long to read were skipped"},
+		{name: "french one", lang: i18n.French, skipped: 1, want: "1 ligne trop longue pour être lue a été ignorée"},
+		{name: "french several", lang: i18n.French, skipped: 2, want: "2 lignes trop longues pour être lues ont été ignorées"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text, err := renderConnectionLog(false, clitext.NewMessages(), tt.lang, connectionLogGroup{Calls: []json.RawMessage{}, Skipped: tt.skipped})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(text, tt.want) {
+				t.Fatalf("log = %q, want the note %q", text, tt.want)
+			}
+		})
+	}
+}
+
 func TestConnectionLogJSONIsTheRecords(t *testing.T) {
 	journal, err := connlog.Open(t.TempDir())
 	if err != nil {

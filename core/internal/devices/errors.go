@@ -1,6 +1,11 @@
 package devices
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
+)
 
 // ErrMalformedDeviceID reports an identifier NewDeviceID could not have made.
 var ErrMalformedDeviceID = localized.NewSentinel(clitext.DeviceFaultMalformedID, "malformed device id")

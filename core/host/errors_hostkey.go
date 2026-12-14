@@ -1,6 +1,9 @@
 package host
 
-import "errors"
+import (
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
+)
 
 type hostDetailError struct {
 	cause  error

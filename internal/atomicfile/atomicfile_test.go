@@ -2,6 +2,7 @@ package atomicfile
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -253,4 +254,37 @@ func TestReadersNeverSeeAPartialReplacement(t *testing.T) {
 	}
 	close(stop)
 	readers.Wait()
+}
+
+func TestUpdateKeepsEveryConcurrentChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "defaults.json")
+	const writers, rounds = 8, 25
+	var wg sync.WaitGroup
+	errs := make(chan error, writers*rounds)
+	for writer := range writers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for round := range rounds {
+				entry := fmt.Sprintf("writer %d round %d\n", writer, round)
+				errs <- Update(context.Background(), path, 0o600, func(current []byte) ([]byte, error) {
+					return append(bytes.Clone(current), entry...), nil
+				})
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if lines := strings.Count(string(raw), "\n"); lines != writers*rounds {
+		t.Fatalf("file holds %d changes, want %d: a concurrent update was lost", lines, writers*rounds)
+	}
 }

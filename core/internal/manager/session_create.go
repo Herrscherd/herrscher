@@ -37,11 +37,11 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
 		return contracts.Result{}, writerErr
 	}
-	host, hostErr := h.projectHostFor(input, req.hostName)
+	host, hostErr := h.projectHostFor(input, h.requestedHost(input, req.runtime.agent))
 	if hostErr != nil {
 		return contracts.Result{}, hostErr
 	}
-	req.hostName = host
+	req.hostName = normalizeHost(host)
 	if projectErr := h.checkHostProject(req.hostName, input); projectErr != nil {
 		return contracts.Result{}, projectErr
 	}
@@ -115,10 +115,7 @@ func (h *Handler) openedByGuest(ctx context.Context) bool {
 }
 
 func (h *Handler) personOfCaller(ctx context.Context) string {
-	if person, linked := h.st.PersonOf(contracts.PrincipalFrom(ctx)); linked {
-		return person
-	}
-	return state.LocalPersonID
+	return h.st.PersonOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {

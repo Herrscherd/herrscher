@@ -50,3 +50,15 @@ func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testi
 		t.Fatal("a refused host must not record the session")
 	}
 }
+
+func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st, "app", "build1")
+	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "project", "app", "host", "local"))
+	if !errors.Is(err, state.ErrProjectHostUnknown) {
+		t.Fatalf("the local host must be refused for a project on build1, got %v", err)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused host must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+}

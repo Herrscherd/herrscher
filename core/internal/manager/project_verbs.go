@@ -52,7 +52,7 @@ func pickRepo(project state.Project, repo string) (string, error) {
 	return "", &RepoAmbiguousError{Project: project.Name, Repos: project.Repos}
 }
 
-func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
@@ -72,6 +72,13 @@ func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input)
 	repo := sess.RepoName()
 	if !slices.Contains(target.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
+	}
+	person := h.personOfCaller(ctx)
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(name, person, state.ProjectRoleWrite)); err != nil {
+		return contracts.Result{}, err
+	}
+	if err := h.projectFault(project, h.st.RequireProjectRole(project, person, state.ProjectRoleWrite)); err != nil {
+		return contracts.Result{}, err
 	}
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
 		return contracts.Result{}, err

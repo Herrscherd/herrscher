@@ -3,6 +3,8 @@ package manager
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -130,4 +132,69 @@ func projectNames(projects []state.Project) []string {
 		names = append(names, projects[idx].Name)
 	}
 	return names
+}
+
+func TestAReadOnlyMemberCannotAttachASessionToTheProject(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddSession(state.Session{Name: "alpha", Project: "shop", ProjectID: mustProjectID(t, st, "shop"), Repo: "api"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionSetProjectRun(asPrincipal("chat:2"), args("name", "alpha", "project", "shop"))
+	if !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member must not attach a session: got %v", err)
+	}
+}
+
+func TestAReadOnlyMemberCannotResumeAProjectSession(t *testing.T) {
+	h, st := governedShop(t)
+	sess := state.Session{Name: "alpha", Project: "shop", ProjectID: mustProjectID(t, st, "shop"), Repo: "api", Archived: true}
+	if err := st.AddSession(sess); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.resumeSlot(asPrincipal("chat:2"), sess); !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member must not resume a session: got %v", err)
+	}
+	if _, err := h.resumeSlot(asPrincipal("chat:1"), sess); err != nil {
+		t.Fatalf("an admin resumes a session of the project: %v", err)
+	}
+}
+
+func mustProjectID(t *testing.T, st *state.State, name string) string {
+	t.Helper()
+	project, ok := st.FindProject(name)
+	if !ok {
+		t.Fatalf("no project %q", name)
+	}
+	return project.ID
+}
+
+func TestTheLocalPersonAddsARepositoryToAnOpenProject(t *testing.T) {
+	workspace := t.TempDir()
+	if err := os.Mkdir(filepath.Join(workspace, "web"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h, _, st := projectFixture(t, workspace)
+	addProjectFixture(t, st, "shop", "api")
+	if _, err := h.projectRepoAddRun(context.Background(), args("project", "shop", "repo", "web")); err != nil {
+		t.Fatalf("the local person manages an open project: %v", err)
+	}
+	if !slices.Contains(mustProject(t, st, "shop").Repos, "web") {
+		t.Fatal("the repository must be added to the open project")
+	}
+}
+
+func TestAReadOnlyMemberCannotAddARepositoryToAGovernedProject(t *testing.T) {
+	h, _ := governedShop(t)
+	if _, err := h.projectRepoAddRun(asPrincipal("chat:2"), args("project", "shop", "repo", "web")); !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member must not add a repository: got %v", err)
+	}
+}
+
+func mustProject(t *testing.T, st *state.State, name string) state.Project {
+	t.Helper()
+	project, ok := st.FindProject(name)
+	if !ok {
+		t.Fatalf("no project %q", name)
+	}
+	return project
 }

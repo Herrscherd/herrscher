@@ -254,6 +254,16 @@ func (s *State) ensureProjectsLocked() bool {
 			dirty = true
 		}
 	}
+	for idx := range s.Sessions {
+		sess := &s.Sessions[idx]
+		if sess.MemoryProjectID != "" || sess.MemoryProject == "" {
+			continue
+		}
+		if id := s.projectIDOfLocked(sess.MemoryProject); id != "" {
+			sess.MemoryProjectID = id
+			dirty = true
+		}
+	}
 	return dirty
 }
 

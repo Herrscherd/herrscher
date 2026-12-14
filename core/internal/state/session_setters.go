@@ -53,13 +53,13 @@ func (s *State) SetProjectPinned(name, project string) error {
 		if sess.MemoryProject == project && sess.ProjectPinned {
 			return nil, false
 		}
-		previousProject, previousPinned := sess.MemoryProject, sess.ProjectPinned
-		sess.MemoryProject, sess.ProjectPinned = project, true
+		previousProject, previousID, previousPinned := sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned
+		sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = project, s.projectIDOfLocked(project), true
 		return func() {
 			if idx, ok := s.sessionIndexLocked(name); ok {
 				sess := &s.Sessions[idx]
 				if sess.MemoryProject == project && sess.ProjectPinned {
-					sess.MemoryProject, sess.ProjectPinned = previousProject, previousPinned
+					sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = previousProject, previousID, previousPinned
 				}
 			}
 		}, true

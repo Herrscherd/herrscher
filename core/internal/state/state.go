@@ -76,8 +76,9 @@ type Session struct {
 	// two place the session: a workspace sub-directory, a provisioned worktree,
 	// while these only say where knowledge goes. Empty means the session
 	// contributes to no root, which is every session created before this existed.
-	MemoryProject string `json:"memoryProject,omitempty"`
-	MemoryAgent   string `json:"memoryAgent,omitempty"`
+	MemoryProject   string `json:"memoryProject,omitempty"`
+	MemoryProjectID string `json:"memoryProjectId,omitempty"`
+	MemoryAgent     string `json:"memoryAgent,omitempty"`
 	// ProjectPinned marks MemoryProject as a human's choice. A host guess is left
 	// unpinned so the session's first prompt may revise it, once.
 	ProjectPinned bool `json:"projectPinned,omitempty"`
@@ -562,6 +563,9 @@ func (s *State) addSessionLocked(sess Session) error {
 	sess.Incarnation = ""
 	if sess.Project != "" && sess.ProjectID == "" {
 		sess.ProjectID = s.projectIDOfLocked(sess.Project)
+	}
+	if sess.MemoryProject != "" && sess.MemoryProjectID == "" {
+		sess.MemoryProjectID = s.projectIDOfLocked(sess.MemoryProject)
 	}
 	sess.Person = PersonOrLocal(sess.Person)
 	previous := s.Sessions

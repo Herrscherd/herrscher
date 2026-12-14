@@ -4,7 +4,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"maps"
 	"strings"
@@ -66,11 +65,7 @@ func (m *Messages) Localize(cliMessages *clitext.Messages, lang i18n.Language, e
 }
 
 func buildHostCatalog() (*i18n.Catalog, error) {
-	sub, err := fs.Sub(hostLocales, "locales")
-	if err != nil {
-		return nil, err
-	}
-	return i18n.NewCatalog(slog.Default(), sub)
+	return language.LoadCatalog(slog.Default(), hostLocales)
 }
 
 func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {

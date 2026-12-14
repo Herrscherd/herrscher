@@ -72,10 +72,7 @@ type Options struct {
 	// vault and the bridge package holds no memory of its own, which is also
 	// what lets the turn driver be tested without one. Nil never settles
 	// anything, and neither does a session whose project a human already chose.
-	Scope ScopeResolver
-	// CanPin reports whether the session may be moved to a memory project. A
-	// refused project is never adopted, so a reader cannot re-root a session into
-	// a project it cannot write. Nil allows every project.
+	Scope  ScopeResolver
 	CanPin func(project string) bool
 	// LaunchProject is the memory project the session was created with, and
 	// ProjectPinned says a human chose it rather than the host guessing from a

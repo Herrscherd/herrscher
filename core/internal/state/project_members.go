@@ -320,8 +320,7 @@ func addMemberTo(target *Project, member string, role ProjectRole, actor string,
 	return nil
 }
 
-// RemoveProjectMember removes a person or an organisation from a project. The last owner is never removed.
-// An organisation that leaves also takes its connections off the project, and the rest of the project stays where it is.
+// RemoveProjectMember removes a person or an organisation from a project.
 func (s *State) RemoveProjectMember(project, member, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

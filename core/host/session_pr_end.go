@@ -87,11 +87,7 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	if err != nil || branch == "" {
 		return sessionEndTarget{}, p.messages.Failure(language, errSessionEndDetached, errSessionEndDetached.key, clitext.Params{clitext.ParamName: escapeLine(name)})
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return sessionEndTarget{}, p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, contracts.EffectWrite)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectWrite)
 	if err != nil {
 		return sessionEndTarget{}, err
 	}

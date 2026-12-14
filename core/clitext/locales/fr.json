@@ -6822,6 +6822,11 @@
     "other": "la branche {{.Branch}} n'est pas poussée sur origin à son commit courant, la pousser d'abord"
   },
   {
+    "id": "cli.session.pr.redirected",
+    "description": "Error: the repository configuration redirects origin to another address, for a pull request step",
+    "other": "le dépôt redirige origin vers une autre adresse : l'étape de pull request est refusée, rien n'a été envoyé"
+  },
+  {
     "id": "cli.session.pr.no_base",
     "description": "Error: no base branch was given and origin has no default branch",
     "other": "aucun origin/HEAD local pour lire la branche par défaut : passer --base"

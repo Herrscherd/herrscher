@@ -6837,6 +6837,11 @@
     "other": "branch {{.Branch}} is not pushed to origin at its current commit, push it first"
   },
   {
+    "id": "cli.session.pr.redirected",
+    "description": "Error: the repository configuration redirects origin to another address, for a pull request step",
+    "other": "the repository redirects origin to another address: the pull request step is refused, nothing was sent"
+  },
+  {
     "id": "cli.session.pr.no_base",
     "description": "Error: no base branch was given and origin has no default branch",
     "other": "no local origin/HEAD to read the default branch from: pass --base"

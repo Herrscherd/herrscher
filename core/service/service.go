@@ -935,7 +935,7 @@ func runCapture(ctx context.Context, dir, name string, args ...string) ([]byte, 
 	if name == "git" {
 		cmd = gitenv.CommandIn(ctx, dir, args...)
 	}
-	cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(cmd.Env, gitenv.NonInteractive)
 	out, err := cmd.CombinedOutput()
 	return []byte(strings.TrimSpace(string(out))), err
 }

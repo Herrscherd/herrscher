@@ -195,7 +195,7 @@ func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
 	}
 	appendCall(t, journal, "/first")
 	for _, foreign := range []any{[]int{1, 2}, "x", nil} {
-		if err = journal.Append("testbackend:work", foreign); err != nil {
+		if _, err = journal.Append("testbackend:work", foreign); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -446,7 +446,7 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *test
 
 func appendCall(t *testing.T, journal *connlog.Store, path string) {
 	t.Helper()
-	if err := journal.Append("testbackend:work", keyproxy.Call{Method: http.MethodPost, Path: path, Connection: "testbackend:work", Outcome: keyproxy.OutcomeDone, Status: http.StatusOK, Level: contracts.LevelWrite}); err != nil {
+	if _, err := journal.Append("testbackend:work", keyproxy.Call{Method: http.MethodPost, Path: path, Connection: "testbackend:work", Outcome: keyproxy.OutcomeDone, Status: http.StatusOK, Level: contracts.LevelWrite}); err != nil {
 		t.Fatal(err)
 	}
 }

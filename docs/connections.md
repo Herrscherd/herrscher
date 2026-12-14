@@ -402,10 +402,10 @@ of the connection, so a session that still holds the old grant is refused with a
 - **Journal.** Every admitted call, every refused one and every call with an
   expired or revoked token is written as one JSON line. A line holds `time`,
   `connection`, `person`, `session`, `method`, `path`, `level` (the level the
-  request needed), `outcome`, `status` and `truncated`. The outcome is `done`, `failed` (the
+  request needed), `outcome`, `status` and `fieldsCut`. The outcome is `done`, `failed` (the
   vendor answered 5xx or the call broke), `refused-level`, `expired` or `revoked`.
-  The `method` and `path` come from the client, so each is cut to its first 1024
-  bytes when longer, and `truncated` is then `true`; the record is still written.
+  The `method` and `path` come from the client, so each is cut to at most 1024
+  bytes, on a character boundary, when longer, and `fieldsCut` is then `true`; the record is still written.
   A call whose token the daemon does not know is refused without a journal line.
 - **Storage.** The journal lives in `connlog/` next to the daemon state file.
   The directory is `0700`, the files are `0600`, and each connection has its own

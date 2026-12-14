@@ -227,7 +227,7 @@ func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, 
 		if err := json.Unmarshal(raw, &call); err != nil || call == nil {
 			continue
 		}
-		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
+		row := replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),
 			clitext.ParamMethod:  call.Method,
 			clitext.ParamPath:    call.Path,
@@ -236,7 +236,11 @@ func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, 
 			clitext.ParamLevel:   string(call.Level),
 			clitext.ParamPerson:  call.Person,
 			clitext.ParamSession: call.Session,
-		}) + "\n")
+		})
+		if call.FieldsCut {
+			row += replyText(cliMessages, lang).Text(clitext.HostConnectionLogCut, nil)
+		}
+		body.WriteString(row + "\n")
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }

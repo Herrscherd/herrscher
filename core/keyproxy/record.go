@@ -37,7 +37,7 @@ type Call struct {
 	Level      contracts.Level `json:"level"`
 	Outcome    Outcome         `json:"outcome"`
 	Status     int             `json:"status"`
-	Truncated  bool            `json:"truncated"`
+	FieldsCut  bool            `json:"fieldsCut"`
 }
 
 // Recorder keeps the calls the proxy relays or refuses, one at a time.
@@ -54,7 +54,7 @@ func (p *Proxy) record(call Call) {
 func (c *Call) bound() {
 	method, methodCut := cutField(c.Method)
 	path, pathCut := cutField(c.Path)
-	c.Method, c.Path, c.Truncated = method, path, methodCut || pathCut
+	c.Method, c.Path, c.FieldsCut = method, path, methodCut || pathCut
 }
 
 func cutField(value string) (string, bool) {
@@ -62,7 +62,7 @@ func cutField(value string) (string, bool) {
 		return value, false
 	}
 	cut := maxCallField
-	for !utf8.RuneStart(value[cut]) {
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
 		cut--
 	}
 	return value[:cut], true

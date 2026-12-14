@@ -117,8 +117,17 @@ type Agent struct {
 	// default, not a rule.
 	Host string
 	// Account is the default account profile of this agent's sessions, from <home>/account. Empty = the vendor default.
-	Account string
-	RTK     bool
+	Account     string
+	RTK         bool
+	Description string
+	Color       string
+	Avatar      string
+	Language    string
+	// AccountFallback is the per-agent account fallback switch, from <home>/account-fallback.
+	AccountFallback   Switch
+	FallbackVendor    string
+	FallbackModel     string
+	SessionCostBudget float64
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
 	Role                 string
 	ContextDelta         Switch

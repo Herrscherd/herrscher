@@ -44,6 +44,7 @@ type healthInputs struct {
 	probes        *probeCache
 
 	selfToolsAnswer func(ctx context.Context, socket string) (int, error)
+	interfaces      func() []uiRejection
 }
 
 type healthSource struct {
@@ -80,6 +81,7 @@ func healthProbes(inputs healthInputs) []health.Probe {
 	probes = append(probes, inputs.probes.memoAll(memoryProbes(inputs.memory))...)
 	probes = append(probes, forgeProbes(inputs)...)
 	probes = append(probes, selfToolsProbes(inputs)...)
+	probes = append(probes, uiInterfaceProbes(inputs)...)
 	probes = append(probes, rtkProbes(inputs)...)
 	probes = append(probes, inputs.probes.memoAll(inputs.connectors.probes())...)
 	history := lastCompactions(inputs.ledger)
@@ -173,7 +175,7 @@ func poolState(pool keyproxy.PoolState) contracts.HealthState {
 	switch {
 	case pool.Keys == 0:
 		return contracts.HealthOff
-	case pool.Usable == 0:
+	case pool.Overloaded():
 		return contracts.HealthDown
 	case pool.Usable < pool.Keys:
 		return contracts.HealthDegraded
@@ -484,9 +486,9 @@ func compactionKey(name string) *health.CompactionKey {
 }
 
 func requiredEnv(settings []contracts.Setting) (string, bool) {
-	for _, setting := range settings {
-		if setting.Required && setting.Env != "" {
-			return setting.Env, true
+	for index := range settings {
+		if settings[index].Required && settings[index].Env != "" {
+			return settings[index].Env, true
 		}
 	}
 	return "", false

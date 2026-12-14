@@ -42,14 +42,16 @@ func CollectCommands(gws []contracts.GatewaySet) ([]contracts.Cmd, error) {
 		}
 		kind := gateway.Gateway.Manifest().Kind
 		seen := make(map[string]bool)
-		for _, command := range src.Commands() {
+		commands := src.Commands()
+		for index := range commands {
+			command := &commands[index]
 			path := strings.Join(command.Path, " ")
 			if seen[path] {
 				return nil, &contributionClashError{Kind: kind, Path: path}
 			}
 			seen[path] = true
 			command.Path = append([]string{kind}, command.Path...)
-			out = append(out, command)
+			out = append(out, *command)
 		}
 	}
 	return out, nil
@@ -57,9 +59,9 @@ func CollectCommands(gws []contracts.GatewaySet) ([]contracts.Cmd, error) {
 
 func contributedKinds(cmds []contracts.Cmd) map[string]bool {
 	kinds := make(map[string]bool)
-	for _, command := range cmds {
-		if len(command.Path) > 0 {
-			kinds[command.Path[0]] = true
+	for index := range cmds {
+		if len(cmds[index].Path) > 0 {
+			kinds[cmds[index].Path[0]] = true
 		}
 	}
 	return kinds

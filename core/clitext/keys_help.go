@@ -6,6 +6,27 @@ const (
 	CmdHelpAgentList                      = "cli.help.cmd.agent.list"
 	CmdHelpAgentSetSoul                   = "cli.help.cmd.agent.set_soul"
 	CmdHelpAgentSetReply                  = "cli.help.cmd.agent.set_reply"
+	CmdHelpAgentRename                    = "cli.help.cmd.agent.rename"
+	CmdHelpAgentDelete                    = "cli.help.cmd.agent.delete"
+	CmdHelpAgentSetDescription            = "cli.help.cmd.agent.set_description"
+	CmdHelpAgentSetColor                  = "cli.help.cmd.agent.set_color"
+	CmdHelpAgentSetAvatar                 = "cli.help.cmd.agent.set_avatar"
+	CmdHelpAgentSetLanguage               = "cli.help.cmd.agent.set_language"
+	CmdHelpAgentSetTags                   = "cli.help.cmd.agent.set_tags"
+	CmdHelpAgentSetModel                  = "cli.help.cmd.agent.set_model"
+	CmdHelpAgentSetHost                   = "cli.help.cmd.agent.set_host"
+	CmdHelpAgentSetAccount                = "cli.help.cmd.agent.set_account"
+	CmdHelpAgentSetFallback               = "cli.help.cmd.agent.set_fallback"
+	CmdHelpAgentSetBudget                 = "cli.help.cmd.agent.set_budget"
+	CmdHelpAgentSetMemoryBudget           = "cli.help.cmd.agent.set_memory_budget"
+	CmdHelpAgentSetDefault                = "cli.help.cmd.agent.set_default"
+	CmdParamAgentName                     = "cli.help.param.agent.name"
+	CmdParamAgentNewName                  = "cli.help.param.agent.new_name"
+	CmdParamAgentValue                    = "cli.help.param.agent.value"
+	CmdParamAgentMemoryRecall             = "cli.help.param.agent.set_budget.memory_recall"
+	CmdParamAgentSkillsMenu               = "cli.help.param.agent.set_budget.skills_menu"
+	CmdParamAgentSkillsExpansion          = "cli.help.param.agent.set_budget.skills_expansion"
+	CmdParamAgentSessionCost              = "cli.help.param.agent.set_budget.session_cost"
 	CmdHelpAgentShow                      = "cli.help.cmd.agent.show"
 	CmdHelpApproveAllow                   = "cli.help.cmd.approve.allow"
 	CmdHelpApproveAsk                     = "cli.help.cmd.approve.ask"
@@ -23,6 +44,27 @@ const (
 	CmdHelpHostRm                         = "cli.help.cmd.host.rm"
 	CmdHelpHostDiscover                   = "cli.help.cmd.host.discover"
 	CmdParamDiscoverTailnetPort           = "cli.help.param.discover.tailnet_port"
+	CmdHelpUIContributions                = "cli.help.cmd.ui.contributions"
+	CmdHelpUICatalog                      = "cli.help.cmd.ui.catalog"
+	CmdHelpUIPrefsGet                     = "cli.help.cmd.ui.prefs.get"
+	CmdHelpUIPrefsSet                     = "cli.help.cmd.ui.prefs.set"
+	CmdHelpUIPrefsReset                   = "cli.help.cmd.ui.prefs.reset"
+	CmdParamUIProfile                     = "cli.help.param.ui.profile"
+	CmdParamUIRevision                    = "cli.help.param.ui.revision"
+	CmdParamUIIfRevision                  = "cli.help.param.ui.if_revision"
+	CmdParamUIResetIfRevision             = "cli.help.param.ui.reset_if_revision"
+	CmdHelpUIAppsList                     = "cli.help.cmd.ui.apps.list"
+	CmdHelpUIAppsGet                      = "cli.help.cmd.ui.apps.get"
+	CmdHelpUIAppsSet                      = "cli.help.cmd.ui.apps.set"
+	CmdHelpUIAppsDelete                   = "cli.help.cmd.ui.apps.delete"
+	CmdParamUIAppID                       = "cli.help.param.ui.app_id"
+	CmdParamUIAppDoc                      = "cli.help.param.ui.app"
+	CmdHelpSettingsDescribe               = "cli.help.cmd.settings.describe"
+	CmdHelpSettingsGet                    = "cli.help.cmd.settings.get"
+	CmdHelpSettingsSet                    = "cli.help.cmd.settings.set"
+	CmdParamSettingsPlugin                = "cli.help.param.settings.plugin"
+	CmdParamSettingsKey                   = "cli.help.param.settings.key"
+	CmdParamSettingsValue                 = "cli.help.param.settings.value"
 	CmdHelpMemoryForget                   = "cli.help.cmd.memory.forget"
 	CmdHelpMemoryLocate                   = "cli.help.cmd.memory.locate"
 	CmdHelpMemoryRecord                   = "cli.help.cmd.memory.record"
@@ -268,12 +310,26 @@ func helpKeys() map[Key][]string {
 		CmdHelpAgentList:                      nil,
 		CmdHelpAgentSetSoul:                   nil,
 		CmdHelpAgentSetReply:                  nil,
+		CmdHelpAgentRename:                    nil,
+		CmdHelpAgentDelete:                    nil,
+		CmdHelpAgentSetDescription:            nil,
+		CmdHelpAgentSetColor:                  nil,
+		CmdHelpAgentSetAvatar:                 nil,
+		CmdHelpAgentSetLanguage:               nil,
+		CmdHelpAgentSetTags:                   nil,
+		CmdHelpAgentSetModel:                  nil,
+		CmdHelpAgentSetHost:                   nil,
+		CmdHelpAgentSetAccount:                nil,
+		CmdHelpAgentSetFallback:               nil,
+		CmdHelpAgentSetBudget:                 nil,
+		CmdHelpAgentSetMemoryBudget:           nil,
+		CmdHelpAgentSetDefault:                nil,
 		CmdHelpAgentShow:                      nil,
 		CmdHelpApproveAllow:                   nil,
 		CmdHelpApproveAsk:                     nil,
 		CmdHelpApproveDeny:                    nil,
 		CmdHelpApproveList:                    nil,
-		CmdHelpApproveMode:                    nil,
+		CmdHelpApproveMode:                    {ParamModes},
 		CmdHelpApproveRule:                    nil,
 		CmdHelpApproveRules:                   nil,
 		CmdHelpCommands:                       nil,
@@ -285,6 +341,27 @@ func helpKeys() map[Key][]string {
 		CmdHelpHostRm:                         nil,
 		CmdHelpHostDiscover:                   nil,
 		CmdParamDiscoverTailnetPort:           nil,
+		CmdHelpUIContributions:                nil,
+		CmdHelpUICatalog:                      nil,
+		CmdHelpUIPrefsGet:                     nil,
+		CmdHelpUIPrefsSet:                     nil,
+		CmdHelpUIPrefsReset:                   nil,
+		CmdParamUIProfile:                     nil,
+		CmdParamUIRevision:                    nil,
+		CmdParamUIIfRevision:                  nil,
+		CmdParamUIResetIfRevision:             nil,
+		CmdHelpUIAppsList:                     nil,
+		CmdHelpUIAppsGet:                      nil,
+		CmdHelpUIAppsSet:                      nil,
+		CmdHelpUIAppsDelete:                   nil,
+		CmdParamUIAppID:                       nil,
+		CmdParamUIAppDoc:                      nil,
+		CmdHelpSettingsDescribe:               nil,
+		CmdHelpSettingsGet:                    nil,
+		CmdHelpSettingsSet:                    nil,
+		CmdParamSettingsPlugin:                nil,
+		CmdParamSettingsKey:                   nil,
+		CmdParamSettingsValue:                 nil,
 		CmdHelpMemoryForget:                   nil,
 		CmdHelpMemoryLocate:                   nil,
 		CmdHelpMemoryRecord:                   nil,
@@ -340,7 +417,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpSessionSetAccount:              nil,
 		CmdHelpSessionSetBudget:               nil,
 		CmdHelpSessionSetCompact:              nil,
-		CmdHelpSessionSetMode:                 nil,
+		CmdHelpSessionSetMode:                 {ParamModes},
 		CmdHelpSessionShell:                   nil,
 		CmdHelpSessionSwitch:                  nil,
 		CmdHelpSessionUndo:                    nil,
@@ -360,6 +437,13 @@ func helpKeys() map[Key][]string {
 		CmdParamAgentCreateTags:               nil,
 		CmdParamAgentSetSoulName:              nil,
 		CmdParamAgentSetSoulSoul:              nil,
+		CmdParamAgentName:                     nil,
+		CmdParamAgentNewName:                  nil,
+		CmdParamAgentValue:                    nil,
+		CmdParamAgentMemoryRecall:             nil,
+		CmdParamAgentSkillsMenu:               nil,
+		CmdParamAgentSkillsExpansion:          nil,
+		CmdParamAgentSessionCost:              nil,
 		CmdParamAgentSetReplyName:             nil,
 		CmdParamAgentSetReplyRule:             nil,
 		CmdParamAgentShowName:                 nil,
@@ -371,7 +455,7 @@ func helpKeys() map[Key][]string {
 		CmdParamApproveAskTool:                nil,
 		CmdParamApproveDenyID:                 nil,
 		CmdParamApproveDenyReason:             nil,
-		CmdParamApproveModeMode:               nil,
+		CmdParamApproveModeMode:               {ParamModes},
 		CmdParamApproveModeSession:            nil,
 		CmdParamApproveRuleRm:                 nil,
 		CmdParamApproveRuleRule:               nil,
@@ -425,7 +509,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionContextName:            nil,
 		CmdParamSessionCreateAccount:          nil,
 		CmdParamSessionCreateAgent:            nil,
-		CmdParamSessionCreateApprovals:        nil,
+		CmdParamSessionCreateApprovals:        {ParamModes},
 		CmdParamSessionCreateBackend:          nil,
 		CmdParamSessionCreateBase:             nil,
 		CmdParamSessionCreateChannelID:        nil,
@@ -505,7 +589,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionSetBudgetTokCap:        nil,
 		CmdParamSessionSetCompactName:         nil,
 		CmdParamSessionSetCompactPercent:      nil,
-		CmdParamSessionSetModeMode:            nil,
+		CmdParamSessionSetModeMode:            {ParamModes},
 		CmdParamSessionSetModeName:            nil,
 		CmdParamSessionShellCmd:               nil,
 		CmdParamSessionShellName:              nil,

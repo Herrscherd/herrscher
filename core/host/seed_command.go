@@ -49,8 +49,8 @@ func backendCommand(plugin *contracts.Plugin) string {
 	if plugin.Backend == nil {
 		return ""
 	}
-	for _, setting := range plugin.Manifest.Config {
-		if setting.Key == settingCmd {
+	for index := range plugin.Manifest.Config {
+		if setting := &plugin.Manifest.Config[index]; setting.Key == settingCmd {
 			return setting.Default
 		}
 	}

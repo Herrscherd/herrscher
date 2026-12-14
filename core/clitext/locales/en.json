@@ -2597,7 +2597,7 @@
   {
     "id": "cli.help.cmd.approve.mode",
     "description": "Help of the command approve mode",
-    "other": "set a session's stance: ask (default), accept-edits, plan, auto, bypass, strict, or smart (a model rates each call)"
+    "other": "set a session's stance: {{.Modes}}; ask is the default, and smart has a model rate each call"
   },
   {
     "id": "cli.help.param.approve.allow.id",
@@ -2657,7 +2657,7 @@
   {
     "id": "cli.help.param.approve.mode.mode",
     "description": "Help of the --mode param of the command approve mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict | smart; also takes a second bare argument"
+    "other": "{{.Modes}}; also takes a second bare argument"
   },
   {
     "id": "cli.help.cmd.session.create",
@@ -2712,7 +2712,7 @@
   {
     "id": "cli.help.cmd.session.set_mode",
     "description": "Help of the command session set-mode",
-    "other": "set a live session's approval stance: ask (manual), accept-edits, plan (read-only), auto (deny rules hold), bypass"
+    "other": "set a live session's approval stance: {{.Modes}}; ask asks for each call, plan is read-only, auto keeps the deny rules, smart has a model rate each call"
   },
   {
     "id": "cli.help.cmd.session.get_mode",
@@ -2852,7 +2852,7 @@
   {
     "id": "cli.help.param.session.create.approvals",
     "description": "Help of the --approvals param of the command session create",
-    "other": "approval stance: ask (default), accept-edits, plan, auto, bypass, strict (see `approve rule`)"
+    "other": "approval stance: {{.Modes}} (ask is the default, see `approve rule`)"
   },
   {
     "id": "cli.help.param.session.create.memory-project",
@@ -3027,7 +3027,7 @@
   {
     "id": "cli.help.param.session.set_mode.mode",
     "description": "Help of the --mode param of the command session set-mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict"
+    "other": "{{.Modes}}"
   },
   {
     "id": "cli.help.param.session.get_mode.name",
@@ -3566,6 +3566,11 @@
     "other": "missing name"
   },
   {
+    "id": "cli.host.err.missing_new_name",
+    "description": "Reply of a host command, err missing new name",
+    "other": "missing new name"
+  },
+  {
     "id": "cli.host.err.missing_path",
     "description": "Reply of a host command, err missing path",
     "other": "missing path"
@@ -4028,8 +4033,13 @@
   },
   {
     "id": "cli.host.fault.approve_mode_usage",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage)",
-    "other": "usage: approve mode <session> <ask|bypass|strict|smart>"
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage), Modes est la liste des modes séparés par |",
+    "other": "usage: approve mode <session> <{{.Modes}}>"
+  },
+  {
+    "id": "cli.host.fault.approve_mode_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode, mode inconnu), Mode est le mode demandé, Modes la liste des modes séparés par des virgules",
+    "other": "unknown mode \"{{.Mode}}\": {{.Modes}}"
   },
   {
     "id": "cli.host.fault.approve_rule_uses_rules",
@@ -6346,6 +6356,11 @@
     "other": "code forge"
   },
   {
+    "id": "cli.health.group.interfaces",
+    "description": "Name of the plugin interfaces group in health",
+    "other": "plugin interfaces"
+  },
+  {
     "id": "cli.health.facts.forge_source",
     "description": "Detail line of the code forge, Source is where its token comes from",
     "other": "token source: {{.Source}}"
@@ -7406,9 +7421,14 @@
     "other": "not a variable name: letters, digits and _, not starting with a digit"
   },
   {
+    "id": "cli.host.fault.env_value_too_long",
+    "description": "Error of env set and settings set: a value too long for one line of the env file",
+    "other": "a value this long does not fit one line of the env file"
+  },
+  {
     "id": "cli.host.fault.env_value",
     "description": "Error of env set: a value on several lines",
-    "other": "a value holds no line break"
+    "other": "a value holds no line break and no NUL byte"
   },
   {
     "id": "cli.host.fault.env_no_file",
@@ -7429,6 +7449,66 @@
     "id": "cli.host.fault.secret_from_session",
     "description": "Error of env set: a session tried to write a secret",
     "other": "a session never writes a secret or a variable it cannot read back: ask the operator with `env request`"
+  },
+  {
+    "id": "cli.host.fault.settings_no_plugin",
+    "description": "Error of a settings verb shown to the operator (settings_no_plugin)",
+    "other": "no installed plugin has this kind"
+  },
+  {
+    "id": "cli.host.fault.settings_undeclared",
+    "description": "Error of a settings verb shown to the operator (settings_undeclared)",
+    "other": "the plugin declares no setting with this key"
+  },
+  {
+    "id": "cli.host.fault.settings_no_env",
+    "description": "Error of a settings verb shown to the operator (settings_no_env)",
+    "other": "the setting names no environment variable, so the daemon has nowhere to keep its value"
+  },
+  {
+    "id": "cli.host.fault.settings_no_value",
+    "description": "Error of a settings verb shown to the operator (settings_no_value)",
+    "other": "give the value as the third argument: an empty string clears the setting"
+  },
+  {
+    "id": "cli.host.fault.settings_session",
+    "description": "Error of a settings verb shown to the operator (settings_session)",
+    "other": "a session never reads or sets a plugin setting: ask the operator"
+  },
+  {
+    "id": "cli.host.fault.setting_secret_name",
+    "description": "Error of a settings verb shown to the operator (setting_secret_name)",
+    "other": "a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file"
+  },
+  {
+    "id": "cli.host.fault.setting_required",
+    "description": "Error of a settings verb shown to the operator (setting_required)",
+    "other": "this setting is required and has no default, so it cannot be cleared"
+  },
+  {
+    "id": "cli.host.fault.setting_url",
+    "description": "Error of a settings verb shown to the operator (setting_url)",
+    "other": "a url setting takes an absolute http or https URL with a host"
+  },
+  {
+    "id": "cli.host.fault.setting_number",
+    "description": "Error of a settings verb shown to the operator (setting_number)",
+    "other": "a number setting takes a finite decimal number"
+  },
+  {
+    "id": "cli.host.fault.setting_duration",
+    "description": "Error of a settings verb shown to the operator (setting_duration)",
+    "other": "a duration setting takes a duration such as 30s or 5m"
+  },
+  {
+    "id": "cli.host.fault.setting_bool",
+    "description": "Error of a settings verb shown to the operator (setting_bool)",
+    "other": "a bool setting takes true or false"
+  },
+  {
+    "id": "cli.host.fault.setting_choice",
+    "description": "Error of a settings verb shown to the operator (setting_choice)",
+    "other": "a choice setting takes one of its declared values, a multi setting a comma-separated list of them without repeats"
   },
   {
     "id": "cli.host.fault.session_origin_forged",
@@ -10300,6 +10380,106 @@
     "other": "approvals: this binary cannot name itself, so sessions materialize with no approval hook: {{.Err}}"
   },
   {
+    "id": "cli.help.cmd.ui.contributions",
+    "description": "Help of the command ui contributions",
+    "other": "print the interface every plugin declares, as JSON, for the apps that draw it"
+  },
+  {
+    "id": "cli.help.cmd.ui.catalog",
+    "description": "Help of the command ui catalog",
+    "other": "print the messages of each plugin's catalog in your language, as JSON, for the apps that draw its interface"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.get",
+    "description": "Help of the command ui prefs get",
+    "other": "print your interface profile, as the app saved it"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.set",
+    "description": "Help of the command ui prefs set",
+    "other": "save your interface profile, a JSON value the daemon keeps without reading it"
+  },
+  {
+    "id": "cli.help.cmd.ui.prefs.reset",
+    "description": "Help of the command ui prefs reset",
+    "other": "forget your interface profile, so the app starts from its defaults"
+  },
+  {
+    "id": "cli.help.param.ui.profile",
+    "description": "Help of the param profile of ui prefs set",
+    "other": "the profile to keep, a JSON value of at most 256 KiB"
+  },
+  {"id": "cli.help.param.ui.revision", "description": "Help of the param revision of ui prefs get", "other": "print the profile in a JSON object with its revision: {\"revision\": ..., \"profile\": ...}"},
+  {"id": "cli.help.param.ui.if_revision", "description": "Help of the param if-revision of ui prefs set", "other": "save only if the stored profile still has this revision, the one ui prefs get printed"},
+  {"id": "cli.help.param.ui.reset_if_revision", "description": "Help of the param if-revision of ui prefs reset", "other": "delete only if the stored profile still has this revision"},
+  {"id": "cli.help.cmd.ui.apps.list", "description": "Help of the ui apps verb: list", "other": "list the apps the person created, with their revisions"},
+  {"id": "cli.help.cmd.ui.apps.get", "description": "Help of the ui apps verb: get", "other": "print one app of the person with its revision: {\"revision\": ..., \"app\": ...}"},
+  {"id": "cli.help.cmd.ui.apps.set", "description": "Help of the ui apps verb: set", "other": "save an app of the person, checked by the interface contract"},
+  {"id": "cli.help.cmd.ui.apps.delete", "description": "Help of the ui apps verb: delete", "other": "delete an app of the person"},
+  {"id": "cli.help.param.ui.app_id", "description": "Help of the id param of the ui apps verbs", "other": "The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen"},
+  {"id": "cli.help.param.ui.app", "description": "Help of the app param of ui apps set", "other": "The app document as JSON: {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"},
+  {
+    "id": "cli.help.cmd.settings.describe",
+    "description": "Help of the command settings describe",
+    "other": "print the settings a plugin declares, with their kind, default and choices, as JSON"
+  },
+  {
+    "id": "cli.help.cmd.settings.get",
+    "description": "Help of the command settings get",
+    "other": "print the current value of each setting of a plugin, as JSON; a secret only says whether it is set"
+  },
+  {
+    "id": "cli.help.cmd.settings.set",
+    "description": "Help of the command settings set",
+    "other": "write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start"
+  },
+  {
+    "id": "cli.help.param.settings.plugin",
+    "description": "Help of the param plugin of settings verbs",
+    "other": "the kind of the plugin whose settings are meant"
+  },
+  {
+    "id": "cli.help.param.settings.key",
+    "description": "Help of the param key of settings set",
+    "other": "the key of the setting, as settings describe shows it"
+  },
+  {
+    "id": "cli.help.param.settings.value",
+    "description": "Help of the param value of settings set",
+    "other": "the value to keep, checked against the kind of the setting; a secret goes to the vault and never comes back to a client"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_too_large",
+    "description": "Error of a host command shown to the operator (interface profile too large)",
+    "other": "the interface profile is larger than 256 KiB"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_not_json",
+    "description": "Error of a host command shown to the operator (interface profile not JSON)",
+    "other": "the interface profile is not a JSON value"
+  },
+  {
+    "id": "cli.host.fault.ui_profile_no_person",
+    "description": "Error of a host command shown to the operator (caller linked to no person)",
+    "other": "this caller is linked to no person, so it has no interface profile: link it with `person link`"
+  },
+  {"id": "cli.host.fault.ui_profile_revision_stale", "description": "Error of a host command shown to the operator (interface profile changed since it was read)", "other": "the interface profile changed since it was read: read it again, merge your changes, then retry"},
+  {"id": "cli.host.fault.ui_app_too_large", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is larger than 256 KiB"},
+  {"id": "cli.host.fault.ui_app_not_json", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is not a JSON document with a declaration and a catalog"},
+  {"id": "cli.host.fault.ui_app_id", "description": "Error of a host command shown to the operator (interface app)", "other": "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen"},
+  {"id": "cli.host.fault.ui_app_invalid", "description": "Error of a host command shown to the operator (interface app)", "other": "the app is refused by the interface contract: check its declaration and its english catalog"},
+  {"id": "cli.host.fault.ui_app_collides", "description": "Error of a host command shown to the operator (interface app)", "other": "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another"},
+  {"id": "cli.host.fault.ui_app_limit", "description": "Error of a host command shown to the operator (interface app)", "other": "this person already has 32 apps: delete one before adding another"},
+  {"id": "cli.host.fault.ui_app_exists", "description": "Error of a host command shown to the operator (interface app)", "other": "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it"},
+  {"id": "cli.host.fault.ui_app_missing", "description": "Error of a host command shown to the operator (interface app)", "other": "this person has no app with this identifier"},
+  {"id": "cli.host.fault.ui_app_revision_stale", "description": "Error of a host command shown to the operator (interface app)", "other": "the app changed since it was read: read it again, merge your changes, then retry"},
+  {"id": "cli.host.fault.ui_app_no_person", "description": "Error of a host command shown to the operator (interface app)", "other": "this caller is linked to no person, so it has no apps: link it with `person link`"},
+  {
+    "id": "cli.host.fault.ui_catalog",
+    "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
+    "other": "the plugin catalog is unreadable or larger than 256 KiB"
+  },
+  {
     "id": "cli.usage.group.access",
     "description": "Usage title: the commands on hosts and access",
     "other": "HOSTS AND ACCESS"
@@ -10370,6 +10550,16 @@
     "other": "config.json values of the host"
   },
   {
+    "id": "cli.usage.ui.verbs",
+    "description": "Usage line: the ui verbs",
+    "other": "interface contributions, catalog and preferences"
+  },
+  {
+    "id": "cli.usage.settings.verbs",
+    "description": "Usage line: the settings verbs",
+    "other": "settings verbs: describe, get and set the settings a plugin declares"
+  },
+  {
     "id": "cli.usage.set.verbs",
     "description": "Usage line: the set verbs",
     "other": "home category, language and source"
@@ -10428,6 +10618,176 @@
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
     "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
+  },
+  {
+    "id": "cli.help.cmd.agent.rename",
+    "description": "Help of the command agent rename",
+    "other": "rename an agent: the name is the first operand, the new name the second; refused while the agent has bot tokens"
+  },
+  {
+    "id": "cli.help.cmd.agent.delete",
+    "description": "Help of the command agent delete",
+    "other": "delete an agent and its home; refused while the agent has bot tokens"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_description",
+    "description": "Help of the command agent set-description",
+    "other": "set the one-line description of an agent; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_color",
+    "description": "Help of the command agent set-color",
+    "other": "set the color of an agent as #rrggbb; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_avatar",
+    "description": "Help of the command agent set-avatar",
+    "other": "set the avatar of an agent, one word; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_language",
+    "description": "Help of the command agent set-language",
+    "other": "set the language of an agent; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_tags",
+    "description": "Help of the command agent set-tags",
+    "other": "replace the tags of an agent, separated by commas; an empty value clears them"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_model",
+    "description": "Help of the command agent set-model",
+    "other": "set the model of an agent; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_host",
+    "description": "Help of the command agent set-host",
+    "other": "set the default host of an agent; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_account",
+    "description": "Help of the command agent set-account",
+    "other": "set the default account of an agent; an empty value clears it"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_fallback",
+    "description": "Help of the command agent set-fallback",
+    "other": "set the fallback of an agent: on or off switches the move to another account, a model name makes it the model a session switches to when its provider is out of quota, inherit clears both"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_budget",
+    "description": "Help of the command agent set-budget",
+    "other": "set the cost cap of the sessions of an agent in dollars (session-cost), and its memory recall and skills budgets in estimated tokens (legacy flags, see set-memory-budget); a flag left out keeps its value"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_memory_budget",
+    "description": "Help of the command agent set-memory-budget",
+    "other": "set the memory recall and skills budgets of an agent in estimated tokens; a flag left out keeps its value"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_default",
+    "description": "Help of the command agent set-default",
+    "other": "make an agent the default one, used by a session created without an agent; an empty value clears it"
+  },
+  {
+    "id": "cli.help.param.agent.name",
+    "description": "Help of a parameter of an agent command",
+    "other": "the agent name"
+  },
+  {
+    "id": "cli.help.param.agent.new_name",
+    "description": "Help of a parameter of an agent command",
+    "other": "the new agent name"
+  },
+  {
+    "id": "cli.help.param.agent.value",
+    "description": "Help of a parameter of an agent command",
+    "other": "the new value; an empty value clears the field"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.memory_recall",
+    "description": "Help of a parameter of an agent command",
+    "other": "memory recall budget, in estimated tokens"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.skills_menu",
+    "description": "Help of a parameter of an agent command",
+    "other": "skills menu budget, in estimated tokens"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.skills_expansion",
+    "description": "Help of a parameter of an agent command",
+    "other": "skills expansion budget, in estimated tokens"
+  },
+  {
+    "id": "cli.help.param.agent.set_budget.session_cost",
+    "description": "Help of a parameter of an agent command",
+    "other": "default cost cap of the sessions of the agent, in dollars; 0 clears it"
+  },
+  {
+    "id": "cli.host.agent.renamed",
+    "description": "Reply of a host command, agent renamed",
+    "other": "agent {{.Name}} renamed to {{.NewName}}."
+  },
+  {
+    "id": "cli.host.agent.deleted",
+    "description": "Reply of a host command, agent deleted",
+    "other": "agent {{.Name}} deleted."
+  },
+  {
+    "id": "cli.host.agent.deleted_sessions",
+    "description": "Reply of a host command, sessions still carry the name of a deleted agent, Name names the agent and Sessions lists them",
+    "other": "warning: sessions still carry the name of the deleted agent {{.Name}}: {{.Sessions}}. They were not stopped and keep that name."
+  },
+  {
+    "id": "cli.host.agent.field_set",
+    "description": "Reply of a host command, one agent profile field set",
+    "other": "{{.Field}} of agent {{.Name}} updated."
+  },
+  {
+    "id": "cli.host.agent.budget_set",
+    "description": "Reply of a host command, agent budgets set",
+    "other": "budgets of agent {{.Name}} updated (applies to new sessions)."
+  },
+  {
+    "id": "cli.host.agent.default_set",
+    "description": "Reply of a host command, default agent set",
+    "other": "default agent set to {{.Name}}."
+  },
+  {
+    "id": "cli.host.agent.default_cleared",
+    "description": "Reply of a host command, default agent cleared",
+    "other": "default agent cleared."
+  },
+  {
+    "id": "cli.host.err.agent_value",
+    "description": "Reply of a host command, agent profile value refused, Field names the field and Value the value given",
+    "other": "invalid {{.Field}}: {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.agent_has_bot",
+    "description": "Reply of a host command, agent has bot tokens so it cannot be renamed or deleted, Name names the agent",
+    "other": "agent {{.Name}} has bot tokens on a gateway: remove them before renaming or deleting it."
+  },
+  {
+    "id": "cli.host.err.agent_invalid_name",
+    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
+    "other": "invalid agent name {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.agent_exists",
+    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
+    "other": "agent {{.Name}} already exists"
+  },
+  {
+    "id": "cli.host.err.agent_not_found",
+    "description": "Reply of a host command, no agent with that name, Name names the agent",
+    "other": "no agent {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.agent_skills_budget_read",
+    "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
+    "other": "cannot read the skills budget of agent {{.Name}}"
   },
   {
     "id": "cli.help.cmd.org.create",

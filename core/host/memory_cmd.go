@@ -32,8 +32,8 @@ func addPluginMemoryVerbs(reg *cli.Registry, messages *hostMessages, verbs []con
 	open := memoryOpenFamilies()
 	cmds := make([]contracts.Cmd, 0, len(verbs))
 	var closed []error
-	for _, verb := range verbs {
-		cmd := memoryVerbCmd(messages, verb)
+	for index := range verbs {
+		cmd := memoryVerbCmd(messages, verbs[index])
 		if len(cmd.Path) == 0 || !open[cmd.Path[0]] {
 			closed = append(closed, &pluginMemoryFamilyError{messages: messages, Path: strings.Join(cmd.Path, " ")})
 			continue
@@ -189,7 +189,7 @@ func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 }
 
 func skillListVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New("skill", "list").
+	return contracts.New("skill", "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSkillList).
 		Param("limit", clitext.CmdParamSkillListLimit, false).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -293,7 +293,7 @@ func lastSeenOf(n contracts.Node) string {
 }
 
 func memorySearchVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
-	return contracts.New("memory", "search").
+	return contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpMemorySearch).
 		Param("text", clitext.CmdParamMemorySearchText, true).
 		Param("raw", clitext.CmdParamMemorySearchRaw, false).

@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 var (
@@ -29,6 +30,10 @@ var (
 	ErrMissingChannel = clitext.SentinelError("missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = clitext.SentinelError("missing name")
+	// ErrMissingNewName is returned when a rename omits the new name.
+	ErrMissingNewName = clitext.SentinelError("missing new name")
+	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
+	ErrAgentHasTokens = clitext.SentinelError("agent has bot tokens")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
 	ErrSessionCloseUnsaved = clitext.SentinelError("the session is stopped and still listed, because its removal was not saved")
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
@@ -140,13 +145,13 @@ func (e *UnknownAgentError) Error() string {
 	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
 }
 
-// UnknownApprovalModeError reports an approval mode outside ask, bypass and strict.
+// UnknownApprovalModeError reports an approval mode name that is not one of approval.Modes().
 type UnknownApprovalModeError struct {
 	Mode string
 }
 
 func (e *UnknownApprovalModeError) Error() string {
-	return fmt.Sprintf("unknown approval mode %q: ask, accept-edits, plan, auto, bypass or strict", e.Mode)
+	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, approval.ModeNames(", "))
 }
 
 // Notice returns the notice that renders UnknownApprovalModeError in the caller's language.

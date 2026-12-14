@@ -90,6 +90,8 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			clitext.UsageGroupSettings,
 			row("env    <get|set|unset|request>", clitext.UsageEnvVerbs),
 			row("config <get|set|unset>", clitext.UsageConfigVerbs),
+			row("settings <describe|get|set>", clitext.UsageSettingsVerbs),
+			row("ui     <contributions|catalog|prefs>", clitext.UsageUIVerbs),
 			row("set    <home|lang|source>", clitext.UsageSetVerbs),
 			row("vault  <list|set|rm|rotate|export>", clitext.UsageVaultVerbs),
 			row("mcp    <add|list|connect|…>", clitext.UsageMCPVerbs),

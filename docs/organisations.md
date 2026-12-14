@@ -57,16 +57,26 @@ only when it owns no connection: otherwise the departure is refused, and the
 message says to remove the connections first with `herrscher connection remove`
 or to move them elsewhere.
 
-When a person leaves, or is removed from, an organisation, their relay leases on
-its connections end at once. A session already running on one of those
-connections finishes the turn it is in. Its next turn is refused with a message
-that names the session and asks for access from an admin of the organisation. The
-session then takes no more turns: it is not closed, and a new session is needed
-once access is granted.
+The relay leases on a connection end at once in three cases: when a person leaves
+or is removed from the organisation that owns it, and when the connection is moved
+into another organisation (`connection move`), which ends the leases of every
+person on that connection, not only the ones of the members who left. Removing a
+share ends the leases of its person on that connection, and so does changing the level
+of a share they held. Removing the connection itself ends all
+its leases. A session already running on one of those connections finishes the turn
+it is in. Its next turn is refused with a message that names the session and asks
+for access again. The session then takes no more turns: it is not closed, and a
+new session is needed once access is granted.
 
 An explicit share given to a person is kept when they leave: while they are not
-a member, it resolves to nothing. If they join the organisation again, the share
-works again, unless it was removed in the meantime.
+a member, it is inert for every action, management included. An ex-member's admin
+share gives no right to manage the connection, to answer its access questions, to
+see its shares, or to make it the default of anyone. The access request of an
+ex-member for that connection is refused as well, and so is a once-only access
+grant they hold, which is not spent. When they leave, the once-only grants they
+hold on the organisation's connections are dropped. If they join the organisation
+again, the share works again, unless it was removed in the meantime, but a grant
+dropped on departure does not come back.
 
 ## Choosing a connection
 

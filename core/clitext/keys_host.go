@@ -13,6 +13,7 @@ const (
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
 	HostAgentRenamed                = "cli.host.agent.renamed"
 	HostAgentDeleted                = "cli.host.agent.deleted"
+	HostAgentDeletedSessions        = "cli.host.agent.deleted_sessions"
 	HostAgentFieldSet               = "cli.host.agent.field_set"
 	HostAgentBudgetSet              = "cli.host.agent.budget_set"
 	HostAgentDefaultSet             = "cli.host.agent.default_set"
@@ -89,6 +90,7 @@ const (
 	HostErrMissingChannel           = "cli.host.err.missing_channel"
 	HostErrNoChannelAdmin           = "cli.host.err.no_channel_admin"
 	HostErrMissingName              = "cli.host.err.missing_name"
+	HostErrMissingNewName           = "cli.host.err.missing_new_name"
 	HostErrMissingPath              = "cli.host.err.missing_path"
 	HostErrUnsupportedLang          = "cli.host.err.unsupported_lang"
 	HostErrSessionLimit             = "cli.host.err.session_limit"
@@ -100,6 +102,9 @@ const (
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
+	HostErrAgentNotFound            = "cli.host.err.agent_not_found"
+	HostErrAgentExists              = "cli.host.err.agent_exists"
+	HostErrAgentInvalidName         = "cli.host.err.agent_invalid_name"
 	HostErrMissingTo                = "cli.host.err.missing_to"
 	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
 	HostErrConflictingPlacement     = "cli.host.err.conflicting_placement"
@@ -197,6 +202,7 @@ func hostKeys() map[Key][]string {
 		HostAgentSoulUpdated:            {ParamName},
 		HostAgentRenamed:                {ParamName, ParamNewName},
 		HostAgentDeleted:                {ParamName},
+		HostAgentDeletedSessions:        {ParamName, ParamSessions},
 		HostAgentFieldSet:               {ParamName, ParamField},
 		HostAgentBudgetSet:              {ParamName},
 		HostAgentDefaultSet:             {ParamName},
@@ -290,10 +296,14 @@ func hostKeys() map[Key][]string {
 		HostErrMissingChannel:           nil,
 		HostErrNoChannelAdmin:           nil,
 		HostErrMissingName:              nil,
+		HostErrMissingNewName:           nil,
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
+		HostErrAgentNotFound:            {ParamName},
+		HostErrAgentExists:              {ParamName},
+		HostErrAgentInvalidName:         {ParamName},
 		HostErrMissingTo:                nil,
 		HostErrConflictingChannel:       nil,
 		HostErrConflictingPlacement:     nil,

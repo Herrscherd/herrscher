@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,6 +24,8 @@ const (
 	avatarFile          = "avatar"
 	languageFile        = "language"
 	accountFallbackFile = "account-fallback"
+	fallbackModelFile   = "fallback-model"
+	costBudgetFile      = "cost-budget"
 	defaultAgentFile    = "default-agent"
 )
 
@@ -204,6 +207,27 @@ func (s *Store) SetAccountFallback(name string, value Switch) error {
 	case SwitchUnknown:
 	}
 	return &ProfileValueError{Field: accountFallbackFile, Value: "invalid"}
+}
+
+// SetFallbackModel writes the model a session falls back to of an existing agent. An empty text clears it.
+func (s *Store) SetFallbackModel(name, model string) error {
+	trimmed := strings.TrimSpace(model)
+	if trimmed != "" && !validModelName(trimmed) {
+		return &ProfileValueError{Field: fallbackModelFile, Value: model}
+	}
+	return s.setProfileFile(name, fallbackModelFile, trimmed)
+}
+
+// SetSessionCostBudget writes the default cost cap in dollars of the sessions of an existing agent. Zero clears it.
+func (s *Store) SetSessionCostBudget(name string, dollars float64) error {
+	if dollars < 0 || math.IsInf(dollars, 0) || math.IsNaN(dollars) {
+		return &ProfileValueError{Field: costBudgetFile, Value: strconv.FormatFloat(dollars, 'f', -1, 64)}
+	}
+	text := ""
+	if dollars > 0 {
+		text = strconv.FormatFloat(dollars, 'f', -1, 64)
+	}
+	return s.setProfileFile(name, costBudgetFile, text)
 }
 
 // SetMemoryBudget writes the memory recall budget of an existing agent. A

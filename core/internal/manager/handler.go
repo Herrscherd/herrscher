@@ -36,6 +36,7 @@ type Handler struct {
 	up               updater
 	agents           agentStore
 	botTokens        botTokens
+	knownHost        func(name string) bool
 	st               *state.State
 	mcpKeeper        *mcpregistry.Keeper
 	mcpSource        func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource
@@ -481,6 +482,9 @@ func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 // SetBotTokens wires the source that tells whether an agent has its own bot
 // token on a gateway. Without it no agent is reported as having one.
 func (h *Handler) SetBotTokens(tokens botTokens) { h.botTokens = tokens }
+
+// SetKnownHost wires the check that a host name is registered on this daemon.
+func (h *Handler) SetKnownHost(known func(name string) bool) { h.knownHost = known }
 
 // SetProjectChanges wires the announcement of a session that changes its project, to its gateways and to the events socket.
 func (h *Handler) SetProjectChanges(changes projectChanges) { h.projects = changes }

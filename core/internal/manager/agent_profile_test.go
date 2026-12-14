@@ -20,6 +20,8 @@ type profileShowJSON struct {
 	Host            string   `json:"host"`
 	Account         string   `json:"account"`
 	AccountFallback string   `json:"accountFallback"`
+	FallbackModel   string   `json:"fallbackModel"`
+	SessionCost     float64  `json:"sessionCostBudget"`
 	Default         bool     `json:"default"`
 	Tags            []string `json:"tags"`
 	MemoryBudget    struct {

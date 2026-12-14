@@ -154,6 +154,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
+	options.caps = h.withAgentCostCap(runtime.agent, options.caps)
 	admin = h.announcingAdmin(adopted, options.gateways, admin)
 	explicitAccount, _ := input.Lookup("account")
 	hostName, planned, err := h.checkSessionAccount(input, runtime)
@@ -177,6 +178,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
+	runtime = h.fallbackModelOnNoQuota(runtime, accountNotice)
 	repo, _ := input.Lookup(repoParam)
 	return createRequest{
 		repo:     repo,

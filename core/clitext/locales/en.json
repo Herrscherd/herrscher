@@ -3566,6 +3566,11 @@
     "other": "missing name"
   },
   {
+    "id": "cli.host.err.missing_new_name",
+    "description": "Reply of a host command, err missing new name",
+    "other": "missing new name"
+  },
+  {
     "id": "cli.host.err.missing_path",
     "description": "Reply of a host command, err missing path",
     "other": "missing path"
@@ -10390,7 +10395,7 @@
   {
     "id": "cli.help.cmd.agent.set_tags",
     "description": "Help of the command agent set-tags",
-    "other": "replace the tags of an agent, separated by spaces; an empty value clears them"
+    "other": "replace the tags of an agent, separated by commas; an empty value clears them"
   },
   {
     "id": "cli.help.cmd.agent.set_model",
@@ -10410,11 +10415,16 @@
   {
     "id": "cli.help.cmd.agent.set_fallback",
     "description": "Help of the command agent set-fallback",
-    "other": "set whether new sessions of an agent may move to another account: on, off or inherit"
+    "other": "set the fallback of an agent: on or off switches the move to another account, a model name makes it the model a session switches to when its provider is out of quota, inherit clears both"
   },
   {
     "id": "cli.help.cmd.agent.set_budget",
     "description": "Help of the command agent set-budget",
+    "other": "set the cost cap of the sessions of an agent in dollars (session-cost), and its memory recall and skills budgets in estimated tokens (legacy flags, see set-memory-budget); a flag left out keeps its value"
+  },
+  {
+    "id": "cli.help.cmd.agent.set_memory_budget",
+    "description": "Help of the command agent set-memory-budget",
     "other": "set the memory recall and skills budgets of an agent in estimated tokens; a flag left out keeps its value"
   },
   {
@@ -10453,6 +10463,11 @@
     "other": "skills expansion budget, in estimated tokens"
   },
   {
+    "id": "cli.help.param.agent.set_budget.session_cost",
+    "description": "Help of a parameter of an agent command",
+    "other": "default cost cap of the sessions of the agent, in dollars; 0 clears it"
+  },
+  {
     "id": "cli.host.agent.renamed",
     "description": "Reply of a host command, agent renamed",
     "other": "agent {{.Name}} renamed to {{.NewName}}."
@@ -10461,6 +10476,11 @@
     "id": "cli.host.agent.deleted",
     "description": "Reply of a host command, agent deleted",
     "other": "agent {{.Name}} deleted."
+  },
+  {
+    "id": "cli.host.agent.deleted_sessions",
+    "description": "Reply of a host command, sessions still carry the name of a deleted agent, Name names the agent and Sessions lists them",
+    "other": "warning: sessions still carry the name of the deleted agent {{.Name}}: {{.Sessions}}. They were not stopped and keep that name."
   },
   {
     "id": "cli.host.agent.field_set",
@@ -10491,5 +10511,20 @@
     "id": "cli.host.err.agent_has_bot",
     "description": "Reply of a host command, agent has bot tokens so it cannot be renamed or deleted, Name names the agent",
     "other": "agent {{.Name}} has bot tokens on a gateway: remove them before renaming or deleting it."
+  },
+  {
+    "id": "cli.host.err.agent_invalid_name",
+    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
+    "other": "invalid agent name {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.agent_exists",
+    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
+    "other": "agent {{.Name}} already exists"
+  },
+  {
+    "id": "cli.host.err.agent_not_found",
+    "description": "Reply of a host command, no agent with that name, Name names the agent",
+    "other": "no agent {{.Name}}"
   }
 ]

@@ -424,25 +424,40 @@ takes `--json`.
 - `agent rename <name> --new-name <new>` and `agent delete <name>` move or
   remove the agent's folder. Both are refused while a bot token is set for the
   agent on any gateway: stop the token first, so no bot is left answering for a
-  name that no longer exists. A default agent follows a rename and is cleared
-  by a delete.
+  name that no longer exists. The check reads the tokens stored for the agent,
+  so a gateway that is stopped still counts. A default agent follows a rename
+  and is cleared by a delete. A delete does not stop the sessions that carry
+  the agent's name: its reply lists them, and they keep that name until they
+  are closed.
 - `agent set-description`, `set-color`, `set-avatar`, `set-language`,
   `set-tags`, `set-model`, `set-host` and `set-account` each take `<name>` and
   `--value`. An empty value clears the field. `set-color` takes `#rrggbb`.
-  `set-tags` takes a comma-separated list.
-- `agent set-fallback <name> --value on|off|inherit` sets the agent's account
-  fallback. `off` keeps its sessions on the account they were given, even when
-  the daemon balances accounts; `inherit` (the default) and `on` follow the
-  daemon setting.
-- `agent set-budget <name>` takes any of `--memory-recall`, `--skills-menu` and
-  `--skills-expansion`, each a number of tokens. Only the flags given change.
+  `set-tags` takes a comma-separated list. `set-host` refuses a host that is not
+  registered on this daemon, and `set-account` refuses an account the vendor of
+  the agent does not have. A refused command writes nothing.
+- `agent set-fallback <name> --value <value>` sets what a session of the agent
+  does when its provider has no quota left. `on` and `off` switch the move to
+  another account, `off` keeping its sessions on the account they were given.
+  Any other value is a model name: a session whose provider is out of quota
+  switches to that model, when it is a model of the same vendor. `inherit`
+  (the default) follows the daemon setting and clears the model name.
+- `agent set-budget <name>` takes `--session-cost <dollars>`, the default cost
+  cap of the agent's new sessions, reusing the session cost cap; `0` clears it.
+  A session created with its own `--cost-cap` keeps that value. It also still
+  takes the legacy `--memory-recall`, `--skills-menu` and `--skills-expansion`
+  flags, each a number of tokens. Only the flags given change, and every value
+  is checked before anything is written.
+- `agent set-memory-budget <name>` takes the same `--memory-recall`,
+  `--skills-menu` and `--skills-expansion` flags, under the name that says what
+  they set.
 - `agent set-default [<name>]` makes an agent the default, which a session
   created without `--agent` uses. With no name it clears the default.
 
 `agent show <name> --json` returns the profile with the fields above: `name`,
 `description`, `color`, `avatar`, `language`, `tags`, `model`, `host`,
-`account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `default`,
-`memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
+`account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `fallbackModel` (empty
+when none is set), `sessionCostBudget` (dollars, `0` when none is set),
+`default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
 `expansionTokens`), and the reply, channels, soul and token state described
 above. `agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,

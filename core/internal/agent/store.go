@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -274,7 +275,15 @@ func readAgent(name, home string) Agent {
 	value := readTrimmed(home, ContextDeltaFile)
 	stable := readTrimmed(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile))}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
+}
+
+func readCostBudget(home string) float64 {
+	dollars, err := strconv.ParseFloat(readTrimmed(home, costBudgetFile), 64)
+	if err != nil || dollars < 0 || math.IsInf(dollars, 0) || math.IsNaN(dollars) {
+		return 0
+	}
+	return dollars
 }
 
 func readHost(home string) string {

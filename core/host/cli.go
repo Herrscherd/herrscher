@@ -67,6 +67,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	hdl := newManagerHandler(sessions.messages, sessions.cliMessages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
 	hdl.SetBotTokens(voices)
+	hdl.SetKnownHost(func(name string) bool {
+		_, known := hostState.FindHost(name)
+		return known
+	})
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, instID, worktrees, sessions, models, options.workspaces)
 	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
 	warnMCPPending(options.Warnings, sessions.cliMessages, options.live.Get, hostState)

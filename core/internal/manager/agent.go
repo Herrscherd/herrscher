@@ -213,6 +213,11 @@ func (h *Handler) tokenPresence(name string) map[string]bool {
 	for kind := range h.gatewayAdmins {
 		tokens[kind] = h.botTokens != nil && h.botTokens.HasToken(kind, name)
 	}
+	if h.botTokens != nil {
+		for _, kind := range h.botTokens.HeldGateways(name) {
+			tokens[kind] = true
+		}
+	}
 	return tokens
 }
 
@@ -305,15 +310,17 @@ func (h *Handler) agentSetSoulRun(_ context.Context, input contracts.Input) (con
 }
 
 type agentProfileJSON struct {
-	Description     string `json:"description"`
-	Color           string `json:"color"`
-	Avatar          string `json:"avatar"`
-	Language        string `json:"language"`
-	Model           string `json:"model"`
-	Host            string `json:"host"`
-	Account         string `json:"account"`
-	AccountFallback string `json:"accountFallback"`
-	Default         bool   `json:"default"`
+	Description     string  `json:"description"`
+	Color           string  `json:"color"`
+	Avatar          string  `json:"avatar"`
+	Language        string  `json:"language"`
+	Model           string  `json:"model"`
+	Host            string  `json:"host"`
+	Account         string  `json:"account"`
+	AccountFallback string  `json:"accountFallback"`
+	FallbackModel   string  `json:"fallbackModel"`
+	SessionCost     float64 `json:"sessionCostBudget"`
+	Default         bool    `json:"default"`
 }
 
 type memoryBudgetJSON struct {
@@ -335,6 +342,8 @@ func profileJSON(current *agent.Agent, isDefault bool) agentProfileJSON {
 		Host:            current.Host,
 		Account:         current.Account,
 		AccountFallback: switchWord(current.AccountFallback),
+		FallbackModel:   current.FallbackModel,
+		SessionCost:     current.SessionCostBudget,
 		Default:         isDefault,
 	}
 }

@@ -18,6 +18,7 @@ const (
 	CmdHelpAgentSetAccount                = "cli.help.cmd.agent.set_account"
 	CmdHelpAgentSetFallback               = "cli.help.cmd.agent.set_fallback"
 	CmdHelpAgentSetBudget                 = "cli.help.cmd.agent.set_budget"
+	CmdHelpAgentSetMemoryBudget           = "cli.help.cmd.agent.set_memory_budget"
 	CmdHelpAgentSetDefault                = "cli.help.cmd.agent.set_default"
 	CmdParamAgentName                     = "cli.help.param.agent.name"
 	CmdParamAgentNewName                  = "cli.help.param.agent.new_name"
@@ -25,6 +26,7 @@ const (
 	CmdParamAgentMemoryRecall             = "cli.help.param.agent.set_budget.memory_recall"
 	CmdParamAgentSkillsMenu               = "cli.help.param.agent.set_budget.skills_menu"
 	CmdParamAgentSkillsExpansion          = "cli.help.param.agent.set_budget.skills_expansion"
+	CmdParamAgentSessionCost              = "cli.help.param.agent.set_budget.session_cost"
 	CmdHelpAgentShow                      = "cli.help.cmd.agent.show"
 	CmdHelpApproveAllow                   = "cli.help.cmd.approve.allow"
 	CmdHelpApproveAsk                     = "cli.help.cmd.approve.ask"
@@ -299,6 +301,7 @@ func helpKeys() map[Key][]string {
 		CmdHelpAgentSetAccount:                nil,
 		CmdHelpAgentSetFallback:               nil,
 		CmdHelpAgentSetBudget:                 nil,
+		CmdHelpAgentSetMemoryBudget:           nil,
 		CmdHelpAgentSetDefault:                nil,
 		CmdHelpAgentShow:                      nil,
 		CmdHelpApproveAllow:                   nil,
@@ -398,6 +401,7 @@ func helpKeys() map[Key][]string {
 		CmdParamAgentMemoryRecall:             nil,
 		CmdParamAgentSkillsMenu:               nil,
 		CmdParamAgentSkillsExpansion:          nil,
+		CmdParamAgentSessionCost:              nil,
 		CmdParamAgentSetReplyName:             nil,
 		CmdParamAgentSetReplyRule:             nil,
 		CmdParamAgentShowName:                 nil,

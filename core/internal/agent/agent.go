@@ -124,7 +124,9 @@ type Agent struct {
 	Avatar      string
 	Language    string
 	// AccountFallback is the per-agent account fallback switch, from <home>/account-fallback. SwitchInherit leaves the daemon default in force.
-	AccountFallback Switch
+	AccountFallback   Switch
+	FallbackModel     string
+	SessionCostBudget float64
 	// Role is the delegation role of the session being provisioned, RoleWorker for a session a lead spawned and empty otherwise. It selects the MCP servers the session keeps, see SelectMCP.
 	Role                 string
 	ContextDelta         Switch

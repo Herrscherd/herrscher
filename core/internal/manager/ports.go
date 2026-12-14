@@ -33,6 +33,8 @@ type agentStore interface {
 	SetHost(name, host string) error
 	SetAccount(name, account string) error
 	SetAccountFallback(name string, value agent.Switch) error
+	SetFallbackModel(name, model string) error
+	SetSessionCostBudget(name string, dollars float64) error
 	MemoryBudget(name string) (agent.MemoryBudget, error)
 	SetMemoryBudget(name string, budget agent.MemoryBudget) error
 	SkillsBudget(name string) (agent.SkillsBudget, error)
@@ -43,6 +45,7 @@ type agentStore interface {
 
 type botTokens interface {
 	HasToken(gateway, agent string) bool
+	HeldGateways(agent string) []string
 	InvalidateVoices()
 }
 

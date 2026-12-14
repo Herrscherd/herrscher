@@ -319,7 +319,7 @@ func TestEveryCallIsRecordedWithItsOutcome(t *testing.T) {
 	}
 }
 
-func TestOverlongPathIsRecordedCut(t *testing.T) {
+func TestOverlongPathIsRecordedCutAndMarked(t *testing.T) {
 	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
 	server := httptest.NewServer(upstream)
 	t.Cleanup(server.Close)

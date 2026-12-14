@@ -115,7 +115,12 @@ func post(t *testing.T, grant Grant, body string) (int, string) {
 
 func postAt(t *testing.T, grant Grant, path, body string) (int, string) {
 	t.Helper()
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, grant.BaseURL+path, strings.NewReader(body))
+	return sendAt(t, grant, http.MethodPost, path, body)
+}
+
+func sendAt(t *testing.T, grant Grant, method, path, body string) (int, string) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), method, grant.BaseURL+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}

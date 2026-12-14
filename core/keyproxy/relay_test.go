@@ -319,7 +319,7 @@ func TestEveryCallIsRecordedWithItsOutcome(t *testing.T) {
 	}
 }
 
-func TestOverlongPathIsRecordedTruncated(t *testing.T) {
+func TestOverlongPathIsRecordedCut(t *testing.T) {
 	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
 	server := httptest.NewServer(upstream)
 	t.Cleanup(server.Close)
@@ -345,23 +345,6 @@ func TestOverlongPathIsRecordedTruncated(t *testing.T) {
 	}
 }
 
-func sendCustom(t *testing.T, grant Grant, method, path string) int {
-	t.Helper()
-	request, err := http.NewRequestWithContext(t.Context(), method, grant.BaseURL+path, http.NoBody)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("X-Api-Key", grant.Token)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := response.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return response.StatusCode
-}
-
 func TestOverlongMethodIsRecordedCutAndMarked(t *testing.T) {
 	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
 	server := httptest.NewServer(upstream)
@@ -370,7 +353,7 @@ func TestOverlongMethodIsRecordedCutAndMarked(t *testing.T) {
 	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
 	admitted := grantWith(t, proxy, testLease(contracts.LevelWrite))
 
-	status := sendCustom(t, admitted, strings.Repeat("M", 2000), "/v1/messages")
+	status, _ := sendAt(t, admitted, strings.Repeat("M", 2000), "/v1/messages", "")
 	if err := proxy.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}

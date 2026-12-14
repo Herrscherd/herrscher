@@ -55,7 +55,7 @@ func TestConnectionLogTextMarksACallWhoseFieldWasCut(t *testing.T) {
 	}
 }
 
-func TestConnectionLogJSONNamesTheCutFieldsFieldsCut(t *testing.T) {
+func TestConnectionLogJSONMarksCutFields(t *testing.T) {
 	raw := string(connectionLogRecord(t, true))
 	if !strings.Contains(raw, `"fieldsCut":true`) || strings.Contains(raw, `"truncated"`) {
 		t.Fatalf("record %s, want a fieldsCut key and no truncated key", raw)

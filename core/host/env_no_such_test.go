@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestEnvNoSuchKeyNamesAPlainVariableTheFileDoesNotSet(t *testing.T) {
@@ -64,19 +67,30 @@ func TestEnvGetOfAHandWrittenSecretLineDoesNotSayTheFileLacksIt(t *testing.T) {
 	}
 }
 
-func TestEnvNoSuchSecretCarriesTheEntityNotFoundCode(t *testing.T) {
+func TestEnvNoSuchSecretKeepsItsOwnExplanationInEachLanguage(t *testing.T) {
 	_, envFile := useEnvState(t)
 	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "HERRSCHER_OTHER", paramValue: "1"}); err != nil {
 		t.Fatal(err)
 	}
+	messages := clitext.NewMessages()
 	for _, verb := range []string{"get", "unset"} {
 		_, err := runEnvVerb(t, envFile, verb, map[string]string{paramKey: "GATEWAY_BOT_TOKEN"})
-		noticed, ok := errors.AsType[contracts.NoticeError](err)
-		if !ok {
-			t.Fatalf("env %s of a secret the vault does not hold = %v, want a refusal that carries a contract code", verb, err)
+		if _, noticed := errors.AsType[contracts.NoticeError](err); noticed {
+			t.Fatalf("env %s of a secret the vault does not hold = %v, want no notice that names a variable", verb, err)
 		}
-		if got := noticed.Notice().Code; got != contracts.CodeEntityNotFound {
-			t.Fatalf("env %s of a secret the vault does not hold carries code %v, want CodeEntityNotFound", verb, got)
+		for lang, want := range map[i18n.Language]string{i18n.French: envSecretCatalogText(t, messages, i18n.French), i18n.English: envSecretCatalogText(t, messages, i18n.English)} {
+			if got := localizeHostError(newHostMessages(), messages, lang, err).Error(); got != want {
+				t.Fatalf("env %s in %v = %q, want %q", verb, lang, got, want)
+			}
 		}
 	}
+}
+
+func envSecretCatalogText(t *testing.T, messages *clitext.Messages, lang i18n.Language) string {
+	t.Helper()
+	text, err := messages.Text(lang, clitext.HostFaultEnvNoSuchSecret, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return text
 }

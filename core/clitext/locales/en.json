@@ -10203,6 +10203,16 @@
     "other": "herrscher: the connection log limit must be a positive whole number"
   },
   {
+    "id": "cli.host.fault.connection_limit_maximum",
+    "description": "Error of connection log: the limit given is above the cap the journal can show",
+    "other": "herrscher: the connection log limit is capped: ask for a smaller number of calls"
+  },
+  {
+    "id": "cli.host.fault.env_no_such_secret",
+    "description": "Error of env get and env unset: the vault holds no secret under the name given, which the hand-written settings file cannot stand in for",
+    "other": "herrscher: the vault does not hold this secret: env get never shows the value of a secret variable, and a line written by hand in herrscher.env is applied as written"
+  },
+  {
     "id": "cli.host.fault.token_exhausted",
     "description": "Error of a session start: the token of its connection has no quota left in its current window",
     "other": "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default"

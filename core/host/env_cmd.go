@@ -162,7 +162,7 @@ func (d *envDocument) render(key string) (string, error) {
 		out = append(out, line.key+"="+value)
 	}
 	if key != "" && len(out) == 0 {
-		return "", &envMissingError{Key: key, sentinel: errEnvNoSuchKey}
+		return "", &envMissingError{Key: key}
 	}
 	return strings.Join(out, "\n"), nil
 }
@@ -378,16 +378,15 @@ func envGetVerb(path func() string) contracts.Cmd {
 }
 
 type envMissingError struct {
-	Key      string
-	sentinel error
+	Key string
 }
 
 func (e *envMissingError) Error() string {
-	return e.sentinel.Error()
+	return errEnvNoSuchKey.Error()
 }
 
 func (e *envMissingError) Unwrap() error {
-	return e.sentinel
+	return errEnvNoSuchKey
 }
 
 func (e *envMissingError) Notice() contracts.Notice {
@@ -397,7 +396,7 @@ func (e *envMissingError) Notice() contracts.Notice {
 func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 	if key != "" && vault.IsSecretEnv(key) {
 		if !slices.Contains(secrets, key) {
-			return "", &envMissingError{Key: key, sentinel: errEnvNoSuchSecret}
+			return "", errEnvNoSuchSecret
 		}
 		return key + "=" + hiddenEnvValue, nil
 	}
@@ -459,7 +458,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 			}
 			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvUnset, edits, func(doc *envDocument) error {
 				if !doc.unset(key) {
-					return &envMissingError{Key: key, sentinel: errEnvNoSuchKey}
+					return &envMissingError{Key: key}
 				}
 				return nil
 			}))
@@ -470,7 +469,7 @@ func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
-				return "", &envMissingError{Key: key, sentinel: errEnvNoSuchSecret}
+				return "", errEnvNoSuchSecret
 			}
 			return "", err
 		}

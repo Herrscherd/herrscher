@@ -36,6 +36,7 @@ const (
 	HostFaultSignInKindMissing            = "cli.host.fault.sign_in_kind_missing"
 	HostFaultConnectionNoAuth             = "cli.host.fault.connection_no_token"
 	HostFaultConnectionLimit              = "cli.host.fault.connection_limit"
+	HostFaultConnectionLimitMaximum       = "cli.host.fault.connection_limit_maximum"
 	HostFaultAuthExhausted                = "cli.host.fault.token_exhausted"
 	HostFaultAuthRefused                  = "cli.host.fault.token_refused"
 	CmdHelpConnectionShare                = "cli.help.cmd.connection.share"
@@ -110,6 +111,7 @@ func connectionKeys() map[Key][]string {
 		HostFaultSignInKindMissing:            nil,
 		HostFaultConnectionNoAuth:             nil,
 		HostFaultConnectionLimit:              nil,
+		HostFaultConnectionLimitMaximum:       nil,
 		HostFaultAuthExhausted:                nil,
 		HostFaultAuthRefused:                  nil,
 		CmdHelpConnectionShare:                nil,

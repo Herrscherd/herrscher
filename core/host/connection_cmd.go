@@ -164,10 +164,16 @@ func managedConnectionIDs(ctx context.Context, store *state.State) []string {
 
 func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]connectionLogGroup, error) {
 	groups := make([]connectionLogGroup, 0, len(targets))
+	remaining := connectionLogMaximum
 	for _, connID := range targets {
-		records, err := readJournal(relay.journalOf(), connID, limit)
-		if err != nil {
-			return nil, err
+		records := []json.RawMessage{}
+		if remaining > 0 {
+			read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
+			if err != nil {
+				return nil, err
+			}
+			records = read
+			remaining -= len(read)
 		}
 		groups = append(groups, connectionLogGroup{Connection: connID, Calls: records})
 	}

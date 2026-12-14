@@ -36,6 +36,8 @@ func (e localizedHostError) Error() string { return e.text }
 
 func (e localizedHostError) Unwrap() error { return e.cause }
 
+func (localizedHostError) Phrased() {}
+
 type hostErrorKey struct {
 	sentinel error
 	key      string
@@ -60,6 +62,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionTokenVendor, clitext.HostFaultConnectionAuthVendor},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput},
 		{errConnectionLimit, clitext.HostFaultConnectionLimit},
+		{errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum},
+		{errEnvNoSuchSecret, clitext.HostFaultEnvNoSuchSecret},
 		{connectors.ErrUnknownPrincipal, clitext.HostFaultUnknownPrincipal},
 		{connectors.ErrNoIncarnation, clitext.HostFaultNoIncarnation},
 		{ErrSignInConnectorMissing, clitext.HostFaultSignInConnectorMissing},

@@ -84,7 +84,7 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	}
 	records := slices.Concat(older, current)
 	if limit > 0 && len(records) > limit {
-		records = records[len(records)-limit:]
+		records = slices.Clone(records[len(records)-limit:])
 	}
 	return records, nil
 }

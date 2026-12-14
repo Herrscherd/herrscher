@@ -279,6 +279,45 @@ read the values, and only the owner sets one. A viewer, an agent and a steward
 read the declarations only, and no session agent or steward reads or sets a value,
 not even through an approval.
 
+### The listing of a connector family
+
+A binding on `<family> list` reads the JSON that `<family> list --json` prints: an
+array with one object per instance the caller may see, in catalogue order. With no
+instance it is `[]`, never `null`. Each object has these fields:
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `name` | string | always | the name of the instance |
+| `kind` | string | always | the kind of the instance |
+| `default` | string | always, `none` included | the access: `none`, `read`, `write` or `send` |
+| `folders` | array of strings | only when the instance exposes a folder | the folders it exposes |
+| `agents` | object, agent name to access | only when the caller is the operator and an agent has an entry, `none` included | the access of each agent that has one |
+| `needs_reconnect` | boolean | only when true | the sign in must be renewed |
+| `tokens_unreadable` | boolean | only when true | the stored tokens cannot be read |
+
+A pointer such as `/name`, `/kind` or `/default` resolves on every entry. `/folders/0`
+and `/agents/<agent>` resolve only where the field is present. A boolean absent from
+an entry means false.
+
+`default` is the access of the instance for an operator, and the access the caller
+itself holds for an agent, which sees no `agents`. The agent view carries
+`needs_reconnect` and `tokens_unreadable` too, computed for every caller and pinned by
+`core/connectors/listing_agent_test.go`.
+
+Every connector family serves this same listing. Each declared connector gets its own
+`list` verb (registered in `connectorVerbs.commands`, `core/host/connector_cmd.go`),
+which calls `connectorVerbs.list` (`core/host/connector_cmd.go`), which encodes the
+`[]connectors.Listing` of `Service.Visible` (`core/connectors/service.go`, type
+`Listing` in `core/connectors/instance.go`).
+
+`core/host/connector_list_json_test.go` pins the text: a renamed field, a `null` for
+the empty listing, a dropped `omitempty` on `folders` or `default`, a reordered
+catalogue or a changed type fails that test. The two flags `needs_reconnect` and
+`tokens_unreadable` are not set by that rig: `core/connectors/listing_agent_test.go`
+pins their names and their `true` value, so a renamed flag fails that test instead.
+`core/host/connector_list_agent_test.go` pins the agent view. A plugin that binds a
+pointer to this listing checks the pointer against this shape.
+
 ## Registration order
 
 The host builds its command registry once, at startup, in a fixed order:

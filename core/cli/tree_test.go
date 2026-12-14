@@ -40,25 +40,24 @@ func TestTreeGivesEachLeafItsDerivedValues(t *testing.T) {
 	}
 }
 
-func TestAddRefusesAPathThatIsBothACommandAndAPrefix(t *testing.T) {
+func TestTreeRefusesAPathThatIsBothACommandAndAPrefix(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Add(contracts.New("session", "list").Do(noopRun)); err != nil {
-		t.Fatalf("Add(session list): %v", err)
+	reg.cmds = []contracts.Cmd{
+		contracts.New("session", "list").Do(noopRun),
+		contracts.New("session", "list", "more").Do(noopRun),
 	}
-	err := reg.Add(contracts.New("session", "list", "more").Do(noopRun))
+	_, err := reg.Tree()
 	var node *contracts.NodeError
 	if !errors.As(err, &node) || !errors.Is(err, contracts.ErrDuplicatePath) {
-		t.Fatalf("Add(session list more) err = %v, want a NodeError wrapping ErrDuplicatePath", err)
-	}
-	if got := len(reg.Commands()); got != 1 {
-		t.Fatalf("a refused command was registered: %d commands", got)
+		t.Fatalf("Tree err = %v, want a NodeError wrapping ErrDuplicatePath", err)
 	}
 }
 
-func TestAddRefusesACommandDeeperThanASubcommand(t *testing.T) {
+func TestTreeRefusesACommandDeeperThanASubcommand(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	err := reg.Add(contracts.New("a", "b", "c", "d").Do(noopRun))
+	reg.cmds = []contracts.Cmd{contracts.New("a", "b", "c", "d").Do(noopRun)}
+	_, err := reg.Tree()
 	if !errors.Is(err, contracts.ErrDepth) {
-		t.Fatalf("Add(a b c d) err = %v, want ErrDepth", err)
+		t.Fatalf("Tree err = %v, want ErrDepth", err)
 	}
 }

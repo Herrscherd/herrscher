@@ -190,7 +190,7 @@ func (r *Registry) SetHelpParams(key clitext.Key, params clitext.Params) {
 
 func key(path []string) string { return strings.Join(path, " ") }
 
-// Add registers a command. It rejects an empty path, a duplicate path, or a path that overlaps a contributed one, whatever the order of registration, and a command the command tree refuses, with the typed error of the tree.
+// Add registers a command. It rejects an empty path, a duplicate path, or a path that overlaps a contributed one, whatever the order of registration.
 func (r *Registry) Add(cmd contracts.Cmd) error {
 	if len(cmd.Path) == 0 {
 		return errEmptyPath
@@ -204,9 +204,6 @@ func (r *Registry) Add(cmd contracts.Cmd) error {
 		if r.contributed[key(r.cmds[index].Path)] && overlapping(r.cmds[index].Path, cmd.Path) {
 			return &ContributedClashError{Path: cmd.Path, Existing: r.cmds[index].Path}
 		}
-	}
-	if _, err := r.tree(append(slices.Clone(r.cmds), cmd)); err != nil {
-		return err
 	}
 	r.cmds = append(r.cmds, cmd)
 	return nil

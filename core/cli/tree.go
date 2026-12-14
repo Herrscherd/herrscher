@@ -5,6 +5,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
+const (
+	singleWordPathLen = 1
+	subcommandPathLen = 2
+	maxPathLen        = 3
+)
+
 // Tree returns the leaves of the command tree the registered commands form, each with the role, agents answer, reach and reads it resolves to. A command of a single word has no place in the tree of the contract and is left out.
 func (r *Registry) Tree() ([]contracts.Leaf, error) {
 	return r.tree(r.cmds)
@@ -16,10 +22,10 @@ func (r *Registry) tree(cmds []contracts.Cmd) ([]contracts.Leaf, error) {
 	var roots []*contracts.Definition
 	for index := range cmds {
 		cmd := cmds[index]
-		if len(cmd.Path) == 1 {
+		if len(cmd.Path) == singleWordPathLen {
 			continue
 		}
-		if len(cmd.Path) > 3 {
+		if len(cmd.Path) > maxPathLen {
 			return nil, &contracts.NodeError{Path: cmd.Path, Err: contracts.ErrDepth}
 		}
 		family, ok := families[cmd.Path[0]]
@@ -34,7 +40,7 @@ func (r *Registry) tree(cmds []contracts.Cmd) ([]contracts.Leaf, error) {
 }
 
 func (r *Registry) place(family *contracts.Definition, branches map[string]*contracts.Definition, cmd contracts.Cmd) {
-	if len(cmd.Path) == 2 {
+	if len(cmd.Path) == subcommandPathLen {
 		family.Commands(r.leaf(contracts.Command(cmd.Path[1]), cmd))
 		return
 	}

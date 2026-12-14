@@ -25,20 +25,29 @@ type Formatter interface {
 	Format(lang i18n.Language) any
 }
 
+// Declarations returns the params key declares, and whether key is declared at all.
+// A key that is not declared but exists in the catalog renders without a params check.
+type Declarations func(key Key) (fields []string, declared bool)
+
 // Catalogue is the message catalogue of one package, checked against the params each key declares.
 type Catalogue struct {
-	cat    *i18n.Catalog
-	fields func(Key) []string
-	err    error
+	cat      *i18n.Catalog
+	declared Declarations
+	err      error
+}
+
+// NewCatalogue returns the catalogue that renders from cat and checks params with declared.
+func NewCatalogue(cat *i18n.Catalog, declared Declarations) Catalogue {
+	return Catalogue{cat: cat, declared: declared}
 }
 
 // LoadCatalogue builds the catalogue of the locales directory of fsys, checking params with fields.
 func LoadCatalogue(fsys fs.FS, fields func(Key) []string) Catalogue {
 	cat, err := language.LoadCatalog(nil, fsys)
 	if err != nil {
-		return Catalogue{fields: fields, err: fmt.Errorf("%w: %w", ErrLocales, err)}
+		return Broken(fmt.Errorf("%w: %w", ErrLocales, err))
 	}
-	return Catalogue{cat: cat, fields: fields}
+	return NewCatalogue(cat, func(key Key) ([]string, bool) { return fields(key), true })
 }
 
 // Broken returns a catalogue whose every lookup fails with err.
@@ -51,10 +60,16 @@ func (c Catalogue) Text(lang i18n.Language, key Key, params Params) (string, err
 	if c.err != nil {
 		return "", c.err
 	}
+	if c.cat == nil {
+		return "", ErrLocales
+	}
 	if !c.cat.Has(string(key)) {
 		return "", fmt.Errorf("%q: %w", key, ErrUndeclaredKey)
 	}
-	fields := c.fields(key)
+	fields, declared := c.declared(key)
+	if !declared {
+		return c.cat.Message(lang, string(key), formatted(lang, params))
+	}
 	if !namesExactly(fields, params) {
 		detail := ParamsError{key: key, declared: fields, given: slices.Sorted(maps.Keys(params))}
 		return "", fmt.Errorf("%w: %w", ErrParamsMismatch, detail)
@@ -86,7 +101,7 @@ func (t *Translator) Lang() i18n.Language {
 
 // Text renders key with params, or returns the key itself and keeps the failure.
 func (t *Translator) Text(key Key, params Params) string {
-	text, err := t.cat.Text(t.lang, key, params)
+	text, err := t.Render(key, params)
 	if err != nil {
 		if t.err == nil {
 			t.err = err
@@ -94,6 +109,11 @@ func (t *Translator) Text(key Key, params Params) string {
 		return string(key)
 	}
 	return text
+}
+
+// Render renders key with params and returns its failure instead of keeping it.
+func (t *Translator) Render(key Key, params Params) (string, error) {
+	return t.cat.Text(t.lang, key, params)
 }
 
 // Err returns the first failure of a render, or nil.

@@ -14,13 +14,13 @@ import (
 
 var (
 	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
-	ErrCloneUnsupported = localized.NewSentinel(clitext.HostErrCloneUnsupported, "clone is not supported on this host: create the project locally first, then create the session with --host")
+	ErrCloneUnsupported = localized.CauseError("clone is not supported on this host: create the project locally first, then create the session with --host")
 	// ErrMCPBusy is returned when another MCP change keeps the MCP slot until the operation deadline.
 	ErrMCPBusy = localized.NewSentinel(clitext.HostErrMCPBusy, "another MCP change is still running: wait for it to finish, then run the command again")
 	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
-	ErrWorkspaceTaken = localized.NewSentinel(clitext.HostErrWorkspaceTaken, "the session folder is still the folder of another session")
+	ErrWorkspaceTaken = localized.CauseError("the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
-	ErrWorkspaceShared = localized.NewSentinel(clitext.HostErrWorkspaceShared, "the session folder is also the folder of another session")
+	ErrWorkspaceShared = localized.CauseError("the session folder is also the folder of another session")
 	// ErrConflictingChannel is returned when channel-id and under are both given.
 	ErrConflictingChannel = localized.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
@@ -36,11 +36,11 @@ var (
 	// ErrMissingNewName is returned when a rename omits the new name.
 	ErrMissingNewName = localized.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
 	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
-	ErrAgentHasTokens = localized.NewSentinel(clitext.HostErrAgentHasBot, "agent has bot tokens")
+	ErrAgentHasTokens = localized.CauseError("agent has bot tokens")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
-	ErrSessionCloseUnsaved = localized.NewSentinel(clitext.SessionCloseUnsaved, "the session is stopped and still listed, because its removal was not saved")
+	ErrSessionCloseUnsaved = localized.CauseError("the session is stopped and still listed, because its removal was not saved")
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
-	ErrSessionWorkdirGone = localized.NewSentinel(clitext.SessionWorkdirGone, "the session folder no longer exists")
+	ErrSessionWorkdirGone = localized.CauseError("the session folder no longer exists")
 	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
 	ErrAgentMCPRemoved = localized.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
 	// ErrMissingPath is returned when a command omits the path it operates on.
@@ -48,7 +48,7 @@ var (
 	// ErrMissingSoul is returned when an agent is created without a soul.
 	ErrMissingSoul = localized.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
 	// ErrUnsupportedLang is returned when /set lang names a language outside en, fr and auto.
-	ErrUnsupportedLang = localized.NewSentinel(clitext.HostErrUnsupportedLang, "unsupported language, use "+language.Choices())
+	ErrUnsupportedLang = localized.CauseError("unsupported language, use " + language.Choices())
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.

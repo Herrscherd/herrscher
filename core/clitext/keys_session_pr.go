@@ -2,18 +2,25 @@ package clitext
 
 // Help keys of the session pr verbs.
 const (
-	CmdHelpSessionPROpen     = "cli.help.cmd.session.pr.open"
-	CmdHelpSessionPRStatus   = "cli.help.cmd.session.pr.status"
-	CmdHelpSessionPRShow     = "cli.help.cmd.session.pr.show"
-	CmdHelpSessionPRChecks   = "cli.help.cmd.session.pr.checks"
-	CmdHelpSessionPRComments = "cli.help.cmd.session.pr.comments"
-	CmdParamSessionPRName    = "cli.help.param.session.pr.name"
-	CmdParamSessionPRTitle   = "cli.help.param.session.pr.title"
-	CmdParamSessionPRBody    = "cli.help.param.session.pr.body"
-	CmdParamSessionPRBase    = "cli.help.param.session.pr.base"
-	CmdParamSessionPRDraft   = "cli.help.param.session.pr.draft"
-	CmdHelpSessionEnd        = "cli.help.cmd.session.end"
-	CmdParamSessionEndName   = "cli.help.param.session.end.name"
+	CmdHelpSessionPROpen      = "cli.help.cmd.session.pr.open"
+	CmdHelpSessionPRStatus    = "cli.help.cmd.session.pr.status"
+	CmdHelpSessionPRShow      = "cli.help.cmd.session.pr.show"
+	CmdHelpSessionPRChecks    = "cli.help.cmd.session.pr.checks"
+	CmdHelpSessionPRComments  = "cli.help.cmd.session.pr.comments"
+	CmdParamSessionPRName     = "cli.help.param.session.pr.name"
+	CmdParamSessionPRTitle    = "cli.help.param.session.pr.title"
+	CmdParamSessionPRBody     = "cli.help.param.session.pr.body"
+	CmdParamSessionPRBase     = "cli.help.param.session.pr.base"
+	CmdParamSessionPRDraft    = "cli.help.param.session.pr.draft"
+	CmdHelpSessionPRReady     = "cli.help.cmd.session.pr.ready"
+	CmdHelpSessionPRResolve   = "cli.help.cmd.session.pr.resolve"
+	CmdHelpSessionPRLine      = "cli.help.cmd.session.pr.comment_line"
+	CmdParamSessionPRPath     = "cli.help.param.session.pr.path"
+	CmdParamSessionPRLine     = "cli.help.param.session.pr.line"
+	CmdParamSessionPRSide     = "cli.help.param.session.pr.side"
+	CmdParamSessionPRLineBody = "cli.help.param.session.pr.line_body"
+	CmdHelpSessionEnd         = "cli.help.cmd.session.end"
+	CmdParamSessionEndName    = "cli.help.param.session.end.name"
 
 	SessionPROpened            = "cli.session.pr.opened"
 	SessionPROpenedUnrecorded  = "cli.session.pr.opened_unrecorded"
@@ -44,6 +51,13 @@ const (
 	SessionPRRateLimited       = "cli.session.pr.rate_limited"
 	SessionPRTimedOut          = "cli.session.pr.timed_out"
 	SessionPRReplyNotRecorded  = "cli.session.pr.reply_not_recorded"
+	SessionPRMarkedReady       = "cli.session.pr.marked_ready"
+	SessionPRThreadResolved    = "cli.session.pr.thread_resolved"
+	SessionPRLineCommented     = "cli.session.pr.line_commented"
+	SessionPRHeadStale         = "cli.session.pr.head_stale"
+	SessionPRBadSide           = "cli.session.pr.bad_side"
+	SessionPRBadLine           = "cli.session.pr.bad_line"
+	SessionPRReviewUnsupported = "cli.session.pr.review_unsupported"
 	SessionPRForgeMissing      = "cli.session.pr.forge_missing"
 	SessionPRPagesExceeded     = "cli.session.pr.pages_exceeded"
 	SessionPRFailed            = "cli.session.pr.failed"
@@ -105,18 +119,25 @@ const (
 
 func sessionPRKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpSessionPROpen:     nil,
-		CmdHelpSessionPRStatus:   nil,
-		CmdHelpSessionPRShow:     nil,
-		CmdHelpSessionPRChecks:   nil,
-		CmdHelpSessionPRComments: nil,
-		CmdParamSessionPRName:    nil,
-		CmdParamSessionPRTitle:   nil,
-		CmdParamSessionPRBody:    nil,
-		CmdParamSessionPRBase:    nil,
-		CmdParamSessionPRDraft:   nil,
-		CmdHelpSessionEnd:        nil,
-		CmdParamSessionEndName:   nil,
+		CmdHelpSessionPROpen:      nil,
+		CmdHelpSessionPRStatus:    nil,
+		CmdHelpSessionPRShow:      nil,
+		CmdHelpSessionPRChecks:    nil,
+		CmdHelpSessionPRComments:  nil,
+		CmdParamSessionPRName:     nil,
+		CmdParamSessionPRTitle:    nil,
+		CmdParamSessionPRBody:     nil,
+		CmdParamSessionPRBase:     nil,
+		CmdParamSessionPRDraft:    nil,
+		CmdHelpSessionPRReady:     nil,
+		CmdHelpSessionPRResolve:   nil,
+		CmdHelpSessionPRLine:      nil,
+		CmdParamSessionPRPath:     nil,
+		CmdParamSessionPRLine:     nil,
+		CmdParamSessionPRSide:     nil,
+		CmdParamSessionPRLineBody: nil,
+		CmdHelpSessionEnd:         nil,
+		CmdParamSessionEndName:    nil,
 
 		SessionPROpened:            {ParamName, ParamNumber, ParamURL},
 		SessionPROpenedUnrecorded:  {ParamName, ParamNumber, ParamURL, ParamErr},
@@ -147,6 +168,13 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRRateLimited:       {ParamReset},
 		SessionPRTimedOut:          nil,
 		SessionPRReplyNotRecorded:  nil,
+		SessionPRMarkedReady:       {ParamNumber},
+		SessionPRThreadResolved:    {ParamNumber},
+		SessionPRLineCommented:     {ParamNumber, ParamPath, ParamLine},
+		SessionPRHeadStale:         {ParamName, ParamNumber},
+		SessionPRBadSide:           {ParamValue},
+		SessionPRBadLine:           {ParamValue},
+		SessionPRReviewUnsupported: {ParamForge},
 		SessionPRForgeMissing:      nil,
 		SessionPRPagesExceeded:     {ParamPages},
 		SessionPRFailed:            {ParamErr},

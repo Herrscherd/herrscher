@@ -88,9 +88,12 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 func TestAHostTypeRefusesTheLevelAboveItsDeclarationToTheRolesThatHoldIt(t *testing.T) {
 	reg := operatorRegistryForTest(t)
 	types := map[string][]string{
-		"session send":          {"session", "send"},
-		"session pr reply":      {"session", "pr", "reply"},
-		"session issue comment": {"session", "issue", "comment"},
+		"session send":            {"session", "send"},
+		"session pr reply":        {"session", "pr", "reply"},
+		"session pr ready":        {"session", "pr", "ready"},
+		"session pr resolve":      {"session", "pr", "resolve"},
+		"session pr comment-line": {"session", "pr", "comment-line"},
+		"session issue comment":   {"session", "issue", "comment"},
 	}
 	for name, path := range types {
 		declared := reg.AccessOf(path)

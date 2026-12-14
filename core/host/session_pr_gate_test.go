@@ -73,6 +73,9 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 		{name: "checks", args: []string{verbPRChecks, "--name", "alpha"}, recorded: true, effect: contracts.EffectRead},
 		{name: "comments", args: []string{verbPRComments, "--name", "alpha"}, recorded: true, effect: contracts.EffectRead},
 		{name: "reply", args: []string{verbPRReply, "--name", "alpha", "--thread", "t", "--body", "b"}, recorded: true, effect: contracts.EffectWrite},
+		{name: "ready", args: []string{verbPRReady, "--name", "alpha"}, recorded: true, effect: contracts.EffectWrite},
+		{name: "resolve", args: []string{verbPRResolve, "--name", "alpha", "--thread", "t"}, recorded: true, effect: contracts.EffectWrite},
+		{name: "comment-line", args: []string{verbPRCommentLine, "--name", "alpha", "--path", "a.go", "--line", "3", "--body", "b"}, recorded: true, effect: contracts.EffectWrite},
 		{name: "open", args: []string{verbPROpen, "--name", "alpha", "--title", "T"}, effect: contracts.EffectSend},
 	}
 	for _, tc := range cases {

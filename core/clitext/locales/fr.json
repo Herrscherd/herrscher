@@ -7492,6 +7492,76 @@
     "other": "réponse postée dans un fil de revue de la pull request #{{.Number}}"
   },
   {
+    "id": "cli.help.cmd.session.pr.ready",
+    "description": "Help of the command session pr ready",
+    "other": "passer la pull request brouillon d'une session en prête pour revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.resolve",
+    "description": "Help of the command session pr resolve",
+    "other": "résoudre un fil de revue de la pull request d'une session"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.comment_line",
+    "description": "Help of the command session pr comment-line",
+    "other": "commenter une ligne du diff de la pull request d'une session, sur la tête connue de la session"
+  },
+  {
+    "id": "cli.help.param.session.pr.path",
+    "description": "Help of the parameter path of session pr comment-line",
+    "other": "le chemin du fichier dans le diff, relatif à la racine du dépôt"
+  },
+  {
+    "id": "cli.help.param.session.pr.line",
+    "description": "Help of the parameter line of session pr comment-line",
+    "other": "le numéro de la ligne dans le fichier, à partir de 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.side",
+    "description": "Help of the parameter side of session pr comment-line",
+    "other": "le côté du diff où la ligne est lue : left ou right (right par défaut)"
+  },
+  {
+    "id": "cli.help.param.session.pr.line_body",
+    "description": "Help of the parameter body of session pr comment-line",
+    "other": "le commentaire, en Markdown"
+  },
+  {
+    "id": "cli.session.pr.marked_ready",
+    "description": "Reply of session pr ready",
+    "other": "pull request #{{.Number}} prête pour revue"
+  },
+  {
+    "id": "cli.session.pr.thread_resolved",
+    "description": "Reply of session pr resolve",
+    "other": "fil de revue résolu dans la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.line_commented",
+    "description": "Reply of session pr comment-line",
+    "other": "ligne {{.Path}}:{{.Line}} commentée dans la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.head_stale",
+    "description": "Error: the head of the pull request is not the one the session knows, or moved since it was read, so the line comment is not posted",
+    "other": "la tête de la pull request #{{.Number}} de la session {{.Name}} est inconnue ou a bougé depuis sa lecture : relancer `session pr status --name {{.Name}}` pour la rafraîchir, puis commenter à nouveau"
+  },
+  {
+    "id": "cli.session.pr.bad_side",
+    "description": "Error: the side of a line comment is not left or right",
+    "other": "un côté du diff est left ou right, pas {{.Value}}"
+  },
+  {
+    "id": "cli.session.pr.bad_line",
+    "description": "Error: the line of a line comment is not a number from 1",
+    "other": "une ligne est un nombre à partir de 1, pas {{.Value}}"
+  },
+  {
+    "id": "cli.session.pr.review_unsupported",
+    "description": "Error: the forge plugin does not implement the review port",
+    "other": "le plugin de forge {{.Forge}} ne sait pas faire avancer une pull request en revue"
+  },
+  {
     "id": "cli.health.facts.rtk",
     "description": "Faits de la sonde rtk quand rtk est installé",
     "other": "rtk {{.Version}} : les agents peuvent faire condenser leur sortie Bash par rtk, désactivé par défaut et par agent"

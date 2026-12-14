@@ -124,7 +124,7 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.endVerb(reg))...)
+	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.readyVerb(), p.resolveVerb(), p.commentLineVerb(), p.endVerb(reg))...)
 }
 
 func (p sessionPRs) openVerb() contracts.Cmd {

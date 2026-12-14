@@ -849,7 +849,7 @@ func TestGitRefusalWrappedByCheckpointReadsInFrench(t *testing.T) {
 
 func requireHostWrap(t *testing.T, err error) *hostWrapError {
 	t.Helper()
-	wrapped, isHostWrap := err.(*hostWrapError)
+	wrapped, isHostWrap := errors.AsType[*hostWrapError](err)
 	if !isHostWrap {
 		t.Fatalf("wrapHost returned %T, want *hostWrapError", err)
 	}

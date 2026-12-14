@@ -139,7 +139,7 @@ R4. L'effet ne s'hérite pas. Une famille n'en a pas, donc `ui` ne peut pas dire
 
 R5. Les accès des sessions se résolvent par le nœud, puis son parent, puis la racine. Une session n'est pas jugée par le rôle minimum : elle est jugée par son accès (`Sessions` ou `Stewards`), §4.
 
-R6. Une erreur de construction est une erreur de montage, jamais un `panic`. Le montage renvoie l'erreur, et le test de chaque arbre échoue en CI.
+R6. Une erreur de construction est une erreur de montage, jamais un `panic`. Le montage renvoie l'erreur, et le test de chaque arbre échoue en CI. L'absence d'accès d'un plugin n'est pas une erreur de construction avant la PR I8 : c'est une décision d'autorisation (§8.1).
 
 ### Racines
 

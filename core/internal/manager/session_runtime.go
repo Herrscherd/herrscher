@@ -58,6 +58,13 @@ func (h *Handler) chooseRuntime(input contracts.Input) (runtimeChoice, error) {
 		runtime.backend = "stream"
 	}
 	runtime.agent, _ = input.Lookup("agent")
+	if runtime.agent == "" {
+		defaultAgent, err := h.defaultAgent()
+		if err != nil {
+			return runtimeChoice{}, err
+		}
+		runtime.agent = defaultAgent
+	}
 	runtime.vendor, _ = input.Lookup("vendor")
 	model, _ := input.Lookup("model")
 	agentModel, agentBackend := h.agentDefaults(runtime.agent)

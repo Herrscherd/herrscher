@@ -11,6 +11,12 @@ const (
 	HostAgentCreated                = "cli.host.agent.created"
 	HostAgentListEmpty              = "cli.host.agent.list_empty"
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
+	HostAgentRenamed                = "cli.host.agent.renamed"
+	HostAgentDeleted                = "cli.host.agent.deleted"
+	HostAgentFieldSet               = "cli.host.agent.field_set"
+	HostAgentBudgetSet              = "cli.host.agent.budget_set"
+	HostAgentDefaultSet             = "cli.host.agent.default_set"
+	HostAgentDefaultCleared         = "cli.host.agent.default_cleared"
 	HostAgentReplySet               = "cli.host.agent.reply_set"
 	HostAgentShowReply              = "cli.host.agent.show_reply"
 	HostAgentShowChannels           = "cli.host.agent.show_channels"
@@ -92,6 +98,8 @@ const (
 	HostServiceRebuildFailed        = "cli.host.service.rebuilt_restart_failed"
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
+	HostErrAgentValue               = "cli.host.err.agent_value"
+	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
 	HostErrMissingTo                = "cli.host.err.missing_to"
 	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
 	HostErrConflictingPlacement     = "cli.host.err.conflicting_placement"
@@ -187,6 +195,12 @@ func hostKeys() map[Key][]string {
 		HostAgentCreated:                {ParamName, ParamHome},
 		HostAgentListEmpty:              nil,
 		HostAgentSoulUpdated:            {ParamName},
+		HostAgentRenamed:                {ParamName, ParamNewName},
+		HostAgentDeleted:                {ParamName},
+		HostAgentFieldSet:               {ParamName, ParamField},
+		HostAgentBudgetSet:              {ParamName},
+		HostAgentDefaultSet:             {ParamName},
+		HostAgentDefaultCleared:         nil,
 		HostAgentReplySet:               {ParamName, ParamRule},
 		HostAgentShowReply:              {ParamRule},
 		HostAgentShowChannels:           {ParamChannels},
@@ -278,6 +292,8 @@ func hostKeys() map[Key][]string {
 		HostErrMissingName:              nil,
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
+		HostErrAgentValue:               {ParamField, ParamValue},
+		HostErrAgentHasBot:              {ParamName},
 		HostErrMissingTo:                nil,
 		HostErrConflictingChannel:       nil,
 		HostErrConflictingPlacement:     nil,

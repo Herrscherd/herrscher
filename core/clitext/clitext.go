@@ -179,6 +179,8 @@ const (
 	ParamDetail     = "Detail"
 	ParamKey        = "Key"
 	ParamName       = "Name"
+	ParamField      = "Field"
+	ParamNewName    = "NewName"
 	ParamKind       = "Kind"
 	ParamPrefix     = "Prefix"
 	ParamOffset     = "Offset"

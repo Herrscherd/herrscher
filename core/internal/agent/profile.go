@@ -1,0 +1,305 @@
+package agent
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+)
+
+const (
+	descriptionFile     = "description"
+	colorFile           = "color"
+	avatarFile          = "avatar"
+	languageFile        = "language"
+	accountFallbackFile = "account-fallback"
+	defaultAgentFile    = "default-agent"
+)
+
+var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// ProfileValueError reports a profile value the store refuses to write, naming
+// the field it belongs to and the value as given.
+type ProfileValueError struct {
+	Field string
+	Value string
+}
+
+func (e *ProfileValueError) Error() string {
+	return fmt.Sprintf("invalid %s %q", e.Field, e.Value)
+}
+
+// ParseAccountFallback reads the per-agent account fallback switch. An empty
+// text or inherit leaves the daemon default in force; on and off override it.
+func ParseAccountFallback(text string) (Switch, error) {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "inherit" {
+		return SwitchInherit, nil
+	}
+	value := ParseSwitch(trimmed)
+	if value == SwitchUnknown {
+		return SwitchUnknown, &ProfileValueError{Field: accountFallbackFile, Value: text}
+	}
+	return value, nil
+}
+
+// Rename moves the home of an existing agent to newName. It refuses a newName
+// that is unsafe or already taken, and the default agent follows the rename.
+func (s *Store) Rename(name, newName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	oldHome, err := s.home(name)
+	if err != nil {
+		return err
+	}
+	if !validateName(newName) {
+		return &InvalidNameError{Name: newName}
+	}
+	newHome := filepath.Join(s.root, newName)
+	_, statErr := os.Lstat(newHome)
+	if statErr == nil {
+		return &ExistsError{Name: newName}
+	}
+	if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Errorf("inspect agent %s: %w", newName, statErr)
+	}
+	if err = os.Rename(oldHome, newHome); err != nil {
+		return fmt.Errorf("rename agent %s: %w", name, err)
+	}
+	defaultName, err := s.defaultLocked()
+	if err != nil {
+		return err
+	}
+	if defaultName == name {
+		return s.writeDefaultLocked(newName)
+	}
+	return nil
+}
+
+// Delete removes the home of an existing agent with everything in it. When the
+// agent was the default, the default is cleared.
+func (s *Store) Delete(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	home, err := s.home(name)
+	if err != nil {
+		return err
+	}
+	if err = os.RemoveAll(home); err != nil {
+		return fmt.Errorf("delete agent %s: %w", name, err)
+	}
+	defaultName, err := s.defaultLocked()
+	if err != nil {
+		return err
+	}
+	if defaultName == name {
+		return s.writeDefaultLocked("")
+	}
+	return nil
+}
+
+// SetDescription writes the one-line description of an existing agent. An empty
+// text clears it.
+func (s *Store) SetDescription(name, text string) error {
+	trimmed := strings.TrimSpace(text)
+	if strings.ContainsAny(trimmed, "\r\n") {
+		return &ProfileValueError{Field: descriptionFile, Value: text}
+	}
+	return s.setProfileFile(name, descriptionFile, trimmed)
+}
+
+// SetColor writes the color of an existing agent as #rrggbb. An empty text clears it.
+func (s *Store) SetColor(name, color string) error {
+	trimmed := strings.TrimSpace(color)
+	if trimmed != "" && !colorPattern.MatchString(trimmed) {
+		return &ProfileValueError{Field: colorFile, Value: color}
+	}
+	return s.setProfileFile(name, colorFile, trimmed)
+}
+
+// SetAvatar writes the avatar of an existing agent, one word such as an emoji or
+// an identifier. An empty text clears it.
+func (s *Store) SetAvatar(name, avatar string) error {
+	trimmed := strings.TrimSpace(avatar)
+	if strings.ContainsFunc(trimmed, unicode.IsSpace) {
+		return &ProfileValueError{Field: avatarFile, Value: avatar}
+	}
+	return s.setProfileFile(name, avatarFile, trimmed)
+}
+
+// SetLanguage writes the language of an existing agent, a language the catalog
+// knows. An empty text clears it.
+func (s *Store) SetLanguage(name, lang string) error {
+	trimmed := strings.TrimSpace(lang)
+	if trimmed != "" {
+		if _, err := i18n.ParseLanguage(trimmed); err != nil {
+			return &ProfileValueError{Field: languageFile, Value: lang}
+		}
+	}
+	return s.setProfileFile(name, languageFile, trimmed)
+}
+
+// SetTags replaces the tags of an existing agent. A tag is one word without a
+// comma. An empty list clears them.
+func (s *Store) SetTags(name string, tags []string) error {
+	for _, tag := range tags {
+		if tag == "" || strings.ContainsFunc(tag, isTagSeparator) {
+			return &ProfileValueError{Field: tagsFile, Value: tag}
+		}
+	}
+	return s.setProfileFile(name, tagsFile, strings.Join(tags, " "))
+}
+
+func isTagSeparator(char rune) bool {
+	return char == ',' || unicode.IsSpace(char)
+}
+
+// SetModel writes the model of an existing agent. An empty text clears it.
+func (s *Store) SetModel(name, model string) error {
+	trimmed := strings.TrimSpace(model)
+	if trimmed != "" && !validModelName(trimmed) {
+		return &ProfileValueError{Field: modelFile, Value: model}
+	}
+	return s.setProfileFile(name, modelFile, trimmed)
+}
+
+// SetHost writes the default host of an existing agent. An empty text clears it.
+func (s *Store) SetHost(name, host string) error {
+	return s.setWordFile(name, hostFile, host)
+}
+
+// SetAccount writes the default account of an existing agent. An empty text clears it.
+func (s *Store) SetAccount(name, account string) error {
+	return s.setWordFile(name, accountFile, account)
+}
+
+func (s *Store) setWordFile(name, file, value string) error {
+	trimmed := strings.TrimSpace(value)
+	if strings.ContainsFunc(trimmed, unicode.IsSpace) {
+		return &ProfileValueError{Field: file, Value: value}
+	}
+	return s.setProfileFile(name, file, trimmed)
+}
+
+// SetAccountFallback writes the account fallback switch of an existing agent.
+// SwitchInherit removes the file, so the daemon default applies again.
+func (s *Store) SetAccountFallback(name string, value Switch) error {
+	switch value {
+	case SwitchInherit:
+		return s.setProfileFile(name, accountFallbackFile, "")
+	case SwitchOn:
+		return s.setProfileFile(name, accountFallbackFile, "on")
+	case SwitchOff:
+		return s.setProfileFile(name, accountFallbackFile, "off")
+	case SwitchUnknown:
+	}
+	return &ProfileValueError{Field: accountFallbackFile, Value: "invalid"}
+}
+
+// SetMemoryBudget writes the memory recall budget of an existing agent. A
+// negative cap is refused before anything is written.
+func (s *Store) SetMemoryBudget(name string, budget MemoryBudget) error {
+	if budget.RecallTokens < 0 {
+		return &ProfileValueError{Field: "recallTokens", Value: strconv.Itoa(budget.RecallTokens)}
+	}
+	return s.setJSONFile(name, memoryBudgetFile, budget)
+}
+
+// SetSkillsBudget writes the skills budget of an existing agent. A negative cap
+// is refused before anything is written.
+func (s *Store) SetSkillsBudget(name string, budget SkillsBudget) error {
+	if budget.MenuTokens < 0 {
+		return &ProfileValueError{Field: "menuTokens", Value: strconv.Itoa(budget.MenuTokens)}
+	}
+	if budget.ExpansionTokens < 0 {
+		return &ProfileValueError{Field: "expansionTokens", Value: strconv.Itoa(budget.ExpansionTokens)}
+	}
+	return s.setJSONFile(name, skillsBudgetFile, budget)
+}
+
+// Default returns the name of the default agent, or the empty string when none
+// is set.
+func (s *Store) Default() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.defaultLocked()
+}
+
+// SetDefault makes an existing agent the default. An empty name clears the default.
+func (s *Store) SetDefault(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if name == "" {
+		return s.writeDefaultLocked("")
+	}
+	if _, err := s.home(name); err != nil {
+		return err
+	}
+	return s.writeDefaultLocked(name)
+}
+
+func (s *Store) defaultLocked() (string, error) {
+	buf, err := os.ReadFile(filepath.Join(s.root, defaultAgentFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read default agent: %w", err)
+	}
+	return strings.TrimSpace(string(buf)), nil
+}
+
+func (s *Store) writeDefaultLocked(name string) error {
+	path := filepath.Join(s.root, defaultAgentFile)
+	if name == "" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("clear default agent: %w", err)
+		}
+		return nil
+	}
+	return atomicfile.Write(path, []byte(name), fileMode)
+}
+
+func (s *Store) setProfileFile(name, file, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	home, err := s.home(name)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(home, file)
+	if value == "" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("clear %s: %w", file, err)
+		}
+		return nil
+	}
+	atomicfile.SweepLogged(path)
+	return atomicfile.Write(path, []byte(value), fileMode)
+}
+
+func (s *Store) setJSONFile(name, file string, value any) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	home, err := s.home(name)
+	if err != nil {
+		return err
+	}
+	buf, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", file, err)
+	}
+	path := filepath.Join(home, file)
+	atomicfile.SweepLogged(path)
+	return atomicfile.Write(path, buf, fileMode)
+}

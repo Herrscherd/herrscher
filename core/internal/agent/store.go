@@ -249,7 +249,7 @@ func readRTK(home string) bool {
 	return strings.EqualFold(strings.TrimSpace(string(buf)), "on")
 }
 
-func readSwitchValue(home, file string) string {
+func readTrimmed(home, file string) string {
 	buf, err := os.ReadFile(filepath.Join(home, file))
 	if err != nil {
 		return ""
@@ -271,10 +271,10 @@ func ParseSwitch(value string) Switch {
 }
 
 func readAgent(name, home string) Agent {
-	value := readSwitchValue(home, ContextDeltaFile)
-	stable := readSwitchValue(home, StablePrefixFile)
+	value := readTrimmed(home, ContextDeltaFile)
+	stable := readTrimmed(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile))}
 }
 
 func readHost(home string) string {

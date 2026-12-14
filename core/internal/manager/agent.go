@@ -51,33 +51,7 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 		return contracts.Result{}, err
 	}
 	if input.JSON {
-		type row struct {
-			Name      string   `json:"name"`
-			Home      string   `json:"home"`
-			Tags      []string `json:"tags"`
-			Backend   string   `json:"backend"`
-			Soul      string   `json:"soul"`
-			SoulError string   `json:"soul_error,omitempty"`
-		}
-		rows := make([]row, 0, len(agents))
-		for i := range agents {
-			listed := &agents[i]
-			tags := listed.Tags
-			if tags == nil {
-				tags = []string{}
-			}
-			soul, soulErr := h.agents.Soul(listed.Name)
-			item := row{Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul}
-			if soulErr != nil {
-				item.SoulError = soulErr.Error()
-			}
-			rows = append(rows, item)
-		}
-		buf, err := json.Marshal(rows)
-		if err != nil {
-			return contracts.Result{}, err
-		}
-		return contracts.DataResult(string(buf)), nil
+		return h.agentListJSON(agents)
 	}
 	if len(agents) == 0 {
 		return contracts.DataResult(h.text(clitext.HostAgentListEmpty, nil)), nil
@@ -92,11 +66,14 @@ func (h *Handler) agentListRun(_ context.Context, input contracts.Input) (contra
 }
 
 type agentView struct {
-	agent    agent.Agent
-	soul     string
-	reply    contracts.ReplyRule
-	channels []agent.Channel
-	tokens   map[string]bool
+	agent     agent.Agent
+	soul      string
+	reply     contracts.ReplyRule
+	channels  []agent.Channel
+	tokens    map[string]bool
+	memory    agent.MemoryBudget
+	skills    agent.SkillsBudget
+	isDefault bool
 }
 
 func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -120,7 +97,19 @@ func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contra
 	if err != nil {
 		return contracts.Result{}, h.labelled("read channels", clitext.HostErrReadVoice, err)
 	}
-	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name)}
+	memory, err := h.agents.MemoryBudget(candidate.Name)
+	if err != nil {
+		return contracts.Result{}, h.labelled("read memory budget", clitext.HostErrReadVoice, err)
+	}
+	skills, err := h.agents.SkillsBudget(candidate.Name)
+	if err != nil {
+		return contracts.Result{}, h.labelled("read skills budget", clitext.HostErrReadVoice, err)
+	}
+	defaultName, err := h.defaultAgent()
+	if err != nil {
+		return contracts.Result{}, h.labelled("read default agent", clitext.HostErrReadVoice, err)
+	}
+	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name), memory: memory, skills: skills, isDefault: defaultName == candidate.Name}
 	if input.JSON {
 		return h.agentShowJSON(view)
 	}
@@ -137,16 +126,33 @@ func (h *Handler) agentShowJSON(view agentView) (contracts.Result, error) {
 		channelRefs = append(channelRefs, channel.String())
 	}
 	buf, err := json.Marshal(struct {
-		Name         string          `json:"name"`
-		Tags         []string        `json:"tags"`
-		Backend      string          `json:"backend"`
-		Soul         string          `json:"soul"`
-		Reply        string          `json:"reply"`
-		Channels     []string        `json:"channels"`
-		Tokens       map[string]bool `json:"tokens"`
-		ContextDelta string          `json:"contextDelta"`
-		StablePrefix string          `json:"stablePrefix"`
-	}{view.agent.Name, tags, view.agent.Backend, view.soul, view.reply.String(), channelRefs, view.tokens, switchWord(view.agent.ContextDelta), switchWord(view.agent.StablePrefix)})
+		agentProfileJSON
+
+		Name         string           `json:"name"`
+		Tags         []string         `json:"tags"`
+		Backend      string           `json:"backend"`
+		Soul         string           `json:"soul"`
+		Reply        string           `json:"reply"`
+		Channels     []string         `json:"channels"`
+		Tokens       map[string]bool  `json:"tokens"`
+		ContextDelta string           `json:"contextDelta"`
+		StablePrefix string           `json:"stablePrefix"`
+		MemoryBudget memoryBudgetJSON `json:"memoryBudget"`
+		SkillsBudget skillsBudgetJSON `json:"skillsBudget"`
+	}{
+		Name:             view.agent.Name,
+		Tags:             tags,
+		Backend:          view.agent.Backend,
+		Soul:             view.soul,
+		Reply:            view.reply.String(),
+		Channels:         channelRefs,
+		Tokens:           view.tokens,
+		ContextDelta:     switchWord(view.agent.ContextDelta),
+		StablePrefix:     switchWord(view.agent.StablePrefix),
+		MemoryBudget:     memoryBudgetJSON{RecallTokens: view.memory.RecallTokens},
+		SkillsBudget:     skillsBudgetJSON{MenuTokens: view.skills.MenuTokens, ExpansionTokens: view.skills.ExpansionTokens},
+		agentProfileJSON: profileJSON(&view.agent, view.isDefault),
+	})
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -296,4 +302,75 @@ func (h *Handler) agentSetSoulRun(_ context.Context, input contracts.Input) (con
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(h.text(clitext.HostAgentSoulUpdated, clitext.Params{clitext.ParamName: slugify(name)})), nil
+}
+
+type agentProfileJSON struct {
+	Description     string `json:"description"`
+	Color           string `json:"color"`
+	Avatar          string `json:"avatar"`
+	Language        string `json:"language"`
+	Model           string `json:"model"`
+	Host            string `json:"host"`
+	Account         string `json:"account"`
+	AccountFallback string `json:"accountFallback"`
+	Default         bool   `json:"default"`
+}
+
+type memoryBudgetJSON struct {
+	RecallTokens int `json:"recallTokens"`
+}
+
+type skillsBudgetJSON struct {
+	MenuTokens      int `json:"menuTokens"`
+	ExpansionTokens int `json:"expansionTokens"`
+}
+
+func profileJSON(current *agent.Agent, isDefault bool) agentProfileJSON {
+	return agentProfileJSON{
+		Description:     current.Description,
+		Color:           current.Color,
+		Avatar:          current.Avatar,
+		Language:        current.Language,
+		Model:           current.Model,
+		Host:            current.Host,
+		Account:         current.Account,
+		AccountFallback: switchWord(current.AccountFallback),
+		Default:         isDefault,
+	}
+}
+
+func (h *Handler) agentListJSON(agents []agent.Agent) (contracts.Result, error) {
+	type row struct {
+		agentProfileJSON
+
+		Name      string   `json:"name"`
+		Home      string   `json:"home"`
+		Tags      []string `json:"tags"`
+		Backend   string   `json:"backend"`
+		Soul      string   `json:"soul"`
+		SoulError string   `json:"soul_error,omitempty"`
+	}
+	defaultName, err := h.defaultAgent()
+	if err != nil {
+		return contracts.Result{}, h.labelled("read default agent", clitext.HostErrReadVoice, err)
+	}
+	rows := make([]row, 0, len(agents))
+	for i := range agents {
+		listed := &agents[i]
+		tags := listed.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		soul, soulErr := h.agents.Soul(listed.Name)
+		item := row{agentProfileJSON: profileJSON(listed, listed.Name == defaultName), Name: listed.Name, Home: listed.Home, Tags: tags, Backend: listed.Backend, Soul: soul}
+		if soulErr != nil {
+			item.SoulError = soulErr.Error()
+		}
+		rows = append(rows, item)
+	}
+	buf, err := json.Marshal(rows)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(buf)), nil
 }

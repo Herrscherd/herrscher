@@ -415,6 +415,42 @@ key (`my-agent` and `my_agent`) get no token at all, and the daemon says so once
 The daemon reads these tokens when it starts, so restart it after setting one.
 
 
+## Agent profile
+
+Every field of an agent's profile can be read and changed from the command
+line, and the daemon answers the same verbs for the desktop app. Each read
+takes `--json`.
+
+- `agent rename <name> --new-name <new>` and `agent delete <name>` move or
+  remove the agent's folder. Both are refused while a bot token is set for the
+  agent on any gateway: stop the token first, so no bot is left answering for a
+  name that no longer exists. A default agent follows a rename and is cleared
+  by a delete.
+- `agent set-description`, `set-color`, `set-avatar`, `set-language`,
+  `set-tags`, `set-model`, `set-host` and `set-account` each take `<name>` and
+  `--value`. An empty value clears the field. `set-color` takes `#rrggbb`.
+  `set-tags` takes a comma-separated list.
+- `agent set-fallback <name> --value on|off|inherit` sets the agent's account
+  fallback. `off` keeps its sessions on the account they were given, even when
+  the daemon balances accounts; `inherit` (the default) and `on` follow the
+  daemon setting.
+- `agent set-budget <name>` takes any of `--memory-recall`, `--skills-menu` and
+  `--skills-expansion`, each a number of tokens. Only the flags given change.
+- `agent set-default [<name>]` makes an agent the default, which a session
+  created without `--agent` uses. With no name it clears the default.
+
+`agent show <name> --json` returns the profile with the fields above: `name`,
+`description`, `color`, `avatar`, `language`, `tags`, `model`, `host`,
+`account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `default`,
+`memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
+`expansionTokens`), and the reply, channels, soul and token state described
+above. `agent list --json` returns one row per agent with `name`, `home`,
+`tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
+`model`, `host`, `account`, `accountFallback` and `default`.
+
+A value the daemon refuses, such as a color that is not `#rrggbb` or a budget
+that is negative, names its field and value and changes nothing.
+
 ## Files a backend sends back
 
 A backend that writes files during a turn, such as a chart or an image, declares

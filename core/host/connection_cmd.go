@@ -131,7 +131,7 @@ func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages 
 	for _, raw := range records {
 		var call keyproxy.Call
 		if err := json.Unmarshal(raw, &call); err != nil {
-			return "", err
+			continue
 		}
 		body.WriteString(replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),

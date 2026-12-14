@@ -36,7 +36,7 @@ func TestPRGitMasksCredentialsGitWritesToStderr(t *testing.T) {
 	shimGit(t, `printf '%s\n' 'fatal: unable to access https://user:s3cret-token@forge.example.test/x.git/' 'Authorization: Basic c2VjcmV0LWJhc2lj' >&2
 exit 128
 `)
-	_, err := prGit(t.Context(), t.TempDir(), nil, "ls-remote", "--heads", originRemote)
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse", "--verify", "HEAD")
 	var failed prGitFailedError
 	if !errors.As(err, &failed) {
 		t.Fatalf("prGit on a failing git = %v, want a prGitFailedError", err)
@@ -56,11 +56,11 @@ exit 128
 
 func TestPRGitErrorNamesTheVerbButNotItsArguments(t *testing.T) {
 	shimGit(t, "exit 1\n")
-	_, err := prGit(t.Context(), t.TempDir(), nil, "push", "https://user:s3cret-token@forge.example.test/x.git", "-m", "note s3cret-token")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse", "--verify", "https://user:s3cret-token@forge.example.test/x.git", "note s3cret-token")
 	if err == nil {
 		t.Fatal("prGit of a failing git succeeded")
 	}
-	if !strings.HasPrefix(err.Error(), "git push: ") || strings.Contains(err.Error(), "s3cret-token") {
+	if !strings.HasPrefix(err.Error(), "git rev-parse: ") || strings.Contains(err.Error(), "s3cret-token") {
 		t.Fatalf("prGit error = %q, want the verb and the exit status only", err)
 	}
 	if rendered := renderPRFailure(err); strings.Contains(rendered, "s3cret-token") {
@@ -70,7 +70,7 @@ func TestPRGitErrorNamesTheVerbButNotItsArguments(t *testing.T) {
 
 func TestPRGitWithoutStderrRendersTheExitStatus(t *testing.T) {
 	shimGit(t, "exit 3\n")
-	_, err := prGit(t.Context(), t.TempDir(), nil, "status")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse")
 	var failed prGitFailedError
 	if !errors.As(err, &failed) || failed.code != 3 {
 		t.Fatalf("prGit on git exiting 3 without stderr = %v, want a prGitFailedError with code 3", err)
@@ -85,7 +85,7 @@ func TestPRGitRendersMultilineControlOutputEscaped(t *testing.T) {
 	shimGit(t, `printf 'first line\n\033[31mred\a\n' >&2
 exit 1
 `)
-	_, err := prGit(t.Context(), t.TempDir(), nil, "status")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse")
 	rendered := renderPRFailure(err)
 	if strings.ContainsAny(rendered, "\x1b\a\n") {
 		t.Fatalf("session pr failure carries a raw control: %q", rendered)
@@ -99,7 +99,7 @@ exit 1
 
 func TestPRGitKeepsTheTailOfAHugeStderr(t *testing.T) {
 	shimGit(t, "head -c 200000 /dev/zero | tr '\\0' x >&2\nprintf 'tailmark\\n' >&2\nexit 1\n")
-	_, err := prGit(t.Context(), t.TempDir(), nil, "status")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse")
 	var failed prGitFailedError
 	if !errors.As(err, &failed) {
 		t.Fatalf("prGit on a failing git = %v, want a prGitFailedError", err)

@@ -179,6 +179,7 @@ func (t *sessionTable) Seed(session, task string) bool {
 }
 
 func (t *sessionTable) Notify(session string, notice contracts.Notice) bool {
+	t.notices.notice(session, notice)
 	driver := t.lookup(session)
 	if driver == nil {
 		return false

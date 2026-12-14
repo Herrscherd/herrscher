@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 
 	"github.com/zalando/go-keyring"
 
@@ -140,7 +141,7 @@ func TestDefaultMarksTheConnectionAndTheListShowsIt(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"})); err != nil {
+	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"})); err != nil {
 		t.Fatal(err)
 	}
 	rows := connectionRowsOf(t, catalog, st)
@@ -150,7 +151,7 @@ func TestDefaultMarksTheConnectionAndTheListShowsIt(t *testing.T) {
 }
 
 func TestDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
-	_, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "testbackend:gone"}))
+	_, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), connectionTestCatalog(t, ""), connectionInput(map[string]string{connRefParam: "testbackend:gone"}))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("default on an unknown connection gave %v, want ErrConnectionUnknown", err)
 	}
@@ -176,7 +177,7 @@ func TestAMarkOfAVanishedAccountNoLongerShowsAsDefault(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"})); err != nil {
+	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(filepath.Join(catalog.accounts, backendfixture.Kind, "max-1")); err != nil {

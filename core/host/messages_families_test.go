@@ -47,6 +47,7 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"turn": {
 			{"turn.budget_refused", map[string]any{"Reason": "daily"}, "tour refusé, plafond de budget atteint (daily) ; augmentez le plafond puis renvoyez le message", "turn refused, budget ceiling reached (daily); raise the ceiling, then resend the message"},
+			{"turn.member_left", map[string]any{"Name": "revue"}, "session revue arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session", "session revue stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"},
 		},
 		"models": {
 			{"models.cache_read", map[string]any{"Detail": "boom"}, "lecture du cache des modèles impossible : boom", "read model cache: boom"},

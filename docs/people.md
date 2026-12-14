@@ -10,7 +10,7 @@ On a machine with one person, nothing changes. The local person `local` exists
 from the first start, holds the `local` identity, and owns every session. No
 command or prompt appears for it. `herrscher whoami` adds three lines to the
 identity git gives: the person it acts for, the role it holds on the daemon, and
-the organisations, of which there are none yet.
+the organisations the person belongs to (see [Organisations](organisations.md)).
 
 ## Commands
 
@@ -209,8 +209,13 @@ So an operator linked to `sam` answers `sam`'s requests; an operator linked to
 channel it names no one. An owner answers any request. The local shell is the
 owner.
 
+## Organisations
+
+A person can belong to organisations, with the admin or member role there. The
+organisation is not a daemon role, and the roles of the daemon do not grant
+anything inside it. See [Organisations](organisations.md).
+
 ## Not in this page
 
-Organisations, their members and their roles come with the organisations work.
-Connecting an account to a person comes with the connections work. Inviting a
-person who is not yet on the daemon is later still.
+Connecting an account to a person is described in [Connections](connections.md).
+Inviting a person who is not yet on the daemon is later still.

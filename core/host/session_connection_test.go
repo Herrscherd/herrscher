@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -170,7 +171,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
+	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "revue", Vendor: backendfixture.Kind}); err != nil {

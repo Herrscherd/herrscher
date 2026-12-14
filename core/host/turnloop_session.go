@@ -60,6 +60,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	if gate != nil {
 		driver.gate = gate
 	}
+	driver.keepsAccess = sessionKeepsAccess(sessions.store, name)
 	driver.signIns = sessions.signIns
 	driver.signInStore = sessions.store
 	driver.signInKeeper = sessions.keeper

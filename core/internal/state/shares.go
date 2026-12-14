@@ -22,6 +22,8 @@ var (
 	ErrShareTargetUnknown = errors.New("herrscher: no person with that identifier: the share is not created")
 	// ErrShareKindUnsupported reports a share toward a kind of target the daemon does not keep yet.
 	ErrShareKindUnsupported = errors.New("herrscher: the daemon only shares a connection with a person")
+	// ErrSharePermission reports a share refused because its writer does not hold the right the caller asked for.
+	ErrSharePermission = errors.New("herrscher: the share was refused: its writer does not hold the right on this connection")
 )
 
 // Share lets a target use a connection at a level, within a scope. It is not a secret: it lives beside the connection marks.
@@ -53,16 +55,24 @@ func (s *State) SnapshotShares() []Share {
 func (s *State) ConnectionOwner(connID string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.ownerLocked(connID)
+}
+
+func (s *State) ownerLocked(connID string) string {
 	if idx := s.markIndexLocked(connID); idx >= 0 && s.ConnectionMarks[idx].Owner != "" {
 		return s.ConnectionMarks[idx].Owner
 	}
 	return LocalPersonID
 }
 
-// ShareOf returns the share a person holds on a connection, if one does.
+// ShareOf returns the share a person holds on a connection, if one does. It does not check that the person still has access to the connection: use RightOn for that.
 func (s *State) ShareOf(connID, person string) (Share, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.shareOfLocked(connID, person)
+}
+
+func (s *State) shareOfLocked(connID, person string) (Share, bool) {
 	for idx := range s.Shares {
 		share := s.Shares[idx]
 		if share.Connection == connID && share.Kind == ShareToPerson && share.Target == person {
@@ -76,6 +86,20 @@ func (s *State) ShareOf(connID, person string) (Share, bool) {
 func (s *State) PutShare(share Share, computed func() (map[string]bool, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.putShareLocked(share, computed)
+}
+
+// PutShareWhen stores a share only while permit accepts the right actor holds on its connection, the check and the write sharing one lock.
+func (s *State) PutShareWhen(share Share, computed func() (map[string]bool, error), actor string, permit func(Right) bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !permit(s.rightOnLocked(share.Connection, actor)) {
+		return ErrSharePermission
+	}
+	return s.putShareLocked(share, computed)
+}
+
+func (s *State) putShareLocked(share Share, computed func() (map[string]bool, error)) error {
 	if err := s.checkShareLocked(share, computed); err != nil {
 		return err
 	}
@@ -101,7 +125,13 @@ func (s *State) checkShareLocked(share Share, computed func() (map[string]bool, 
 	if !live[share.Connection] {
 		return fmt.Errorf("%w: %q", ErrConnectionUnknown, share.Connection)
 	}
-	return s.checkShareTargetLocked(share.Kind, share.Target)
+	if err := s.checkShareTargetLocked(share.Kind, share.Target); err != nil {
+		return err
+	}
+	if share.Kind == ShareToPerson && !s.rightOnLocked(share.Connection, share.Target).Kept {
+		return ErrConnectionNotMember
+	}
+	return nil
 }
 
 // RemoveShare forgets a share by its identifier.

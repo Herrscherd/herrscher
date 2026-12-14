@@ -86,7 +86,7 @@ func rewritePlugins(messages *clitext.Messages, errOut *errwriter.Writer, manife
 		return 1
 	}
 	if err := os.WriteFile(manifest, []byte(rendered), modeFile); err != nil {
-		errOut.Println(causedFailure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: manifest}))
+		errOut.Println(causedFailure(messages, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
 	return 0
@@ -101,7 +101,7 @@ func buildOrRestore(ctx context.Context, messages *clitext.Messages, errOut *err
 		}
 	}
 	if err := swapBinary(target); err != nil {
-		errOut.Println(causedFailure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: target}))
+		errOut.Println(causedFailure(messages, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: target}))
 		restoreAfterFailedBuild(messages, errOut, dir, saved)
 		return 1
 	}

@@ -87,7 +87,7 @@ func configCheck(messages *clitext.Messages, path string) (SectionCheck, bool) {
 	section := SectionCheck{Section: msg(messages, clitext.SetupSectionConfig, nil)}
 	cfg, err := config.Load(path)
 	if err != nil {
-		section.Tone, section.State = checkBad, msg(messages, clitext.SetupConfigUnreadable, clitext.Params{clitext.ParamDetail: err.Error()})
+		section.Tone, section.State = checkBad, msgCaused(messages, clitext.SetupConfigUnreadable, nil, err)
 		return section, true
 	}
 	if len(cfg.Ignored) == 0 {

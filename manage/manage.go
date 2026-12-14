@@ -162,7 +162,7 @@ func pluginAddRemove(ctx context.Context, messages *clitext.Messages, env plugin
 	}
 	if env.noBuild {
 		if writeErr := os.WriteFile(env.manifest, []byte(rendered), modeFile); writeErr != nil {
-			env.errOut.Println(causedFailure(messages, writeErr, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: env.manifest}))
+			env.errOut.Println(causedFailure(messages, writeErr, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: env.manifest}))
 			return 1
 		}
 		env.out.Println(changeLine(messages, sub, module, env.manifest))

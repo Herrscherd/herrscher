@@ -180,7 +180,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	options, err := h.parseSessionOptions(input, home)
+	options, err := h.parseSessionOptions(input, homeHasChatGateway(home, adopted))
 	if err != nil {
 		return createRequest{}, err
 	}
@@ -228,6 +228,13 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		mode:     mode,
 		shared:   input.Bool("shared"),
 	}, nil
+}
+
+func homeHasChatGateway(home state.HomeRef, adopted string) bool {
+	if home.ID == "" && adopted != "" {
+		return true
+	}
+	return state.KindOfHome(home.Type).HasChatGateway()
 }
 
 func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted string, terminalOnly bool) (state.HomeRef, channelAdmin, error) {

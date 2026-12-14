@@ -93,7 +93,7 @@ type ciHarness struct {
 
 func newCIHarness(t *testing.T) *ciHarness {
 	t.Helper()
-	return newCIHarnessOn(t, prStateWith(t, state.Session{Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}))
+	return newCIHarnessOn(t, prStateWith(t, state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}))
 }
 
 func newCIHarnessOn(t *testing.T, st *state.State) *ciHarness {

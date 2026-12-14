@@ -158,7 +158,7 @@ func moveInput(name, host string) contracts.Input {
 }
 
 func banyanOnBox() state.Session {
-	return state.Session{Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
+	return state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
 }
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
@@ -276,7 +276,7 @@ func TestMoveNeedsASessionAndAHost(t *testing.T) {
 }
 
 func TestMoveRefusesAScratchSessionBeforeTouchingAnyHost(t *testing.T) {
-	scratch := state.Session{Name: "alpha", Vendor: backendfixture.Kind}
+	scratch := state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind}
 	if _, err := (hostPlacer{}).moveTargetFor(scratch, "spare"); !errors.Is(err, errMoveScratch) {
 		t.Fatalf("err = %v, want errMoveScratch", err)
 	}

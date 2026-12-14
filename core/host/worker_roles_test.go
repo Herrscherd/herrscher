@@ -19,7 +19,7 @@ import (
 )
 
 func leadForRoles() state.Session {
-	return state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}
+	return state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}
 }
 
 func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *testing.T) {
@@ -204,7 +204,7 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 	var seeded []string
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
-		state.Session{Name: "lead", Project: "proj", Worktree: "/wt/lead"},
+		state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"},
 		&seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{

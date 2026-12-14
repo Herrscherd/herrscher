@@ -25,7 +25,7 @@ func gateHandler(t *testing.T, dir, grain, why string) *Handler {
 func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "strict")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestSessionCreateLeavesATrackedOwnedFileAlone(t *testing.T) {
 	}
 	runGitIn(t, dir, "add", owned)
 	runGitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", kind, "approvals", "ask")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", kind, "approvals", "ask")); err != nil {
 		t.Fatalf("create must not refuse a tracked owned file the backend does not write: %v", err)
 	}
 	buf, err := os.ReadFile(tracked)
@@ -81,7 +81,7 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 	backendfixture.DeclareUnenforced(&contracts.Default, kind)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "", "agent exposes no permission hook")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", kind, "approvals", "strict")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", kind, "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 
 func TestSessionCreateWarnsOnASharedSession(t *testing.T) {
 	h := gateHandler(t, t.TempDir(), "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "strict", "shared", "true")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestSessionCreateWarnsOnASharedSession(t *testing.T) {
 
 func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
 	h := gateHandler(t, t.TempDir(), "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "host", "build1", "approvals", "strict")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
 func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "bypass")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "bypass")))
 	if err != nil {
 		t.Fatalf("create bypass: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 
 func TestSessionCreateWithNoResolverWarnsRatherThanAssumes(t *testing.T) {
 	h, _, _, _ := handlerWithHosts(t)
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "ask")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestSessionCreateGatesASessionWithoutVendorThroughTheBackendItLaunches(t *t
 		}
 		return vendor, nil
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "strict")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")); err != nil {
 		t.Fatalf("create a session without vendor: %v", err)
 	}
 	buf, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))

@@ -266,7 +266,7 @@ func TestRevokeBySessionAllowsThePersonOfTheSession(t *testing.T) {
 	if err := store.AddSession(state.Session{Name: "s-ana", Person: "ana"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Name: "s-local"}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s-local"}); err != nil {
 		t.Fatal(err)
 	}
 	relay := shareTestRelay(t)

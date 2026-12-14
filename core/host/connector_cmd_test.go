@@ -521,7 +521,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"lead", "worker"} {
-		sess := state.Session{Name: name}
+		sess := state.Session{Person: state.LocalPersonID, Name: name}
 		if name == "worker" {
 			sess.Parent = "lead"
 		}

@@ -12,7 +12,7 @@ import (
 func TestRestartOnTheSameNameReclaimsTheCommandSocket(t *testing.T) {
 	name := "restart-" + newTurnID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
-	sess := state.Session{Name: name, ChannelID: "c1"}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}
 	if err := h.goLive(t.Context(), sess); err != nil {
 		t.Fatal(err)
 	}

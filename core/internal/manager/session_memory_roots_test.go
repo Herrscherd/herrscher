@@ -13,7 +13,7 @@ func TestSessionCreatePersistsMemoryRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "shared", "true",
 		"memory-project", "neublox",
 		"memory-agent", "tui",
@@ -44,7 +44,7 @@ func TestMemoryProjectDoesNotMoveTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "shared", "true", "memory-project", "neublox",
 	)); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestSessionCreatePinsWhenAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "shared", "true",
 		"memory-project", "neublox", "project-pinned", "true",
 	)); err != nil {
@@ -79,7 +79,7 @@ func TestMemoryAgentDoesNotNeedAWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "shared", "true", "memory-agent", "tui",
 	)); err != nil {
 		t.Fatalf("memory-agent on a shared session should be fine: %v", err)
@@ -92,7 +92,7 @@ func TestAgentStillNeedsAWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "shared", "true", "agent", "x",
 	)); err == nil {
 		t.Fatal("agent on a shared session must still be refused")
@@ -105,7 +105,7 @@ func TestInvalidMemoryProjectIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "shared", "true", "memory-project", "a/b",
 	)); err == nil {
 		t.Fatal("a memory project with a slash must be refused")

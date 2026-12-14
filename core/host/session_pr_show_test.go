@@ -27,7 +27,7 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
 		t.Fatal(err)
 	}
 	return st, path
@@ -147,7 +147,7 @@ func TestPRShowRefusesAnUnknownSession(t *testing.T) {
 
 func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 	st, path := showState(t, originedRepo(t))
-	if err := st.AddSession(state.Session{Name: "beta", ChannelID: "chan-beta"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "chan-beta"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {

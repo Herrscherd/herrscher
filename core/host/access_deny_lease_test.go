@@ -62,7 +62,7 @@ func TestALocalRequestLeaseIsRevokedByTheLocalPerson(t *testing.T) {
 
 func TestAShareLeaseOfALocalRequestIsRevokedByTheLocalPerson(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	req := BackendRequest{Connection: shareTestConnection, Session: "s1", Shares: newShareLedger(store)}
+	req := BackendRequest{Connection: shareTestConnection, Session: "s1", Person: state.LocalPersonID, Shares: newShareLedger(store)}
 	held, err := req.shareLease()
 	if err != nil {
 		t.Fatalf("lease: %v", err)

@@ -62,7 +62,7 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); err != nil {
@@ -70,7 +70,7 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 	}
 	for _, sched := range st.SnapshotSchedules() {
 		if sched.Name == "nightly" {
-			if sched.CreatedBy != "chat:9" {
+			if sched.CreatedBy != "principal:chat:9" {
 				t.Fatalf("the schedule must carry the device principal, got %q", sched.CreatedBy)
 			}
 			return
@@ -94,7 +94,7 @@ func TestAnEmptyPrincipalCannotScheduleEvenOnAnOpenProject(t *testing.T) {
 	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{}); !errors.Is(err, state.ErrCallerUnlinked) {

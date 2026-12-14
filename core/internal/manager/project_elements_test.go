@@ -60,7 +60,7 @@ func TestOnlyTheAdminChangesAnElementVisibility(t *testing.T) {
 
 func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	h, st := governedShopWithRepos(t)
-	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "lead", "visibility", "public"))

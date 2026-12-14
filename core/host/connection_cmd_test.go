@@ -245,14 +245,14 @@ func TestAddNamesTheConnectionAfterItsOwnerWhenNoNameIsGiven(t *testing.T) {
 func TestAddWithDefaultMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
+	if _, err := addConnection(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if connectionRowsOf(t, catalog, st)[0].Default {
 		t.Fatal("a connection added without --default must not be the default")
 	}
 	input := contracts.Input{Args: map[string]string{connRefParam: "testbackend:main", connDefaultParam: "true"}}
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
+	if _, err := addConnection(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
 		t.Fatal(err)
 	}
 	defaults := make(map[string]bool)
@@ -329,7 +329,7 @@ func TestAddRefusesAConnectorIdentifierAlreadyListed(t *testing.T) {
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
-	_, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"}))
+	_, err := addConnection(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, connectionTestState(t), catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"}))
 	if !errors.Is(err, state.ErrConnectionExists) {
 		t.Fatalf("add over a connector instance gave %v, want ErrConnectionExists", err)
 	}
@@ -359,7 +359,7 @@ func TestAddWithDefaultClearsTheDefaultItReplaces(t *testing.T) {
 func TestRemoveDeclaredConnectionRemovesIt(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
+	if _, err := addConnection(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {

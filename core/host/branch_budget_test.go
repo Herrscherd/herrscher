@@ -35,7 +35,7 @@ func hangingWorktreeSessions(t *testing.T, count int) *state.State {
 	st := state.NewState(filepath.Join(t.TempDir(), "s.json"))
 	for i := range count {
 		name := fmt.Sprintf("s%d", i)
-		if err := st.AddSession(state.Session{Name: name, Worktree: filepath.Join(t.TempDir(), name)}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Worktree: filepath.Join(t.TempDir(), name)}); err != nil {
 			t.Fatal(err)
 		}
 	}

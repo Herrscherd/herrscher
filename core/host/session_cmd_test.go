@@ -19,7 +19,7 @@ import (
 func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable, chan queued) {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "api", Vendor: vendor}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "api", Vendor: vendor}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	queue := make(chan queued, 1)

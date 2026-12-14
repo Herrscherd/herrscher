@@ -66,7 +66,7 @@ func TestAnUnlinkedCallerCannotMoveASessionOfAGovernedProject(t *testing.T) {
 
 func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
@@ -77,7 +77,7 @@ func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 
 func TestASessionOutsideAProjectNeedsNoRoleToBeMoved(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddSession(state.Session{Name: "loose", Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "loose", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkWriterAs(t, st, authz.Principal{ID: "chat:9", Session: "loose"}, "loose"); err != nil {
@@ -90,7 +90,7 @@ func TestASessionWithoutAPersonIsUnlinkedEvenForTheLocalAdminOfAGovernedProject(
 	if err := st.AddProjectMember("shop", state.LocalPersonID, state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "orphan", Project: "shop", Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")

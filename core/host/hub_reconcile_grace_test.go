@@ -41,7 +41,7 @@ func TestStuckBridgesDoNotAddAGracePerSessionToAnUnrelatedCommand(t *testing.T) 
 			return nil
 		}
 		for _, name := range names {
-			if err := st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+			if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
 				t.Fatal(err)
 			}
 			if err := st.SetArchived(name, true); err != nil {
@@ -80,7 +80,7 @@ func TestStuckStopsOfArchivedSessionsShareOneGraceInReconcile(t *testing.T) {
 			return nil
 		}
 		for _, name := range names {
-			if err := st.AddSession(state.Session{Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+			if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
 				t.Fatal(err)
 			}
 			if err := st.SetArchived(name, true); err != nil {

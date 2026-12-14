@@ -108,7 +108,7 @@ func received(t *testing.T, held <-chan struct{}, what string) {
 func (r connRig) signInThroughTheOperator(t *testing.T) connCall {
 	t.Helper()
 	held, release := r.fake.Hold()
-	done := r.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked", "--agents", "read")
+	done := r.callAsync(withLocalPrincipal(t.Context()), t, "alpha", "add", "box", "--kind", "linked", "--agents", "read")
 	r.allowOnly(t, "alpha add box --kind linked --agents read")
 	received(t, held, "the sign in")
 	release()
@@ -402,7 +402,7 @@ func TestACancelledSignInLeavesNothingBehind(t *testing.T) {
 	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
 	defer release()
-	ctx, hangUp := context.WithCancel(t.Context())
+	ctx, hangUp := context.WithCancel(withLocalPrincipal(t.Context()))
 	done := rig.callAsync(ctx, t, "alpha", "add", "box", "--kind", "linked")
 	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the sign in")
@@ -473,11 +473,11 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 func TestASecondSignInIsRefusedWhileOneWaits(t *testing.T) {
 	rig := newAddRig(t)
 	held, release := rig.fake.Hold()
-	first := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
+	first := rig.callAsync(withLocalPrincipal(t.Context()), t, "alpha", "add", "box", "--kind", "linked")
 	rig.allowOnly(t, "alpha add box --kind linked")
 	received(t, held, "the first sign in")
 
-	second := rig.callAsync(t.Context(), t, "alpha", "add", "instance-1", "--kind", "linked")
+	second := rig.callAsync(withLocalPrincipal(t.Context()), t, "alpha", "add", "instance-1", "--kind", "linked")
 	rig.allowOnly(t, "alpha add instance-1 --kind linked")
 	if call := <-second; call.err == nil || !strings.Contains(call.err.Error(), "another sign in") {
 		t.Fatalf("second sign in = %q, %v, want it refused while the first waits", call.out, call.err)
@@ -727,7 +727,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 	}
 	rig.gateway.beforeSend = func() { failWrites.Store(true) }
 
-	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
+	done := rig.callAsync(withLocalPrincipal(t.Context()), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
 	waitFor(t, "the link to reach the operator", func() bool {
 		private, _ := rig.gateway.operatorPosts()

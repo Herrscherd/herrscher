@@ -28,6 +28,11 @@ func withLocalPrincipal(ctx context.Context) context.Context {
 	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
 
+// WithLocalOperator carries the local operator principal into a command run in this process.
+func WithLocalOperator(ctx context.Context) context.Context {
+	return withLocalPrincipal(ctx)
+}
+
 const unverifiedPrefix = "unverified:"
 
 func principalOf(ctx context.Context) authz.Principal {

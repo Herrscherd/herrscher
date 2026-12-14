@@ -25,7 +25,7 @@ func TestASessionStartedByAnIdentityBelongsToItsPerson(t *testing.T) {
 
 func TestASessionStartedWithoutAnIdentityBelongsToTheLocalPerson(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "alpha")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
 	if got := h.st.PersonOfSession("alpha"); got != state.LocalPersonID {

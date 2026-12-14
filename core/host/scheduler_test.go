@@ -64,7 +64,7 @@ func (f *fakeScheduleCreator) Create(_ context.Context, spec contracts.CreateSes
 	}
 	f.created = append(f.created, spec.Name)
 	if f.sessions != nil {
-		f.sessions.rows = append(f.sessions.rows, state.Session{Name: spec.Name})
+		f.sessions.rows = append(f.sessions.rows, state.Session{Person: state.LocalPersonID, Name: spec.Name})
 	}
 	return contracts.DataResult(spec.Name), nil
 }

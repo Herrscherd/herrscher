@@ -99,7 +99,7 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 	for _, agentName := range []string{"of-banyan", "of-cypress", ""} {
 		h, st := twoAgentHandler(t)
 		dir := t.TempDir()
-		if err := st.AddSession(state.Session{Name: "s1", Agent: agentName, Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: dir}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Agent: agentName, Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: dir}); err != nil {
 			t.Fatal(err)
 		}
 		for _, step := range []struct {
@@ -121,7 +121,7 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 func TestSessionSwitchGoesBackWhenTheNewBackendCannotBePrepared(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Cmd: "banyan", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Cmd: "banyan", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionSwitchRun(context.Background(), args("name", "s1", "vendor", "undeclared", "cmd", "x", "handoff", "none")); err == nil {
@@ -142,7 +142,7 @@ func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddSession(state.Session{Name: "s1", Vendor: "cypress", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "cypress", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}); err != nil {
 			t.Fatal(err)
 		}
 		_, err := h.sessionSwitchRun(t.Context(), args("name", "s1", "vendor", "banyan", "cmd", "banyan", "handoff", "none"))
@@ -173,7 +173,7 @@ func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Worktree: dir, Approvals: "strict"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir, Approvals: "strict"}); err != nil {
 		t.Fatal(err)
 	}
 	if note := h.HookApprovals(t.Context(), "s1"); note != "" {
@@ -185,7 +185,7 @@ func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
 func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
@@ -208,7 +208,7 @@ func TestSetModeSaysWhenTheHookCannotBeWritten(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "s1", Vendor: "banyan", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
@@ -226,7 +226,7 @@ func TestSessionCreateSaysWhenTheHookCannotBeWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := gateHandler(t, dir, "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(context.Background(), args("name", "demo", "approvals", "strict")))
+	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,10 +239,10 @@ func TestRefreshMCPKeepsTheNoticeOfTheServersLeftOut(t *testing.T) {
 	h, st := refreshHandler(t)
 	h.agents = storeWithProfiles(t, `{"worker": ["alpha"]}`)
 	dir := t.TempDir()
-	if err := st.AddSession(state.Session{Name: "lead"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "lead"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "child", Parent: "lead", Agent: "roblox", Vendor: "banyan", Language: "fr", Worktree: dir}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "child", Parent: "lead", Agent: "roblox", Vendor: "banyan", Language: "fr", Worktree: dir}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.RefreshMCP(t.Context(), "child"); err != nil {

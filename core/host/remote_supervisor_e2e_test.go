@@ -47,7 +47,7 @@ func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, inst
 }
 
 func e2eSession(dir, cmd string) state.Session {
-	return state.Session{Name: e2eSessionName, ChannelID: "e2e", Cmd: cmd, Host: e2eHostName, Dir: dir}
+	return state.Session{Person: state.LocalPersonID, Name: e2eSessionName, ChannelID: "e2e", Cmd: cmd, Host: e2eHostName, Dir: dir}
 }
 
 func provisionedE2EBin(ctx context.Context, t *testing.T, target string) string {

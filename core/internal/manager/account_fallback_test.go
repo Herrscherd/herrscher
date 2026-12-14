@@ -354,7 +354,7 @@ func TestPreflightNeverBalancesAnAccount(t *testing.T) {
 
 func TestResumedThenSwitchedSessionKeepsItsAccount(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
-	if err := st.AddSession(state.Session{Name: "running", Account: "work", Archived: true, ResumeToken: "resume-me"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "running", Account: "work", Archived: true, ResumeToken: "resume-me"}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -42,7 +42,7 @@ func TestSessionCreateRejectsVendorModelMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args(
+	_, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "vendor", "cedar", "model", "gw-banyan-opal-5"))
 	if err == nil {
 		t.Fatal("create accepted a cedar session carrying a banyan model")
@@ -111,7 +111,7 @@ func TestSessionCreatePersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -130,7 +130,7 @@ func TestSessionCreateAdoptedChannelPersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "channel-id", "123", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "channel-id", "123", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create with an adopted channel: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -152,7 +152,7 @@ func TestSessionCreateForumPersistsModelID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-5")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -174,7 +174,7 @@ func TestSessionCreateRejectsUnknownModel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-opal-4"))
+	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-opal-4"))
 	if err == nil {
 		t.Fatal("create accepted an unknown model id")
 	}
@@ -196,7 +196,7 @@ func TestSessionCreateWithoutModelIsAccepted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatalf("legacy create (no model) refused: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {

@@ -51,7 +51,7 @@ func tokenSecrets(input string) secretSource {
 func addWithToken(t *testing.T, fx tokenFixture, ref, input string) (string, error) {
 	t.Helper()
 	args := map[string]string{connRefParam: ref, connTokenParam: "true"}
-	return addConnectionWithToken(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(input), fx.tokens, connectionInput(args))
+	return addConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(input), fx.tokens, connectionInput(args))
 }
 
 func TestTokenIsStoredInTheVaultAndNoProfileFileIsWritten(t *testing.T) {
@@ -115,7 +115,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := BackendRequest{Connection: "testbackend:work", AccountRoot: fx.accounts}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendfixture.Kind, modelRoute{})
+	env, release, err := sessionEnv(withLocalPrincipal(t.Context()), newHostMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestRemoveForgetsTheTokenWithTheConnection(t *testing.T) {
 	if err := removeConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, err := fx.tokens.load(t.Context(), "testbackend:work"); err != nil || found {
+	if _, found, err := fx.tokens.load(withLocalPrincipal(t.Context()), "testbackend:work"); err != nil || found {
 		t.Fatalf("after remove: found %v, err %v; want the token forgotten", found, err)
 	}
 	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 0 {
@@ -179,7 +179,7 @@ func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := fx.store.AddSession(state.Session{Name: "s1", ChannelID: "c1", Connection: "testbackend:work"}); err != nil {
+	if err := fx.store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Connection: "testbackend:work"}); err != nil {
 		t.Fatal(err)
 	}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
@@ -271,10 +271,10 @@ func TestEmptyTokenIsRefusedAndNothingIsDeclared(t *testing.T) {
 func TestTokenOptionOffKeepsTheTokenFreeAddition(t *testing.T) {
 	fx := isolateTokenTest(t)
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	if _, err := addConnectionWithToken(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(""), fx.tokens, input); err != nil {
+	if _, err := addConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(""), fx.tokens, input); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, err := fx.tokens.load(t.Context(), "testbackend:work"); err != nil || found {
+	if _, found, err := fx.tokens.load(withLocalPrincipal(t.Context()), "testbackend:work"); err != nil || found {
 		t.Fatalf("found %v, err %v: no token must be stored without --token", found, err)
 	}
 	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 1 {

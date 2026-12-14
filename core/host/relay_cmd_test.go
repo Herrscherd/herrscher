@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -79,7 +80,7 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 
 func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
 	t.Helper()
-	lease, err := relayLease(connection, relayOwner{Session: session})
+	lease, err := relayLease(connection, relayOwner{Session: session, Person: state.LocalPersonID})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
 	}

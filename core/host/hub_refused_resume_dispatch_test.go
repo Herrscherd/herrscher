@@ -22,7 +22,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	other := "served-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{stuck, other} {
-		if err := st.AddSession(state.Session{Name: name, ChannelID: "c1"}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 			t.Fatal(err)
 		}
 	}

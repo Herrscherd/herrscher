@@ -18,7 +18,7 @@ func TestSessionCreateTakesTheConfiguredDefaultModel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -38,7 +38,7 @@ func TestAnExplicitModelBeatsTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "model", "gw-banyan-spruce-5")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "model", "gw-banyan-spruce-5")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "gw-banyan-spruce-5" {
@@ -54,7 +54,7 @@ func TestAnExplicitCmdDoesNotTakeTheDefaultModel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "cmd", "banyan --model whatever")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "cmd", "banyan --model whatever")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {
@@ -70,7 +70,7 @@ func TestTheDefaultIsSkippedWhenAnotherVendorIsRequested(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cedar")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", "cedar")); err != nil {
 		t.Fatalf("a cedar session was rejected because of a banyan default: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {
@@ -87,7 +87,7 @@ func TestTheDefaultSatisfiesTheGatewayOnlyModelRequirement(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatalf("a modelless create was refused despite a configured default: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "gw-banyan-opal-5" {
@@ -102,7 +102,7 @@ func TestNoDefaultLeavesTheModelEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {
@@ -150,7 +150,7 @@ func TestTheVendorDefaultBeatsTheGlobalDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "gw-banyan-spruce-5" {
@@ -171,7 +171,7 @@ func TestTheVendorDefaultIsSkippedForAnotherVendor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cedar")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", "cedar")); err != nil {
 		t.Fatalf("a cedar session was rejected because of a banyan vendor default: %v", err)
 	}
 	if sess, _ := st.FindSession("demo"); sess.ModelID != "" {

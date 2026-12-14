@@ -13,7 +13,7 @@ import (
 func TestARollbackThatCannotPersistIsReported(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Name: "beta", ChannelID: "42", Type: "text", Vendor: "banyan"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "42", Type: "text", Vendor: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.SetBackendTarget("beta", "cedar", "", ""); err != nil {

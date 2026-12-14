@@ -225,7 +225,7 @@ func TestRawConnectionTokenReachesAnAdminShare(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := shareRelayConnection(t, fx, contracts.LevelAdmin)
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+	env, release, err := sessionEnv(withLocalPrincipal(t.Context()), newHostMessages(), req, relayTokenKind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 		},
 	}
 	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
-	if err := req.connectionTokenRefusal(t.Context(), newHostMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
+	if err := req.connectionTokenRefusal(withLocalPrincipal(t.Context()), newHostMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("err = %v, want errConnectionNotShared", err)
 	}
 	if probed {

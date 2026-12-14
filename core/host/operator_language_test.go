@@ -213,7 +213,7 @@ func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"s1", "s2"} {
-		if err := st.AddSession(state.Session{Name: name}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name}); err != nil {
 			t.Fatalf("AddSession %s: %v", name, err)
 		}
 	}
@@ -261,7 +261,7 @@ func decodeMalformedCompactFrame(t *testing.T, d *sessionDriver) {
 
 func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "s1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
@@ -287,7 +287,7 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 
 func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "s1"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
@@ -362,7 +362,7 @@ func TestTypedNilErrorParamRendersAsNil(t *testing.T) {
 func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := st.AddSession(state.Session{Name: name, Incarnation: name}); err != nil {
+		if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}); err != nil {
 			t.Fatalf("AddSession: %v", err)
 		}
 	}
@@ -386,7 +386,7 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 
 func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Name: "revue", Incarnation: "incarnation", Language: "en"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "revue", Incarnation: "incarnation", Language: "en"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.French)

@@ -140,7 +140,7 @@ func projectNames(projects []state.Project) []string {
 
 func TestAReadOnlyMemberCannotAttachASessionToTheProject(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddSession(state.Session{Name: "alpha", Project: "shop", ProjectID: mustProjectID(t, st, "shop"), Repo: "api"}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Project: "shop", ProjectID: mustProjectID(t, st, "shop"), Repo: "api"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionSetProjectRun(asPrincipal("chat:2"), args("name", "alpha", "project", "shop"))
@@ -151,7 +151,7 @@ func TestAReadOnlyMemberCannotAttachASessionToTheProject(t *testing.T) {
 
 func TestAReadOnlyMemberCannotResumeAProjectSession(t *testing.T) {
 	h, st := governedShop(t)
-	sess := state.Session{Name: "alpha", Project: "shop", ProjectID: mustProjectID(t, st, "shop"), Repo: "api", Archived: true}
+	sess := state.Session{Person: state.LocalPersonID, Name: "alpha", Project: "shop", ProjectID: mustProjectID(t, st, "shop"), Repo: "api", Archived: true}
 	if err := st.AddSession(sess); err != nil {
 		t.Fatal(err)
 	}

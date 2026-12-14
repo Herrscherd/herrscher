@@ -182,7 +182,7 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	req := BackendRequest{Connection: "testbackend:work", Person: "ana", Session: "s1", Shares: newShareLedger(fx.store).withSessions(sessions)}
-	if _, err := accessLease(context.Background(), req, accessLevel); !errors.Is(err, errAccessAsked) {
+	if _, err := accessLease(withLocalPrincipal(context.Background()), req, accessLevel); !errors.Is(err, errAccessAsked) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	question := accessTestPending(t, sessions)

@@ -91,7 +91,7 @@ func seedSharingSession(backend contracts.Backend, budget time.Duration, log *st
 			return backend, nil
 		},
 	}
-	sess := state.Session{Name: "seed-a", Vendor: "banyan", ChannelID: "channel"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "seed-a", Vendor: "banyan", ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-1", nil, runtime)
 }
 
@@ -137,7 +137,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 		recordUsage: func(context.Context, state.Session, []usage.Record) { recorded = append(recorded, "usage") },
 	}
 	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
-	gate := attachOneShotTaps(driver, state.Session{Name: "seed-a"}, runtime)
+	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-a"}, runtime)
 
 	driver.emitTap(contracts.Event{T: eventwire.EventReply})
 	logCleanup(driver.sink.Transcript(state.TranscriptEntry{}))

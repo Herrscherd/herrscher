@@ -10378,6 +10378,11 @@
     "other": "liste les membres d'une organisation et leurs rôles"
   },
   {
+    "id": "cli.help.cmd.org.usage",
+    "description": "Aide de la commande org usage",
+    "other": "afficher les appels et la dépense des connexions d'une organisation, par connexion et par membre (admins) ; un membre ne voit que les siens"
+  },
+  {
     "id": "cli.help.cmd.org.leave",
     "description": "Aide de la commande org leave",
     "other": "quitte une organisation ; vos connexions restent à vous, celles de l'organisation restent à elle"
@@ -10391,6 +10396,11 @@
     "id": "cli.help.param.org.name",
     "description": "Aide, paramètre du nom d'une organisation",
     "other": "le nom de l'organisation, sans espace ni deux-points"
+  },
+  {
+    "id": "cli.help.param.org.member",
+    "description": "Aide, paramètre du membre affiché par org usage",
+    "other": "le membre à afficher : admins seulement ; un membre ne peut afficher que lui-même"
   },
   {
     "id": "cli.help.param.org.role",
@@ -10421,6 +10431,21 @@
     "id": "cli.host.org.member_row",
     "description": "Ligne de org members, un membre et son rôle",
     "other": "{{.Person}}  {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.usage.connection_row",
+    "description": "Ligne de org usage, une connexion de l'organisation",
+    "other": "connexion {{.Connection}} : {{.Calls}} appels, {{.In}} entrées, {{.Out}} sorties, {{.Cost}} $"
+  },
+  {
+    "id": "cli.host.org.usage.member_row",
+    "description": "Ligne de org usage, un membre de l'organisation",
+    "other": "membre {{.Person}} : {{.Calls}} appels, {{.In}} entrées, {{.Out}} sorties, {{.Cost}} $"
+  },
+  {
+    "id": "cli.host.org.usage.empty",
+    "description": "Réponse de org usage quand rien n'a été enregistré",
+    "other": "aucun usage enregistré pour cette organisation sur cette période"
   },
   {
     "id": "cli.host.org.left",

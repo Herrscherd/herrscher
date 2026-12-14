@@ -39,7 +39,7 @@ var (
 	errOrgTargetWrong = errors.New("herrscher: the move target is an organisation written org:<name>")
 )
 
-func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
+func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource) error {
 	return addVerbs(reg,
 		orgCreateVerb(messages, cliMessages, lang, store),
 		orgInviteVerb(messages, cliMessages, lang, store),
@@ -47,6 +47,7 @@ func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 		orgMembersVerb(messages, cliMessages, lang, store),
 		orgLeaveVerb(messages, cliMessages, lang, store),
 		connectionMoveVerb(messages, cliMessages, lang, store),
+		orgUsageVerb(messages, cliMessages, lang, store, source),
 	)
 }
 

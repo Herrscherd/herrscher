@@ -26,6 +26,7 @@ on it (see [Sharing](connections.md#sharing)).
 | `org join <token>` | Makes the caller a member of the organisation the token names, with the role the invitation carries. | Any person with a session |
 | `org members <name> [--json]` | Lists the members and their roles. | Member of the organisation |
 | `org leave <name>` | Removes the caller from the organisation. | Member of the organisation |
+| `org usage <name> [--member <person>] [--range <range>] [--json]` | Shows the calls and the spend of the organisation's connections, per connection and per member. A member sees only their own line. | Member of the organisation; an admin sees every line, and `--member` for another person |
 | `connection move <type:name> --to org:<name>` | Moves a connection the caller manages into the organisation. Its shares are kept. | Gérer right on the connection, and admin of the organisation |
 
 `connection list` shows the owner of each connection, `org:<name>` for an
@@ -47,6 +48,16 @@ when a role is missing, the role the action needs.
 The last admin of an organisation cannot leave while other members remain, so
 an organisation with members always keeps an admin.
 
+## Usage
+
+`org usage` reads the local usage ledger. Each reply is attributed to the person
+who ran the session and to the connection it used, so an admin sees the calls
+and the spend of every connection of the organisation, and of every member on
+them. A member sees only their own line, and asking for another member needs the
+admin role. The command shows counts and spend, never the content of a turn.
+Replies recorded before this attribution existed have no person and are left
+out of the per-member figures.
+
 ## Access requests
 
 A session asking for access to a connection of an organisation sends the request
@@ -62,5 +73,4 @@ apply:
   account after the person's own accounts.
 - Ending a member's session at their departure. A member who leaves keeps the
   sessions they started until they end.
-- Per-member usage figures for an organisation's admins.
 - Project co-ownership, which needs the project model of #444.

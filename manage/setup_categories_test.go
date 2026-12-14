@@ -8,8 +8,9 @@ import (
 
 func TestEverySetupCategoryIsDerivedFromTheTable(t *testing.T) {
 	names := categories()
-	if len(names) != len(setupCategories()) {
-		t.Fatalf("categories() = %v, want one name per table row", names)
+	want := []string{"gateway", "backend", "memory", "orchestrator", "extractor", "skills", "compactor"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("categories() = %v, want %v", names, want)
 	}
 	for _, group := range setupCategories() {
 		if !slices.Contains(names, group.category) {

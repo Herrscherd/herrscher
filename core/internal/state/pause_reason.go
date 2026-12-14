@@ -18,28 +18,38 @@ const (
 	PausedCohortCost
 	PausedCohortTokens
 	PausedWorkdirGone
+	pauseReasonEnd
 )
 
-// PauseReasons lists every pause reason.
+var pauseReasonTable = []struct {
+	reason PauseReason
+	text   string
+}{
+	{PausedCost, "cost"},
+	{PausedTokens, "tokens"},
+	{PausedCohortCost, "cohort_cost"},
+	{PausedCohortTokens, "cohort_tokens"},
+	{PausedWorkdirGone, "workdir_missing"},
+}
+
+// PauseReasons lists every pause reason, in the order of their values.
 func PauseReasons() []PauseReason {
-	return []PauseReason{PausedCost, PausedTokens, PausedCohortCost, PausedCohortTokens, PausedWorkdirGone}
+	reasons := make([]PauseReason, 0, len(pauseReasonTable))
+	for _, row := range pauseReasonTable {
+		reasons = append(reasons, row.reason)
+	}
+	return reasons
 }
 
 // String is the text form stored in the state file and shown to the operator.
 func (r PauseReason) String() string {
-	switch r {
-	case 0:
+	if r == 0 {
 		return ""
-	case PausedCost:
-		return "cost"
-	case PausedTokens:
-		return "tokens"
-	case PausedCohortCost:
-		return "cohort_cost"
-	case PausedCohortTokens:
-		return "cohort_tokens"
-	case PausedWorkdirGone:
-		return "workdir_missing"
+	}
+	for _, row := range pauseReasonTable {
+		if row.reason == r {
+			return row.text
+		}
 	}
 	return "pause(" + strconv.Itoa(int(r)) + ")"
 }
@@ -49,9 +59,9 @@ func ParsePauseReason(text string) (PauseReason, error) {
 	if text == "" {
 		return 0, nil
 	}
-	for _, reason := range PauseReasons() {
-		if reason.String() == text {
-			return reason, nil
+	for _, row := range pauseReasonTable {
+		if row.text == text {
+			return row.reason, nil
 		}
 	}
 	return 0, fmt.Errorf("%w: %q", errUnknownPauseReason, text)

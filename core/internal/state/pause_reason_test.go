@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -23,15 +24,18 @@ func TestEveryPauseReasonSurvivesTheStateFile(t *testing.T) {
 
 func TestEveryPauseReasonHasItsOwnText(t *testing.T) {
 	seen := make(map[string]PauseReason)
-	for _, reason := range PauseReasons() {
+	for reason := PausedCost; reason < pauseReasonEnd; reason++ {
 		text := reason.String()
-		if text == "" {
-			t.Fatalf("%d has no text", reason)
+		if text == "" || strings.HasPrefix(text, "pause(") {
+			t.Fatalf("%d has no text of its own: %q", reason, text)
 		}
 		if other, dup := seen[text]; dup {
 			t.Fatalf("%q is the text of both %d and %d", text, other, reason)
 		}
 		seen[text] = reason
+	}
+	if len(seen) != len(PauseReasons()) {
+		t.Fatalf("%d reasons declared, %d listed by PauseReasons", len(seen), len(PauseReasons()))
 	}
 }
 

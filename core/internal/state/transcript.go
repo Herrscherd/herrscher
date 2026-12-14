@@ -81,7 +81,7 @@ func AppendTranscript(log *slog.Logger, path string, entry TranscriptEntry) erro
 		return err
 	}
 	journal := jsonl.New(path, privateFileMode, jsonl.Rotation{})
-	if _, err := journal.AppendLine(payload); err != nil {
+	if _, err = journal.AppendLine(payload); err != nil {
 		return err
 	}
 	size, err := journal.Size()

@@ -19,10 +19,10 @@ func TestWriteLineStartsALineAfterATornOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := WriteLine(file, []byte(`{"whole":1}`)); err != nil {
+	if _, err = WriteLine(file, []byte(`{"whole":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := file.Close(); err != nil {
+	if err = file.Close(); err != nil {
 		t.Fatal(err)
 	}
 	records, err := Lines(path)

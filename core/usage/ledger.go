@@ -16,6 +16,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 // Retention is how long a daily ledger file is kept before it is pruned.
@@ -229,33 +230,11 @@ func appendFile(root *os.Root, name string, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
-	payload, err := terminatedPayload(file, data)
-	if err != nil {
-		return errors.Join(err, file.Close())
-	}
-	_, writeErr := file.Write(payload)
+	_, writeErr := jsonl.WriteLine(file, data)
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	return nil
-}
-
-func terminatedPayload(file *os.File, data []byte) ([]byte, error) {
-	info, err := file.Stat()
-	if err != nil {
-		return nil, fmt.Errorf("usage ledger: %w", err)
-	}
-	if info.Size() == 0 {
-		return data, nil
-	}
-	var last [1]byte
-	if _, err := file.ReadAt(last[:], info.Size()-1); err != nil {
-		return nil, fmt.Errorf("usage ledger: %w", err)
-	}
-	if last[0] == '\n' {
-		return data, nil
-	}
-	return append([]byte{'\n'}, data...), nil
 }
 
 func fileName(at time.Time) string {

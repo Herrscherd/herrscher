@@ -1,7 +1,6 @@
 package state
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"log/slog"
@@ -11,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 // KindTurnInterrupted marks the transcript entry that records a turn ended without a reply.
@@ -67,10 +67,8 @@ const (
 	transcriptKeepBytes = transcriptMaxBytes / 2
 )
 
-// AppendTranscript appends one JSON-line entry. Best-effort: O_APPEND so the
-// daemon's single writer never races a read; a missing parent is created. When
-// the file crosses transcriptMaxBytes it is compacted to its newest entries, so
-// scrollback stays cheap and the transcript is bounded.
+// AppendTranscript appends one JSON-line entry. Best-effort: the daemon's single writer appends to the file, so a read never sees a torn entry; a missing parent is created. When
+// the file crosses transcriptMaxBytes it is compacted to its newest entries, so scrollback stays cheap and the transcript is bounded.
 func AppendTranscript(log *slog.Logger, path string, entry TranscriptEntry) error {
 	if path == "" {
 		return nil
@@ -78,24 +76,19 @@ func AppendTranscript(log *slog.Logger, path string, entry TranscriptEntry) erro
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(filepath.Clean(path), os.O_CREATE|os.O_WRONLY|os.O_APPEND, privateFileMode)
-	if err != nil {
-		return err
-	}
 	payload, err := json.Marshal(entry)
 	if err != nil {
-		CloseLogged(log, file)
 		return err
 	}
-	if _, err := file.Write(append(payload, '\n')); err != nil {
-		CloseLogged(log, file)
+	journal := jsonl.New(path, privateFileMode, jsonl.Rotation{})
+	if _, err := journal.AppendLine(payload); err != nil {
 		return err
 	}
-	info, statErr := file.Stat()
-	if err := file.Close(); err != nil {
+	size, err := journal.Size()
+	if err != nil {
 		return err
 	}
-	if statErr == nil && info.Size() > transcriptMaxBytes {
+	if size > transcriptMaxBytes {
 		compactTranscript(log, path)
 	}
 	return nil
@@ -139,23 +132,16 @@ func ReadTranscript(log *slog.Logger, path string, limit int) []TranscriptEntry 
 	if path == "" {
 		return nil
 	}
-	file, err := os.Open(filepath.Clean(path))
+	lines, err := jsonl.Lines(path)
 	if err != nil {
+		logFailure(log, "read transcript", err)
 		return nil
 	}
-	defer CloseLogged(log, file)
 	var out []TranscriptEntry
-	reader := bufio.NewReader(file)
-	for {
-		line, readErr := reader.ReadBytes('\n')
-		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
-			var entry TranscriptEntry
-			if json.Unmarshal(trimmed, &entry) == nil {
-				out = append(out, entry)
-			}
-		}
-		if readErr != nil {
-			break
+	for _, line := range lines {
+		var entry TranscriptEntry
+		if json.Unmarshal(line, &entry) == nil {
+			out = append(out, entry)
 		}
 	}
 	if limit > 0 && len(out) > limit {

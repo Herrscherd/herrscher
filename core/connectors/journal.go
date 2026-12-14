@@ -20,6 +20,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 const (
@@ -261,15 +262,12 @@ func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if rotateErr := rotateWhenFull(target); rotateErr != nil {
-		return 0, rotateErr
-	}
-	file, err := os.OpenFile(filepath.Clean(target), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
-	if err != nil {
-		return 0, err
-	}
-	written, writeErr := file.Write(append(line, '\n'))
-	return int64(written), errors.Join(writeErr, file.Close())
+	written, err := entryJournal(target).AppendLine(line)
+	return int64(written), err
+}
+
+func entryJournal(path string) jsonl.Journal {
+	return jsonl.New(path, fileMode, jsonl.Rotation{Bytes: journalRotateBytes, Generations: JournalGenerations})
 }
 
 func (j Journal) lock(ctx context.Context) (func(), error) {
@@ -342,32 +340,6 @@ func (j Journal) saveRates(rates map[string]sessionRate) error {
 		return err
 	}
 	return atomicfile.Write(j.ratesPath(), raw, fileMode)
-}
-
-func generation(path string, index int) string {
-	if index == 0 {
-		return path
-	}
-	return path + "." + strconv.Itoa(index)
-}
-
-func rotateWhenFull(path string) error {
-	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if info.Size() < journalRotateBytes {
-		return nil
-	}
-	for index := JournalGenerations; index > 0; index-- {
-		if err := os.Rename(generation(path, index-1), generation(path, index)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
 }
 
 // Read returns the last entries that match filter, oldest first, at most
@@ -556,7 +528,7 @@ func (j Journal) PruneWhenDue(ctx context.Context, now time.Time, live []string)
 	if pruneErr := j.pruneFiles(now, live); pruneErr != nil {
 		return pruneErr
 	}
-	if writeErr := os.WriteFile(marker, nil, fileMode); writeErr != nil {
+	if writeErr := atomicfile.Write(marker, nil, fileMode); writeErr != nil {
 		return writeErr
 	}
 	return os.Chtimes(marker, now, now)
@@ -615,15 +587,12 @@ func (j Journal) forgetLineage(gone func(string) bool) error {
 
 func newestEntries(path string, filter Filter, limit int, log *Log) ([]Entry, error) {
 	var found []Entry
-	for index := 0; index <= JournalGenerations; index++ {
-		raw, err := os.ReadFile(filepath.Clean(generation(path, index)))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+	files := entryJournal(path).Files()
+	for index := len(files) - 1; index >= 0; index-- {
+		lines, err := jsonl.Lines(files[index])
 		if err != nil {
 			return nil, err
 		}
-		lines := bytes.Split(bytes.TrimRight(raw, "\n"), []byte("\n"))
 		for line := len(lines) - 1; line >= 0; line-- {
 			if limit > 0 && len(found) == limit {
 				return found, nil

@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
@@ -28,7 +29,7 @@ func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(generation(journal.operatorPath(), 2)); err != nil {
+	if _, err := os.Stat(jsonl.Generation(journal.operatorPath(), 2)); err != nil {
 		t.Fatalf("no second generation: %v", err)
 	}
 	all, err := journal.Read(Filter{}, 0)
@@ -215,7 +216,7 @@ func TestALimitedReadStopsBeforeTheOlderFiles(t *testing.T) {
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(generation(journal.operatorPath(), 1), []byte("not json\n"), 0o600); err != nil {
+	if err := os.WriteFile(jsonl.Generation(journal.operatorPath(), 1), []byte("not json\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()

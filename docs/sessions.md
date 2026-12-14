@@ -450,8 +450,12 @@ takes `--json`.
   key follows the same rule: its key cools on the overload and the provider
   stays down until the cooldown ends. The model is taken on an outage only when
   its vendor differs from the one that is down. A quota switch takes the model
-  whatever its vendor. `inherit` (the default) follows the daemon setting and
-  clears the model and its vendor.
+  whatever its vendor. When the vendor of the fallback model is down too, the
+  session keeps the agent model and the announcement says so. A pinned account (given with `--account`, or by the agent itself) never
+  moves on quota, so the fallback model applies to it only on an outage. `off`
+  clears the fallback model, so an agent set to `off` never falls back on quota
+  or on an outage. `inherit` (the default) follows the daemon setting and clears
+  the model and its vendor.
 - `agent set-budget <name>` takes only `--session-cost <dollars>`, the default
   cost cap of the agent's new sessions, reusing the session cost cap; `0`
   clears it. A session created with its own `--cost-cap` keeps that value, and

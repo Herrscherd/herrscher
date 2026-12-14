@@ -24,6 +24,7 @@ type createRequest struct {
 	account    string
 	repo       string
 	notice     *contracts.Notice
+	outage     *contracts.Notice
 	mode       string
 	shared     bool
 	lang       string
@@ -178,7 +179,8 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	}
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	runtime = h.fallbackModelWhenUnavailable(runtime, accountNotice)
+	local := hostName == "" && !h.remoteBackend
+	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
 	repo, _ := input.Lookup(repoParam)
 	return createRequest{
 		repo:     repo,
@@ -193,6 +195,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		hostName: hostName,
 		account:  account,
 		notice:   accountNotice,
+		outage:   outageNotice,
 		mode:     mode,
 		shared:   input.Bool("shared"),
 	}, nil

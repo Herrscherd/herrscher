@@ -317,32 +317,44 @@ func (h *Handler) agentFallbackOff(name string) bool {
 	return ok && profile.AccountFallback == agent.SwitchOff
 }
 
-func (h *Handler) fallbackModelWhenUnavailable(runtime runtimeChoice, notice *contracts.Notice) runtimeChoice {
+func (h *Handler) fallbackModelWhenUnavailable(runtime runtimeChoice, notice *contracts.Notice, local bool) (runtimeChoice, *contracts.Notice) {
 	profile, ok := h.agentProfile(runtime.agent)
 	if !ok || profile.FallbackModel == "" {
-		return runtime
+		return runtime, nil
 	}
 	current := h.vendorOf(runtime)
 	vendor := profile.FallbackVendor
 	if vendor == "" {
 		vendor = current
 	}
-	spent := notice != nil && notice.Code == contracts.CodeAccountNoQuota
-	if !spent && (vendor == current || !h.vendorDown(current)) {
-		return runtime
+	if notice != nil && notice.Code == contracts.CodeAccountNoQuota {
+		next, _ := h.takeFallbackModel(runtime, profile, vendor)
+		return next, nil
 	}
-	if !spent {
-		h.log.Warn("agent fallback model taken, its vendor is down", "agent", runtime.agent, "vendor", current, "model", profile.FallbackModel, "fallback_vendor", vendor)
+	if !local || vendor == current || !h.vendorDown(current) {
+		return runtime, nil
 	}
+	if h.vendorDown(vendor) {
+		return runtime, &contracts.Notice{Code: contracts.CodeAgentFallbackDown, Args: []contracts.Arg{contracts.Text("Vendor", current), contracts.Text("FallbackVendor", vendor)}}
+	}
+	next, taken := h.takeFallbackModel(runtime, profile, vendor)
+	if !taken {
+		return runtime, nil
+	}
+	h.log.Warn("agent fallback model taken, its vendor is down", "agent", runtime.agent, "vendor", current, "model", profile.FallbackModel, "fallback_vendor", vendor)
+	return next, &contracts.Notice{Code: contracts.CodeAgentVendorDown, Args: []contracts.Arg{contracts.Text("Vendor", current), contracts.Text("Model", profile.FallbackModel)}}
+}
+
+func (h *Handler) takeFallbackModel(runtime runtimeChoice, profile agent.Agent, vendor string) (runtimeChoice, bool) {
 	if err := h.checkModel(vendor, profile.FallbackModel); err != nil {
 		h.log.Warn("agent fallback model skipped, it does not fit the vendor", "agent", runtime.agent, "model", profile.FallbackModel, "vendor", vendor, "err", err)
-		return runtime
+		return runtime, false
 	}
 	if profile.FallbackVendor != "" {
 		runtime.vendor = profile.FallbackVendor
 	}
 	runtime.model = profile.FallbackModel
-	return runtime
+	return runtime, true
 }
 
 func (h *Handler) vendorDown(vendor string) bool {

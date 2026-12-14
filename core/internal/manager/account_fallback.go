@@ -19,8 +19,7 @@ func (h *Handler) SetAccountFallback(fallback accountFallback) {
 	h.fallback = fallback
 }
 
-// SetVendorOutage wires the provider health new sessions read to tell an overloaded vendor apart. Until it is set,
-// every vendor counts as up.
+// SetVendorOutage wires the provider health new sessions read; until then every vendor counts as up.
 func (h *Handler) SetVendorOutage(outage vendorOutage) {
 	h.outage = outage
 }
@@ -66,10 +65,11 @@ func (h *Handler) fallbackTargetUsable(hostName string, runtime runtimeChoice, a
 }
 
 func (h *Handler) announceAccount(ctx context.Context, req createRequest, channelID string) {
-	if req.notice == nil {
-		return
+	for _, notice := range []*contracts.Notice{req.notice, req.outage} {
+		if notice != nil {
+			h.notifyChannel(ctx, req, channelID, *notice)
+		}
 	}
-	h.notifyChannel(ctx, req, channelID, *req.notice)
 }
 
 func (h *Handler) notifyChannel(ctx context.Context, req createRequest, channelID string, notice contracts.Notice) {

@@ -187,7 +187,7 @@ func sessionInfoVerb(store *state.State, partDir string, sessions *sessionTable,
 }
 
 func sessionOverviewVerb(src overviewSource) contracts.Cmd {
-	return contracts.New(nsSession, "overview").Reads().
+	return contracts.New(nsSession, "overview").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionOverview).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)

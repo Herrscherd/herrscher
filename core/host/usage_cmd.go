@@ -75,9 +75,9 @@ func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(context.Co
 const connectionLabelPrefix = "connection:"
 
 func stampUsage(records []usage.Record, current *state.State, sess state.Session, holdsToken func(connID string) bool) []usage.Record {
-	vendor, account, connection := sess.Vendor, sess.Account, sess.Connection
+	vendor, account, connection, person := sess.Vendor, sess.Account, sess.Connection, sess.Person
 	if live, ok := current.FindSession(sess.Name); ok {
-		vendor, account, connection = live.Vendor, live.Account, live.Connection
+		vendor, account, connection, person = live.Vendor, live.Account, live.Connection, live.Person
 	}
 	if account == "" && connection != "" && holdsToken(connection) {
 		account = connectionLabelPrefix + connection
@@ -85,6 +85,8 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 	for index := range records {
 		records[index].Vendor = vendor
 		records[index].Account = account
+		records[index].Person = person
+		records[index].Connection = connection
 	}
 	return records
 }

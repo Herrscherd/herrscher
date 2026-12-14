@@ -43,7 +43,7 @@ func tokenDefaultOf(store *state.State) func(ctx context.Context, person, vendor
 		if _, declared := declaration.Token(vendor); !declared {
 			return false
 		}
-		connID := store.DefaultConnection(person, vendor, declaredConnections(store))
+		connID := chooseConnection(store, person, vendor, declaredConnections(store))
 		return connID != "" && holdsStoredToken(ctx, connID)
 	}
 }

@@ -163,7 +163,7 @@ func TestRemoveForgetsTheTokenWithTheConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	if err := removeConnectionWithToken(t.Context(), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); err != nil {
+	if err := removeConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := fx.tokens.load(t.Context(), "testbackend:work"); err != nil || found {
@@ -184,7 +184,7 @@ func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
 	var inUse *state.ConnectionInUseError
-	if err := removeConnectionWithToken(t.Context(), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); !errors.As(err, &inUse) {
+	if err := removeConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); !errors.As(err, &inUse) {
 		t.Fatalf("err = %v, want the removal refused because a live session uses the connection", err)
 	}
 	if _, found, err := fx.tokens.load(t.Context(), "testbackend:work"); err != nil || !found {
@@ -206,7 +206,7 @@ func TestOrphanTokenWarnsTheOperatorWithTheRemovalCommand(t *testing.T) {
 	}
 	fx.tokens = connectionTokens{dir: blocker}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	err := removeConnectionWithToken(t.Context(), newHostMessages(), fx.store, fx.catalog, fx.tokens, input)
+	err := removeConnectionWithToken(withLocalPrincipal(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input)
 	var warning *hostWrapError
 	if !errors.As(err, &warning) {
 		t.Fatalf("err = %v, want the orphan token warning", err)

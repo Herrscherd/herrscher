@@ -106,9 +106,9 @@ func sessionCreateInput(name, account string) contracts.Input {
 
 func mustCommand(t *testing.T, cmds []contracts.Cmd, path ...string) contracts.Cmd {
 	t.Helper()
-	for _, cmd := range cmds {
-		if slices.Equal(cmd.Path, path) {
-			return cmd
+	for index := range cmds {
+		if slices.Equal(cmds[index].Path, path) {
+			return cmds[index]
 		}
 	}
 	t.Fatalf("command %v is not registered", path)

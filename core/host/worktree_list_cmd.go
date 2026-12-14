@@ -48,7 +48,7 @@ type worktreeCandidate struct {
 }
 
 func worktreeListVerb(store *state.State, worktrees *worktree.Worktreer, instanceID string, log *slog.Logger) contracts.Cmd {
-	return contracts.New(nsWorktree, "list").Reads().
+	return contracts.New(nsWorktree, "list").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdWorktreeListHelp).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			candidates, err := worktreeCandidates(store, instanceID)

@@ -45,6 +45,7 @@ const (
 	HealthDetailCause         = "cli.health.detail.cause"
 	HealthDetailRemedy        = "cli.health.detail.remedy"
 	HealthGroupForge          = "cli.health.group.forge"
+	HealthGroupInterfaces     = "cli.health.group.interfaces"
 	HealthForgeSource         = "cli.health.facts.forge_source"
 	HealthForgeQuota          = "cli.health.facts.forge_quota"
 	HealthForgeReset          = "cli.health.facts.forge_reset"
@@ -101,6 +102,7 @@ func healthKeys() map[Key][]string {
 		HealthDetailCause:         nil,
 		HealthDetailRemedy:        nil,
 		HealthGroupForge:          nil,
+		HealthGroupInterfaces:     nil,
 		HealthForgeSource:         {ParamSource},
 		HealthForgeQuota:          {ParamCount},
 		HealthForgeReset:          {ParamTime},

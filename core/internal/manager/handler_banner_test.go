@@ -180,7 +180,7 @@ type recordingNoticeRouter struct {
 	notices  []contracts.Notice
 }
 
-func (r *recordingNoticeRouter) Notify(_ context.Context, _ state.HomeRef, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
+func (r *recordingNoticeRouter) Notify(_ context.Context, _ string, _ state.HomeRef, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
 	r.channels = append(r.channels, channelID)
 	r.gateways = append(r.gateways, gateways)
 	r.notices = append(r.notices, notice)

@@ -78,7 +78,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	notices := sessionCreateNotices(place, req)
 	if req.admin != nil {
 		for _, notice := range notices {
-			h.notifyChannel(ctx, req, sess.ChannelID, notice)
+			h.notifyChannel(ctx, "", req, sess.ChannelID, notice)
 		}
 	} else {
 		h.log.Warn("session banner not sent, no running gateway owns its conversation", "session", req.name, "gateways", req.options.gateways)

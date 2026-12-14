@@ -388,7 +388,7 @@ func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry,
 		return nil, SettingsError{Err: err}
 	}
 	entries := parseEntries(out)
-	if err := refuseWorktreeRedirect(ctx, dir, globals, entries); err != nil {
+	if err := refuseWorktreeRedirect(dir, globals, entries); err != nil {
 		return nil, err
 	}
 	return entries, nil
@@ -570,14 +570,14 @@ func refuseLocalRedirect(ctx context.Context, dir string, args []string, verb in
 	return err
 }
 
-func refuseWorktreeRedirect(ctx context.Context, dir string, globals []string, entries []entry) error {
+func refuseWorktreeRedirect(dir string, globals []string, entries []entry) error {
 	redirects := worktreeRedirects(entries)
 	if len(redirects) == 0 {
 		return nil
 	}
-	gitDir, top, err := repositoryLocations(ctx, dir, globals)
+	gitDir, top, err := ownLocations(dir, globals)
 	if err != nil {
-		return SettingsError{Err: err}
+		return err
 	}
 	for _, value := range redirects {
 		if resolvedPath(redirectTarget(gitDir, value)) != resolvedPath(top) {
@@ -597,13 +597,45 @@ func worktreeRedirects(entries []entry) []string {
 	return values
 }
 
-func repositoryLocations(ctx context.Context, dir string, globals []string) (string, string, error) {
-	out, err := gitSettingsOutput(ctx, dir, globals, "rev-parse", "--absolute-git-dir", "--show-toplevel")
+func ownLocations(dir string, globals []string) (string, string, error) {
+	start, err := filepath.Abs(startDirectory(dir, globals))
 	if err != nil {
-		return "", "", err
+		return "", "", SettingsError{Err: err}
 	}
-	gitDir, top, _ := strings.Cut(strings.TrimSuffix(string(out), "\n"), "\n")
-	return gitDir, top, nil
+	for current := start; ; current = filepath.Dir(current) {
+		marker := filepath.Join(current, ".git")
+		if info, statErr := os.Stat(marker); statErr == nil {
+			gitDir, err := gitDirOf(marker, info, current)
+			return gitDir, current, err
+		}
+		if filepath.Dir(current) == current {
+			return "", "", WorktreeRedirectError{}
+		}
+	}
+}
+
+func startDirectory(dir string, globals []string) string {
+	for position := 0; position+1 < len(globals); position++ {
+		if globals[position] == "-C" {
+			dir = redirectTarget(dir, globals[position+1])
+		}
+	}
+	return dir
+}
+
+func gitDirOf(marker string, info fs.FileInfo, top string) (string, error) {
+	if info.IsDir() {
+		return marker, nil
+	}
+	content, err := os.ReadFile(marker)
+	if err != nil {
+		return "", SettingsError{Err: err}
+	}
+	target, found := strings.CutPrefix(strings.TrimSpace(string(content)), "gitdir:")
+	if !found {
+		return "", WorktreeRedirectError{}
+	}
+	return redirectTarget(top, strings.TrimSpace(target)), nil
 }
 
 func redirectTarget(gitDir, value string) string {

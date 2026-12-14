@@ -409,6 +409,8 @@ of the connection, so a session that still holds the old grant is refused with a
   The directory is `0700`, the files are `0600`, and each connection has its own
   file, named with its identifier escaped for the file system. A file grows to
   1 MiB, then moves to a single `.1` generation that the next rotation replaces.
+  A record whose line exceeds 2 MiB is not written at all, and the daemon logs a
+  warning instead, so the journal stays readable.
 - **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
   records as a JSON array, and `--limit N` keeps only the last `N`.
 

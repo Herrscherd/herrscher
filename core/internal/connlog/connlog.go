@@ -28,6 +28,9 @@ const (
 // ErrEncode reports a record that could not be written as one JSON line.
 var ErrEncode = errors.New("connection journal record is not encodable")
 
+// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read can scan back.
+var ErrRecordTooLarge = errors.New("connection journal record is too large to read back")
+
 // Store is a directory holding one journal per connection.
 type Store struct {
 	dir string
@@ -46,13 +49,16 @@ func Open(dir string) (*Store, error) {
 }
 
 // Append writes record as one JSON line to the journal of connection, rotating that journal first
-// when the line would take it past a megabyte.
+// when the line would take it past a megabyte, and refuses with ErrRecordTooLarge a line Read could not scan back.
 func (s *Store) Append(connection string, record any) error {
 	line, err := json.Marshal(record)
 	if err != nil {
 		return errors.Join(ErrEncode, err)
 	}
 	line = append(line, '\n')
+	if len(line) > maxJournalLine {
+		return fmt.Errorf("%w: %d bytes, limit %d", ErrRecordTooLarge, len(line), maxJournalLine)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

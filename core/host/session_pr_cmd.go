@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -259,8 +260,11 @@ func (p sessionPRs) observeAfterReply(ctx context.Context, target prTarget) {
 }
 
 func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, dir string, repo contracts.ForgeRepoRef, credentials contracts.ForgeCredentials) (string, error) {
-	branch, err := prGit(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || branch == "" {
+	branch, detached, err := p.currentBranch(ctx, dir)
+	if err != nil {
+		return "", p.failure(language, err)
+	}
+	if detached {
 		return "", p.messages.Failure(language, errPRBranchUnpushed, errPRBranchUnpushed.key, clitext.Params{clitext.ParamBranch: "HEAD"})
 	}
 	env, err := forge.GitEnvironment(ctx, credentials, repo.Host())
@@ -300,11 +304,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	if err != nil {
 		return "", err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return "", p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, contracts.EffectSend)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectSend)
 	if err != nil {
 		return "", err
 	}
@@ -493,11 +493,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 	if err != nil {
 		return prTarget{}, err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return prTarget{}, p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, effect)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, effect)
 	if err != nil {
 		return prTarget{}, err
 	}
@@ -515,6 +511,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 func (p sessionPRs) failure(language i18n.Language, err error) error {
 	var limited *contracts.ForgeRateLimitedError
 	var origin prOriginError
+	var redirection gitenv.RemoteRedirectionError
 	switch {
 	case errors.Is(err, errPRReplyRefused):
 		return p.messages.Failure(language, err, errPRReplyRefused.key, nil)
@@ -536,6 +533,8 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 		return p.messages.Failure(language, err, errPRNoBase.key, nil)
 	case errors.As(err, &origin):
 		return p.originFailure(language, origin)
+	case errors.As(err, &redirection):
+		return p.messages.Failure(language, err, clitext.SessionPRRedirected, nil)
 	}
 	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
 }

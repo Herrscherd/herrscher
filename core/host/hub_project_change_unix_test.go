@@ -36,20 +36,20 @@ func movableSessionState(t *testing.T) string {
 	return statePath
 }
 
-func awaitProjectEvent(t *testing.T, events <-chan DaemonEvent) DaemonEvent {
+func awaitEvent(t *testing.T, events <-chan DaemonEvent, kind string) DaemonEvent {
 	t.Helper()
 	limit := time.After(30 * time.Second)
 	for {
 		select {
 		case event, open := <-events:
 			if !open {
-				t.Fatal("the events socket closed before the project event")
+				t.Fatalf("the events socket closed before a %s event", kind)
 			}
-			if event.T == eventwire.EventProject {
+			if event.T == kind {
 				return event
 			}
 		case <-limit:
-			t.Fatal("no project event reached the events socket")
+			t.Fatalf("no %s event reached the events socket", kind)
 		}
 	}
 }
@@ -69,15 +69,15 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	}()
 	socket := CommandSocketPathIn(layout, "inst")
 	awaitSocket(t, socket, ended)
-	awaitSocket(t, EventsSocketPathIn(layout, "inst"), ended)
-	events, err := SubscribeDaemonEvents(ctx, NewMessages(), layout, "inst")
+	events, err := SubscribeSessionEvents(ctx, NewMessages(), layout, "inst", EventCursor{Session: "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	awaitEvent(t, events, eventwire.EventCaughtUp)
 	if _, _, err := dispatchLiveCommand(ctx, newHostMessages(), layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}
-	if event := awaitProjectEvent(t, events); event.Session != "s1" || event.Project != "lib" {
+	if event := awaitEvent(t, events, eventwire.EventProject); event.Session != "s1" || event.Project != "lib" {
 		t.Fatalf("event = %+v, want the move of s1 to lib", event)
 	}
 }

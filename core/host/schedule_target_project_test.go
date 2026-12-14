@@ -14,7 +14,7 @@ import (
 
 func scheduleWithArgs(st *state.State, principal authz.Principal, args map[string]string) error {
 	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
-	_, err := addSchedule(ctx, clitext.NewMessages(), i18n.English, st, singleAgent{name: "claude"}, contracts.Input{Args: args}, time.Now())
+	_, err := addSchedule(ctx, clitext.NewMessages(), i18n.English, st, singleAgent{name: "known"}, contracts.Input{Args: args}, time.Now())
 	return err
 }
 
@@ -29,7 +29,7 @@ func storedSchedule(st *state.State, name string) bool {
 
 func TestAnAgentScheduleNamingAnUnknownProjectIsRefused(t *testing.T) {
 	st := governedMemoryState(t)
-	args := map[string]string{paramName: "nightly", paramAgent: "claude", "project": "ghost", "task": "build", "every": "1h"}
+	args := map[string]string{paramName: "nightly", paramAgent: "known", "project": "ghost", "task": "build", "every": "1h"}
 	if err := scheduleWithArgs(st, authz.Principal{ID: "chat:1"}, args); err == nil {
 		t.Fatal("a schedule naming an unknown project was created")
 	}
@@ -40,7 +40,7 @@ func TestAnAgentScheduleNamingAnUnknownProjectIsRefused(t *testing.T) {
 
 func TestAReadOnlyMemberCannotScheduleAnAgentInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	args := map[string]string{paramName: "nightly", paramAgent: "claude", "project": "shop", "task": "build", "every": "1h"}
+	args := map[string]string{paramName: "nightly", paramAgent: "known", "project": "shop", "task": "build", "every": "1h"}
 	if err := scheduleWithArgs(st, authz.Principal{ID: "chat:2"}, args); err == nil {
 		t.Fatal("a lire member scheduled an agent in a governed project")
 	}

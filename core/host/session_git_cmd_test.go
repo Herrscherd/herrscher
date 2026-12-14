@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,22 +41,47 @@ func gitStateRegistry(t *testing.T, st *state.State) *cli.Registry {
 	return reg
 }
 
-func runSessionGit(t *testing.T, st *state.State) (sessionGitView, error) {
+func alphaGitState(t *testing.T, sess state.Session) *state.State {
 	t.Helper()
-	reg := gitStateRegistry(t, st)
-	res, err := reg.Dispatch(t.Context(), []string{nsSession, "git", "--name=alpha", "--json"})
+	sess.Person = state.LocalPersonID
+	sess.Name = "alpha"
+	sess.ChannelID = "chan-alpha"
+	return prStateWith(t, sess)
+}
+
+func runSessionGitRaw(t *testing.T, st *state.State) (string, error) {
+	t.Helper()
+	res, err := gitStateRegistry(t, st).Dispatch(t.Context(), []string{nsSession, "git", "--name=alpha", "--json"})
 	if err != nil {
-		return sessionGitView{}, err
+		return "", err
 	}
 	out, err := cli.Plain(res, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	return out, nil
+}
+
+func runSessionGit(t *testing.T, st *state.State) (sessionGitView, error) {
+	t.Helper()
+	out, err := runSessionGitRaw(t, st)
+	if err != nil {
+		return sessionGitView{}, err
 	}
 	var view sessionGitView
 	if err := json.Unmarshal([]byte(out), &view); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	return view, nil
+}
+
+func englishSessionGitText(t *testing.T, key clitext.Key) string {
+	t.Helper()
+	text, err := clitext.NewMessages().Text(i18n.English, key, clitext.Params{clitext.ParamName: "alpha"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return text
 }
 
 func TestSessionGitCountsAheadAndBehindOfUpstreamAndBase(t *testing.T) {
@@ -69,7 +95,7 @@ func TestSessionGitCountsAheadAndBehindOfUpstreamAndBase(t *testing.T) {
 	gitIn(t.Context(), t, other, "push", "-q", originRemote, "feat")
 	gitIn(t.Context(), t, work, "fetch", "-q", originRemote)
 
-	view, err := runSessionGit(t, prStateWith(t, state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: work}))
+	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +133,7 @@ func TestSessionGitReportsUnpushedBranchAgainstBase(t *testing.T) {
 	commitFrame(t, work, "v3\n")
 	commitFrame(t, work, "v4\n")
 
-	view, err := runSessionGit(t, prStateWith(t, state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: work, Base: "main"}))
+	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "main"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +146,95 @@ func TestSessionGitReportsUnpushedBranchAgainstBase(t *testing.T) {
 	}
 	if len(view.Unpushed) != 3 {
 		t.Fatalf("unpushed = %d commits, want 3", len(view.Unpushed))
+	}
+}
+
+func TestSessionGitKeepsSubjectsWithUnitSeparator(t *testing.T) {
+	work, _ := gitFixture(t)
+	const subject = "a\x1fb c"
+	gitIn(t.Context(), t, work, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", subject)
+
+	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Unpushed) != 1 || view.Unpushed[0].Subject != subject {
+		t.Fatalf("unpushed = %+v, want one commit with subject %q intact", view.Unpushed, subject)
+	}
+}
+
+func TestSessionGitCountsFiftyFiveUnpushedAsFiftyEntries(t *testing.T) {
+	work, _ := gitFixture(t)
+	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
+	for i := range 55 {
+		commitFrame(t, work, fmt.Sprintf("n%d\n", i))
+	}
+
+	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "main"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Ahead != 56 || len(view.Unpushed) != 50 {
+		t.Fatalf("ahead = %d unpushed = %d, want 56 commits and 50 entries", view.Ahead, len(view.Unpushed))
+	}
+}
+
+func TestSessionGitCountsBaseThatMovedOnWhileTheBranchDiverged(t *testing.T) {
+	work, _ := gitFixture(t)
+	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
+	commitFrame(t, work, "v3\n")
+	gitIn(t.Context(), t, work, "checkout", "-q", "main")
+	commitFrame(t, work, "m\n")
+	gitIn(t.Context(), t, work, "checkout", "-q", "wip")
+
+	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "main"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.BaseAhead != 2 || view.BaseBehind != 1 {
+		t.Fatalf("baseAhead = %d baseBehind = %d, want 2 and 1", view.BaseAhead, view.BaseBehind)
+	}
+}
+
+func TestSessionGitRefusesBaseLikeAnOption(t *testing.T) {
+	work, _ := gitFixture(t)
+	gitIn(t.Context(), t, work, "update-ref", "refs/heads/--output=evil", "HEAD")
+	gitIn(t.Context(), t, work, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/--output=evil")
+
+	_, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work}))
+	if want := englishSessionGitText(t, clitext.SessionGitBadBase); err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+func TestSessionGitReadRefusalIsLocalized(t *testing.T) {
+	work, _ := gitFixture(t)
+
+	_, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "nope"}))
+	if want := englishSessionGitText(t, clitext.SessionGitRead); err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want the localized read refusal %q", err, want)
+	}
+}
+
+func TestSessionGitUnpushedIsAnEmptyArrayWhenNothingIsToPush(t *testing.T) {
+	work, _ := gitFixture(t)
+	gitIn(t.Context(), t, work, "fetch", "-q", originRemote)
+
+	out, err := runSessionGitRaw(t, alphaGitState(t, state.Session{Dir: work}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"unpushed":[]`) {
+		t.Fatalf("output = %s, want an empty unpushed array", out)
+	}
+}
+
+func TestSessionGitRefusesDeletedDirectory(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+
+	_, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: gone}))
+	if want := englishSessionGitText(t, clitext.SessionWorkdirGone); err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 }
 
@@ -147,10 +262,7 @@ func TestSessionGitRefusesWhatItCannotRead(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			tc.sess.Person = state.LocalPersonID
-			tc.sess.Name = "alpha"
-			tc.sess.ChannelID = "chan-alpha"
-			_, err := runSessionGit(t, prStateWith(t, tc.sess))
+			_, err := runSessionGit(t, alphaGitState(t, tc.sess))
 			if err == nil || !strings.Contains(err.Error(), tc.text) {
 				t.Fatalf("err = %v, want refusal containing %q", err, tc.text)
 			}

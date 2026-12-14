@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -21,17 +24,17 @@ import (
 
 const (
 	gitLogLimit  = 50
-	gitLogFormat = "--format=%h%x1f%s%x1f%an%x1f%aI"
-	gitLogSep    = "\x1f"
+	gitLogFormat = "--format=%h%x00%s%x00%an%x00%aI"
+	gitLogSep    = "\x00"
 	gitLogFields = 4
 )
 
 var (
-	errSessionGitRemote   = errors.New("session runs on another machine")
-	errSessionGitNoDir    = errors.New("session has no directory")
-	errSessionGitDetached = errors.New("session branch is detached")
-	errSessionGitRead     = errors.New("git could not read the session git state")
-	errGitLogShape        = errors.New("unexpected git log line")
+	errSessionGitRemote   = sessionPRError{clitext.SessionGitRemote}
+	errSessionGitNoDir    = sessionPRError{clitext.SessionGitNoDir}
+	errSessionGitGone     = sessionPRError{clitext.SessionWorkdirGone}
+	errSessionGitDetached = sessionPRError{clitext.SessionGitDetached}
+	errSessionGitRead     = sessionPRError{clitext.SessionGitRead}
 )
 
 type sessionGitView struct {
@@ -73,6 +76,9 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 			dir := sessionDir(sess)
 			if dir == "" {
 				return contracts.Result{}, messages.Failure(language, errSessionGitNoDir, clitext.SessionGitNoDir, params)
+			}
+			if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+				return contracts.Result{}, messages.Failure(language, errSessionGitGone, clitext.SessionWorkdirGone, params)
 			}
 			view, err := readSessionGit(ctx, name, dir, sess)
 			if err != nil {
@@ -141,13 +147,18 @@ func readSessionGit(ctx context.Context, name, dir string, sess state.Session) (
 }
 
 func sessionGitBase(ctx context.Context, dir string, sess state.Session) (string, error) {
-	if sess.Base == "" {
-		return sessiondiff.ResolveBase(ctx, dir)
+	base := sess.Base
+	if base == "" {
+		resolved, err := sessiondiff.ResolveBase(ctx, dir)
+		if err != nil {
+			return "", err
+		}
+		base = resolved
 	}
-	if err := gitref.CheckBase(sess.Base); err != nil {
+	if err := gitref.CheckBase(base); err != nil {
 		return "", err
 	}
-	return sess.Base, nil
+	return base, nil
 }
 
 func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
@@ -163,7 +174,7 @@ func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
 }
 
 func countCommits(ctx context.Context, dir, commitRange string) (int, error) {
-	out, err := prGit(ctx, dir, nil, "rev-list", "--count", commitRange)
+	out, err := prGit(ctx, dir, nil, "rev-list", "--count", gitenv.EndOfOptions, commitRange)
 	if err != nil {
 		return 0, gitReadError(err)
 	}
@@ -175,7 +186,7 @@ func countCommits(ctx context.Context, dir, commitRange string) (int, error) {
 }
 
 func unpushedCommits(ctx context.Context, dir, commitRange string) ([]gitCommitView, error) {
-	out, err := prGit(ctx, dir, nil, "log", "--max-count="+strconv.Itoa(gitLogLimit), gitLogFormat, commitRange)
+	out, err := prGit(ctx, dir, nil, "log", "--max-count="+strconv.Itoa(gitLogLimit), gitLogFormat, gitenv.EndOfOptions, commitRange)
 	if err != nil {
 		return nil, gitReadError(err)
 	}
@@ -186,7 +197,7 @@ func unpushedCommits(ctx context.Context, dir, commitRange string) ([]gitCommitV
 	for _, line := range strings.Split(out, "\n") {
 		commit, err := parseGitCommit(line)
 		if err != nil {
-			return nil, gitReadError(err)
+			return nil, err
 		}
 		commits = append(commits, commit)
 	}
@@ -196,11 +207,11 @@ func unpushedCommits(ctx context.Context, dir, commitRange string) ([]gitCommitV
 func parseGitCommit(line string) (gitCommitView, error) {
 	fields := strings.Split(line, gitLogSep)
 	if len(fields) != gitLogFields {
-		return gitCommitView{}, errGitLogShape
+		return gitCommitView{}, errSessionGitRead
 	}
 	date, err := time.Parse(time.RFC3339, fields[3])
 	if err != nil {
-		return gitCommitView{}, err
+		return gitCommitView{}, gitReadError(err)
 	}
 	return gitCommitView{SHA: fields[0], Subject: fields[1], Author: fields[2], Date: date}, nil
 }

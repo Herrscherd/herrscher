@@ -32,8 +32,8 @@ func (n *sessionNotices) bind(publish func(session string, event contracts.Event
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.publish = publish
-	for _, held := range n.pending {
-		publish(held.session, held.event)
+	for i := range n.pending {
+		publish(n.pending[i].session, n.pending[i].event)
 	}
 	n.pending = nil
 	if n.lost > 0 {

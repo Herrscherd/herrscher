@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -67,11 +68,15 @@ const (
 	transcriptKeepBytes = transcriptMaxBytes / 2
 )
 
+var transcriptMu sync.Mutex
+
 // AppendTranscript appends one JSON-line entry, then compacts the transcript to its newest entries once it passes transcriptMaxBytes. A line that a crash tore is skipped when the transcript is read.
 func AppendTranscript(log *slog.Logger, path string, entry TranscriptEntry) error {
 	if path == "" {
 		return nil
 	}
+	transcriptMu.Lock()
+	defer transcriptMu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
 		return err
 	}

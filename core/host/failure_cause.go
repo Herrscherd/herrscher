@@ -14,9 +14,9 @@ type failureCause struct {
 }
 
 func localizeFailure(messages *clitext.Messages, language i18n.Language, params clitext.Params, err error, causes []failureCause) error {
-	for _, c := range causes {
-		if errors.Is(err, c.cause) {
-			return messages.Failure(language, err, c.key, params)
+	for _, known := range causes {
+		if errors.Is(err, known.cause) {
+			return messages.Failure(language, err, known.key, params)
 		}
 	}
 	return err

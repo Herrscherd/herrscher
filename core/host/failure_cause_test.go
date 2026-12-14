@@ -18,15 +18,15 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 		cause  error
 		key    clitext.Key
 	}{
-		{"git", sessionGitFailures, errSessionGitDetached, clitext.SessionGitDetached},
-		{"git", sessionGitFailures, sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
-		{"git", sessionGitFailures, gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
-		{"git", sessionGitFailures, sessiondiff.ErrGit, clitext.SessionGitNotRepo},
-		{"git", sessionGitFailures, errSessionGitRead, clitext.SessionGitRead},
-		{"changes", sessionChangesFailures, sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
-		{"changes", sessionChangesFailures, sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
-		{"changes", sessionChangesFailures, sessiondiff.ErrGit, clitext.SessionChangesGit},
-		{"changes", sessionChangesFailures, gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
+		{"git", sessionGitFailures(), errSessionGitDetached, clitext.SessionGitDetached},
+		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+		{"git", sessionGitFailures(), gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
+		{"git", sessionGitFailures(), sessiondiff.ErrGit, clitext.SessionGitNotRepo},
+		{"git", sessionGitFailures(), errSessionGitRead, clitext.SessionGitRead},
+		{"changes", sessionChangesFailures(), sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{"changes", sessionChangesFailures(), sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
+		{"changes", sessionChangesFailures(), sessiondiff.ErrGit, clitext.SessionChangesGit},
+		{"changes", sessionChangesFailures(), gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
 	}
 	messages := clitext.NewMessages()
 	params := clitext.Params{clitext.ParamName: "alpha"}

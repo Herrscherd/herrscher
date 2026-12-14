@@ -81,19 +81,21 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 			}
 			view, err := readSessionGit(ctx, name, dir, sess)
 			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionGitFailures)
+				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionGitFailures())
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
 		})
 }
 
-var sessionGitFailures = []failureCause{
-	{errSessionGitDetached, clitext.SessionGitDetached},
-	{sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
-	{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
-	{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
-	{errSessionGitRead, clitext.SessionGitRead},
+func sessionGitFailures() []failureCause {
+	return []failureCause{
+		{errSessionGitDetached, clitext.SessionGitDetached},
+		{sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+		{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
+		{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
+		{errSessionGitRead, clitext.SessionGitRead},
+	}
 }
 
 func readSessionGit(ctx context.Context, name, dir string, sess state.Session) (sessionGitView, error) {

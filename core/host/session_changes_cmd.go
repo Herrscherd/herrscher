@@ -43,18 +43,20 @@ func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *
 			}
 			changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
 			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures)
+				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
 			}
 			b, err := json.Marshal(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
 			return contracts.DataResult(string(b)), err
 		})
 }
 
-var sessionChangesFailures = []failureCause{
-	{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
-	{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
-	{sessiondiff.ErrGit, clitext.SessionChangesGit},
-	{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
+func sessionChangesFailures() []failureCause {
+	return []failureCause{
+		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
+		{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
+		{sessiondiff.ErrGit, clitext.SessionChangesGit},
+		{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
+	}
 }
 
 func baseSource(sess state.Session) string {

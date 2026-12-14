@@ -20,12 +20,17 @@ import (
 
 func approveReg(t *testing.T, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
 	t.Helper()
+	return approveRegIn(t, i18n.English, approvalTab, sessionTab)
+}
+
+func approveRegIn(t *testing.T, lang i18n.Language, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
+	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err := addApproveCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	return reg, st
@@ -157,6 +162,22 @@ func TestApproveModeNamesEveryModeItAccepts(t *testing.T) {
 		if unknownErr == nil || !strings.Contains(unknownErr.Error(), mode.String()) {
 			t.Fatalf("unknown mode = %v, want the mode %q listed", unknownErr, mode)
 		}
+	}
+}
+
+func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
+	approvalTab := newApprovalTable(io.Discard)
+	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	reg, _ := approveRegIn(t, i18n.French, approvalTab, sessionTab)
+	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode"})
+	if err == nil {
+		t.Fatal("approve mode with no operand must be refused")
+	}
+	if !strings.Contains(err.Error(), "usage : ") {
+		t.Fatalf("usage = %q, want the French usage line", err)
+	}
+	if !strings.Contains(err.Error(), approval.ModeNames("|")) {
+		t.Fatalf("usage = %q, want the full list %q", err, approval.ModeNames("|"))
 	}
 }
 

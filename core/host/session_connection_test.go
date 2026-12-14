@@ -117,7 +117,7 @@ func lastUsedOf(t *testing.T, st *state.State, connID string) time.Time {
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
+	if _, err := addConnection(withLocalPrincipal(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {

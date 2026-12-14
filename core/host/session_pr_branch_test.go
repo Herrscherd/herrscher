@@ -1,0 +1,43 @@
+package host
+
+import (
+	"path/filepath"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestSessionEndReportsADetachedHeadAsDetached(t *testing.T) {
+	dir := prFixtureRepo(t)
+	gitIn(t.Context(), t, dir, "checkout", "-q", "--detach")
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+		t.Fatal(err)
+	}
+	want := endText(t, clitext.SessionEndDetached, clitext.Params{clitext.ParamName: "alpha"})
+	if _, err := endPRs(t, st, nil).endTarget(t.Context(), "alpha"); err == nil || err.Error() != want {
+		t.Fatalf("endTarget on a detached HEAD = %v, want %q", err, want)
+	}
+}
+
+func TestBranchResolutionReportsAnExpiredContextAsTheTimeout(t *testing.T) {
+	dir := prFixtureRepo(t)
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, end := expiredContext(t.Context())
+	t.Cleanup(end)
+	p := endPRs(t, st, nil)
+	want := endText(t, clitext.SessionPRTimedOut, nil)
+	if _, err := p.pushedBranch(ctx, i18n.English, dir, prRepoRef(t), nil); err == nil || err.Error() != want {
+		t.Fatalf("pushedBranch under an expired context = %v, want %q", err, want)
+	}
+	if _, err := p.endTarget(ctx, "alpha"); err == nil || err.Error() != want {
+		t.Fatalf("endTarget under an expired context = %v, want %q", err, want)
+	}
+}

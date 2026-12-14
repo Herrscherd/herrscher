@@ -63,10 +63,6 @@ func (p sessionPRs) admitSession(ctx context.Context, language i18n.Language, na
 	if err != nil {
 		return err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return p.failure(language, err)
-	}
-	_, err = p.grant(ctx, language, repo, effect)
+	_, _, err = p.grantVerifiedOrigin(ctx, language, dir, effect)
 	return err
 }

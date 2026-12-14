@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	originRemote  = "origin"
-	gitMissingKey = 1
+	originRemote   = "origin"
+	gitMissingKey  = 1
+	gitDetachedKey = 1
 )
 
 type prOriginError struct {
@@ -65,6 +66,22 @@ func branchPushed(ctx context.Context, dir, branch string, env []string) (bool, 
 	}
 	remoteHead, _, _ := strings.Cut(remote, "\t")
 	return remoteHead != "" && remoteHead == head, nil
+}
+
+func (p sessionPRs) currentBranch(ctx context.Context, dir string) (string, bool, error) {
+	branch, err := p.git(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if detachedHead(err) {
+		return "", true, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return branch, branch == "", nil
+}
+
+func detachedHead(err error) bool {
+	var exited *exec.ExitError
+	return errors.As(err, &exited) && exited.ExitCode() == gitDetachedKey
 }
 
 func defaultBranch(ctx context.Context, dir string) (string, error) {

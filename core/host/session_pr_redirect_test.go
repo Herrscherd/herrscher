@@ -119,23 +119,53 @@ func redirectRegistry(t *testing.T, st *state.State, gate repositoryGate, opened
 	return reg
 }
 
-func TestPullRequestOpenRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
-	for _, tc := range redirectCases() {
-		t.Run(tc.name, func(t *testing.T) {
-			dir, bare, decoy := redirectFixture(t)
-			tc.setup(t, dir, bare, decoy)
-			trace := traceGit(t)
-			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
-			opened := 0
-			_, err := runPR(t, redirectRegistry(t, st, gate, &opened), verbPROpen, "--name", "alpha", "--title", "Titre", "--base", "master")
-			if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
-				t.Fatalf("open through a redirected origin = %v, want %q", err, want)
-			}
-			if len(gate.calls) != 0 || opened != 0 {
-				t.Fatalf("open through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
-			}
-			requireNoContact(t, trace)
-		})
+type redirectedVerb struct {
+	name     string
+	verb     string
+	args     []string
+	recorded bool
+}
+
+func redirectedVerbs() []redirectedVerb {
+	return []redirectedVerb{
+		{name: "open", verb: verbPROpen, args: []string{"--title", "Titre", "--base", "master"}},
+		{name: "status", verb: verbPRStatus, recorded: true},
+		{name: "checks", verb: verbPRChecks, recorded: true},
+		{name: "comments", verb: verbPRComments, recorded: true},
+		{name: "show", verb: verbPRShow, recorded: true},
 	}
+}
+
+func TestPullRequestVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
+	for _, verb := range redirectedVerbs() {
+		for _, tc := range redirectCases() {
+			t.Run(verb.name+"/"+tc.name, func(t *testing.T) {
+				requireRedirectedVerbRefused(t, verb, tc)
+			})
+		}
+	}
+}
+
+func requireRedirectedVerbRefused(t *testing.T, verb redirectedVerb, tc redirectCase) {
+	t.Helper()
+	dir, bare, decoy := redirectFixture(t)
+	tc.setup(t, dir, bare, decoy)
+	trace := traceGit(t)
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if verb.recorded {
+		if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+	opened := 0
+	args := append([]string{verb.verb, "--name", "alpha"}, verb.args...)
+	_, err := runPR(t, redirectRegistry(t, st, gate, &opened), args...)
+	if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
+		t.Fatalf("%s through a redirected origin = %v, want %q", verb.name, err, want)
+	}
+	if len(gate.calls) != 0 || opened != 0 {
+		t.Fatalf("%s through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", verb.name, len(gate.calls), opened)
+	}
+	requireNoContact(t, trace)
 }

@@ -1,6 +1,8 @@
 package host
 
-import "github.com/Herrscherd/herrscher/core/internal/agent"
+import (
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+)
 
 const (
 	paramName       = "name"

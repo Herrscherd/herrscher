@@ -3646,6 +3646,11 @@
     "other": "account \"{{.Account}}\": no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND"
   },
   {
+    "id": "cli.host.err.account_resolve",
+    "description": "Reply of a host command, err account resolve",
+    "other": "account \"{{.Account}}\": no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND: {{.Err}}"
+  },
+  {
     "id": "cli.host.err.account_remote",
     "description": "Reply of a host command, err account remote",
     "other": "account \"{{.Account}}\": an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account"

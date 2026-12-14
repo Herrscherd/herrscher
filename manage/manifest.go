@@ -6,12 +6,13 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errMarkerNotFound  = clitext.SentinelError("managed region: marker not found")
-	errDuplicateMarker = clitext.SentinelError("duplicate marker")
-	errMarkerOrder     = clitext.SentinelError("end marker precedes begin marker")
+	errMarkerNotFound  = localized.CauseError("managed region: marker not found")
+	errDuplicateMarker = localized.CauseError("duplicate marker")
+	errMarkerOrder     = localized.CauseError("end marker precedes begin marker")
 )
 
 const (

@@ -55,7 +55,7 @@ func pickRepo(project state.Project, repo string) (string, error) {
 func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -103,7 +103,7 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
 		return contracts.Result{}, h.projectFault(project, err)
 	case err != nil:
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	if changed {
 		h.announceProject(name, project)
@@ -156,7 +156,7 @@ func (h *Handler) projectShowRun(ctx context.Context, input contracts.Input) (co
 func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	if !ValidProject(name) {
 		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: name, Hint: h.text(clitext.ProjectHintName, nil)}
@@ -166,7 +166,7 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	}
 	created := state.Project{Name: name, Repos: []string{}}
 	if err := h.persisted(func() error { return h.st.AddProject(created) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
@@ -184,14 +184,14 @@ func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) 
 		return contracts.Result{}, dirErr
 	}
 	if slices.Contains(project.Repos, repo) {
-		return contracts.Result{}, h.keyed(clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
+		return contracts.Result{}, h.failure(clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
 	}
 	actor, err := h.actorOfCaller(ctx)
 	if err != nil {
 		return contracts.Result{}, h.projectFault(project.Name, err)
 	}
 	if err := h.persisted(func() error { return h.st.AddProjectRepo(project.Name, repo, actor) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	added := state.Project{Name: project.Name, Repos: append(slices.Clone(project.Repos), repo)}
 	return h.projectReply(input, added, h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
@@ -211,7 +211,7 @@ func (h *Handler) projectRepoRemoveRun(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, h.projectFault(project.Name, err)
 	}
 	if err := h.persisted(func() error { return h.st.RemoveProjectRepo(project.Name, repo, actor) }); err != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	removed := state.Project{Name: project.Name, Repos: slices.DeleteFunc(slices.Clone(project.Repos), func(listed string) bool { return listed == repo })}
 	return h.projectReply(input, removed, h.text(clitext.ProjectRepoRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
@@ -223,7 +223,7 @@ func (h *Handler) projectArg(input contracts.Input) (state.Project, error) {
 		name, ok = input.Lookup(projectParam)
 	}
 	if !ok {
-		return state.Project{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return state.Project{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	project, found := h.st.FindProject(name)
 	if !found {

@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 type healthInputs struct {
@@ -54,7 +55,7 @@ type healthSource struct {
 
 type runFunc = func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Facts)
 
-var errHealthNotReady = errors.New("health probes not ready")
+var errHealthNotReady = localized.NewSentinel(clitext.HostFaultHealthNotReady, "health probes not ready")
 
 func (s *healthSource) run(ctx context.Context, deep bool, origin string, watching bool) (health.Snapshot, error) {
 	if s == nil || !s.ready {

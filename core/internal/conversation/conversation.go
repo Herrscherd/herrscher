@@ -19,7 +19,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -46,7 +48,7 @@ var (
 	// ErrMessageNotFound is returned when a transcript has no message with the asked id.
 	ErrMessageNotFound = errors.New("message is not in the transcript")
 	// ErrInvalidToken is returned for a conversation token that is not a single file name.
-	ErrInvalidToken = errors.New("conversation token must be a single file name")
+	ErrInvalidToken = localized.NewSentinel(clitext.HostFaultConversationIDRefused, "conversation token must be a single file name")
 )
 
 // Store is where the backend of the kind Backend keeps the conversations of the user whose home directory is Home.

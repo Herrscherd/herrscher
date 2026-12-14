@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 var (
@@ -144,13 +145,13 @@ func (e *UnknownAgentError) Error() string {
 	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
 }
 
-// UnknownApprovalModeError reports an approval mode outside ask, bypass and strict.
+// UnknownApprovalModeError reports an approval mode name that is not one of approval.Modes().
 type UnknownApprovalModeError struct {
 	Mode string
 }
 
 func (e *UnknownApprovalModeError) Error() string {
-	return fmt.Sprintf("unknown approval mode %q: ask, accept-edits, plan, auto, bypass or strict", e.Mode)
+	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, approval.ModeNames(", "))
 }
 
 // Notice returns the notice that renders UnknownApprovalModeError in the caller's language.

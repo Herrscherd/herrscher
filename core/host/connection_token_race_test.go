@@ -22,7 +22,7 @@ func (r *removeDuringTokenPrompt) Read(p []byte) (int, error) {
 	if !r.fired {
 		r.fired = true
 		input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-		if err := removeConnectionWithToken(r.t.Context(), newHostMessages(), r.fx.store, r.fx.catalog, r.fx.tokens, input); err != nil {
+		if err := removeConnectionWithToken(withLocalPrincipal(r.t.Context()), newHostMessages(), r.fx.store, r.fx.catalog, r.fx.tokens, input); err != nil {
 			r.t.Errorf("the remove that runs during the token prompt failed: %v", err)
 		}
 	}

@@ -145,7 +145,7 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Dispatch(t.Context(), []string{"connection", "remove", relayConnection}); err != nil {
+	if _, err := reg.Dispatch(withLocalPrincipal(t.Context()), []string{"connection", "remove", relayConnection}); err != nil {
 		t.Fatalf("connection remove: %v", err)
 	}
 

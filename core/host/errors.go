@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -19,7 +20,6 @@ var ErrStateLockBusy = errors.New("the state lock is held by another process (a 
 
 var (
 	errRequestNameMissing          = errors.New("name a request (see `approve list`)")
-	errApproveModeUsage            = errors.New("usage: approve mode <session> <ask|bypass|strict|smart>")
 	errApproveRuleUsesRules        = errors.New("approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
 	errMemoryLocateUnsupported     = errors.New("memory backend does not support locate")
 	errMemoryForgetUnsupported     = errors.New("memory backend does not support forget")
@@ -112,12 +112,18 @@ func (e *noSuchRuleError) Error() string {
 	return "no such rule: " + e.Rule
 }
 
+type approveModeSyntaxError struct{}
+
+func (approveModeSyntaxError) Error() string {
+	return "usage: approve mode <session> <" + approval.ModeNames("|") + ">"
+}
+
 type unknownModeError struct {
 	Mode string
 }
 
 func (e *unknownModeError) Error() string {
-	return fmt.Sprintf("unknown mode %q: ask, accept-edits, plan, auto, bypass or strict", e.Mode)
+	return fmt.Sprintf("unknown mode %q: %s", e.Mode, approval.ModeNames(", "))
 }
 
 var (

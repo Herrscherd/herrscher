@@ -778,6 +778,11 @@
     "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
   },
   {
+    "id": "turn.member_left",
+    "description": "un tour refusé parce que la connexion de la session appartient à une organisation que sa personne a quittée, Name est la session",
+    "other": "session {{.Name}} arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session"
+  },
+  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refusé"
@@ -1613,5 +1618,85 @@
     "id": "access.refusal.name_taken",
     "description": "Une identité de chat demande à créer une session sous un nom qu'une autre personne détient déjà : le motif que la passerelle affiche publiquement ne nomme personne et donne le remède",
     "other": "herrscher : ce nom de session n'est pas disponible : choisissez-en un autre"
+  },
+  {
+    "id": "org.exists",
+    "description": "org create refuse un nom déjà pris ; Name est ce nom",
+    "other": "herrscher : une organisation nommée {{.Name}} existe déjà"
+  },
+  {
+    "id": "org.unknown",
+    "description": "un verbe org nomme une organisation que le démon ne connaît pas ; Name est ce nom",
+    "other": "herrscher : aucune organisation nommée {{.Name}} ; créez-la avec `herrscher org create {{.Name}}`"
+  },
+  {
+    "id": "org.not_member",
+    "description": "une personne qui n'est pas membre d'une organisation tente une action dessus ; Name est l'organisation, Person la personne",
+    "other": "herrscher : {{.Person}} n'est pas membre de {{.Name}}"
+  },
+  {
+    "id": "org.role",
+    "description": "une action d'organisation demande un rôle que la personne n'a pas ; Name est l'organisation, Role le rôle requis",
+    "other": "herrscher : cette action demande le rôle {{.Role}} dans l'organisation {{.Name}}"
+  },
+  {
+    "id": "org.last_admin",
+    "description": "le dernier admin tente de quitter une organisation qui garde des membres ; Name est l'organisation",
+    "other": "herrscher : {{.Name}} resterait sans admin ; désignez un autre admin avant de partir"
+  },
+  {
+    "id": "org.connection_in_org",
+    "description": "connection move vers une organisation qui possède déjà la connexion ; ID est la connexion, Name l'organisation",
+    "other": "herrscher : la connexion {{.ID}} appartient déjà à l'organisation {{.Name}}"
+  },
+  {
+    "id": "org.invite_unknown",
+    "description": "org join avec un jeton inconnu ou déjà utilisé",
+    "other": "herrscher : aucune invitation de ce type, ou elle a déjà été utilisée"
+  },
+  {
+    "id": "org.invite_expired",
+    "description": "org join avec un jeton expiré",
+    "other": "herrscher : l'invitation a expiré ; demandez-en une nouvelle"
+  },
+  {
+    "id": "org.name_invalid",
+    "description": "un nom d'organisation avec un espace ou un deux-points",
+    "other": "herrscher : un nom d'organisation n'a ni espace ni deux-points, par exemple vsk"
+  },
+  {
+    "id": "org.name_missing",
+    "description": "un verbe org sans nom d'organisation",
+    "other": "herrscher : nommez l'organisation, par exemple `herrscher org create vsk`"
+  },
+  {
+    "id": "org.role_invalid",
+    "description": "un rôle d'invitation qui n'est ni admin ni membre",
+    "other": "herrscher : le rôle est admin ou membre"
+  },
+  {
+    "id": "org.no_person",
+    "description": "une identité non liée à une personne tente un verbe org",
+    "other": "herrscher : cette identité n'est liée à aucune personne, elle ne peut pas agir pour une organisation"
+  },
+  {
+    "id": "org.target_invalid",
+    "description": "connection move sans org:<nom> pour cible",
+    "other": "herrscher : --to attend une organisation sous la forme org:<nom>, par exemple org:vsk"
+  },
+  {
+    "id": "org.token_missing",
+    "description": "org join sans jeton",
+    "other": "herrscher : nommez le jeton d'invitation affiché par `herrscher org invite`"
+  },
+  {
+    "id": "org.owns_connections",
+    "description": "org leave ou remove du dernier membre alors que l'organisation possède encore des connexions ; Name est l'organisation",
+    "other": "herrscher : {{.Name}} possède encore des connexions, son dernier membre ne peut donc pas partir : déplacez-les vers une organisation que vous administrez avec `herrscher connection move`, ou faites-les retirer par le propriétaire du démon avec `herrscher connection remove`"
+  },
+  {
+    "id": "org.member_missing",
+    "description": "org remove sans nom de membre",
+    "other": "herrscher : nommez le membre à retirer"
   }
 ]

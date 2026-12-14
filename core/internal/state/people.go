@@ -12,6 +12,14 @@ import (
 // LocalPersonID is the person who runs this machine, created on the first start.
 const LocalPersonID = "local"
 
+// PersonOrLocal names the local person when person is empty, the person of a session or a request that carries none.
+func PersonOrLocal(person string) string {
+	if person == "" {
+		return LocalPersonID
+	}
+	return person
+}
+
 var (
 	// ErrPersonExists reports an add of a person identifier that is already registered.
 	ErrPersonExists = errors.New("the person is already registered")

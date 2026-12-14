@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -21,9 +22,15 @@ func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) 
 	if err := (sessionPRs{store: st, notices: notices}).recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
+	if notified := endNotifiedOf(t, st); notified != 0 {
+		t.Fatalf("end notified flag = %d before the socket is bound, want 0: the end was claimed while nothing was published", notified)
+	}
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events on bind, want none before the watcher resumes the held end", len(recorder.events))
+	}
 	lang := fixedLanguage(i18n.English)
 	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
 	ctx, cancel := context.WithCancel(t.Context())
@@ -32,6 +39,56 @@ func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) 
 	watcher.Run(ctx)
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
+	if notified := endNotifiedOf(t, st); notified != prTestNumber {
+		t.Fatalf("end notified flag = %d after the resume, want %d", notified, prTestNumber)
+	}
+}
+
+func TestEndRecordedBeforeProcessStartIsNotAnnouncedAtStartup(t *testing.T) {
+	st := openedSessionState(t)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := st.RefreshPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+
+	recorder := &socketRecorder{}
+	notices := recorder.sink()
+	lang := fixedLanguage(i18n.English)
+	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	watcher.Run(ctx)
+
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events at startup for an end this process never saw, want none", len(recorder.events))
+	}
+	if notified := endNotifiedOf(t, st); notified != 0 {
+		t.Fatalf("end notified flag = %d after startup, want 0: the watcher claimed an end it never observed", notified)
+	}
+}
+
+func TestHeldEndsBeyondTheLimitAreCountedNotKept(t *testing.T) {
+	notices := &sessionNotices{}
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	for i := range pendingNoticeLimit + 1 {
+		notices.holdEndUntilBound(fmt.Sprintf("session-%d", i), merged)
+	}
+
+	if held := notices.takeHeldEnds(); len(held) != pendingNoticeLimit {
+		t.Fatalf("held %d ends, want the limit %d", len(held), pendingNoticeLimit)
+	}
+	if notices.lost != 1 {
+		t.Fatalf("lost %d ends beyond the limit, want 1", notices.lost)
+	}
+}
+
+func endNotifiedOf(t *testing.T, st *state.State) int {
+	t.Helper()
+	sess, ok := st.FindSession(testSession)
+	if !ok {
+		t.Fatalf("session %q missing from state", testSession)
+	}
+	return sess.PullRequestEndNotified
 }
 
 func TestEndAnnouncementRacingTheSocketBindIsSentOnce(t *testing.T) {

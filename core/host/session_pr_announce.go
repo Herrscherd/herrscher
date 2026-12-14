@@ -19,10 +19,11 @@ type pendingNotice struct {
 }
 
 type sessionNotices struct {
-	mu      sync.Mutex
-	publish func(session string, event contracts.Event)
-	pending []pendingNotice
-	lost    int
+	mu       sync.Mutex
+	publish  func(session string, event contracts.Event)
+	pending  []pendingNotice
+	heldEnds map[string]state.PullRequestRecord
+	lost     int
 }
 
 func (n *sessionNotices) bind(publish func(session string, event contracts.Event)) {
@@ -46,13 +47,35 @@ func (n *sessionNotices) linked() bool {
 	return n != nil
 }
 
-func (n *sessionNotices) bound() bool {
+func (n *sessionNotices) holdEndUntilBound(name string, record state.PullRequestRecord) bool {
 	if n == nil {
-		return false
+		return true
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.publish != nil
+	if n.publish != nil {
+		return false
+	}
+	if _, known := n.heldEnds[name]; !known && len(n.heldEnds) >= pendingNoticeLimit {
+		n.lost++
+		return true
+	}
+	if n.heldEnds == nil {
+		n.heldEnds = make(map[string]state.PullRequestRecord)
+	}
+	n.heldEnds[name] = record
+	return true
+}
+
+func (n *sessionNotices) takeHeldEnds() map[string]state.PullRequestRecord {
+	if n == nil {
+		return nil
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	held := n.heldEnds
+	n.heldEnds = nil
+	return held
 }
 
 func (n *sessionNotices) emit(session string, event contracts.Event) {
@@ -92,7 +115,7 @@ func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecor
 }
 
 func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
-	if !record.Ended() || !p.notices.bound() {
+	if !record.Ended() || p.notices.holdEndUntilBound(name, record) {
 		return
 	}
 	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(nameParam, escapeLine(name)), contracts.Text(numberParam, strconv.Itoa(record.Number))}}

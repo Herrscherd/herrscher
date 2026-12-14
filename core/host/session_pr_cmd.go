@@ -304,11 +304,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 	if err != nil {
 		return "", err
 	}
-	repo, err := prOriginRepo(ctx, dir)
-	if err != nil {
-		return "", p.failure(language, err)
-	}
-	credentials, err := p.grant(ctx, language, repo, contracts.EffectSend)
+	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectSend)
 	if err != nil {
 		return "", err
 	}

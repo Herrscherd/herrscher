@@ -3,11 +3,13 @@ package host
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -61,11 +63,35 @@ func redirectPRs(t *testing.T, st *state.State, gate repositoryGate, opened *int
 	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&fakePRForge{}, opened), sessionPRForgeLimit, &sessionNotices{}, nil)
 }
 
+func traceGit(t *testing.T) string {
+	t.Helper()
+	trace := filepath.Join(t.TempDir(), "trace")
+	t.Setenv("GIT_TRACE", trace)
+	return trace
+}
+
+func requireNoContact(t *testing.T, trace string) {
+	t.Helper()
+	log, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatalf("git trace not recorded: %v", err)
+	}
+	if !strings.Contains(string(log), "built-in: git") {
+		t.Fatal("git trace records no command, so the no-contact proof is void")
+	}
+	for _, line := range strings.Split(string(log), "\n") {
+		if strings.Contains(line, "ls-remote") || strings.Contains(line, "upload-pack") {
+			t.Fatalf("a git command reached the redirected origin: %s", line)
+		}
+	}
+}
+
 func TestPullRequestBranchCheckRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 	for _, tc := range redirectCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, bare, decoy := redirectFixture(t)
 			tc.setup(t, dir, bare, decoy)
+			trace := traceGit(t)
 			ctx := WithLocalOperator(t.Context())
 			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
 			repo, err := prOriginRepo(ctx, dir)
@@ -80,6 +106,7 @@ func TestPullRequestBranchCheckRefusesARedirectedOriginBeforeAskingIt(t *testing
 			if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
 				t.Fatalf("pushedBranch through a redirected origin = %v, want %q", err, want)
 			}
+			requireNoContact(t, trace)
 		})
 	}
 }
@@ -101,6 +128,34 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 			}
 			if len(gate.calls) != 0 || opened != 0 {
 				t.Fatalf("end through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
+			}
+		})
+	}
+}
+
+func redirectRegistry(t *testing.T, st *state.State, gate repositoryGate, opened *int) *cli.Registry {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&fakePRForge{}, opened), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func TestPullRequestOpenRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
+	for _, tc := range redirectCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, bare, decoy := redirectFixture(t)
+			tc.setup(t, dir, bare, decoy)
+			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+			opened := 0
+			_, err := runPR(t, redirectRegistry(t, st, gate, &opened), verbPROpen, "--name", "alpha", "--title", "Titre", "--base", "master")
+			if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
+				t.Fatalf("open through a redirected origin = %v, want %q", err, want)
+			}
+			if len(gate.calls) != 0 || opened != 0 {
+				t.Fatalf("open through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
 			}
 		})
 	}

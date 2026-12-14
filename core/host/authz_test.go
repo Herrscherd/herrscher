@@ -42,6 +42,11 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 			t.Fatal(err)
 		}
 	}
+	return authzHubOver(t, st, reg)
+}
+
+func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
+	t.Helper()
 	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 

@@ -52,11 +52,6 @@ func (f *ciTestForge) OpenPullRequest(ctx context.Context, draft contracts.PullR
 	return f.fakePRForge.OpenPullRequest(ctx, draft)
 }
 
-func (f *ciTestForge) MergePullRequest(context.Context, contracts.PullRequestRef, contracts.MergeMethod) error {
-	f.writes++
-	return nil
-}
-
 func (f *ciTestForge) ReplyToThread(context.Context, contracts.ThreadRef, string) error {
 	f.writes++
 	return nil

@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	truncationTestBusy   = "testbackend:busy"
-	truncationTestEmpty  = "testbackend:empty"
-	truncationTestSilent = "testbackend:silent"
+	truncationTestBusy     = "testbackend:busy"
+	truncationTestEmpty    = "testbackend:empty"
+	truncationTestWithCall = "testbackend:silent"
 )
 
 func TestConnectionWithoutCallsIsNotMarkedTruncatedAfterTheGlobalCap(t *testing.T) {
@@ -22,13 +22,13 @@ func TestConnectionWithoutCallsIsNotMarkedTruncatedAfterTheGlobalCap(t *testing.
 			t.Fatal(err)
 		}
 	}
-	if err = journal.Append(truncationTestSilent, map[string]string{"verb": "call"}); err != nil {
+	if err = journal.Append(truncationTestWithCall, map[string]string{"verb": "call"}); err != nil {
 		t.Fatal(err)
 	}
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 
-	groups, err := readConnectionLogGroups(relay, []string{truncationTestBusy, truncationTestEmpty, truncationTestSilent}, connectionLogMaximum)
+	groups, err := readConnectionLogGroups(relay, []string{truncationTestBusy, truncationTestEmpty, truncationTestWithCall}, connectionLogMaximum)
 	if err != nil {
 		t.Fatal(err)
 	}

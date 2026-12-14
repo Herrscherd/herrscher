@@ -197,6 +197,7 @@ func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
 	}{
 		{name: "absent journal", want: false},
 		{name: "empty current journal", files: map[string]string{"": ""}, want: false},
+		{name: "current journal of blanks only", files: map[string]string{"": " \n\t\n"}, want: false},
 		{name: "current journal with a call", files: map[string]string{"": "{\"seq\":1}\n"}, want: true},
 		{name: "only the rotated generation", files: map[string]string{rotatedSuffix: "{\"seq\":1}\n"}, want: true},
 	}

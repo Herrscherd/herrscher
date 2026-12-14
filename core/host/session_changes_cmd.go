@@ -25,7 +25,7 @@ var (
 )
 
 func sessionChangesVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "changes").Reads().
+	return contracts.New(nsSession, "changes").Reads().Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionChanges).
 		Param(paramName, clitext.CmdParamSessionChangesName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {

@@ -54,6 +54,34 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	}
 }
 
+func TestOrgVerbsFollowTheHumanRoles(t *testing.T) {
+	human := Principal{ID: "chat:ana"}
+	cases := []struct {
+		path   []string
+		viewer bool
+		member bool
+	}{
+		{[]string{"org", "join"}, true, true},
+		{[]string{"org", "leave"}, true, true},
+		{[]string{"org", "members"}, true, true},
+		{[]string{"org", "usage"}, true, true},
+		{[]string{"org", "create"}, false, true},
+		{[]string{"org", "invite"}, false, true},
+		{[]string{"org", "remove"}, false, true},
+	}
+	for _, tc := range cases {
+		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
+			t.Errorf("viewer %v = %v, want %v", tc.path, ok, tc.viewer)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleMember); ok != tc.member {
+			t.Errorf("member %v = %v, want %v", tc.path, ok, tc.member)
+		}
+		if ok, _ := Decide(req(human, tc.path...), RoleOwner); !ok {
+			t.Errorf("owner refused %v", tc.path)
+		}
+	}
+}
+
 func TestUnknownVerbIsRefusedForAllowListRoles(t *testing.T) {
 	p := Principal{ID: "chat:1"}
 	for _, role := range []Role{RoleViewer, RoleAgent} {
@@ -263,6 +291,11 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"approve", "deny"}, never, never},
 		{[]string{"role", "grant"}, never, never},
 		{[]string{"session", "issue", "open"}, runs, runs},
+		{[]string{"org", "join"}, never, never},
+		{[]string{"org", "usage"}, never, never},
+		{[]string{"org", "create"}, never, never},
+		{[]string{"org", "invite"}, never, never},
+		{[]string{"org", "remove"}, never, never},
 	}
 	verdict := func(role Role, path []string) int {
 		request := req(session, path...)
@@ -807,13 +840,29 @@ func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 
 func TestOnlyOwnerAndOperatorRunConnectionVerbs(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}, {"connection", "default"}, {"connection", "share"}, {"connection", "unshare"}} {
+	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}, {"connection", "default"}, {"connection", "share"}, {"connection", "unshare"}, {"connection", "move"}} {
 		for _, role := range []Role{RoleOwner, RoleOperator} {
 			if ok, why := Decide(req(human, path...), role); !ok {
 				t.Fatalf("%+v refused %v: %+v", role, path, why)
 			}
 		}
+	}
+	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}} {
 		for _, role := range []Role{RoleAgent, RoleSteward, RoleMember, RoleViewer} {
+			if ok, _ := Decide(req(human, path...), role); ok {
+				t.Fatalf("%s must not run %v", role, path)
+			}
+		}
+	}
+}
+
+func TestAMemberRunsTheConnectionVerbsAnOrgAdminNeeds(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	for _, path := range [][]string{{"connection", "move"}, {"connection", "share"}, {"connection", "unshare"}, {"connection", "default"}} {
+		if ok, why := Decide(req(human, path...), RoleMember); !ok {
+			t.Fatalf("member refused %v: %+v: the host guard decides who administers the connection", path, why)
+		}
+		for _, role := range []Role{RoleAgent, RoleSteward, RoleViewer} {
 			if ok, _ := Decide(req(human, path...), role); ok {
 				t.Fatalf("%s must not run %v", role, path)
 			}

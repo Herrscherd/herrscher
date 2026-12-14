@@ -778,6 +778,11 @@
     "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
   },
   {
+    "id": "turn.member_left",
+    "description": "A turn refused because the session's connection belongs to an organisation its person has left, Name is the session",
+    "other": "session {{.Name}} stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"
+  },
+  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refused"
@@ -1613,5 +1618,85 @@
     "id": "access.refusal.name_taken",
     "description": "A chat identity asks to create a session under a name another person already holds: the reason the gateway shows publicly names no one and gives the remedy",
     "other": "herrscher: this session name is not available: choose another name"
+  },
+  {
+    "id": "org.exists",
+    "description": "org create refuses a name already taken; Name is that name",
+    "other": "herrscher: an organisation named {{.Name}} already exists"
+  },
+  {
+    "id": "org.unknown",
+    "description": "an org verb names an organisation the daemon does not know; Name is that name",
+    "other": "herrscher: no organisation named {{.Name}}; create one with `herrscher org create {{.Name}}`"
+  },
+  {
+    "id": "org.not_member",
+    "description": "a person who is not a member of an organisation tries an action on it; Name is the organisation, Person the person",
+    "other": "herrscher: {{.Person}} is not a member of {{.Name}}"
+  },
+  {
+    "id": "org.role",
+    "description": "an organisation action needs a role the person does not hold; Name is the organisation, Role the required role",
+    "other": "herrscher: this needs the role {{.Role}} in the organisation {{.Name}}"
+  },
+  {
+    "id": "org.last_admin",
+    "description": "the last admin tries to leave an organisation that keeps members; Name is the organisation",
+    "other": "herrscher: {{.Name}} would be left without an admin; name another admin before leaving"
+  },
+  {
+    "id": "org.connection_in_org",
+    "description": "connection move to an organisation that already owns the connection; ID is the connection, Name the organisation",
+    "other": "herrscher: the connection {{.ID}} already belongs to the organisation {{.Name}}"
+  },
+  {
+    "id": "org.invite_unknown",
+    "description": "org join with an unknown or already used token",
+    "other": "herrscher: no such invitation, or it was already used"
+  },
+  {
+    "id": "org.invite_expired",
+    "description": "org join with an expired token",
+    "other": "herrscher: the invitation has expired; ask for a new one"
+  },
+  {
+    "id": "org.name_invalid",
+    "description": "an organisation name with a space or a colon",
+    "other": "herrscher: an organisation name has no space and no colon, for example vsk"
+  },
+  {
+    "id": "org.name_missing",
+    "description": "an org verb without an organisation name",
+    "other": "herrscher: name the organisation, for example `herrscher org create vsk`"
+  },
+  {
+    "id": "org.role_invalid",
+    "description": "an org verb role that is neither admin nor member",
+    "other": "herrscher: the role is admin or membre"
+  },
+  {
+    "id": "org.no_person",
+    "description": "an identity not linked to a person tries an org verb",
+    "other": "herrscher: this identity is not linked to a person, so it cannot act for an organisation"
+  },
+  {
+    "id": "org.target_invalid",
+    "description": "connection move without org:<name> as target",
+    "other": "herrscher: --to takes an organisation as org:<name>, for example org:vsk"
+  },
+  {
+    "id": "org.token_missing",
+    "description": "org join without a token",
+    "other": "herrscher: name the invitation token printed by `herrscher org invite`"
+  },
+  {
+    "id": "org.owns_connections",
+    "description": "org leave or remove of the last member while the organisation still owns connections; Name is the organisation",
+    "other": "herrscher: {{.Name}} still owns connections, so its last member cannot leave: move them to an organisation you administer with `herrscher connection move`, or have the daemon's owner remove them with `herrscher connection remove`"
+  },
+  {
+    "id": "org.member_missing",
+    "description": "org remove without a member name",
+    "other": "herrscher: name the member to remove"
   }
 ]

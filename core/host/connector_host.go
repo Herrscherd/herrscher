@@ -52,9 +52,9 @@ func (c *connectorHost) register(reg *cli.Registry) {
 			delete(c.families, family)
 			continue
 		}
-		for _, command := range commands {
-			if verbs.selfTool(command.Path) {
-				reg.MarkTool(command.Path)
+		for index := range commands {
+			if verbs.selfTool(commands[index].Path) {
+				reg.MarkTool(commands[index].Path)
 			}
 		}
 	}
@@ -62,7 +62,8 @@ func (c *connectorHost) register(reg *cli.Registry) {
 
 func freeVerbs(reg *cli.Registry, commands []contracts.Cmd) error {
 	seen := make(map[string]bool, len(commands))
-	for _, command := range commands {
+	for index := range commands {
+		command := &commands[index]
 		verb := strings.Join(command.Path, " ")
 		path, _, taken := reg.Resolve(command.Path)
 		_, overlaps := reg.Overlap(command.Path)

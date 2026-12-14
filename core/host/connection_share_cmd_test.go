@@ -155,8 +155,8 @@ func TestUnshareRemovesTheShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
 	proxy := relayTestProxy(t, nil)
-	grantAs(t, proxy, shareTestConnection, "s-ana", "ana")
-	grantAs(t, proxy, shareTestConnection, "s-local", state.LocalPersonID)
+	grantAs(t, proxy, "s-ana", "ana")
+	grantAs(t, proxy, "s-local", state.LocalPersonID)
 	relay := &relayHub{}
 	relay.attach(proxy, nil)
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}}
@@ -186,9 +186,9 @@ func TestSharedListHidesConnectionsTheCallerDoesNotManage(t *testing.T) {
 	}
 }
 
-func grantAs(t *testing.T, proxy *keyproxy.Proxy, connection, session, person string) {
+func grantAs(t *testing.T, proxy *keyproxy.Proxy, session, person string) {
 	t.Helper()
-	lease := keyproxy.Lease{Connection: connection, Session: session, Person: person, Level: contracts.LevelRead, TTL: relayLeaseTTL}
+	lease := keyproxy.Lease{Connection: shareTestConnection, Session: session, Person: person, Level: contracts.LevelRead, TTL: relayLeaseTTL}
 	if _, err := proxy.Grant(relayTestRoute(t), lease); err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestLoweringAShareEndsTheGrantsItGave(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelSend))
 	proxy := relayTestProxy(t, nil)
-	grantAs(t, proxy, shareTestConnection, "s-ana", "ana")
+	grantAs(t, proxy, "s-ana", "ana")
 	relay := &relayHub{}
 	relay.attach(proxy, nil)
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: string(contracts.LevelRead)}}

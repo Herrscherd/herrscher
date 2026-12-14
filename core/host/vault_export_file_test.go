@@ -51,7 +51,9 @@ func inProcessForward(t *testing.T) func(context.Context, []string) (string, boo
 }
 
 func runExportVerb(ctx context.Context, recipient string) (string, error) {
-	for _, cmd := range vaultVerbsFor("") {
+	verbs := vaultVerbsFor("")
+	for index := range verbs {
+		cmd := &verbs[index]
 		if cmd.Path[1] != verbExport {
 			continue
 		}

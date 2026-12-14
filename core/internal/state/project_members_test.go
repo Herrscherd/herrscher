@@ -231,3 +231,29 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 		t.Fatal("carol kept a right through the org that left")
 	}
 }
+
+func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.CreateOrg("vsk", "carol"))
+	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, "alice", orgNow()))
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementMemory, "notes", ElementOrg, "alice", orgNow()); err != nil {
+		t.Fatal(err)
+	}
+	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
+	must(t, st.SetProjectPinned("lead", "herrscher"))
+	project, _ := st.FindProject("herrscher")
+	before, _ := st.FindSession("lead")
+
+	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), "alice", orgNow()))
+
+	if kept, ok := st.FindProject("herrscher"); !ok || kept.ID != project.ID {
+		t.Fatalf("the project did not survive its org leaving: %+v", kept)
+	}
+	if got := st.ProjectElementVisibility("herrscher", ElementMemory, "notes"); got != ElementOrg {
+		t.Fatalf("the memory element changed to %q after the org left", got)
+	}
+	after, _ := st.FindSession("lead")
+	if after.MemoryProject != before.MemoryProject || after.MemoryProjectID != project.ID || after.ProjectID != project.ID || !after.ProjectPinned {
+		t.Fatalf("the session's memory root changed: before %+v, after %+v", before, after)
+	}
+}

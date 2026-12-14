@@ -136,16 +136,10 @@ func ParseVisibility(text string) (Visibility, error) {
 	return "", fmt.Errorf("%w: %q", ErrUnknownVisibility, text)
 }
 
+var projectRoleRanks = map[ProjectRole]int{ProjectRoleAdmin: 3, ProjectRoleWrite: 2, ProjectRoleRead: 1}
+
 func (r ProjectRole) rank() int {
-	switch r {
-	case ProjectRoleAdmin:
-		return 3
-	case ProjectRoleWrite:
-		return 2
-	case ProjectRoleRead:
-		return 1
-	}
-	return 0
+	return projectRoleRanks[r]
 }
 
 // ProjectRightOn resolves what a person holds on a project. A person holds the role of their own membership, or of an organisation they belong to that is a member, whichever is higher.
@@ -220,9 +214,10 @@ func (s *State) ProjectVisibleTo(project, person string) bool {
 		return true
 	case VisibilityPrivate:
 		return member && role == ProjectRoleAdmin
-	default:
+	case VisibilityProject, VisibilityOrg:
 		return member
 	}
+	return member
 }
 
 // ProjectHostFor returns the host a session in the project runs on. An empty request takes the project's first host. A project that names no host accepts any request, as before hosts were declared.
@@ -245,8 +240,8 @@ func (s *State) ProjectHostFor(project, requested string) (string, error) {
 	return "", fmt.Errorf("%w: %q for %q", ErrProjectHostUnknown, requested, project)
 }
 
-// AddProjectMember adds a person or an organisation to a project with a role, and journals it under the name of by.
-func (s *State) AddProjectMember(project, member string, role ProjectRole, by string, now time.Time) error {
+// AddProjectMember adds a person or an organisation to a project with a role, and journals it under the name of actor.
+func (s *State) AddProjectMember(project, member string, role ProjectRole, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if role.rank() == 0 {
@@ -256,10 +251,10 @@ func (s *State) AddProjectMember(project, member string, role ProjectRole, by st
 		return err
 	}
 	return s.changeProjectLocked(project, func(target *Project) error {
-		if !target.governed() && by != "" {
-			target.Members = append(target.Members, ProjectMember{Member: by, Role: ProjectRoleAdmin})
-			recordProjectChange(target, now, by, ProjectActionMemberAdded, by, ProjectRoleAdmin)
-			if member == by {
+		if !target.governed() && actor != "" {
+			target.Members = append(target.Members, ProjectMember{Member: actor, Role: ProjectRoleAdmin})
+			recordProjectChange(target, now, actor, ProjectActionMemberAdded, actor, ProjectRoleAdmin)
+			if member == actor {
 				return nil
 			}
 		}
@@ -267,14 +262,14 @@ func (s *State) AddProjectMember(project, member string, role ProjectRole, by st
 			return fmt.Errorf("%w: %q in %q", ErrProjectMemberListed, member, project)
 		}
 		target.Members = append(target.Members, ProjectMember{Member: member, Role: role})
-		recordProjectChange(target, now, by, ProjectActionMemberAdded, member, role)
+		recordProjectChange(target, now, actor, ProjectActionMemberAdded, member, role)
 		return nil
 	})
 }
 
 // RemoveProjectMember removes a person or an organisation from a project. The last owner is never removed.
 // An organisation that leaves also takes its connections off the project, and the rest of the project stays where it is.
-func (s *State) RemoveProjectMember(project, member, by string, now time.Time) error {
+func (s *State) RemoveProjectMember(project, member, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.changeProjectLocked(project, func(target *Project) error {
@@ -291,13 +286,13 @@ func (s *State) RemoveProjectMember(project, member, by string, now time.Time) e
 				return s.ownerLocked(connID) == OrgOwner(org)
 			})
 		}
-		recordProjectChange(target, now, by, ProjectActionMemberRemoved, member, "")
+		recordProjectChange(target, now, actor, ProjectActionMemberRemoved, member, "")
 		return nil
 	})
 }
 
 // SetProjectMemberRole changes the role of a member. The last owner cannot be demoted.
-func (s *State) SetProjectMemberRole(project, member string, role ProjectRole, by string, now time.Time) error {
+func (s *State) SetProjectMemberRole(project, member string, role ProjectRole, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if role.rank() == 0 {
@@ -312,13 +307,13 @@ func (s *State) SetProjectMemberRole(project, member string, role ProjectRole, b
 			return fmt.Errorf("%w: %q", ErrProjectLastOwner, project)
 		}
 		target.Members[idx].Role = role
-		recordProjectChange(target, now, by, ProjectActionMemberRole, member, role)
+		recordProjectChange(target, now, actor, ProjectActionMemberRole, member, role)
 		return nil
 	})
 }
 
 // AddProjectHost declares a host the project lives on. The host must be registered.
-func (s *State) AddProjectHost(project, host, by string, now time.Time) error {
+func (s *State) AddProjectHost(project, host, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.hostRecordedLocked(host) {
@@ -329,13 +324,13 @@ func (s *State) AddProjectHost(project, host, by string, now time.Time) error {
 			return fmt.Errorf("%w: %q for %q", ErrProjectHostListed, host, project)
 		}
 		target.Hosts = append(target.Hosts, host)
-		recordProjectChange(target, now, by, ProjectActionHostAdded, host, "")
+		recordProjectChange(target, now, actor, ProjectActionHostAdded, host, "")
 		return nil
 	})
 }
 
 // SetProjectVisibility sets who may see a project beyond its members.
-func (s *State) SetProjectVisibility(project string, visibility Visibility, by string, now time.Time) error {
+func (s *State) SetProjectVisibility(project string, visibility Visibility, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := ParseVisibility(string(visibility)); err != nil {
@@ -343,13 +338,13 @@ func (s *State) SetProjectVisibility(project string, visibility Visibility, by s
 	}
 	return s.changeProjectLocked(project, func(target *Project) error {
 		target.Visibility = visibility
-		recordProjectChange(target, now, by, ProjectActionVisibility, string(visibility), "")
+		recordProjectChange(target, now, actor, ProjectActionVisibility, string(visibility), "")
 		return nil
 	})
 }
 
 // AttachProjectConnection attaches a connection the daemon holds to a project. The connection keeps its owner.
-func (s *State) AttachProjectConnection(project, connID, by string, now time.Time) error {
+func (s *State) AttachProjectConnection(project, connID, actor string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.markIndexLocked(connID) < 0 {
@@ -360,7 +355,7 @@ func (s *State) AttachProjectConnection(project, connID, by string, now time.Tim
 			return fmt.Errorf("%w: %q in %q", ErrProjectConnectionListed, connID, project)
 		}
 		target.Connections = append(target.Connections, connID)
-		recordProjectChange(target, now, by, ProjectActionConnection, connID, "")
+		recordProjectChange(target, now, actor, ProjectActionConnection, connID, "")
 		return nil
 	})
 }
@@ -444,6 +439,6 @@ func ownersOf(members []ProjectMember) int {
 	return count
 }
 
-func recordProjectChange(target *Project, now time.Time, by, action, subject string, role ProjectRole) {
-	target.Journal = append(target.Journal, ProjectChange{At: now, By: by, Action: action, Subject: subject, Role: role})
+func recordProjectChange(target *Project, now time.Time, actor, action, subject string, role ProjectRole) {
+	target.Journal = append(target.Journal, ProjectChange{At: now, By: actor, Action: action, Subject: subject, Role: role})
 }

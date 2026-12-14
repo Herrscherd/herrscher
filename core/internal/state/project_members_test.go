@@ -188,7 +188,7 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 	if err := st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleWrite, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	noComputed := func() (map[string]bool, error) { return map[string]bool{}, nil }
+	noComputed := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	if err := st.AddDeclaredConnection("banyan:vsk-bot", "banyan", "alice", false, noComputed); err != nil {
 		t.Fatal(err)
 	}

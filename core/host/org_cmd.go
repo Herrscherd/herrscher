@@ -204,16 +204,16 @@ func connectionMoveVerb(messages *hostMessages, cliMessages *clitext.Messages, l
 		})
 }
 
-func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
-	connID, err := connectionOperands(in)
+func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
 	}
-	org, err := orgTargetOf(messages, in.Get(orgToParam))
+	org, err := orgTargetOf(messages, input.Get(orgToParam))
 	if err != nil {
 		return "", err
 	}
-	if err = requireManage(ctx, store, connID); err != nil {
+	if err := requireManage(ctx, store, connID); err != nil {
 		return "", err
 	}
 	person, err := actingPerson(ctx, messages, store)

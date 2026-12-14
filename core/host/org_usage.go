@@ -36,7 +36,7 @@ type orgUsageReport struct {
 
 type orgUsageTally map[string]*orgUsageRow
 
-func (t orgUsageTally) add(key string, record usage.Record) {
+func (t orgUsageTally) add(key string, record *usage.Record) {
 	row, ok := t[key]
 	if !ok {
 		row = &orgUsageRow{Key: key}
@@ -119,7 +119,8 @@ func orgConnectionIDs(store *state.State, org string) map[string]bool {
 func orgUsageOf(org string, records []usage.Record, owned map[string]bool, member string, admin bool) orgUsageReport {
 	connections := make(orgUsageTally)
 	members := make(orgUsageTally)
-	for _, record := range records {
+	for idx := range records {
+		record := &records[idx]
 		if !owned[record.Connection] || (member != "" && record.Person != member) {
 			continue
 		}
@@ -148,12 +149,14 @@ func orgUsageText(report orgUsageReport, cliMessages *clitext.Messages, lang i18
 	return strings.Join(lines, "\n")
 }
 
+const orgUsageCostDecimals = 2
+
 func orgUsageParams(row orgUsageRow, lang i18n.Language, keyParam, key string) clitext.Params {
 	return clitext.Params{
 		keyParam:           key,
 		clitext.ParamCalls: row.Calls,
 		clitext.ParamIn:    clitext.FormatNumber(lang, float64(row.In), 0),
 		clitext.ParamOut:   clitext.FormatNumber(lang, float64(row.Out), 0),
-		clitext.ParamCost:  clitext.FormatNumber(lang, row.Cost, 2),
+		clitext.ParamCost:  clitext.FormatNumber(lang, row.Cost, orgUsageCostDecimals),
 	}
 }

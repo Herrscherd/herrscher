@@ -1,23 +1,23 @@
 package manager
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var (
 	// ErrRepoNotInProject reports a repository that the named project does not hold.
-	ErrRepoNotInProject = clitext.SentinelError("the repository is not in the project")
+	ErrRepoNotInProject = errors.New("the repository is not in the project")
 	// ErrRepoAmbiguous reports a project with several repositories and no repository chosen.
-	ErrRepoAmbiguous = clitext.SentinelError("the project has several repositories")
+	ErrRepoAmbiguous = errors.New("the project has several repositories")
 	// ErrRepoNotFound reports a repository directory that is missing from the workspace.
-	ErrRepoNotFound = clitext.SentinelError("the repository directory is not found")
+	ErrRepoNotFound = errors.New("the repository directory is not found")
 	// ErrProjectNoRepo reports a known project that holds no repository yet, so no session can be placed in it.
-	ErrProjectNoRepo = clitext.SentinelError("the project has no repository")
+	ErrProjectNoRepo = errors.New("the project has no repository")
 )
 
 // ProjectNotFoundError reports a reference to a project that is not registered.

@@ -10,6 +10,9 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -28,11 +31,10 @@ const (
 )
 
 // ErrSSHTooOld reports an installed ssh older than OpenSSH 8.5, which has no post-quantum key exchange to offer.
-var ErrSSHTooOld = errors.New("OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates: install it, or put that ssh first on the PATH")
+var ErrSSHTooOld = localized.NewSentinel(clitext.HostFaultSSHTooOld, "OpenSSH 8.5 or newer is required for the post-quantum key exchange herrscher negotiates: install it, or put that ssh first on the PATH")
 
 // ErrSSHVersionUnknown reports an installed ssh that does not print an OpenSSH version, so its algorithms cannot be chosen.
-var ErrSSHVersionUnknown = errors.New("the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange: install OpenSSH 8.5 or newer, or put that ssh first on the PATH")
-
+var ErrSSHVersionUnknown = localized.NewSentinel(clitext.HostFaultSSHNoVersion, "the installed ssh does not report an OpenSSH version, so herrscher cannot choose its key exchange: install OpenSSH 8.5 or newer, or put that ssh first on the PATH")
 var sshVersionPattern = regexp.MustCompile(`OpenSSH[A-Za-z_]*?(\d+)\.(\d+)`)
 
 type sshRelease struct {

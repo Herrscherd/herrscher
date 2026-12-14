@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -361,15 +362,15 @@ func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
 
 // ErrAccountVendor is returned when an account is requested for a session whose
 // backend vendor cannot be determined, so the account cannot be checked.
-var ErrAccountVendor = clitext.SentinelError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
+var ErrAccountVendor = errors.New("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
 
 // ErrAccountHost is returned when an account is requested for a session placed on
 // another host, which resolves accounts in its own store.
-var ErrAccountHost = clitext.SentinelError("an account cannot be used for a session placed on another host; run the session on this host or drop the account")
+var ErrAccountHost = errors.New("an account cannot be used for a session placed on another host; run the session on this host or drop the account")
 
 // ErrAccountRemote is returned when an account is requested while the backend runs
 // on a remote host, which resolves accounts in its own store.
-var ErrAccountRemote = clitext.SentinelError("an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account")
+var ErrAccountRemote = errors.New("an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account")
 
 type approvalGate struct {
 	enforced bool

@@ -2,14 +2,14 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 )
 
-var errGatewayHasNoChannels = clitext.SentinelError("this gateway manages no channels")
+var errGatewayHasNoChannels = errors.New("this gateway manages no channels")
 
 type postingAdmin struct {
 	gateway contracts.Gateway

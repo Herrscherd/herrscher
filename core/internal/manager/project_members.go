@@ -157,41 +157,41 @@ func (h *Handler) projectFault(project string, err error) error {
 		return nil
 	}
 	if errors.Is(err, state.ErrProjectRole) {
-		return h.keyed(clitext.ProjectRoleTooLow, clitext.Params{clitext.ParamProject: project, clitext.ParamRole: h.roleLabel(requiredRole(err))}, err)
+		return h.failure(clitext.ProjectRoleTooLow, clitext.Params{clitext.ParamProject: project, clitext.ParamRole: h.roleLabel(requiredRole(err))}, err)
 	}
 	switch {
 	case errors.Is(err, state.ErrNoProject):
 		return &ProjectNotFoundError{Name: project}
 	case errors.Is(err, state.ErrProjectNotMember):
-		return h.keyed(clitext.ProjectNotMember, clitext.Params{clitext.ParamProject: project}, err)
+		return h.failure(clitext.ProjectNotMember, clitext.Params{clitext.ParamProject: project}, err)
 	case errors.Is(err, state.ErrProjectLastOwner):
-		return h.localized(state.ErrProjectLastOwner, clitext.ProjectLastOwner)
+		return h.failure(clitext.ProjectLastOwner, nil, state.ErrProjectLastOwner)
 	case errors.Is(err, state.ErrProjectMemberUnknown):
-		return h.localized(state.ErrProjectMemberUnknown, clitext.ProjectMemberUnknown)
+		return h.failure(clitext.ProjectMemberUnknown, nil, state.ErrProjectMemberUnknown)
 	case errors.Is(err, state.ErrProjectMemberListed):
-		return h.localized(state.ErrProjectMemberListed, clitext.ProjectMemberListed)
+		return h.failure(clitext.ProjectMemberListed, nil, state.ErrProjectMemberListed)
 	case errors.Is(err, state.ErrUnknownHost):
-		return h.localized(state.ErrUnknownHost, clitext.ProjectHostUnknown)
+		return h.failure(clitext.ProjectHostUnknown, nil, state.ErrUnknownHost)
 	case errors.Is(err, state.ErrProjectHostUnknown):
-		return h.keyed(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
+		return h.failure(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
 	case errors.Is(err, state.ErrRepoListed):
-		return h.localized(state.ErrRepoListed, clitext.ProjectRepoListed)
+		return h.failure(clitext.ProjectRepoListed, nil, state.ErrRepoListed)
 	case errors.Is(err, state.ErrElementUnknown):
-		return h.localized(state.ErrElementUnknown, clitext.ProjectElementUnknown)
+		return h.failure(clitext.ProjectElementUnknown, nil, state.ErrElementUnknown)
 	case errors.Is(err, state.ErrProjectConnectionListed):
-		return h.localized(state.ErrProjectConnectionListed, clitext.ProjectConnectionListed)
+		return h.failure(clitext.ProjectConnectionListed, nil, state.ErrProjectConnectionListed)
 	case errors.Is(err, state.ErrProjectHostListed):
-		return h.localized(state.ErrProjectHostListed, clitext.ProjectHostListed)
+		return h.failure(clitext.ProjectHostListed, nil, state.ErrProjectHostListed)
 	case errors.Is(err, state.ErrCallerUnlinked):
-		return h.localized(state.ErrCallerUnlinked, clitext.ProjectCallerUnlinked)
+		return h.failure(clitext.ProjectCallerUnlinked, nil, state.ErrCallerUnlinked)
 	case errors.Is(err, state.ErrProjectNotGoverned):
-		return h.localized(state.ErrProjectNotGoverned, clitext.ProjectNotGoverned)
+		return h.failure(clitext.ProjectNotGoverned, nil, state.ErrProjectNotGoverned)
 	case errors.Is(err, state.ErrInviteExpired):
-		return h.localized(state.ErrInviteExpired, clitext.ProjectInviteExpired)
+		return h.failure(clitext.ProjectInviteExpired, nil, state.ErrInviteExpired)
 	case errors.Is(err, state.ErrInviteUnknown):
-		return h.localized(state.ErrInviteUnknown, clitext.ProjectInviteUnknown)
+		return h.failure(clitext.ProjectInviteUnknown, nil, state.ErrInviteUnknown)
 	}
-	return h.labelled("persist", clitext.HostErrPersist, err)
+	return h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 }
 
 func requiredRole(err error) state.ProjectRole {

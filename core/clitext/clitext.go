@@ -17,18 +17,19 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 //go:embed locales
 var locales embed.FS
 
 // Key names one message of the command line.
-type Key string
+type Key = localized.Key
 
 // Params carries the named arguments of a message. Each entry fills the
 // {{.Name}} field of that name, and a count entry, named Count, selects the
 // plural form. Values are strings, booleans or integers.
-type Params map[string]any
+type Params = localized.Params
 
 var (
 	// ErrUndeclaredKey reports a key that no keys file declares.
@@ -330,11 +331,10 @@ func (m *Messages) Text(lang i18n.Language, key Key, params Params) (string, err
 // that still matches cause through errors.Is and errors.As. When key cannot be
 // rendered, it returns that rendering error instead.
 func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Params) error {
-	text, err := m.Text(lang, key, params)
-	if err != nil {
+	if _, err := m.Text(lang, key, params); err != nil {
 		return err
 	}
-	return failureError{text: text, cause: cause}
+	return localized.Wrap(m, lang, cause, key, params)
 }
 
 // Text renders key in lang with params against a catalog built for this call.
@@ -355,15 +355,6 @@ func Failure(lang i18n.Language, cause error, key Key, params Params) error {
 func For(lang i18n.Language) *Translator {
 	return NewMessages().For(lang)
 }
-
-type failureError struct {
-	text  string
-	cause error
-}
-
-func (e failureError) Error() string { return e.text }
-
-func (e failureError) Unwrap() error { return e.cause }
 
 func render(cat *i18n.Catalog, declared map[Key][]string, lang i18n.Language, key Key, params Params) (string, error) {
 	fields, known := declared[key]

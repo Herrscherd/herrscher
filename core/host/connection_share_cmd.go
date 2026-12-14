@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -22,9 +23,9 @@ const (
 )
 
 var (
-	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
-	errConnectionShareTarget = errors.New("herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
+	errConnectionRight       = localized.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
+	errConnectionShareTarget = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
+	errConnectionShareLevel  = localized.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are lire, écrire, envoyer and "+string(contracts.LevelAdmin))
 )
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {

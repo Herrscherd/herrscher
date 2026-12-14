@@ -11,12 +11,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 // ErrHiddenRepository is the cause when git finds no repository for a folder that a .git entry on its path says belongs to one.
-var ErrHiddenRepository = clitext.SentinelError("git finds no repository under a .git entry")
+var ErrHiddenRepository = errors.New("git finds no repository under a .git entry")
 
 // HiddenRepositoryError names a folder git finds no repository for, the .git entry on its path, and the failure git gave.
 type HiddenRepositoryError struct {

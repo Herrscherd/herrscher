@@ -197,7 +197,7 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 	if !errors.Is(err, tailscale.ErrTimeout) || errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want ErrTimeout and not ErrUnavailable", err)
 	}
-	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || wrapped.key != "serve.device_tailscale" {
+	if wrapped, ok := errors.AsType[*hostWrap](err); !ok || wrapped.Key() != "serve.device_tailscale" {
 		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
 	}
 	if waited := time.Since(started); waited > 5*time.Second {

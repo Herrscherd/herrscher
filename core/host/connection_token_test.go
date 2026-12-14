@@ -207,7 +207,7 @@ func TestOrphanTokenWarnsTheOperatorWithTheRemovalCommand(t *testing.T) {
 	fx.tokens = connectionTokens{dir: blocker}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
 	err := removeConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input)
-	var warning *hostWrapError
+	var warning *hostWrap
 	if !errors.As(err, &warning) {
 		t.Fatalf("err = %v, want the orphan token warning", err)
 	}

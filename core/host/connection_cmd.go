@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -33,13 +34,13 @@ const (
 )
 
 var (
-	errConnectionLimit         = errors.New("herrscher: the connection log limit must be a positive whole number")
-	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
-	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
-	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
-	errConnectionType          = errors.New("herrscher: a declared connection has a type that is neither a vendor nor a connector family")
-	errConnectionTokenVendor   = errors.New("herrscher: --token applies only to a connection whose backend takes a token: drop --token")
-	errConnectionTokenEmpty    = errors.New("herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
+	errConnectionLimit         = localized.NewSentinel(clitext.HostFaultConnectionLimit, "herrscher: the connection log limit must be a positive whole number")
+	errConnectionRefMissing    = localized.NewSentinel(clitext.HostFaultConnectionRefMissing, "herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
+	errConnectionManaged       = localized.NewSentinel(clitext.HostFaultConnectionManaged, "herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
+	errConnectionNeedsOperator = localized.NewSentinel(clitext.HostFaultConnectionOperator, "herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
+	errConnectionType          = localized.NewSentinel(clitext.HostFaultConnectionType, "herrscher: a declared connection has a type that is neither a vendor nor a connector family")
+	errConnectionTokenVendor   = localized.NewSentinel(clitext.HostFaultConnectionAuthVendor, "herrscher: --token applies only to a connection whose backend takes a token: drop --token")
+	errConnectionTokenEmpty    = localized.NewSentinel(clitext.HostFaultConnectionBlankInput, "herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
 )
 
 type connectionRow struct {

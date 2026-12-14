@@ -346,7 +346,7 @@ func (e *dereferencingError) Error() string { return e.text }
 
 func TestTypedNilErrorParamRendersAsNil(t *testing.T) {
 	var nilErr *dereferencingError
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	for _, typedNil := range []error{nilErr, nilWrap} {
 		params := map[string]any{nameParam: "digest", detailParam: typedNil}
 		for _, lang := range []i18n.Language{i18n.French, i18n.English} {

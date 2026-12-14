@@ -13,7 +13,7 @@ import (
 
 // ErrOutsideRoot is the cause of a refusal to remove a recorded path that is not
 // a session or scratch directory of this instance.
-var ErrOutsideRoot = clitext.SentinelError("the recorded path is outside the instance root")
+var ErrOutsideRoot = errors.New("the recorded path is outside the instance root")
 
 // RemoveAt removes the worktree recorded at path, which must be a session
 // directory of this instance inside repo. The recorded directory picks the

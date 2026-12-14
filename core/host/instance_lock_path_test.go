@@ -58,8 +58,8 @@ func TestInstanceLockRefusesASymlinkAtItsPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := lockInstance(newHostMessages(), layout, "t8")
-	wrapped, ok := errors.AsType[*hostWrapError](err)
-	if !ok || wrapped.key != "lock.unsafe" {
+	wrapped, ok := errors.AsType[*hostWrap](err)
+	if !ok || wrapped.Key() != "lock.unsafe" {
 		t.Fatalf("lockInstance over a symlink = %v, want the lock.unsafe error", err)
 	}
 	if !errors.Is(err, filelock.ErrSymlink) {

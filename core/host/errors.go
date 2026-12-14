@@ -10,9 +10,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // ErrStateLockBusy reports a command that writes the state under its lock while another process holds that lock and no daemon answered.
@@ -127,10 +129,10 @@ func (e *unknownModeError) Error() string {
 }
 
 var (
-	errScopedAnswerRole = errors.New("a standing answer, with --always or --session, needs the owner or the operator role")
-	errHumanAnswerRole  = errors.New("a request about herrscher's devices or roles is answered by the owner only")
-	errVerbUndeclared   = errors.New("this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it")
-	errRoleNeedsLocal   = errors.New("the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
+	errScopedAnswerRole = localized.NewSentinel(clitext.FaultScopedAnswerRole, "a standing answer, with --always or --session, needs the owner or the operator role")
+	errHumanAnswerRole  = localized.NewSentinel(clitext.FaultHumanAnswerRole, "a request about herrscher's devices or roles is answered by the owner only")
+	errVerbUndeclared   = localized.NewSentinel(clitext.FaultVerbUndeclared, "this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it")
+	errRoleNeedsLocal   = localized.NewSentinel(clitext.FaultRoleNeedsLocal, "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 
 type approvalPersonError struct {

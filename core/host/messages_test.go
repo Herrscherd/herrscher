@@ -637,7 +637,7 @@ func TestErrorsIsSurvivesATypedNilRemoteResolveError(t *testing.T) {
 
 func typedNilLocalizables() []error {
 	return []error{
-		(*hostWrapError)(nil),
+		(*hostWrap)(nil),
 		(*pluginKindReservedError)(nil),
 		(*pluginKindClaimedError)(nil),
 		(*pluginPathOverlapError)(nil),
@@ -655,7 +655,7 @@ func typedNilLocalizables() []error {
 func TestNilLocalizableInsideAJoinKeepsTheTextOfItsBranches(t *testing.T) {
 	owner := newHostMessages()
 	cause := wrapHost(owner, errors.New("disque plein"), "serve.load_state", nil)
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	err := errors.Join(fmt.Errorf("a: %w", cause), nilWrap)
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.English, err).Error(), "a: load state: disque plein\n<nil>"; got != want {
 		t.Fatalf("a typed nil under errors.Join rendered %q in English, want %q", got, want)
@@ -710,7 +710,7 @@ func assertTypedNilRendersAsNilText(t *testing.T, owner *hostMessages, lang i18n
 
 func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 	owner := newHostMessages()
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	err := errors.Join(fmt.Errorf("a: %w", errHubClosed), nilWrap)
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.French, err).Error(), "a: le démon s'arrête et ne démarre plus de session\n<nil>"; got != want {
 		t.Fatalf("a sentinel beside a typed nil rendered %q in French, want %q", got, want)
@@ -722,7 +722,7 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 
 func TestLocalizeHostErrorTranslatesALocalizableAfterATypedNil(t *testing.T) {
 	owner := newHostMessages()
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	err := errors.Join(nilWrap, wrapHost(owner, errors.New("disque plein"), "serve.load_state", nil))
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.French, err).Error(), "<nil>\nchargement de l'état impossible : disque plein"; got != want {
 		t.Fatalf("a typed nil before a localizable rendered %q in French, want %q", got, want)
@@ -734,7 +734,7 @@ func TestLocalizeHostErrorTranslatesALocalizableAfterATypedNil(t *testing.T) {
 
 func TestLocalizeHostErrorTranslatesANestedJoinBehindATypedNil(t *testing.T) {
 	owner := newHostMessages()
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	inner := errors.Join(nilWrap, wrapHost(owner, errors.New("disque plein"), "serve.load_state", nil))
 	err := errors.Join(errors.New("a"), inner)
 	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.French, err).Error(), "a\n<nil>\nchargement de l'état impossible : disque plein"; got != want {
@@ -747,7 +747,7 @@ func TestLocalizeHostErrorTranslatesANestedJoinBehindATypedNil(t *testing.T) {
 
 func TestLocalizeHostErrorFallsBackToEnglishWhenEveryLocalizableIsATypedNil(t *testing.T) {
 	owner := newHostMessages()
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	var nilRemote *RemoteResolveError
 	err := errors.Join(nilWrap, nilRemote)
 	for _, lang := range []i18n.Language{i18n.French, i18n.English} {
@@ -774,7 +774,7 @@ func TestEveryLocalizableTypedNilRendersAsNilText(t *testing.T) {
 func TestLocalizeHostErrorSurvivesATypedNilInTheChain(t *testing.T) {
 	owner := newHostMessages()
 	params := map[string]any{nameParam: "digest"}
-	var nilWrap *hostWrapError
+	var nilWrap *hostWrap
 	nested := wrapHost(owner, nilWrap, "warn.session_start", params)
 	plain := wrapHost(owner, errors.New("<nil>"), "warn.session_start", params)
 	for _, lang := range []i18n.Language{i18n.French, i18n.English} {
@@ -801,7 +801,7 @@ func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 
 func TestErrorTextKeepsTheWrapperPrefix(t *testing.T) {
 	messages := newHostMessages()
-	inner := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("boom")}
+	inner := wrapHost(messages, errors.New("boom"), "serve.load_state", nil).(*hostWrap)
 	err := fmt.Errorf("ctx: %w", inner)
 	want := "ctx: " + inner.render(messages, i18n.French)
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -816,8 +816,8 @@ func TestErrorTextKeepsTheWrapperPrefix(t *testing.T) {
 
 func TestErrorTextLocalisesOnlyTheFirstOfTwoSiblingErrors(t *testing.T) {
 	messages := newHostMessages()
-	first := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("premier")}
-	second := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("second")}
+	first := wrapHost(messages, errors.New("premier"), "serve.load_state", nil).(*hostWrap)
+	second := wrapHost(messages, errors.New("second"), "serve.load_state", nil).(*hostWrap)
 	err := fmt.Errorf("%w: %w", first, second)
 	want := first.render(messages, i18n.French) + ": " + second.Error()
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -827,7 +827,7 @@ func TestErrorTextLocalisesOnlyTheFirstOfTwoSiblingErrors(t *testing.T) {
 
 func TestErrorTextKeepsTheTextOfEveryJoinedBranch(t *testing.T) {
 	messages := newHostMessages()
-	inner := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("boom")}
+	inner := wrapHost(messages, errors.New("boom"), "serve.load_state", nil).(*hostWrap)
 	err := errors.Join(inner, errors.New("close"))
 	want := inner.render(messages, i18n.French) + "\n" + "close"
 	if got := errorTextIn(messages, i18n.French, err); got != want {

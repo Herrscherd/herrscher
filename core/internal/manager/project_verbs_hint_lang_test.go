@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -53,5 +55,37 @@ func TestAProjectConnectionAlreadyListedIsWrittenInFrench(t *testing.T) {
 	localized, ok := errors.AsType[*localizedError](err)
 	if !ok || localized.text != want {
 		t.Fatalf("connection listed = %v, want the French text %q", err, want)
+	}
+}
+
+func TestProjectRepoAddMessagesAreWrittenInFrench(t *testing.T) {
+	workspace := t.TempDir()
+	if err := os.Mkdir(filepath.Join(workspace, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h, _, st := projectFixture(t, workspace)
+	addProjectFixture(t, st, "shop", "api")
+	h.langMu.Lock()
+	h.lang = i18n.French
+	h.langMu.Unlock()
+
+	wantHint, err := h.messages.Text(i18n.French, clitext.ProjectHintRepoName, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, nameErr := h.projectRepoAddRun(localCtx(), args("project", "shop", "repo", "bad/name"))
+	invalid, ok := errors.AsType[*InvalidValueError](nameErr)
+	if !ok || invalid.Hint != wantHint {
+		t.Fatalf("repo name hint = %v, want the French hint %q", nameErr, wantHint)
+	}
+
+	want, err := h.messages.Text(i18n.French, clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: "api", clitext.ParamProject: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, listedErr := h.projectRepoAddRun(localCtx(), args("project", "shop", "repo", "api"))
+	localized, ok := errors.AsType[*localizedError](listedErr)
+	if !ok || localized.text != want || !errors.Is(listedErr, state.ErrRepoListed) {
+		t.Fatalf("repo already listed = %v, want the French text %q", listedErr, want)
 	}
 }

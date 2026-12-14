@@ -10372,6 +10372,7 @@
   {"id": "cli.project.repo_listed", "description": "Error when a repository is added to a project that already holds it", "other": "the repository is already in the project"},
   {"id": "cli.project.connection_listed", "description": "Error when a connection is attached to a project that already holds it", "other": "the connection is already attached to the project"},
   {"id": "cli.project.hint_repo_project", "description": "Hint of a repository given without its project", "other": "name the project of the repository too"},
+  {"id": "cli.project.hint_repo_name", "description": "Hint of a repository name that is not a single directory name", "other": "use a single directory name (no /, spaces, or ..)"},
   {"id": "cli.project.hint_name", "description": "Hint of an invalid project name", "other": "use a name without /, spaces or .."},
   {"id": "cli.project.caller_unlinked", "description": "Error when the caller is linked to no person and holds no project right", "other": "your identity is linked to no person: ask a project admin to add you, or join with an invitation"},
   {"id": "cli.session.project_set", "description": "Output of session set-project", "other": "session {{.Name}} now belongs to project {{.Project}}"},

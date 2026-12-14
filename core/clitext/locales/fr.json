@@ -10347,6 +10347,7 @@
   {"id": "cli.project.repo_listed", "description": "Erreur quand un dépôt est ajouté à un projet qui le détient déjà", "other": "ce dépôt est déjà dans le projet"},
   {"id": "cli.project.connection_listed", "description": "Erreur quand une connexion est rattachée à un projet qui la détient déjà", "other": "cette connexion est déjà rattachée au projet"},
   {"id": "cli.project.hint_repo_project", "description": "Indication d'un dépôt donné sans son projet", "other": "nommez aussi le projet du dépôt"},
+  {"id": "cli.project.hint_repo_name", "description": "Indication d'un nom de dépôt qui n'est pas un seul nom de dossier", "other": "utilisez un seul nom de dossier (sans /, espace ni ..)"},
   {"id": "cli.project.hint_name", "description": "Indication d'un nom de projet invalide", "other": "utilisez un nom sans /, espace ni .."},
   {"id": "cli.project.caller_unlinked", "description": "Erreur quand l'appelant n'est lié à aucune personne et n'a aucun droit sur le projet", "other": "votre identifiant n'est lié à aucune personne : demandez à un administrateur du projet de vous ajouter, ou rejoignez avec une invitation"},
   {"id": "cli.session.project_set", "description": "Sortie de session set-project", "other": "la session {{.Name}} appartient maintenant au projet {{.Project}}"},

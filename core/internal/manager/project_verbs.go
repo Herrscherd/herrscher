@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -175,13 +174,13 @@ func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) 
 	}
 	repo, _ := input.Lookup(repoParam)
 	if !ValidProject(repo) {
-		return contracts.Result{}, &InvalidValueError{Field: repoParam, Value: repo, Hint: "use a single directory name (no /, spaces, or ..)"}
+		return contracts.Result{}, &InvalidValueError{Field: repoParam, Value: repo, Hint: h.text(clitext.ProjectHintRepoName, nil)}
 	}
 	if dirErr := h.checkRepoDirectory(repo); dirErr != nil {
 		return contracts.Result{}, dirErr
 	}
 	if slices.Contains(project.Repos, repo) {
-		return contracts.Result{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("repository %q is already in project %q", repo, project.Name), clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
+		return contracts.Result{}, h.keyed(clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)
 	}
 	actor, err := h.actorOfCaller(ctx)
 	if err != nil {

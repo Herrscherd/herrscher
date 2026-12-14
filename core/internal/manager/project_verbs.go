@@ -107,8 +107,8 @@ func (h *Handler) announceProject(session, project string) {
 	h.projects.ProjectChanged(session, project, notice)
 }
 
-func (h *Handler) projectListRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	projects := h.st.SnapshotProjects()
+func (h *Handler) projectListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	projects := h.visibleProjects(ctx)
 	if input.JSON {
 		infos := make([]contracts.ProjectInfo, 0, len(projects))
 		for idx := range projects {
@@ -126,10 +126,13 @@ func (h *Handler) projectListRun(_ context.Context, input contracts.Input) (cont
 	return contracts.DataResult(strings.Join(rows, "\n")), nil
 }
 
-func (h *Handler) projectShowRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) projectShowRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	project, err := h.projectArg(input)
 	if err != nil {
 		return contracts.Result{}, err
+	}
+	if !h.st.ProjectVisibleTo(project.Name, h.personOfCaller(ctx)) {
+		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
 	return h.projectReply(input, project, projectRow(h, project))
 }
@@ -152,8 +155,8 @@ func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (co
 	return h.projectReply(input, created, h.text(clitext.ProjectCreated, clitext.Params{clitext.ParamName: name}))
 }
 
-func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, err := h.projectArg(input)
+func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -174,8 +177,8 @@ func (h *Handler) projectRepoAddRun(_ context.Context, input contracts.Input) (c
 	return h.projectReply(input, added, h.text(clitext.ProjectRepoAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamRepo: repo}))
 }
 
-func (h *Handler) projectRepoRemoveRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	project, err := h.projectArg(input)
+func (h *Handler) projectRepoRemoveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}

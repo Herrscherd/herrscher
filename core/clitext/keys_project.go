@@ -2,8 +2,10 @@ package clitext
 
 // Params and notices of the project verbs and of the session attribution to a project and repository.
 const (
-	ParamProject = "Project"
-	ParamRepos   = "Repos"
+	ParamProject    = "Project"
+	ParamRepos      = "Repos"
+	ParamMember     = "Member"
+	ParamVisibility = "Visibility"
 
 	CmdHelpSessionSetProject         = "cli.help.cmd.session.set_project"
 	CmdParamSessionSetProjectName    = "cli.help.param.session.set_project.name"
@@ -14,17 +16,38 @@ const (
 	CmdHelpProjectCreate             = "cli.help.cmd.project.create"
 	CmdHelpProjectRepoAdd            = "cli.help.cmd.project.repo_add"
 	CmdHelpProjectRepoRemove         = "cli.help.cmd.project.repo_remove"
+	CmdHelpProjectAdd                = "cli.help.cmd.project.add"
+	CmdHelpProjectRemove             = "cli.help.cmd.project.remove"
+	CmdHelpProjectRole               = "cli.help.cmd.project.role"
+	CmdHelpProjectHostAdd            = "cli.help.cmd.project.host_add"
+	CmdHelpProjectVisibility         = "cli.help.cmd.project.visibility"
 	CmdParamProjectName              = "cli.help.param.project.name"
 	CmdParamProjectProject           = "cli.help.param.project.project"
 	CmdParamProjectRepo              = "cli.help.param.project.repo"
+	CmdParamProjectMember            = "cli.help.param.project.member"
+	CmdParamProjectRole              = "cli.help.param.project.role"
+	CmdParamProjectHost              = "cli.help.param.project.host"
+	CmdParamProjectVisibility        = "cli.help.param.project.visibility"
 
-	ProjectRow         = "cli.project.row"
-	ProjectListEmpty   = "cli.project.list_empty"
-	ProjectCreated     = "cli.project.created"
-	ProjectRepoAdded   = "cli.project.repo_added"
-	ProjectRepoRemoved = "cli.project.repo_removed"
-	ProjectRepoAlready = "cli.project.repo_already"
-	SessionProjectSet  = "cli.session.project_set"
+	ProjectRow           = "cli.project.row"
+	ProjectListEmpty     = "cli.project.list_empty"
+	ProjectCreated       = "cli.project.created"
+	ProjectRepoAdded     = "cli.project.repo_added"
+	ProjectRepoRemoved   = "cli.project.repo_removed"
+	ProjectRepoAlready   = "cli.project.repo_already"
+	ProjectMemberAdded   = "cli.project.member_added"
+	ProjectMemberRemoved = "cli.project.member_removed"
+	ProjectMemberRoleSet = "cli.project.member_role_set"
+	ProjectHostAdded     = "cli.project.host_added"
+	ProjectVisibilitySet = "cli.project.visibility_set"
+	ProjectLastOwner     = "cli.project.last_owner"
+	ProjectMemberUnknown = "cli.project.member_unknown"
+	ProjectMemberListed  = "cli.project.member_listed"
+	ProjectNotMember     = "cli.project.not_member"
+	ProjectRoleTooLow    = "cli.project.role_too_low"
+	ProjectHostUnknown   = "cli.project.host_unknown"
+	ProjectHostListed    = "cli.project.host_listed"
+	SessionProjectSet    = "cli.session.project_set"
 )
 
 func projectKeys() map[Key][]string {
@@ -38,15 +61,36 @@ func projectKeys() map[Key][]string {
 		CmdHelpProjectCreate:             nil,
 		CmdHelpProjectRepoAdd:            nil,
 		CmdHelpProjectRepoRemove:         nil,
+		CmdHelpProjectAdd:                nil,
+		CmdHelpProjectRemove:             nil,
+		CmdHelpProjectRole:               nil,
+		CmdHelpProjectHostAdd:            nil,
+		CmdHelpProjectVisibility:         nil,
 		CmdParamProjectName:              nil,
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,
+		CmdParamProjectMember:            nil,
+		CmdParamProjectRole:              nil,
+		CmdParamProjectHost:              nil,
+		CmdParamProjectVisibility:        nil,
 		ProjectRow:                       {ParamName, ParamRepos},
 		ProjectListEmpty:                 {},
 		ProjectCreated:                   {ParamName},
 		ProjectRepoAdded:                 {ParamName, ParamRepo},
 		ProjectRepoRemoved:               {ParamName, ParamRepo},
 		ProjectRepoAlready:               {ParamRepo, ParamProject},
+		ProjectMemberAdded:               {ParamName, ParamMember, ParamRole},
+		ProjectMemberRemoved:             {ParamName, ParamMember},
+		ProjectMemberRoleSet:             {ParamName, ParamMember, ParamRole},
+		ProjectHostAdded:                 {ParamName, ParamHost},
+		ProjectVisibilitySet:             {ParamName, ParamVisibility},
+		ProjectLastOwner:                 {},
+		ProjectMemberUnknown:             {},
+		ProjectMemberListed:              {},
+		ProjectNotMember:                 {ParamProject},
+		ProjectRoleTooLow:                {ParamProject, ParamRole},
+		ProjectHostUnknown:               {},
+		ProjectHostListed:                {},
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
 }

@@ -30,6 +30,19 @@ func TestAnUngovernedProjectStaysOpenToEveryone(t *testing.T) {
 	}
 }
 
+func TestOnlyTheLocalPersonManagesAnOpenProject(t *testing.T) {
+	st := newOrgState(t)
+	if err := st.AddProject(Project{Name: "open", Repos: []string{"open"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RequireProjectAdmin("open", LocalPersonID); err != nil {
+		t.Fatalf("local person refused on an open project: %v", err)
+	}
+	if err := st.RequireProjectAdmin("open", "bob"); !errors.Is(err, ErrProjectRole) {
+		t.Fatalf("bob manages an open project: err = %v, want ErrProjectRole", err)
+	}
+}
+
 func TestTheFirstMemberOfAProjectBecomesItsAdmin(t *testing.T) {
 	st := newGovernedProjectState(t)
 	if right := st.ProjectRightOn("herrscher", "alice"); !right.Manages() {

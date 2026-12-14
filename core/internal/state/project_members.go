@@ -168,6 +168,24 @@ func (s *State) projectRightLocked(project, person string) ProjectRight {
 func (s *State) RequireProjectRole(project, person string, required ProjectRole) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.requireProjectRoleLocked(project, person, required)
+}
+
+// RequireProjectAdmin admits the admins of a project, and on an open project only the local person, who alone may turn it into a governed one.
+func (s *State) RequireProjectAdmin(project, person string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return fmt.Errorf("%w: %q", ErrNoProject, project)
+	}
+	if !s.Projects[idx].governed() && person != LocalPersonID {
+		return &ProjectRoleError{Project: project, Person: person, Required: ProjectRoleAdmin}
+	}
+	return s.requireProjectRoleLocked(project, person, ProjectRoleAdmin)
+}
+
+func (s *State) requireProjectRoleLocked(project, person string, required ProjectRole) error {
 	idx, ok := s.projectIndexLocked(project)
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoProject, project)

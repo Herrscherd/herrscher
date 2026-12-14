@@ -34,6 +34,9 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
+		return contracts.Result{}, writerErr
+	}
 	if projectErr := h.checkHostProject(req.hostName, input); projectErr != nil {
 		return contracts.Result{}, projectErr
 	}

@@ -1,0 +1,200 @@
+package manager
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	memberInput     = "member"
+	roleInput       = "role"
+	hostInput       = "host"
+	visibilityInput = "visibility"
+)
+
+type projectChange func(by string, now time.Time) error
+
+func (h *Handler) projectAddRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	member, err := requiredInput(input, memberInput, "name a person, or an organisation written org:NAME")
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	role, err := projectRoleInput(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	text := h.text(clitext.ProjectMemberAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: string(role)})
+	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+		return h.st.AddProjectMember(project.Name, member, role, by, now)
+	}, text)
+}
+
+func (h *Handler) projectRemoveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	member, err := requiredInput(input, memberInput, "name a person, or an organisation written org:NAME")
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	text := h.text(clitext.ProjectMemberRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member})
+	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+		return h.st.RemoveProjectMember(project.Name, member, by, now)
+	}, text)
+}
+
+func (h *Handler) projectRoleRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	member, err := requiredInput(input, memberInput, "name a person, or an organisation written org:NAME")
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	role, err := projectRoleInput(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	text := h.text(clitext.ProjectMemberRoleSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: string(role)})
+	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+		return h.st.SetProjectMemberRole(project.Name, member, role, by, now)
+	}, text)
+}
+
+func (h *Handler) projectHostAddRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	host, err := requiredInput(input, hostInput, "name a registered host")
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	text := h.text(clitext.ProjectHostAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamHost: host})
+	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+		return h.st.AddProjectHost(project.Name, host, by, now)
+	}, text)
+}
+
+func (h *Handler) projectVisibilityRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	visibility, err := projectVisibilityInput(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	text := h.text(clitext.ProjectVisibilitySet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamVisibility: string(visibility)})
+	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+		return h.st.SetProjectVisibility(project.Name, visibility, by, now)
+	}, text)
+}
+
+func (h *Handler) projectManaged(ctx context.Context, input contracts.Input) (state.Project, error) {
+	project, err := h.projectArg(input)
+	if err != nil {
+		return state.Project{}, err
+	}
+	if adminErr := h.st.RequireProjectAdmin(project.Name, h.personOfCaller(ctx)); adminErr != nil {
+		return state.Project{}, h.projectFault(project.Name, adminErr)
+	}
+	return project, nil
+}
+
+func (h *Handler) checkProjectWriter(ctx context.Context, input contracts.Input) error {
+	project, _ := input.Lookup(projectParam)
+	if _, known := h.st.FindProject(project); !known {
+		return nil
+	}
+	return h.projectFault(project, h.st.RequireProjectRole(project, h.personOfCaller(ctx), state.ProjectRoleWrite))
+}
+
+func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input, project state.Project, change projectChange, text string) (contracts.Result, error) {
+	by := h.personOfCaller(ctx)
+	saved := h.persisted(func() error { return change(by, time.Now()) })
+	if saved != nil {
+		return contracts.Result{}, h.projectFault(project.Name, saved)
+	}
+	return h.projectReply(input, project, text)
+}
+
+func (h *Handler) projectFault(project string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, state.ErrProjectRole) {
+		return h.keyed(clitext.ProjectRoleTooLow, clitext.Params{clitext.ParamProject: project, clitext.ParamRole: requiredRole(err)}, err)
+	}
+	switch {
+	case errors.Is(err, state.ErrNoProject):
+		return &ProjectNotFoundError{Name: project}
+	case errors.Is(err, state.ErrProjectNotMember):
+		return h.keyed(clitext.ProjectNotMember, clitext.Params{clitext.ParamProject: project}, err)
+	case errors.Is(err, state.ErrProjectLastOwner):
+		return h.localized(state.ErrProjectLastOwner, clitext.ProjectLastOwner)
+	case errors.Is(err, state.ErrProjectMemberUnknown):
+		return h.localized(state.ErrProjectMemberUnknown, clitext.ProjectMemberUnknown)
+	case errors.Is(err, state.ErrProjectMemberListed):
+		return h.localized(state.ErrProjectMemberListed, clitext.ProjectMemberListed)
+	case errors.Is(err, state.ErrUnknownHost):
+		return h.localized(state.ErrUnknownHost, clitext.ProjectHostUnknown)
+	case errors.Is(err, state.ErrProjectHostListed):
+		return h.localized(state.ErrProjectHostListed, clitext.ProjectHostListed)
+	}
+	return h.labelled("persist", clitext.HostErrPersist, err)
+}
+
+func requiredRole(err error) string {
+	roleErr, ok := errors.AsType[*state.ProjectRoleError](err)
+	if !ok {
+		return ""
+	}
+	return string(roleErr.Required)
+}
+
+func requiredInput(input contracts.Input, field, hint string) (string, error) {
+	value, _ := input.Lookup(field)
+	if strings.TrimSpace(value) == "" {
+		return "", &InvalidValueError{Field: field, Value: value, Hint: hint}
+	}
+	return value, nil
+}
+
+func projectRoleInput(input contracts.Input) (state.ProjectRole, error) {
+	text, _ := input.Lookup(roleInput)
+	role, err := state.ParseProjectRole(text)
+	if err != nil {
+		return "", &InvalidValueError{Field: roleInput, Value: text, Hint: "use admin, ecrire or lire"}
+	}
+	return role, nil
+}
+
+func projectVisibilityInput(input contracts.Input) (state.Visibility, error) {
+	text, _ := input.Lookup(visibilityInput)
+	visibility, err := state.ParseVisibility(text)
+	if err != nil {
+		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: "use private, project, org or public"}
+	}
+	return visibility, nil
+}
+
+func (h *Handler) visibleProjects(ctx context.Context) []state.Project {
+	person := h.personOfCaller(ctx)
+	return slices.DeleteFunc(h.st.SnapshotProjects(), func(project state.Project) bool {
+		return !h.st.ProjectVisibleTo(project.Name, person)
+	})
+}

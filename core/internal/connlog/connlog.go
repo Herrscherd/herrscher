@@ -2,7 +2,6 @@
 package connlog
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+
+	"github.com/Herrscherd/herrscher/core/internal/boundedlines"
 )
 
 const (
@@ -23,7 +24,6 @@ const (
 	journalSuffix  = ".jsonl"
 	rotatedSuffix  = ".1"
 	maxJournalLine = 2 * maxJournal
-	readBufferSize = 4 << 10
 )
 
 // ErrEncode reports a record that could not be written as one JSON line.
@@ -220,43 +220,17 @@ func scanJournal(file *os.File) ([]json.RawMessage, int, error) {
 }
 
 func forEachLine(source io.Reader, visit func(line []byte, tooLong bool) bool) error {
-	reader := bufio.NewReaderSize(source, readBufferSize)
+	lines := boundedlines.New(source, maxJournalLine)
 	for {
-		line, tooLong, err := readJournalLine(reader)
+		line, err := lines.Next()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
 		if err != nil {
 			return fmt.Errorf("read connection journal: %w", err)
 		}
-		if visit(line, tooLong) {
+		if visit(line.Data, line.TooLong) {
 			return nil
-		}
-	}
-}
-
-func readJournalLine(reader *bufio.Reader) ([]byte, bool, error) {
-	var line []byte
-	tooLong, consumed := false, false
-	for {
-		chunk, err := reader.ReadSlice('\n')
-		consumed = consumed || len(chunk) > 0
-		if !tooLong {
-			if len(line)+len(chunk) > maxJournalLine {
-				tooLong, line = true, nil
-			} else {
-				line = append(line, chunk...)
-			}
-		}
-		switch {
-		case err == nil:
-			return line, tooLong, nil
-		case errors.Is(err, bufio.ErrBufferFull):
-			continue
-		case errors.Is(err, io.EOF) && consumed:
-			return line, tooLong, nil
-		default:
-			return nil, false, err
 		}
 	}
 }

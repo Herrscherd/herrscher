@@ -36,7 +36,7 @@ const (
 
 var (
 	errConnectionLimit         = errors.New("herrscher: the connection log limit must be a positive whole number")
-	errConnectionLimitMaximum  = errors.New("herrscher: the connection log limit is capped")
+	errConnectionLimitMaximum  = errors.New("herrscher: the connection log limit is capped: ask for a smaller number of calls")
 	errConnectionLogNone       = errors.New("herrscher: no connection you can manage")
 	errConnectionLogRight      = errors.New("herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin")
 	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
@@ -168,7 +168,11 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 	remaining := connectionLogMaximum
 	for _, connID := range targets {
 		if remaining == 0 {
-			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: true})
+			unread, err := readJournal(relay.journalOf(), connID, 1)
+			if err != nil {
+				return nil, err
+			}
+			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: len(unread) > 0})
 			continue
 		}
 		read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))

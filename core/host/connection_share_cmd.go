@@ -51,13 +51,19 @@ func (h *hub) connectionRightRefusal(ctx context.Context, err error) error {
 }
 
 func localizedConnectionRight(messages *clitext.Messages, lang i18n.Language, err error) error {
+	return refuseConnectionRight(err, func(key clitext.Key) (string, error) {
+		return messages.Text(i18n.Resolve(lang), key, nil)
+	})
+}
+
+func refuseConnectionRight(err error, text func(clitext.Key) (string, error)) error {
 	refusal, found := errors.AsType[connectionRightError](err)
 	if !found {
 		return err
 	}
-	reason, textErr := messages.Text(i18n.Resolve(lang), refusal.textKey(), nil)
+	reason, textErr := text(refusal.textKey())
 	if textErr != nil {
-		return err
+		reason = refusal.Error()
 	}
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
 }

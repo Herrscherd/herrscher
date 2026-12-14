@@ -3,6 +3,12 @@ package host
 import (
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
 	"slices"
 	"strings"
 
@@ -26,18 +32,56 @@ func (e localizedHostError) Error() string { return e.text }
 
 func (e localizedHostError) Unwrap() error { return e.cause }
 
+func (localizedHostError) Phrased() {}
+
 type sentinelPhrase struct {
 	key      clitext.Key
 	original string
 }
 
+type externalSentinel struct {
+	sentinel error
+	key      clitext.Key
+}
+
+func externalSentinels() []externalSentinel {
+	return []externalSentinel{
+		{contracts.ErrPeerAbsent, clitext.HostFaultPeerAbsent},
+		{contracts.ErrPeerNotPermitted, clitext.HostFaultPeerNotPermitted},
+		{config.ErrKeysVaultName, clitext.HostFaultKeysVaultName},
+		{filelock.ErrNotOwned, clitext.HostFaultLockNotOwned},
+		{filelock.ErrSymlink, clitext.HostFaultLockSymlink},
+		{filelock.ErrUnsupportedPlatform, clitext.HostFaultLockUnsupportedPlatform},
+		{keyproxy.ErrKeyVault, clitext.HostFaultKeyVault},
+		{supervisor.ErrStillStopping, clitext.HostFaultStillStopping},
+		{usage.ErrEmptyValue, clitext.HostFaultUsageEmptyValue},
+		{vault.ErrBadName, clitext.HostFaultVaultBadName},
+		{vault.ErrBadRecipient, clitext.HostFaultVaultBadRecipient},
+		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
+		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
+		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
+		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},
+		{vault.ErrKeyAbsent, clitext.HostFaultVaultKeyAbsent},
+		{vault.ErrKeyEncoding, clitext.HostFaultVaultKeyEncoding},
+		{vault.ErrKeyFileOpen, clitext.HostFaultVaultKeyFileOpen},
+		{vault.ErrKeyLength, clitext.HostFaultVaultKeyLength},
+		{vault.ErrKeyNotRegular, clitext.HostFaultVaultKeyNotRegular},
+		{vault.ErrKeyringTimeout, clitext.HostFaultVaultKeyringTimeout},
+		{vault.ErrLocked, clitext.HostFaultVaultLocked},
+		{vault.ErrNotFound, clitext.HostFaultVaultNotFound},
+		{vault.ErrNothingToRotate, clitext.HostFaultVaultNothingToRotate},
+		{vault.ErrNotPostQuantum, clitext.HostFaultVaultNotPostQuantum},
+		{vault.ErrUnknownVersion, clitext.HostFaultVaultUnknownVersion},
+		{vault.ErrWriteInProgress, clitext.HostFaultVaultWriteInProgress},
+	}
+}
+
 func externalSentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
-	if errors.Is(err, contracts.ErrPeerAbsent) {
-		phrases = append(phrases, sentinelPhrase{clitext.HostFaultPeerAbsent, contracts.ErrPeerAbsent.Error()})
-	}
-	if errors.Is(err, contracts.ErrPeerNotPermitted) {
-		phrases = append(phrases, sentinelPhrase{clitext.HostFaultPeerNotPermitted, contracts.ErrPeerNotPermitted.Error()})
+	for _, external := range externalSentinels() {
+		if errors.Is(err, external.sentinel) {
+			phrases = append(phrases, sentinelPhrase{external.key, external.sentinel.Error()})
+		}
 	}
 	return phrases
 }

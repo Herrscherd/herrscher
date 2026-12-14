@@ -213,7 +213,7 @@ func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, er
 	if admitted.session != "" {
 		h.announceSelfRun(admitted, runErr)
 	}
-	return res, h.refusedTakenName(ctx, runErr)
+	return res, h.connectionRightRefusal(ctx, h.refusedTakenName(ctx, runErr))
 }
 
 func (h *hub) announceSelfRun(admitted admission, runErr error) {

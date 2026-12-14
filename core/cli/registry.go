@@ -584,6 +584,12 @@ func orEnglish(lang i18n.Language) i18n.Language {
 	return lang
 }
 
+// PhrasedError is an error whose message the host already wrote in the operator's language, so Localize keeps it over any notice in its chain.
+type PhrasedError interface {
+	error
+	Phrased()
+}
+
 type renderedError struct {
 	text string
 	err  error
@@ -597,6 +603,9 @@ func (e renderedError) Unwrap() error { return e.err }
 func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
 	if usage, ok := isUsage(err); ok {
 		return localizedUsage(usage, err, lang)
+	}
+	if _, phrased := errors.AsType[PhrasedError](err); phrased {
+		return err
 	}
 	var noticed contracts.NoticeError
 	if err == nil || !errors.As(err, &noticed) {

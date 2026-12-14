@@ -19,6 +19,10 @@ type catalogue = localized.Catalogue
 
 type translator = localized.Translator
 
+func causeDetail(translator *translator, cause string) string {
+	return translator.Text(msgDetailCause, nil) + cause
+}
+
 func loadCatalogue() catalogue {
 	return localized.LoadCatalogue(locales, paramsOf)
 }

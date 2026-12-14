@@ -108,14 +108,14 @@ func TestStatusLinesAreSentencesInEachLanguage(t *testing.T) {
 		{
 			name: "failed",
 			rep:  report{Status: statusFailed, Failure: "boom", NotRun: 1, Rows: []row{{}}},
-			en:   "Run failed: a run stopped on an error, the report keeps the arms finished before it, detail: boom. 1 arm not started",
-			fr:   "Passe en échec : une passe s'est arrêtée sur une erreur, le rapport garde les bras terminés avant elle, détail : boom. 1 bras non démarré",
+			en:   "Run failed: a run stopped on an error, the report keeps the arms finished before it: boom. 1 arm not started",
+			fr:   "Passe en échec : une passe s'est arrêtée sur une erreur, le rapport garde les bras terminés avant elle : boom. 1 bras non démarré",
 		},
 		{
 			name: "failed before any arm",
 			rep:  report{Status: statusFailed, Failure: "boom", NotRun: 1},
-			en:   "Run failed: a run stopped on an error before any arm finished, detail: boom. 1 arm not started",
-			fr:   "Passe en échec : une passe s'est arrêtée sur une erreur avant la fin du premier bras, détail : boom. 1 bras non démarré",
+			en:   "Run failed: a run stopped on an error before any arm finished: boom. 1 arm not started",
+			fr:   "Passe en échec : une passe s'est arrêtée sur une erreur avant la fin du premier bras : boom. 1 bras non démarré",
 		},
 	}
 	for _, tt := range tests {

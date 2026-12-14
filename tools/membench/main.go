@@ -171,5 +171,8 @@ func failureText(msgs catalogue, lang i18n.Language, err error) string {
 	if translator.Err() != nil {
 		return string(msgErrSystem)
 	}
+	if known.detail != "" {
+		text += causeDetail(translator, known.detail)
+	}
 	return text
 }

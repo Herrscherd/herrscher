@@ -94,7 +94,7 @@ What is checked where:
 
 - A JSON Schema validator checks the `value` against its definition only when it asserts `contentSchema`. A validator that ignores it accepts text such as `{not json`, because the schema only requires the text to start with `{`. Any client written in another language must assert `contentSchema`.
 - A `reason` of `compaction_failed` is one of the closed set the schema lists, and the daemon writes only those. A Go reader reads any other reason, the empty one included, as `unknown`, so a failure from a newer daemon still shows as a failure. A schema validator refuses such a reason, and a client in another language should refuse the payload, not show it as a known reason.
-- A payload that is a bare trigger, the form an older daemon wrote, is refused by the Go decoder with `eventwire.ErrNotPayload`, and the event is not shown.
+- A payload that is not a JSON object is refused by the Go decoder with `eventwire.ErrNotPayload`, and the event is not shown.
 
 ## Event values
 

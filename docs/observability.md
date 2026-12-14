@@ -350,9 +350,8 @@ ledger with the cost of that turn. The average is that total over the turns of t
 that carry a measurement. It comes from the same ledger records as the cost of the row, and
 a name reused after a delete adds the measured turns of both sessions, as it adds the cost.
 
-A turn with no ledger record, such as one with no usage, is not counted. A record written
-before this version carries no measurement and is left out: a session whose turns all
-predate it reads `n/a`.
+A turn with no ledger record, such as one with no usage, is not counted. A record that
+carries no measurement is left out: a session whose turns carry none reads `n/a`.
 
 The tool output figure is an estimate too, marked `~`. A backend that fills the size of a
 tool result on its finished call gives the host the bytes of that result, the text blocks

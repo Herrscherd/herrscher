@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// ErrNotPayload reports a compaction payload that is not a JSON object: a bare trigger an older daemon wrote, or nothing at all.
+// ErrNotPayload reports a compaction payload that is not a JSON object, an empty one included.
 var ErrNotPayload = errors.New("compaction payload is not a JSON object")
 
 func decodeCompactionPayload[T any](value string) (T, error) {

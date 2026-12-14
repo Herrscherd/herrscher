@@ -132,6 +132,7 @@ func redirectedVerbs() []redirectedVerb {
 		{name: "status", verb: verbPRStatus, recorded: true},
 		{name: "checks", verb: verbPRChecks, recorded: true},
 		{name: "comments", verb: verbPRComments, recorded: true},
+		{name: "reply", verb: verbPRReply, args: []string{"--thread", "t", "--body", "b"}, recorded: true},
 		{name: "show", verb: verbPRShow, recorded: true},
 	}
 }

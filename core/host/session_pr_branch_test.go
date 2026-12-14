@@ -1,6 +1,8 @@
 package host
 
 import (
+	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -39,5 +41,27 @@ func TestBranchResolutionReportsAnExpiredContextAsTheTimeout(t *testing.T) {
 	}
 	if _, err := p.endTarget(ctx, "alpha"); err == nil || err.Error() != want {
 		t.Fatalf("endTarget under an expired context = %v, want %q", err, want)
+	}
+}
+
+func TestBranchResolutionReportsACanceledContextAsTheCancellation(t *testing.T) {
+	dir := prFixtureRepo(t)
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	p := endPRs(t, st, nil)
+	_, err := p.pushedBranch(ctx, i18n.English, dir, prRepoRef(t), nil)
+	requireCancellationNotBranch(t, "pushedBranch", err)
+	_, err = p.endTarget(ctx, "alpha")
+	requireCancellationNotBranch(t, "endTarget", err)
+}
+
+func requireCancellationNotBranch(t *testing.T, step string, err error) {
+	t.Helper()
+	if !errors.Is(err, context.Canceled) || errors.Is(err, errPRBranchUnpushed) || errors.Is(err, errSessionEndDetached) {
+		t.Fatalf("%s under a canceled context = %v, want the cancellation and no branch verdict", step, err)
 	}
 }

@@ -243,7 +243,6 @@ func StagePinHostKey(path string, key HostKey) (*atomicfile.Staged, error) {
 	if err := os.MkdirAll(filepath.Dir(path), scratchDirPerm); err != nil {
 		return nil, err
 	}
-	atomicfile.SweepLogged(path)
 	return atomicfile.Stage(path, []byte(key.Line+"\n"), pinnedFilePerm)
 }
 

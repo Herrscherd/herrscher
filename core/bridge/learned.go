@@ -77,7 +77,6 @@ func writeSkillFile(dir, body string) error {
 		return err
 	}
 	skillPath := filepath.Join(dir, "SKILL.md")
-	atomicfile.SweepLogged(skillPath)
 	return atomicfile.Write(skillPath, []byte(body), fileSecret)
 }
 

@@ -22,6 +22,8 @@ const (
 	abandonedAfter  = 10 * time.Minute
 	stagingAttempts = 16
 	stagingMode     = os.FileMode(0o600)
+	scratchDirMode  = os.FileMode(0o700)
+	scratchLock     = ".lock"
 )
 
 // Write replaces path with data and sets its mode to exactly perm, whatever the umask.
@@ -124,6 +126,7 @@ func stagePath(path string, fill func(io.Writer) error, perm os.FileMode, replay
 }
 
 func stageIn(root *os.Root, name, label string, fill func(io.Writer) error, perm os.FileMode, replayable bool) (*Staged, error) {
+	sweepStaleStaging(root, name)
 	staged := &Staged{root: root, name: name, label: label, perm: perm, fill: fill, replayable: replayable, rename: root.Rename}
 	if err := staged.stage(); err != nil {
 		return nil, fmt.Errorf("write %s: %w", label, err)
@@ -226,31 +229,48 @@ func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode,
 	return WriteIn(root, name, next, perm)
 }
 
-// Sweep removes the staging files that a Write left beside path once they are at least ten minutes old, since their writer died between staging and rename. A younger one may belong to a live writer and is kept, so Sweep is safe while writers of path run.
+// Sweep removes the stale staging files of path. Every write through this package already sweeps the stale staging files of its own target, so Sweep serves only a file that may never be written again, such as one read at startup.
 func Sweep(path string) error {
 	if path == "" {
 		return nil
 	}
 	base := filepath.Base(path)
-	return sweepDir(filepath.Dir(path), func(name string) bool {
+	return sweepPath(filepath.Dir(path), func(name string) bool {
 		return isStagingName(name, base)
 	})
 }
 
 // SweepDir removes the stale staging files of the files in dir whose names end with suffix, with the same rules as Sweep.
 func SweepDir(dir, suffix string) error {
-	return sweepDir(dir, func(name string) bool {
+	return sweepPath(dir, func(name string) bool {
 		return isSuffixedStagingName(name, suffix)
 	})
 }
 
-func sweepDir(dir string, isStaging func(name string) bool) error {
-	entries, err := os.ReadDir(dir)
+func sweepStaleStaging(root *os.Root, name string) {
+	err := sweepStagingIn(root, func(entry string) bool {
+		return isStagingName(entry, name)
+	})
+	if err != nil {
+		slog.Debug("staging files not swept", "dir", root.Name(), "file", name, "err", err)
+	}
+}
+
+func sweepPath(dir string, isStaging func(name string) bool) error {
+	root, err := os.OpenRoot(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("sweep %s: %w", dir, err)
+	}
+	return errors.Join(sweepStagingIn(root, isStaging), root.Close())
+}
+
+func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return fmt.Errorf("sweep %s: %w", root.Name(), err)
 	}
 	var errs []error
 	for _, entry := range entries {
@@ -266,7 +286,7 @@ func sweepDir(dir string, isStaging func(name string) bool) error {
 			continue
 		}
 		if time.Since(info.ModTime()) >= abandonedAfter {
-			errs = append(errs, remove(filepath.Join(dir, entry.Name())))
+			errs = append(errs, removeIn(root, entry.Name()))
 		}
 	}
 	return errors.Join(errs...)
@@ -279,17 +299,108 @@ func SweepLogged(path string) {
 	}
 }
 
-// SweepTree removes the entries of dir, directories included, that were last modified at least ten minutes ago, the leftovers of a writer that died before cleaning up. A younger entry may belong to a live writer and is kept.
-func SweepTree(dir string) error {
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+// MakeScratch creates a private directory whose name starts with prefix inside base/rel, creating rel when it is missing, and returns its path with the function that removes it. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty.
+func MakeScratch(base, rel, prefix string) (string, func(), error) {
+	var err error
+	for range stagingAttempts {
+		var scratch string
+		var cleanup func()
+		scratch, cleanup, err = makeScratchOnce(base, rel, prefix)
+		if !errors.Is(err, fs.ErrNotExist) {
+			return scratch, cleanup, err
+		}
 	}
+	return "", nil, err
+}
+
+func makeScratchOnce(base, rel, prefix string) (string, func(), error) {
+	dir := filepath.Join(base, rel)
+	created := missingBelow(base, dir)
+	fail := func(err error, root *os.Root) (string, func(), error) {
+		if root != nil {
+			err = errors.Join(err, root.Close())
+		}
+		pruneCreated(created)
+		return "", nil, err
+	}
+	if err := os.MkdirAll(dir, scratchDirMode); err != nil {
+		return fail(fmt.Errorf("create %s: %w", dir, err), nil)
+	}
+	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return fmt.Errorf("sweep %s: %w", dir, err)
+		return fail(fmt.Errorf("open %s: %w", dir, err), nil)
+	}
+	if err = sweepScratchIn(root, prefix); err != nil {
+		slog.Debug("scratch directories not swept", "dir", dir, "err", err)
+	}
+	name, err := createScratchIn(root, prefix)
+	if err != nil {
+		return fail(err, root)
+	}
+	release, err := filelock.Acquire(context.Background(), filepath.Join(root.Name(), name, scratchLock))
+	if err != nil {
+		return fail(errors.Join(err, root.RemoveAll(name)), root)
+	}
+	cleanup := func() {
+		if err := root.RemoveAll(name); err != nil {
+			slog.Warn("remove the scratch directory", "dir", filepath.Join(dir, name), "err", err)
+		}
+		release()
+		if err := root.Close(); err != nil {
+			slog.Warn("close scratch directory root", "dir", dir, "err", err)
+		}
+		pruneCreated(created)
+	}
+	return filepath.Join(dir, name), cleanup, nil
+}
+
+func missingBelow(base, dir string) []string {
+	stop := filepath.Clean(base)
+	var missing []string
+	for current := filepath.Clean(dir); current != stop; {
+		if _, err := os.Stat(current); err == nil {
+			break
+		}
+		missing = append(missing, current)
+		parent := filepath.Dir(current)
+		if parent == current {
+			break
+		}
+		current = parent
+	}
+	return missing
+}
+
+func pruneCreated(created []string) {
+	for _, dir := range created {
+		if err := os.Remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+	}
+}
+
+func createScratchIn(root *os.Root, prefix string) (string, error) {
+	for range stagingAttempts {
+		name := prefix + strconv.FormatInt(time.Now().UnixNano(), 10)
+		err := root.Mkdir(name, scratchDirMode)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		return name, err
+	}
+	return "", fmt.Errorf("create a scratch directory in %s: %w", root.Name(), fs.ErrExist)
+}
+
+func sweepScratchIn(root *os.Root, prefix string) error {
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return fmt.Errorf("sweep %s: %w", root.Name(), err)
 	}
 	var errs []error
 	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), prefix) {
+			continue
+		}
 		info, err := entry.Info()
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -299,10 +410,22 @@ func SweepTree(dir string) error {
 			continue
 		}
 		if time.Since(info.ModTime()) >= abandonedAfter {
-			errs = append(errs, os.RemoveAll(filepath.Join(dir, entry.Name())))
+			errs = append(errs, removeAbandonedScratch(root, entry.Name()))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func removeAbandonedScratch(root *os.Root, name string) error {
+	release, held, err := filelock.TryAcquireAndRemove(filepath.Join(root.Name(), name, scratchLock))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !held {
+		return err
+	}
+	defer release()
+	return root.RemoveAll(name)
 }
 
 func isStagingName(name, base string) bool {
@@ -340,8 +463,8 @@ func writeStaged(staging *os.File, fill func(io.Writer) error, perm os.FileMode)
 	return errors.Join(writeErr, staging.Chmod(perm), staging.Sync(), staging.Close())
 }
 
-func remove(name string) error {
-	if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+func removeIn(root *os.Root, name string) error {
+	if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return nil

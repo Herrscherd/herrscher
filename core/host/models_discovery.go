@@ -313,7 +313,6 @@ func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path stri
 	if err != nil {
 		return wrapHost(messages, err, "models.cache_dir_open", nil)
 	}
-	atomicfile.SweepLogged(path)
 	update := atomicfile.UpdateIn(ctx, root, filepath.Base(path), cacheFileMode, func(current []byte) ([]byte, error) {
 		latest := emptyDiscoveryCache()
 		if len(current) > 0 {

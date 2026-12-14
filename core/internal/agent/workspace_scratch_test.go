@@ -91,15 +91,42 @@ func TestWorkspaceScratchSweepsTheLeftoverOfAnEarlierPreparer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scratch, err := prepareScratch(worktree)
+	scratch, cleanup, err := homeScratch(worktree)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { removeScratch(scratch) })
+	t.Cleanup(cleanup)
 	if _, err := os.Stat(abandoned); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("the abandoned preparer directory survived the next preparation: %v", err)
 	}
 	if _, err := os.Stat(live); err != nil {
 		t.Fatalf("a recent preparer directory was swept: %v", err)
+	}
+	if filepath.Dir(scratch) != tmp {
+		t.Fatalf("the scratch directory %s is not in %s", scratch, tmp)
+	}
+}
+
+func TestStagedScratchSweepsTheLeftoverOfAnEarlierStage(t *testing.T) {
+	systemTmp := t.TempDir()
+	t.Setenv("TMPDIR", systemTmp)
+	abandoned := filepath.Join(systemTmp, workspaceScratchPrefix+"abandoned")
+	if err := os.Mkdir(abandoned, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(abandoned, old, old); err != nil {
+		t.Fatal(err)
+	}
+	scratch, cleanup, err := tempScratch("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(abandoned); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the abandoned staged directory survived the next Stage: %v", err)
+	}
+	cleanup()
+	if _, err := os.Stat(scratch); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the staged scratch directory survived its cleanup: %v", err)
 	}
 }

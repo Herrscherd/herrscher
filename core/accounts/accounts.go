@@ -249,7 +249,6 @@ func (s Store) updateDefaults(ctx context.Context, change func(defaults map[stri
 	lockCtx, cancel := context.WithTimeout(ctx, defaultsLockWait)
 	defer cancel()
 	path := s.defaultsPath()
-	atomicfile.SweepLogged(path)
 	err := atomicfile.Update(lockCtx, path, fileMode, func(current []byte) ([]byte, error) {
 		defaults, err := parseDefaults(current)
 		if err != nil {

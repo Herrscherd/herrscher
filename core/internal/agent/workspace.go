@@ -235,59 +235,27 @@ func prepareWorkspaceIn(ctx context.Context, kind string, input workspaceInput, 
 type scratchMaker func(worktree string) (dir string, cleanup func(), err error)
 
 func homeScratch(worktree string) (string, func(), error) {
-	dir, err := prepareScratch(worktree)
-	if err != nil {
-		return "", nil, err
-	}
-	return dir, func() { removeScratch(dir) }, nil
-}
-
-func tempScratch(string) (string, func(), error) {
-	dir, err := os.MkdirTemp("", workspaceScratchPrefix)
-	if err != nil {
-		return "", nil, err
-	}
-	return dir, func() { removeDir(dir) }, nil
-}
-
-func prepareScratch(worktree string) (string, error) {
-	var scratch string
+	var dir string
+	var cleanup func()
 	err := withHome(worktree, func(home homeFS) error {
 		if err := home.refuseSymlinkedPath(scratchDir); err != nil {
 			return err
 		}
-		if err := home.root.MkdirAll(scratchDir, dirMode); err != nil {
-			return fmt.Errorf("create %s: %w", scratchDir, err)
-		}
-		dir := filepath.Join(home.root.Name(), scratchDir)
-		if err := atomicfile.SweepTree(dir); err != nil {
-			slog.Debug("workspace scratch leftovers not swept", "dir", dir, "err", err)
-		}
-		created, err := os.MkdirTemp(dir, workspaceScratchPrefix)
-		scratch = created
+		var err error
+		dir, cleanup, err = atomicfile.MakeScratch(home.root.Name(), scratchDir, workspaceScratchPrefix)
 		return err
 	})
-	return scratch, err
-}
-
-func removeScratch(dir string) {
-	removeDir(dir)
-	pruneEmptyScratchParents(dir)
-}
-
-func removeDir(dir string) {
-	if err := os.RemoveAll(dir); err != nil {
-		slog.Warn("remove the workspace scratch directory", "dir", dir, "err", err)
-	}
-}
-
-func pruneEmptyScratchParents(dir string) {
-	tmp := filepath.Dir(dir)
-	for _, parent := range []string{tmp, filepath.Dir(tmp)} {
-		if err := os.Remove(parent); err != nil {
-			return
+	if err != nil {
+		if cleanup != nil {
+			cleanup()
 		}
+		return "", nil, err
 	}
+	return dir, cleanup, nil
+}
+
+func tempScratch(string) (string, func(), error) {
+	return atomicfile.MakeScratch(os.TempDir(), "", workspaceScratchPrefix)
 }
 
 func enforcesApprovals(kind string) bool {
@@ -533,7 +501,7 @@ func (w Workspaces) Materialize(ctx context.Context, profile Agent, worktree, he
 	return installWorkspace(ctx, profile.launchedBackend(), selection, input, profile.resumeTestBreakpoint)
 }
 
-// Stage prepares the agent's files for a worktree on another machine and returns them in memory, so that the archive carries them and they never persist here.
+// Stage prepares the agent's files for a worktree on another machine and returns them in memory. The preparer writes into a private scratch directory of the temporary directory of this machine, which is locked while the preparer runs and removed before Stage returns, also when the preparer fails; a crash leaves it to the next preparation, which sweeps it. The remote worktree path is only substituted into the text, never created here.
 func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herrscherBin string) (map[string][]byte, error) {
 	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {

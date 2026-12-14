@@ -93,7 +93,6 @@ func (s *Store) SetReply(name string, rule contracts.ReplyRule) error {
 		return err
 	}
 	rulePath := filepath.Join(home, replyFile)
-	atomicfile.SweepLogged(rulePath)
 	return atomicfile.Write(rulePath, text, fileMode)
 }
 
@@ -147,8 +146,6 @@ func (s *Store) SetReplyWithChannels(name string, rule contracts.ReplyRule, chan
 	}
 	channelsPath := filepath.Join(home, channelsFile)
 	rulePath := filepath.Join(home, replyFile)
-	atomicfile.SweepLogged(channelsPath)
-	atomicfile.SweepLogged(rulePath)
 	previous, existed, err := readOptional(channelsPath)
 	if err != nil {
 		return err

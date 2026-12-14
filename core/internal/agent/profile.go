@@ -307,7 +307,6 @@ func (s *Store) setProfileFile(name, file, value string) error {
 		}
 		return nil
 	}
-	atomicfile.SweepLogged(path)
 	return atomicfile.Write(path, []byte(value), fileMode)
 }
 
@@ -323,6 +322,5 @@ func (s *Store) setJSONFile(name, file string, value any) error {
 		return fmt.Errorf("encode %s: %w", file, err)
 	}
 	path := filepath.Join(home, file)
-	atomicfile.SweepLogged(path)
 	return atomicfile.Write(path, buf, fileMode)
 }

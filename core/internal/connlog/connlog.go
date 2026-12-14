@@ -48,8 +48,7 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 
-// Append writes record as one JSON line to the journal of connection, rotating that journal first
-// when the line would take it past a megabyte, and refuses with ErrRecordTooLarge a line Read could not scan back.
+// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read cannot scan back.
 func (s *Store) Append(connection string, record any) error {
 	line, err := json.Marshal(record)
 	if err != nil {
@@ -75,8 +74,7 @@ func (s *Store) Append(connection string, record any) error {
 	return appendLine(path, line)
 }
 
-// Read returns the last limit records of connection in the order they were written, across the
-// rotated and the current journal. A limit of zero or less returns every record.
+// Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less.
 func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

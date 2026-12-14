@@ -110,7 +110,12 @@ func testLease(level contracts.Level) Lease {
 
 func post(t *testing.T, grant Grant, body string) (int, string) {
 	t.Helper()
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, grant.BaseURL+"/v1/messages", strings.NewReader(body))
+	return postAt(t, grant, "/v1/messages", body)
+}
+
+func postAt(t *testing.T, grant Grant, path, body string) (int, string) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, grant.BaseURL+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}

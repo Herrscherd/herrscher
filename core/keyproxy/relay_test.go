@@ -318,6 +318,32 @@ func TestEveryCallIsRecordedWithItsOutcome(t *testing.T) {
 	}
 }
 
+func TestOverlongPathIsRecordedTruncated(t *testing.T) {
+	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
+	server := httptest.NewServer(upstream)
+	t.Cleanup(server.Close)
+	recorder := &recordedCalls{}
+	proxy := openProxyRecorded(t, server.URL, config.ProviderKeys{}, slog.New(slog.DiscardHandler), recorder, relayKey)
+	admitted := grantWith(t, proxy, testLease(contracts.LevelWrite))
+
+	status, _ := postAt(t, admitted, "/v1/"+strings.Repeat("%3C", 200_000), `{}`)
+	if err := proxy.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := recorder.all()
+	if len(calls) != 1 {
+		t.Fatalf("recorded %d calls, want 1", len(calls))
+	}
+	call := calls[0]
+	if status != http.StatusOK || call.Outcome != OutcomeDone || call.Status != http.StatusOK {
+		t.Fatalf("status %d, call %+v: the admitted call must be relayed and recorded as done", status, call)
+	}
+	if !call.Truncated || len(call.Path) != maxCallField {
+		t.Fatalf("path of %d bytes, truncated %t: want a path cut to %d bytes marked truncated", len(call.Path), call.Truncated, maxCallField)
+	}
+}
+
 func TestSecretNeverAppearsInCallsOrRefusals(t *testing.T) {
 	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "" }}
 	server := httptest.NewServer(upstream)

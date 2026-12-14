@@ -1,0 +1,38 @@
+package manage
+
+import (
+	"flag"
+	"slices"
+	"testing"
+)
+
+func TestEverySetupCategoryIsDerivedFromTheTable(t *testing.T) {
+	names := categories()
+	if len(names) != len(setupCategories()) {
+		t.Fatalf("categories() = %v, want one name per table row", names)
+	}
+	for _, group := range setupCategories() {
+		if !slices.Contains(names, group.category) {
+			t.Fatalf("category %q missing from categories()", group.category)
+		}
+		if moduleSub(group.category) != group.sub {
+			t.Fatalf("moduleSub(%q) = %q, want the table's %q", group.category, moduleSub(group.category), group.sub)
+		}
+		if group.title == "" || group.sub == "" {
+			t.Fatalf("category %q has no title or sub line", group.category)
+		}
+	}
+}
+
+func TestEverySetupCategoryIsAStackFlag(t *testing.T) {
+	for _, cat := range categories() {
+		flags := flag.NewFlagSet("setup", flag.ContinueOnError)
+		flags.String(cat, "", "")
+		if err := flags.Parse([]string{"-" + cat + "=x"}); err != nil {
+			t.Fatal(err)
+		}
+		if !stackFlagsSet(flags) {
+			t.Fatalf("stackFlagsSet ignores the %q flag", cat)
+		}
+	}
+}

@@ -172,16 +172,8 @@ func (model *setupModel) screenSub() clitext.Key {
 }
 
 func moduleSub(category string) clitext.Key {
-	switch category {
-	case catGateway:
-		return clitext.SetupGatewaySub
-	case catBackend:
-		return clitext.SetupBackendSub
-	case catMemory:
-		return clitext.SetupMemorySub
-	}
-	index := slices.IndexFunc(moduleGroups(), func(group moduleGroup) bool { return group.category == category })
-	return moduleGroups()[index].title
+	index := slices.IndexFunc(setupCategories(), func(group setupCategory) bool { return group.category == category })
+	return setupCategories()[index].sub
 }
 
 func (model *setupModel) keyHints() string {

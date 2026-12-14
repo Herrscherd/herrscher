@@ -211,21 +211,22 @@ func (modules setupModules) chosenFrom(paths []string) (moduleSet, []string) {
 	return set, extras
 }
 
-type moduleGroup struct {
+type setupCategory struct {
 	category string
 	title    clitext.Key
+	sub      clitext.Key
 	multi    bool
 }
 
-func moduleGroups() []moduleGroup {
-	return []moduleGroup{
-		{catGateway, clitext.SetupCategoryGateway, true},
-		{catBackend, clitext.SetupCategoryBackend, true},
-		{catMemory, clitext.SetupCategoryMemory, false},
-		{catOrchestrator, clitext.SetupCategoryOrchestrator, false},
-		{catExtractor, clitext.SetupCategoryExtractor, false},
-		{catSkills, clitext.SetupCategorySkills, true},
-		{catCompactor, clitext.SetupCategoryCompactor, false},
+func setupCategories() []setupCategory {
+	return []setupCategory{
+		{catGateway, clitext.SetupCategoryGateway, clitext.SetupGatewaySub, true},
+		{catBackend, clitext.SetupCategoryBackend, clitext.SetupBackendSub, true},
+		{catMemory, clitext.SetupCategoryMemory, clitext.SetupMemorySub, false},
+		{catOrchestrator, clitext.SetupCategoryOrchestrator, clitext.SetupCategoryOrchestrator, false},
+		{catExtractor, clitext.SetupCategoryExtractor, clitext.SetupCategoryExtractor, false},
+		{catSkills, clitext.SetupCategorySkills, clitext.SetupCategorySkills, true},
+		{catCompactor, clitext.SetupCategoryCompactor, clitext.SetupCategoryCompactor, false},
 	}
 }
 
@@ -233,7 +234,7 @@ type moduleSet map[string]bool
 
 func (set moduleSet) has(mod *setupModule) bool { return set[mod.Path] }
 
-func (set moduleSet) toggle(group moduleGroup, members setupModules, mod *setupModule) {
+func (set moduleSet) toggle(group setupCategory, members setupModules, mod *setupModule) {
 	if mod.builtIn() {
 		return
 	}

@@ -62,7 +62,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if !errors.Is(err, errUnsupportedLang) {
 		t.Fatalf("setSessionLang(klingon) = %v, want errUnsupportedLang", err)
 	}
-	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.unsupported_lang"), nil)
+	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.unsupported_lang"), listParamsOf(clitext.Key("cli.host.fault.unsupported_lang")))
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
@@ -81,7 +81,7 @@ func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"cli.host.fault.no_pending_choice", "cli.host.fault.unsupported_lang"} {
-		phrase, textErr := clitext.Text(i18n.French, clitext.Key(key), nil)
+		phrase, textErr := clitext.Text(i18n.French, clitext.Key(key), listParamsOf(clitext.Key(key)))
 		if textErr != nil {
 			t.Fatal(textErr)
 		}

@@ -8,7 +8,12 @@
 // [contracts.Connector]: https://pkg.go.dev/github.com/Herrscherd/herrscher-contracts#Connector
 package connectors
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
 
 // Access is what an agent may do on an instance.
 type Access int
@@ -37,7 +42,17 @@ type UnknownAccessError struct {
 }
 
 func (e *UnknownAccessError) Error() string {
-	return fmt.Sprintf("access %q is none of none, read, write and send", e.Value)
+	return fmt.Sprintf("access %q is none of %s", e.Value, clitext.Enumeration(AccessNames()).Text(i18n.English))
+}
+
+// AccessNames lists the access levels an operator writes, in the order of their values.
+func AccessNames() []string {
+	levels := []Access{AccessNone, AccessRead, AccessWrite, AccessSend}
+	names := make([]string, 0, len(levels))
+	for _, level := range levels {
+		names = append(names, level.String())
+	}
+	return names
 }
 
 // ParseAccess reads an access level as an operator writes it.

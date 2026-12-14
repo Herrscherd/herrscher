@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -40,7 +41,7 @@ var (
 		"its backend keeps no message position to return to; nothing was changed")
 	errConversationFork = errors.New("fork refused: the conversation cannot be taken to this checkpoint " +
 		"(its backend keeps no message position); nothing was created")
-	errWhatInvalid       = errors.New("--what must be code, conversation or both")
+	errWhatInvalid       = errors.New("--what must be " + clitext.Choices(whatValues()).Text(i18n.English))
 	errRewindNeedsDaemon = errors.New("session rewind is only available from the running daemon")
 	errForkNeedsDaemon   = errors.New("session fork is only available from the running daemon")
 	errTurnInFlight      = errors.New("has a turn in flight: interrupt it (esc) before rewinding")
@@ -179,9 +180,13 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 	return replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
 }
 
+func whatValues() []string {
+	return []string{whatCode, whatConversation, whatBoth}
+}
+
 func rewindWhat(input contracts.Input) (string, error) {
 	what := input.Get(paramWhat)
-	if what != whatCode && what != whatConversation && what != whatBoth {
+	if !slices.Contains(whatValues(), what) {
 		return "", errWhatInvalid
 	}
 	return what, nil

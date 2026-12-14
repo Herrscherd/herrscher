@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -44,12 +45,13 @@ func (h *Handler) setSourceRun(_ context.Context, input contracts.Input) (contra
 
 func (h *Handler) setLangRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	raw, _ := input.Lookup("lang")
-	if raw == "" || raw == "auto" {
+	if raw == "" || raw == language.Auto {
 		return h.resetLang()
 	}
 	lang, ok := operatorLangNamed(raw)
 	if !ok {
-		return contracts.Result{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("unsupported language %q, use en, fr or auto", raw), clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw}, ErrUnsupportedLang)
+		english := fmt.Sprintf("unsupported language %q, use %s", raw, clitext.Choices(language.Settings()).Text(i18n.English))
+		return contracts.Result{}, localize(h.messages, h.currentLanguage(), english, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())}, ErrUnsupportedLang)
 	}
 	if err := h.persisted(func() error { return h.st.SetOperatorLang(raw) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)

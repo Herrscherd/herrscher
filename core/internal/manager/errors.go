@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 var (
@@ -45,7 +46,7 @@ var (
 	// ErrMissingSoul is returned when an agent is created without a soul.
 	ErrMissingSoul = clitext.SentinelError("missing soul")
 	// ErrUnsupportedLang is returned when /set lang names a language outside en, fr and auto.
-	ErrUnsupportedLang = clitext.SentinelError("unsupported language, use en, fr or auto")
+	ErrUnsupportedLang = clitext.SentinelError("unsupported language, use " + clitext.Choices(language.Settings()).Text(i18n.English))
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = clitext.SentinelError("missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
@@ -223,7 +224,11 @@ func (h *Handler) keyed(key clitext.Key, params clitext.Params, causes ...error)
 }
 
 func (h *Handler) localized(sentinel error, key clitext.Key) error {
-	return localize(h.messages, h.currentLanguage(), sentinel.Error(), key, nil, sentinel)
+	return h.localizedWith(sentinel, key, nil)
+}
+
+func (h *Handler) localizedWith(sentinel error, key clitext.Key, params clitext.Params) error {
+	return localize(h.messages, h.currentLanguage(), sentinel.Error(), key, params, sentinel)
 }
 
 func (h *Handler) labelled(label string, key clitext.Key, err error) error {

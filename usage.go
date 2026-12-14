@@ -43,7 +43,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 		if pad < 1 {
 			pad = 1
 		}
-		return "    " + verb.Render(value) + strings.Repeat(" ", pad) + hint.Render(translator.Text(help, nil))
+		return "    " + verb.Render(value) + strings.Repeat(" ", pad) + hint.Render(translator.Text(help, usageHelpParams(help)))
 	}
 
 	group := func(title clitext.Key, rows ...string) string {

@@ -41,14 +41,14 @@ func TestEveryHostSentinelIsInTheErrorTable(t *testing.T) {
 func TestEveryHostErrorHasItsTextInEveryLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
 	for _, known := range hostErrorKeys() {
-		english, err := messages.Text(i18n.English, clitext.Key(known.key), nil)
+		english, err := messages.Text(i18n.English, clitext.Key(known.key), listParamsOf(clitext.Key(known.key)))
 		if err != nil {
 			t.Fatalf("%s in english: %v", known.key, err)
 		}
 		if english != known.sentinel.Error() {
 			t.Errorf("%s: english %q does not match the sentinel %q", known.key, english, known.sentinel.Error())
 		}
-		french, err := messages.Text(i18n.French, clitext.Key(known.key), nil)
+		french, err := messages.Text(i18n.French, clitext.Key(known.key), listParamsOf(clitext.Key(known.key)))
 		if err != nil {
 			t.Fatalf("%s in french: %v", known.key, err)
 		}

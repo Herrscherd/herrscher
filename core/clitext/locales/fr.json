@@ -232,7 +232,7 @@
   {
     "id": "cli.plugin_host.flag.category",
     "description": "Aide de l'option --category de plugin-host",
-    "other": "catégorie de plugin à héberger (par exemple memory, orchestrator)"
+    "other": "catégorie de plugin à héberger (par exemple {{.Choices}})"
   },
   {
     "id": "cli.plugin_host.flag.nats",
@@ -547,12 +547,12 @@
   {
     "id": "cli.service.usage",
     "description": "Ligne d'usage de herrscher service, avec ses sous-commandes et ses options",
-    "other": "usage : herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMANDE …'] [--source DIR] [--no-pull]"
+    "other": "usage : herrscher service <{{.Subcommands}}> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMANDE …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
     "description": "Erreur : le premier argument de herrscher service ne nomme aucune sous-commande",
-    "other": "herrscher service : sous-commande inconnue {{.Name}} (valeurs possibles : install|uninstall|status|restart|update)"
+    "other": "herrscher service : sous-commande inconnue {{.Name}} (valeurs possibles : {{.Subcommands}})"
   },
   {
     "id": "cli.service.unexpected_argument",
@@ -1916,7 +1916,7 @@
   {
     "id": "cli.help.param.session.rewind.what",
     "description": "Help of the --what param of the command session rewind",
-    "other": "code, conversation ou les deux"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.session.undo.name",
@@ -2742,7 +2742,7 @@
   {
     "id": "cli.help.cmd.agent.set_reply",
     "description": "Aide de la commande agent set-reply",
-    "other": "choisit quand un agent répond : mention, channels ou never ; les salons sont des identifiants gateway:conversation donnés après la règle"
+    "other": "choisit quand un agent répond : {{.Choices}} ; les salons sont des identifiants gateway:conversation donnés après la règle"
   },
   {
     "id": "cli.help.cmd.set.home",
@@ -3092,7 +3092,7 @@
   {
     "id": "cli.help.param.agent.set_reply.rule",
     "description": "Aide du paramètre --rule de la commande agent set-reply",
-    "other": "mention, channels ou never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.set.home.channel",
@@ -3107,7 +3107,7 @@
   {
     "id": "cli.help.param.set.lang.lang",
     "description": "Aide du paramètre --lang de la commande set lang",
-    "other": "en, fr ou auto"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.service.update.no-pull",
@@ -3172,7 +3172,7 @@
   {
     "id": "cli.host.err.unsupported_lang",
     "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "langue non prise en charge « {{.Lang}} », utilisez en, fr ou auto"
+    "other": "langue non prise en charge « {{.Lang}} », utilisez {{.Choices}}"
   },
   {
     "id": "cli.host.agent.created",
@@ -3252,7 +3252,7 @@
   {
     "id": "cli.host.err.unknown_reply_rule",
     "description": "Réponse d'une commande de l'hôte, règle de réponse inconnue",
-    "other": "règle de réponse inconnue, utilisez mention, channels ou never"
+    "other": "règle de réponse inconnue, utilisez {{.Choices}}"
   },
   {
     "id": "cli.host.err.bad_channel",
@@ -3899,12 +3899,12 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "le modèle n'a pas répondu low, medium ni high"
+    "other": "le modèle n'a pas répondu par {{.Choices}}"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what doit valoir code, conversation ou both"
+    "other": "--what doit valoir {{.Choices}}"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -4599,7 +4599,7 @@
   {
     "id": "cli.help.cmd.session.lang",
     "description": "Aide d'une commande de session (session lang)",
-    "other": "régler la langue des erreurs et réponses d'une session : en, fr ou auto"
+    "other": "régler la langue des erreurs et réponses d'une session : {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.name",
@@ -4609,7 +4609,7 @@
   {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
-    "other": "en, fr ou auto (auto suit la langue de l'opérateur)"
+    "other": "{{.Choices}} (auto suit la langue de l'opérateur)"
   },
   {
     "id": "cli.host.session.lang.set",
@@ -4624,7 +4624,7 @@
   {
     "id": "cli.host.fault.unsupported_lang",
     "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "langue non prise en charge, utilisez en, fr ou auto"
+    "other": "langue non prise en charge, utilisez {{.Choices}}"
   },
   {
     "id": "cli.terminal.no_session_control",
@@ -8449,7 +8449,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "régler l'accès d'un agent à une instance : none, read, write ou send"
+    "other": "régler l'accès d'un agent à une instance : {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8494,7 +8494,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read, write ou send"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8524,7 +8524,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "l'accès de chaque agent que l'instance ne nomme pas : none, read, write ou send"
+    "other": "l'accès de chaque agent que l'instance ne nomme pas : {{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.default",
@@ -10530,7 +10530,7 @@
   {
     "id": "cli.usage.usage",
     "description": "Ligne d'usage : usage",
-    "other": "limites, dépense, jetons et compactage d'une période"
+    "other": "{{.Views}} d'une période"
   },
   {
     "id": "cli.usage.group.plugins",

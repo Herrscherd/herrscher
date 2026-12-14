@@ -232,7 +232,7 @@
   {
     "id": "cli.plugin_host.flag.category",
     "description": "Help of the --category flag of plugin-host",
-    "other": "plugin category to host (e.g. memory, orchestrator)"
+    "other": "plugin category to host (e.g. {{.Choices}})"
   },
   {
     "id": "cli.plugin_host.flag.nats",
@@ -547,12 +547,12 @@
   {
     "id": "cli.service.usage",
     "description": "Usage line of herrscher service, with its subcommands and flags",
-    "other": "usage: herrscher service <install|uninstall|status|restart|update> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
+    "other": "usage: herrscher service <{{.Subcommands}}> [--health-addr ADDR] [--env-file PATH] [--cmd 'COMMAND …'] [--source DIR] [--no-pull]"
   },
   {
     "id": "cli.service.unknown_subcommand",
     "description": "Error: the first argument of herrscher service names no subcommand",
-    "other": "herrscher service: unknown subcommand {{.Name}} (want install|uninstall|status|restart|update)"
+    "other": "herrscher service: unknown subcommand {{.Name}} (want {{.Subcommands}})"
   },
   {
     "id": "cli.service.unexpected_argument",
@@ -1916,7 +1916,7 @@
   {
     "id": "cli.help.param.session.rewind.what",
     "description": "Help of the --what param of the command session rewind",
-    "other": "code, conversation or both"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.session.undo.name",
@@ -2742,7 +2742,7 @@
   {
     "id": "cli.help.cmd.agent.set_reply",
     "description": "Help of the command agent set-reply",
-    "other": "set when an agent answers: mention, channels or never; channels are gateway:conversation ids given after the rule"
+    "other": "set when an agent answers: {{.Choices}}; channels are gateway:conversation ids given after the rule"
   },
   {
     "id": "cli.help.cmd.set.home",
@@ -3092,7 +3092,7 @@
   {
     "id": "cli.help.param.agent.set_reply.rule",
     "description": "Help of the --rule param of the command agent set-reply",
-    "other": "mention, channels or never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.set.home.channel",
@@ -3107,7 +3107,7 @@
   {
     "id": "cli.help.param.set.lang.lang",
     "description": "Help of the --lang param of the command set lang",
-    "other": "en, fr or auto"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.service.update.no-pull",
@@ -3172,7 +3172,7 @@
   {
     "id": "cli.host.err.unsupported_lang",
     "description": "Error of a host command, unsupported language",
-    "other": "unsupported language \"{{.Lang}}\", use en, fr or auto"
+    "other": "unsupported language \"{{.Lang}}\", use {{.Choices}}"
   },
   {
     "id": "cli.host.agent.created",
@@ -3252,7 +3252,7 @@
   {
     "id": "cli.host.err.unknown_reply_rule",
     "description": "Reply of a host command, err unknown reply rule",
-    "other": "unknown reply rule, use mention, channels or never"
+    "other": "unknown reply rule, use {{.Choices}}"
   },
   {
     "id": "cli.host.err.bad_channel",
@@ -3899,12 +3899,12 @@
   {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
-    "other": "the model did not answer low, medium or high"
+    "other": "the model did not answer {{.Choices}}"
   },
   {
     "id": "cli.host.fault.what_invalid",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
-    "other": "--what must be code, conversation or both"
+    "other": "--what must be {{.Choices}}"
   },
   {
     "id": "cli.host.fault.tailnet_port",
@@ -4599,7 +4599,7 @@
   {
     "id": "cli.help.cmd.session.lang",
     "description": "Aide d'une commande de session (session lang)",
-    "other": "set the language of a session's errors and replies: en, fr or auto"
+    "other": "set the language of a session's errors and replies: {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.name",
@@ -4609,7 +4609,7 @@
   {
     "id": "cli.help.param.session.lang.lang",
     "description": "Paramètre session lang, langue",
-    "other": "en, fr or auto (auto follows the operator language)"
+    "other": "{{.Choices}} (auto follows the operator language)"
   },
   {
     "id": "cli.host.session.lang.set",
@@ -4624,7 +4624,7 @@
   {
     "id": "cli.host.fault.unsupported_lang",
     "description": "Erreur d'une commande hôte, langue non prise en charge",
-    "other": "unsupported language, use en, fr or auto"
+    "other": "unsupported language, use {{.Choices}}"
   },
   {
     "id": "cli.terminal.no_session_control",
@@ -8464,7 +8464,7 @@
   {
     "id": "cli.help.cmd.connector.grant",
     "description": "Help of the grant verb of a connector family",
-    "other": "set the access of an agent on an instance: none, read, write or send"
+    "other": "set the access of an agent on an instance: {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.connector.remove",
@@ -8509,7 +8509,7 @@
   {
     "id": "cli.help.param.connector.access",
     "description": "Help of the parameter access of the grant verb",
-    "other": "none, read, write or send"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.session",
@@ -8539,7 +8539,7 @@
   {
     "id": "cli.help.param.connector.agents",
     "description": "Help of the parameter agents of the add verb",
-    "other": "the access of every agent the instance does not name: none, read, write or send"
+    "other": "the access of every agent the instance does not name: {{.Choices}}"
   },
   {
     "id": "cli.help.param.connector.default",
@@ -10530,7 +10530,7 @@
   {
     "id": "cli.usage.usage",
     "description": "Usage line: usage",
-    "other": "limits, spend, tokens and compaction of a period"
+    "other": "{{.Views}} of a period"
   },
   {
     "id": "cli.usage.group.plugins",

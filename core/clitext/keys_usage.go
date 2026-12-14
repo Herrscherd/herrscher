@@ -105,7 +105,7 @@ func usageKeys() map[Key][]string {
 		UsageHealth:           nil,
 		UsageRoutes:           nil,
 		UsageWhoami:           nil,
-		UsageUsage:            nil,
+		UsageUsage:            {ParamViews},
 		UsagePluginVerbs:      nil,
 		UsageUpdate:           nil,
 		UsageInstall:          nil,

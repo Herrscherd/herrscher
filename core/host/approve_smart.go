@@ -8,12 +8,23 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
+func riskNames() []string {
+	risks := approval.Risks()
+	names := make([]string, 0, len(risks))
+	for _, risk := range risks {
+		names = append(names, risk.String())
+	}
+	return names
+}
+
 var (
 	errNoRiskModel    = errors.New("no LLM backend is configured")
-	errRiskUnreadable = errors.New("the model did not answer low, medium or high")
+	errRiskUnreadable = errors.New("the model did not answer " + clitext.Choices(riskNames()).Text(i18n.English))
 )
 
 const (

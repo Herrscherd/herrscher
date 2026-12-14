@@ -39,9 +39,9 @@ const (
 
 func serviceKeys() map[Key][]string {
 	return map[Key][]string{
-		ServiceUsage:                  nil,
+		ServiceUsage:                  {ParamSubcommands},
 		ServiceEnvOwnerID:             nil,
-		ServiceUnknownSubcommand:      {ParamName},
+		ServiceUnknownSubcommand:      {ParamName, ParamSubcommands},
 		ServiceUnexpectedArgument:     {ParamVerb, ParamArg, ParamUsage},
 		ServiceUpdateUnexpectedArg:    {ParamArg},
 		ServiceRestarted:              nil,

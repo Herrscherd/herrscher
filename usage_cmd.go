@@ -152,6 +152,13 @@ func usageViews() []string {
 	return []string{usageViewLimits, usageViewCost, usageViewTokens, usageViewCompact}
 }
 
+func usageHelpParams(help clitext.Key) clitext.Params {
+	if help == clitext.UsageUsage {
+		return clitext.Params{clitext.ParamViews: clitext.Enumeration(usageViews())}
+	}
+	return nil
+}
+
 func isUsageView(name string) bool {
 	return slices.Contains(usageViews(), name)
 }

@@ -20,11 +20,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 var (
 	errNoPendingChoice = errors.New("has no pending choice")
-	errUnsupportedLang = errors.New("unsupported language, use en, fr or auto")
+	errUnsupportedLang = errors.New("unsupported language, use " + clitext.Choices(language.Settings()).Text(i18n.English))
 )
 
 func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
@@ -386,7 +387,7 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 
 func parseSessionLangChoice(raw string) (i18n.Language, bool, bool) {
 	switch raw {
-	case "", "auto":
+	case "", language.Auto:
 		return 0, true, true
 	case "en":
 		return i18n.English, false, true

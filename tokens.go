@@ -13,6 +13,8 @@ const (
 	cmdInstall         = "install"
 	cmdStatus          = "status"
 	cmdUpdate          = "update"
+	cmdUninstall       = "uninstall"
+	cmdRestart         = "restart"
 	exitUsage          = 2
 	minArgsWithCommand = 2
 	quotedMinLen       = 2

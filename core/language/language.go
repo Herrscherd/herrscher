@@ -98,3 +98,16 @@ func supported(value string) bool {
 func Export(lang i18n.Language) error {
 	return os.Setenv(EnvVar, lang.String())
 }
+
+// Auto is the language setting value that follows the operator language.
+const Auto = "auto"
+
+// Settings lists the values a language setting takes: each supported language, then auto.
+func Settings() []string {
+	langs := i18n.Languages()
+	values := make([]string, 0, len(langs)+1)
+	for _, lang := range langs {
+		values = append(values, lang.String())
+	}
+	return append(values, Auto)
+}

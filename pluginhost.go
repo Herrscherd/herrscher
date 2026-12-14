@@ -119,7 +119,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	flags := flag.NewFlagSet("plugin-host", flag.ContinueOnError)
-	category := flags.String("category", "", translator.Text(clitext.PluginHostFlagCategory, nil))
+	category := flags.String("category", "", translator.Text(clitext.PluginHostFlagCategory, clitext.Params{clitext.ParamChoices: clitext.Choices{string(contracts.CategoryMemory), string(contracts.CategoryOrchestrator)}}))
 	natsURL := flags.String("nats", "", translator.Text(clitext.PluginHostFlagNATS, nil))
 	instanceID := flags.String("instance", "", translator.Text(clitext.PluginHostFlagInstance, nil))
 	if err := translator.Err(); err != nil {

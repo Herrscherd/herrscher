@@ -212,6 +212,7 @@ func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, famili
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
+	addListHelp(reg)
 	reg.MarkSecret([]string{nsEnv, "set"}, paramValue)
 	reg.MarkSecret([]string{nsConfig, "set"}, paramValue)
 	reg.MarkSecret([]string{nsSettings, verbSettingsSet}, paramValue)

@@ -248,7 +248,7 @@ func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (co
 	}
 	rule, err := contracts.ParseReplyRule(ruleText)
 	if err != nil {
-		return contracts.Result{}, h.localized(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule)
+		return contracts.Result{}, h.localizedWith(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule, clitext.Params{clitext.ParamChoices: clitext.Choices(agent.ReplyRuleNames())})
 	}
 	channels, err := h.parseChannels(operands)
 	if err != nil {

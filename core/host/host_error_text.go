@@ -416,7 +416,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 			if !errors.Is(err, known.sentinel) {
 				continue
 			}
-			phrase, textErr := cliMessages.Text(resolved, clitext.Key(known.key), nil)
+			phrase, textErr := cliMessages.Text(resolved, clitext.Key(known.key), listParamsOf(clitext.Key(known.key)))
 			if textErr != nil {
 				continue
 			}

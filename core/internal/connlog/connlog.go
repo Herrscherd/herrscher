@@ -89,6 +89,23 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	return records, nil
 }
 
+// HasCalls reports whether connection has any journaled record, without reading the journal.
+func (s *Store) HasCalls(connection string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := s.path(connection)
+	for _, candidate := range []string{path + rotatedSuffix, path} {
+		size, err := fileSize(candidate)
+		if err != nil {
+			return false, err
+		}
+		if size > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Store) path(connection string) string {
 	return filepath.Join(s.dir, url.QueryEscape(connection)+journalSuffix)
 }

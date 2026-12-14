@@ -168,11 +168,11 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 	remaining := connectionLogMaximum
 	for _, connID := range targets {
 		if remaining == 0 {
-			unread, err := readJournal(relay.journalOf(), connID, 1)
+			hasCalls, err := journalHasCalls(relay.journalOf(), connID)
 			if err != nil {
 				return nil, err
 			}
-			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: len(unread) > 0})
+			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: hasCalls})
 			continue
 		}
 		read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
@@ -253,6 +253,13 @@ func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMe
 		return []json.RawMessage{}, nil
 	}
 	return records, nil
+}
+
+func journalHasCalls(journal *connlog.Store, connID string) (bool, error) {
+	if journal == nil {
+		return false, nil
+	}
+	return journal.HasCalls(connID)
 }
 
 func connectionLogLimit(messages *hostMessages, raw string) (int, error) {

@@ -444,18 +444,21 @@ takes `--json`.
   (`fallbackVendor` in `agent show --json`). A model that no vendor serves is
   refused, and a refused command writes nothing. The switch is decided when the
   session is created, and only then.
-  A provider is down when every key of its pool is cooling and the status that
-  last sent a key to cool is an overload, 529 or 503. A status cools a key only
-  when the pool's failover statuses list it, and 529 is listed by default. A pool of one
-  key follows the same rule: its key cools on the overload and the provider
-  stays down until the cooldown ends. The model is taken on an outage only when
-  its vendor differs from the one that is down. A quota switch takes the model
-  whatever its vendor. When the vendor of the fallback model is down too, the
-  session keeps the agent model and the announcement says so. A pinned account (given with `--account`, or by the agent itself) never
-  moves on quota, so the fallback model applies to it only on an outage. `off`
-  clears the fallback model, so an agent set to `off` never falls back on quota
-  or on an outage. `inherit` (the default) follows the daemon setting and clears
-  the model and its vendor.
+  A provider is down when no key of its pool is usable and at least one of the
+  cooling keys was sent there by an overload, 529 or 503. A status cools a key
+  only when the pool's failover statuses list it, and 529 is listed by default.
+  A pool of one key follows the same rule: its key cooling on the overload keeps
+  the provider down until the cooldown ends. The status that last sent a key to
+  cool is shown for display only and does not decide the outage. The model is
+  taken on an outage only when its vendor differs from the one that is down. An
+  outage is local: a session created on a remote host keeps its model, even
+  when the local provider is down. A quota switch takes the model whatever its
+  vendor. When the vendor of the fallback model is down too, the session keeps
+  the agent model and the announcement says so. A pinned account (given with
+  `--account`, or by the agent itself) never moves on quota, so the fallback
+  model applies to it only on an outage. `off` clears the fallback model, so an agent set to
+  `off` never falls back on quota or on an outage. `inherit` (the default)
+  follows the daemon setting and clears the model and its vendor.
 - `agent set-budget <name>` takes only `--session-cost <dollars>`, the default
   cost cap of the agent's new sessions, reusing the session cost cap; `0`
   clears it. A session created with its own `--cost-cap` keeps that value, and

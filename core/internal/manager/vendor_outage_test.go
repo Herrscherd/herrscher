@@ -63,7 +63,8 @@ func TestSessionOnAHealthyVendorKeepsTheAgentModel(t *testing.T) {
 }
 
 func TestSessionOnAnOverloadedVendorIgnoresAFallbackOnTheSameVendor(t *testing.T) {
-	h, st := newOutageHandler(t, "banyan")
+	h, fallback, st := newFallbackHandler(t)
+	h.SetVendorOutage(fakeVendorOutage{down: map[string]bool{"banyan": true}})
 	createBanyanRin(t, h)
 	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gum-5.6"); err != nil {
 		t.Fatalf("set-fallback: %v", err)
@@ -73,6 +74,11 @@ func TestSessionOnAnOverloadedVendorIgnoresAFallbackOnTheSameVendor(t *testing.T
 	}
 	if sess, ok := st.FindSession("fresh"); !ok || sess.ModelID == "gum-5.6" {
 		t.Fatalf("session model %q (found %v), want no switch to a model of the same overloaded vendor", sess.ModelID, ok)
+	}
+	for _, code := range []contracts.Code{contracts.CodeAgentFallbackDown, contracts.CodeAgentVendorDown} {
+		if hasNoticeCode(fallback.notices, code) {
+			t.Fatalf("notices %+v, want no fallback notice (%v) when the fallback is on the same vendor", fallback.notices, code)
+		}
 	}
 }
 

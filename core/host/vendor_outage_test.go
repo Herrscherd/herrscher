@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,41 +21,63 @@ import (
 
 const overloadStatus = 529
 
+type keyOutageCase struct {
+	name         string
+	keys         []string
+	overload     bool
+	overloadOnce bool
+	vendor       string
+	want         bool
+}
+
 func TestKeyOutageReadsTheOverloadOfTheVendorPool(t *testing.T) {
-	cases := []struct {
-		name     string
-		keys     []string
-		overload bool
-		vendor   string
-		want     bool
-	}{
+	cases := []keyOutageCase{
 		{name: "a single key answering 529", keys: []string{"solo"}, overload: true, vendor: "banyan", want: true},
 		{name: "a healthy pool", keys: []string{"first", "second"}, vendor: "banyan", want: false},
 		{name: "a vendor without routing", keys: []string{"solo"}, overload: true, vendor: "ghost", want: false},
+		{name: "one key cooling on an overload, the other usable", keys: []string{"first", "second"}, overloadOnce: true, vendor: "banyan", want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			saved := contracts.Default
-			t.Cleanup(func() { contracts.Default = saved })
-			contracts.Default = contracts.Registry{}
-			backendfixture.DeclareVendors(&contracts.Default)
-			upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-				if tc.overload {
-					http.Error(writer, "overloaded", overloadStatus)
-					return
-				}
-				writer.WriteHeader(http.StatusOK)
-			}))
-			t.Cleanup(upstream.Close)
-			proxy := openKeyProxy(t, upstream.URL, tc.keys...)
-			if tc.overload {
-				relayOneCall(t, proxy)
-			}
-
-			if got := (keyOutage{keys: proxy}).Down(tc.vendor); got != tc.want {
-				t.Fatalf("Down(%q) = %v, want %v", tc.vendor, got, tc.want)
-			}
+			checkKeyOutage(t, tc)
 		})
+	}
+}
+
+func checkKeyOutage(t *testing.T, tc keyOutageCase) {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	backendfixture.DeclareVendors(&contracts.Default)
+	proxy := openKeyProxy(t, startVendorUpstream(t, tc.overload, tc.overloadOnce), tc.keys...)
+	if tc.overload || tc.overloadOnce {
+		relayOverload(t, proxy, tc.overload)
+	}
+
+	if got := (keyOutage{keys: proxy}).Down(tc.vendor); got != tc.want {
+		t.Fatalf("Down(%q) = %v, want %v", tc.vendor, got, tc.want)
+	}
+}
+
+func startVendorUpstream(t *testing.T, overloadAll, overloadOnce bool) string {
+	t.Helper()
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		if overloadAll || (overloadOnce && calls.Add(1) == 1) {
+			http.Error(writer, "overloaded", overloadStatus)
+			return
+		}
+		writer.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(upstream.Close)
+	return upstream.URL
+}
+
+func relayOverload(t *testing.T, proxy *keyproxy.Proxy, wantOverload bool) {
+	t.Helper()
+	if status := relayOneCall(t, proxy); wantOverload && status != overloadStatus {
+		t.Fatalf("status %d, want the overload relayed", status)
 	}
 }
 
@@ -81,7 +104,7 @@ func openKeyProxy(t *testing.T, upstreamURL string, keys ...string) *keyproxy.Pr
 	return proxy
 }
 
-func relayOneCall(t *testing.T, proxy *keyproxy.Proxy) {
+func relayOneCall(t *testing.T, proxy *keyproxy.Proxy) int {
 	t.Helper()
 	route, ok := proxy.Provider(backendfixture.Provider)
 	if !ok {
@@ -108,7 +131,5 @@ func relayOneCall(t *testing.T, proxy *keyproxy.Proxy) {
 	if closeErr := response.Body.Close(); closeErr != nil {
 		t.Fatal(closeErr)
 	}
-	if response.StatusCode != overloadStatus {
-		t.Fatalf("status %d, want the overload relayed", response.StatusCode)
-	}
+	return response.StatusCode
 }

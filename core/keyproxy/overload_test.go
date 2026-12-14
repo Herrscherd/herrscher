@@ -74,12 +74,13 @@ func TestPoolStateOverloadedNeedsEveryKeyCoolingOnAnOverloadStatus(t *testing.T)
 		state PoolState
 		want  bool
 	}{
-		"every key cooling on 529":        {state: PoolState{Keys: 2, Usable: 0, LastStatus: statusOverloaded}, want: true},
-		"every key cooling on 503":        {state: PoolState{Keys: 1, Usable: 0, LastStatus: http.StatusServiceUnavailable}, want: true},
-		"a key still usable":              {state: PoolState{Keys: 2, Usable: 1, LastStatus: statusOverloaded}, want: false},
-		"cooling on a quota status":       {state: PoolState{Keys: 1, Usable: 0, LastStatus: http.StatusTooManyRequests}, want: false},
-		"no key configured":               {state: PoolState{Keys: 0, Usable: 0, LastStatus: statusOverloaded}, want: false},
-		"no status recorded, all cooling": {state: PoolState{Keys: 1, Usable: 0}, want: false},
+		"every key cooling on 529":         {state: PoolState{Keys: 2, Usable: 0, OverloadedKeys: 2, LastStatus: statusOverloaded}, want: true},
+		"every key cooling on 503":         {state: PoolState{Keys: 1, Usable: 0, OverloadedKeys: 1, LastStatus: http.StatusServiceUnavailable}, want: true},
+		"a key still usable":               {state: PoolState{Keys: 2, Usable: 1, OverloadedKeys: 1, LastStatus: statusOverloaded}, want: false},
+		"a key on 529 and the last on 429": {state: PoolState{Keys: 2, Usable: 0, OverloadedKeys: 1, LastStatus: http.StatusTooManyRequests}, want: true},
+		"cooling on a quota status":        {state: PoolState{Keys: 1, Usable: 0, LastStatus: http.StatusTooManyRequests}, want: false},
+		"no key configured":                {state: PoolState{Keys: 0, Usable: 0, LastStatus: statusOverloaded}, want: false},
+		"no status recorded, all cooling":  {state: PoolState{Keys: 1, Usable: 0}, want: false},
 	}
 	for name, tc := range cases {
 		if got := tc.state.Overloaded(); got != tc.want {

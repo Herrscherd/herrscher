@@ -27,23 +27,26 @@ type Pool struct {
 
 	mu         sync.Mutex
 	cooling    []time.Time
+	overloaded []bool
 	cursor     int
 	lastStatus int
 }
 
 // PoolState is what a pool looks like at one instant: how many of its keys are
-// usable, and the status that last sent a key to cool down.
+// usable, how many cooling keys were sent there by an overload, and the status
+// that last sent a key to cool down, for display.
 type PoolState struct {
-	Provider   string
-	Keys       int
-	Usable     int
-	LastStatus int
-	CoolingFor time.Duration
+	Provider       string
+	Keys           int
+	Usable         int
+	OverloadedKeys int
+	LastStatus     int
+	CoolingFor     time.Duration
 }
 
-// Overloaded reports whether every key is cooling after an overload status, so the provider cannot take a call now.
+// Overloaded reports whether no key is usable and at least one cooling key was sent there by an overload, so the provider cannot take a call now.
 func (s PoolState) Overloaded() bool {
-	return s.Keys > 0 && s.Usable == 0 && isOverload(s.LastStatus)
+	return s.Keys > 0 && s.Usable == 0 && s.OverloadedKeys > 0
 }
 
 func isOverload(status int) bool {
@@ -57,11 +60,12 @@ func NewPool(name string, keys []Secret, options PoolOptions) *Pool {
 		failures[status] = true
 	}
 	return &Pool{
-		name:     name,
-		keys:     append([]Secret(nil), keys...),
-		options:  options,
-		failures: failures,
-		cooling:  make([]time.Time, len(keys)),
+		name:       name,
+		keys:       append([]Secret(nil), keys...),
+		options:    options,
+		failures:   failures,
+		cooling:    make([]time.Time, len(keys)),
+		overloaded: make([]bool, len(keys)),
 	}
 }
 
@@ -136,6 +140,7 @@ func (p *Pool) cool(index int, now time.Time, retryAfter time.Duration, status i
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.cooling[index] = now.Add(duration)
+	p.overloaded[index] = isOverload(status)
 	p.lastStatus = status
 }
 
@@ -145,11 +150,14 @@ func (p *Pool) State(now time.Time) PoolState {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	state := PoolState{Provider: p.name, Keys: len(p.keys), LastStatus: p.lastStatus}
-	for _, until := range p.cooling {
+	for index, until := range p.cooling {
 		wait := until.Sub(now)
 		if wait <= 0 {
 			state.Usable++
 			continue
+		}
+		if p.overloaded[index] {
+			state.OverloadedKeys++
 		}
 		if state.CoolingFor == 0 || wait < state.CoolingFor {
 			state.CoolingFor = wait

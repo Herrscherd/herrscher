@@ -1,44 +1,17 @@
 package host
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-const reviewHeadSHA = "0123456789abcdef0123456789abcdef01234567"
-
-type reviewerPRForge struct {
-	*fakePRForge
-	contracts.ForgeReviewer
-
-	marked    []contracts.PullRequestRef
-	resolved  []contracts.ThreadRef
-	commented []contracts.LineComment
-	err       error
-}
-
-func (f *reviewerPRForge) MarkReadyForReview(_ context.Context, ref contracts.PullRequestRef) error {
-	f.marked = append(f.marked, ref)
-	return f.err
-}
-
-func (f *reviewerPRForge) ResolveThread(_ context.Context, thread contracts.ThreadRef) error {
-	f.resolved = append(f.resolved, thread)
-	return f.err
-}
-
-func (f *reviewerPRForge) CommentOnLine(_ context.Context, comment contracts.LineComment) error {
-	f.commented = append(f.commented, comment)
-	return f.err
-}
 
 type reviewVerb struct {
 	name string
@@ -53,58 +26,65 @@ func reviewVerbs() []reviewVerb {
 	}
 }
 
-func recordReviewedPR(t *testing.T, st *state.State, head string) {
+func commentLineArgs(extra ...string) []string {
+	args := []string{verbPRCommentLine, "--name", "alpha", "--path", "a.go", "--line", "3", "--body", "b"}
+	return append(args, extra...)
+}
+
+func reviewRegistry(t *testing.T, client contracts.Forge, gate repositoryGate, opened *int) *cli.Registry {
 	t.Helper()
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: head}); err != nil {
-		t.Fatal(err)
-	}
+	return newPRRegistryWithGate(t, verdictSession(t, verdictRecordedHead), gate, countingOpener(client, opened))
 }
 
 func TestReviewVerbsReachTheForgeAndReportTheirOutcome(t *testing.T) {
-	dir := prFixtureRepo(t)
-	st := prState(t, dir, "")
-	recordReviewedPR(t, st, reviewHeadSHA)
-	forgeClient := &reviewerPRForge{fakePRForge: &fakePRForge{}}
-	reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(forgeClient, new(int)))
-
-	if got, err := runPR(t, reg, verbPRReady, "--name", "alpha"); err != nil || got != endText(t, clitext.SessionPRMarkedReady, clitext.Params{clitext.ParamNumber: prTestNumber}) {
-		t.Fatalf("ready = %q, %v", got, err)
+	fake := reviewFake(t)
+	opened := 0
+	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+	reg := reviewRegistry(t, fake, gate, &opened)
+	number := clitext.Params{clitext.ParamNumber: prTestNumber}
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{verbPRReady, "--name", "alpha"}, endText(t, clitext.SessionPRMarkedReady, number)},
+		{[]string{verbPRResolve, "--name", "alpha", "--thread", "t"}, endText(t, clitext.SessionPRThreadResolved, number)},
+		{commentLineArgs(), endText(t, clitext.SessionPRLineCommented, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamPath: "a.go", clitext.ParamLine: 3})},
 	}
-	if len(forgeClient.marked) != 1 || forgeClient.marked[0].Number() != prTestNumber {
-		t.Fatalf("ready marked %+v, want pull request %d once", forgeClient.marked, prTestNumber)
+	for _, tc := range cases {
+		out, err := runPR(t, reg, tc.args...)
+		if err != nil || out != tc.want {
+			t.Fatalf("%v = %q, %v, want %q", tc.args, out, err, tc.want)
+		}
 	}
-
-	if got, err := runPR(t, reg, verbPRResolve, "--name", "alpha", "--thread", "thread-7"); err != nil || got != endText(t, clitext.SessionPRThreadResolved, clitext.Params{clitext.ParamNumber: prTestNumber}) {
-		t.Fatalf("resolve = %q, %v", got, err)
+	if len(fake.marked) != 1 || fake.marked[0].Number() != prTestNumber {
+		t.Fatalf("marked = %v, want pull request #%d once", fake.marked, prTestNumber)
 	}
-	if len(forgeClient.resolved) != 1 || forgeClient.resolved[0].ID() != "thread-7" {
-		t.Fatalf("resolve asked the forge for %+v, want thread-7 once", forgeClient.resolved)
+	if len(fake.resolved) != 1 || fake.resolved[0].ID() != "t" {
+		t.Fatalf("resolved = %v, want thread t once", fake.resolved)
 	}
-
-	if got, err := runPR(t, reg, verbPRCommentLine, "--name", "alpha", "--path", "pkg/a.go", "--line", "12", "--side", sideLeft, "--body", "trop long"); err != nil || got != endText(t, clitext.SessionPRLineCommented, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamPath: "pkg/a.go", clitext.ParamLine: 12}) {
-		t.Fatalf("comment-line = %q, %v", got, err)
+	if len(fake.commented) != 1 || fake.commented[0].Body() != "b" || fake.commented[0].Path() != "a.go" || fake.commented[0].Line() != 3 {
+		t.Fatalf("commented = %+v, want a.go:3 with body b once", fake.commented)
 	}
-	if len(forgeClient.commented) != 1 {
-		t.Fatalf("comment-line posted %d comments, want 1", len(forgeClient.commented))
+	if len(gate.calls) != 3 {
+		t.Fatalf("gate asked %d times, want once per verb", len(gate.calls))
 	}
-	comment := forgeClient.commented[0]
-	if comment.Path() != "pkg/a.go" || comment.Line() != 12 || comment.Side() != contracts.DiffSideLeft || comment.Head().String() != reviewHeadSHA || comment.Body() != "trop long" {
-		t.Fatalf("comment-line posted %+v, want pkg/a.go:12 left at the recorded head", comment)
+	for _, call := range gate.calls {
+		requireSingleGateCall(t, []gateCall{call}, prFixtureRepository, contracts.EffectWrite)
 	}
 }
 
-func TestReviewVerbsDefaultToTheRightSide(t *testing.T) {
-	dir := prFixtureRepo(t)
-	st := prState(t, dir, "")
-	recordReviewedPR(t, st, reviewHeadSHA)
-	forgeClient := &reviewerPRForge{fakePRForge: &fakePRForge{}}
-	reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(forgeClient, new(int)))
-
-	if _, err := runPR(t, reg, verbPRCommentLine, "--name", "alpha", "--path", "a.go", "--line", "3", "--body", "b"); err != nil {
+func TestCommentLineDefaultsToTheRightSideAndTakesTheLeftOnRequest(t *testing.T) {
+	fake := reviewFake(t)
+	opened := 0
+	reg := reviewRegistry(t, fake, coveringGate(t, prFixtureRepository), &opened)
+	if _, err := runPR(t, reg, commentLineArgs()...); err != nil {
 		t.Fatal(err)
 	}
-	if len(forgeClient.commented) != 1 || forgeClient.commented[0].Side() != contracts.DiffSideRight {
-		t.Fatalf("comment-line without --side posted %+v, want the right side", forgeClient.commented)
+	if _, err := runPR(t, reg, commentLineArgs("--side", sideLeft)...); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.commented) != 2 || fake.commented[0].Side() != contracts.DiffSideRight || fake.commented[1].Side() != contracts.DiffSideLeft {
+		t.Fatalf("sides = %+v, want right then left", fake.commented)
 	}
 }
 
@@ -116,7 +96,9 @@ func TestReviewVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
 				tc.setup(t, dir, bare, decoy)
 				trace := traceGit(t)
 				st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-				recordReviewedPR(t, st, reviewHeadSHA)
+				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+					t.Fatal(err)
+				}
 				gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
 				opened := 0
 				_, err := runPR(t, redirectRegistry(t, st, gate, &opened), verb.args...)
@@ -133,84 +115,115 @@ func TestReviewVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
 }
 
 func TestReviewVerbsSayTheHeadMovedInsteadOfRetrying(t *testing.T) {
-	for _, verb := range reviewVerbs() {
-		t.Run(verb.name, func(t *testing.T) {
-			dir := prFixtureRepo(t)
-			st := prState(t, dir, "")
-			recordReviewedPR(t, st, reviewHeadSHA)
-			forgeClient := &reviewerPRForge{fakePRForge: &fakePRForge{}, err: fmt.Errorf("pull request moved: %w", contracts.ErrHeadMoved)}
-			reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(forgeClient, new(int)))
-
-			_, err := runPR(t, reg, verb.args...)
-			want := endText(t, clitext.SessionPRHeadStale, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber})
-			if err == nil || err.Error() != want {
-				t.Fatalf("%s after a moved head = %v, want %q", verb.name, err, want)
-			}
-			if calls := len(forgeClient.marked) + len(forgeClient.resolved) + len(forgeClient.commented); calls != 1 {
-				t.Fatalf("%s after a moved head reached the forge %d times, want once with no retry", verb.name, calls)
-			}
-		})
+	fake := reviewFake(t)
+	fake.writeErr = fmt.Errorf("%w: moved on the forge", contracts.ErrHeadMoved)
+	opened := 0
+	reg := reviewRegistry(t, fake, coveringGate(t, prFixtureRepository), &opened)
+	_, err := runPR(t, reg, commentLineArgs()...)
+	want := endText(t, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamHead: verdictRecordedHead})
+	if err == nil || err.Error() != want {
+		t.Fatalf("comment-line on a moved head = %v, want %q", err, want)
+	}
+	if fake.attempts != 1 {
+		t.Fatalf("the forge was written %d times, want once: a moved head is never retried", fake.attempts)
 	}
 }
 
-func TestCommentLineRefusesAnUnknownHeadBeforeAnyWrite(t *testing.T) {
-	dir := prFixtureRepo(t)
-	st := prState(t, dir, "")
-	recordReviewedPR(t, st, "")
-	forgeClient := &reviewerPRForge{fakePRForge: &fakePRForge{}}
-	reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(forgeClient, new(int)))
-
-	_, err := runPR(t, reg, verbPRCommentLine, "--name", "alpha", "--path", "a.go", "--line", "3", "--body", "b")
-	if want := endText(t, clitext.SessionPRHeadStale, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber}); err == nil || err.Error() != want {
-		t.Fatalf("comment-line without a known head = %v, want %q", err, want)
+func TestCommentLineRefusesAnUnrecordedHeadBeforeAnyGate(t *testing.T) {
+	fake := reviewFake(t)
+	st := verdictSession(t, "not-a-sha")
+	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+	opened := 0
+	reg := newPRRegistryWithGate(t, st, gate, countingOpener(fake, &opened))
+	_, err := runPR(t, reg, commentLineArgs()...)
+	want := endText(t, clitext.SessionPRHeadUnrecorded, clitext.Params{clitext.ParamNumber: prTestNumber})
+	if err == nil || err.Error() != want {
+		t.Fatalf("comment-line on an unrecorded head = %v, want %q", err, want)
 	}
-	if len(forgeClient.commented) != 0 {
-		t.Fatalf("comment-line without a known head posted %d comments, want 0", len(forgeClient.commented))
+	if len(gate.calls) != 0 || opened != 0 || fake.attempts != 0 {
+		t.Fatalf("gate %d, opened %d, writes %d, want 0, 0, 0", len(gate.calls), opened, fake.attempts)
 	}
 }
 
 func TestReviewVerbsRefuseAForgeWithoutReviewSupport(t *testing.T) {
+	plain := &fakePRForge{pullRequest: prNumbered(t)}
+	opened := 0
+	reg := reviewRegistry(t, plain, coveringGate(t, prFixtureRepository), &opened)
+	want := endText(t, clitext.SessionPRReviewUnsupported, clitext.Params{clitext.ParamForge: forgeport.Name()})
 	for _, verb := range reviewVerbs() {
-		t.Run(verb.name, func(t *testing.T) {
-			dir := prFixtureRepo(t)
-			st := prState(t, dir, "")
-			recordReviewedPR(t, st, reviewHeadSHA)
-			reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(&fakePRForge{}, new(int)))
+		if _, err := runPR(t, reg, verb.args...); err == nil || err.Error() != want {
+			t.Fatalf("%s on a forge without review = %v, want %q", verb.name, err, want)
+		}
+	}
+}
 
-			_, err := runPR(t, reg, verb.args...)
-			if want := endText(t, clitext.SessionPRReviewUnsupported, clitext.Params{clitext.ParamForge: forgeport.Name()}); err == nil || err.Error() != want {
-				t.Fatalf("%s on a forge without review = %v, want %q", verb.name, err, want)
+func TestReviewVerbsRefuseInvalidInputBeforeAnyGate(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		key  clitext.Key
+		want clitext.Params
+	}{
+		{"empty body", commentLineArgs("--body", "   "), clitext.SessionPRCommentEmpty, nil},
+		{"absolute path", commentLineArgs("--path", "/etc/passwd"), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: "/etc/passwd"}},
+		{"parent path", commentLineArgs("--path", "src/../../x.go"), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: "src/../../x.go"}},
+		{"zero line", commentLineArgs("--line", "0"), clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: "0"}},
+		{"text line", commentLineArgs("--line", "x"), clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: "x"}},
+		{"unknown side", commentLineArgs("--side", "up"), clitext.SessionPRDiffSideInvalid, clitext.Params{clitext.ParamValue: "up"}},
+		{"blank thread", []string{verbPRResolve, "--name", "alpha", "--thread", "  "}, clitext.SessionPRRefInvalid, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := reviewFake(t)
+			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+			opened := 0
+			reg := reviewRegistry(t, fake, gate, &opened)
+			_, err := runPR(t, reg, tc.args...)
+			if want := endText(t, tc.key, tc.want); err == nil || err.Error() != want {
+				t.Fatalf("%s = %v, want %q", tc.name, err, want)
+			}
+			if len(gate.calls) != 0 || opened != 0 || fake.attempts != 0 {
+				t.Fatalf("%s asked the gate %d times, opened the forge %d times and wrote %d times, want 0, 0 and 0", tc.name, len(gate.calls), opened, fake.attempts)
 			}
 		})
 	}
 }
 
-func TestCommentLineRefusesBadSideAndLineBeforeAnyWrite(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want string
-	}{
-		{name: "side", args: []string{"--side", "up", "--line", "3"}, want: endText(t, clitext.SessionPRBadSide, clitext.Params{clitext.ParamValue: "up"})},
-		{name: "line zero", args: []string{"--line", "0"}, want: endText(t, clitext.SessionPRBadLine, clitext.Params{clitext.ParamValue: "0"})},
-		{name: "line text", args: []string{"--line", "three"}, want: endText(t, clitext.SessionPRBadLine, clitext.Params{clitext.ParamValue: "three"})},
+func TestCommentLineEscapesThePathItEchoes(t *testing.T) {
+	fake := reviewFake(t)
+	opened := 0
+	reg := reviewRegistry(t, fake, coveringGate(t, prFixtureRepository), &opened)
+	const path = "docs/\x1b[2Jreadme.md"
+	out, err := runPR(t, reg, commentLineArgs("--path", path)...)
+	want := endText(t, clitext.SessionPRLineCommented, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamPath: escapeLine(path), clitext.ParamLine: 3})
+	if err != nil || out != want {
+		t.Fatalf("comment-line echoed %q, %v, want %q", out, err, want)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := prFixtureRepo(t)
-			st := prState(t, dir, "")
-			recordReviewedPR(t, st, reviewHeadSHA)
-			forgeClient := &reviewerPRForge{fakePRForge: &fakePRForge{}}
-			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
-			reg := newPRRegistryWithGate(t, st, gate, countingOpener(forgeClient, new(int)))
+	if escapeLine(path) == path {
+		t.Fatal("the path has no escape to check")
+	}
+}
 
-			args := append([]string{verbPRCommentLine, "--name", "alpha", "--path", "a.go", "--body", "b"}, tc.args...)
-			if _, err := runPR(t, reg, args...); err == nil || err.Error() != tc.want {
-				t.Fatalf("comment-line = %v, want %q", err, tc.want)
-			}
-			if len(gate.calls) != 0 || len(forgeClient.commented) != 0 {
-				t.Fatalf("bad input asked the gate %d times and posted %d comments, want 0 and 0", len(gate.calls), len(forgeClient.commented))
-			}
-		})
+func TestReviewVerbsAreReachedOnlyByTheOperatorAndOwnSession(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
+	reviews := [][]string{
+		{"session", "pr", "ready"},
+		{"session", "pr", "resolve"},
+		{"session", "pr", "comment-line"},
+	}
+	h := authzHub(t, st, reviews...)
+	ctx := withSessionPrincipal(t.Context(), "revue")
+	for _, verb := range reviews {
+		own := append(append([]string{}, verb...), "--name", "revue")
+		if _, err := h.authorize(ctx, own); err == nil {
+			t.Fatalf("a session was admitted to %v on its own pull request, which the agent role does not reach", verb)
+		}
+		other := append(append([]string{}, verb...), "--name", "release")
+		if _, err := h.authorize(ctx, other); err == nil {
+			t.Fatalf("a session was admitted to %v on another session", verb)
+		}
+		if _, err := h.authorize(WithLocalOperator(t.Context()), other); err != nil {
+			t.Fatalf("the operator socket was refused %v: %v", verb, err)
+		}
 	}
 }

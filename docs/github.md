@@ -217,7 +217,20 @@ written as `owner/name`. The levels are:
 - `read`: `session pr status`, `show`, `checks` and `comments`;
 - `write`: `session pr reply`, `session pr ready`, `session pr resolve`,
   `session pr comment-line` and `session end`;
-- `send`: `session pr open`.
+- `send`: `session pr open`, `session pr approve` and `session pr request-changes`;
+- `admin`: `session pr merge`.
+
+The convention follows the weight of the action on the forge: answering, commenting a
+line, resolving a thread and marking a draft ready are `write`, while approving or
+requesting changes is `send`, as opening a pull request is, and merging is `admin`.
+
+`session pr approve` and `session pr request-changes` post a review on the head the
+session records, and `session pr request-changes` refuses an empty text before it asks
+the host anything. `session pr merge` merges with a merge commit at the head that
+`--confirm` names, which must be the head `session pr show` gives: the forge is read
+once, and a head that moved since then is refused without a merge. The operator and a
+steward session run the three verdict verbs; an agent session cannot run them on any
+session, its own included.
 
 A repository that no connection covers at the level asked is refused for everyone,
 the operator included, with the same message whether the repository is unknown to
@@ -437,10 +450,11 @@ at the next change or after a restart.
   [--side left|right] --body <text>` comments one line of the diff (the right side
   by default). Each one asks the gate for the `write` level and refuses a session
   whose origin is redirected, before the forge is reached. The line comment is
-  anchored at the head the host last read: when that head is unknown or has moved
-  since, the command says so and asks for `session pr status --name <session>`
-  before commenting again, without retrying on its own. A forge plugin that does
-  not implement the review port refuses all three with a message naming it.
+  anchored at the head the host last read: when that head is not recorded, the command
+  says so; when it has moved since, the command says so and asks to read it again with
+  `session pr show`, without retrying on its own. The body, path, line, side and thread
+  id are checked before the gate is asked. A forge plugin that does not implement the
+  review port refuses all three with a message naming it.
 - If the forge clearly refuses the reply after the entry was recorded (an
   unauthorized, forbidden, not found or wrong-host answer, or a rate limit), the
   entry is removed again, by a compare-and-set retried at most 5 times. A timeout

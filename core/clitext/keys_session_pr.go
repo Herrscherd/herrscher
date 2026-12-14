@@ -54,10 +54,11 @@ const (
 	SessionPRMarkedReady       = "cli.session.pr.marked_ready"
 	SessionPRThreadResolved    = "cli.session.pr.thread_resolved"
 	SessionPRLineCommented     = "cli.session.pr.line_commented"
-	SessionPRHeadStale         = "cli.session.pr.head_stale"
-	SessionPRBadSide           = "cli.session.pr.bad_side"
-	SessionPRBadLine           = "cli.session.pr.bad_line"
-	SessionPRReviewUnsupported = "cli.session.pr.review_unsupported"
+	SessionPRCommentEmpty      = "cli.session.pr.comment_empty"
+	SessionPRDiffPathInvalid   = "cli.session.pr.diff_path_invalid"
+	SessionPRDiffLineInvalid   = "cli.session.pr.diff_line_invalid"
+	SessionPRDiffSideInvalid   = "cli.session.pr.diff_side_invalid"
+	SessionPRRefInvalid        = "cli.session.pr.ref_invalid"
 	SessionPRForgeMissing      = "cli.session.pr.forge_missing"
 	SessionPRPagesExceeded     = "cli.session.pr.pages_exceeded"
 	SessionPRFailed            = "cli.session.pr.failed"
@@ -106,6 +107,7 @@ const (
 	ParamNumber     = "Number"
 	ParamTitle      = "Title"
 	ParamHead       = "Head"
+	ParamLive       = "Live"
 	ParamBase       = "Base"
 	ParamMerge      = "Merge"
 	ParamAuthor     = "Author"
@@ -171,10 +173,11 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRMarkedReady:       {ParamNumber},
 		SessionPRThreadResolved:    {ParamNumber},
 		SessionPRLineCommented:     {ParamNumber, ParamPath, ParamLine},
-		SessionPRHeadStale:         {ParamName, ParamNumber},
-		SessionPRBadSide:           {ParamValue},
-		SessionPRBadLine:           {ParamValue},
-		SessionPRReviewUnsupported: {ParamForge},
+		SessionPRCommentEmpty:      nil,
+		SessionPRDiffPathInvalid:   {ParamValue},
+		SessionPRDiffLineInvalid:   {ParamValue},
+		SessionPRDiffSideInvalid:   {ParamValue},
+		SessionPRRefInvalid:        nil,
 		SessionPRForgeMissing:      nil,
 		SessionPRPagesExceeded:     {ParamPages},
 		SessionPRFailed:            {ParamErr},

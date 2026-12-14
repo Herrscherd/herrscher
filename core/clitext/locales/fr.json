@@ -6337,8 +6337,8 @@
   },
   {
     "id": "cli.connect.logout_revoke",
-    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur le forge",
-    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur le forge, ouvrez {{.URL}}"
+    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur la forge",
+    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur la forge, ouvrez {{.URL}}"
   },
   {
     "id": "cli.health.group.forge",
@@ -6998,7 +6998,7 @@
   },
   {
     "id": "cli.session.ci.no_log",
-    "description": "Remplacement du journal d'un check en échec quand le forge n'en donne aucun",
+    "description": "Remplacement du journal d'un check en échec quand la forge n'en donne aucun",
     "other": "Le forge ne donne aucun journal lisible pour ce check. Travaillez à partir de la page du check et de son nom."
   },
   {
@@ -7542,24 +7542,109 @@
     "other": "ligne {{.Path}}:{{.Line}} commentée dans la pull request #{{.Number}}"
   },
   {
-    "id": "cli.session.pr.head_stale",
-    "description": "Error: the head of the pull request is not the one the session knows, or moved since it was read, so the line comment is not posted",
-    "other": "la tête de la pull request #{{.Number}} de la session {{.Name}} est inconnue ou a bougé depuis sa lecture : relancer `session pr status --name {{.Name}}` pour la rafraîchir, puis commenter à nouveau"
+    "id": "cli.session.pr.comment_empty",
+    "description": "Error: un commentaire de ligne n'a pas de texte",
+    "other": "un commentaire de ligne a besoin d'un texte : rien n'a été envoyé"
   },
   {
-    "id": "cli.session.pr.bad_side",
-    "description": "Error: the side of a line comment is not left or right",
-    "other": "un côté du diff est left ou right, pas {{.Value}}"
+    "id": "cli.session.pr.diff_path_invalid",
+    "description": "Error: le chemin d'un commentaire de ligne n'est pas un chemin relatif dans le dépôt",
+    "other": "{{.Value}} n'est pas un chemin relatif dans le dépôt : rien n'a été envoyé"
   },
   {
-    "id": "cli.session.pr.bad_line",
-    "description": "Error: the line of a line comment is not a number from 1",
-    "other": "une ligne est un nombre à partir de 1, pas {{.Value}}"
+    "id": "cli.session.pr.diff_line_invalid",
+    "description": "Error: la ligne d'un commentaire de ligne n'est pas un nombre à partir de 1",
+    "other": "une ligne est un nombre à partir de 1, pas {{.Value}} : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_side_invalid",
+    "description": "Error: le côté d'un commentaire de ligne n'est ni left ni right",
+    "other": "un côté du diff est left ou right, pas {{.Value}} : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.ref_invalid",
+    "description": "Error: le fil à résoudre est absent ou n'est pas un identifiant de fil",
+    "other": "un identifiant de fil est nécessaire pour résoudre un fil : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.approve",
+    "description": "Help of the command session pr approve",
+    "other": "approuver la pull request d'une session par une revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.request_changes",
+    "description": "Help of the command session pr request-changes",
+    "other": "demander des modifications sur la pull request d'une session, avec le texte de la revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.merge",
+    "description": "Help of the command session pr merge",
+    "other": "fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne"
+  },
+  {
+    "id": "cli.help.param.session.pr.verdict_body",
+    "description": "Help of the parameter body of session pr approve and request-changes",
+    "other": "le texte de la revue, en Markdown (obligatoire pour request-changes)"
+  },
+  {
+    "id": "cli.help.param.session.pr.confirm",
+    "description": "Help of the parameter confirm of session pr merge",
+    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+  },
+  {
+    "id": "cli.session.pr.approved",
+    "description": "Reply of session pr approve",
+    "other": "pull request #{{.Number}} approuvée"
+  },
+  {
+    "id": "cli.session.pr.changes_requested",
+    "description": "Reply of session pr request-changes",
+    "other": "modifications demandées sur la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.merged",
+    "description": "Reply of session pr merge",
+    "other": "pull request #{{.Number}} fusionnée par un commit de fusion"
+  },
+  {
+    "id": "cli.session.pr.head_moved",
+    "description": "Error: the head of the pull request is no longer the one the action named",
+    "other": "la tête de la pull request #{{.Number}} n'est plus {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_changed",
+    "description": "Erreur : la fusion a constaté que la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
+    "other": "la tête de la pull request #{{.Number}} est {{.Live}}, pas {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_unrecorded",
+    "description": "Error: the session records no head for its pull request",
+    "other": "la pull request #{{.Number}} n'a pas de tête enregistrée : lance d'abord session pr status, rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_unconfirmed",
+    "description": "Error: session pr merge ran without a valid --confirm head",
+    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_refused",
+    "description": "Error: the forge refused the merge with the state of the pull request",
+    "other": "la forge a refusé la fusion de la pull request #{{.Number}} : elle est {{.Merge}}"
+  },
+  {
+    "id": "cli.session.pr.review_body_required",
+    "description": "Error: session pr request-changes ran with no text",
+    "other": "une demande de modifications exige un texte : rien n'a été envoyé à la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.write_refused",
+    "description": "Error: the forge refused the review or the merge as invalid",
+    "other": "la forge a refusé l'écriture sur la pull request #{{.Number}} comme invalide"
   },
   {
     "id": "cli.session.pr.review_unsupported",
-    "description": "Error: the forge plugin does not implement the review port",
-    "other": "le plugin de forge {{.Forge}} ne sait pas faire avancer une pull request en revue"
+    "description": "Error: the forge plugin cannot move a pull request through review",
+    "other": "la forge {{.Forge}} ne permet pas de revoir une pull request depuis herrscher"
   },
   {
     "id": "cli.health.facts.rtk",

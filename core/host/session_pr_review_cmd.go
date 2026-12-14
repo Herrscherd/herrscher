@@ -12,7 +12,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 )
 
 const (
@@ -26,13 +25,14 @@ const (
 	sideRight         = "right"
 )
 
-var (
-	errPRReviewUnsupported = sessionPRError{clitext.SessionPRReviewUnsupported}
-	errPRBadSide           = sessionPRError{clitext.SessionPRBadSide}
-	errPRBadLine           = sessionPRError{clitext.SessionPRBadLine}
-)
+type lineComment struct {
+	path string
+	line int
+	side contracts.DiffSide
+	body string
+}
 
-type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, target prTarget) error
+type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error
 
 func (p sessionPRs) readyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReady).
@@ -66,7 +66,7 @@ func (p sessionPRs) commentLineVerb() contracts.Cmd {
 func (p sessionPRs) ready(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.reviewWrite(ctx, input.Get(paramName), func(ctx context.Context, reviewer contracts.ForgeReviewer, target prTarget) error {
+	target, err := p.reviewWrite(ctx, input.Get(paramName), "", func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
 		return reviewer.MarkReadyForReview(ctx, target.ref)
 	})
 	if err != nil {
@@ -78,8 +78,14 @@ func (p sessionPRs) ready(ctx context.Context, input contracts.Input) (contracts
 func (p sessionPRs) resolve(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.reviewWrite(ctx, input.Get(paramName), func(ctx context.Context, reviewer contracts.ForgeReviewer, target prTarget) error {
-		thread, err := contracts.NewThreadRef(target.ref, strings.TrimSpace(input.Get(paramThread)))
+	name := input.Get(paramName)
+	language := namedSessionLanguage(p.store, name, p.lang())
+	threadID := strings.TrimSpace(input.Get(paramThread))
+	if threadID == "" {
+		return contracts.Result{}, p.inputFailure(language, contracts.ErrInvalidRef, "")
+	}
+	target, err := p.reviewWrite(ctx, name, "", func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
+		thread, err := contracts.NewThreadRef(target.ref, threadID)
 		if err != nil {
 			return err
 		}
@@ -96,121 +102,113 @@ func (p sessionPRs) commentLine(ctx context.Context, input contracts.Input) (con
 	defer cancel()
 	name := input.Get(paramName)
 	language := namedSessionLanguage(p.store, name, p.lang())
-	side, err := p.diffSide(language, input.Get(paramSide))
+	comment, err := p.lineCommentInput(language, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	line, err := p.diffLine(language, input.Get(paramLine))
+	sess, err := p.session(name)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	target, err := p.reviewWrite(ctx, name, func(ctx context.Context, reviewer contracts.ForgeReviewer, target prTarget) error {
-		return p.postLineComment(ctx, reviewer, target, side, line, input)
+	if sess.PullRequest == 0 {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRNone, errSessionPRNone.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
+	head, err := contracts.ParseCommitSHA(sess.PullRequestHeadSHA)
+	if err != nil {
+		return contracts.Result{}, p.messages.Failure(language, errPRHeadUnrecorded, errPRHeadUnrecorded.key, clitext.Params{clitext.ParamNumber: sess.PullRequest})
+	}
+	target, err := p.reviewWrite(ctx, name, head.String(), func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
+		review, err := contracts.NewLineComment(target.ref, head, comment.path, comment.line, comment.side, comment.body)
+		if err != nil {
+			return err
+		}
+		return reviewer.CommentOnLine(ctx, review)
 	})
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRLineCommented, clitext.Params{
 		clitext.ParamNumber: target.ref.Number(),
-		clitext.ParamPath:   escapeLine(input.Get(paramPath)),
-		clitext.ParamLine:   line,
+		clitext.ParamPath:   escapeLine(comment.path),
+		clitext.ParamLine:   comment.line,
 	}))
 }
 
-func (p sessionPRs) postLineComment(ctx context.Context, reviewer contracts.ForgeReviewer, target prTarget, side contracts.DiffSide, line int, input contracts.Input) error {
-	head, err := p.knownHead(target)
+func (p sessionPRs) reviewWrite(ctx context.Context, name, head string, act reviewAction) (reviewTarget, error) {
+	target, err := p.reviewTarget(ctx, name, contracts.EffectWrite)
 	if err != nil {
-		return err
+		return reviewTarget{}, err
 	}
-	comment, err := contracts.NewLineComment(target.ref, head, input.Get(paramPath), line, side, input.Get(paramBody))
-	if err != nil {
-		return err
-	}
-	return reviewer.CommentOnLine(ctx, comment)
-}
-
-func (p sessionPRs) reviewWrite(ctx context.Context, name string, act reviewAction) (prTarget, error) {
-	target, err := p.reviewTarget(ctx, name)
-	if err != nil {
-		return prTarget{}, err
-	}
-	reviewer, ok := target.forge.(contracts.ForgeReviewer)
-	if !ok {
-		return prTarget{}, p.messages.Failure(target.language, errPRReviewUnsupported, errPRReviewUnsupported.key, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	}
-	if err := act(ctx, reviewer, target); err != nil {
-		return prTarget{}, p.reviewFailure(target, err)
+	if err := act(ctx, target.reviewer, target); err != nil {
+		return reviewTarget{}, p.reviewFailure(target.language, target.ref.Number(), head, err)
 	}
 	return target, nil
 }
 
-func (p sessionPRs) reviewFailure(target prTarget, err error) error {
-	if errors.Is(err, contracts.ErrHeadMoved) {
-		return p.messages.Failure(target.language, err, clitext.SessionPRHeadStale, clitext.Params{
-			clitext.ParamName:   escapeLine(target.name),
-			clitext.ParamNumber: target.ref.Number(),
-		})
+func (p sessionPRs) lineCommentInput(language i18n.Language, input contracts.Input) (lineComment, error) {
+	rawSide := input.Get(paramSide)
+	side, err := diffSide(rawSide)
+	if err != nil {
+		return lineComment{}, p.inputFailure(language, err, rawSide)
 	}
-	return p.failure(target.language, err)
+	rawLine := input.Get(paramLine)
+	line, err := diffLine(rawLine)
+	if err != nil {
+		return lineComment{}, p.inputFailure(language, err, rawLine)
+	}
+	filePath := input.Get(paramPath)
+	if !validDiffPath(filePath) {
+		return lineComment{}, p.inputFailure(language, contracts.ErrInvalidDiffPath, filePath)
+	}
+	body := strings.TrimSpace(input.Get(paramBody))
+	if body == "" {
+		return lineComment{}, p.inputFailure(language, contracts.ErrEmptyComment, "")
+	}
+	return lineComment{path: filePath, line: line, side: side, body: body}, nil
 }
 
-func (p sessionPRs) knownHead(target prTarget) (contracts.CommitSHA, error) {
-	sess, err := p.session(target.name)
-	if err != nil {
-		return contracts.CommitSHA{}, err
+func (p sessionPRs) inputFailure(language i18n.Language, err error, value string) error {
+	switch {
+	case errors.Is(err, contracts.ErrEmptyComment):
+		return p.messages.Failure(language, err, clitext.SessionPRCommentEmpty, nil)
+	case errors.Is(err, contracts.ErrInvalidDiffPath):
+		return p.messages.Failure(language, err, clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: escapeLine(value)})
+	case errors.Is(err, contracts.ErrInvalidDiffLine):
+		return p.messages.Failure(language, err, clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: escapeLine(value)})
+	case errors.Is(err, contracts.ErrInvalidDiffSide):
+		return p.messages.Failure(language, err, clitext.SessionPRDiffSideInvalid, clitext.Params{clitext.ParamValue: escapeLine(value)})
+	case errors.Is(err, contracts.ErrInvalidRef):
+		return p.messages.Failure(language, err, clitext.SessionPRRefInvalid, nil)
 	}
-	head, err := contracts.ParseCommitSHA(sess.PullRequestHeadSHA)
-	if err != nil {
-		return contracts.CommitSHA{}, fmt.Errorf("%w: %w", contracts.ErrHeadMoved, err)
-	}
-	return head, nil
+	return p.failure(language, err)
 }
 
-func (p sessionPRs) diffSide(language i18n.Language, raw string) (contracts.DiffSide, error) {
+func diffSide(raw string) (contracts.DiffSide, error) {
 	switch raw {
 	case "", sideRight:
 		return contracts.DiffSideRight, nil
 	case sideLeft:
 		return contracts.DiffSideLeft, nil
 	}
-	return 0, p.messages.Failure(language, errPRBadSide, errPRBadSide.key, clitext.Params{clitext.ParamValue: escapeLine(raw)})
+	return 0, fmt.Errorf("%q: %w", raw, contracts.ErrInvalidDiffSide)
 }
 
-func (p sessionPRs) diffLine(language i18n.Language, raw string) (int, error) {
+func diffLine(raw string) (int, error) {
 	line, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || line < 1 {
-		return 0, p.messages.Failure(language, errPRBadLine, errPRBadLine.key, clitext.Params{clitext.ParamValue: escapeLine(raw)})
+		return 0, fmt.Errorf("%q: %w", raw, contracts.ErrInvalidDiffLine)
 	}
 	return line, nil
 }
 
-func (p sessionPRs) reviewTarget(ctx context.Context, name string) (prTarget, error) {
-	sess, err := p.session(name)
-	if err != nil {
-		return prTarget{}, err
+func validDiffPath(text string) bool {
+	if strings.TrimSpace(text) == "" || strings.HasPrefix(text, "/") {
+		return false
 	}
-	language := namedSessionLanguage(p.store, name, p.lang())
-	if refusal := p.remoteRefusal(language, name, sess); refusal != nil {
-		return prTarget{}, refusal
+	for _, segment := range strings.Split(text, "/") {
+		if segment == ".." {
+			return false
+		}
 	}
-	if sess.PullRequest == 0 {
-		return prTarget{}, p.messages.Failure(language, errSessionPRNone, errSessionPRNone.key, clitext.Params{clitext.ParamName: escapeLine(name)})
-	}
-	dir, err := p.workDir(language, name, sess)
-	if err != nil {
-		return prTarget{}, err
-	}
-	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, contracts.EffectWrite)
-	if err != nil {
-		return prTarget{}, err
-	}
-	ref, err := contracts.NewPullRequestRef(repo, sess.PullRequest)
-	if err != nil {
-		return prTarget{}, p.failure(language, err)
-	}
-	client, err := p.opener(ctx, repo.Host(), credentials)
-	if err != nil {
-		return prTarget{}, p.failure(language, err)
-	}
-	return prTarget{name: name, language: language, forge: client, ref: ref}, nil
+	return true
 }

@@ -15,8 +15,10 @@ import (
 )
 
 const (
-	originRemote  = "origin"
-	gitMissingKey = 1
+	originRemote   = "origin"
+	gitMissingKey  = 1
+	gitDetachedKey = 1
+	gitUnbornKey   = 1
 )
 
 type prOriginError struct {
@@ -47,15 +49,17 @@ func prOriginRepo(ctx context.Context, dir string) (contracts.ForgeRepoRef, erro
 }
 
 func missingOriginCause(err error) error {
-	var exited *exec.ExitError
-	if errors.As(err, &exited) && exited.ExitCode() == gitMissingKey {
+	if exitedWith(err, gitMissingKey) {
 		return errPRNoOrigin
 	}
 	return err
 }
 
 func branchPushed(ctx context.Context, dir, branch string, env []string) (bool, error) {
-	head, err := prGit(ctx, dir, nil, "rev-parse", "HEAD")
+	head, err := prGit(ctx, dir, nil, "rev-parse", "--verify", "--quiet", "HEAD")
+	if exitedWith(err, gitUnbornKey) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -65,6 +69,33 @@ func branchPushed(ctx context.Context, dir, branch string, env []string) (bool, 
 	}
 	remoteHead, _, _ := strings.Cut(remote, "\t")
 	return remoteHead != "" && remoteHead == head, nil
+}
+
+func (p sessionPRs) currentBranch(ctx context.Context, dir string) (string, bool, error) {
+	branch, err := p.git(ctx, dir, nil, "symbolic-ref", "--quiet", "--short", "HEAD")
+	if detachedHead(err) {
+		return p.detachedHeadState(ctx, dir)
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return branch, branch == "", nil
+}
+
+func (p sessionPRs) detachedHeadState(ctx context.Context, dir string) (string, bool, error) {
+	if _, err := p.git(ctx, dir, nil, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
+		return "", false, err
+	}
+	return "", true, nil
+}
+
+func detachedHead(err error) bool {
+	return exitedWith(err, gitDetachedKey)
+}
+
+func exitedWith(err error, code int) bool {
+	var exited *exec.ExitError
+	return errors.As(err, &exited) && exited.ExitCode() == code
 }
 
 func defaultBranch(ctx context.Context, dir string) (string, error) {

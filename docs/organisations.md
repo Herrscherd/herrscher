@@ -22,9 +22,9 @@ gives the level it names, and never a right to move the connection.
 
 | Command | What it does | Who runs it |
 |---------|--------------|-------------|
-| `org create <name>` | Creates an organisation whose creator is its first admin. The name has no spaces and no colon. | Any person with a session |
+| `org create <name>` | Creates an organisation whose creator is its first admin. The name has no spaces and no colon. | Any person with the daemon role member or above; never a session |
 | `org invite <name> [--role admin\|member]` | Issues an invitation to the organisation and prints its token once, with a warning. The role defaults to `member`. | Admin of the organisation, whatever the role of the invitation |
-| `org join <token>` | Makes the caller a member of the organisation the token names, with the role the invitation carries. | Any person with a session |
+| `org join <token>` | Makes the caller a member of the organisation the token names, with the role the invitation carries. | Any person with the daemon role viewer or above; never a session |
 | `org members <name> [--json]` | Lists the members and their roles. | Member of the organisation |
 | `org usage <name> [--member <person>] [--range <range>] [--json]` | Shows the calls and the spend of the organisation's connections, per connection and per member. A member sees only their own line. | Member of the organisation; an admin sees every line, and `--member` for another person |
 | `org leave <name>` | Removes the caller from the organisation. The rules are in [Members and the last admin](#members-and-the-last-admin). | Member of the organisation |

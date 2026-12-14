@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -93,7 +94,7 @@ func daemonLease(connection string, owner relayOwner) keyproxy.Lease {
 	return keyproxy.Lease{
 		Connection: connection,
 		Session:    owner.Session,
-		Person:     owner.Person,
+		Person:     state.PersonOrLocal(owner.Person),
 		Level:      contracts.LevelWrite,
 		TTL:        relayLeaseTTL,
 	}

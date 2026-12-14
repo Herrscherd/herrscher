@@ -30,9 +30,7 @@ func (l *shareLedger) withSessions(sessions *sessionTable) *shareLedger {
 }
 
 func (l *shareLedger) holds(connection, person string) bool {
-	if person == "" {
-		person = state.LocalPersonID
-	}
+	person = state.PersonOrLocal(person)
 	if l == nil {
 		return person == state.LocalPersonID
 	}
@@ -41,27 +39,37 @@ func (l *shareLedger) holds(connection, person string) bool {
 }
 
 func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error) {
-	if person == "" {
-		person = state.LocalPersonID
+	level, share, err := l.currentLevel(connection, person)
+	if err != nil || share == "" {
+		return level, err
 	}
+	if touchErr := l.store.TouchShare(share, l.now()); touchErr != nil {
+		return "", touchErr
+	}
+	return level, nil
+}
+
+func (l *shareLedger) currentLevel(connection, person string) (contracts.Level, string, error) {
+	person = state.PersonOrLocal(person)
 	if l == nil {
 		if person == state.LocalPersonID {
-			return contracts.LevelAdmin, nil
+			return contracts.LevelAdmin, "", nil
 		}
-		return "", errConnectionNotShared
+		return "", "", errConnectionNotShared
 	}
 	right := l.store.RightOn(connection, person)
-	if right.Manages {
-		return contracts.LevelAdmin, nil
+	switch {
+	case right.Manages:
+		return contracts.LevelAdmin, "", nil
+	case right.Holds:
+		return contracts.LevelSend, "", nil
+	case right.Shared:
+		return contracts.Level(right.Share.Level), right.Share.ID, nil
 	}
-	if right.Holds {
-		return contracts.LevelSend, nil
-	}
-	if !right.Shared {
-		return "", errConnectionNotShared
-	}
-	if err := l.store.TouchShare(right.Share.ID, l.now()); err != nil {
-		return "", err
-	}
-	return contracts.Level(right.Share.Level), nil
+	return "", "", errConnectionNotShared
+}
+
+func (l *shareLedger) stillAt(connection, person string, level contracts.Level) bool {
+	current, _, err := l.currentLevel(connection, person)
+	return err == nil && current == level
 }

@@ -308,7 +308,11 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	case accessAlways:
 		return putAccessShare(store, sessions.liveness, shareOffer{connection: question.connection, person: question.person, level: question.level, origin: question.origin, grantedBy: grantorOf(ctx, store), at: now})
 	case accessDeny:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)}, now)
+		if err := store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)}, now); err != nil {
+			return err
+		}
+		sessions.relay.revokePerson(question.connection, question.person)
+		return nil
 	}
 	return errNoPendingChoice
 }
@@ -349,10 +353,7 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 	if ledger == nil || ledger.sessions == nil || ledger.sessions.access == nil || ledger.store == nil {
 		return heldLease{}, errConnectionNotShared
 	}
-	person := req.Person
-	if person == "" {
-		person = state.LocalPersonID
-	}
+	person := state.PersonOrLocal(req.Person)
 	if !ledger.store.RightOn(req.Connection, person).Kept {
 		return heldLease{}, errConnectionNotShared
 	}
@@ -380,7 +381,7 @@ func sharedLease(req BackendRequest, level contracts.Level) keyproxy.Lease {
 	return keyproxy.Lease{
 		Connection: req.Connection,
 		Session:    req.Session,
-		Person:     req.Person,
+		Person:     state.PersonOrLocal(req.Person),
 		Level:      level,
 		TTL:        relayLeaseTTL,
 	}
@@ -437,10 +438,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	if err != nil {
 		return "", err
 	}
-	person := personOf(store, principalOf(ctx))
-	if person == "" {
-		person = state.LocalPersonID
-	}
+	person := state.PersonOrLocal(personOf(store, principalOf(ctx)))
 	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
 	right := store.RightOn(connID, person)
 	if !right.Kept {

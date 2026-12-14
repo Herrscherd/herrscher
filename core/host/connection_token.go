@@ -179,7 +179,7 @@ func (req BackendRequest) shareLease() (heldLease, error) {
 	}
 	return heldLease{
 		Lease:     lease,
-		stillHeld: func() bool { return owner.Shares.holds(req.Connection, owner.Person) },
+		stillHeld: func() bool { return owner.Shares.stillAt(req.Connection, owner.Person, lease.Level) },
 	}, nil
 }
 

@@ -142,7 +142,7 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	defer release()
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay); err != nil {
+	if err := addConnectionCommands(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := reg.Dispatch(t.Context(), []string{"connection", "remove", relayConnection}); err != nil {

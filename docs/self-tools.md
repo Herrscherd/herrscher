@@ -282,6 +282,29 @@ withdraws it when the sign in ends, so the agent sees neither the link, not even
 type, and records nothing. The drives, the
 paths and the journal are described in [Drives](drives.md).
 
+## Discord: a direct message and a quiet turn
+
+Two verbs of the Discord gateway can be run by a session, under the same
+access as `discord channel read`. Neither is put to the operator: they are
+allowed to the `agent` role as declared by the gateway, and the operator runs
+them too.
+
+- `discord user dm --user <id> --text <text>` sends a direct message to a
+  Discord user. A session may write only to the user who opened it or to one
+  of its participants. The operator may write to any user that has an id. A
+  session holds at most one direct message per recipient in a turn, and three
+  in a turn in all. A send past either limit is refused with a notice and
+  nothing leaves Discord; the budget comes back at the next turn.
+- `discord turn quiet` makes the reply of the current turn go unposted on
+  Discord. It works only inside an open turn, and it is refused when no turn
+  is open or when the caller is not a session, since a turn that ends silently
+  must belong to a session. The turn itself runs as usual, and the flag is
+  cleared when the next turn starts, so a quiet turn never silences the one
+  after it.
+
+Both verbs act on the session that calls them: a session cannot direct-message
+a user that is not tied to it, or make another session's turn quiet.
+
 ## Issues and review threads
 
 `session issue list`, `show`, `open` and `comment` work on the repository the

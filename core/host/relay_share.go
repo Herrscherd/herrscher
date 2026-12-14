@@ -15,12 +15,18 @@ var (
 )
 
 type shareLedger struct {
-	store *state.State
-	now   func() time.Time
+	store    *state.State
+	now      func() time.Time
+	sessions *sessionTable
 }
 
 func newShareLedger(store *state.State) *shareLedger {
 	return &shareLedger{store: store, now: time.Now}
+}
+
+func (l *shareLedger) withSessions(sessions *sessionTable) *shareLedger {
+	l.sessions = sessions
+	return l
 }
 
 func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error) {

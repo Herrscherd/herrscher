@@ -82,7 +82,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if err := addVerbs(reg, sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), approvalTab, sessionTab)); err != nil {
+	if err := addVerbs(reg, sessionPickVerb(clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
 		t.Fatal(err)
 	}
 	if err := addVerbs(reg, configVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock())...); err != nil {

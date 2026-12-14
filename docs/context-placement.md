@@ -1,7 +1,10 @@
 # Context placement
 
 Each turn, the bridge builds a context from five blocks: memory recall, skills,
-delegation, capabilities and identity. The backend receives it in `Prompt.Context`.
+delegation, capabilities and identity. When the gateway sends a turn context, a
+sixth block describes the conversation: where it happens, who speaks, the
+capabilities the gateway offers, the recent messages and the quoted message. The
+backend receives it in `Prompt.Context`.
 This page records where each backend puts that text, what the bridge sends on a
 later turn, and the switch that moves the blocks that do not change to the front.
 
@@ -29,7 +32,9 @@ The bridge concatenates the non-empty blocks with a blank line between them
 (`core/bridge/turn_context.go`, `turnContext.String`). Two rules apply:
 
 - Without the stable prefix, the order is memory, skills, delegation, capabilities,
-  identity. Memory changes on almost every turn, so it sits first.
+  identity, then the turn block. Memory changes on almost every turn, so it sits
+  first. The turn block changes often, and the context ledger omits it when it is
+  identical to the one sent earlier, so it sits last, next to the message it describes.
 - Context resend on change (`core/bridge/context_ledger.go`, see
   [Observability](observability.md#context-resend-on-change)) omits a block whose
   digest matches the one sent earlier in the same session. It applies only to

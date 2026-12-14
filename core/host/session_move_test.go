@@ -111,6 +111,7 @@ type moveFixture struct {
 	log     *moveLog
 	target  *fakeTarget
 	restart []string
+	seeded  []string
 }
 
 func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *moveFixture {
@@ -126,7 +127,12 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 	}
 	f := &moveFixture{st: st, log: &moveLog{}}
 	f.target = &fakeTarget{log: f.log, digest: "d"}
-	f.deps = newMoveDeps(clitext.NewMessages(), testLanguage(), st, moveServices{
+	f.deps = newMoveDeps(clitext.NewMessages(), testLanguage(), st, newMoveRuns(context.Background()), moveServices{
+		messages: newHostMessages(),
+		seed: func(_, task string) bool {
+			f.seeded = append(f.seeded, task)
+			return true
+		},
 		reserve: func(context.Context, string) (*state.HostSlot, error) {
 			return state.NoHostSlot(), nil
 		},

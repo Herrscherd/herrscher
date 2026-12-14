@@ -1342,6 +1342,36 @@
     "other": "the daemon does not number its events: restart it to use session watch"
   },
   {
+    "id": "cli.session.watch.bad_history",
+    "description": "Error of session watch when --history is not a number of turns",
+    "other": "--history {{.Arg}} is not a number of turns: give 1 or more"
+  },
+  {
+    "id": "cli.session.watch.conflict",
+    "description": "Error of session watch when --since, --since-turn and --history are combined",
+    "other": "--since, --since-turn and --history cannot be combined: pick one"
+  },
+  {
+    "id": "cli.session.watch.unknown_turn",
+    "description": "Error of session watch when --since-turn names no turn of the session",
+    "other": "--since-turn {{.Arg}} is not a turn of this session: give the id of a turn from session history"
+  },
+  {
+    "id": "cli.session.watch.bad_transcript",
+    "description": "Error of session watch when the session transcript cannot be read",
+    "other": "session watch could not read the session transcript: run session history to see what the daemon returns"
+  },
+  {
+    "id": "cli.session.watch.running_turn",
+    "description": "Error of session watch when --since-turn names the turn still running",
+    "other": "--since-turn {{.Arg}} is the turn still running: wait for its end, or give the id of a finished turn"
+  },
+  {
+    "id": "cli.session.watch.empty_value",
+    "description": "Error of session watch when a flag is given an empty value",
+    "other": "{{.Arg}} needs a value"
+  },
+  {
     "id": "cli.session.log.empty",
     "description": "Shown by session log when the session has no transcript yet",
     "other": "No transcript yet."
@@ -1419,6 +1449,16 @@
     "other": "the old worktree of {{.Name}} stays on its origin host: {{.Err}}"
   },
   {
+    "id": "cli.session.move.deferred",
+    "description": "Reply of a session move that a session asked for on itself: it runs when the current turn ends",
+    "other": "session {{.Name}} moves to {{.Host}} when this turn ends"
+  },
+  {
+    "id": "cli.session.move.deferred_failed",
+    "description": "Notice seeded into a session whose deferred move failed: it stayed on its origin host, and why",
+    "other": "the move of {{.Name}} to {{.Host}} did not run, the session stays on its origin host: {{.Err}}"
+  },
+  {
     "id": "cli.help.cmd.session.move",
     "description": "Help of the command session move",
     "other": "move a session between two turns to another host"
@@ -1457,6 +1497,16 @@
     "id": "cli.host.fault.move_busy",
     "description": "Error of session move during a turn or with messages waiting",
     "other": "the session is in a turn or has messages waiting: move it between two turns"
+  },
+  {
+    "id": "cli.host.fault.move_pending",
+    "description": "Error of session move when a move of the same session already waits for its turn to end",
+    "other": "a move of this session already waits for the end of its turn: wait for it to run before asking again"
+  },
+  {
+    "id": "cli.host.fault.move_stopping",
+    "description": "Error of session move when the daemon is stopping and takes no new deferred move",
+    "other": "the daemon is stopping: ask for the move again once it is back"
   },
   {
     "id": "cli.host.fault.move_scratch",
@@ -1781,7 +1831,7 @@
   {
     "id": "cli.help.cmd.session.handoff",
     "description": "Help of the command session handoff",
-    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --under or --channel-id, and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
+    "other": "start a new session whose first message is a brief this session writes; without --to it creates nothing and says how to open this session instead. This is not the ⟢ handoff: trailer, which passes a task to another agent inside the coordination flow. An agent caller attaches the new session under its source, cannot pick --host, --under or --channel-id (to change machine it asks the operator through session move), and gets at most 3 handoffs an hour for its whole session tree, one at a time, and a handoff counts once its brief starts, even if it then fails; a refused account costs neither a brief nor a slot, unless its profile is removed between the check and the creation; the operator has no such bound. When the operator closes a session, its direct children become roots and their quota starts again. This bound is a local guard, not a security boundary: the operator socket is reachable by the same user, and its state resets when the daemon restarts"
   },
   {
     "id": "cli.help.param.session.handoff.name",
@@ -1807,6 +1857,11 @@
     "id": "cli.help.param.session.handoff.vendor",
     "description": "Help of the --vendor param of the command session handoff",
     "other": "agent backend vendor for the new session, one of the installed backends"
+  },
+  {
+    "id": "cli.help.param.session.handoff.host",
+    "description": "Help of the --host param of the command session handoff",
+    "other": "machine the new session runs on, as listed by host list; the operator's to choose, an agent caller is refused"
   },
   {
     "id": "cli.help.param.session.handoff.account",
@@ -2024,6 +2079,21 @@
     "other": "give a principal a role; copy the principal from the refusal it read"
   },
   {
+    "id": "cli.help.cmd.role.map.add",
+    "description": "Help of the command role map add",
+    "other": "map a group to a role for identities not linked to a person"
+  },
+  {
+    "id": "cli.help.cmd.role.map.remove",
+    "description": "Help of the command role map remove",
+    "other": "drop the role a group gives to identities not linked to a person"
+  },
+  {
+    "id": "cli.help.cmd.role.map.list",
+    "description": "Help of the command role map list",
+    "other": "which group gives which role to identities not linked to a person"
+  },
+  {
     "id": "cli.help.cmd.role.revoke",
     "description": "Help of the command role revoke",
     "other": "take a principal's role back"
@@ -2101,7 +2171,7 @@
   {
     "id": "cli.help.cmd.session.watch",
     "description": "Help of the command session watch",
-    "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since"
+    "other": "follow a session's current turn live in the terminal, and keep following until interrupted; with --json, one numbered event per line. --history N first replays the last N finished turns from the transcript, --since-turn ID the finished turns after that turn, then the live follow goes on without gap or duplicate. A client that is not the terminal receives the events the daemon holds: the current turn, or every event after --since; the daemon refuses --history and --since-turn, which only the local CLI replays"
   },
   {
     "id": "cli.help.cmd.session.history",
@@ -2197,6 +2267,16 @@
     "id": "cli.help.param.session.watch.since",
     "description": "Help of the --since param of the command session watch",
     "other": "sequence number of the last event already seen"
+  },
+  {
+    "id": "cli.help.param.session.watch.history",
+    "description": "Help of the --history param of the command session watch",
+    "other": "number of finished turns to replay from the transcript before the live events"
+  },
+  {
+    "id": "cli.help.param.session.watch.since_turn",
+    "description": "Help of the --since-turn param of the command session watch",
+    "other": "id of the finished turn after which the turns of the transcript are replayed"
   },
   {
     "id": "cli.help.param.session.history.name",
@@ -3045,6 +3125,16 @@
     "other": "the role to grant, one of: {{.Roles}}; also takes a second bare argument"
   },
   {
+    "id": "cli.help.param.role.map.group",
+    "description": "Help of the group param of the command role map",
+    "other": "the group, as the gateway names it"
+  },
+  {
+    "id": "cli.help.param.role.map.role",
+    "description": "Help of the role param of the command role map",
+    "other": "the role: one of {{.Roles}}"
+  },
+  {
     "id": "cli.help.cmd.schedule.pause",
     "description": "Help of the command schedule pause",
     "other": "stop firing a schedule, keeping it and its history"
@@ -3344,6 +3434,41 @@
     "id": "cli.host.role.revoked",
     "description": "Reply of a host command, role revoked",
     "other": "{{.Principal}} holds no role, so it is an `viewer`"
+  },
+  {
+    "id": "cli.host.role.map_added",
+    "description": "Reply of a host command, role mapped",
+    "other": "{{.Group}} now gives the role \"{{.Role}}\" to every identity that is not linked to a person"
+  },
+  {
+    "id": "cli.host.role.map_removed",
+    "description": "Reply of a host command, role mapping removed",
+    "other": "{{.Group}} no longer gives a role to identities that are not linked to a person"
+  },
+  {
+    "id": "cli.host.role.map_absent",
+    "description": "Refusal of a host command, no mapping for the group",
+    "other": "{{.Group}} maps to no role"
+  },
+  {
+    "id": "cli.host.role.map_none",
+    "description": "Reply of a host command, no role mapping yet",
+    "other": "no group maps to a role"
+  },
+  {
+    "id": "cli.host.role.map_group_missing",
+    "description": "Refusal of a host command, the group is missing",
+    "other": "name the group to map: `role map add <group> <role>`"
+  },
+  {
+    "id": "cli.host.role.map_owner_refused",
+    "description": "Refusal of a host command, owner mapped to a group",
+    "other": "a group never gives the owner role: only a person linked to the local operator holds it"
+  },
+  {
+    "id": "cli.host.role.map_unknown_role",
+    "description": "Refusal of a host command, role that a group cannot carry",
+    "other": "\"{{.Role}}\" cannot be mapped to a group; the roles a group can carry are {{.Roles}}"
   },
   {
     "id": "cli.host.role.holds",
@@ -4115,6 +4240,11 @@
     "id": "cli.host.fault.handoff_agent_targets",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff agent targets)",
     "other": "an agent hands off only under its own session: --under and --channel-id are the operator's to choose"
+  },
+  {
+    "id": "cli.host.fault.handoff_agent_host",
+    "description": "Error of a host command given to an agent: a handoff on another machine",
+    "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
   {
     "id": "cli.host.fault.handoff_no_create",
@@ -9778,6 +9908,7 @@
   {"id": "cli.host.connector.no_proposals", "description": "Text when no proposal waits in a family", "other": "no proposal waits for the {{.Family}} family"},
   {"id": "cli.host.fault.session_close_in_progress", "description": "Error of a session verb shown to the operator when the session is being closed and cannot be resumed yet", "other": "the session is being closed and cannot be resumed until its close settles. Wait for the close to finish, then resume it"},
   {"id": "cli.host.fault.session_workdir_gone", "description": "Error of a session verb shown to the operator when the session folder no longer exists, so the session cannot be resumed", "other": "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first"},
+  {"id": "cli.host.fault.session_watch_local", "description": "Error of the daemon session watch verb when it is asked to replay the transcript, which only the local CLI does", "other": "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events"},
   {"id": "cli.host.fault.peer_absent", "description": "Error of a connector verb shown to the operator when a declared instance is missing from the host", "other": "a declared instance is absent"},
   {"id": "cli.host.fault.peer_not_permitted", "description": "Error of a connector verb shown to the operator when the connector does not declare the instance", "other": "the connector does not declare this instance"},
   {"id": "cli.host.fault.session_close_unrecorded", "description": "Error of a session verb shown to the operator when the session is stopped because its close was not recorded", "other": "the session is stopped because its close was not recorded: its removal could not be saved, so it stays stopped while this daemon runs. Restore the write (disk space, permissions on the state file), then close it again, with force:true if its folder no longer exists. If the daemon restarts first, the session is listed again: if its folder was removed, it shows paused, since that folder is gone"},
@@ -9899,6 +10030,31 @@
     "id": "cli.help.cmd.connection.unshare",
     "description": "Partage : cli.help.cmd.connection.unshare",
     "other": "remove a share and end the grants it gave"
+  },
+  {
+    "id": "cli.help.cmd.connection.request",
+    "description": "Partage : cli.help.cmd.connection.request",
+    "other": "ask the owner of a connection to share it with you"
+  },
+  {
+    "id": "cli.host.connection.access_held",
+    "description": "Partage : cli.host.connection.access_held",
+    "other": "{{.Person}} already holds {{.Connection}}"
+  },
+  {
+    "id": "cli.host.fault.access_asked",
+    "description": "Error of a lease refused while the owner answers the access question of a connection",
+    "other": "herrscher: an access question was sent to the owner of this connection: try again once they answer"
+  },
+  {
+    "id": "cli.host.fault.access_denied",
+    "description": "Partage : cli.host.fault.access_denied",
+    "other": "herrscher: the owner of this connection refused to share it: the question is not asked again for a day"
+  },
+  {
+    "id": "cli.host.fault.access_not_owner",
+    "description": "Partage : cli.host.fault.access_not_owner",
+    "other": "herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question"
   },
   {
     "id": "cli.help.param.connection.access",
@@ -10335,5 +10491,20 @@
     "id": "cli.usage.connector.family",
     "description": "Usage line: a plugin's command family, as it declares it",
     "other": "commands declared by this plugin, see `herrscher commands`"
+  },
+  {
+    "id": "cli.host.connection.access_asked",
+    "description": "Reply of a connection request whose access question went to the owner, Person names who asks and Connection the connection",
+    "other": "An access question was sent to the owner of {{.Connection}} for {{.Person}}. Try again once they answer."
+  },
+  {
+    "id": "cli.host.fault.access_session",
+    "description": "Error of --session given with an access question, which only its owner answers with allow, allow --always or deny",
+    "other": "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny"
+  },
+  {
+    "id": "cli.host.fault.connection_request_level",
+    "description": "Error of connection request with an unknown --access level, the levels are named in the text",
+    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
   }
 ]

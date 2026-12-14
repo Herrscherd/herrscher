@@ -45,14 +45,15 @@ const (
 )
 
 const (
-	roleFamily    = "role *"
-	deviceFamily  = "device *"
-	vaultFamily   = "vault *"
-	personFamily  = "person *"
-	connFamily    = "connection *"
-	sessionCreate = "session create"
-	approveAllow  = "approve allow"
-	approveDeny   = "approve deny"
+	roleFamily        = "role *"
+	deviceFamily      = "device *"
+	vaultFamily       = "vault *"
+	personFamily      = "person *"
+	connFamily        = "connection *"
+	connectionRequest = "connection request"
+	sessionCreate     = "session create"
+	approveAllow      = "approve allow"
+	approveDeny       = "approve deny"
 )
 
 // LocalPrincipal is the caller on the daemon's operator socket, which any process of the daemon's uid reaches, an approved agent shell included.
@@ -73,6 +74,7 @@ const DevicePrefix = "device:"
 type Principal struct {
 	ID      string
 	Session string
+	Groups  []string
 }
 
 // SessionPrincipal is the principal a session's own command socket carries.
@@ -131,13 +133,14 @@ const (
 
 // Request is one invocation awaiting a verdict, with the access its verb declares.
 type Request struct {
-	Principal   Principal
-	Path        []string
-	Contributed bool
-	Access      *contracts.Access
-	Connector   ConnectorClass
-	Subject     Subject
-	Person      string
+	Principal    Principal
+	Path         []string
+	Contributed  bool
+	Access       *contracts.Access
+	Connector    ConnectorClass
+	Subject      Subject
+	Person       string
+	AccessAnswer bool
 }
 
 func (req Request) class() ConnectorClass {
@@ -196,6 +199,7 @@ type definition struct {
 	allowAll bool
 	allow    []string
 	deny     []string
+	exempt   []string
 	plugins  bool
 }
 
@@ -204,18 +208,28 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOwner:
 		return definition{allowAll: true, plugins: true}, true
 	case RoleOperator:
-		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily, "settings set"}, mcpWrites()...), plugins: true}, true
+		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily, "settings set"}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
 	case RoleMember:
-		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies()}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}}, true
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
-		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), plugins: true}, true
+		return definition{allow: append(agentVerbs(), sessionLifecycleVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}, plugins: true}, true
 	case RoleSteward:
 		return definition{allowAll: true, deny: append(neverForSessions(), stewardAsks()...), plugins: true}, true
 	case RoleNone:
 	}
 	return definition{}, false
+}
+
+const (
+	roleMapAdd    = "role map add"
+	roleMapRemove = "role map remove"
+	roleMapList   = "role map list"
+)
+
+func roleMapVerbs() []string {
+	return []string{roleMapAdd, roleMapRemove, roleMapList}
 }
 
 func agentVerbs() []string {
@@ -231,6 +245,7 @@ func agentVerbs() []string {
 		"approve ask", "approve list", "approve rules",
 		"health", "usage", "skill list", "schedule list", "host list", "plugin list", "connect status", "setup check", "env get", "env request",
 		"config get", "session issue list", "session issue show",
+		connectionRequest,
 	}
 }
 
@@ -370,6 +385,12 @@ func Decide(req Request, role Role) (bool, Refusal) {
 		return true, Refusal{}
 	}
 	verb := strings.Join(req.Path, " ")
+	if req.AccessAnswer {
+		if req.Principal.Session == "" {
+			return true, Refusal{}
+		}
+		return false, Refusal{Kind: RefusalNeverForSession, Verb: verb}
+	}
 	if Undeclared(req, role) {
 		return false, Refusal{}
 	}
@@ -400,7 +421,7 @@ func permits(role Role, verb string, contributed bool, class ConnectorClass) boo
 		return connectorPermits(role, class)
 	}
 	for _, p := range def.deny {
-		if match(p, verb) {
+		if match(p, verb) && !slices.Contains(def.exempt, verb) {
 			return false
 		}
 	}
@@ -520,6 +541,41 @@ func SessionGrantableRoles() []string {
 // GrantableToSession reports whether name is a role an operator may assign to a session principal: steward alone.
 func GrantableToSession(name string) bool {
 	return Role(name) == RoleSteward
+}
+
+// MappableRole reports whether name may be the role a group is mapped to.
+func MappableRole(name string) bool {
+	return Role(name) == RoleMember || Role(name) == RoleViewer
+}
+
+// MappedRole returns the highest role the mappings give to any of groups.
+func MappedRole(groups []string, mappings map[string]string) (Role, bool) {
+	best := -1
+	for _, group := range groups {
+		name, ok := mappings[group]
+		if !ok || !MappableRole(name) {
+			continue
+		}
+		if idx := slices.Index(roleOrder(), Role(name)); idx > best {
+			best = idx
+		}
+	}
+	if best < 0 {
+		return "", false
+	}
+	return roleOrder()[best], true
+}
+
+// Highest returns the higher of two roles, a role outside the human ladder counting below viewer.
+func Highest(held, mapped Role) Role {
+	if slices.Index(roleOrder(), mapped) > slices.Index(roleOrder(), held) {
+		return mapped
+	}
+	return held
+}
+
+func roleOrder() []Role {
+	return []Role{RoleViewer, RoleMember, RoleOperator, RoleOwner}
 }
 
 // Grantable reports whether name is a role an operator may assign. agent is

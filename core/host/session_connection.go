@@ -53,6 +53,6 @@ func boundSeedBackend(messages *hostMessages, store *state.State, catalog connec
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, newShareLedger(store))
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, newShareLedger(store).withSessions(sessions))
 	}
 }

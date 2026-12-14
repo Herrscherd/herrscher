@@ -119,6 +119,35 @@ does not depend on the caller's git configuration.
 A member can read a session's changes. A viewer and an agent cannot, because the
 patch text is the session's own work and not a status line.
 
+## Committing and pushing a session's branch
+
+`herrscher session commit --name <session> --message <text> --all` commits the
+changes of the session's worktree on its branch. Instead of `--all`, name the
+paths to commit as arguments, relative to the session folder:
+`herrscher session commit --name <session> --message <text> core/new.go`. Give
+either `--all` or at least one path, never both. A path that is absolute, starts
+with a dash or a colon, or leaves the session folder is refused before git runs.
+The message is trimmed, must not be empty and is at most 4096 bytes. Only the
+named paths are committed, even when other files are staged. The author is the
+git identity configured for the repository: git never invents one, so a
+repository without one refuses the commit. Nothing is committed when the chosen
+paths have no change. The answer is JSON with the session name, the short SHA
+and the subject of the new commit.
+
+`herrscher session push --name <session>` pushes the session's branch to
+`origin`. The first push creates the remote branch and sets its upstream to
+`origin/<branch>`; later pushes update it. The answer is JSON with the session,
+the branch, the upstream and the number of commits sent. The push is never forced,
+never goes to another remote, and never targets the base branch, the recorded
+base, `main` or `master`: a session on one of them is refused. A remote that
+refuses the update as a non-fast-forward is reported as rejected, with nothing
+forced: fetch and integrate the remote branch, then push again.
+
+Both verbs refuse, with a localized reason, a session on another host, a session
+with no directory or whose folder no longer exists, a detached HEAD, and a
+repository with no base branch. The push also refuses a repository with no
+`origin` remote.
+
 ## Listing worktrees
 
 `herrscher worktree list --json` lists the worktrees herrscher manages for this

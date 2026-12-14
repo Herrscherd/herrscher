@@ -105,11 +105,11 @@ func TestGroupedConnectionLogCountsTheLinesTooLongOfATruncatedGroup(t *testing.T
 		t.Fatal(err)
 	}
 	for range connectionLogMaximum {
-		if err = journal.Append(skippedTestFullConnection, map[string]string{"verb": "call"}); err != nil {
+		if _, err = journal.Append(skippedTestFullConnection, map[string]string{"verb": "call"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err = journal.Append(skippedTestTruncatedConnection, map[string]string{"verb": "call"}); err != nil {
+	if _, err = journal.Append(skippedTestTruncatedConnection, map[string]string{"verb": "call"}); err != nil {
 		t.Fatal(err)
 	}
 	appendLineTooLongToRead(t, dir, skippedTestTruncatedConnection)

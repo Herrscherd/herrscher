@@ -200,6 +200,14 @@ func (p preparedWorkspace) withRole(role fileRole) []providerFile {
 }
 
 func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (preparedWorkspace, error) {
+	return prepareWorkspaceIn(ctx, kind, input, homeScratch)
+}
+
+func prepareStagedWorkspace(ctx context.Context, kind string, input workspaceInput) (preparedWorkspace, error) {
+	return prepareWorkspaceIn(ctx, kind, input, tempScratch)
+}
+
+func prepareWorkspaceIn(ctx context.Context, kind string, input workspaceInput, makeScratch scratchMaker) (preparedWorkspace, error) {
 	kind, err := resolveKind(kind)
 	if err != nil {
 		return preparedWorkspace{}, err
@@ -215,13 +223,31 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (p
 	if input.hooks && input.bin == "" && input.agent == "" {
 		return preparedWorkspace{}, ErrNoSelfBinary
 	}
-	scratch, err := prepareScratch(input.worktree)
+	scratch, cleanup, err := makeScratch(input.worktree)
 	if err != nil {
 		return preparedWorkspace{}, err
 	}
-	defer removeScratch(scratch)
+	defer cleanup()
 	files, err := runPreparer(ctx, decl, scratch, input)
 	return preparedWorkspace{files: files, merged: decl.Owned.Merged}, err
+}
+
+type scratchMaker func(worktree string) (dir string, cleanup func(), err error)
+
+func homeScratch(worktree string) (string, func(), error) {
+	dir, err := prepareScratch(worktree)
+	if err != nil {
+		return "", nil, err
+	}
+	return dir, func() { removeScratch(dir) }, nil
+}
+
+func tempScratch(string) (string, func(), error) {
+	dir, err := os.MkdirTemp("", workspaceScratchPrefix)
+	if err != nil {
+		return "", nil, err
+	}
+	return dir, func() { removeDir(dir) }, nil
 }
 
 func prepareScratch(worktree string) (string, error) {
@@ -245,10 +271,14 @@ func prepareScratch(worktree string) (string, error) {
 }
 
 func removeScratch(dir string) {
+	removeDir(dir)
+	pruneEmptyScratchParents(dir)
+}
+
+func removeDir(dir string) {
 	if err := os.RemoveAll(dir); err != nil {
 		slog.Warn("remove the workspace scratch directory", "dir", dir, "err", err)
 	}
-	pruneEmptyScratchParents(dir)
 }
 
 func pruneEmptyScratchParents(dir string) {
@@ -513,7 +543,7 @@ func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herr
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := prepareWorkspace(ctx, profile.launchedBackend(), input)
+	prepared, err := prepareStagedWorkspace(ctx, profile.launchedBackend(), input)
 	if err != nil {
 		return nil, err
 	}

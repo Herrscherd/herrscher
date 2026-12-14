@@ -153,8 +153,8 @@ func TestResultStatsWithoutNoticeRoundTrip(t *testing.T) {
 
 func TestResultWithoutStatsDecodesNilStats(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeSettingInvalid, Args: []contracts.Arg{contracts.Count(3)}}
-	legacy := mustResult(t, contracts.CompactResult{Notice: notice})
-	for _, frame := range []contracts.Event{legacy, mustResult(t, contracts.CompactResult{})} {
+	noticeOnly := mustResult(t, contracts.CompactResult{Notice: notice})
+	for _, frame := range []contracts.Event{noticeOnly, mustResult(t, contracts.CompactResult{})} {
 		got, err := DecodeResult(frame)
 		if err != nil {
 			t.Fatalf("DecodeResult(%q): %v", frame.Value, err)

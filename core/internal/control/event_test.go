@@ -52,14 +52,14 @@ func TestWriteEventOneLinePerEvent(t *testing.T) {
 	}
 }
 
-func TestScanLegacyBareValueBecomesPick(t *testing.T) {
+func TestScanBareLineBecomesPick(t *testing.T) {
 	r := strings.NewReader("2\n")
 	var got []contracts.Event
 	if err := ScanEvents(r, func(e contracts.Event) error { got = append(got, e); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 1 || got[0].T != eventwire.EventPick || got[0].Value != "2" {
-		t.Fatalf("legacy bare value decoded as %+v, want a single pick with value 2", got)
+		t.Fatalf("bare line decoded as %+v, want a single pick with value 2", got)
 	}
 }
 

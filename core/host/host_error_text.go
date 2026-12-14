@@ -421,15 +421,8 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 			translated = true
 		}
 	}
-	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys(), oauthErrorKeys()} {
-		for _, known := range table {
-			if !errors.Is(err, known.sentinel) {
-				continue
-			}
-			phrase, textErr := cliMessages.Text(resolved, clitext.Key(known.key), known.params)
-			if textErr != nil {
-				continue
-			}
+	for _, known := range hostErrorKeysOf(err) {
+		if phrase, textErr := cliMessages.Text(resolved, clitext.Key(known.key), known.params); textErr == nil {
 			text = strings.Replace(text, known.sentinel.Error(), phrase, 1)
 			translated = true
 		}
@@ -438,6 +431,26 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 		return err
 	}
 	return localizedHostError{text: text, cause: err}
+}
+
+func hostErrorKeysOf(err error) []hostErrorKey {
+	var matched []hostErrorKey
+	for _, table := range [...][]hostErrorKey{hostErrorKeys(), deviceErrorKeys(), oauthErrorKeys()} {
+		for _, known := range table {
+			if errors.Is(err, known.sentinel) {
+				matched = append(matched, known)
+			}
+		}
+	}
+	return matched
+}
+
+func hostErrorKeyOf(err error) (hostErrorKey, bool) {
+	matched := hostErrorKeysOf(err)
+	if len(matched) == 0 {
+		return hostErrorKey{}, false
+	}
+	return matched[0], true
 }
 
 func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {

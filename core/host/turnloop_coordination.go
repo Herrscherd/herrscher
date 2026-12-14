@@ -157,7 +157,7 @@ func (d *sessionDriver) mergeWorker(ctx context.Context, worker string) {
 		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.refusedStatus("coordination.merge_refused", nil, err)})
 		return
 	}
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.merged", map[string]any{"Lead": lead})})
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("coordination.merged", map[string]any{leadParam: lead})})
 }
 
 func (d *sessionDriver) handoffTask(ctx context.Context, toAgent, task string) {

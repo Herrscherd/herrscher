@@ -51,20 +51,11 @@ type BudgetCheck struct {
 }
 
 // BudgetGate returns the gate the host consults to check live sessions against their caps.
-// BudgetGate returns the budget gate of this handler's sessions.
 func (h *Handler) BudgetGate() *SessionBudgetGate { return &SessionBudgetGate{h: h} }
 
-// Check answers both budget questions from one transcript fold: the reason the
-// session must pause, and, for the turn about to start, how many tokens it may
-// spend before a token cap trips, with capped false when no token cap applies.
-// On a trip it persists PausedReason so the session comes back paused across
-// reloads.
-//
-// The headroom is what the host watches the live counter against, so a single
-// runaway turn is cut mid-flight instead of only being caught at a boundary it
-// has already blown past. Cost has no equivalent: a backend reports cost only in
-// its terminal result event, so there is no mid-turn number to compare a cost
-// cap against.
+// Check reports why a session must pause and how many tokens its next turn may
+// spend before a token cap trips, from one transcript fold. It persists
+// PausedReason on a trip, so the session comes back paused across reloads.
 func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 	handler := g.h
 	sess, ok := handler.st.FindSession(session)

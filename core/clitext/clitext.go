@@ -263,6 +263,7 @@ const (
 	ParamID          = "ID"
 	ParamRule        = "Rule"
 	ParamRoles       = "Roles"
+	ParamVerbs       = "Verbs"
 	ParamPrincipal   = "Principal"
 	ParamGroup       = "Group"
 	ParamRole        = "Role"

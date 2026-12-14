@@ -82,6 +82,21 @@
     "other": "fusion traitée pour {{.Lead}}"
   },
   {
+    "id": "coordination.merge_applied",
+    "description": "Une branche de worker a été mergée dans la branche de son lead ; Worker nomme le worker, Lead la session lead",
+    "other": "branche de {{.Worker}} mergée dans {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_up_to_date",
+    "description": "Une branche de worker était déjà contenue dans la branche de son lead ; Worker nomme le worker, Lead la session lead",
+    "other": "{{.Worker}} déjà à jour dans {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_conflict",
+    "description": "Une branche de worker n'a pas pu être mergée dans celle de son lead à cause de conflits ; Worker nomme le worker, Conflicts liste les fichiers en conflit",
+    "other": "merge de {{.Worker}} refusé : conflit sur {{.Conflicts}}, à résoudre manuellement"
+  },
+  {
     "id": "coordination.launched",
     "description": "Une cohorte de workers est lancée sans incident, Count donne leur nombre et Workers leurs noms",
     "one": "cohorte lancée : {{.Count}} worker ({{.Workers}})",
@@ -1458,16 +1473,6 @@
     "id": "connection.type_unknown",
     "description": "connection add nomme un type qui ne peut pas être déclaré ; Name est ce type",
     "other": "herrscher : {{.Name}} n’est pas un type qu’une connexion déclarée peut avoir : un backend ou une famille de connecteur"
-  },
-  {
-    "id": "connection.limit_too_large",
-    "description": "connection log nomme une limite au-delà du plafond ; Name est la valeur donnée et Max le plafond",
-    "other": "herrscher : {{.Name}} dépasse le plafond : le journal des connexions montre au plus {{.Max}} appels"
-  },
-  {
-    "id": "connection.limit_invalid",
-    "description": "connection log nomme une limite qui n’est pas un entier positif ; Name est la valeur donnée",
-    "other": "herrscher : {{.Name}} n’est pas une limite valide : donner un nombre entier positif"
   },
   {
     "id": "connection.name_invalid",

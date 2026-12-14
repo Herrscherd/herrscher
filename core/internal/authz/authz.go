@@ -614,28 +614,30 @@ func Known(name string) bool {
 	return ok
 }
 
-// Describe renders what a role runs, for `role show` and `role list`.
-func Describe(role Role) string {
+// Scope is what a role runs, as data: the verbs it allows and refuses, and what it adds beyond them.
+type Scope struct {
+	Defined        bool
+	AllowAll       bool
+	Allow          []string
+	Deny           []string
+	Plugins        bool
+	ConnectorReads bool
+}
+
+// Describe returns what a role runs, for `role show` and `role list`; the caller puts it in words.
+func Describe(role Role) Scope {
 	def, ok := definitionOf(role)
 	if !ok {
-		return "no role: herrscher decides nothing, and the gateway's own rules stand alone"
+		return Scope{}
 	}
-	var buf strings.Builder
-	if def.allowAll {
-		buf.WriteString("runs everything")
-	} else {
-		buf.WriteString("runs " + strings.Join(def.allow, ", "))
+	return Scope{
+		Defined:        true,
+		AllowAll:       def.allowAll,
+		Allow:          def.allow,
+		Deny:           def.deny,
+		Plugins:        def.plugins && !def.allowAll,
+		ConnectorReads: !def.allowAll,
 	}
-	if def.plugins && !def.allowAll {
-		buf.WriteString(", and the verbs plugins contribute")
-	}
-	if !def.allowAll {
-		buf.WriteString(", and the reads of every connector")
-	}
-	if len(def.deny) > 0 {
-		buf.WriteString("\nnever runs " + strings.Join(def.deny, ", "))
-	}
-	return buf.String()
 }
 
 func readWords() []string {

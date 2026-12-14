@@ -71,6 +71,12 @@ const (
 	HostRoleMapOwnerRefused         = "cli.host.role.map_owner_refused"
 	HostRoleMapUnknownRole          = "cli.host.role.map_unknown_role"
 	HostRoleHolds                   = "cli.host.role.holds"
+	HostRoleUndefined               = "cli.host.role.undefined"
+	HostRoleRunsAll                 = "cli.host.role.runs_all"
+	HostRoleRuns                    = "cli.host.role.runs"
+	HostRolePlugins                 = "cli.host.role.plugins"
+	HostRoleConnectorReads          = "cli.host.role.connector_reads"
+	HostRoleNever                   = "cli.host.role.never"
 	HostModelsDiscoveryStatic       = "cli.host.models.discovery_static"
 	HostMemoryForgotten             = "cli.host.memory.forgotten"
 	HostMemoryRecorded              = "cli.host.memory.recorded"
@@ -280,6 +286,12 @@ func hostKeys() map[Key][]string {
 		HostRoleMapOwnerRefused:         nil,
 		HostRoleMapUnknownRole:          {ParamRole, ParamRoles},
 		HostRoleHolds:                   {ParamPrincipal, ParamRole},
+		HostRoleUndefined:               nil,
+		HostRoleRunsAll:                 nil,
+		HostRoleRuns:                    {ParamVerbs},
+		HostRolePlugins:                 nil,
+		HostRoleConnectorReads:          nil,
+		HostRoleNever:                   {ParamVerbs},
 		HostModelsDiscoveryStatic:       {ParamErr},
 		HostMemoryForgotten:             {ParamKey},
 		HostMemoryRecorded:              {ParamKey},

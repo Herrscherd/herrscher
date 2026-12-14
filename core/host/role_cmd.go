@@ -155,7 +155,30 @@ func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.St
 		return "", errPrincipalMissing
 	}
 	role := authz.RoleOf(principalNamed(principal), store.RoleNames())
-	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: string(role)}) + "\n" + authz.Describe(role), nil
+	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: string(role)}) + "\n" + describeScope(cliMessages, lang, authz.Describe(role)), nil
+}
+
+func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {
+	translator := replyText(cliMessages, lang)
+	if !scope.Defined {
+		return translator.Text(clitext.HostRoleUndefined, nil)
+	}
+	var out strings.Builder
+	if scope.AllowAll {
+		out.WriteString(translator.Text(clitext.HostRoleRunsAll, nil))
+	} else {
+		out.WriteString(translator.Text(clitext.HostRoleRuns, clitext.Params{clitext.ParamVerbs: clitext.Enumeration(scope.Allow)}))
+	}
+	if scope.Plugins {
+		out.WriteString(translator.Text(clitext.HostRolePlugins, nil))
+	}
+	if scope.ConnectorReads {
+		out.WriteString(translator.Text(clitext.HostRoleConnectorReads, nil))
+	}
+	if len(scope.Deny) > 0 {
+		out.WriteString("\n" + translator.Text(clitext.HostRoleNever, clitext.Params{clitext.ParamVerbs: clitext.Enumeration(scope.Deny)}))
+	}
+	return out.String()
 }
 
 func isSessionPrincipal(principal string) bool {

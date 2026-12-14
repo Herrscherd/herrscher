@@ -40,13 +40,6 @@ func (e connectionRightError) Unwrap() error {
 	return e.sentinel
 }
 
-func (e connectionRightError) textKey() clitext.Key {
-	if errors.Is(e.sentinel, errConnectionLogRight) {
-		return clitext.HostFaultConnectionLogRight
-	}
-	return clitext.HostFaultConnectionRight
-}
-
 func (h *hub) connectionRightRefusal(ctx context.Context, err error) error {
 	return localizedConnectionRight(h.cliMessages, clitext.CallerLanguage(ctx, h.textLanguage()), err)
 }
@@ -62,9 +55,11 @@ func refuseConnectionRight(err error, text func(clitext.Key) (string, error)) er
 	if !found {
 		return err
 	}
-	reason, textErr := text(refusal.textKey())
-	if textErr != nil {
-		reason = refusal.Error()
+	reason := refusal.Error()
+	if known, found := hostErrorKeyOf(refusal); found {
+		if phrase, textErr := text(clitext.Key(known.key)); textErr == nil {
+			reason = phrase
+		}
 	}
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: err}
 }

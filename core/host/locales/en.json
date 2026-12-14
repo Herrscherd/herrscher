@@ -82,6 +82,21 @@
     "other": "merge handled for {{.Lead}}"
   },
   {
+    "id": "coordination.merge_applied",
+    "description": "A worker branch was merged into its lead's branch; Worker names the worker, Lead the lead session",
+    "other": "branch of {{.Worker}} merged into {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_up_to_date",
+    "description": "A worker branch was already contained in its lead's branch; Worker names the worker, Lead the lead session",
+    "other": "{{.Worker}} already up to date in {{.Lead}}"
+  },
+  {
+    "id": "coordination.merge_conflict",
+    "description": "A worker branch could not be merged into its lead's branch because of conflicts; Worker names the worker, Conflicts lists the conflicting files",
+    "other": "merge of {{.Worker}} refused: conflict on {{.Conflicts}}, to resolve by hand"
+  },
+  {
     "id": "coordination.launched",
     "description": "A cohort of workers launches without incident; Count gives their number and Workers their names",
     "one": "cohort launched: {{.Count}} worker ({{.Workers}})",
@@ -1458,16 +1473,6 @@
     "id": "connection.type_unknown",
     "description": "connection add names a type that cannot be declared; Name is that type",
     "other": "herrscher: {{.Name}} is not a type a declared connection can have: a backend or a connector family"
-  },
-  {
-    "id": "connection.limit_too_large",
-    "description": "connection log names a limit above the cap; Name is the value given and Max the cap",
-    "other": "herrscher: {{.Name}} is above the cap: the connection log shows at most {{.Max}} calls"
-  },
-  {
-    "id": "connection.limit_invalid",
-    "description": "connection log names a limit that is not a positive whole number; Name is the value given",
-    "other": "herrscher: {{.Name}} is not a valid limit: give a positive whole number"
   },
   {
     "id": "connection.name_invalid",

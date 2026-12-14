@@ -3476,6 +3476,36 @@
     "other": "{{.Principal}} holds \"{{.Role}}\""
   },
   {
+    "id": "cli.host.role.undefined",
+    "description": "Role description, the name is not a role herrscher defines",
+    "other": "no role: herrscher decides nothing, and the gateway's own rules stand alone"
+  },
+  {
+    "id": "cli.host.role.runs_all",
+    "description": "Role description, the role runs every verb",
+    "other": "runs everything"
+  },
+  {
+    "id": "cli.host.role.runs",
+    "description": "Role description, the verbs the role runs; Verbs is the list",
+    "other": "runs {{.Verbs}}"
+  },
+  {
+    "id": "cli.host.role.plugins",
+    "description": "Role description, appended when plugins contribute verbs to the role",
+    "other": ", and the verbs plugins contribute"
+  },
+  {
+    "id": "cli.host.role.connector_reads",
+    "description": "Role description, appended when the role reads every connector",
+    "other": ", and the reads of every connector"
+  },
+  {
+    "id": "cli.host.role.never",
+    "description": "Role description, the verbs the role never runs; Verbs is the list",
+    "other": "never runs {{.Verbs}}"
+  },
+  {
     "id": "cli.host.models.discovery_static",
     "description": "Reply of a host command, models discovery static",
     "other": "discovery failed ({{.Err}}), static catalog only"

@@ -69,7 +69,7 @@ func addConnectionCommands(reg *cli.Registry, messages *hostMessages, cliMessage
 		connectionRemoveVerb(messages, store, catalog, tokens, relay),
 		connectionDefaultVerb(messages, cliMessages, lang, store, catalog),
 		connectionRevokeVerb(cliMessages, lang, relay, store),
-		connectionLogVerb(messages, cliMessages, lang, relay, store),
+		connectionLogVerb(cliMessages, lang, relay, store),
 		connectionShareVerb(messages, cliMessages, lang, store, catalog, relay),
 		connectionUnshareVerb(cliMessages, lang, store, relay),
 		connectionRequestVerb(messages, cliMessages, lang, store, catalog, sessions),
@@ -99,14 +99,14 @@ func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lan
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
 }
 
-func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
+func connectionLogVerb(cliMessages *clitext.Messages, lang languageSource, relay *relayHub, store *state.State) contracts.Cmd {
 	return contracts.New("connection", "log").Reads().
 		Help(clitext.CmdHelpConnectionLog).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
 		Param(connGroupParam, clitext.CmdParamConnectionGroup, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			return cli.Data(connectionLogText(ctx, messages, cliMessages, lang(), relay, store, input))
+			return cli.Data(connectionLogText(ctx, cliMessages, lang(), relay, store, input))
 		})
 }
 
@@ -116,8 +116,8 @@ type connectionLogGroup struct {
 	Truncated  bool              `json:"truncated"`
 }
 
-func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
-	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
+func connectionLogText(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
+	limit, err := connectionLogLimit(input.Get(connLimitParam))
 	if err != nil {
 		return "", err
 	}
@@ -262,17 +262,17 @@ func journalHasCalls(journal *connlog.Store, connID string) (bool, error) {
 	return journal.HasCalls(connID)
 }
 
-func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
+func connectionLogLimit(raw string) (int, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
 		return connectionLogDefault, nil
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, wrapHost(messages, errConnectionLimit, "connection.limit_invalid", map[string]any{nameParam: value})
+		return 0, errConnectionLimit
 	}
 	if limit > connectionLogMaximum {
-		return 0, wrapHost(messages, errConnectionLimitMaximum, "connection.limit_too_large", map[string]any{nameParam: value, "Max": connectionLogMaximum})
+		return 0, errConnectionLimitMaximum
 	}
 	return limit, nil
 }

@@ -3476,6 +3476,36 @@
     "other": "{{.Principal}} a le rôle \"{{.Role}}\""
   },
   {
+    "id": "cli.host.role.undefined",
+    "description": "Description d'un rôle que herrscher ne définit pas",
+    "other": "aucun rôle : herrscher ne décide rien, et les règles propres de la passerelle tiennent seules"
+  },
+  {
+    "id": "cli.host.role.runs_all",
+    "description": "Description d'un rôle qui lance tous les verbes",
+    "other": "lance tout"
+  },
+  {
+    "id": "cli.host.role.runs",
+    "description": "Description d'un rôle : les verbes qu'il lance ; Verbs est la liste",
+    "other": "lance {{.Verbs}}"
+  },
+  {
+    "id": "cli.host.role.plugins",
+    "description": "Description d'un rôle, ajoutée quand les plugins apportent des verbes au rôle",
+    "other": ", et les verbes que les plugins apportent"
+  },
+  {
+    "id": "cli.host.role.connector_reads",
+    "description": "Description d'un rôle, ajoutée quand le rôle lit chaque connecteur",
+    "other": ", et les lectures de chaque connecteur"
+  },
+  {
+    "id": "cli.host.role.never",
+    "description": "Description d'un rôle : les verbes qu'il ne lance jamais ; Verbs est la liste",
+    "other": "ne lance jamais {{.Verbs}}"
+  },
+  {
     "id": "cli.host.models.discovery_static",
     "description": "Reply of a host command, models discovery static",
     "other": "découverte échouée ({{.Err}}), catalogue statique seul"

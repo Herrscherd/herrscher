@@ -91,7 +91,7 @@ func TestLogRefusesAUserWithoutTheManageRight(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
 	relay := shareTestRelay(t, shareTestConnection)
-	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
+	_, err := connectionLogText(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestConnection}))
 	if !errors.Is(err, errConnectionLogRight) {
 		t.Fatalf("err = %v, want errConnectionLogRight", err)
 	}
@@ -101,7 +101,7 @@ func TestLogAllowsTheOwner(t *testing.T) {
 	store := shareTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
 	relay := shareTestRelay(t, shareTestOwnedByAna)
-	if _, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestOwnedByAna})); err != nil {
+	if _, err := connectionLogText(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, relay, store, connectionInput(map[string]string{connRefParam: shareTestOwnedByAna})); err != nil {
 		t.Fatalf("owner refused: %v", err)
 	}
 }

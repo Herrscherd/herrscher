@@ -28,6 +28,7 @@ var (
 
 type reviewTarget struct {
 	prTarget
+
 	reviewer     contracts.ForgeReviewer
 	recordedHead string
 }
@@ -129,6 +130,9 @@ func (p sessionPRs) blankReviewText(name string) error {
 		return err
 	}
 	language := namedSessionLanguage(p.store, name, p.lang())
+	if sess.PullRequest == 0 {
+		return p.messages.Failure(language, errSessionPRNone, errSessionPRNone.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
 	return p.messages.Failure(language, contracts.ErrReviewBodyRequired, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: sess.PullRequest})
 }
 

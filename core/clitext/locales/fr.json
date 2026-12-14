@@ -6337,8 +6337,8 @@
   },
   {
     "id": "cli.connect.logout_revoke",
-    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur le forge",
-    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur le forge, ouvrez {{.URL}}"
+    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur la forge",
+    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur la forge, ouvrez {{.URL}}"
   },
   {
     "id": "cli.health.group.forge",
@@ -6998,7 +6998,7 @@
   },
   {
     "id": "cli.session.ci.no_log",
-    "description": "Remplacement du journal d'un check en échec quand le forge n'en donne aucun",
+    "description": "Remplacement du journal d'un check en échec quand la forge n'en donne aucun",
     "other": "Le forge ne donne aucun journal lisible pour ce check. Travaillez à partir de la page du check et de son nom."
   },
   {

@@ -1,5 +1,6 @@
 package clitext
 
+// Help keys of the session pr verdict verbs.
 const (
 	CmdHelpSessionPRApprove        = "cli.help.cmd.session.pr.approve"
 	CmdHelpSessionPRRequestChanges = "cli.help.cmd.session.pr.request_changes"

@@ -25,6 +25,7 @@ const (
 
 type fakeReviewForge struct {
 	fakePRForge
+
 	reviews   []contracts.ReviewSubmission
 	merges    []contracts.PullRequestMerge
 	attempts  int
@@ -162,6 +163,20 @@ func TestRequestChangesRefusesABlankTextBeforeAnyContact(t *testing.T) {
 	}
 	if len(gate.calls) != 0 || opened != 0 || fake.reads != 0 || fake.attempts != 0 {
 		t.Fatalf("request-changes with a blank text asked the gate %d times, opened the forge %d times, read it %d times and wrote %d times, want 0 0 0 0", len(gate.calls), opened, fake.reads, fake.attempts)
+	}
+}
+
+func TestRequestChangesWithABlankTextOnASessionWithoutAPullRequestSaysThereIsNone(t *testing.T) {
+	fake := reviewFake(t)
+	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+	opened := 0
+	reg := newPRRegistryWithGate(t, prState(t, prFixtureRepo(t), ""), gate, countingOpener(fake, &opened))
+	_, err := runPR(t, reg, verbPRRequestChanges, "--name", "alpha", "--body", "   ")
+	if want := endText(t, clitext.SessionPRNone, clitext.Params{clitext.ParamName: "alpha"}); err == nil || err.Error() != want {
+		t.Fatalf("request-changes with a blank text and no pull request = %v, want %q", err, want)
+	}
+	if len(gate.calls) != 0 || opened != 0 {
+		t.Fatalf("request-changes without a pull request asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
 	}
 }
 
@@ -350,26 +365,31 @@ func TestVerdictVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
 	for _, verb := range verbs {
 		for _, tc := range redirectCases() {
 			t.Run(verb.name+"/"+tc.name, func(t *testing.T) {
-				dir, bare, decoy := redirectFixture(t)
-				tc.setup(t, dir, bare, decoy)
-				trace := traceGit(t)
-				st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
-					t.Fatal(err)
-				}
-				gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
-				opened := 0
-				_, err := runPR(t, redirectRegistry(t, st, gate, &opened), append(verb.args, "--name", "alpha")...)
-				if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
-					t.Fatalf("%s through a redirected origin = %v, want %q", verb.name, err, want)
-				}
-				if len(gate.calls) != 0 || opened != 0 {
-					t.Fatalf("%s through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", verb.name, len(gate.calls), opened)
-				}
-				requireNoContact(t, trace)
+				requireVerdictRefusedOnRedirect(t, tc, verb.name, verb.args)
 			})
 		}
 	}
+}
+
+func requireVerdictRefusedOnRedirect(t *testing.T, tc redirectCase, name string, args []string) {
+	t.Helper()
+	dir, bare, decoy := redirectFixture(t)
+	tc.setup(t, dir, bare, decoy)
+	trace := traceGit(t)
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+		t.Fatal(err)
+	}
+	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+	opened := 0
+	_, err := runPR(t, redirectRegistry(t, st, gate, &opened), append(args, "--name", "alpha")...)
+	if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
+		t.Fatalf("%s through a redirected origin = %v, want %q", name, err, want)
+	}
+	if len(gate.calls) != 0 || opened != 0 {
+		t.Fatalf("%s through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", name, len(gate.calls), opened)
+	}
+	requireNoContact(t, trace)
 }
 
 func TestVerdictVerbsAskTheGateForAWriteEffect(t *testing.T) {

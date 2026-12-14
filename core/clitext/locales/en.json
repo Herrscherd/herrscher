@@ -2597,7 +2597,7 @@
   {
     "id": "cli.help.cmd.approve.mode",
     "description": "Help of the command approve mode",
-    "other": "set a session's stance: ask (default), accept-edits, plan, auto, bypass, strict, or smart (a model rates each call)"
+    "other": "set a session's stance: {{.Modes}}; ask is the default, and smart has a model rate each call"
   },
   {
     "id": "cli.help.param.approve.allow.id",
@@ -2657,7 +2657,7 @@
   {
     "id": "cli.help.param.approve.mode.mode",
     "description": "Help of the --mode param of the command approve mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict | smart; also takes a second bare argument"
+    "other": "{{.Modes}}; also takes a second bare argument"
   },
   {
     "id": "cli.help.cmd.session.create",
@@ -2712,7 +2712,7 @@
   {
     "id": "cli.help.cmd.session.set_mode",
     "description": "Help of the command session set-mode",
-    "other": "set a live session's approval stance: ask (manual), accept-edits, plan (read-only), auto (deny rules hold), bypass"
+    "other": "set a live session's approval stance: {{.Modes}}; ask asks for each call, plan is read-only, auto keeps the deny rules, smart has a model rate each call"
   },
   {
     "id": "cli.help.cmd.session.get_mode",
@@ -2852,7 +2852,7 @@
   {
     "id": "cli.help.param.session.create.approvals",
     "description": "Help of the --approvals param of the command session create",
-    "other": "approval stance: ask (default), accept-edits, plan, auto, bypass, strict (see `approve rule`)"
+    "other": "approval stance: {{.Modes}} (ask is the default, see `approve rule`)"
   },
   {
     "id": "cli.help.param.session.create.memory-project",
@@ -3027,7 +3027,7 @@
   {
     "id": "cli.help.param.session.set_mode.mode",
     "description": "Help of the --mode param of the command session set-mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict"
+    "other": "{{.Modes}}"
   },
   {
     "id": "cli.help.param.session.get_mode.name",
@@ -4028,8 +4028,13 @@
   },
   {
     "id": "cli.host.fault.approve_mode_usage",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage)",
-    "other": "usage: approve mode <session> <ask|bypass|strict|smart>"
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage), Modes est la liste des modes séparés par |",
+    "other": "usage: approve mode <session> <{{.Modes}}>"
+  },
+  {
+    "id": "cli.host.fault.approve_mode_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode, mode inconnu), Mode est le mode demandé, Modes la liste des modes séparés par des virgules",
+    "other": "unknown mode \"{{.Mode}}\": {{.Modes}}"
   },
   {
     "id": "cli.host.fault.approve_rule_uses_rules",

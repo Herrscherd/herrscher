@@ -253,6 +253,7 @@ const (
 	ParamWhy        = "Why"
 	ParamAccount    = "Account"
 	ParamMode       = "Mode"
+	ParamModes      = "Modes"
 	ParamHome       = "Home"
 	ParamFrom       = "From"
 	ParamID         = "ID"

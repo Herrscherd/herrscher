@@ -16,7 +16,7 @@ func HomeKinds() []string {
 
 // HomeKind declares what a kind of home can do. Behaviour reads these properties, never the name of the kind.
 type HomeKind struct {
-	chatless      bool
+	chatGateway   bool
 	channelsUnder bool
 	forumPosts    bool
 	canBeHome     bool
@@ -26,17 +26,17 @@ type HomeKind struct {
 func KindOfHome(homeType string) HomeKind {
 	switch homeType {
 	case HomeCategory:
-		return HomeKind{channelsUnder: true, canBeHome: true}
+		return HomeKind{chatGateway: true, channelsUnder: true, canBeHome: true}
 	case HomeForum:
-		return HomeKind{forumPosts: true, canBeHome: true}
+		return HomeKind{chatGateway: true, forumPosts: true, canBeHome: true}
 	case HomeTerminal:
-		return HomeKind{chatless: true, channelsUnder: true}
+		return HomeKind{channelsUnder: true}
 	}
 	return HomeKind{}
 }
 
 // HasChatGateway reports whether a chat gateway serves the home.
-func (k HomeKind) HasChatGateway() bool { return !k.chatless }
+func (k HomeKind) HasChatGateway() bool { return k.chatGateway }
 
 // OpensChannels reports whether sessions open their channels under the home.
 func (k HomeKind) OpensChannels() bool { return k.channelsUnder }

@@ -122,6 +122,44 @@ func TestScanTranscriptSkipsALineLongerThanTheLimitAndReadsOn(t *testing.T) {
 	}
 }
 
+func TestScanTranscriptVisitsALineOfTheLimitWithItsNewline(t *testing.T) {
+	source := io.MultiReader(&repeatedByte{left: maxTranscriptLine - 1}, strings.NewReader("\nend\n"))
+	var visited []int
+	if _, err := scanTranscript(context.Background(), source, func(line []byte) { visited = append(visited, len(line)) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(visited) != 2 || visited[0] != maxTranscriptLine || visited[1] != len("end\n") {
+		t.Fatalf("visited lines of %v bytes, want a line of %d bytes then one of 4", visited, maxTranscriptLine)
+	}
+}
+
+func TestScanTranscriptSkipsALineOneByteOverTheLimit(t *testing.T) {
+	source := io.MultiReader(&repeatedByte{left: maxTranscriptLine}, strings.NewReader("\nend\n"))
+	var visited []int
+	if _, err := scanTranscript(context.Background(), source, func(line []byte) { visited = append(visited, len(line)) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(visited) != 1 || visited[0] != len("end\n") {
+		t.Fatalf("visited lines of %v bytes, want only the line of 4 bytes after the one too long", visited)
+	}
+}
+
+type repeatedByte struct {
+	left int
+}
+
+func (r *repeatedByte) Read(buf []byte) (int, error) {
+	if r.left == 0 {
+		return 0, io.EOF
+	}
+	n := min(len(buf), r.left)
+	for i := range n {
+		buf[i] = 'x'
+	}
+	r.left -= n
+	return n, nil
+}
+
 func TestTranscriptIndexCountsAKeyOnceAcrossTranscripts(t *testing.T) {
 	registerFakeBackend(t)
 	root := t.TempDir()

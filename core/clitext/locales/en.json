@@ -6617,6 +6617,86 @@
     "other": "the folder of session {{.Name}} no longer exists, so its git state cannot be read. Restore the folder first"
   },
   {
+    "id": "cli.help.cmd.session.commit",
+    "description": "Help of the command session commit",
+    "other": "commit the changes of a session's branch with the configured git identity: pass --all, or paths relative to the session folder"
+  },
+  {
+    "id": "cli.help.param.session.commit.name",
+    "description": "Help of the --name param of the command session commit",
+    "other": "session name"
+  },
+  {
+    "id": "cli.help.param.session.commit.message",
+    "description": "Help of the --message param of the command session commit",
+    "other": "commit message, at most 4096 bytes"
+  },
+  {
+    "id": "cli.help.param.session.commit.all",
+    "description": "Help of the --all param of the command session commit",
+    "other": "stage and commit every change of the session folder"
+  },
+  {
+    "id": "cli.session.commit.empty",
+    "description": "Error: the commit message is empty",
+    "other": "session {{.Name}} has an empty commit message: the commit is refused"
+  },
+  {
+    "id": "cli.session.commit.too_long",
+    "description": "Error: the commit message is longer than 4096 bytes",
+    "other": "the commit message for session {{.Name}} is longer than 4096 bytes: the commit is refused"
+  },
+  {
+    "id": "cli.session.commit.scope",
+    "description": "Error: the commit names neither --all nor paths, or both",
+    "other": "session {{.Name}}: pass either --all or at least one path relative to the session folder, not both"
+  },
+  {
+    "id": "cli.session.commit.bad_path",
+    "description": "Error: a path of the commit is outside the session folder or malformed",
+    "other": "session {{.Name}}: a path is refused, paths must be relative to the session folder and stay inside it"
+  },
+  {
+    "id": "cli.session.commit.nothing",
+    "description": "Error: none of the chosen paths has a change to commit",
+    "other": "session {{.Name}} has nothing to commit in the chosen paths"
+  },
+  {
+    "id": "cli.session.commit.failed",
+    "description": "Error: git could not create the commit",
+    "other": "git could not commit the changes of session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.push",
+    "description": "Help of the command session push",
+    "other": "push the branch of a session to origin, setting its upstream on the first push; never forces"
+  },
+  {
+    "id": "cli.help.param.session.push.name",
+    "description": "Help of the --name param of the command session push",
+    "other": "session name"
+  },
+  {
+    "id": "cli.session.push.base",
+    "description": "Error: the session is on its base branch, which is never pushed from here",
+    "other": "session {{.Name}} is on its base branch: it is not pushed from here, create a feature branch first"
+  },
+  {
+    "id": "cli.session.push.no_origin",
+    "description": "Error: the session repository has no origin remote",
+    "other": "session {{.Name}} has no origin remote to push to"
+  },
+  {
+    "id": "cli.session.push.rejected",
+    "description": "Error: origin refused the push as a non-fast-forward update",
+    "other": "origin refused the push of session {{.Name}}: fetch and integrate the remote branch first, nothing was forced"
+  },
+  {
+    "id": "cli.session.push.failed",
+    "description": "Error: git could not push the branch",
+    "other": "git could not push the branch of session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "show the pull request recorded for a session"

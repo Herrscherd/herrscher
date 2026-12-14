@@ -3,10 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -62,26 +59,13 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 		Help(clitext.CmdHelpSessionGit).
 		Param(paramName, clitext.CmdParamSessionGitName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			name := in.Get(paramName)
-			sess, ok := store.FindSession(name)
-			if !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
-			}
-			language := clitext.CallerLanguage(ctx, lang)
-			params := clitext.Params{clitext.ParamName: escapeLine(name)}
-			if sess.Host != "" {
-				return contracts.Result{}, messages.Failure(language, errSessionGitRemote, clitext.SessionGitRemote, params)
-			}
-			dir := sessionDir(sess)
-			if dir == "" {
-				return contracts.Result{}, messages.Failure(language, errSessionGitNoDir, clitext.SessionGitNoDir, params)
-			}
-			if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-				return contracts.Result{}, messages.Failure(language, errSessionGitGone, clitext.SessionGitGone, params)
-			}
-			view, err := readSessionGit(ctx, name, dir, sess)
+			target, err := resolveSessionGit(ctx, messages, lang, store, in.Get(paramName))
 			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, language, params, err, sessionGitFailures())
+				return contracts.Result{}, err
+			}
+			view, err := readSessionGit(ctx, target.name, target.dir, target.session)
+			if err != nil {
+				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionGitFailures())
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
@@ -99,12 +83,9 @@ func sessionGitFailures() []failureCause {
 }
 
 func readSessionGit(ctx context.Context, name, dir string, sess state.Session) (sessionGitView, error) {
-	branch, err := sessiondiff.Branch(ctx, dir)
+	branch, err := currentBranch(ctx, dir)
 	if err != nil {
 		return sessionGitView{}, err
-	}
-	if branch == "" {
-		return sessionGitView{}, errSessionGitDetached
 	}
 	base, err := sessionGitBase(ctx, dir, sess)
 	if err != nil {

@@ -1,0 +1,143 @@
+package host
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func writeCommitRegistry(t *testing.T, st *state.State) *cli.Registry {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := addVerbs(reg, sessionCommitVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+		t.Fatal(err)
+	}
+	return reg
+}
+
+func commitFixture(t *testing.T) string {
+	t.Helper()
+	work, _ := gitFixture(t)
+	gitIn(t.Context(), t, work, "config", "user.name", "Configured Author")
+	gitIn(t.Context(), t, work, "config", "user.email", "author@example.test")
+	return work
+}
+
+func runSessionCommit(t *testing.T, st *state.State, args ...string) (sessionCommitView, error) {
+	t.Helper()
+	argv := append([]string{nsSession, "commit", "--name=alpha", "--message=change"}, args...)
+	res, err := writeCommitRegistry(t, st).Dispatch(t.Context(), argv)
+	if err != nil {
+		return sessionCommitView{}, err
+	}
+	out, err := cli.Plain(res, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view sessionCommitView
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	return view, nil
+}
+
+func lastSubjectAndAuthor(t *testing.T, dir string) (string, string) {
+	t.Helper()
+	out := gitOutput(t, dir, "log", "-1", "--format=%s%x00%an")
+	subject, author, _ := strings.Cut(out, "\x00")
+	return subject, author
+}
+
+func gitOutput(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := prGit(t.Context(), dir, nil, args...)
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return out
+}
+
+func TestSessionCommitRecordsOnlyTheNamedPathsAsTheConfiguredAuthor(t *testing.T) {
+	work := commitFixture(t)
+	writeFile(t, filepath.Join(work, "kept.txt"), "kept\n")
+	writeFile(t, filepath.Join(work, "left.txt"), "left\n")
+
+	view, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "kept.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Subject != "change" || view.SHA == "" || view.Session != "alpha" {
+		t.Fatalf("view = %+v", view)
+	}
+	subject, author := lastSubjectAndAuthor(t, work)
+	if subject != "change" || author != "Configured Author" {
+		t.Fatalf("last commit = %q by %q", subject, author)
+	}
+	if status := gitOutput(t, work, "status", "--porcelain"); status != "?? left.txt" {
+		t.Fatalf("status after commit = %q, want only left.txt untouched", status)
+	}
+}
+
+func TestSessionCommitAllStagesEveryChangeOfTheFolder(t *testing.T) {
+	work := commitFixture(t)
+	writeFile(t, filepath.Join(work, "new.txt"), "new\n")
+
+	if _, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "--all"); err != nil {
+		t.Fatal(err)
+	}
+	if status := gitOutput(t, work, "status", "--porcelain"); status != "" {
+		t.Fatalf("status after --all = %q, want clean", status)
+	}
+}
+
+func TestSessionCommitRefusesBadInputWithItsOwnText(t *testing.T) {
+	work := commitFixture(t)
+	writeFile(t, filepath.Join(work, "a.txt"), "a\n")
+	detached := commitFixture(t)
+	gitIn(t.Context(), t, detached, "checkout", "-q", "--detach")
+	writeFile(t, filepath.Join(detached, "a.txt"), "a\n")
+	clean := commitFixture(t)
+
+	cases := []struct {
+		name string
+		st   *state.State
+		args []string
+		want clitext.Key
+	}{
+		{"empty message", alphaGitState(t, state.Session{Dir: work}), []string{"--message=   "}, clitext.SessionCommitEmpty},
+		{"too long message", alphaGitState(t, state.Session{Dir: work}), []string{"--message=" + strings.Repeat("x", 4097)}, clitext.SessionCommitTooLong},
+		{"all and paths", alphaGitState(t, state.Session{Dir: work}), []string{"--all", "a.txt"}, clitext.SessionCommitScope},
+		{"neither all nor paths", alphaGitState(t, state.Session{Dir: work}), nil, clitext.SessionCommitScope},
+		{"absolute path", alphaGitState(t, state.Session{Dir: work}), []string{"/etc/passwd"}, clitext.SessionCommitBadPath},
+		{"escaping path", alphaGitState(t, state.Session{Dir: work}), []string{"../outside"}, clitext.SessionCommitBadPath},
+		{"nothing to commit", alphaGitState(t, state.Session{Dir: clean}), []string{"--all"}, clitext.SessionCommitNothing},
+		{"detached head", alphaGitState(t, state.Session{Dir: detached}), []string{"--all"}, clitext.SessionGitDetached},
+		{"remote session", alphaGitState(t, state.Session{Dir: work, Host: "other-machine"}), []string{"--all"}, clitext.SessionGitRemote},
+		{"gone folder", alphaGitState(t, state.Session{Dir: filepath.Join(t.TempDir(), "gone")}), []string{"--all"}, clitext.SessionGitGone},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := runSessionCommit(t, tc.st, tc.args...)
+			if err == nil {
+				t.Fatal("commit succeeded, want a refusal")
+			}
+			if want := englishSessionGitText(t, tc.want); err.Error() != want {
+				t.Fatalf("error = %q, want %q", err.Error(), want)
+			}
+		})
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

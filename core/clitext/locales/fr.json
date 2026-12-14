@@ -6602,6 +6602,86 @@
     "other": "le dossier de la session {{.Name}} n'existe plus, son état git ne peut pas être lu. Restaurez d'abord le dossier"
   },
   {
+    "id": "cli.help.cmd.session.commit",
+    "description": "Aide de la commande session commit",
+    "other": "committer les changements de la branche d'une session avec l'identité git configurée : passez --all, ou des chemins relatifs au dossier de la session"
+  },
+  {
+    "id": "cli.help.param.session.commit.name",
+    "description": "Aide du paramètre --name de la commande session commit",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.commit.message",
+    "description": "Aide du paramètre --message de la commande session commit",
+    "other": "message de commit, 4096 octets au plus"
+  },
+  {
+    "id": "cli.help.param.session.commit.all",
+    "description": "Aide du paramètre --all de la commande session commit",
+    "other": "indexer et committer tous les changements du dossier de la session"
+  },
+  {
+    "id": "cli.session.commit.empty",
+    "description": "Erreur : le message de commit est vide",
+    "other": "le message de commit de la session {{.Name}} est vide : le commit est refusé"
+  },
+  {
+    "id": "cli.session.commit.too_long",
+    "description": "Erreur : le message de commit dépasse 4096 octets",
+    "other": "le message de commit de la session {{.Name}} dépasse 4096 octets : le commit est refusé"
+  },
+  {
+    "id": "cli.session.commit.scope",
+    "description": "Erreur : le commit ne nomme ni --all ni chemin, ou les deux",
+    "other": "session {{.Name}} : passez soit --all, soit au moins un chemin relatif au dossier de la session, pas les deux"
+  },
+  {
+    "id": "cli.session.commit.bad_path",
+    "description": "Erreur : un chemin du commit est hors du dossier de la session ou mal formé",
+    "other": "session {{.Name}} : un chemin est refusé, les chemins doivent être relatifs au dossier de la session et y rester"
+  },
+  {
+    "id": "cli.session.commit.nothing",
+    "description": "Erreur : aucun des chemins choisis n'a de changement à committer",
+    "other": "la session {{.Name}} n'a rien à committer dans les chemins choisis"
+  },
+  {
+    "id": "cli.session.commit.failed",
+    "description": "Erreur : git n'a pas pu créer le commit",
+    "other": "git n'a pas pu committer les changements de la session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.push",
+    "description": "Aide de la commande session push",
+    "other": "pousser la branche d'une session vers origin, en fixant son amont au premier envoi ; ne force jamais"
+  },
+  {
+    "id": "cli.help.param.session.push.name",
+    "description": "Aide du paramètre --name de la commande session push",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.push.base",
+    "description": "Erreur : la session est sur sa branche de base, qui n'est jamais poussée d'ici",
+    "other": "la session {{.Name}} est sur sa branche de base : elle n'est pas poussée d'ici, créez d'abord une branche de travail"
+  },
+  {
+    "id": "cli.session.push.no_origin",
+    "description": "Erreur : le dépôt de la session n'a pas de dépôt distant origin",
+    "other": "la session {{.Name}} n'a pas de dépôt distant origin où pousser"
+  },
+  {
+    "id": "cli.session.push.rejected",
+    "description": "Erreur : origin a refusé l'envoi car il n'est pas en avance rapide",
+    "other": "origin a refusé l'envoi de la session {{.Name}} : récupérez et intégrez d'abord la branche distante, rien n'a été forcé"
+  },
+  {
+    "id": "cli.session.push.failed",
+    "description": "Erreur : git n'a pas pu pousser la branche",
+    "other": "git n'a pas pu pousser la branche de la session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.pr.status",
     "description": "Help of the command session pr status",
     "other": "afficher la pull request enregistrée pour une session"

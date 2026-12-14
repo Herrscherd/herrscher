@@ -75,8 +75,8 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 	if err != nil {
 		return "", err
 	}
-	if err = requireScheduleWriter(store, principalOf(ctx), projectName); err != nil {
-		return "", err
+	if writerErr := requireScheduleWriter(store, principalOf(ctx), projectName); writerErr != nil {
+		return "", writerErr
 	}
 	creator, err := scheduleCreatorOf(store, principalOf(ctx))
 	if err != nil {

@@ -5,18 +5,20 @@ import (
 	"strings"
 )
 
-var renamedWords = map[string]string{
-	"ecrire":      string(ProjectRoleWrite),
-	"lire":        string(ProjectRoleRead),
-	"public-link": string(VisibilityPublic),
+func renamedWords() map[string]string {
+	return map[string]string{
+		"ecrire":      string(ProjectRoleWrite),
+		"lire":        string(ProjectRoleRead),
+		"public-link": string(VisibilityPublic),
+	}
 }
 
-func parseClosed[T ~string](text string, values []T) (T, bool) {
-	word := T(strings.ToLower(strings.TrimSpace(text)))
+func parseClosed[Word ~string](text string, values []Word) (Word, bool) {
+	word := Word(strings.ToLower(strings.TrimSpace(text)))
 	if slices.Contains(values, word) {
 		return word, true
 	}
-	var zero T
+	var zero Word
 	return zero, false
 }
 
@@ -41,11 +43,11 @@ func (s *State) renameLegacyWordsLocked() bool {
 	return dirty
 }
 
-func renamedWord[T ~string](word T, dirty *bool) T {
-	next, renamed := renamedWords[string(word)]
+func renamedWord[Word ~string](word Word, dirty *bool) Word {
+	next, renamed := renamedWords()[string(word)]
 	if !renamed {
 		return word
 	}
 	*dirty = true
-	return T(next)
+	return Word(next)
 }

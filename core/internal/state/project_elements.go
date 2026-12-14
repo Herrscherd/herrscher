@@ -33,10 +33,8 @@ func ElementKinds() []ElementKind {
 // ProjectActionElement is the journal action of an element visibility change.
 const ProjectActionElement = "element.visibility"
 
-var (
-	// ErrUnknownElementKind reports an element kind that is not one of ElementKinds.
-	ErrUnknownElementKind = errors.New("unknown element kind")
-)
+// ErrUnknownElementKind reports an element kind that is not one of ElementKinds.
+var ErrUnknownElementKind = errors.New("unknown element kind")
 
 // ProjectElement is one element of a project whose visibility differs from the start its kind gives. Token is the opaque link of a public element, empty otherwise.
 type ProjectElement struct {

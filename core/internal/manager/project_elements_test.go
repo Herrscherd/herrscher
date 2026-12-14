@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -104,5 +105,25 @@ func TestAPrivateRepositoryIsHiddenFromAReadOnlyMemberInJSONToo(t *testing.T) {
 	body, ok := res.Data().(string)
 	if !ok || strings.Contains(body, "web") || !strings.Contains(body, "api") {
 		t.Fatalf("read-only member's JSON shows %q, want api only", body)
+	}
+}
+
+func TestAPublicElementJSONCarriesTheLinkToken(t *testing.T) {
+	h, _ := governedShopWithRepos(t)
+	res, err := h.projectElementRun(asPrincipal("chat:1"), jsonArgs("project", "shop", "kind", "repo", "ref", "api", "visibility", "public"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Kind       string `json:"kind"`
+		Ref        string `json:"ref"`
+		Visibility string `json:"visibility"`
+		Token      string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(jsonBody(t, res)), &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.Kind != "repo" || view.Ref != "api" || view.Visibility != "public" || !strings.HasPrefix(view.Token, "lnk_") {
+		t.Fatalf("the element JSON is %+v, want the element and its link token", view)
 	}
 }

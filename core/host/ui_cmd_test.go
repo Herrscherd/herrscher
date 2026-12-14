@@ -161,11 +161,11 @@ func uiNoop(context.Context, contracts.Input) (contracts.Result, error) {
 	return contracts.Result{}, nil
 }
 
-func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrASharedReadVerb(t *testing.T) {
+func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *testing.T) {
 	cmds := []contracts.Cmd{
 		contracts.New("album", "count").Reads().Do(uiNoop),
-		contracts.New("health").Reads().Do(uiNoop),
-		contracts.New("memory", "search").Reads().Do(uiNoop),
+		contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop),
+		contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).Do(uiNoop),
 	}
 	plugins := []contracts.Plugin{
 		uiBinding(t, "album", "album", "count"),
@@ -194,6 +194,30 @@ func TestUIContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing
 	plugins := []contracts.Plugin{uiAction(t, "session", "session", "new")}
 	if got := uiContributionKinds(cmds, nil, nil, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none: a native verb belongs to no plugin", got)
+	}
+}
+
+func TestUIContributionsFollowTheReachOfANativeVerb(t *testing.T) {
+	cases := map[string]struct {
+		cmd    contracts.Cmd
+		plugin contracts.Plugin
+		want   string
+	}{
+		"read opened to all":                     {contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop), uiBinding(t, "native", "health"), "native"},
+		"read not opened":                        {contracts.New("health").Reads().Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"read opened to another plugin":          {contracts.New("health").Reads().Reach(contracts.UIReachPlugins("other")).Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"read opened to the plugin by name":      {contracts.New("health").Reads().Reach(contracts.UIReachPlugins("native")).Do(uiNoop), uiBinding(t, "native", "health"), "native"},
+		"read opened to nobody":                  {contracts.New("health").Reads().Reach(contracts.UIReachNone()).Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"write opened to all, read by a binding": {contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"write opened to all, run by an action":  {contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop), uiAction(t, "native", "health"), "native"},
+		"write not opened, run by an action":     {contracts.New("health").Do(uiNoop), uiAction(t, "native", "health"), ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := uiContributionKinds([]contracts.Cmd{tc.cmd}, nil, nil, []contracts.Plugin{tc.plugin}); got != tc.want {
+				t.Fatalf("contributions = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

@@ -217,14 +217,19 @@ contributions` loads every interface with `contracts.LoadUI` and checks its
 verbs. A verb belongs to a plugin when the plugin contributes it under its kind
 (`["drive", "list"]`) or when it is a verb of the plugin's connector, whatever
 the connector's family, as long as the daemon hosts that connector. A native
-verb belongs to no plugin, even when a plugin's kind is the native family. Every
-verb no plugin owns is shared: the native verbs, and the `memory` and `skill`
-verbs a plugin adds, unless a plugin is of that kind. A binding may read only a
-read-only verb of the plugin or a shared read-only verb, and an action may run
-only a verb of the plugin. A broken `ui.json`, an unsafe icon, a text missing
-from the catalog or a verb out of reach leaves that interface out, with a
-warning in the log the first time `ui contributions` runs, and the others are
-still served. The host names no plugin.
+verb belongs to no plugin, even when a plugin's kind is the native family. Each
+verb declares its reach, the plugin interfaces allowed to use it: `UIReachAll()`
+opens it to every plugin, `UIReachPlugins(kinds...)` names the plugin kinds, and
+`UIReachNone()` opens it to none. The zero value opens it to the owning plugin
+only. A binding may read a verb only when the verb is read-only and its reach
+includes the interface's plugin, and an action may run a verb only when its
+reach includes that plugin. A native verb without a declared reach is usable by
+no interface. The native verbs opened to all are `health`, `skill list`,
+`memory search`, `session list`, `session overview`, `session changes`,
+`connection list` and `worktree list`. A broken `ui.json`, an unsafe icon, a
+text missing from the catalog or a verb out of reach leaves that interface out,
+with a warning in the log the first time `ui contributions` runs, and the others
+are still served. The host names no plugin.
 
 `herrscher ui contributions --json` prints the list, the `UIContributions` message
 of the protocol. Every role may read it.

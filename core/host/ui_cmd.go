@@ -92,7 +92,7 @@ type uiServed struct {
 }
 
 func uiServedBy(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) []uiServed {
-	ownedBy, shared := owners.split(cmds, plugins)
+	verbs := owners.verbs(cmds, plugins)
 	served := []uiServed{}
 	for index := range plugins {
 		plugin := &plugins[index]
@@ -101,7 +101,7 @@ func uiServedBy(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plu
 		}
 		bundle, err := contracts.LoadUI(plugin)
 		if err == nil {
-			err = bundle.CheckVerbs(ownedBy[index], shared)
+			err = bundle.CheckVerbs(verbs)
 		}
 		if err != nil {
 			log.Warn("plugin interface left out", "plugin", plugin.Manifest.Kind, "err", err)
@@ -218,24 +218,26 @@ func (c *uiCatalogs) of(lang i18n.Language) ([]byte, error) {
 	return once()
 }
 
-func (o verbOwners) split(cmds []contracts.Cmd, plugins []contracts.Plugin) ([][]contracts.Cmd, []contracts.Cmd) {
-	owned := make([]bool, len(cmds))
-	ownedBy := make([][]contracts.Cmd, len(plugins))
-	for index := range plugins {
-		for cmd := range cmds {
-			if o.owns(&plugins[index], cmds[cmd].Path) {
-				owned[cmd] = true
-				ownedBy[index] = append(ownedBy[index], cmds[cmd])
-			}
-		}
-	}
-	var shared []contracts.Cmd
+func (o verbOwners) verbs(cmds []contracts.Cmd, plugins []contracts.Plugin) []contracts.UIVerb {
+	verbs := make([]contracts.UIVerb, 0, len(cmds))
 	for index := range cmds {
-		if !owned[index] {
-			shared = append(shared, cmds[index])
+		verbs = append(verbs, contracts.UIVerb{
+			Path:     cmds[index].Path,
+			Owner:    o.ownerOf(cmds[index].Path, plugins),
+			Reach:    cmds[index].UIReach,
+			ReadOnly: cmds[index].ReadOnly,
+		})
+	}
+	return verbs
+}
+
+func (o verbOwners) ownerOf(path []string, plugins []contracts.Plugin) string {
+	for index := range plugins {
+		if o.owns(&plugins[index], path) {
+			return plugins[index].Manifest.Kind
 		}
 	}
-	return ownedBy, shared
+	return ""
 }
 
 func (o verbOwners) owns(plugin *contracts.Plugin, path []string) bool {

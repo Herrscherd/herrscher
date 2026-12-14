@@ -31,14 +31,15 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		t.Fatalf("addApproveCommands: %v", err)
 	}
 	targets := []struct {
-		path  []string
-		param string
+		path      []string
+		param     string
+		separator string
 	}{
-		{[]string{"approve", "mode"}, ""},
-		{[]string{"approve", "mode"}, "mode"},
-		{[]string{"session", "set-mode"}, ""},
-		{[]string{"session", "set-mode"}, "mode"},
-		{[]string{"session", "create"}, "approvals"},
+		{[]string{"approve", "mode"}, "", ", "},
+		{[]string{"approve", "mode"}, "mode", " | "},
+		{[]string{"session", "set-mode"}, "", ", "},
+		{[]string{"session", "set-mode"}, "mode", " | "},
+		{[]string{"session", "create"}, "approvals", ", "},
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		specs, err := reg.Specs(lang)
@@ -47,10 +48,9 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		}
 		for _, target := range targets {
 			text := approvalModeHelpText(t, specs, target.path, target.param)
-			for _, mode := range approval.Modes() {
-				if !strings.Contains(text, mode.String()) {
-					t.Errorf("%v help of %v %q = %q, want the mode %q listed", lang, target.path, target.param, text, mode)
-				}
+			want := approval.ModeNames(target.separator)
+			if !strings.Contains(text, want) {
+				t.Errorf("%v help of %v %q = %q, want the full mode list %q", lang, target.path, target.param, text, want)
 			}
 		}
 	}

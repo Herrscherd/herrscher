@@ -19,6 +19,7 @@ func TestAMemberWithoutTheManageRightRecordsNoShare(t *testing.T) {
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
 	}
+	requireAccessRefusedNotice(t, err)
 	if _, found := store.ShareOf(shareTestConnection, reviewAna); found {
 		t.Fatal("a share was recorded for a member without the Gérer right")
 	}

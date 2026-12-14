@@ -9992,6 +9992,11 @@
     "other": "connection {{.Connection}}"
   },
   {
+    "id": "cli.host.connection.log_none",
+    "description": "Refusal of connection log with no --ref when the caller manages no connection",
+    "other": "herrscher: no connection you can manage"
+  },
+  {
     "id": "cli.host.connection.log_empty",
     "description": "Reply of connection log when no call was recorded for the connection",
     "other": "no call recorded for this connection"

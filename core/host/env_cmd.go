@@ -162,7 +162,7 @@ func (d *envDocument) render(key string) (string, error) {
 		out = append(out, line.key+"="+value)
 	}
 	if key != "" && len(out) == 0 {
-		return "", &envNoSuchKeyError{Key: key}
+		return "", &envMissingError{Key: key, sentinel: errEnvNoSuchKey}
 	}
 	return strings.Join(out, "\n"), nil
 }
@@ -377,26 +377,27 @@ func envGetVerb(path func() string) contracts.Cmd {
 		})
 }
 
-type envNoSuchKeyError struct {
-	Key string
+type envMissingError struct {
+	Key      string
+	sentinel error
 }
 
-func (e *envNoSuchKeyError) Error() string {
-	return errEnvNoSuchKey.Error() + ": " + e.Key
+func (e *envMissingError) Error() string {
+	return e.sentinel.Error()
 }
 
-func (e *envNoSuchKeyError) Unwrap() error {
-	return errEnvNoSuchKey
+func (e *envMissingError) Unwrap() error {
+	return e.sentinel
 }
 
-func (e *envNoSuchKeyError) Notice() contracts.Notice {
+func (e *envMissingError) Notice() contracts.Notice {
 	return (&NotFoundError{Kind: kindVariable, Name: e.Key}).Notice()
 }
 
 func renderEnv(doc envDocument, secrets []string, key string) (string, error) {
 	if key != "" && vault.IsSecretEnv(key) {
 		if !slices.Contains(secrets, key) {
-			return "", errEnvNoSuchSecret
+			return "", &envMissingError{Key: key, sentinel: errEnvNoSuchSecret}
 		}
 		return key + "=" + hiddenEnvValue, nil
 	}
@@ -458,7 +459,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 			}
 			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvUnset, edits, func(doc *envDocument) error {
 				if !doc.unset(key) {
-					return &envNoSuchKeyError{Key: key}
+					return &envMissingError{Key: key, sentinel: errEnvNoSuchKey}
 				}
 				return nil
 			}))
@@ -469,7 +470,7 @@ func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
-				return "", errEnvNoSuchSecret
+				return "", &envMissingError{Key: key, sentinel: errEnvNoSuchSecret}
 			}
 			return "", err
 		}

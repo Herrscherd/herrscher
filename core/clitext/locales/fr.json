@@ -9957,7 +9957,7 @@
   },
   {
     "id": "cli.help.param.connection.group",
-    "description": "Aide de l'option de regroupement de log",
+    "description": "Aide de l'option de regroupement du journal",
     "other": "regrouper les appels par connexion, un bloc par connexion ; sans connexion, toutes celles que vous gérez"
   },
   {
@@ -9975,6 +9975,11 @@
     "id": "cli.host.connection.log_group",
     "description": "Titre d'une connexion dans le journal regroupé",
     "other": "connexion {{.Connection}}"
+  },
+  {
+    "id": "cli.host.connection.log_none",
+    "description": "Refus du journal des connexions sans --ref quand l'appelant ne gère aucune connexion",
+    "other": "herrscher : aucune connexion que vous pouvez gérer"
   },
   {
     "id": "cli.host.connection.log_empty",

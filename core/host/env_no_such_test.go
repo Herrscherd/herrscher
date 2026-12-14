@@ -63,3 +63,20 @@ func TestEnvGetOfAHandWrittenSecretLineDoesNotSayTheFileLacksIt(t *testing.T) {
 		t.Fatalf("env get says the file does not set a line it holds: %v", err)
 	}
 }
+
+func TestEnvNoSuchSecretCarriesTheEntityNotFoundCode(t *testing.T) {
+	_, envFile := useEnvState(t)
+	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "HERRSCHER_OTHER", paramValue: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, verb := range []string{"get", "unset"} {
+		_, err := runEnvVerb(t, envFile, verb, map[string]string{paramKey: "GATEWAY_BOT_TOKEN"})
+		noticed, ok := errors.AsType[contracts.NoticeError](err)
+		if !ok {
+			t.Fatalf("env %s of a secret the vault does not hold = %v, want a refusal that carries a contract code", verb, err)
+		}
+		if got := noticed.Notice().Code; got != contracts.CodeEntityNotFound {
+			t.Fatalf("env %s of a secret the vault does not hold carries code %v, want CodeEntityNotFound", verb, got)
+		}
+	}
+}

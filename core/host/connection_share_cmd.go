@@ -27,6 +27,22 @@ var (
 	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
 )
 
+type connectionRightError struct {
+	sentinel error
+}
+
+func (e connectionRightError) Error() string {
+	return e.sentinel.Error()
+}
+
+func (e connectionRightError) Unwrap() error {
+	return e.sentinel
+}
+
+func (e connectionRightError) Notice() contracts.Notice {
+	return contracts.NoticeOf(contracts.AccessRefused(e.sentinel.Error()))
+}
+
 func requireManage(ctx context.Context, store *state.State, connID string) error {
 	principal := principalOf(ctx)
 	if authz.RoleOf(principal, store.RoleNames()) == authz.RoleOwner {
@@ -34,12 +50,12 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	}
 	person := personOf(store, principal)
 	if person == "" {
-		return errConnectionRight
+		return connectionRightError{sentinel: errConnectionRight}
 	}
 	if managesConnection(store.RightOn(connID, person)) {
 		return nil
 	}
-	return errConnectionRight
+	return connectionRightError{sentinel: errConnectionRight}
 }
 
 func managePermit(ctx context.Context, store *state.State) (string, func(state.Right) bool) {
@@ -67,7 +83,7 @@ func requireRevoke(ctx context.Context, store *state.State, connID, session stri
 	if person != "" && store.PersonOfSession(session) == person {
 		return nil
 	}
-	return errConnectionRight
+	return connectionRightError{sentinel: errConnectionRight}
 }
 
 func grantorOf(ctx context.Context, store *state.State) string {
@@ -146,7 +162,7 @@ func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *c
 	previous, held := store.ShareOf(connID, person)
 	if err := store.PutShareWhen(share, catalog.liveness(messages), actor, permit); err != nil {
 		if errors.Is(err, state.ErrSharePermission) {
-			return "", errConnectionRight
+			return "", connectionRightError{sentinel: errConnectionRight}
 		}
 		return "", connectionStoreError(messages, err, connID)
 	}

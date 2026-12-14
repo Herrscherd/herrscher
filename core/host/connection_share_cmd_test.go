@@ -52,6 +52,7 @@ func TestRevokeRefusesAUserWithoutTheManageRight(t *testing.T) {
 	if !strings.Contains(err.Error(), "Gérer") {
 		t.Fatalf("refusal %q does not name the Gérer right", err)
 	}
+	requireAccessRefusedNotice(t, err)
 }
 
 func TestRevokeRefusesAShareHolderBelowAdministrator(t *testing.T) {

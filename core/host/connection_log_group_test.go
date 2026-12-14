@@ -58,4 +58,44 @@ func TestGroupedLogRefusesAConnectionWithoutTheManageRight(t *testing.T) {
 	if !errors.Is(err, errConnectionLogRight) {
 		t.Fatalf("err = %v, want errConnectionLogRight", err)
 	}
+	requireAccessRefusedNotice(t, err)
+}
+
+func TestGroupedLogWithoutAReferenceListsOnlyTheConnectionTheCallerManages(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	addShareTestConnectionOwnedBy(t, store, connectionLogOtherTestConnection, "ana")
+	relay := shareTestRelay(t, shareTestConnection, connectionLogOtherTestConnection)
+	text, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, groupedLogInput(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var groups []connectionLogGroup
+	if err := json.Unmarshal([]byte(text), &groups); err != nil {
+		t.Fatalf("grouped log is not a JSON array: %v (%q)", err, text)
+	}
+	if len(groups) != 1 || groups[0].Connection != connectionLogOtherTestConnection {
+		t.Fatalf("groups = %+v, want only the connection the caller manages", groups)
+	}
+}
+
+func TestGroupedLogWithoutAManagedConnectionSaysSo(t *testing.T) {
+	store := shareTestStore(t, shareTestConnection)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	relay := shareTestRelay(t, shareTestConnection)
+	_, err := connectionLogText(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, relay, store, groupedLogInput(false))
+	if !errors.Is(err, errConnectionLogNone) {
+		t.Fatalf("err = %v, want errConnectionLogNone", err)
+	}
+}
+
+func requireAccessRefusedNotice(t *testing.T, err error) {
+	t.Helper()
+	noticed, ok := errors.AsType[contracts.NoticeError](err)
+	if !ok {
+		t.Fatalf("err = %v, want a refusal that carries a contract notice", err)
+	}
+	if got := noticed.Notice().Code; got != contracts.CodeAccessRefused {
+		t.Fatalf("notice code = %v, want CodeAccessRefused", got)
+	}
 }

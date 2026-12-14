@@ -31,10 +31,13 @@ const (
 	connLimitParam       = "limit"
 	connGroupParam       = "group"
 	connectionLogDefault = 50
+	connectionLogMaximum = 500
 )
 
 var (
 	errConnectionLimit         = errors.New("herrscher: the connection log limit must be a positive whole number")
+	errConnectionLimitMaximum  = errors.New("herrscher: the connection log limit is capped")
+	errConnectionLogNone       = errors.New("herrscher: no connection you can manage")
 	errConnectionLogRight      = errors.New("herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin")
 	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
@@ -134,14 +137,18 @@ func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages 
 func connectionLogTargets(ctx context.Context, store *state.State, input contracts.Input) ([]string, error) {
 	if connID := optionalConnectionOperand(input); connID != "" {
 		if err := requireManage(ctx, store, connID); err != nil {
-			return nil, errConnectionLogRight
+			return nil, connectionRightError{sentinel: errConnectionLogRight}
 		}
 		return []string{connID}, nil
 	}
 	if !input.Bool(connGroupParam) {
 		return nil, errConnectionRefMissing
 	}
-	return managedConnectionIDs(ctx, store), nil
+	ids := managedConnectionIDs(ctx, store)
+	if len(ids) == 0 {
+		return nil, errConnectionLogNone
+	}
+	return ids, nil
 }
 
 func managedConnectionIDs(ctx context.Context, store *state.State) []string {
@@ -182,9 +189,6 @@ func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang
 	if asJSON {
 		body, err := json.Marshal(groups)
 		return string(body), err
-	}
-	if len(groups) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil), nil
 	}
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
@@ -241,6 +245,9 @@ func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
 		return 0, wrapHost(messages, errConnectionLimit, "connection.limit_invalid", map[string]any{nameParam: value})
+	}
+	if limit > connectionLogMaximum {
+		return 0, wrapHost(messages, errConnectionLimitMaximum, "connection.limit_too_large", map[string]any{nameParam: value, "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }

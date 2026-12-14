@@ -329,8 +329,9 @@ tell a user app from a plugin one, since the contract's bundle has no source fie
 
 An app runs no verb: an action with `run` is refused, so an app shows what it reads and
 changes nothing itself. A binding may read only a read-only verb whose reach is
-`UIReachAll()`: a binding to a write verb, or to a verb whose reach is anything else,
-is refused, even when `UIReachPlugins` names a kind equal to the app's identifier. To refuse an identifier that collides with an installed plugin,
+`UIReachAll()`, as `UIReach.All` tells: a binding to a write verb, or to a verb with
+any other reach, is refused, even when `UIReachPlugins` names a kind equal to the
+app's identifier. To refuse an identifier that collides with an installed plugin,
 the host reads the plugin list, and its error names no plugin. The validated apps are
 cached per person and dropped on each `set` and `delete`. The verbs and their reach are read once
 per process. The plugin list is read again each time the cache is rebuilt, at the first

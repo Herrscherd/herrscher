@@ -38,7 +38,6 @@ const (
 	uiAppFileSuffix       = ".json"
 	uiAppDeclaration      = contracts.UIDeclarationFile
 	uiAppCatalogSuffix    = ".json"
-	uiAnyInterface        = "*"
 )
 
 var (
@@ -395,7 +394,7 @@ func uiAppVerbs(verbs []contracts.UIVerb) []contracts.UIVerb {
 	kept := make([]contracts.UIVerb, len(verbs))
 	for index, verb := range verbs {
 		kept[index] = verb
-		if !verb.Reach.Allows(verb.Owner, uiAnyInterface) {
+		if !verb.Reach.All() {
 			kept[index].Reach = contracts.UIReachNone()
 		}
 	}

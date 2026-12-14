@@ -7401,9 +7401,14 @@
     "other": "ce n'est pas un nom de variable : lettres, chiffres et _, sans chiffre en tête"
   },
   {
+    "id": "cli.host.fault.env_value_too_long",
+    "description": "Error of env set and settings set: a value too long for one line of the env file",
+    "other": "une valeur aussi longue ne tient pas sur une ligne du fichier d'environnement"
+  },
+  {
     "id": "cli.host.fault.env_value",
     "description": "Error of env set: a value on several lines",
-    "other": "une valeur ne contient pas de saut de ligne"
+    "other": "une valeur ne contient ni saut de ligne ni octet NUL"
   },
   {
     "id": "cli.host.fault.env_no_file",
@@ -7424,6 +7429,66 @@
     "id": "cli.host.fault.secret_from_session",
     "description": "Error of env set: a session tried to write a secret",
     "other": "une session n'écrit jamais un secret ni une variable qu'elle ne peut pas relire : demandez à l'opérateur avec `env request`"
+  },
+  {
+    "id": "cli.host.fault.settings_no_plugin",
+    "description": "Error of a settings verb shown to the operator (settings_no_plugin)",
+    "other": "aucun plugin installé n'a ce genre"
+  },
+  {
+    "id": "cli.host.fault.settings_undeclared",
+    "description": "Error of a settings verb shown to the operator (settings_undeclared)",
+    "other": "le plugin ne déclare aucun réglage avec cette clé"
+  },
+  {
+    "id": "cli.host.fault.settings_no_env",
+    "description": "Error of a settings verb shown to the operator (settings_no_env)",
+    "other": "le réglage ne nomme aucune variable d'environnement, donc le démon n'a nulle part où garder sa valeur"
+  },
+  {
+    "id": "cli.host.fault.settings_no_value",
+    "description": "Error of a settings verb shown to the operator (settings_no_value)",
+    "other": "donnez la valeur en troisième argument : une chaîne vide efface le réglage"
+  },
+  {
+    "id": "cli.host.fault.settings_session",
+    "description": "Error of a settings verb shown to the operator (settings_session)",
+    "other": "une session ne lit ni ne règle jamais un réglage de plugin : demandez à l'opérateur"
+  },
+  {
+    "id": "cli.host.fault.setting_secret_name",
+    "description": "Error of a settings verb shown to the operator (setting_secret_name)",
+    "other": "un réglage secret doit porter un nom de variable secrète, comme un nom finissant par _TOKEN : sinon sa valeur resterait en clair dans le fichier de réglages"
+  },
+  {
+    "id": "cli.host.fault.setting_required",
+    "description": "Error of a settings verb shown to the operator (setting_required)",
+    "other": "ce réglage est obligatoire et n'a pas de défaut, il ne peut donc pas être effacé"
+  },
+  {
+    "id": "cli.host.fault.setting_url",
+    "description": "Error of a settings verb shown to the operator (setting_url)",
+    "other": "un réglage url prend une URL absolue en http ou https avec un hôte"
+  },
+  {
+    "id": "cli.host.fault.setting_number",
+    "description": "Error of a settings verb shown to the operator (setting_number)",
+    "other": "un réglage number prend un nombre décimal fini"
+  },
+  {
+    "id": "cli.host.fault.setting_duration",
+    "description": "Error of a settings verb shown to the operator (setting_duration)",
+    "other": "un réglage duration prend une durée comme 30s ou 5m"
+  },
+  {
+    "id": "cli.host.fault.setting_bool",
+    "description": "Error of a settings verb shown to the operator (setting_bool)",
+    "other": "un réglage bool prend true ou false"
+  },
+  {
+    "id": "cli.host.fault.setting_choice",
+    "description": "Error of a settings verb shown to the operator (setting_choice)",
+    "other": "un réglage choice prend l'une de ses valeurs déclarées, un réglage multi une liste séparée par des virgules, sans répétition"
   },
   {
     "id": "cli.host.fault.session_origin_forged",
@@ -10287,6 +10352,36 @@
   {"id": "cli.help.param.ui.app_id", "description": "l'identifiant de l'app, en minuscules, chiffres et tirets", "other": "l'identifiant de l'app, en minuscules, chiffres et tirets"},
   {"id": "cli.help.param.ui.app", "description": "le document de l'app : {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}", "other": "le document de l'app : {\"declaration\": ui.json, \"catalog\": {\"en\": [...], \"fr\": [...]}}"},
   {
+    "id": "cli.help.cmd.settings.describe",
+    "description": "Help of the command settings describe",
+    "other": "afficher les réglages déclarés par un plugin, avec leur type, leur défaut et leurs choix, en JSON"
+  },
+  {
+    "id": "cli.help.cmd.settings.get",
+    "description": "Help of the command settings get",
+    "other": "afficher la valeur courante de chaque réglage d'un plugin, en JSON ; un secret dit seulement s'il est posé"
+  },
+  {
+    "id": "cli.help.cmd.settings.set",
+    "description": "Help of the command settings set",
+    "other": "écrire un réglage d'un plugin, vérifié contre sa déclaration ; une valeur vide l'efface, et le plugin le lit à son prochain démarrage"
+  },
+  {
+    "id": "cli.help.param.settings.plugin",
+    "description": "Help of the param plugin of settings verbs",
+    "other": "le genre du plugin dont on veut les réglages"
+  },
+  {
+    "id": "cli.help.param.settings.key",
+    "description": "Help of the param key of settings set",
+    "other": "la clé du réglage, telle que settings describe l'affiche"
+  },
+  {
+    "id": "cli.help.param.settings.value",
+    "description": "Help of the param value of settings set",
+    "other": "la valeur à garder, vérifiée selon le type du réglage ; un secret part au coffre et ne revient jamais à un client"
+  },
+  {
     "id": "cli.host.fault.ui_profile_too_large",
     "description": "Error of a host command shown to the operator (interface profile too large)",
     "other": "le profil d'interface dépasse 256 Kio"
@@ -10391,6 +10486,11 @@
     "id": "cli.usage.ui.verbs",
     "description": "Ligne d'usage : les verbes d'interface",
     "other": "contributions d'interface, catalogue et préférences"
+  },
+  {
+    "id": "cli.usage.settings.verbs",
+    "description": "Ligne d'usage : les verbes de réglages",
+    "other": "verbes de réglages : décrire, lire et écrire les réglages d'un plugin"
   },
   {
     "id": "cli.usage.set.verbs",

@@ -86,31 +86,6 @@ func requireNoContact(t *testing.T, trace string) {
 	}
 }
 
-func TestPullRequestBranchCheckRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
-	for _, tc := range redirectCases() {
-		t.Run(tc.name, func(t *testing.T) {
-			dir, bare, decoy := redirectFixture(t)
-			tc.setup(t, dir, bare, decoy)
-			trace := traceGit(t)
-			ctx := WithLocalOperator(t.Context())
-			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-			repo, err := prOriginRepo(ctx, dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			credentials, err := coveringGate(t, prFixtureRepository).ForgeCredentials(ctx, connectorCallerOf(st, principalOf(ctx)), repo, contracts.EffectSend)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = endPRs(t, st, &sessionNotices{}).pushedBranch(ctx, i18n.English, dir, repo, credentials)
-			if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
-				t.Fatalf("pushedBranch through a redirected origin = %v, want %q", err, want)
-			}
-			requireNoContact(t, trace)
-		})
-	}
-}
-
 func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 	for _, tc := range redirectCases() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,6 +122,7 @@ func TestPullRequestOpenRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, bare, decoy := redirectFixture(t)
 			tc.setup(t, dir, bare, decoy)
+			trace := traceGit(t)
 			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
 			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
 			opened := 0
@@ -157,6 +133,7 @@ func TestPullRequestOpenRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 			if len(gate.calls) != 0 || opened != 0 {
 				t.Fatalf("open through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
 			}
+			requireNoContact(t, trace)
 		})
 	}
 }

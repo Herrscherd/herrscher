@@ -264,9 +264,6 @@ func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, di
 	if err != nil || branch == "" {
 		return "", p.messages.Failure(language, errPRBranchUnpushed, errPRBranchUnpushed.key, clitext.Params{clitext.ParamBranch: "HEAD"})
 	}
-	if refusal := p.refusePRRedirection(ctx, language, dir); refusal != nil {
-		return "", refusal
-	}
 	env, err := forge.GitEnvironment(ctx, credentials, repo.Host())
 	if err != nil {
 		return "", p.failure(language, err)

@@ -32,5 +32,4 @@ const (
 	keyStatus       = "status"
 	authorSeed      = "seed"
 	valueTrue       = "true"
-	homeTerminalID  = "terminal"
 )

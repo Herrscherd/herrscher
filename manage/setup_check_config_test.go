@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func configFile(t *testing.T, body string) string {
@@ -20,7 +21,7 @@ func configFile(t *testing.T, body string) string {
 
 func TestSetupCheckReportsTheConfigValuesTheDaemonIgnores(t *testing.T) {
 	section, troubled := configCheck(clitext.NewMessages(), configFile(t, `{"compactAt": 150, "approvals": {"pluginWrites": "alow"}}`))
-	if !troubled || section.Tone != checkWarning {
+	if !troubled || section.Tone != host.SetupToneWarning {
 		t.Fatalf("section = %+v, want a warning", section)
 	}
 	for _, want := range []string{`compactAt "150" read as unset`, `approvals.pluginWrites "alow" read as ask`} {
@@ -35,7 +36,7 @@ func TestSetupCheckReportsTheConfigValuesTheDaemonIgnores(t *testing.T) {
 
 func TestSetupCheckReportsAConfigFileTheDaemonCannotStartWithAsBroken(t *testing.T) {
 	section, troubled := configCheck(clitext.NewMessages(), configFile(t, `{"compactAt": 70,`))
-	if !troubled || section.Tone != checkBad || !(SetupReport{Sections: []SectionCheck{section}}).Broken() {
+	if !troubled || section.Tone != host.SetupToneBad || !(SetupReport{Sections: []SectionCheck{section}}).Broken() {
 		t.Fatalf("section = %+v, want a broken report", section)
 	}
 }

@@ -130,7 +130,7 @@ func applyUsageArg(messages *clitext.Messages, lang i18n.Language, opts *usageOp
 		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: usageVerb, clitext.ParamName: strconv.Quote(name)})
 	}
 	if !isUsageView(name) {
-		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: strings.Join(usageViews(), ", ")})
+		return renderError(messages, lang, errUnknownArgument, clitext.SpendModeUnknown, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamViews: clitext.Enumeration(usageViews())})
 	}
 	opts.view = name
 	return nil
@@ -150,13 +150,6 @@ func validateUsageOptions(messages *clitext.Messages, lang i18n.Language, opts u
 
 func usageViews() []string {
 	return []string{usageViewLimits, usageViewCost, usageViewTokens, usageViewCompact}
-}
-
-func usageHelpParams(help clitext.Key) clitext.Params {
-	if help == clitext.UsageUsage {
-		return clitext.Params{clitext.ParamViews: clitext.Enumeration(usageViews())}
-	}
-	return nil
 }
 
 func isUsageView(name string) bool {

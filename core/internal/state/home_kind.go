@@ -1,5 +1,11 @@
 package state
 
+// HomeCategory is the home type of a Discord category, which holds new conversations.
+const HomeCategory = "category"
+
+// HomeForum is the home type of a forum channel, which holds new posts.
+const HomeForum = "forum"
+
 // HomeTerminal is the home type of the terminal, the place sessions run with no chat platform.
 const HomeTerminal = "terminal"
 
@@ -7,16 +13,21 @@ const HomeTerminal = "terminal"
 type HomeKind struct {
 	chatless      bool
 	channelsUnder bool
-}
-
-var homeKinds = map[string]HomeKind{
-	"category":   {channelsUnder: true},
-	HomeTerminal: {chatless: true, channelsUnder: true},
+	forumPosts    bool
+	canBeHome     bool
 }
 
 // KindOfHome returns the declaration of a home type. A type it does not declare has every capability off.
 func KindOfHome(homeType string) HomeKind {
-	return homeKinds[homeType]
+	switch homeType {
+	case HomeCategory:
+		return HomeKind{channelsUnder: true, canBeHome: true}
+	case HomeForum:
+		return HomeKind{forumPosts: true, canBeHome: true}
+	case HomeTerminal:
+		return HomeKind{chatless: true, channelsUnder: true}
+	}
+	return HomeKind{}
 }
 
 // HasChatGateway reports whether a chat gateway serves the home.
@@ -24,3 +35,9 @@ func (k HomeKind) HasChatGateway() bool { return !k.chatless }
 
 // OpensChannels reports whether sessions open their channels under the home.
 func (k HomeKind) OpensChannels() bool { return k.channelsUnder }
+
+// PostsToForum reports whether sessions open their conversations as posts of the home.
+func (k HomeKind) PostsToForum() bool { return k.forumPosts }
+
+// CanBeHome reports whether an operator may set a conversation of this type as the home.
+func (k HomeKind) CanBeHome() bool { return k.canBeHome }

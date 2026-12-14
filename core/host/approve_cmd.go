@@ -277,18 +277,6 @@ func approveModeUsageError(cliMessages *clitext.Messages, lang i18n.Language) er
 	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: approval.ModeNames("|")}), cause: approveModeSyntaxError{}}
 }
 
-func addApprovalModeHelp(reg *cli.Registry) {
-	reg.SetHelpParams(clitext.CmdHelpApproveMode, approvalModeHelpParams(", "))
-	reg.SetHelpParams(clitext.CmdHelpSessionSetMode, approvalModeHelpParams(", "))
-	reg.SetHelpParams(clitext.CmdParamSessionCreateApprovals, approvalModeHelpParams(", "))
-	reg.SetHelpParams(clitext.CmdParamApproveModeMode, approvalModeHelpParams(" | "))
-	reg.SetHelpParams(clitext.CmdParamSessionSetModeMode, approvalModeHelpParams(" | "))
-}
-
-func approvalModeHelpParams(sep string) clitext.Params {
-	return clitext.Params{clitext.ParamModes: approval.ModeNames(sep)}
-}
-
 func unknownApproveModeError(cliMessages *clitext.Messages, lang i18n.Language, mode string) error {
 	params := clitext.Params{clitext.ParamMode: mode, clitext.ParamModes: approval.ModeNames(", ")}
 	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUnknown, params), cause: &unknownModeError{Mode: mode}}

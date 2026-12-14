@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 )
 
@@ -18,38 +19,28 @@ const (
 	PausedCohortCost
 	PausedCohortTokens
 	PausedWorkdirGone
-	pauseReasonEnd
 )
-
-var pauseReasonTable = []struct {
-	reason PauseReason
-	text   string
-}{
-	{PausedCost, "cost"},
-	{PausedTokens, "tokens"},
-	{PausedCohortCost, "cohort_cost"},
-	{PausedCohortTokens, "cohort_tokens"},
-	{PausedWorkdirGone, "workdir_missing"},
-}
 
 // PauseReasons lists every pause reason, in the order of their values.
 func PauseReasons() []PauseReason {
-	reasons := make([]PauseReason, 0, len(pauseReasonTable))
-	for _, row := range pauseReasonTable {
-		reasons = append(reasons, row.reason)
-	}
-	return reasons
+	return []PauseReason{PausedCost, PausedTokens, PausedCohortCost, PausedCohortTokens, PausedWorkdirGone}
 }
 
 // String is the text form stored in the state file and shown to the operator.
 func (r PauseReason) String() string {
-	if r == 0 {
+	switch r {
+	case 0:
 		return ""
-	}
-	for _, row := range pauseReasonTable {
-		if row.reason == r {
-			return row.text
-		}
+	case PausedCost:
+		return "cost"
+	case PausedTokens:
+		return "tokens"
+	case PausedCohortCost:
+		return "cohort_cost"
+	case PausedCohortTokens:
+		return "cohort_tokens"
+	case PausedWorkdirGone:
+		return "workdir_missing"
 	}
 	return "pause(" + strconv.Itoa(int(r)) + ")"
 }
@@ -59,9 +50,9 @@ func ParsePauseReason(text string) (PauseReason, error) {
 	if text == "" {
 		return 0, nil
 	}
-	for _, row := range pauseReasonTable {
-		if row.text == text {
-			return row.reason, nil
+	for _, reason := range PauseReasons() {
+		if reason.String() == text {
+			return reason, nil
 		}
 	}
 	return 0, fmt.Errorf("%w: %q", errUnknownPauseReason, text)
@@ -69,8 +60,8 @@ func ParsePauseReason(text string) (PauseReason, error) {
 
 // MarshalText writes the text form of the reason.
 func (r PauseReason) MarshalText() ([]byte, error) {
-	if _, err := ParsePauseReason(r.String()); err != nil {
-		return nil, err
+	if r != 0 && !slices.Contains(PauseReasons(), r) {
+		return nil, fmt.Errorf("%w: %d", errUnknownPauseReason, uint8(r))
 	}
 	return []byte(r.String()), nil
 }

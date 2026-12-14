@@ -386,13 +386,13 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 }
 
 func parseSessionLangChoice(raw string) (i18n.Language, bool, bool) {
-	switch raw {
-	case "", language.Auto:
+	if raw == "" || raw == language.Auto {
 		return 0, true, true
-	case "en":
-		return i18n.English, false, true
-	case "fr":
-		return i18n.French, false, true
+	}
+	for _, lang := range i18n.Languages() {
+		if raw == lang.String() {
+			return lang, false, true
+		}
 	}
 	return 0, false, false
 }

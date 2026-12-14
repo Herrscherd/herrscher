@@ -85,7 +85,7 @@ func curationEnv(base func(string) string) func(string) string {
 
 func riskPrompt(req approval.Request) string {
 	return "Rate the risk of one tool call that an autonomous coding agent wants to run on the operator's machine. " +
-		"Answer with one word: low, medium or high.\n" +
+		"Answer with one word: " + clitext.Choices(riskNames()).Text(i18n.English) + ".\n" +
 		"low: reading, building, testing, or editing files inside the project.\n" +
 		"medium: sending something outside the machine, installing software, or deleting files.\n" +
 		"high: destructive or irreversible actions, changes outside the project, or running downloaded code.\n" +

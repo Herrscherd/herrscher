@@ -16,7 +16,8 @@ import (
 func sessionBannerNotice(repo, name, worktree, branch, cmd, modelID string, shared bool) contracts.Notice {
 	args := []contracts.Arg{contracts.Text(noticeNameParam, name)}
 	if repo != "" {
-		args = append(args,
+		args = append(
+			args,
 			contracts.Text(noticeProjectParam, filepath.Base(repo)),
 			contracts.Text(noticeRepoParam, " ("+fmt.Sprintf("%#q", repo)+")"),
 		)
@@ -102,12 +103,12 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 			return channelSlot{}, h.labelled("create channel", clitext.HostErrCreateChannel, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
-	case req.home.Type == forumKind:
+	case state.KindOfHome(req.home.Type).PostsToForum():
 		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
 			return channelSlot{}, h.labelled("create forum post", clitext.HostErrCreateForumPost, err)
 		}
-		return channelSlot{id: chID, owned: true, typ: forumKind}, nil
+		return channelSlot{id: chID, owned: true, typ: req.home.Type}, nil
 	default:
 		return channelSlot{}, &UnsupportedHomeTypeError{Type: req.home.Type}
 	}

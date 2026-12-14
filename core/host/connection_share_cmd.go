@@ -24,8 +24,12 @@ const (
 var (
 	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
 	errConnectionShareTarget = errors.New("herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
+	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are " + clitext.Choices(connectionLevelNames()).Text(i18n.English))
 )
+
+func connectionLevelNames() []string {
+	return []string{string(contracts.LevelRead), string(contracts.LevelWrite), string(contracts.LevelSend), string(contracts.LevelAdmin)}
+}
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {
 	principal := principalOf(ctx)

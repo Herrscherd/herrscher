@@ -55,10 +55,10 @@ type BudgetCheck struct {
 func (h *Handler) BudgetGate() *SessionBudgetGate { return &SessionBudgetGate{h: h} }
 
 // Check answers both budget questions from one transcript fold: the reason the
-// session must pause ("" = it may run), and, for the turn about to start, how
-// many tokens it may spend before a token cap trips, with capped false when no
-// token cap applies. On a trip it persists PausedReason so the session comes
-// back paused across reloads.
+// session must pause, and, for the turn about to start, how many tokens it may
+// spend before a token cap trips, with capped false when no token cap applies.
+// On a trip it persists PausedReason so the session comes back paused across
+// reloads.
 //
 // The headroom is what the host watches the live counter against, so a single
 // runaway turn is cut mid-flight instead of only being caught at a boundary it

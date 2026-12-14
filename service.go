@@ -6,8 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,9 +26,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 		return serviceUsageError(messages, lang)
 	}
 	sub := args[0]
-	switch sub {
-	case cmdInstall, cmdUninstall, cmdStatus, cmdRestart, cmdUpdate:
-	default:
+	if !slices.Contains(serviceSubcommands(), sub) {
 		return unknownSubcommand(messages, lang, sub)
 	}
 
@@ -87,11 +85,11 @@ func serviceSubcommands() []string {
 }
 
 func serviceUsageError(messages *clitext.Messages, lang i18n.Language) error {
-	return messages.Failure(lang, errServiceUsage, clitext.ServiceUsage, clitext.Params{clitext.ParamSubcommands: strings.Join(serviceSubcommands(), "|")})
+	return messages.Failure(lang, errServiceUsage, clitext.ServiceUsage, clitext.Params{clitext.ParamSubcommands: clitext.Pipes(serviceSubcommands())})
 }
 
 func unknownSubcommand(messages *clitext.Messages, lang i18n.Language, sub string) error {
-	return messages.Failure(lang, errUnknownSubcommand, clitext.ServiceUnknownSubcommand, clitext.Params{clitext.ParamName: strconv.Quote(sub), clitext.ParamSubcommands: strings.Join(serviceSubcommands(), "|")})
+	return messages.Failure(lang, errUnknownSubcommand, clitext.ServiceUnknownSubcommand, clitext.Params{clitext.ParamName: strconv.Quote(sub), clitext.ParamSubcommands: clitext.Pipes(serviceSubcommands())})
 }
 
 func unexpectedArgument(messages *clitext.Messages, lang i18n.Language, sub, arg string) error {

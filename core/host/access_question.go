@@ -37,7 +37,7 @@ var (
 	errAccessDenied           = errors.New("herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
 	errAccessNotOwner         = errors.New("herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question")
 	errAccessSessionScope     = errors.New("herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer")
+	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection, the levels are " + clitext.Choices(connectionLevelNames()).Text(i18n.English))
 )
 
 type accessScope uint8
@@ -467,7 +467,7 @@ func requestLevelOf(messages *hostMessages, input contracts.Input) (contracts.Le
 	if level := contracts.Level(raw); slices.Contains(offered, level) {
 		return level, nil
 	}
-	return "", wrapHost(messages, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, nil)
+	return "", wrapHost(messages, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())})
 }
 
 func offeredLevels() []contracts.Level {

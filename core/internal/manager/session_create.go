@@ -151,7 +151,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	options, err := h.parseSessionOptions(input, terminalOnly)
+	options, err := h.parseSessionOptions(input, home)
 	if err != nil {
 		return createRequest{}, err
 	}
@@ -204,7 +204,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted string, terminalOnly bool) (state.HomeRef, channelAdmin, error) {
 	home, admin := h.st.Home, h.d
 	if terminalOnly && h.td != nil {
-		home = state.HomeRef{ID: terminalPlace, Type: state.HomeTerminal}
+		home = state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}
 		admin = h.td
 	}
 	under, ok := input.Lookup("under")
@@ -227,7 +227,7 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 	if err != nil {
 		return state.HomeRef{}, nil, h.labelled("inspect channel", clitext.HostErrInspectChannel, err)
 	}
-	if kind != categoryKind && kind != forumKind {
+	if !state.KindOfHome(kind).CanBeHome() {
 		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel-id)"}
 	}
 	return state.HomeRef{ID: under, Type: kind}, admin, nil

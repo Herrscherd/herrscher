@@ -17,32 +17,36 @@ type joinWords struct {
 	last    string
 }
 
-var (
-	alternativesIn = map[i18n.Language]joinWords{
-		i18n.English: {between: ", ", last: " or "},
-		i18n.French:  {between: ", ", last: " ou "},
+func alternativesIn(lang i18n.Language) joinWords {
+	if lang == i18n.French {
+		return joinWords{between: ", ", last: " ou "}
 	}
-	enumerationIn = map[i18n.Language]joinWords{
-		i18n.English: {between: ", ", last: " and "},
-		i18n.French:  {between: ", ", last: " et "},
+	return joinWords{between: ", ", last: " or "}
+}
+
+func enumerationIn(lang i18n.Language) joinWords {
+	if lang == i18n.French {
+		return joinWords{between: ", ", last: " et "}
 	}
-)
+	return joinWords{between: ", ", last: " and "}
+}
 
 // Text lists the alternatives in lang, as "a, b or c" in English and "a, b ou c" in French.
 func (c Choices) Text(lang i18n.Language) string {
-	return joinIn(alternativesIn, lang, c)
+	return joinItems(alternativesIn(lang), c)
 }
 
 // Text lists the words in lang, as "a, b and c" in English and "a, b et c" in French.
 func (e Enumeration) Text(lang i18n.Language) string {
-	return joinIn(enumerationIn, lang, e)
+	return joinItems(enumerationIn(lang), e)
 }
 
-func joinIn(table map[i18n.Language]joinWords, lang i18n.Language, items []string) string {
-	words, known := table[lang]
-	if !known {
-		words = table[i18n.English]
-	}
+// Pipes writes the words of a command line syntax one after another, separated by "|", as in "install|status".
+func Pipes(words []string) string {
+	return strings.Join(words, "|")
+}
+
+func joinItems(words joinWords, items []string) string {
 	switch len(items) {
 	case 0:
 		return ""

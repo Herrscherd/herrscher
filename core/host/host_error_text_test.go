@@ -41,14 +41,14 @@ func TestEveryHostSentinelIsInTheErrorTable(t *testing.T) {
 func TestEveryHostErrorHasItsTextInEveryLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
 	for _, known := range hostErrorKeys() {
-		english, err := messages.Text(i18n.English, clitext.Key(known.key), listParamsOf(clitext.Key(known.key)))
+		english, err := messages.Text(i18n.English, clitext.Key(known.key), known.params)
 		if err != nil {
 			t.Fatalf("%s in english: %v", known.key, err)
 		}
 		if english != known.sentinel.Error() {
 			t.Errorf("%s: english %q does not match the sentinel %q", known.key, english, known.sentinel.Error())
 		}
-		french, err := messages.Text(i18n.French, clitext.Key(known.key), listParamsOf(clitext.Key(known.key)))
+		french, err := messages.Text(i18n.French, clitext.Key(known.key), known.params)
 		if err != nil {
 			t.Fatalf("%s in french: %v", known.key, err)
 		}
@@ -182,7 +182,7 @@ func hostErrorKeysBodies(file *ast.File) []*ast.BlockStmt {
 
 func recordTableEntry(node ast.Node, names map[string]bool) {
 	pair, ok := node.(*ast.CompositeLit)
-	if !ok || len(pair.Elts) != 2 {
+	if !ok || len(pair.Elts) < 2 {
 		return
 	}
 	if ident, ok := pair.Elts[0].(*ast.Ident); ok {

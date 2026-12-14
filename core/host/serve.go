@@ -134,9 +134,8 @@ type Options struct {
 	ConfigPath string
 }
 
-// HomeRef is the seed home channel from config.json: a channel id and its kind
-// ("category" | "forum"). Kept platform-neutral so the caller need not import the
-// internal state package.
+// HomeRef is the seed home channel from config.json: a channel id and its kind.
+// Kept platform-neutral so the caller need not import the internal state package.
 type HomeRef struct {
 	ID   string
 	Type string
@@ -342,7 +341,7 @@ func seedTerminalHome(hostState *state.State) {
 	if hostState.Home.ID != "" {
 		return
 	}
-	logCleanup(hostState.SetHome(state.HomeRef{ID: homeTerminalID, Type: state.HomeTerminal}))
+	logCleanup(hostState.SetHome(state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}))
 }
 
 func startRemotePluginHosts(ctx context.Context, self string, remote map[contracts.Category]bool, log *slog.Logger) {

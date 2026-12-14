@@ -38,12 +38,16 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 	translator := messages.For(lang)
 	platform := platformtext.For(lang)
 
-	row := func(value string, help clitext.Key) string {
+	row := func(value string, help clitext.Key, params ...clitext.Params) string {
 		pad := usageColumn - len([]rune(value))
 		if pad < 1 {
 			pad = 1
 		}
-		return "    " + verb.Render(value) + strings.Repeat(" ", pad) + hint.Render(translator.Text(help, usageHelpParams(help)))
+		var values clitext.Params
+		if len(params) > 0 {
+			values = params[0]
+		}
+		return "    " + verb.Render(value) + strings.Repeat(" ", pad) + hint.Render(translator.Text(help, values))
 	}
 
 	group := func(title clitext.Key, rows ...string) string {
@@ -101,7 +105,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			clitext.UsageGroupDaemon,
 			row("serve", clitext.UsageServe),
 			row("bridge  --cmd '<command>'", clitext.UsageBridge),
-			row("service <install|uninstall|…>", clitext.UsageService),
+			row("service <"+clitext.Pipes(serviceSubcommands())+">", clitext.UsageService),
 			row("proxy   <command|events>", clitext.UsageProxy),
 		),
 		"",
@@ -111,7 +115,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("health", clitext.UsageHealth),
 			row("routes", clitext.UsageRoutes),
 			row("whoami", clitext.UsageWhoami),
-			row("usage", clitext.UsageUsage),
+			row("usage", clitext.UsageUsage, clitext.Params{clitext.ParamViews: clitext.Enumeration(usageViews())}),
 		),
 		"",
 	}
@@ -144,7 +148,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 	return err
 }
 
-func pluginFamilyRows(row func(string, clitext.Key) string) []string {
+func pluginFamilyRows(row func(string, clitext.Key, ...clitext.Params) string) []string {
 	plugins := contracts.Default.Connectors()
 	connectors := make([]*contracts.Connector, 0, len(plugins))
 	for index := range plugins {
@@ -171,5 +175,5 @@ func pluginCommandSummary(connector *contracts.Connector) string {
 		}
 		names = append(names, operation.Name)
 	}
-	return connector.Family() + " <" + strings.Join(names, "|") + ">"
+	return connector.Family() + " <" + clitext.Pipes(names) + ">"
 }

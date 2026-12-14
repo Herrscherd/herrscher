@@ -49,6 +49,9 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		for _, target := range targets {
 			text := approvalModeHelpText(t, specs, target.path, target.param)
 			want := approval.ModeNames(target.separator)
+			if target.separator == ", " {
+				want = modeListIn(t, lang)
+			}
 			if !strings.Contains(text, want) {
 				t.Errorf("%v help of %v %q = %q, want the full mode list %q", lang, target.path, target.param, text, want)
 			}
@@ -73,4 +76,14 @@ func approvalModeHelpText(t *testing.T, specs []cli.Spec, path []string, param s
 	}
 	t.Fatalf("no help for %v %q", path, param)
 	return ""
+}
+
+func modeListIn(t *testing.T, lang i18n.Language) string {
+	t.Helper()
+	modes := approval.Modes()
+	names := make([]string, 0, len(modes))
+	for _, mode := range modes {
+		names = append(names, mode.String())
+	}
+	return clitext.Choices(names).Text(lang)
 }

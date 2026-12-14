@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -45,7 +44,7 @@ func setupSections(available setupModules) map[string]setupScreen {
 
 func sectionList(available setupModules) string {
 	names := slices.Sorted(maps.Keys(setupSections(available)))
-	return strings.Join(names, "|")
+	return clitext.Pipes(names)
 }
 
 // SetupCmd configures the host. On a terminal it opens the interactive setup:

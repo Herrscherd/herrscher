@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
@@ -62,7 +63,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if !errors.Is(err, errUnsupportedLang) {
 		t.Fatalf("setSessionLang(klingon) = %v, want errUnsupportedLang", err)
 	}
-	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.unsupported_lang"), listParamsOf(clitext.Key("cli.host.fault.unsupported_lang")))
+	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.unsupported_lang"), clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())})
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
@@ -81,7 +82,7 @@ func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"cli.host.fault.no_pending_choice", "cli.host.fault.unsupported_lang"} {
-		phrase, textErr := clitext.Text(i18n.French, clitext.Key(key), listParamsOf(clitext.Key(key)))
+		phrase, textErr := clitext.Text(i18n.French, clitext.Key(key), langParamsFor(key))
 		if textErr != nil {
 			t.Fatal(textErr)
 		}
@@ -127,4 +128,11 @@ func TestSessionLangUnknownSessionIsANotFoundNotice(t *testing.T) {
 	if fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Name/1=ghost"}) {
 		t.Fatalf("notice args = %v, want the session name ghost", describeNoticeArgs(notice.Args))
 	}
+}
+
+func langParamsFor(key string) clitext.Params {
+	if key == "cli.host.fault.unsupported_lang" {
+		return clitext.Params{clitext.ParamChoices: clitext.Choices(language.Settings())}
+	}
+	return nil
 }

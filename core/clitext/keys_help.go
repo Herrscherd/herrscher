@@ -594,7 +594,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionShellCmd:               nil,
 		CmdParamSessionShellName:              nil,
 		CmdParamSessionSwitchCmd:              nil,
-		CmdParamSessionSwitchHandoff:          nil,
+		CmdParamSessionSwitchHandoff:          {ParamChoices},
 		CmdParamSessionSwitchModel:            nil,
 		CmdParamSessionSwitchName:             nil,
 		CmdParamSessionSwitchVendor:           nil,

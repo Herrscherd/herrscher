@@ -36,7 +36,7 @@ const (
 	accessSendName  = "send"
 )
 
-// UnknownAccessError reports an access level that is none of none, read, write and send.
+// UnknownAccessError reports an access level that names none of the access levels.
 type UnknownAccessError struct {
 	Value string
 }

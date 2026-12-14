@@ -9,10 +9,16 @@ const maxGateways = 16
 
 var gatewayKindRe = regexp.MustCompile(`^[a-z0-9_-]+$`)
 
-// ParseGateways turns the gateways flag into the ordered gateway set of a session.
-func ParseGateways(list string, terminalOnly bool, defaults []string) []string {
+// ParseGateways turns the gateways flag into the ordered gateway set of a session. A home with no chat gateway has none, so a list given for it is refused.
+func ParseGateways(list string, hasChatGateway bool, defaults []string) ([]string, error) {
+	if !hasChatGateway {
+		if strings.TrimSpace(list) == "" {
+			return nil, nil
+		}
+		return nil, &InvalidValueError{Field: "gateways", Value: list, Hint: "this home has no chat gateway, so a session in it takes none"}
+	}
 	if strings.TrimSpace(list) == "" {
-		return gatewayDefault(terminalOnly, defaults)
+		return append([]string(nil), defaults...), nil
 	}
 	out := make([]string, 0, maxGateways)
 	seen := make(map[string]bool)
@@ -28,14 +34,7 @@ func ParseGateways(list string, terminalOnly bool, defaults []string) []string {
 		}
 	}
 	if len(out) > 0 {
-		return out
+		return out, nil
 	}
-	return gatewayDefault(terminalOnly, defaults)
-}
-
-func gatewayDefault(terminalOnly bool, defaults []string) []string {
-	if terminalOnly {
-		return []string{terminalPlace}
-	}
-	return append([]string(nil), defaults...)
+	return append([]string(nil), defaults...), nil
 }

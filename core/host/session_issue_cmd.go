@@ -132,6 +132,10 @@ func (p sessionPRs) writer(target issueTarget) (contracts.IssueWriter, error) {
 	return writer, nil
 }
 
+func issueStateNames() []string {
+	return []string{issueStateOpen, issueStateClosed}
+}
+
 func (p sessionPRs) issueQuery(language i18n.Language, input contracts.Input) (contracts.IssueQuery, error) {
 	query := contracts.IssueQuery{Labels: splitLabels(input.Get(paramLabels))}
 	switch strings.ToLower(strings.TrimSpace(input.Get(paramState))) {
@@ -140,7 +144,7 @@ func (p sessionPRs) issueQuery(language i18n.Language, input contracts.Input) (c
 	case issueStateClosed:
 		query.State = contracts.IssueClosed
 	default:
-		return contracts.IssueQuery{}, p.messages.Failure(language, errIssueState, errIssueState.key, clitext.Params{clitext.ParamState: escapeLine(input.Get(paramState))})
+		return contracts.IssueQuery{}, p.messages.Failure(language, errIssueState, errIssueState.key, clitext.Params{clitext.ParamState: escapeLine(input.Get(paramState)), clitext.ParamChoices: clitext.Choices(issueStateNames())})
 	}
 	return query, nil
 }

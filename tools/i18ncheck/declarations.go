@@ -102,7 +102,7 @@ func keyedSentinelNames(parsed []*ast.File) map[string]bool {
 
 func keyedSentinelName(node ast.Node) (string, bool) {
 	pair, ok := node.(*ast.CompositeLit)
-	if !ok || len(pair.Elts) != 2 {
+	if !ok || len(pair.Elts) < 2 || len(pair.Elts) > 3 {
 		return "", false
 	}
 	name, isIdent := pair.Elts[0].(*ast.Ident)

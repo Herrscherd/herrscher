@@ -45,7 +45,7 @@ func (d Decision) String() string {
 }
 
 // ParseDecision reads a decision word, ignoring case and surrounding space. It
-// reports false for any word that is not allow, ask or deny.
+// reports false for any word that names no decision.
 func ParseDecision(word string) (Decision, bool) {
 	word = strings.ToLower(strings.TrimSpace(word))
 	for _, decision := range []Decision{Allow, Ask, Deny} {

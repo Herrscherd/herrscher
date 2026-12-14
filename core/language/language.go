@@ -44,7 +44,8 @@ func Operator(log *slog.Logger, configured string) i18n.Language {
 
 // OperatorSetting resolves the operator language from HERRSCHER_LANG, then the language set live with /set lang, then config.json.
 func OperatorSetting(log *slog.Logger, stored, configured string) i18n.Language {
-	return Pick(log,
+	return Pick(
+		log,
 		Source{Origin: EnvVar, Value: os.Getenv(EnvVar)},
 		Source{Origin: "operator setting", Value: stored, Quiet: true},
 		Source{Origin: "config.json language", Value: configured},
@@ -53,7 +54,8 @@ func OperatorSetting(log *slog.Logger, stored, configured string) i18n.Language 
 
 // Client resolves a client language from HERRSCHER_LANG, then config.json, then LANG without warning.
 func Client(log *slog.Logger, configured string) i18n.Language {
-	return Pick(log,
+	return Pick(
+		log,
 		Source{Origin: EnvVar, Value: os.Getenv(EnvVar)},
 		Source{Origin: "config.json language", Value: configured},
 		Source{Origin: "LANG", Value: os.Getenv("LANG"), Quiet: true},
@@ -102,12 +104,17 @@ func Export(lang i18n.Language) error {
 // Auto is the language setting value that follows the operator language.
 const Auto = "auto"
 
+// Tags lists the BCP 47 tag of each supported language, English first.
+func Tags() []string {
+	langs := i18n.Languages()
+	tags := make([]string, 0, len(langs))
+	for _, lang := range langs {
+		tags = append(tags, lang.String())
+	}
+	return tags
+}
+
 // Settings lists the values a language setting takes: each supported language, then auto.
 func Settings() []string {
-	langs := i18n.Languages()
-	values := make([]string, 0, len(langs)+1)
-	for _, lang := range langs {
-		values = append(values, lang.String())
-	}
-	return append(values, Auto)
+	return append(Tags(), Auto)
 }

@@ -2987,7 +2987,7 @@
   {
     "id": "cli.help.param.session.switch.handoff",
     "description": "Help of the --handoff param of the command session switch",
-    "other": "none|full|summary context handoff"
+    "other": "{{.Choices}} context handoff"
   },
   {
     "id": "cli.help.param.session.set_budget.name",
@@ -7199,7 +7199,7 @@
   {
     "id": "cli.help.param.session.issue.state",
     "description": "Help of the parameter state of session issue list",
-    "other": "open (default) or closed"
+    "other": "{{.Choices}} (open by default)"
   },
   {
     "id": "cli.help.param.session.issue.labels",
@@ -7224,7 +7224,7 @@
   {
     "id": "cli.session.issue.bad_state",
     "description": "Refusal of an issue state other than open or closed",
-    "other": "{{.State}} is not an issue state: open or closed"
+    "other": "{{.State}} is not an issue state: {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.session.issue.open",
@@ -7264,7 +7264,7 @@
   {
     "id": "cli.help.cmd.setup.check",
     "description": "Help of the command setup check",
-    "other": "report each section of the setup as ok, warning, bad or off, without changing anything"
+    "other": "report each section of the setup as {{.Choices}}, without changing anything"
   },
   {
     "id": "cli.help.cmd.connect.status",
@@ -9175,7 +9175,7 @@
   {
     "id": "cli.help.param.mcp.transport",
     "description": "Help of the --transport param of mcp add",
-    "other": "the transport: stdio, http or sse; by default stdio with a command and http with a URL"
+    "other": "the transport: {{.Choices}}; by default stdio with a command and http with a URL"
   },
   {
     "id": "cli.help.param.mcp.env",
@@ -9391,7 +9391,7 @@
   {
     "id": "cli.mcp.error.transport",
     "description": "Refusal of a transport the registry does not support, Transport is the transport given",
-    "other": "transport {{.Transport}} is not supported, use stdio, http or sse"
+    "other": "transport {{.Transport}} is not supported, use {{.Choices}}"
   },
   {
     "id": "cli.mcp.error.args",
@@ -10074,7 +10074,7 @@
   {
     "id": "cli.help.param.connection.access",
     "description": "Partage : cli.help.param.connection.access",
-    "other": "the level granted: lire, écrire, envoyer or administrer"
+    "other": "the level granted: {{.Choices}}"
   },
   {
     "id": "cli.help.param.connection.shared",
@@ -10130,7 +10130,7 @@
   {
     "id": "cli.host.fault.connection_share_level",
     "description": "Partage : cli.host.fault.connection_share_level",
-    "other": "herrscher: unknown level; the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level; the levels are {{.Choices}}"
   },
   {
     "id": "cli.host.fault.connection_share_kind",
@@ -10215,7 +10215,7 @@
   {
     "id": "cli.help.param.mcp.rule",
     "description": "Help of the --rule parameter of mcp rule",
-    "other": "auto, ask or never"
+    "other": "{{.Choices}}"
   },
   {
     "id": "cli.mcp.tool_rule.set",
@@ -10264,8 +10264,8 @@
   },
   {
     "id": "cli.mcp.error.tool_rule",
-    "description": "Refusal of mcp rule with a rule other than auto, ask or never",
-    "other": "rule {{.Rule}} is not auto, ask or never"
+    "description": "Refusal of mcp rule with a rule that names no tool rule",
+    "other": "rule {{.Rule}} is not {{.Choices}}"
   },
   {
     "id": "cli.mcp.list.agent_weight",
@@ -10555,7 +10555,7 @@
   {
     "id": "cli.host.fault.connection_request_level",
     "description": "Error of connection request with an unknown --access level, the levels are named in the text",
-    "other": "herrscher: unknown level for this connection, the levels are lire, écrire, envoyer and administrer"
+    "other": "herrscher: unknown level for this connection, the levels are {{.Choices}}"
   },
   {
     "id": "cli.help.cmd.agent.rename",

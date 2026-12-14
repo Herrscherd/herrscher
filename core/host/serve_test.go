@@ -70,7 +70,7 @@ func TestAdminForHomeFallsBackToFirst(t *testing.T) {
 
 func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	admin := adminForHome(gws, state.HomeRef{ID: homeTerminalID, Type: state.HomeTerminal}, newTerminalChannelAdmin())
+	admin := adminForHome(gws, state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}, newTerminalChannelAdmin())
 	if _, ok := admin.(terminalChannelAdmin); !ok {
 		t.Fatalf("terminal home routed to %T, want terminalChannelAdmin", admin)
 	}
@@ -79,7 +79,7 @@ func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
 func TestSeedTerminalHome(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	seedTerminalHome(st)
-	if st.Home.Type != state.HomeTerminal || st.Home.ID != homeTerminalID {
+	if st.Home.Type != state.HomeTerminal || st.Home.ID != state.HomeTerminal {
 		t.Fatalf("home not seeded: %+v", st.Home)
 	}
 	st2 := state.NewState(filepath.Join(t.TempDir(), "s2.json"))

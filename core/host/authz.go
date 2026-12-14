@@ -103,6 +103,7 @@ func sessionArgs() map[string]string {
 		"session undo":          paramName,
 		"session fork":          paramName,
 		"session move":          paramName,
+		"session git":           paramName,
 		"session set-project":   paramName,
 		"session pr open":       paramName,
 		"session end":           paramName,

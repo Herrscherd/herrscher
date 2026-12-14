@@ -14,12 +14,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func gitFixture(t *testing.T) (work, bare string) {
+func gitFixture(t *testing.T) (string, string) {
 	t.Helper()
 	ctx := t.Context()
 	root := t.TempDir()
-	bare = filepath.Join(root, "bare.git")
-	work = filepath.Join(root, "work")
+	bare := filepath.Join(root, "bare.git")
+	work := filepath.Join(root, "work")
 	gitIn(ctx, t, root, "init", "-q", "--bare", "-b", "main", bare)
 	gitIn(ctx, t, root, "init", "-q", "-b", "main", work)
 	commitFrame(t, work, "v1\n")

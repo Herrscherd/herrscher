@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the session git verb: its usage, its outcomes and the faults of reading the git state.
 const (
 	CmdHelpSessionGit      = "cli.help.cmd.session.git"
 	CmdParamSessionGitName = "cli.help.param.session.git.name"
@@ -11,6 +12,12 @@ const (
 	SessionGitNotRepo  = "cli.session.git.not_repo"
 	SessionGitDetached = "cli.session.git.detached"
 	SessionGitRead     = "cli.session.git.read"
+
+	HostFaultSessionGitRemote   = "cli.host.fault.session_git_remote"
+	HostFaultSessionGitNoDir    = "cli.host.fault.session_git_no_dir"
+	HostFaultSessionGitDetached = "cli.host.fault.session_git_detached"
+	HostFaultSessionGitRead     = "cli.host.fault.session_git_read"
+	HostFaultGitLogShape        = "cli.host.fault.git_log_shape"
 )
 
 func sessionGitKeys() map[Key][]string {
@@ -25,5 +32,11 @@ func sessionGitKeys() map[Key][]string {
 		SessionGitNotRepo:  {ParamName},
 		SessionGitDetached: {ParamName},
 		SessionGitRead:     {ParamName},
+
+		HostFaultSessionGitRemote:   nil,
+		HostFaultSessionGitNoDir:    nil,
+		HostFaultSessionGitDetached: nil,
+		HostFaultSessionGitRead:     nil,
+		HostFaultGitLogShape:        nil,
 	}
 }

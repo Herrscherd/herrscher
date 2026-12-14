@@ -10,14 +10,13 @@ daemon role grants nothing inside an organisation.
 
 | Role | What it allows in the organisation |
 |------|------------------------------------|
-| `admin` | Invites people (for either role), removes members, and manages the organisation's connections. The creator is its first admin. |
-| `member` | Lists the members, sees the organisation's usage, uses the organisation's connections, and leaves. |
+| `admin` | Invites people (for either role), removes members, and manages the organisation's connections: moves, shares, unshares and makes them default. The creator is its first admin. |
+| `member` | Lists the members, sees the organisation's usage, uses the organisation's connections, and leaves. A member can also move, share, unshare or make default a connection they own, or hold the admin level on by share. |
 
-A member's use of an organisation connection is the `send` level. An admin of
-the organisation, and the person who owns a connection, holds the `admin` level
-on it (see [Sharing](connections.md#sharing)). A share never grants a right to
-move a connection: only its owner, or an admin of the organisation that owns it,
-can do that.
+A member's use of an organisation connection is the `send` level. The person who
+owns a connection, and an admin of the organisation that owns it, manage it: they
+hold the Gérer right, which lets them share, move and make it default. A share
+gives the level it names, and never a right to move the connection.
 
 ## Commands
 
@@ -30,11 +29,15 @@ can do that.
 | `org usage <name> [--member <person>] [--range <range>] [--json]` | Shows the calls and the spend of the organisation's connections, per connection and per member. A member sees only their own line. | Member of the organisation; an admin sees every line, and `--member` for another person |
 | `org leave <name>` | Removes the caller from the organisation. The rules are in [Members and the last admin](#members-and-the-last-admin). | Member of the organisation |
 | `org remove <name> <person>` | Removes another member from the organisation. The member's sessions lose their access to its connections at once. | Admin of the organisation |
-| `connection move <type:name> --to org:<name>` | Moves a connection into the organisation. Its shares are kept. | The owner of the connection, or an admin of the organisation that owns it, and an admin of the target organisation |
+| `connection move <type:name> --to org:<name>` | Moves a connection into the organisation. Its shares are kept, and the leases on it end (see below). | The owner of the connection or an admin of the organisation that owns it, and an admin of the target organisation |
+| `connection share`, `connection unshare` | Gives a person the use of a connection at a level, or removes a share and the grants it gave. | The owner of the connection, an admin of the organisation that owns it, or a holder of the admin level by share |
 | `connection default <type:name>` | Makes a connection the default of its owner. | The owner of the connection, an admin of the organisation that owns it, or a holder of the admin level by share |
 
-`connection list` shows the owner of each connection, `org:<name>` for an
-organisation. `herrscher whoami` lists the organisations the identity belongs to.
+The other `connection` verbs (`list`, `add`, `remove`, `revoke` and `log`) are
+for the owner of a connection and the operator. `connection list`, `--shared`
+included, stays closed to members. `herrscher whoami` lists the organisations
+the identity belongs to, and `connection list` shows the owner of each
+connection, `org:<name>` for an organisation.
 
 ## Invitations
 
@@ -54,29 +57,35 @@ The last admin of an organisation cannot leave while other members remain, and
 an admin cannot remove the last admin, so an organisation with members always
 keeps an admin. A sole member may leave. The organisation is then deleted, but
 only when it owns no connection: otherwise the departure is refused, and the
-message says to remove the connections first with `herrscher connection remove`
-or to move them elsewhere.
+message says to move the connections to an organisation the person administers
+with `herrscher connection move`, or to have the daemon's owner remove them with
+`herrscher connection remove`.
 
-The relay leases on a connection end at once in three cases: when a person leaves
-or is removed from the organisation that owns it, and when the connection is moved
-into another organisation (`connection move`), which ends the leases of every
-person on that connection, not only the ones of the members who left. Removing a
-share ends the leases of its person on that connection, and so does changing the level
-of a share they held. Removing the connection itself ends all
-its leases. A session already running on one of those connections finishes the turn
-it is in. Its next turn is refused with a message that names the session and asks
-for access again. The session then takes no more turns: it is not closed, and a
-new session is needed once access is granted.
+The relay leases on a connection end at once in five cases:
+
+- a person leaves, or is removed from, the organisation that owns the connection;
+- the connection is moved into another organisation (`connection move`), which
+  ends the leases of every person on it, not only those of members who left;
+- a share of the connection is removed (`connection unshare`);
+- the level of a share is changed;
+- the connection is removed.
+
+A session already running on one of those connections finishes the turn it is
+in. Its next turn is refused with a message that names the session and asks for
+access again. The session is not closed: it takes no turns while access is
+missing, and it takes turns again as soon as access is granted, with no new
+session.
 
 An explicit share given to a person is kept when they leave: while they are not
 a member, it is inert for every action, management included. An ex-member's admin
 share gives no right to manage the connection, to answer its access questions, to
-see its shares, or to make it the default of anyone. The access request of an
-ex-member for that connection is refused as well, and so is a once-only access
-grant they hold, which is not spent. When they leave, the once-only grants they
-hold on the organisation's connections are dropped. If they join the organisation
-again, the share works again, unless it was removed in the meantime, but a grant
-dropped on departure does not come back.
+see its shares, or to make it the default of anyone. An access request from an
+ex-member for a connection of that organisation is refused, and so is an answer
+to one, with the message that the person is not a member of the organisation.
+When they leave, every access grant they hold on the organisation's connections
+is dropped, once-only and denied grants alike. If they join the organisation
+again, the share works again unless it was removed in the meantime, but a dropped
+grant does not come back.
 
 ## Choosing a connection
 

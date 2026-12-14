@@ -176,6 +176,8 @@ func (h *Handler) projectFault(project string, err error) error {
 		return h.keyed(clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: project}, err)
 	case errors.Is(err, state.ErrRepoListed):
 		return h.localized(state.ErrRepoListed, clitext.ProjectRepoListed)
+	case errors.Is(err, state.ErrElementUnknown):
+		return h.localized(state.ErrElementUnknown, clitext.ProjectElementUnknown)
 	case errors.Is(err, state.ErrProjectConnectionListed):
 		return h.localized(state.ErrProjectConnectionListed, clitext.ProjectConnectionListed)
 	case errors.Is(err, state.ErrProjectHostListed):

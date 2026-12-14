@@ -10350,6 +10350,7 @@
   {"id": "cli.project.not_member", "description": "Error when the caller holds no role in the project", "other": "you are not a member of project {{.Project}}"},
   {"id": "cli.project.role_too_low", "description": "Error when the caller's role in the project is below the one the action needs", "other": "your role in project {{.Project}} is too low: {{.Role}} is required"},
   {"id": "cli.project.host_unknown", "description": "Error when the host is not registered", "other": "no registered host has that name"},
+  {"id": "cli.project.element_unknown", "description": "Error when an element is not held by the project", "other": "the element is not in the project"},
   {"id": "cli.project.host_not_declared", "description": "Error when the session asks for a host the project does not declare", "other": "the project {{.Project}} does not run on that host"},
   {"id": "cli.project.host_listed", "description": "Error when the host already belongs to the project", "other": "the host is already a host of the project"},
   {"id": "cli.project.invited", "description": "Output of project invite: the token is shown once", "other": "invitation to {{.Name}} as {{.Role}}, valid until {{.Expires}}: herrscher project join {{.Token}}"},

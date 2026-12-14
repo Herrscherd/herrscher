@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
 // ElementKind names what a project holds that can carry its own visibility.
@@ -35,6 +37,9 @@ const ProjectActionElement = "element.visibility"
 
 // ErrUnknownElementKind reports an element kind that is not one of ElementKinds.
 var ErrUnknownElementKind = errors.New("unknown element kind")
+
+// ErrElementUnknown reports an element that the project does not hold: a memory not named after it, or a session or schedule that does not reach it.
+var ErrElementUnknown = errors.New("the element is not in the project")
 
 // ProjectElement is one element of a project whose visibility differs from the start its kind gives. Token is the opaque link of a public element, empty otherwise.
 type ProjectElement struct {
@@ -76,8 +81,8 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 	}
 	var token string
 	err := s.changeProjectLocked(project, actor, func(target *Project) error {
-		if kind == ElementRepo && !slices.Contains(target.Repos, ref) {
-			return fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, ref, project)
+		if err := s.checkElementRefLocked(target, kind, ref); err != nil {
+			return err
 		}
 		idx := elementIndex(target.Elements, kind, ref)
 		if idx < 0 {
@@ -95,6 +100,46 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 		return nil
 	})
 	return token, err
+}
+
+func (s *State) checkElementRefLocked(target *Project, kind ElementKind, ref string) error {
+	switch kind {
+	case ElementRepo:
+		if !slices.Contains(target.Repos, ref) {
+			return fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, ref, target.Name)
+		}
+	case ElementMemory:
+		if ref != target.Name {
+			return fmt.Errorf("%w: memory %q in %q", ErrElementUnknown, ref, target.Name)
+		}
+	case ElementSession:
+		return s.checkSessionElementLocked(target, ref)
+	case ElementSchedule:
+		return s.checkScheduleElementLocked(target, ref)
+	}
+	return nil
+}
+
+func (s *State) checkSessionElementLocked(target *Project, ref string) error {
+	idx, ok := s.sessionIndexLocked(ref)
+	if !ok {
+		return fmt.Errorf("%w: session %q", ErrElementUnknown, ref)
+	}
+	if pidx, found := s.projectOfSessionLocked(s.Sessions[idx]); !found || s.Projects[pidx].Name != target.Name {
+		return fmt.Errorf("%w: session %q in %q", ErrElementUnknown, ref, target.Name)
+	}
+	return nil
+}
+
+func (s *State) checkScheduleElementLocked(target *Project, ref string) error {
+	idx := slices.IndexFunc(s.Schedules, func(sched schedule.Schedule) bool { return sched.Name == ref })
+	if idx >= 0 {
+		reached, err := s.scheduleProjectsLocked(s.Schedules[idx])
+		if err == nil && slices.ContainsFunc(reached, func(pidx int) bool { return s.Projects[pidx].Name == target.Name }) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: schedule %q in %q", ErrElementUnknown, ref, target.Name)
 }
 
 // ProjectElementVisibility returns the visibility of one element of a project, or the start its kind gives when it has never been changed.

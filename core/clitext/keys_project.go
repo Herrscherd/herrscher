@@ -57,6 +57,7 @@ const (
 	ProjectNotMember        = "cli.project.not_member"
 	ProjectRoleTooLow       = "cli.project.role_too_low"
 	ProjectHostUnknown      = "cli.project.host_unknown"
+	ProjectElementUnknown   = "cli.project.element_unknown"
 	ProjectHostNotDeclared  = "cli.project.host_not_declared"
 	ProjectHostListed       = "cli.project.host_listed"
 	ProjectInvited          = "cli.project.invited"
@@ -145,6 +146,7 @@ func projectKeys() map[Key][]string {
 		ProjectNotMember:                 {ParamProject},
 		ProjectRoleTooLow:                {ParamProject, ParamRole},
 		ProjectHostUnknown:               {},
+		ProjectElementUnknown:            {},
 		ProjectHostNotDeclared:           {ParamProject},
 		ProjectHostListed:                {},
 		ProjectInvited:                   {ParamName, ParamRole, ParamExpires, ParamToken},

@@ -10325,6 +10325,7 @@
   {"id": "cli.project.not_member", "description": "Erreur quand l'appelant n'a aucun rôle dans le projet", "other": "vous n'êtes pas membre du projet {{.Project}}"},
   {"id": "cli.project.role_too_low", "description": "Erreur quand le rôle de l'appelant dans le projet est inférieur à celui que l'action demande", "other": "votre rôle dans le projet {{.Project}} est trop faible : {{.Role}} est requis"},
   {"id": "cli.project.host_unknown", "description": "Erreur quand l'hôte n'est pas enregistré", "other": "aucun hôte enregistré ne porte ce nom"},
+  {"id": "cli.project.element_unknown", "description": "Erreur quand un élément n'appartient pas au projet", "other": "l'élément n'est pas dans le projet"},
   {"id": "cli.project.host_not_declared", "description": "Erreur quand la session demande un hôte que le projet ne déclare pas", "other": "le projet {{.Project}} ne tourne pas sur cet hôte"},
   {"id": "cli.project.host_listed", "description": "Erreur quand l'hôte appartient déjà au projet", "other": "l'hôte est déjà un hôte du projet"},
   {"id": "cli.project.invited", "description": "Sortie de project invite : le jeton n'est montré qu'une fois", "other": "invitation à {{.Name}} comme {{.Role}}, valable jusqu'au {{.Expires}} : herrscher project join {{.Token}}"},

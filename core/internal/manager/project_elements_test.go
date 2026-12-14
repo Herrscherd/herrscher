@@ -60,6 +60,9 @@ func TestOnlyTheAdminChangesAnElementVisibility(t *testing.T) {
 
 func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	h, st := governedShopWithRepos(t)
+	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+		t.Fatal(err)
+	}
 	res, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "lead", "visibility", "public"))
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +81,14 @@ func TestAnElementOfAnUnknownRepositoryIsRefused(t *testing.T) {
 	_, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "repo", "ref", "ghost", "visibility", "project"))
 	if err == nil {
 		t.Fatal("a repository the project does not hold was accepted")
+	}
+}
+
+func TestAnElementRefThatTheProjectDoesNotHoldIsRefused(t *testing.T) {
+	h, _ := governedShopWithRepos(t)
+	_, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "ghost", "visibility", "public"))
+	if !errors.Is(err, state.ErrElementUnknown) {
+		t.Fatalf("err = %v, want ErrElementUnknown", err)
 	}
 }
 

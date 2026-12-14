@@ -4,6 +4,8 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
 func newElementState(t *testing.T) *State {
@@ -12,6 +14,7 @@ func newElementState(t *testing.T) *State {
 	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
+	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
 	return st
 }
 
@@ -115,6 +118,7 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 	if addErr := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, "alice", orgNow()); addErr != nil {
 		t.Fatal(addErr)
 	}
+	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
 	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
 	if err != nil {
 		t.Fatal(err)
@@ -173,5 +177,46 @@ func TestAPersonalProjectKeepsItsElementsForTheLocalPerson(t *testing.T) {
 	}
 	if !st.ElementVisibleTo("open", ElementSession, "lead", LocalPersonID, "") {
 		t.Fatal("a session of a personal project hidden from the local person")
+	}
+}
+
+func TestAnElementRefIsRefusedWhenItDoesNotBelongToTheProject(t *testing.T) {
+	st := newElementState(t)
+	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
+	must(t, st.AddSession(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}))
+	st.Schedules = append(st.Schedules,
+		schedule.Schedule{Name: "digest", Task: "t", Project: "herrscher"},
+		schedule.Schedule{Name: "stray", Task: "t", Project: "shop"},
+		schedule.Schedule{Name: "via-lead", Task: "t", Session: "lead"},
+	)
+	cases := []struct {
+		name    string
+		kind    ElementKind
+		ref     string
+		wantErr bool
+	}{
+		{name: "memory of the project", kind: ElementMemory, ref: "herrscher"},
+		{name: "memory of another project", kind: ElementMemory, ref: "shop", wantErr: true},
+		{name: "session of the project", kind: ElementSession, ref: "lead"},
+		{name: "unknown session", kind: ElementSession, ref: "ghost", wantErr: true},
+		{name: "session of another project", kind: ElementSession, ref: "elsewhere", wantErr: true},
+		{name: "schedule of the project", kind: ElementSchedule, ref: "digest"},
+		{name: "schedule reaching the project through its session", kind: ElementSchedule, ref: "via-lead"},
+		{name: "unknown schedule", kind: ElementSchedule, ref: "ghost", wantErr: true},
+		{name: "schedule of another project", kind: ElementSchedule, ref: "stray", wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := st.SetProjectElementVisibility("herrscher", tc.kind, tc.ref, VisibilityPublic, "alice", orgNow())
+			if tc.wantErr {
+				if !errors.Is(err, ErrElementUnknown) {
+					t.Fatalf("err = %v, want ErrElementUnknown", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("err = %v, want nil", err)
+			}
+		})
 	}
 }

@@ -19,10 +19,19 @@ var (
 	ErrRepoNotInProject = errors.New("the repository is not in the project")
 )
 
-// Project is a named group of repository directories under the workspace root.
+// Project is a named group of repository directories under the workspace root. A project with no member is open to everyone, as before members existed.
 type Project struct {
-	Name  string   `json:"name"`
-	Repos []string `json:"repos"`
+	Name        string          `json:"name"`
+	Repos       []string        `json:"repos"`
+	Members     []ProjectMember `json:"members,omitempty"`
+	Hosts       []string        `json:"hosts,omitempty"`
+	Visibility  Visibility      `json:"visibility,omitempty"`
+	Connections []string        `json:"connections,omitempty"`
+	Journal     []ProjectChange `json:"journal,omitempty"`
+}
+
+func (project Project) governed() bool {
+	return len(project.Members) > 0
 }
 
 // SnapshotProjects returns a copy of the registered projects.
@@ -174,7 +183,15 @@ func (s *State) ensureProjectsLocked() bool {
 }
 
 func cloneProject(project Project) Project {
-	return Project{Name: project.Name, Repos: append([]string(nil), project.Repos...)}
+	return Project{
+		Name:        project.Name,
+		Repos:       append([]string(nil), project.Repos...),
+		Members:     append([]ProjectMember(nil), project.Members...),
+		Hosts:       append([]string(nil), project.Hosts...),
+		Visibility:  project.Visibility,
+		Connections: append([]string(nil), project.Connections...),
+		Journal:     append([]ProjectChange(nil), project.Journal...),
+	}
 }
 
 // RepoName returns the repository directory of the session, falling back to its project for sessions created before repositories.

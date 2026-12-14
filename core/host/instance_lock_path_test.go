@@ -79,7 +79,7 @@ func TestRuntimeDirErrorNamesTheRemedyForItsKind(t *testing.T) {
 		runtimedir.KindOther:        "runtime.unsafe_dir",
 	}
 	for kind, want := range tests {
-		if got := runtimeDirKey(kind); got != want {
+		if got := string(runtimeDirKey(kind)); got != want {
 			t.Fatalf("runtimeDirKey(%q) = %q, want %q", kind, got, want)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var errNoRuntimeLayout = errors.New("the daemon was started without a runtime directory")
@@ -36,7 +37,7 @@ func runtimeDirError(messages *hostMessages, err error) error {
 	return wrapHost(messages, err, runtimeDirKey(unsafe.Kind), map[string]any{pathParam: unsafe.Path, detailParam: unsafe.Reason})
 }
 
-func runtimeDirKey(kind runtimedir.Kind) string {
+func runtimeDirKey(kind runtimedir.Kind) localized.Key {
 	switch kind {
 	case runtimedir.KindSymlink:
 		return "runtime.unsafe_dir.symlink"

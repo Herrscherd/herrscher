@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -87,7 +86,7 @@ func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hos
 	}
 	if spec, ok := input.Lookup("clone"); ok && spec != "" {
 		if hostName != "" {
-			return "", localize(h.messages, h.currentLanguage(), fmt.Sprintf("%v: %q", ErrCloneUnsupported, hostName), clitext.HostErrCloneUnsupported, clitext.Params{clitext.ParamHost: hostName}, ErrCloneUnsupported)
+			return "", h.failure(clitext.HostErrCloneUnsupported, clitext.Params{clitext.ParamHost: hostName}, ErrCloneUnsupported)
 		}
 		cctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 		dir, err := h.fg.Clone(cctx, spec, wtRoot)
@@ -106,11 +105,11 @@ func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hos
 func (h *Handler) cloneError(err error) error {
 	switch {
 	case errors.Is(err, forge.ErrRepoSpec):
-		return h.localized(forge.ErrRepoSpec, clitext.HostErrRepoSpec)
+		return h.failure(clitext.HostErrRepoSpec, nil, forge.ErrRepoSpec)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return localize(h.messages, h.currentLanguage(), "clone: "+err.Error(), clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()}, err)
+		return h.failure(clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()}, err)
 	}
-	return h.labelled("clone", clitext.HostErrCloneFailed, err)
+	return h.failure(clitext.HostErrCloneFailed, clitext.Params{clitext.ParamErr: err.Error()}, err)
 }
 
 func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo string, req createRequest) (workspace, error) {
@@ -123,7 +122,7 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	reused := worktrees.PreExisting(ctx, repo, req.name)
 	checkout, err := worktrees.Checkout(ctx, repo, req.name, req.base)
 	if err != nil {
-		return workspace{}, h.labelled("worktree", clitext.HostErrWorktree, err)
+		return workspace{}, h.failure(clitext.HostErrWorktree, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	return workspace{path: checkout.Path, base: checkout.Base, reused: reused}, nil
 }
@@ -131,9 +130,8 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 func (h *Handler) claimWorkspace(req createRequest, path string) error {
 	sess, taken := h.folderHolder(req.name, worktree.Placement{Host: req.hostName, Path: path})
 	if taken {
-		english := fmt.Sprintf("session %q: %v: %s belongs to session %q", req.name, ErrWorkspaceTaken, path, sess.Name)
 		params := clitext.Params{clitext.ParamName: strconv.Quote(req.name), clitext.ParamOwner: strconv.Quote(sess.Name), clitext.ParamPath: strconv.Quote(path)}
-		return localize(h.messages, h.currentLanguage(), english, clitext.HostErrWorkspaceTaken, params, ErrWorkspaceTaken)
+		return h.failure(clitext.HostErrWorkspaceTaken, params, ErrWorkspaceTaken)
 	}
 	return nil
 }
@@ -167,7 +165,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		}
 		path, err := worktrees.Scratch(repo, req.name)
 		if err != nil {
-			return agent.MCPSelection{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("provision agent %q: %v", agentName, err), clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)
+			return agent.MCPSelection{}, h.failure(clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)
 		}
 		space.path, space.scratch = path, true
 	}
@@ -273,16 +271,16 @@ func (h *Handler) rollbackProvision(ctx context.Context, worktrees Worktrees, re
 
 func (h *Handler) provisionSessionFailure(session string, err error) error {
 	if key, params, ok := MaterializeProblem(err, ""); ok {
-		return h.keyed(key, params, err)
+		return h.failure(key, params, err)
 	}
-	return h.keyed(clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session, clitext.ParamErr: err.Error()}, err)
+	return h.failure(clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session, clitext.ParamErr: err.Error()}, err)
 }
 
 func (h *Handler) provisionFailure(agentName string, err error) error {
 	if key, params, ok := MaterializeProblem(err, agentName); ok {
-		return h.keyed(key, params, err)
+		return h.failure(key, params, err)
 	}
-	return localize(h.messages, h.currentLanguage(), fmt.Sprintf("provision agent %q: %v", agentName, err), clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)
+	return h.failure(clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)
 }
 
 func (h *Handler) logMCPSelection(session string, selection agent.MCPSelection) {

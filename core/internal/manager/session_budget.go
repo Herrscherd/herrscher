@@ -44,7 +44,7 @@ func applyBudget(session state.Session, patch budgetPatch, curCost float64, curT
 func (h *Handler) sessionSetBudgetRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, ok := h.st.FindSession(name)
 	if !ok {
@@ -118,7 +118,7 @@ func (h *Handler) applyBudgetTo(target state.Session, patch budgetPatch) error {
 	if err := h.persisted(func() error {
 		return h.st.SetBudget(updated.Name, updated.CostCap, updated.TokenCap, updated.CohortCostCap, updated.CohortTokenCap, updated.PausedReason)
 	}); err != nil {
-		return h.keyed(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name, clitext.ParamErr: err.Error()}, err)
+		return h.failure(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name, clitext.ParamErr: err.Error()}, err)
 	}
 	return nil
 }

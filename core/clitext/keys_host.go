@@ -121,6 +121,7 @@ const (
 	HostErrRepoSpec                 = "cli.host.err.repo_spec"
 	HostErrNoHostRegistered         = "cli.host.err.no_host"
 	HostErrAccountVendor            = "cli.host.err.account_vendor"
+	HostErrAccountResolve           = "cli.host.err.account_resolve"
 	HostErrAccountRemote            = "cli.host.err.account_remote"
 	HostErrAccountHost              = "cli.host.err.account_host"
 	HostScheduleScheduled           = "cli.host.schedule.scheduled"
@@ -321,6 +322,7 @@ func hostKeys() map[Key][]string {
 		HostErrRepoSpec:                 nil,
 		HostErrNoHostRegistered:         {ParamHost},
 		HostErrAccountVendor:            {ParamAccount},
+		HostErrAccountResolve:           {ParamAccount, ParamErr},
 		HostErrAccountRemote:            {ParamAccount},
 		HostErrAccountHost:              {ParamAccount, ParamHost},
 		HostScheduleScheduled:           {ParamName, ParamCadence},

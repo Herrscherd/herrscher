@@ -3646,6 +3646,11 @@
     "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
   },
   {
+    "id": "cli.host.err.account_resolve",
+    "description": "Reply of a host command, err account resolve",
+    "other": "compte \"{{.Account}}\" : {{.Err}}"
+  },
+  {
     "id": "cli.host.err.account_remote",
     "description": "Reply of a host command, err account remote",
     "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"

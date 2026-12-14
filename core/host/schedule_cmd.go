@@ -127,9 +127,10 @@ func requireScheduleManager(store *state.State, principal authz.Principal, name 
 }
 
 func scheduleNamed(store *state.State, name string) (schedule.Schedule, bool) {
-	for _, sched := range store.SnapshotSchedules() {
-		if sched.Name == name {
-			return sched, true
+	schedules := store.SnapshotSchedules()
+	for idx := range schedules {
+		if schedules[idx].Name == name {
+			return schedules[idx], true
 		}
 	}
 	return schedule.Schedule{}, false

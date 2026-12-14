@@ -17,18 +17,19 @@ func withPrincipal(principal authz.Principal) context.Context {
 	return context.WithValue(context.Background(), corePrincipalKey{}, principal)
 }
 
-func nightlyBy(t *testing.T, st *state.State, principal string) {
+func nightlyBy(t *testing.T, st *state.State) {
 	t.Helper()
 	input := contracts.Input{Args: map[string]string{paramName: "nightly", paramSession: "lead", "task": "build", "every": "1h"}}
-	if _, err := addSchedule(withPrincipal(authz.Principal{ID: principal}), clitext.NewMessages(), i18n.English, st, nil, input, time.Now()); err != nil {
+	if _, err := addSchedule(withPrincipal(authz.Principal{ID: "chat:1"}), clitext.NewMessages(), i18n.English, st, nil, input, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func nightlyNamed(st *state.State, name string) (string, bool) {
-	for _, sched := range st.SnapshotSchedules() {
-		if sched.Name == name {
-			return sched.CreatedBy, true
+	schedules := st.SnapshotSchedules()
+	for idx := range schedules {
+		if schedules[idx].Name == name {
+			return schedules[idx].CreatedBy, true
 		}
 	}
 	return "", false
@@ -36,7 +37,7 @@ func nightlyNamed(st *state.State, name string) (string, bool) {
 
 func TestAScheduleRecordsItsCreator(t *testing.T) {
 	st := governedMemoryState(t)
-	nightlyBy(t, st, "chat:1")
+	nightlyBy(t, st)
 	if creator, _ := nightlyNamed(st, "nightly"); creator != "sam" {
 		t.Fatalf("CreatedBy = %q, want sam", creator)
 	}
@@ -44,7 +45,7 @@ func TestAScheduleRecordsItsCreator(t *testing.T) {
 
 func TestAReadOnlyMemberCannotRemoveASchedule(t *testing.T) {
 	st := governedMemoryState(t)
-	nightlyBy(t, st, "chat:1")
+	nightlyBy(t, st)
 	verb := scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st)
 	_, err := verb.Run(withPrincipal(authz.Principal{ID: "chat:2"}), contracts.Input{Args: map[string]string{paramName: "nightly"}})
 	if !errors.Is(err, errProjectRoleTooLow) {
@@ -57,7 +58,7 @@ func TestAReadOnlyMemberCannotRemoveASchedule(t *testing.T) {
 
 func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 	st := governedMemoryState(t)
-	nightlyBy(t, st, "chat:1")
+	nightlyBy(t, st)
 	ctx := withPrincipal(authz.Principal{ID: "chat:2"})
 	input := contracts.Input{Args: map[string]string{paramName: "nightly"}}
 	pause := schedulePauseVerb(newHostMessages(), clitext.NewMessages(), englishLanguage(), st, "pause", true, clitext.CmdHelpSchedulePause)
@@ -72,7 +73,7 @@ func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 
 func TestAWriterCanRemoveASchedule(t *testing.T) {
 	st := governedMemoryState(t)
-	nightlyBy(t, st, "chat:1")
+	nightlyBy(t, st)
 	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, "sam", time.Now()); err != nil {
 		t.Fatal(err)
 	}

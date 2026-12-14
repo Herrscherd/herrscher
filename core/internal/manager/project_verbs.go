@@ -175,8 +175,8 @@ func (h *Handler) projectRepoAddRun(ctx context.Context, input contracts.Input) 
 	if !ValidProject(repo) {
 		return contracts.Result{}, &InvalidValueError{Field: repoParam, Value: repo, Hint: "use a single directory name (no /, spaces, or ..)"}
 	}
-	if err := h.checkRepoDirectory(repo); err != nil {
-		return contracts.Result{}, err
+	if dirErr := h.checkRepoDirectory(repo); dirErr != nil {
+		return contracts.Result{}, dirErr
 	}
 	if slices.Contains(project.Repos, repo) {
 		return contracts.Result{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("repository %q is already in project %q", repo, project.Name), clitext.ProjectRepoAlready, clitext.Params{clitext.ParamRepo: repo, clitext.ParamProject: project.Name}, state.ErrRepoListed)

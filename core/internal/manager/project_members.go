@@ -141,11 +141,11 @@ func (h *Handler) projectHostFor(input contracts.Input, requested string) (strin
 }
 
 func (h *Handler) commitProjectChange(ctx context.Context, input contracts.Input, project state.Project, change projectChange, text string) (contracts.Result, error) {
-	by, err := h.actorOfCaller(ctx)
+	actor, err := h.actorOfCaller(ctx)
 	if err != nil {
 		return contracts.Result{}, h.projectFault(project.Name, err)
 	}
-	saved := h.persisted(func() error { return change(by, time.Now()) })
+	saved := h.persisted(func() error { return change(actor, time.Now()) })
 	if saved != nil {
 		return contracts.Result{}, h.projectFault(project.Name, saved)
 	}

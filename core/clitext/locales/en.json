@@ -9982,6 +9982,11 @@
     "other": "end only the grants of this session"
   },
   {
+    "id": "cli.help.param.connection.group",
+    "description": "Help of the group flag of log",
+    "other": "group the calls by connection, one block per connection; without a connection, every connection you manage"
+  },
+  {
     "id": "cli.help.param.connection.limit",
     "description": "Help of the connection limit flag of log",
     "other": "show at most this many of the latest calls (50 by default)"
@@ -9991,6 +9996,21 @@
     "description": "Reply of connection revoke; Count is the number of grants ended",
     "one": "1 grant ended",
     "other": "{{.Count}} grants ended"
+  },
+  {
+    "id": "cli.host.connection.log_group",
+    "description": "Heading of one connection in the grouped log; ID is the connection identifier",
+    "other": "connection {{.Connection}}"
+  },
+  {
+    "id": "cli.host.connection.log_none",
+    "description": "Refusal of connection log with no --ref when the caller manages no connection",
+    "other": "herrscher: no connection you can manage"
+  },
+  {
+    "id": "cli.host.connection.log_truncated",
+    "description": "Line of a connection in the grouped log that is not read, because the global cap of calls is already reached",
+    "other": "connection not read: the overall cap of calls is reached. Use --limit or name one connection"
   },
   {
     "id": "cli.host.connection.log_empty",
@@ -10114,6 +10134,11 @@
     "other": "no share"
   },
   {
+    "id": "cli.host.fault.connection_log_right",
+    "description": "Refusal to read a connection log without the Gérer right on the connection",
+    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the highest shared level, or the super admin"
+  },
+  {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
     "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
@@ -10192,6 +10217,11 @@
     "id": "cli.host.fault.connection_limit",
     "description": "Error of connection log: the limit given is not a positive whole number",
     "other": "herrscher: the connection log limit must be a positive whole number"
+  },
+  {
+    "id": "cli.host.fault.connection_limit_maximum",
+    "description": "Error of connection log: the limit given is above the cap the journal can show",
+    "other": "herrscher: the connection log limit is capped: ask for a smaller number of calls"
   },
   {
     "id": "cli.host.fault.token_exhausted",

@@ -778,6 +778,11 @@
     "other": "tour refusé, plafond de budget atteint ({{.Reason}}) ; augmentez le plafond puis renvoyez le message"
   },
   {
+    "id": "turn.member_left",
+    "description": "un tour refusé parce que la connexion de la session appartient à une organisation que sa personne a quittée, Name est la session",
+    "other": "session {{.Name}} arrêtée : sa connexion appartient à une organisation que vous avez quittée, elle ne prend plus de tours ; demandez un accès à un admin de cette organisation, puis lancez une nouvelle session"
+  },
+  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refusé"

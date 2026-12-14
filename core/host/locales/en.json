@@ -778,6 +778,11 @@
     "other": "turn refused, budget ceiling reached ({{.Reason}}); raise the ceiling, then resend the message"
   },
   {
+    "id": "turn.member_left",
+    "description": "A turn refused because the session's connection belongs to an organisation its person has left, Name is the session",
+    "other": "session {{.Name}} stopped: its connection belongs to an organisation you have left, so it takes no more turns; ask an admin of that organisation for access, then start a new session"
+  },
+  {
     "id": "coordination.report_refused",
     "description": "A session report refused, shown as an event",
     "other": "report refused"

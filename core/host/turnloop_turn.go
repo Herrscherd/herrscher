@@ -122,6 +122,10 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		d.activeTurnID = ""
 		return event, tokenGuard{}, true
 	}
+	if !d.accessKept() {
+		d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText("turn.member_left", map[string]any{nameParam: d.name})})
+		return event, tokenGuard{}, false
+	}
 	verdict := d.gate.Check(d.name)
 	if verdict.Reason != "" {
 		d.emitPaused(ctx, verdict.Reason)

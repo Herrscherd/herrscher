@@ -41,3 +41,17 @@ func orgConnectionOf(store *state.State, org, vendor string, live map[string]boo
 	}
 	return ""
 }
+
+func sessionKeepsAccess(store *state.State, name string) func() bool {
+	if store == nil {
+		return nil
+	}
+	return func() bool {
+		sess, ok := findSession(store, name)
+		return !ok || sess.Connection == "" || store.KeepsOrgAccess(sess.Connection, sess.Person)
+	}
+}
+
+func (d *sessionDriver) accessKept() bool {
+	return d.keepsAccess == nil || d.keepsAccess()
+}

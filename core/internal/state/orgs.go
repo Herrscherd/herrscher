@@ -250,6 +250,16 @@ func (s *State) MoveConnectionToOrg(connID, org string) error {
 	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
+// KeepsOrgAccess reports whether a person may still use a connection: true unless its owner is an organisation the person has left.
+func (s *State) KeepsOrgAccess(connID, person string) bool {
+	org, isOrg := OrgOfOwner(s.ConnectionOwner(connID))
+	if !isOrg {
+		return true
+	}
+	_, member := s.OrgRoleOf(org, person)
+	return member
+}
+
 // ConnectionHeldBy reports whether a person owns a connection, or belongs to the organisation that owns it.
 func (s *State) ConnectionHeldBy(connID, person string) bool {
 	owner := s.ConnectionOwner(connID)

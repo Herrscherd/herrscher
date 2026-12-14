@@ -27,9 +27,11 @@ is refused them.
 ## Who a session belongs to
 
 A session started through a linked identity belongs to that person. A session
-started without one, from the local shell, belongs to `local`. A session that
+started without one, from the local shell, belongs to the person the local shell
+is linked to, `local` by default. A session opened by a device, a gateway
+identity or a guest that no person holds belongs to no person. A session that
 existed before people were introduced belongs to `local` after the first start
-on the new version, whether or not it had an agent.
+on the new version, whether or not it had an agent, unless it is a guest session.
 
 An identity acts for its own person only. An identity linked to `alex` that
 asks for a session of `sam` is refused. Outside a chat channel, such as a paired
@@ -136,8 +138,8 @@ decides who may talk there, as it does for a plain choice:
   repository to clone or to work in, machine, model, account, effort, command,
   backend, parent, base, memory, extractor and journal it asks for are dropped,
   so the session runs on the defaults and never clones with the forge token of
-  the host. The session belongs to `local`,
-  since no person holds that identity, but it is marked a guest: its own tools
+  the host. The session belongs to no person, since no person holds that
+  identity, and it is marked a guest: its own tools
   act with viewer rights, so it reads and never creates, writes or escalates.
   Linking the identity to a person later does not change a session already
   open.

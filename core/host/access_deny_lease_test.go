@@ -60,6 +60,13 @@ func TestALeaseIsHeldByThePersonOfItsRequest(t *testing.T) {
 	}
 }
 
+func TestALeaseOfARequestWithoutAPersonIsHeldByNobody(t *testing.T) {
+	lease := sharedLease(BackendRequest{Connection: shareTestConnection, Session: "guest"}, accessLevel)
+	if lease.Person != "" {
+		t.Fatalf("lease person = %q, want nobody", lease.Person)
+	}
+}
+
 func TestAShareLeaseOfALocalRequestIsRevokedByTheLocalPerson(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	req := BackendRequest{Connection: shareTestConnection, Session: "s1", Person: state.LocalPersonID, Shares: newShareLedger(store)}

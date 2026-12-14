@@ -185,7 +185,7 @@ func ForwardToDaemon(ctx context.Context, messages *Messages, layout RuntimeLayo
 	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, instanceID), argv)
 }
 
-// SubscribeDaemonEvents streams the daemon's events until ctx ends or the daemon stops.
+// SubscribeDaemonEvents streams the daemon's events; the channel closes when ctx ends or the daemon stops.
 func SubscribeDaemonEvents(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string) (<-chan DaemonEvent, error) {
 	return SubscribeSessionEvents(ctx, messages, layout, instanceID, EventCursor{})
 }

@@ -1,6 +1,9 @@
 package host
 
 import (
+	"log/slog"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -35,5 +38,46 @@ func TestNoticesEmittedWhileBindingAreDeliveredOnce(t *testing.T) {
 
 	if delivered != emitters {
 		t.Fatalf("delivered %d notices, want %d", delivered, emitters)
+	}
+}
+
+func TestNoticesHeldBeforeBindReplayInEmissionOrder(t *testing.T) {
+	codes := []contracts.Code{contracts.CodeAccountFallback, contracts.CodeConnectorReconnect, contracts.CodeSessionPRMerged}
+	notices := &sessionNotices{}
+	for _, code := range codes {
+		notices.notice(testSession, contracts.Notice{Code: code})
+	}
+
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+
+	var replayed []contracts.Code
+	for _, published := range recorder.events {
+		replayed = append(replayed, published.event.Notice.Code)
+	}
+	if !slices.Equal(replayed, codes) {
+		t.Fatalf("replayed %v, want the emission order %v", replayed, codes)
+	}
+}
+
+func TestNoticesHeldBeyondTheLimitAreCountedAndReportedOnceAtBind(t *testing.T) {
+	const extra = 3
+	var logs lockedBuffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	notices := &sessionNotices{}
+	for range pendingNoticeLimit + extra {
+		notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+
+	if got := len(recorder.events); got != pendingNoticeLimit {
+		t.Fatalf("delivered %d notices on bind, want the %d held", got, pendingNoticeLimit)
+	}
+	if out := logs.String(); strings.Count(out, "\n") != 1 || !strings.Contains(out, "lost=3") {
+		t.Fatalf("log = %q, want exactly one line reporting lost=%d", out, extra)
 	}
 }

@@ -33,7 +33,7 @@ An `EventCursor` names a session and optionally the last `seq` the client saw.
 - With a `since` seq, the daemon replays the events of that session after it, then sends a `caught_up` frame.
 - Without `since`, it replays the turn in progress, then sends `caught_up`.
 - A `gap` frame with `value` `expired` says the requested seq is older than the journal keeps, or ahead of the daemon. The journal is in memory, so a daemon restart empties it.
-- A `gap` frame with `value` `dropped` says this subscriber fell behind and lost events. The client should resynchronise from its last complete state.
+- A `gap` frame with `value` `dropped` says this subscriber fell behind and lost events: the daemon drops its lines rather than block a turn on it. The client should resynchronise from its last complete state.
 - The `caught_up` frame's value says the state of the turn: `idle`, `running`, or `empty`.
 - A cursor that is not a JSON object, that is cut before its line ends, or that carries a `since` without a `session`, gets an `error` frame with `value` `malformed_cursor`, and the daemon closes the subscription. Nothing is replayed.
 

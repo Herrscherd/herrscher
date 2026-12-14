@@ -22,6 +22,7 @@ type sessionNotices struct {
 	mu      sync.Mutex
 	publish func(session string, event contracts.Event)
 	pending []pendingNotice
+	lost    int
 }
 
 func (n *sessionNotices) bind(publish func(session string, event contracts.Event)) {
@@ -35,10 +36,23 @@ func (n *sessionNotices) bind(publish func(session string, event contracts.Event
 		publish(held.session, held.event)
 	}
 	n.pending = nil
+	if n.lost > 0 {
+		slog.Warn("session notices lost before the events socket was bound", "lost", n.lost)
+		n.lost = 0
+	}
 }
 
 func (n *sessionNotices) linked() bool {
 	return n != nil
+}
+
+func (n *sessionNotices) bound() bool {
+	if n == nil {
+		return false
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.publish != nil
 }
 
 func (n *sessionNotices) emit(session string, event contracts.Event) {
@@ -56,7 +70,7 @@ func (n *sessionNotices) emit(session string, event contracts.Event) {
 
 func (n *sessionNotices) hold(session string, event contracts.Event) {
 	if len(n.pending) >= pendingNoticeLimit {
-		slog.Warn("session notice dropped: events socket not bound yet", "session", session)
+		n.lost++
 		return
 	}
 	n.pending = append(n.pending, pendingNotice{session: session, event: event})
@@ -78,7 +92,7 @@ func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecor
 }
 
 func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
-	if !record.Ended() || !p.notices.linked() {
+	if !record.Ended() || !p.notices.bound() {
 		return
 	}
 	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(nameParam, escapeLine(name)), contracts.Text(numberParam, strconv.Itoa(record.Number))}}

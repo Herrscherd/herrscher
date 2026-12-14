@@ -60,7 +60,7 @@ func TestBranchResolutionReportsACanceledContextAsTheCancellation(t *testing.T) 
 }
 
 func TestBranchResolutionReportsAnUnbornBranchAsUnpushed(t *testing.T) {
-	dir := unbornFixtureRepo(t)
+	dir := prRemoteFixture(t)
 	p := endPRs(t, endState(t, filepath.Join(t.TempDir(), "state.json"), dir), nil)
 	want := endText(t, clitext.SessionPRUnpushed, clitext.Params{clitext.ParamBranch: "master"})
 	_, err := p.pushedBranch(t.Context(), i18n.English, dir, prRepoRef(t), nil)
@@ -74,19 +74,6 @@ func TestBranchPushedKeepsAGitFailureOutOfTheUnbornVerdict(t *testing.T) {
 	if err == nil || errors.Is(err, errPRBranchUnpushed) || pushed {
 		t.Fatalf("branchPushed outside a repository = %v, %v, want a git failure and no unpushed verdict", pushed, err)
 	}
-}
-
-func unbornFixtureRepo(t *testing.T) string {
-	t.Helper()
-	ctx := t.Context()
-	root := t.TempDir()
-	bare := filepath.Join(root, "bare.git")
-	dir := filepath.Join(root, "work")
-	gitIn(ctx, t, root, "init", "-q", "--bare", bare)
-	gitIn(ctx, t, root, "init", "-q", "-b", "master", dir)
-	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
-	routeForgeGlobally(t, bare)
-	return dir
 }
 
 func requireCancellationNotBranch(t *testing.T, step string, err error) {

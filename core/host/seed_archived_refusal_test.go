@@ -14,7 +14,7 @@ import (
 
 func TestOneShotSeedRefusesAnArchivedSession(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Name: "doomed", ChannelID: "c-doomed", Incarnation: "doomed"}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "doomed", ChannelID: "c-doomed", Incarnation: "doomed"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SetArchived("doomed", true); err != nil {

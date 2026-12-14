@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -28,7 +26,6 @@ const (
 	orgRoleParam    = "role"
 	orgToParam      = "to"
 	orgInviteTTL    = 24 * time.Hour
-	orgTokenBytes   = 32
 	orgRoleAdminArg = "admin"
 	orgRoleMemberFR = "membre"
 	orgRoleMemberEN = "member"
@@ -43,7 +40,8 @@ var (
 )
 
 func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource, relay *relayHub) error {
-	return addVerbs(reg,
+	return addVerbs(
+		reg,
 		orgCreateVerb(messages, cliMessages, lang, store),
 		orgInviteVerb(messages, cliMessages, lang, store),
 		orgJoinVerb(messages, cliMessages, lang, store),
@@ -103,7 +101,7 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if roleErr := store.RequireOrgRole(name, person, state.OrgRoleAdmin); roleErr != nil {
 		return "", orgStoreError(messages, roleErr, name, person)
 	}
-	token, err := newInviteToken()
+	token, err := state.NewInviteToken()
 	if err != nil {
 		return "", err
 	}
@@ -303,14 +301,11 @@ func orgTargetOf(messages *hostMessages, raw string) (string, error) {
 }
 
 func actingPerson(ctx context.Context, messages *hostMessages, store *state.State) (string, error) {
-	principal := principalOf(ctx)
-	if person := personOf(store, principal); person != "" {
-		return person, nil
+	person, err := requiredPersonOf(store, principalOf(ctx))
+	if err != nil {
+		return "", wrapHost(messages, state.ErrOrgNotMember, "org.no_person", nil)
 	}
-	if principal.ID == authz.LocalPrincipal {
-		return state.LocalPersonID, nil
-	}
-	return "", wrapHost(messages, state.ErrOrgNotMember, "org.no_person", nil)
+	return person, nil
 }
 
 func firstOperand(input contracts.Input) string {
@@ -362,12 +357,4 @@ func orgStoreError(messages *hostMessages, err error, org, person string) error 
 		return wrapHost(messages, err, "org.invite_unknown", nil)
 	}
 	return err
-}
-
-func newInviteToken() (string, error) {
-	raw := make([]byte, orgTokenBytes)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(raw), nil
 }

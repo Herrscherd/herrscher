@@ -12,7 +12,7 @@ import (
 func TestAFailedPersistLeavesNoSessionLiveAndHaltsItsBridge(t *testing.T) {
 	h := newTestHub(t)
 	name := "unsaved-" + newTurnID()
-	sess := state.Session{Name: name, Incarnation: "only"}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "only"}
 	var launched atomic.Bool
 	h.startBridge = func(state.Session, time.Duration) error {
 		launched.Store(true)

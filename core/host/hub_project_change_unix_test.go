@@ -30,7 +30,7 @@ func movableSessionState(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	if err := store.AddSession(state.Session{Name: "s1", Vendor: backendfixture.Kind, Worktree: t.TempDir(), Project: "shop", Repo: "api", Archived: true}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: backendfixture.Kind, Worktree: t.TempDir(), Project: "shop", Repo: "api", Archived: true}); err != nil {
 		t.Fatal(err)
 	}
 	return statePath

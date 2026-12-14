@@ -1,8 +1,6 @@
 package state
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -94,12 +92,6 @@ func OrgOwner(org string) string {
 // OrgOfOwner returns the organisation a connection owner names, if it names one.
 func OrgOfOwner(owner string) (string, bool) {
 	return strings.CutPrefix(owner, OrgOwnerPrefix)
-}
-
-// InviteDigest is the value the daemon stores in place of an invitation token.
-func InviteDigest(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
 }
 
 // SnapshotOrgs returns a copy of the organisations.
@@ -389,5 +381,5 @@ func (s *State) otherAdminsLocked(orgIdx int, person string) int {
 }
 
 func pruneInvites(invites []OrgInvite, now time.Time) []OrgInvite {
-	return slices.DeleteFunc(slices.Clone(invites), func(invite OrgInvite) bool { return !now.Before(invite.ExpiresAt) })
+	return dropExpired(invites, func(invite OrgInvite) time.Time { return invite.ExpiresAt }, now)
 }

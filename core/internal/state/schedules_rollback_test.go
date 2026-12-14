@@ -35,7 +35,7 @@ func TestScheduleMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "RemoveSchedule",
 			seed: seedSchedules,
 			mutate: func(s *State) error {
-				_, err := s.RemoveSchedule("weekly")
+				_, err := s.RemoveSchedule("weekly", PersonActor(LocalPersonID))
 				return err
 			},
 		},
@@ -43,7 +43,7 @@ func TestScheduleMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "SetSchedulePaused",
 			seed: seedSchedules,
 			mutate: func(s *State) error {
-				_, err := s.SetSchedulePaused("daily", true)
+				_, err := s.SetSchedulePaused("daily", true, PersonActor(LocalPersonID))
 				return err
 			},
 		},

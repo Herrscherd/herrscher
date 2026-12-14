@@ -225,7 +225,7 @@ func TestHubSessionsSnapshot(t *testing.T) {
 	if got := h.Sessions(); len(got) != 0 {
 		t.Fatalf("empty hub should report no sessions, got %+v", got)
 	}
-	if err := h.st.AddSession(state.Session{Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}); err != nil {
+	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}); err != nil {
 		t.Fatal(err)
 	}
 	got := h.Sessions()
@@ -245,7 +245,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 	var printed bytes.Buffer
 	h := newTestHub(t, withWarnings(&printed))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := h.st.AddSession(state.Session{Name: name, Incarnation: name}); err != nil {
+		if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -259,7 +259,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 
 func TestHubReconcileGoLiveGoDead(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSession(state.Session{Name: "live1", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())
@@ -493,10 +493,10 @@ func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 
 func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSession(state.Session{Name: "fr", ChannelID: "c1", Language: "fr"}); err != nil {
+	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Name: "unset", ChannelID: "c2"}); err != nil {
+	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "unset", ChannelID: "c2"}); err != nil {
 		t.Fatal(err)
 	}
 	byName := make(map[string]contracts.SessionInfo)

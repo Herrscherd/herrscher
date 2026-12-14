@@ -271,7 +271,11 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
 	if owner == "" {
-		owner = state.LocalPersonID
+		caller, callerErr := requiredPersonOf(store, principalOf(ctx))
+		if callerErr != nil {
+			return "", callerErr
+		}
+		owner = caller
 	}
 	if _, found := store.FindPerson(owner); !found {
 		return "", wrapHost(messages, state.ErrUnknownPerson, "connection.unknown_owner", map[string]any{nameParam: owner})

@@ -139,7 +139,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState); err != nil {
 		return err
 	}
-	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
+	if err := addMemoryVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
 		return err
 	}
 	if err := addSkillVerbs(reg, sessions.messages, sessions.cliMessages, options.live.Get); err != nil {
@@ -224,6 +224,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg.MarkCommand([]string{nsSession, "shell"}, paramCommand)
 	reg.MarkCommand([]string{nsApprove, "ask"}, "subject")
 	addApprovalModeHelp(reg)
+	addProjectHelp(reg)
 	return reg
 }
 

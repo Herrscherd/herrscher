@@ -17,7 +17,7 @@ func TestSeedTranscriptWriteErrorReachesTheTurn(t *testing.T) {
 		cliMessages: clitext.NewMessages(),
 		record:      func(string, state.TranscriptEntry) error { return errTraceRefused },
 	}
-	attachOneShotTaps(driver, state.Session{Name: "main"}, runtime)
+	attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "main"}, runtime)
 
 	if err := driver.sink.Transcript(state.TranscriptEntry{Role: "user", Text: "question"}); !errors.Is(err, errTraceRefused) {
 		t.Fatalf("Transcript returned %v, want the refused write to reach the turn", err)

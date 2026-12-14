@@ -139,7 +139,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,7 +185,7 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 		t.Fatalf("create agent: %v", err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "s1", "agent", "bob")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "s1", "agent", "bob")); err != nil {
 		t.Fatalf("create s1: %v", err)
 	}
 	s1, _ := st.FindSession("s1")
@@ -193,7 +193,7 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 		t.Fatalf("s1.Cmd = %q, want inherited agent cmd", s1.Cmd)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "s2", "agent", "bob", "cmd", "banyan")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "s2", "agent", "bob", "cmd", "banyan")); err != nil {
 		t.Fatalf("create s2: %v", err)
 	}
 	s2, _ := st.FindSession("s2")
@@ -210,7 +210,7 @@ func TestSessionCreateUnknownAgentRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "ghost")); err == nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "ghost")); err == nil {
 		t.Fatal("expected error for unknown agent")
 	}
 	if len(wt.removed) != 1 {
@@ -232,7 +232,7 @@ func TestSessionCreateAgentRefusesShared(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox", "shared", "true")); err == nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "roblox", "shared", "true")); err == nil {
 		t.Fatal("expected error: an agent session cannot run in the main checkout")
 	}
 }
@@ -247,7 +247,7 @@ func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatalf("a session with no repository to cut a worktree from must still get a place: %v", err)
 	}
 
@@ -285,7 +285,7 @@ func TestSessionCreateDoesNotRollBackAReusedScratchDirectory(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "roblox")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("demo")
@@ -294,7 +294,7 @@ func TestSessionCreateDoesNotRollBackAReusedScratchDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "back", "agent", "ghost")); err == nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "back", "agent", "ghost")); err == nil {
 		t.Fatal("expected error for unknown agent")
 	}
 	if len(wt.removedScrap) != 0 {
@@ -312,7 +312,7 @@ func TestSessionCreateNoAgentUnchanged(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(worktreeDir, backendfixture.WorkspaceFile)); err == nil {
@@ -332,7 +332,7 @@ func TestSessionCreateDoesNotRollBackAReusedWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "agent", "ghost")); err == nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "ghost")); err == nil {
 		t.Fatal("expected error for unknown agent")
 	}
 	if len(wt.removed) != 0 {

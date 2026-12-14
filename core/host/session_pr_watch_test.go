@@ -67,7 +67,7 @@ func newPRWatchTestWatcher(t *testing.T, st *state.State, client contracts.Forge
 
 func prWatchTestContext(t *testing.T) context.Context {
 	t.Helper()
-	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
+	ctx, cancel := context.WithCancel(WithLocalOperator(t.Context()))
 	t.Cleanup(cancel)
 	return ctx
 }
@@ -80,7 +80,7 @@ func openPRSession(t *testing.T, st *state.State, name, dir string) {
 
 func addPRSession(t *testing.T, st *state.State, name, dir string, number int) {
 	t.Helper()
-	sess := state.Session{Name: name, ChannelID: "chan-" + name, Dir: dir, PullRequest: number, PullRequestState: contracts.PullRequestOpen}
+	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Dir: dir, PullRequest: number, PullRequestState: contracts.PullRequestOpen}
 	if err := st.AddSession(sess); err != nil {
 		t.Fatal(err)
 	}
@@ -129,10 +129,10 @@ func TestScanWatchesOnlyOpenSessionsWithAPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if err := st.AddSession(state.Session{Name: "gamma", ChannelID: "chan-gamma", Dir: dir, PullRequest: 43, PullRequestState: contracts.PullRequestMerged}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, PullRequest: 43, PullRequestState: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "delta", ChannelID: "chan-delta", Dir: dir, PullRequest: 44, PullRequestState: contracts.PullRequestClosed}); err != nil {
+	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, PullRequest: 44, PullRequestState: contracts.PullRequestClosed}); err != nil {
 		t.Fatal(err)
 	}
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
@@ -372,7 +372,7 @@ func TestRunReturnsOnlyAfterEveryWatchEnds(t *testing.T) {
 	openPRSession(t, st, "beta", dir)
 	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
-	ctx, cancel := context.WithCancel(withLocalPrincipal(t.Context()))
+	ctx, cancel := context.WithCancel(WithLocalOperator(t.Context()))
 	defer cancel()
 	returned := make(chan struct{})
 	go func() {

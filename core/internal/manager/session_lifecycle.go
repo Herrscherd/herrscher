@@ -171,6 +171,13 @@ func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.Ho
 	if !sess.Archived {
 		return state.NoHostSlot(), nil
 	}
+	actor, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return nil, h.projectFault(sess.Project, err)
+	}
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite)); err != nil {
+		return nil, err
+	}
 	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {
 		return nil, err
 	}

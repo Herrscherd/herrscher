@@ -251,7 +251,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	name := "lang-" + newTurnID()
-	if err := store.AddSession(state.Session{Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
+	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	h := newHub(
@@ -269,7 +269,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	t.Cleanup(func() { h.goDead(name) })
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	if err := h.goLive(ctx, state.Session{Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
+	if err := h.goLive(ctx, state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessions, name, "incarnation")

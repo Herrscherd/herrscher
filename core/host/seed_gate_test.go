@@ -18,7 +18,7 @@ func TestATapIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), publish: func(_ string, event contracts.Event) {
 		published = append(published, event.T)
 	}}
-	sess := state.Session{Name: "window"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "window"}
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	gate := attachOneShotTaps(driver, sess, runtime)
 
@@ -36,7 +36,7 @@ func TestAResumeTokenIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), resume: func(_, token string) {
 		resumed = append(resumed, token)
 	}}
-	sess := state.Session{Name: "window"}
+	sess := state.Session{Person: state.LocalPersonID, Name: "window"}
 	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	gate := attachOneShotTaps(driver, sess, runtime)
 
@@ -90,7 +90,7 @@ func TestConsolidationRunsWithTheGateShut(t *testing.T) {
 		gate.admit(lateEventKey, func() { delivered = true })
 		return nil
 	}}
-	consolidateOneShot(context.Background(), orch, gate, state.Session{Name: "window"}, newHostMessages(), io.Discard, fixedLanguageSource(i18n.English))
+	consolidateOneShot(context.Background(), orch, gate, state.Session{Person: state.LocalPersonID, Name: "window"}, newHostMessages(), io.Discard, fixedLanguageSource(i18n.English))
 	if delivered {
 		t.Fatal("a tap reached the session during the consolidation: the gate must be shut before Consolidate")
 	}

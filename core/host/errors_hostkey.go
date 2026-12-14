@@ -29,6 +29,8 @@ var (
 	errHostWaitLimit      = clitext.NewMessageError(clitext.HostFaultWaitLimit)
 	errProjectNotAllowed  = clitext.NewMessageError(clitext.HostFaultProjectDenied)
 	errProjectMissing     = clitext.NewMessageError(clitext.HostFaultProjectMissing)
+	errProjectRoleTooLow  = clitext.NewMessageError(clitext.HostFaultProjectRole)
+	errProjectHostDenied  = clitext.NewMessageError(clitext.HostFaultProjectHost)
 	errMaxSessionsInvalid = clitext.NewMessageError(clitext.HostFaultMaxInvalid)
 	errHostUnreachable    = clitext.NewMessageError(clitext.HostFaultUnreachable)
 	errSetConflict        = clitext.NewMessageError(clitext.HostFaultSetConflict)

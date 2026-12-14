@@ -42,7 +42,6 @@ func (l *shareLedger) levelOf(connection, person string) (contracts.Level, error
 }
 
 func (l *shareLedger) currentLevel(connection, person string) (contracts.Level, string, error) {
-	person = state.PersonOrLocal(person)
 	if l == nil {
 		if person == state.LocalPersonID {
 			return contracts.LevelAdmin, "", nil

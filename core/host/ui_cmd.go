@@ -449,13 +449,12 @@ func (p *uiProfiles) pathOf(ctx context.Context) (string, error) {
 }
 
 func uiPersonOf(store *state.State, principal authz.Principal) string {
-	if principal.ID != authz.LocalPrincipal {
-		return personOf(store, principal)
+	if store == nil {
+		return ""
 	}
-	if store != nil {
-		if person, linked := store.PersonOf(authz.LocalPrincipal); linked {
-			return person
-		}
+	actor, err := actorOfPrincipal(store, principal)
+	if err != nil {
+		return ""
 	}
-	return state.LocalPersonID
+	return actor.Person
 }

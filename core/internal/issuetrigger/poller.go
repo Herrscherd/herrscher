@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -182,7 +183,7 @@ func (p *Poller) openSession(ctx context.Context, target Target, issue contracts
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
 	spec := contracts.CreateSession{Name: name, Agent: target.Agent, Clone: "https://" + repo}
-	if _, err := p.creator.Create(ctx, spec); err != nil {
+	if _, err := p.creator.Create(contracts.WithPrincipal(ctx, authz.LocalPrincipal), spec); err != nil {
 		if releaseErr := p.store.ReleaseIssue(repo, number); releaseErr != nil {
 			return errors.Join(fmt.Errorf("issue trigger %s: open #%d: %w", repo, number, err), releaseErr)
 		}

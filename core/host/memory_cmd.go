@@ -13,17 +13,18 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) error {
+func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
 	return addVerbs(
 		reg,
 		memoryLocateVerb(messages),
-		memoryForgetVerb(messages, cliMessages, lang),
-		memoryRecordVerb(messages, cliMessages, lang),
-		memoryUnlinkVerb(messages, cliMessages, lang),
+		memoryForgetVerb(messages, cliMessages, lang, store),
+		memoryRecordVerb(messages, cliMessages, lang, store),
+		memoryUnlinkVerb(messages, cliMessages, lang, store),
 	)
 }
 
@@ -99,11 +100,14 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 	return line.File, nil
 }
 
-func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "forget").
 		Help(clitext.CmdHelpMemoryForget).
 		Param("key", clitext.CmdParamMemoryForgetKey, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+			if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+				return contracts.Result{}, err
+			}
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(forgetMemoryNode(cmdCtx, cliMessages, lang(), mem, input))
 			})
@@ -121,7 +125,7 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
 }
 
-func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "record").
 		Help(clitext.CmdHelpMemoryRecord).
 		Param("key", clitext.CmdParamMemoryRecordKey, true).
@@ -129,10 +133,27 @@ func memoryRecordVerb(messages *hostMessages, cliMessages *clitext.Messages, lan
 		Param("title", clitext.CmdParamMemoryRecordTitle, false).
 		Param("body", clitext.CmdParamMemoryRecordBody, false).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+			if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+				return contracts.Result{}, err
+			}
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(recordMemoryNode(cmdCtx, cliMessages, lang(), mem, input))
 			})
 		})
+}
+
+func requireSessionMemoryWriter(store *state.State, principal authz.Principal) error {
+	if store == nil {
+		return nil
+	}
+	actor, err := actorOfPrincipal(store, principal)
+	if err != nil {
+		return err
+	}
+	if principal.Session == "" {
+		return actor.RequireLinked()
+	}
+	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, state.ProjectRoleWrite))
 }
 
 func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {
@@ -152,12 +173,15 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
-func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "unlink").
 		Help(clitext.CmdHelpMemoryUnlink).
 		Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
 		Param("to", clitext.CmdParamMemoryUnlinkTo, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+			if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+				return contracts.Result{}, err
+			}
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if err := mem.Unlink(cmdCtx, input.Get("from"), input.Get("to")); err != nil {
 					return contracts.Result{}, err

@@ -4,10 +4,22 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
+
+func TestAnUnreadableStateFailsClosedOnGovernance(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !projectGoverned(path, "neublox", slog.Default()) {
+		t.Fatal("an unreadable state read as an ungoverned project, so the learner kept the guessed scope")
+	}
+}
 
 func TestResolverPicksAKnownProjectAndEnsuresItsRoot(t *testing.T) {
 	m := &recordingMem{known: []contracts.Node{

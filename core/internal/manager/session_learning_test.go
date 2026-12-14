@@ -1,7 +1,6 @@
 package manager
 
 import (
-	"context"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -13,7 +12,7 @@ func TestSessionCreatePersistsLearningConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo",
 		"extractor", "roblox",
 		"journal", ".neublox/calls.log",
@@ -37,7 +36,7 @@ func TestSessionCreatePersistsVendor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args("name", "demo", "vendor", "cypress")); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", "cypress")); err != nil {
 		t.Fatal(err)
 	}
 	sess, ok := st.FindSession("demo")
@@ -52,12 +51,12 @@ func TestSessionCreateRejectsBadConsolidateEvery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo", "consolidate-every", "-1",
 	)); err == nil {
 		t.Fatal("expected error on negative consolidate-every")
 	}
-	if _, err := h.sessionCreateRun(context.Background(), args(
+	if _, err := h.sessionCreateRun(localCtx(), args(
 		"name", "demo2", "consolidate-every", "abc",
 	)); err == nil {
 		t.Fatal("expected error on non-integer consolidate-every")

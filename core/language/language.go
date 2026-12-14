@@ -44,7 +44,8 @@ func Operator(log *slog.Logger, configured string) i18n.Language {
 
 // OperatorSetting resolves the operator language from HERRSCHER_LANG, then the language set live with /set lang, then config.json.
 func OperatorSetting(log *slog.Logger, stored, configured string) i18n.Language {
-	return Pick(log,
+	return Pick(
+		log,
 		Source{Origin: EnvVar, Value: os.Getenv(EnvVar)},
 		Source{Origin: "operator setting", Value: stored, Quiet: true},
 		Source{Origin: "config.json language", Value: configured},
@@ -53,7 +54,8 @@ func OperatorSetting(log *slog.Logger, stored, configured string) i18n.Language 
 
 // Client resolves a client language from HERRSCHER_LANG, then config.json, then LANG without warning.
 func Client(log *slog.Logger, configured string) i18n.Language {
-	return Pick(log,
+	return Pick(
+		log,
 		Source{Origin: EnvVar, Value: os.Getenv(EnvVar)},
 		Source{Origin: "config.json language", Value: configured},
 		Source{Origin: "LANG", Value: os.Getenv("LANG"), Quiet: true},

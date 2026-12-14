@@ -119,7 +119,7 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 		},
 	}
 	bridgeErr := make(chan error, 1)
-	runOneShotBridge(context.Background(), func() {}, state.Session{Name: "s1"}, nil, runtime, make(chan contracts.Event), make(chan contracts.Event, 1), bridgeErr)
+	runOneShotBridge(context.Background(), func() {}, state.Session{Person: state.LocalPersonID, Name: "s1"}, nil, runtime, make(chan contracts.Event), make(chan contracts.Event, 1), bridgeErr)
 	if !<-seen {
 		t.Fatal("the backend was built without an approval asker in its context")
 	}
@@ -138,7 +138,7 @@ func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 			return nil, errors.New("stop")
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("error %v, want the seed without an approval desk", err)
 	}
@@ -163,7 +163,7 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 			return nil, failure
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 	if !built {
 		t.Fatalf("the local seed never built its backend: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 		done <- err
 	}()
 	pending := awaitPendingLive(t, approvalTab, 1)

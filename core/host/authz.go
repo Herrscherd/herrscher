@@ -23,7 +23,8 @@ func withSessionPrincipal(ctx context.Context, session string) context.Context {
 	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 
-func withLocalPrincipal(ctx context.Context) context.Context {
+// WithLocalOperator carries the local operator principal into a command run in this process.
+func WithLocalOperator(ctx context.Context) context.Context {
 	ctx = contracts.WithPrincipal(ctx, authz.LocalPrincipal)
 	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
@@ -65,7 +66,7 @@ type asOperator struct {
 }
 
 func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error) {
-	res, err := a.disp.Dispatch(withLocalPrincipal(ctx), args)
+	res, err := a.disp.Dispatch(WithLocalOperator(ctx), args)
 	return cli.Render(a.messages, res, err, a.lang())
 }
 
@@ -407,11 +408,29 @@ func personOf(store *state.State, principal authz.Principal) string {
 	if store == nil || principal.ID == authz.LocalPrincipal {
 		return ""
 	}
-	if principal.Session != "" {
-		return store.PersonOfSession(principal.Session)
+	actor, err := actorOfPrincipal(store, principal)
+	if err != nil {
+		return ""
 	}
-	person, _ := store.PersonOf(principal.ID)
-	return person
+	return actor.Person
+}
+
+func actorOfPrincipal(store *state.State, principal authz.Principal) (state.Actor, error) {
+	if principal.Session != "" {
+		return store.ActorOfPrincipal(authz.SessionPrincipal(principal.Session).ID)
+	}
+	return store.ActorOfPrincipal(principal.ID)
+}
+
+func requiredPersonOf(store *state.State, principal authz.Principal) (string, error) {
+	actor, err := actorOfPrincipal(store, principal)
+	if err != nil {
+		return "", err
+	}
+	if err := actor.RequireLinked(); err != nil {
+		return "", err
+	}
+	return actor.Person, nil
 }
 
 func (h *hub) inSubtree(caller, target string) bool {
@@ -511,6 +530,7 @@ func (h *hub) localized(err error) error {
 }
 
 func withDevicePrincipal(ctx context.Context, principal authz.Principal) context.Context {
+	ctx = contracts.WithPrincipal(ctx, principal.ID)
 	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 

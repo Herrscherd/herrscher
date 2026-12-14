@@ -170,7 +170,7 @@ func TestRoleRefusalsKeepTheirErrorOutsideChats(t *testing.T) {
 		for _, sentinel := range group {
 			for _, ctx := range []context.Context{
 				withDevicePrincipal(chat, authz.DevicePrincipal("laptop")),
-				withLocalPrincipal(chat),
+				WithLocalOperator(chat),
 			} {
 				got := h.refusedDispatch(ctx, args, sentinel)
 				if !errors.Is(got, sentinel) || errors.Is(got, contracts.ErrAccessRefused) {

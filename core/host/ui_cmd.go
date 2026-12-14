@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -33,13 +34,16 @@ const (
 	uiProfileDirMode  = 0o700
 	uiProfileSuffix   = ".json"
 	uiCatalogMaxBytes = 256 << 10
+	uiRevisionParam   = "revision"
+	uiIfRevisionParam = "if-revision"
 )
 
 var (
-	errUIProfileTooLarge = errors.New("the interface profile is larger than 256 KiB")
-	errUIProfileNotJSON  = errors.New("the interface profile is not a JSON value")
-	errUIProfileNoPerson = errors.New("this caller is linked to no person, so it has no interface profile: link it with `person link`")
-	errUICatalog         = errors.New("the plugin catalog is unreadable or larger than 256 KiB")
+	errUIProfileTooLarge      = errors.New("the interface profile is larger than 256 KiB")
+	errUIProfileNotJSON       = errors.New("the interface profile is not a JSON value")
+	errUIProfileNoPerson      = errors.New("this caller is linked to no person, so it has no interface profile: link it with `person link`")
+	errUIProfileRevisionStale = errors.New("the interface profile changed since it was read: read it again, merge your changes, then retry")
+	errUICatalog              = errors.New("the plugin catalog is unreadable or larger than 256 KiB")
 )
 
 func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection) {
@@ -55,9 +59,9 @@ func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnect
 	verbs := []contracts.Cmd{
 		uiContributionsVerb(served),
 		uiCatalogVerb(served, operator, log),
-		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Reads().Do(profiles.get),
-		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).Do(profiles.set),
-		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).Do(profiles.reset),
+		contracts.New(uiFamily, uiPrefsGroup, "get").Help(clitext.CmdHelpUIPrefsGet).Param(uiRevisionParam, clitext.CmdParamUIRevision, false).Reads().Do(profiles.get),
+		contracts.New(uiFamily, uiPrefsGroup, "set").Help(clitext.CmdHelpUIPrefsSet).ValueParam(uiProfileParam, clitext.CmdParamUIProfile, true).ValueParam(uiIfRevisionParam, clitext.CmdParamUIIfRevision, false).Do(profiles.set),
+		contracts.New(uiFamily, uiPrefsGroup, "reset").Help(clitext.CmdHelpUIPrefsReset).ValueParam(uiIfRevisionParam, clitext.CmdParamUIResetIfRevision, false).Do(profiles.reset),
 	}
 	rejected := func() []uiRejection {
 		_, left := checked()
@@ -299,26 +303,40 @@ func familyOf(path []string) string {
 type uiProfiles struct {
 	dir   string
 	store *state.State
+	mu    sync.Mutex
 }
 
-func newUIProfiles(dir string, store *state.State) uiProfiles {
+type uiProfileRead struct {
+	Revision   string          `json:"revision"`
+	Profile    json.RawMessage `json:"profile"`
+	Unreadable bool            `json:"unreadable,omitempty"`
+}
+
+func newUIProfiles(dir string, store *state.State) *uiProfiles {
 	logCleanup(atomicfile.SweepDir(dir, uiProfileSuffix))
-	return uiProfiles{dir: dir, store: store}
+	return &uiProfiles{dir: dir, store: store}
 }
 
-func (p uiProfiles) get(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (p *uiProfiles) get(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	path, err := p.pathOf(ctx)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	raw, err := os.ReadFile(filepath.Clean(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return contracts.Result{}, nil
+	raw, err := readUIProfile(path)
+	if err != nil {
+		return contracts.Result{}, err
 	}
-	return contracts.DataResult(string(raw)), err
+	if !input.Bool(uiRevisionParam) {
+		return contracts.DataResult(string(raw)), nil
+	}
+	envelope, err := json.Marshal(uiProfileRead{Revision: uiRevisionOf(raw), Profile: uiProfileJSON(raw), Unreadable: uiUnreadable(raw)})
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(string(envelope)), nil
 }
 
-func (p uiProfiles) set(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (p *uiProfiles) set(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	profile := []byte(input.Get(uiProfileParam))
 	switch {
 	case len(profile) > uiProfileMaxBytes:
@@ -333,12 +351,25 @@ func (p uiProfiles) set(ctx context.Context, input contracts.Input) (contracts.R
 	if err := os.MkdirAll(p.dir, uiProfileDirMode); err != nil {
 		return contracts.Result{}, err
 	}
-	return contracts.Result{}, atomicfile.Write(path, profile, uiProfileFileMode)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := checkUIRevision(path, input); err != nil {
+		return contracts.Result{}, err
+	}
+	if err := atomicfile.Write(path, profile, uiProfileFileMode); err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(uiRevisionOf(profile)), nil
 }
 
-func (p uiProfiles) reset(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (p *uiProfiles) reset(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	path, err := p.pathOf(ctx)
 	if err != nil {
+		return contracts.Result{}, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := checkUIRevision(path, input); err != nil {
 		return contracts.Result{}, err
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -347,7 +378,46 @@ func (p uiProfiles) reset(ctx context.Context, _ contracts.Input) (contracts.Res
 	return contracts.Result{}, nil
 }
 
-func (p uiProfiles) pathOf(ctx context.Context) (string, error) {
+func readUIProfile(path string) ([]byte, error) {
+	raw, err := os.ReadFile(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return raw, err
+}
+
+func uiRevisionOf(profile []byte) string {
+	sum := sha256.Sum256(profile)
+	return hex.EncodeToString(sum[:])
+}
+
+func uiProfileJSON(raw []byte) json.RawMessage {
+	if !json.Valid(raw) {
+		return nil
+	}
+	return raw
+}
+
+func uiUnreadable(raw []byte) bool {
+	return len(raw) > 0 && !json.Valid(raw)
+}
+
+func checkUIRevision(path string, input contracts.Input) error {
+	expected, guarded := input.Lookup(uiIfRevisionParam)
+	if !guarded {
+		return nil
+	}
+	current, err := readUIProfile(path)
+	if err != nil {
+		return err
+	}
+	if uiRevisionOf(current) != expected {
+		return errUIProfileRevisionStale
+	}
+	return nil
+}
+
+func (p *uiProfiles) pathOf(ctx context.Context) (string, error) {
 	person := uiPersonOf(p.store, principalOf(ctx))
 	if person == "" {
 		return "", errUIProfileNoPerson

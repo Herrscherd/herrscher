@@ -50,6 +50,9 @@ const (
 	CmdHelpUIPrefsSet                     = "cli.help.cmd.ui.prefs.set"
 	CmdHelpUIPrefsReset                   = "cli.help.cmd.ui.prefs.reset"
 	CmdParamUIProfile                     = "cli.help.param.ui.profile"
+	CmdParamUIRevision                    = "cli.help.param.ui.revision"
+	CmdParamUIIfRevision                  = "cli.help.param.ui.if_revision"
+	CmdParamUIResetIfRevision             = "cli.help.param.ui.reset_if_revision"
 	CmdHelpSettingsDescribe               = "cli.help.cmd.settings.describe"
 	CmdHelpSettingsGet                    = "cli.help.cmd.settings.get"
 	CmdHelpSettingsSet                    = "cli.help.cmd.settings.set"
@@ -338,6 +341,9 @@ func helpKeys() map[Key][]string {
 		CmdHelpUIPrefsSet:                     nil,
 		CmdHelpUIPrefsReset:                   nil,
 		CmdParamUIProfile:                     nil,
+		CmdParamUIRevision:                    nil,
+		CmdParamUIIfRevision:                  nil,
+		CmdParamUIResetIfRevision:             nil,
 		CmdHelpSettingsDescribe:               nil,
 		CmdHelpSettingsGet:                    nil,
 		CmdHelpSettingsSet:                    nil,

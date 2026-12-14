@@ -27,7 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func uiTestProfiles(t *testing.T) uiProfiles {
+func uiTestProfiles(t *testing.T) *uiProfiles {
 	t.Helper()
 	dir := t.TempDir()
 	store, err := state.LoadState(dir + "/state.json")
@@ -42,7 +42,7 @@ func uiTestProfiles(t *testing.T) uiProfiles {
 	return newUIProfiles(filepath.Join(dir, uiProfilesDir), store)
 }
 
-func uiProfileOf(ctx context.Context, t *testing.T, profiles uiProfiles) string {
+func uiProfileOf(ctx context.Context, t *testing.T, profiles *uiProfiles) string {
 	t.Helper()
 	text, err := cli.Plain(profiles.get(ctx, contracts.Input{}))
 	if err != nil {

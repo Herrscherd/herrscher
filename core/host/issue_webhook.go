@@ -12,11 +12,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -30,9 +32,9 @@ const (
 )
 
 var (
-	errIssueWebhookStopped = errors.New("issue webhook stopped")
-	errOrphanClaimRelease  = errors.New("issue trigger could not release a claim")
-	errWebhookUndeclared   = errors.New("issue webhook enabled but no forge plugin declares one")
+	errIssueWebhookStopped = localized.NewSentinel(clitext.HostFaultIssueWebhookStopped, "issue webhook stopped")
+	errOrphanClaimRelease  = localized.NewSentinel(clitext.HostFaultOrphanClaimRelease, "issue trigger could not release a claim")
+	errWebhookUndeclared   = localized.NewSentinel(clitext.HostFaultIssueWebhookUndeclared, "issue webhook enabled but no forge plugin declares one")
 )
 
 type issueOffer interface {

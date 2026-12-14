@@ -13,9 +13,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -57,17 +59,17 @@ func queueFullCompaction(session string) error {
 }
 
 var (
-	errCompactUnsupported     = errors.New("its backend does not implement Compactor")
-	errBridgeGone             = errors.New("the bridge closed during a compaction")
-	errHistoryTimeout         = errors.New("the bridge did not answer a history call in time")
-	errCompactionTimeout      = errors.New("the compaction did not finish in time")
-	errTooManyEdits           = errors.New("the compaction would edit too many tool calls at once")
-	errNoCompactorFactory     = errors.New("is a compactor plugin but provides no Compactor factory")
-	errNilCompactor           = errors.New("its Compactor factory returned no stage")
-	errNoCompactorPlugin      = errors.New("no compactor plugin is registered under this name")
-	errCompactQueueFull       = errors.New("the turn queue is full, the compaction was not queued")
-	errTurnQueueFull          = errors.New("the turn queue filled up before the bridge answered")
-	errTurnQueueFullAfterSend = errors.New("the turn queue filled up after the request was handed to the bridge, which may have applied it")
+	errCompactUnsupported     = localized.NewSentinel(clitext.HostFaultCompactUnsupported, "its backend does not implement Compactor")
+	errBridgeGone             = localized.NewSentinel(clitext.HostFaultBridgeGone, "the bridge closed during a compaction")
+	errHistoryTimeout         = localized.NewSentinel(clitext.HostFaultHistoryTimeout, "the bridge did not answer a history call in time")
+	errCompactionTimeout      = localized.NewSentinel(clitext.HostFaultCompactionTimeout, "the compaction did not finish in time")
+	errTooManyEdits           = localized.NewSentinel(clitext.HostFaultTooManyEdits, "the compaction would edit too many tool calls at once")
+	errNoCompactorFactory     = localized.NewSentinel(clitext.HostFaultNoCompactorFactory, "is a compactor plugin but provides no Compactor factory")
+	errNilCompactor           = localized.NewSentinel(clitext.HostFaultNilCompactor, "its Compactor factory returned no stage")
+	errNoCompactorPlugin      = localized.NewSentinel(clitext.HostFaultNoCompactorPlugin, "no compactor plugin is registered under this name")
+	errCompactQueueFull       = localized.NewSentinel(clitext.HostFaultCompactQueueFull, "the turn queue is full, the compaction was not queued")
+	errTurnQueueFull          = localized.NewSentinel(clitext.HostFaultTurnQueueFull, "the turn queue filled up before the bridge answered")
+	errTurnQueueFullAfterSend = localized.NewSentinel(clitext.HostFaultTurnQueueFullAfterSend, "the turn queue filled up after the request was handed to the bridge, which may have applied it")
 )
 
 type compactorSettingsError struct {

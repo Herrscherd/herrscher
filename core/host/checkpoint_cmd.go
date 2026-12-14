@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -36,17 +36,17 @@ const (
 )
 
 var (
-	errConversationRestore = errors.New("conversation restore is not available at this checkpoint: " +
+	errConversationRestore = localized.NewSentinel(clitext.HostFaultConversationRestore, "conversation restore is not available at this checkpoint: "+
 		"its backend keeps no message position to return to; nothing was changed")
-	errConversationFork = errors.New("fork refused: the conversation cannot be taken to this checkpoint " +
+	errConversationFork = localized.NewSentinel(clitext.HostFaultConversationFork, "fork refused: the conversation cannot be taken to this checkpoint "+
 		"(its backend keeps no message position); nothing was created")
-	errWhatInvalid       = errors.New("--what must be code, conversation or both")
-	errRewindNeedsDaemon = errors.New("session rewind is only available from the running daemon")
-	errForkNeedsDaemon   = errors.New("session fork is only available from the running daemon")
-	errTurnInFlight      = errors.New("has a turn in flight: interrupt it (esc) before rewinding")
-	errCheckpointNumber  = errors.New("checkpoint number must be a positive integer")
-	errNotCheckpointable = errors.New("has no checkpoints: it runs in no worktree of its own")
-	errForkNoWorktree    = errors.New("the new session has no worktree")
+	errWhatInvalid       = localized.NewSentinel(clitext.HostFaultWhatInvalid, "--what must be code, conversation or both")
+	errRewindNeedsDaemon = localized.NewSentinel(clitext.HostFaultRewindNeedsDaemon, "session rewind is only available from the running daemon")
+	errForkNeedsDaemon   = localized.NewSentinel(clitext.HostFaultForkNeedsDaemon, "session fork is only available from the running daemon")
+	errTurnInFlight      = localized.NewSentinel(clitext.HostFaultTurnInFlight, "has a turn in flight: interrupt it (esc) before rewinding")
+	errCheckpointNumber  = localized.NewSentinel(clitext.HostFaultCheckpointNumber, "checkpoint number must be a positive integer")
+	errNotCheckpointable = localized.NewSentinel(clitext.HostFaultNotCheckpointable, "has no checkpoints: it runs in no worktree of its own")
+	errForkNoWorktree    = localized.NewSentinel(clitext.HostFaultForkNoWorktree, "the new session has no worktree")
 )
 
 type sessionRestarter interface {

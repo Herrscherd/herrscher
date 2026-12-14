@@ -6,23 +6,23 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const hostVariablePrefix = "HERRSCHER_"
 
 var (
 	// ErrSetupName reports a plugin whose kind already names a section of the setup.
-	ErrSetupName = clitext.SentinelError("another section of the setup has this name")
+	ErrSetupName = localized.CauseError("another section of the setup has this name")
 	// ErrSetupModuleTaken reports two plugins that declare the same module.
-	ErrSetupModuleTaken = clitext.SentinelError("another plugin declares this setup module")
+	ErrSetupModuleTaken = localized.CauseError("another plugin declares this setup module")
 	// ErrSetupHostVariable reports a plugin that asks the setup to write a variable of the host.
-	ErrSetupHostVariable = clitext.SentinelError("the setup of a plugin may not write a variable of herrscher")
+	ErrSetupHostVariable = localized.CauseError("the setup of a plugin may not write a variable of herrscher")
 	// ErrSetupSystemVariable reports a plugin that asks the setup to write a variable of the system.
-	ErrSetupSystemVariable = clitext.SentinelError("the setup of a plugin may not write a variable of the system")
+	ErrSetupSystemVariable = localized.CauseError("the setup of a plugin may not write a variable of the system")
 	// ErrSetupVariableTaken reports a plugin that asks the setup to write a variable of another plugin.
-	ErrSetupVariableTaken = clitext.SentinelError("another plugin reads this variable")
+	ErrSetupVariableTaken = localized.CauseError("another plugin reads this variable")
 )
 
 // ValidateSetups checks the setup every plugin declares, and reports the first that is invalid.

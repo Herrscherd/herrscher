@@ -78,7 +78,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)
+		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
@@ -157,7 +157,7 @@ func (h *Handler) checkProjectOn(hostName, project string) error {
 func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return createRequest{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return createRequest{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
@@ -243,17 +243,17 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 		return home, admin, nil
 	}
 	if adopted != "" {
-		return state.HomeRef{}, nil, h.localized(ErrConflictingChannel, clitext.HostErrConflictingChannel)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrConflictingChannel, nil, ErrConflictingChannel)
 	}
 	if terminalOnly {
-		return state.HomeRef{}, nil, h.localized(ErrConflictingPlacement, clitext.HostErrConflictingPlacement)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrConflictingPlacement, nil, ErrConflictingPlacement)
 	}
 	if admin == nil {
-		return state.HomeRef{}, nil, h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
 	kind, err := admin.Kind(ctx, under)
 	if err != nil {
-		return state.HomeRef{}, nil, h.labelled("inspect channel", clitext.HostErrInspectChannel, err)
+		return state.HomeRef{}, nil, h.failure(clitext.HostErrInspectChannel, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
 	if kind != categoryKind && kind != forumKind {
 		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel-id)"}
@@ -276,7 +276,7 @@ func newSessionRecord(req createRequest, space workspace, project, repo, runDir 
 
 func (h *Handler) checkCreateBase(base string) error {
 	if err := gitref.CheckBase(base); err != nil {
-		return localize(h.messages, h.currentLanguage(), err.Error(), clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
+		return h.failure(clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
 	}
 	return nil
 }

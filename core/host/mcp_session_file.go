@@ -9,10 +9,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -22,7 +24,7 @@ const (
 	mcpSessionDirOK = 0o700
 )
 
-var errMCPSessionName = errors.New("herrscher: the session name must be one path segment to name its MCP configuration file: rename the session")
+var errMCPSessionName = localized.NewSentinel(clitext.MCPErrSessionName, "herrscher: the session name must be one path segment to name its MCP configuration file: rename the session")
 
 type sessionMCPConfig struct {
 	variable string

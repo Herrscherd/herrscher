@@ -3646,6 +3646,11 @@
     "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
   },
   {
+    "id": "cli.host.err.account_resolve",
+    "description": "Reply of a host command, err account resolve",
+    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND: {{.Err}}"
+  },
+  {
     "id": "cli.host.err.account_remote",
     "description": "Reply of a host command, err account remote",
     "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"
@@ -9991,6 +9996,11 @@
     "id": "cli.host.connection.log_empty",
     "description": "Réponse du journal quand aucun appel n’est enregistré pour la connexion",
     "other": "aucun appel enregistré pour cette connexion"
+  },
+  {
+    "id": "cli.host.connection.log_cut",
+    "description": "Marqueur ajouté à une ligne du journal de connexion dont la méthode ou le chemin a été coupé à sa taille conservée",
+    "other": "  [méthode ou chemin coupé]"
   },
   {
     "id": "cli.host.connection.log_row",

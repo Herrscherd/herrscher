@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -20,11 +19,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
-	errNoPendingChoice = errors.New("has no pending choice")
-	errUnsupportedLang = errors.New("unsupported language, use en, fr or auto")
+	errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
+	errUnsupportedLang = localized.NewSentinel(clitext.HostFaultUnsupportedLang, "unsupported language, use "+language.Choices())
 )
 
 func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
@@ -138,7 +139,7 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 		})
 }
 
-var errSessionOriginForged = errors.New("only the operator names the gateway a message comes from: a session or a device sends it without origin")
+var errSessionOriginForged = localized.NewSentinel(clitext.HostFaultSessionOriginForged, "only the operator names the gateway a message comes from: a session or a device sends it without origin")
 
 func messageOrigin(ctx context.Context, requested string) (contracts.Conversation, error) {
 	if requested == "" {
@@ -385,13 +386,9 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 }
 
 func parseSessionLangChoice(raw string) (i18n.Language, bool, bool) {
-	switch raw {
-	case "", "auto":
+	if raw == "" || raw == "auto" {
 		return 0, true, true
-	case "en":
-		return i18n.English, false, true
-	case "fr":
-		return i18n.French, false, true
 	}
-	return 0, false, false
+	lang, ok := language.Named(raw)
+	return lang, false, ok
 }

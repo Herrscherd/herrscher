@@ -8,33 +8,33 @@ package clitext
 import (
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
-	"slices"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 //go:embed locales
 var locales embed.FS
 
 // Key names one message of the command line.
-type Key string
+type Key = localized.Key
 
 // Params carries the named arguments of a message. Each entry fills the
 // {{.Name}} field of that name, and a count entry, named Count, selects the
 // plural form. Values are strings, booleans or integers.
-type Params map[string]any
+type Params = localized.Params
 
 var (
 	// ErrUndeclaredKey reports a key that no keys file declares.
-	ErrUndeclaredKey = errors.New("message key not declared")
+	ErrUndeclaredKey = localized.ErrUndeclaredKey
 	// ErrParamsMismatch reports params that do not name exactly the fields the key declares.
-	ErrParamsMismatch = errors.New("message params do not match the key")
+	ErrParamsMismatch = localized.ErrParamsMismatch
 )
 
 func declaredKeys() map[Key][]string {
@@ -125,7 +125,7 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 	sources := []fs.FS{host}
 	for idx := range plugins {
 		plugin := plugins[idx]
-		if _, err := i18n.NewCatalog(nil, plugin.fsys); err != nil {
+		if _, err := language.LoadLocales(nil, plugin.fsys); err != nil {
 			return nil, fmt.Errorf("plugin %s message catalog: %w", plugin.kind, err)
 		}
 		if err := claimMessages(owners, plugin); err != nil {
@@ -133,7 +133,7 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 		}
 		sources = append(sources, plugin.fsys)
 	}
-	catalog, err := i18n.NewCatalog(nil, sources...)
+	catalog, err := language.LoadLocales(nil, sources...)
 	if err != nil {
 		return nil, fmt.Errorf("message catalogs: %w", err)
 	}
@@ -300,41 +300,42 @@ const ParamRollback = "Rollback"
 // catalogs of the plugins registered when it was built. Its owner builds it once,
 // after its registrations, and passes it to every caller that renders a message.
 type Messages struct {
-	cat      *i18n.Catalog
-	declared map[Key][]string
-	err      error
+	catalogue localized.Catalogue
 }
 
 // NewMessages reads the catalog of the command line from the locales and from the
 // plugins registered in contracts.Default at the time of the call.
 func NewMessages() *Messages {
 	cat, err := loadCatalog()
-	return &Messages{cat: cat, declared: declaredKeys(), err: err}
+	if err != nil {
+		return &Messages{catalogue: localized.Broken(err)}
+	}
+	declared := declaredKeys()
+	return &Messages{catalogue: localized.NewCatalogue(cat, func(key Key) ([]string, bool) {
+		fields, found := declared[key]
+		return fields, found
+	})}
 }
 
 // Err returns the failure that kept the catalog from being built, or nil.
 func (m *Messages) Err() error {
-	return m.err
+	return m.catalogue.Err()
 }
 
 // Text renders key in lang with params. It refuses an undeclared key, and params
 // that do not name exactly the fields the key declares.
 func (m *Messages) Text(lang i18n.Language, key Key, params Params) (string, error) {
-	if m.err != nil {
-		return "", m.err
-	}
-	return render(m.cat, m.declared, lang, key, params)
+	return m.catalogue.Text(lang, key, params)
 }
 
 // Failure returns an error that reads as key rendered in lang with params, and
 // that still matches cause through errors.Is and errors.As. When key cannot be
 // rendered, it returns that rendering error instead.
 func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Params) error {
-	text, err := m.Text(lang, key, params)
-	if err != nil {
+	if _, err := m.Text(lang, key, params); err != nil {
 		return err
 	}
-	return failureError{text: text, cause: cause}
+	return localized.Wrap(m, lang, cause, key, params)
 }
 
 // Text renders key in lang with params against a catalog built for this call.
@@ -356,88 +357,14 @@ func For(lang i18n.Language) *Translator {
 	return NewMessages().For(lang)
 }
 
-type failureError struct {
-	text  string
-	cause error
-}
-
-func (e failureError) Error() string { return e.text }
-
-func (e failureError) Unwrap() error { return e.cause }
-
-func render(cat *i18n.Catalog, declared map[Key][]string, lang i18n.Language, key Key, params Params) (string, error) {
-	fields, known := declared[key]
-	if !known {
-		return renderPluginKey(cat, lang, key, params)
-	}
-	if err := checkParams(fields, params); err != nil {
-		return "", fmt.Errorf("%q: %w", key, err)
-	}
-	return cat.Message(lang, string(key), params)
-}
-
-func renderPluginKey(cat *i18n.Catalog, lang i18n.Language, key Key, params Params) (string, error) {
-	if !cat.Has(string(key)) {
-		return "", fmt.Errorf("%q: %w", key, ErrUndeclaredKey)
-	}
-	return cat.Message(lang, string(key), params)
-}
-
-func checkParams(fields []string, params Params) error {
-	if len(fields) == len(params) && allNamed(fields, params) {
-		return nil
-	}
-	return fmt.Errorf("takes %v, given %v: %w", fields, slices.Sorted(maps.Keys(params)), ErrParamsMismatch)
-}
-
-func allNamed(fields []string, params Params) bool {
-	for name := range params {
-		if !slices.Contains(fields, name) {
-			return false
-		}
-	}
-	return true
-}
-
 // Translator renders the messages of one block in one language. It keeps the
 // first failure, so a block is written in one pass and its error is read once,
 // at the end.
-type Translator struct {
-	lang     i18n.Language
-	messages *Messages
-	err      error
-}
+type Translator = localized.Translator
 
 // For returns a translator that renders in lang.
 func (m *Messages) For(lang i18n.Language) *Translator {
-	return &Translator{lang: lang, messages: m, err: m.err}
-}
-
-// Text renders key with params. After a failure it returns the key itself, and
-// Err reports the first failure.
-func (t *Translator) Text(key Key, params Params) string {
-	text, err := t.Render(key, params)
-	if err != nil {
-		t.fail(err)
-		return string(key)
-	}
-	return text
-}
-
-// Render renders key with params and returns its failure to the caller instead of keeping it.
-func (t *Translator) Render(key Key, params Params) (string, error) {
-	return t.messages.Text(t.lang, key, params)
-}
-
-// Err returns the first failure of the translator, or nil.
-func (t *Translator) Err() error {
-	return t.err
-}
-
-func (t *Translator) fail(err error) {
-	if err != nil && t.err == nil {
-		t.err = err
-	}
+	return m.catalogue.For(lang)
 }
 
 func mergeDeclared(groups ...map[Key][]string) map[Key][]string {

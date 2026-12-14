@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -34,13 +35,13 @@ const (
 )
 
 var (
-	errHandoffTargets      = errors.New("--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one")
-	errHandoffAgentTargets = errors.New("an agent hands off only under its own session: --under and --channel-id are the operator's to choose")
-	errHandoffAgentHost    = errors.New("an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator")
-	errHandoffNoCreate     = errors.New("session create is not registered, so session handoff has nothing to create the new session with")
-	errHandoffNoSource     = errors.New("name the session to hand off with --name")
-	errHandoffBusy         = errors.New("a handoff from this session is already running: wait for it to finish")
-	errHandoffQuota        = errors.New("this session has reached its handoff limit for the last hour: the operator can still run the handoff")
+	errHandoffTargets      = localized.NewSentinel(clitext.HostFaultHandoffTargets, "--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one")
+	errHandoffAgentTargets = localized.NewSentinel(clitext.HostFaultHandoffAgentTargets, "an agent hands off only under its own session: --under and --channel-id are the operator's to choose")
+	errHandoffAgentHost    = localized.NewSentinel(clitext.HostFaultHandoffAgentHost, "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator")
+	errHandoffNoCreate     = localized.NewSentinel(clitext.HostFaultHandoffNoCreate, "session create is not registered, so session handoff has nothing to create the new session with")
+	errHandoffNoSource     = localized.NewSentinel(clitext.HostFaultHandoffNoSource, "name the session to hand off with --name")
+	errHandoffBusy         = localized.NewSentinel(clitext.HostFaultHandoffBusy, "a handoff from this session is already running: wait for it to finish")
+	errHandoffQuota        = localized.NewSentinel(clitext.HostFaultHandoffQuota, "this session has reached its handoff limit for the last hour: the operator can still run the handoff")
 )
 
 type handoffDeps struct {

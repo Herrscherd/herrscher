@@ -2,6 +2,8 @@ package host
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -42,15 +44,15 @@ func branchOnBare(t *testing.T, bare, branch string) string {
 	return gitOutput(t, bare, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 }
 
-func newBranchWithCommit(t *testing.T, work, branch, content string) {
+func newWipBranch(t *testing.T, work string) {
 	t.Helper()
-	gitIn(t.Context(), t, work, "checkout", "-q", "-b", branch)
-	commitFrame(t, work, content)
+	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
+	commitFrame(t, work, "wip\n")
 }
 
 func TestSessionPushSetsUpstreamOnFirstPushAndCountsWhatItSends(t *testing.T) {
 	work, bare := gitFixture(t)
-	newBranchWithCommit(t, work, "wip", "wip\n")
+	newWipBranch(t, work)
 	st := alphaGitState(t, state.Session{Dir: work})
 
 	first, err := runSessionPush(t, st)
@@ -91,7 +93,7 @@ func TestSessionPushNeverPushesTheBaseBranch(t *testing.T) {
 
 func TestSessionPushRefusesARejectedFastForwardWithoutForcing(t *testing.T) {
 	work, bare := gitFixture(t)
-	newBranchWithCommit(t, work, "wip", "wip\n")
+	newWipBranch(t, work)
 	if _, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work})); err != nil {
 		t.Fatal(err)
 	}
@@ -125,5 +127,107 @@ func TestSessionPushRefusesWithoutAnOriginRemote(t *testing.T) {
 	}
 	if want := englishSessionGitText(t, clitext.SessionPushNoOrigin); err.Error() != want {
 		t.Fatalf("error = %q, want %q", err.Error(), want)
+	}
+}
+
+func TestSessionPushRefusesARedirectedOriginAndSendsNothing(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, work, bare, decoy string)
+	}{
+		{"pushurl", func(t *testing.T, work, _, decoy string) {
+			t.Helper()
+			gitIn(t.Context(), t, work, "config", "remote."+originRemote+".pushurl", decoy)
+		}},
+		{"insteadOf", func(t *testing.T, work, bare, decoy string) {
+			t.Helper()
+			gitIn(t.Context(), t, work, "config", "url."+decoy+".insteadOf", bare)
+		}},
+		{"pushInsteadOf", func(t *testing.T, work, bare, decoy string) {
+			t.Helper()
+			gitIn(t.Context(), t, work, "config", "url."+decoy+".pushInsteadOf", bare)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work, bare := gitFixture(t)
+			decoy := filepath.Join(t.TempDir(), "decoy.git")
+			gitIn(t.Context(), t, filepath.Dir(decoy), "init", "-q", "--bare", decoy)
+			newWipBranch(t, work)
+			tc.setup(t, work, bare, decoy)
+
+			_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
+			if err == nil {
+				t.Fatal("push through a redirected origin succeeded")
+			}
+			if want := englishSessionGitText(t, clitext.SessionPushRedirected); err.Error() != want {
+				t.Fatalf("error = %q, want %q", err.Error(), want)
+			}
+			if refs := gitOutput(t, decoy, "for-each-ref"); refs != "" {
+				t.Fatalf("decoy received refs: %q", refs)
+			}
+		})
+	}
+}
+
+func TestSessionPushCountsFromTheRemoteHeadWithoutATrackingRef(t *testing.T) {
+	work, _ := gitFixture(t)
+	commitFrame(t, work, "local\n")
+	gitIn(t.Context(), t, work, "update-ref", "-d", "refs/remotes/"+originRemote+"/feat")
+
+	view, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Pushed != 1 {
+		t.Fatalf("pushed = %d, want 1 (only the commit above origin/feat)", view.Pushed)
+	}
+}
+
+func TestSessionPushRefusesRemoteUnauthenticatedWithALocalizedError(t *testing.T) {
+	work, _ := gitFixture(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="test"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	gitIn(t.Context(), t, work, "remote", "set-url", originRemote, server.URL+"/repo.git")
+	newWipBranch(t, work)
+
+	_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
+	if err == nil {
+		t.Fatal("push against an unauthenticated remote succeeded")
+	}
+	if want := englishSessionGitText(t, clitext.SessionPushFailed); err.Error() != want {
+		t.Fatalf("error = %q, want %q", err.Error(), want)
+	}
+}
+
+func TestSessionPushProtectsMainWhateverTheRegisteredBase(t *testing.T) {
+	cases := []struct {
+		name string
+		base string
+	}{
+		{"unresolvable base", "-bad"},
+		{"base missing on this repository", "develop"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			work, bare := gitFixture(t)
+			gitIn(t.Context(), t, work, "checkout", "-q", "main")
+			commitFrame(t, work, "on main\n")
+			before := branchOnBare(t, bare, "main")
+
+			_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work, Base: tc.base}))
+			if err == nil {
+				t.Fatal("push of main succeeded")
+			}
+			if want := englishSessionGitText(t, clitext.SessionPushBase); err.Error() != want {
+				t.Fatalf("error = %q, want %q", err.Error(), want)
+			}
+			if got := branchOnBare(t, bare, "main"); got != before {
+				t.Fatalf("origin main moved from %s to %s", before, got)
+			}
+		})
 	}
 }

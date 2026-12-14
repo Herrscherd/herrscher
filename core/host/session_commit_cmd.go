@@ -3,14 +3,16 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -44,14 +46,14 @@ func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *s
 		Param(paramName, clitext.CmdParamSessionCommitName, true).
 		ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).
 		Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false).
-		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-			target, err := resolveSessionGit(ctx, messages, lang, store, in.Get(paramName))
+		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+			target, err := resolveSessionGit(ctx, messages, lang, store, input.Get(paramName))
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			view, err := commitSession(ctx, target, in)
+			view, err := commitSession(ctx, target, input)
 			if err != nil {
-				return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionCommitFailures())
+				return contracts.Result{}, localizeFailure(messages, target.language, commitFailureParams(target, err), err, sessionCommitFailures())
 			}
 			b, err := json.Marshal(view)
 			return contracts.DataResult(string(b)), err
@@ -59,21 +61,27 @@ func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *s
 }
 
 func sessionCommitFailures() []failureCause {
-	return []failureCause{
-		{errSessionGitDetached, clitext.SessionGitDetached},
-		{errSessionCommitEmpty, clitext.SessionCommitEmpty},
-		{errSessionCommitTooLong, clitext.SessionCommitTooLong},
-		{errSessionCommitScope, clitext.SessionCommitScope},
-		{errSessionCommitPath, clitext.SessionCommitBadPath},
-		{errSessionCommitNothing, clitext.SessionCommitNothing},
-		{errSessionCommitFailed, clitext.SessionCommitFailed},
-		{errSessionGitRead, clitext.SessionGitRead},
-		{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
-	}
+	return append(sessionGitFailures(),
+		failureCause{errSessionCommitEmpty, clitext.SessionCommitEmpty},
+		failureCause{errSessionCommitTooLong, clitext.SessionCommitTooLong},
+		failureCause{errSessionCommitScope, clitext.SessionCommitScope},
+		failureCause{errSessionCommitPath, clitext.SessionCommitBadPath},
+		failureCause{errSessionCommitNothing, clitext.SessionCommitNothing},
+		failureCause{errSessionCommitFailed, clitext.SessionCommitFailed},
+	)
 }
 
-func commitSession(ctx context.Context, target sessionGitTarget, in contracts.Input) (sessionCommitView, error) {
-	message := strings.TrimSpace(in.Get(paramCommitMessage))
+func commitFailureParams(target sessionGitTarget, err error) clitext.Params {
+	if !errors.Is(err, errSessionCommitTooLong) {
+		return target.params
+	}
+	params := maps.Clone(target.params)
+	params[clitext.ParamLimit] = strconv.Itoa(commitMessageLimit)
+	return params
+}
+
+func commitSession(ctx context.Context, target sessionGitTarget, input contracts.Input) (sessionCommitView, error) {
+	message := strings.TrimSpace(input.Get(paramCommitMessage))
 	if message == "" {
 		return sessionCommitView{}, errSessionCommitEmpty
 	}
@@ -83,11 +91,11 @@ func commitSession(ctx context.Context, target sessionGitTarget, in contracts.In
 	if _, err := currentBranch(ctx, target.dir); err != nil {
 		return sessionCommitView{}, err
 	}
-	pathspec, err := commitPathspec(in)
+	pathspec, err := commitPathspec(input)
 	if err != nil {
 		return sessionCommitView{}, err
 	}
-	if _, err := prGit(ctx, target.dir, nil, append([]string{"add", "--all", "--"}, pathspec...)...); err != nil {
+	if _, err = prGit(ctx, target.dir, nil, append([]string{"add", "--all", "--"}, pathspec...)...); err != nil {
 		return sessionCommitView{}, gitFailure(errSessionCommitFailed, err)
 	}
 	staged, err := hasStagedChanges(ctx, target.dir, pathspec)
@@ -98,22 +106,22 @@ func commitSession(ctx context.Context, target sessionGitTarget, in contracts.In
 		return sessionCommitView{}, errSessionCommitNothing
 	}
 	commitArgs := append([]string{"-c", "user.useConfigOnly=true", "commit", "--quiet", "--only", "-m", message, "--"}, pathspec...)
-	if _, err := prGit(ctx, target.dir, nil, commitArgs...); err != nil {
+	if _, err = prGit(ctx, target.dir, nil, commitArgs...); err != nil {
 		return sessionCommitView{}, gitFailure(errSessionCommitFailed, err)
 	}
 	return lastCommit(ctx, target.dir, target.name)
 }
 
-func commitPathspec(in contracts.Input) ([]string, error) {
-	all := in.Bool(paramCommitAll)
-	if all == (len(in.Rest) > 0) {
+func commitPathspec(input contracts.Input) ([]string, error) {
+	all := input.Bool(paramCommitAll)
+	if all == (len(input.Rest) > 0) {
 		return nil, errSessionCommitScope
 	}
 	if all {
 		return []string{commitAllPathspec}, nil
 	}
-	pathspec := make([]string, 0, len(in.Rest))
-	for _, raw := range in.Rest {
+	pathspec := make([]string, 0, len(input.Rest))
+	for _, raw := range input.Rest {
 		clean, err := commitPath(raw)
 		if err != nil {
 			return nil, err

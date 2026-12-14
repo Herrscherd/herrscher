@@ -1096,6 +1096,30 @@ func TestSessionReadVerbsByRole(t *testing.T) {
 	}
 }
 
+func TestSessionCommitAndPushByRole(t *testing.T) {
+	tests := []struct {
+		path  []string
+		level contracts.Level
+	}{
+		{[]string{"session", "commit"}, contracts.LevelWrite},
+		{[]string{"session", "push"}, contracts.LevelSend},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.path, " "), func(t *testing.T) {
+			for _, role := range []Role{RoleOwner, RoleOperator, RoleSteward} {
+				if ok, why := decideDeclared(role, tt.path, declaredAt("session", tt.level)); !ok {
+					t.Fatalf("%s refused: %+v", role, why)
+				}
+			}
+			for _, role := range []Role{RoleViewer, RoleMember, RoleAgent} {
+				if ok, why := decideDeclared(role, tt.path, declaredAt("session", tt.level)); ok {
+					t.Fatalf("%s ran %v: %+v", role, tt.path, why)
+				}
+			}
+		})
+	}
+}
+
 func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T) {
 	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelAdmin}}
 	for _, role := range []Role{RoleAgent, RoleSteward} {

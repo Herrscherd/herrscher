@@ -117,6 +117,8 @@ func TestSessionCommitRefusesBadInputWithItsOwnText(t *testing.T) {
 		{"neither all nor paths", alphaGitState(t, state.Session{Dir: work}), nil, clitext.SessionCommitScope},
 		{"absolute path", alphaGitState(t, state.Session{Dir: work}), []string{"/etc/passwd"}, clitext.SessionCommitBadPath},
 		{"escaping path", alphaGitState(t, state.Session{Dir: work}), []string{"../outside"}, clitext.SessionCommitBadPath},
+		{"option as path", alphaGitState(t, state.Session{Dir: work}), []string{"-x"}, clitext.SessionCommitBadPath},
+		{"magic pathspec", alphaGitState(t, state.Session{Dir: work}), []string{":x"}, clitext.SessionCommitBadPath},
 		{"nothing to commit", alphaGitState(t, state.Session{Dir: clean}), []string{"--all"}, clitext.SessionCommitNothing},
 		{"detached head", alphaGitState(t, state.Session{Dir: detached}), []string{"--all"}, clitext.SessionGitDetached},
 		{"remote session", alphaGitState(t, state.Session{Dir: work, Host: "other-machine"}), []string{"--all"}, clitext.SessionGitRemote},
@@ -132,6 +134,27 @@ func TestSessionCommitRefusesBadInputWithItsOwnText(t *testing.T) {
 				t.Fatalf("error = %q, want %q", err.Error(), want)
 			}
 		})
+	}
+}
+
+func TestSessionCommitRefusesWithoutAnIdentityInsteadOfGuessingOne(t *testing.T) {
+	work, _ := gitFixture(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("EMAIL", "guessed@example.test")
+	t.Setenv("GIT_AUTHOR_NAME", "Guessed Name")
+	t.Setenv("GIT_COMMITTER_NAME", "Guessed Name")
+	writeFile(t, filepath.Join(work, "a.txt"), "a\n")
+
+	_, err := runSessionCommit(t, alphaGitState(t, state.Session{Dir: work}), "--all")
+	if err == nil {
+		t.Fatal("commit without identity succeeded")
+	}
+	if want := englishSessionGitText(t, clitext.SessionCommitFailed); err.Error() != want {
+		t.Fatalf("error = %q, want %q", err.Error(), want)
 	}
 }
 

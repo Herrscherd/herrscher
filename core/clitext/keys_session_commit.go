@@ -23,7 +23,7 @@ func sessionCommitKeys() map[Key][]string {
 		CmdParamSessionCommitAll:     nil,
 
 		SessionCommitEmpty:   {ParamName},
-		SessionCommitTooLong: {ParamName},
+		SessionCommitTooLong: {ParamName, ParamLimit},
 		SessionCommitScope:   {ParamName},
 		SessionCommitBadPath: {ParamName},
 		SessionCommitNothing: {ParamName},

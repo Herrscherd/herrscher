@@ -357,7 +357,7 @@ func hostToken(ctx context.Context, creds contracts.ForgeCredentials, host contr
 }
 
 func gitEnvironment(host contracts.ForgeHost, token contracts.ForgeToken) []string {
-	env := []string{"GIT_TERMINAL_PROMPT=0"}
+	env := []string{gitenv.NonInteractive}
 	if !token.Valid() {
 		return env
 	}

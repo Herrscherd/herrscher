@@ -6583,38 +6583,38 @@
   },
   {
     "id": "cli.session.git.no_dir",
-    "description": "Error: the session has no directory to read its git state from",
-    "other": "session {{.Name}} has no directory to read its git state from"
+    "description": "Error: the session has no folder to work in",
+    "other": "session {{.Name}} has no folder to work in"
   },
   {
     "id": "cli.session.git.remote",
     "description": "Error: the session runs on another machine",
-    "other": "session {{.Name}} runs on another machine, its git state cannot be read from here"
+    "other": "session {{.Name}} runs on another machine, its repository cannot be reached from here"
   },
   {
     "id": "cli.session.git.bad_base",
     "description": "Error: the base recorded for the session starts with a dash and is refused",
-    "other": "the base recorded for session {{.Name}} starts with a dash, it is refused and the git state is not read"
+    "other": "the base recorded for session {{.Name}} starts with a dash, so it is refused"
   },
   {
     "id": "cli.session.git.not_repo",
-    "description": "Error: the session directory is not a git repository",
-    "other": "session {{.Name}} is not in a git repository, its git state cannot be read"
+    "description": "Error: the session folder is not a git repository",
+    "other": "session {{.Name}} is not in a git repository"
   },
   {
     "id": "cli.session.git.detached",
-    "description": "Error: the session HEAD is detached, so there is no branch to read",
-    "other": "session {{.Name}} has a detached HEAD: there is no branch to read the git state of"
+    "description": "Error: the session HEAD is detached, so there is no branch",
+    "other": "session {{.Name}} has a detached HEAD: there is no branch to work on"
   },
   {
     "id": "cli.session.git.read",
-    "description": "Error: git could not read the git state of the session",
-    "other": "git could not read the git state of session {{.Name}}"
+    "description": "Error: git could not read the repository of the session",
+    "other": "git could not read the repository of session {{.Name}}"
   },
   {
     "id": "cli.session.git.gone",
-    "description": "Error: the session folder no longer exists, so its git state cannot be read",
-    "other": "the folder of session {{.Name}} no longer exists, so its git state cannot be read. Restore the folder first"
+    "description": "Error: the session folder no longer exists",
+    "other": "the folder of session {{.Name}} no longer exists. Restore the folder first"
   },
   {
     "id": "cli.help.cmd.session.commit",
@@ -6629,7 +6629,7 @@
   {
     "id": "cli.help.param.session.commit.message",
     "description": "Help of the --message param of the command session commit",
-    "other": "commit message, at most 4096 bytes"
+    "other": "commit message, refused beyond the byte limit of the commit"
   },
   {
     "id": "cli.help.param.session.commit.all",
@@ -6643,8 +6643,8 @@
   },
   {
     "id": "cli.session.commit.too_long",
-    "description": "Error: the commit message is longer than 4096 bytes",
-    "other": "the commit message for session {{.Name}} is longer than 4096 bytes: the commit is refused"
+    "description": "Error: the commit message is longer than the byte limit",
+    "other": "the commit message for session {{.Name}} is longer than {{.Limit}} bytes: the commit is refused"
   },
   {
     "id": "cli.session.commit.scope",
@@ -6690,6 +6690,11 @@
     "id": "cli.session.push.rejected",
     "description": "Error: origin refused the push as a non-fast-forward update",
     "other": "origin refused the push of session {{.Name}}: fetch and integrate the remote branch first, nothing was forced"
+  },
+  {
+    "id": "cli.session.push.redirected",
+    "description": "Error: the repository configuration redirects origin to another address",
+    "other": "the repository of session {{.Name}} redirects origin to another address: the push is refused, nothing was sent"
   },
   {
     "id": "cli.session.push.failed",

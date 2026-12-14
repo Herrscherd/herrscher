@@ -6568,38 +6568,38 @@
   },
   {
     "id": "cli.session.git.no_dir",
-    "description": "Erreur : la session n'a pas de dossier où lire son état git",
-    "other": "la session {{.Name}} n'a pas de dossier où lire son état git"
+    "description": "Erreur : la session n'a pas de dossier de travail",
+    "other": "la session {{.Name}} n'a pas de dossier de travail"
   },
   {
     "id": "cli.session.git.remote",
     "description": "Erreur : la session tourne sur une autre machine",
-    "other": "la session {{.Name}} tourne sur une autre machine, son état git ne peut pas être lu d'ici"
+    "other": "la session {{.Name}} tourne sur une autre machine, son dépôt n'est pas joignable d'ici"
   },
   {
     "id": "cli.session.git.bad_base",
     "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
-    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et l'état git n'est pas lu"
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est donc refusée"
   },
   {
     "id": "cli.session.git.not_repo",
     "description": "Erreur : le dossier de la session n'est pas un dépôt git",
-    "other": "la session {{.Name}} n'est pas dans un dépôt git, son état git ne peut pas être lu"
+    "other": "la session {{.Name}} n'est pas dans un dépôt git"
   },
   {
     "id": "cli.session.git.detached",
-    "description": "Erreur : le HEAD de la session est détaché, aucune branche à lire",
-    "other": "la session {{.Name}} est en HEAD détaché : il n'y a aucune branche dont lire l'état git"
+    "description": "Erreur : le HEAD de la session est détaché, il n'y a aucune branche",
+    "other": "la session {{.Name}} est en HEAD détaché : il n'y a aucune branche sur laquelle travailler"
   },
   {
     "id": "cli.session.git.read",
-    "description": "Erreur : git n'a pas pu lire l'état git de la session",
-    "other": "git n'a pas pu lire l'état git de la session {{.Name}}"
+    "description": "Erreur : git n'a pas pu lire le dépôt de la session",
+    "other": "git n'a pas pu lire le dépôt de la session {{.Name}}"
   },
   {
     "id": "cli.session.git.gone",
-    "description": "Erreur : le dossier de la session n'existe plus, son état git ne peut pas être lu",
-    "other": "le dossier de la session {{.Name}} n'existe plus, son état git ne peut pas être lu. Restaurez d'abord le dossier"
+    "description": "Erreur : le dossier de la session n'existe plus",
+    "other": "le dossier de la session {{.Name}} n'existe plus. Restaurez d'abord le dossier"
   },
   {
     "id": "cli.help.cmd.session.commit",
@@ -6614,7 +6614,7 @@
   {
     "id": "cli.help.param.session.commit.message",
     "description": "Aide du paramètre --message de la commande session commit",
-    "other": "message de commit, 4096 octets au plus"
+    "other": "message de commit, refusé au-delà de la limite d'octets du commit"
   },
   {
     "id": "cli.help.param.session.commit.all",
@@ -6628,8 +6628,8 @@
   },
   {
     "id": "cli.session.commit.too_long",
-    "description": "Erreur : le message de commit dépasse 4096 octets",
-    "other": "le message de commit de la session {{.Name}} dépasse 4096 octets : le commit est refusé"
+    "description": "Erreur : le message de commit dépasse la limite d'octets",
+    "other": "le message de commit de la session {{.Name}} dépasse {{.Limit}} octets : le commit est refusé"
   },
   {
     "id": "cli.session.commit.scope",
@@ -6675,6 +6675,11 @@
     "id": "cli.session.push.rejected",
     "description": "Erreur : origin a refusé l'envoi car il n'est pas en avance rapide",
     "other": "origin a refusé l'envoi de la session {{.Name}} : récupérez et intégrez d'abord la branche distante, rien n'a été forcé"
+  },
+  {
+    "id": "cli.session.push.redirected",
+    "description": "Erreur : la configuration du dépôt redirige origin vers une autre adresse",
+    "other": "le dépôt de la session {{.Name}} redirige origin vers une autre adresse : le push est refusé, rien n'a été envoyé"
   },
   {
     "id": "cli.session.push.failed",

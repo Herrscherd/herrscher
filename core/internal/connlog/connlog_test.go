@@ -446,3 +446,38 @@ func TestReadOfALineTooLongKeepsMemoryBounded(t *testing.T) {
 		t.Fatalf("read %v skipping %d lines, want [1 2] skipping 1", got, skipped)
 	}
 }
+
+func TestSkippedLinesCountsTheLinesTooLongOfBothJournals(t *testing.T) {
+	tooLong := strings.Repeat("a", maxJournalLine+1) + "\n"
+	valid := `{"seq":1}` + "\n"
+	tests := []struct {
+		name    string
+		rotated string
+		current string
+		want    int
+	}{
+		{name: "only in the rotated journal", rotated: valid + tooLong, current: valid, want: 1},
+		{name: "only in the current journal", rotated: valid, current: tooLong + valid, want: 1},
+		{name: "in both, the rotated journal holding more", rotated: tooLong + valid + tooLong, current: tooLong + valid, want: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := openStore(t)
+			path := store.path("provider:arbor")
+			if err := os.WriteFile(path+rotatedSuffix, []byte(tt.rotated), fileMode); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(tt.current), fileMode); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := store.SkippedLines("provider:arbor")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("SkippedLines = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}

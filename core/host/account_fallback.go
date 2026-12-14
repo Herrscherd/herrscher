@@ -58,10 +58,12 @@ func declaredConnections(store *state.State) map[string]bool {
 	return live
 }
 
+// TokenConnection reports whether the connection chosen for person and vendor holds a stored token.
 func (f *accountFallback) TokenConnection(ctx context.Context, person, vendor string) bool {
 	return f.tokenDefault != nil && f.tokenDefault(ctx, person, vendor)
 }
 
+// Balance picks the account of vendor a new session runs on, starting from the planned one.
 func (f *accountFallback) Balance(ctx context.Context, vendor, planned string) usage.Choice {
 	ctx, cancel := context.WithTimeout(ctx, f.timeout)
 	defer cancel()
@@ -117,10 +119,12 @@ func newGatewayNotices(gateways []Deps) gatewayNotices {
 	return gatewayNotices{gateways: gateways, delivering: &sync.WaitGroup{}}
 }
 
+// Wait blocks until every notice handed to Notify has been delivered or dropped.
 func (r gatewayNotices) Wait() {
 	r.delivering.Wait()
 }
 
+// Notify delivers notice to the gateway that owns home, in the background.
 func (r gatewayNotices) Notify(ctx context.Context, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
 	gateway, ok := gatewayOfSession(r.gateways, home, gateways)
 	if !ok {

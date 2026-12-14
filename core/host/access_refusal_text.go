@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 const (
@@ -92,7 +93,7 @@ func accessRefusalText(messages *hostMessages, lang i18n.Language, key string) (
 }
 
 func accessRefusalAttempts(lang i18n.Language, key string) []accessRefusalAttempt {
-	lang = effectiveLanguage(lang)
+	lang = language.Effective(lang)
 	attempts := []accessRefusalAttempt{
 		{lang: lang, key: key},
 		{lang: lang, key: accessRefusedGenericKey},

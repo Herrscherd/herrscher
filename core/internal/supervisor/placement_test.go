@@ -46,6 +46,7 @@ func TestTheRecordedBinaryIsVerifiedAtEverySessionLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := remoteSupervisor(t)
+	s.verifyBinary = sshBinaryVerifier
 	s.SetHostLookup(func(string) (Placement, bool) {
 		return Placement{SSH: "me@build1", Bin: bin, BinSHA256: digest}, true
 	})

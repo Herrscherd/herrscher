@@ -228,10 +228,10 @@ func TestStateWithoutRoleMappingsLoadsWithNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(st.RoleMappingTable()) != 0 {
-		t.Fatal("an old state file gained mappings out of nowhere")
+		t.Fatal("a state without mappings gained mappings out of nowhere")
 	}
 	if st.RoleNames()["chat:1"] != "owner" {
-		t.Fatal("an old state file lost its roles")
+		t.Fatal("a state without mappings lost its roles")
 	}
 }
 

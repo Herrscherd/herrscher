@@ -31,7 +31,6 @@ const (
 	minRSAHostKeyBits         = 3072
 	noMatchingHostKeyType     = "no matching host key type found"
 	hostKeyVerificationFailed = "Host key verification failed."
-	ecdsaKeyTypePrefix        = "ecdsa-sha2-"
 )
 
 // ErrHostKeyUnreadable reports that no host key could be learned from the target.
@@ -57,9 +56,6 @@ var ErrRSAKeyTooShort = localized.NewSentinel(clitext.HostFaultRSAKeyShort, "the
 
 // ErrHostKeyTypeUnsupported reports a host whose sshd offers no key type herrscher accepts: ed25519, or RSA of 3072 bits or more.
 var ErrHostKeyTypeUnsupported = localized.NewSentinel(clitext.HostFaultHostKeyType, "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
-
-// ErrPinnedHostKeyECDSA reports a host pinned with an ECDSA key, which the ssh options herrscher passes no longer accept.
-var ErrPinnedHostKeyECDSA = localized.NewSentinel(clitext.HostFaultPinnedECDSA, "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows")
 
 // ErrKnownHostsPath reports a known_hosts path that ssh options cannot carry.
 var ErrKnownHostsPath = localized.NewSentinel(clitext.HostFaultKnownHostsPath, "the known_hosts path cannot be quoted for ssh")
@@ -192,27 +188,7 @@ func removeScratch(dir string) {
 }
 
 func (s SSH) commandError(err error) error {
-	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && strings.Contains(string(exitErr.Stderr), hostKeyVerificationFailed) && s.pinnedWithECDSA() {
-		return fmt.Errorf("host %q: %w: %w", s.Target, ErrPinnedHostKeyECDSA, commandError(err))
-	}
 	return commandError(err)
-}
-
-func (s SSH) pinnedWithECDSA() bool {
-	if s.KnownHosts == "" {
-		return false
-	}
-	data, err := os.ReadFile(s.KnownHosts)
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) >= knownHostFields && strings.HasPrefix(fields[1], ecdsaKeyTypePrefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func failureText(stderr string, runErr error) string {

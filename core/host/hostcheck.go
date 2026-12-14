@@ -64,7 +64,7 @@ func readHost(ctx context.Context, messages *hostMessages, host state.Host, run 
 			}
 		},
 		func() {
-			if run != nil && host.Bin != "" && host.BinSHA256 != "" {
+			if run != nil && host.Bin != "" {
 				readings.digestOut, readings.digestErr = capture(ctx, run, runner.BinaryDigestArgv(host.Bin)...)
 			}
 		},
@@ -89,8 +89,6 @@ func (probe *hostProbe) checkHostKey(messages *hostMessages, cliMessages *clitex
 	switch {
 	case readings.keyErr != nil:
 		probe.notes = append(probe.notes, localizeHostError(messages, cliMessages, lang, readings.keyErr).Error())
-	case host.HostKey == "":
-		probe.notes = append(probe.notes, textOrError(cliMessages.Text(lang, clitext.HostKeyUnpinned, clitext.Params{clitext.ParamHost: host.Name, clitext.ParamFingerprint: readings.key.Fingerprint})))
 	case readings.key.Fingerprint != host.HostKey:
 		probe.scanned = readings.key.Fingerprint
 		probe.notes = append(probe.notes, textOrError(cliMessages.Text(lang, clitext.HostKeyChangedNotice, clitext.Params{clitext.ParamHost: host.Name, clitext.ParamPinned: host.HostKey, clitext.ParamFingerprint: readings.key.Fingerprint})))
@@ -139,10 +137,6 @@ func (probe *hostProbe) apply(host *state.Host) error {
 }
 
 func binaryNotes(cliMessages *clitext.Messages, lang i18n.Language, host state.Host, digestOut string, digestErr error) []string {
-	if host.BinSHA256 == "" {
-		text, err := cliMessages.Text(lang, clitext.HostBinaryUnrecorded, clitext.Params{clitext.ParamHost: host.Name})
-		return []string{textOrError(text, err)}
-	}
 	if digestErr != nil {
 		return nil
 	}

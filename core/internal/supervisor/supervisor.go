@@ -59,6 +59,7 @@ type Supervisor struct {
 	sessionToken     func(session string) string
 	gate             func(vendor string) string
 	remoteDirOf      func(ctx context.Context, transport runner.SSH) (string, error)
+	verifyBinary     func(ctx context.Context, transport runner.SSH, bin, digest string) error
 	controlPathOf    func(target string) (string, error)
 	failureSink      func(sess state.Session, stage Stage, err error)
 	controlWarn      sync.Once
@@ -154,20 +155,25 @@ func (s *Supervisor) bridgeArgs(sess state.Session) []string {
 	return args
 }
 
+func sshBinaryVerifier(ctx context.Context, transport runner.SSH, bin, digest string) error {
+	return transport.VerifyBinary(ctx, bin, digest)
+}
+
 // NewSupervisor builds a Supervisor bound to ctx whose sockets and control paths
 // live in layout. sshVersion is the ssh memo of the process, shared with the host
 // commands; nil reads the ssh banner on each use. It logs through a quiet default
 // until SetLogger installs the daemon's operator logger.
 func NewSupervisor(ctx context.Context, selfBin string, layout runtimedir.Layout, sshVersion *runner.SSHVersion) *Supervisor {
 	sup := &Supervisor{
-		ctx:        ctx,
-		selfBin:    selfBin,
-		runs:       make(map[string]*supervisedRun),
-		log:        obs.NewLogger(os.Stderr, slog.LevelInfo),
-		sleep:      time.After,
-		now:        time.Now,
-		runtime:    layout,
-		sshVersion: sshVersion,
+		verifyBinary: sshBinaryVerifier,
+		ctx:          ctx,
+		selfBin:      selfBin,
+		runs:         make(map[string]*supervisedRun),
+		log:          obs.NewLogger(os.Stderr, slog.LevelInfo),
+		sleep:        time.After,
+		now:          time.Now,
+		runtime:      layout,
+		sshVersion:   sshVersion,
 	}
 	sup.runBridge = sup.runBridgeCommand
 	sup.run = sup.runLoop
@@ -422,10 +428,8 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	if err != nil {
 		return nil, err
 	}
-	if placement.BinSHA256 != "" {
-		if verifyErr := transport.VerifyBinary(ctx, placement.Bin, placement.BinSHA256); verifyErr != nil {
-			return nil, verifyErr
-		}
+	if verifyErr := s.verifyBinary(ctx, transport, placement.Bin, placement.BinSHA256); verifyErr != nil {
+		return nil, verifyErr
 	}
 	args := s.bridgeArgs(sess)
 	for idx := range args {

@@ -100,7 +100,7 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 
 func TestCommitHostLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
 	final := st.KnownHostsFile("build1")
@@ -114,7 +114,7 @@ func TestCommitHostLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = commitHost(st, state.Host{Name: "build1", SSH: "me@second", Workspace: "/srv/work", KnownHosts: final}, staged)
+	err = commitHost(st, state.Host{AllProjects: true, Name: "build1", SSH: "me@second", Workspace: "/srv/work", KnownHosts: final}, staged)
 	if !errors.Is(err, state.ErrHostExists) {
 		t.Fatalf("a second add of a taken name must be refused, got %v", err)
 	}
@@ -236,7 +236,7 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 }
 
 func TestAwaitRoomEndsWithoutAFullErrorWhenItNeverReachedTheFront(t *testing.T) {
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
+	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
 	p.waitLimit, p.pollInterval = time.Hour, time.Hour
 	p.queue.join("build1")
 	ctx, cancel := context.WithCancel(t.Context())

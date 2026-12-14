@@ -142,7 +142,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 
 func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) state.Host {
 	t.Helper()
-	h := state.Host{Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
+	h := state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -320,7 +320,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	src := sourceRoot(t)
 	layout := testRuntime(t)
 
-	h := state.Host{Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
+	h := state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -360,7 +360,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 	defer cancel()
 	layout := testRuntime(t)
 
-	h := state.Host{Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
+	h := state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
@@ -407,7 +407,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	defer cancel()
 	layout := testRuntime(t)
 
-	h := state.Host{Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
+	h := state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)

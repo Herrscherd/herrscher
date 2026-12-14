@@ -33,7 +33,7 @@ func fakeSSH(t *testing.T, body string) {
 }
 
 func TestConcurrentCreatesOnACappedHostTakeOnePlaceEach(t *testing.T) {
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1}, "")
+	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1}, "")
 	const racers = 20
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -76,7 +76,7 @@ func waitForQueue(t *testing.T, p hostPlacer, name string, want int) {
 }
 
 func TestWaitersAreAdmittedInArrivalOrder(t *testing.T) {
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
+	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
 	p.waitLimit, p.pollInterval = 10*time.Second, time.Millisecond
 	if err := p.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "run-a", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestBinaryCheckAtAdmissionRetriesOnlyWhenSSHCannotReach(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeSSH(t, tc.body)
-			p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Bin: "/bin/herrscher", BinSHA256: strings.Repeat("f", 64)}, "")
+			p := productionPlacerWithLayout(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Bin: "/bin/herrscher", BinSHA256: strings.Repeat("f", 64)}, testRuntime(t))
 			host, _ := p.st.FindHost("build1")
 			err := p.verifyBinary(t.Context(), host, runner.SSH{Target: host.SSH})
 			if err == nil {
@@ -149,7 +149,7 @@ func TestBinaryCheckAtAdmissionRetriesOnlyWhenSSHCannotReach(t *testing.T) {
 
 func TestProvisioningKeepsAProjectListEditedWhileItRan(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv"}); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, _ := st.FindHost("build1")
@@ -172,7 +172,7 @@ func TestProvisioningKeepsAProjectListEditedWhileItRan(t *testing.T) {
 
 func TestHostCheckKeepsAProjectListEditedWhileItProbed(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", HostKey: "SHA256:a"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", HostKey: "SHA256:a"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := setHost(clitext.NewMessages(), testLanguage(), st, contracts.Input{Args: map[string]string{paramName: "build1", paramAllowProject: "api"}}); err != nil {
@@ -191,7 +191,7 @@ func TestHostCheckKeepsAProjectListEditedWhileItProbed(t *testing.T) {
 
 func TestHostCheckNeverUnblocksAPinnedHost(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", HostKey: "SHA256:a", KeyChanged: "SHA256:b"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", HostKey: "SHA256:a", KeyChanged: "SHA256:b"}); err != nil {
 		t.Fatal(err)
 	}
 	observations := map[string]hostProbe{
@@ -234,12 +234,8 @@ func TestAllProjectsIsARecordedChoice(t *testing.T) {
 	if err := applySettings(&chosen, contracts.Input{Args: map[string]string{paramAllowAll: "true"}}); err != nil {
 		t.Fatal(err)
 	}
-	if !chosen.AllProjects || projectsUnset(chosen) {
+	if !chosen.AllProjects {
 		t.Fatalf("--allow-all-projects must be recorded as a choice, got %+v", chosen)
-	}
-	var legacy state.Host
-	if !projectsUnset(legacy) {
-		t.Fatal("a host with neither a list nor the flag was registered before the list existed")
 	}
 }
 
@@ -252,25 +248,6 @@ func TestHostAddNeedsAProjectChoice(t *testing.T) {
 	}
 	if !projectsDeclared(contracts.Input{Args: map[string]string{paramAllowAll: "true"}}) {
 		t.Fatal("--allow-all-projects is a choice")
-	}
-}
-
-func TestHostListNamesAHostWithNoProjectList(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/state.json")
-	for _, host := range []state.Host{
-		{Name: "old", SSH: "me@old", Workspace: "/srv"},
-		{Name: "open", SSH: "me@open", Workspace: "/srv", AllProjects: true},
-	} {
-		if err := st.AddHost(host); err != nil {
-			t.Fatal(err)
-		}
-	}
-	out, err := listHosts(clitext.NewMessages(), testLanguage()(), st, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Count(out, "has no project list") != 1 || !strings.Contains(out, "old has no project list") {
-		t.Fatalf("only the host that never had a list must be named, got:\n%s", out)
 	}
 }
 
@@ -289,7 +266,7 @@ func TestHostKeyMustBeASHA256Fingerprint(t *testing.T) {
 
 func TestSettingAVanishedHostNamesIt(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{Name: "build1"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.RemoveHost("build1"); err != nil {

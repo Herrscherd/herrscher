@@ -29,11 +29,12 @@ func placerAtVersion(t *testing.T, version string, hosts ...state.Host) (hostPla
 		}
 	}
 	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), "inst", nil, func() string { return version }, agent.Workspaces{})
+	p.binaryVerifier = acceptBinary
 	return p, st
 }
 
 func provisioned(name string) state.Host {
-	return state.Host{Name: name, SSH: "me@" + name, Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}
+	return pinnedForTest(state.Host{AllProjects: true, Name: name, SSH: "me@" + name, Workspace: "/srv/work", Bin: "/srv/bin/herrscher"})
 }
 
 func offeredNames(err error) []string {
@@ -96,6 +97,7 @@ func TestUnreachableHostOffersAnotherHost(t *testing.T) {
 	origin.SSH = "me@herrscher-unreachable.invalid"
 	origin.BinSHA256 = strings.Repeat("a", 64)
 	p, _ := placerWithHosts(t, origin, provisioned("spare"))
+	p.binaryVerifier = sshBinaryVerifier
 	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "")
 	if !errors.Is(err, errHostUnreachable) {
 		t.Fatalf("an unreachable host must keep errHostUnreachable, got %v", err)
@@ -113,14 +115,14 @@ func TestOfferExclusions(t *testing.T) {
 	origin := provisioned("origin")
 	origin.MaxSessions = 1
 	notAllowed := provisioned("notallowed")
-	notAllowed.Projects = []string{"other"}
+	notAllowed.AllProjects, notAllowed.Projects = false, []string{"other"}
 	changed := provisioned("changed")
 	changed.KeyChanged = "SHA256:new"
-	unprovisioned := state.Host{Name: "bare", SSH: "me@bare", Workspace: "/srv/work"}
+	unprovisioned := state.Host{AllProjects: true, Name: "bare", SSH: "me@bare", Workspace: "/srv/work"}
 	full := provisioned("full")
 	full.MaxSessions = 1
 	allowed := provisioned("allowed")
-	allowed.Projects = []string{"app"}
+	allowed.AllProjects, allowed.Projects = false, []string{"app"}
 	p, st := placerWithHosts(t, origin, notAllowed, changed, unprovisioned, full, allowed)
 	for _, busy := range []string{"origin", "full"} {
 		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy-" + busy, Host: busy}, nil); err != nil {
@@ -272,7 +274,7 @@ func TestOffersAreTypedDataForGateways(t *testing.T) {
 	origin.MaxSessions = 1
 	capped := provisioned("capped")
 	capped.MaxSessions = 3
-	capped.Projects = []string{"app"}
+	capped.AllProjects, capped.Projects = false, []string{"app"}
 	p, st := placerWithHosts(t, origin, capped)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)

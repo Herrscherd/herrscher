@@ -85,7 +85,7 @@ func TestSessionInfoOmitsAPullRequestWhoseStateIsUnknown(t *testing.T) {
 		t.Fatal("encoded session info carries a pull request whose state is unknown")
 	}
 	if _, err := json.Marshal(infos[0]); err != nil {
-		t.Fatalf("session info with a legacy pull request does not encode: %v", err)
+		t.Fatalf("session info with a pull request without a state does not encode: %v", err)
 	}
 }
 

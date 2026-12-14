@@ -118,7 +118,7 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	for i := range hosts {
-		if err := st.AddHost(hosts[i]); err != nil {
+		if err := st.AddHost(pinnedForTest(hosts[i])); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -251,7 +251,7 @@ func TestMoveRefusesAFullDestination(t *testing.T) {
 
 func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
 	spare := provisioned("spare")
-	spare.Projects = []string{"other"}
+	spare.AllProjects, spare.Projects = false, []string{"other"}
 	f := newMoveFixture(t, banyanOnBox(), spare)
 	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
 		t.Fatalf("err = %v, want errProjectNotAllowed", err)

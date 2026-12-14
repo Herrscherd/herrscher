@@ -10,7 +10,7 @@ import (
 
 func TestRmWithoutANameTargetsTheOnlyRegisteredHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
 	reg := hostRegistryAt(t, st, testRuntime(t))
@@ -25,7 +25,7 @@ func TestRmWithoutANameTargetsTheOnlyRegisteredHost(t *testing.T) {
 func TestRmWithoutANameNamesTheCommandWhenSeveralHostsAreRegistered(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"build1", "build2"} {
-		if err := st.AddHost(state.Host{Name: name, SSH: "me@" + name, Workspace: "/srv/work"}); err != nil {
+		if err := st.AddHost(state.Host{AllProjects: true, Name: name, SSH: "me@" + name, Workspace: "/srv/work"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -46,7 +46,7 @@ func TestRmWithoutANameNamesTheCommandWhenSeveralHostsAreRegistered(t *testing.T
 
 func TestRmListsTheCloseCommandOfEachCarriedSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, session := range []string{"alpha", "beta"} {

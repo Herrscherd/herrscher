@@ -23,6 +23,17 @@ func (f fakeBotTokens) HasToken(gateway, name string) bool {
 
 func (f fakeBotTokens) InvalidateVoices() {}
 
+func (f fakeBotTokens) HeldGateways(name string) []string {
+	var kinds []string
+	for gateway := range f {
+		if slices.Contains(f[gateway], name) {
+			kinds = append(kinds, gateway)
+		}
+	}
+	slices.Sort(kinds)
+	return kinds
+}
+
 func createRin(t *testing.T, h *Handler) {
 	t.Helper()
 	if _, err := h.agentCreateRun(context.Background(), args("name", "rin", "soul", "persona")); err != nil {

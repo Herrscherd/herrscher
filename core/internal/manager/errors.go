@@ -30,6 +30,10 @@ var (
 	ErrMissingChannel = clitext.SentinelError("missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = clitext.SentinelError("missing name")
+	// ErrMissingNewName is returned when a rename omits the new name.
+	ErrMissingNewName = clitext.SentinelError("missing new name")
+	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
+	ErrAgentHasTokens = clitext.SentinelError("agent has bot tokens")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
 	ErrSessionCloseUnsaved = clitext.SentinelError("the session is stopped and still listed, because its removal was not saved")
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.

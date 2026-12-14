@@ -28,6 +28,7 @@ type Handler struct {
 	td               channelAdmin
 	gatewayAdmins    map[string]contracts.ChannelAdmin
 	fallback         accountFallback
+	outage           vendorOutage
 	notices          noticeRouter
 	projects         projectChanges
 	sup              supervisor
@@ -36,6 +37,7 @@ type Handler struct {
 	up               updater
 	agents           agentStore
 	botTokens        botTokens
+	knownHost        func(name string) bool
 	st               *state.State
 	mcpKeeper        *mcpregistry.Keeper
 	mcpSource        func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource
@@ -48,6 +50,7 @@ type Handler struct {
 	coord            coordinationReader
 	seed             func(name, task string) bool
 	validateModel    func(vendor, modelID string) error
+	modelOwner       func(modelID string) (string, error)
 	validateEffort   func(cmd, modelID, effort string) error
 	validateAccount  func(vendor, profile string) error
 	gate             func(vendor string) (grain, why string)
@@ -338,6 +341,9 @@ func (h *Handler) checkSpawnSource(cmdExplicit bool, modelID string) error {
 // spawn failure, or worse, as a turn silently run on the machine's own login.
 func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.validateModel = fn }
 
+// SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
+func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
+
 // SetEffortValidator wires the check of `--effort` on session create against the efforts the resolved model offers.
 func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error) {
 	h.validateEffort = fn
@@ -488,6 +494,9 @@ func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 // SetBotTokens wires the source that tells whether an agent has its own bot
 // token on a gateway. Without it no agent is reported as having one.
 func (h *Handler) SetBotTokens(tokens botTokens) { h.botTokens = tokens }
+
+// SetKnownHost wires the check that a host name is registered on this daemon.
+func (h *Handler) SetKnownHost(known func(name string) bool) { h.knownHost = known }
 
 // SetProjectChanges wires the announcement of a session that changes its project, to its gateways and to the events socket.
 func (h *Handler) SetProjectChanges(changes projectChanges) { h.projects = changes }

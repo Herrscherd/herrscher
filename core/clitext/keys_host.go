@@ -11,6 +11,13 @@ const (
 	HostAgentCreated                = "cli.host.agent.created"
 	HostAgentListEmpty              = "cli.host.agent.list_empty"
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
+	HostAgentRenamed                = "cli.host.agent.renamed"
+	HostAgentDeleted                = "cli.host.agent.deleted"
+	HostAgentDeletedSessions        = "cli.host.agent.deleted_sessions"
+	HostAgentFieldSet               = "cli.host.agent.field_set"
+	HostAgentBudgetSet              = "cli.host.agent.budget_set"
+	HostAgentDefaultSet             = "cli.host.agent.default_set"
+	HostAgentDefaultCleared         = "cli.host.agent.default_cleared"
 	HostAgentReplySet               = "cli.host.agent.reply_set"
 	HostAgentShowReply              = "cli.host.agent.show_reply"
 	HostAgentShowChannels           = "cli.host.agent.show_channels"
@@ -83,6 +90,7 @@ const (
 	HostErrMissingChannel           = "cli.host.err.missing_channel"
 	HostErrNoChannelAdmin           = "cli.host.err.no_channel_admin"
 	HostErrMissingName              = "cli.host.err.missing_name"
+	HostErrMissingNewName           = "cli.host.err.missing_new_name"
 	HostErrMissingPath              = "cli.host.err.missing_path"
 	HostErrUnsupportedLang          = "cli.host.err.unsupported_lang"
 	HostErrSessionLimit             = "cli.host.err.session_limit"
@@ -94,6 +102,12 @@ const (
 	HostServiceRebuildFailed        = "cli.host.service.rebuilt_restart_failed"
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
+	HostErrAgentValue               = "cli.host.err.agent_value"
+	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
+	HostErrAgentNotFound            = "cli.host.err.agent_not_found"
+	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
+	HostErrAgentExists              = "cli.host.err.agent_exists"
+	HostErrAgentInvalidName         = "cli.host.err.agent_invalid_name"
 	HostErrMissingTo                = "cli.host.err.missing_to"
 	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
 	HostErrConflictingPlacement     = "cli.host.err.conflicting_placement"
@@ -189,6 +203,13 @@ func hostKeys() map[Key][]string {
 		HostAgentCreated:                {ParamName, ParamHome},
 		HostAgentListEmpty:              nil,
 		HostAgentSoulUpdated:            {ParamName},
+		HostAgentRenamed:                {ParamName, ParamNewName},
+		HostAgentDeleted:                {ParamName},
+		HostAgentDeletedSessions:        {ParamName, ParamSessions},
+		HostAgentFieldSet:               {ParamName, ParamField},
+		HostAgentBudgetSet:              {ParamName},
+		HostAgentDefaultSet:             {ParamName},
+		HostAgentDefaultCleared:         nil,
 		HostAgentReplySet:               {ParamName, ParamRule},
 		HostAgentShowReply:              {ParamRule},
 		HostAgentShowChannels:           {ParamChannels},
@@ -278,8 +299,15 @@ func hostKeys() map[Key][]string {
 		HostErrMissingChannel:           nil,
 		HostErrNoChannelAdmin:           nil,
 		HostErrMissingName:              nil,
+		HostErrMissingNewName:           nil,
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
+		HostErrAgentValue:               {ParamField, ParamValue},
+		HostErrAgentHasBot:              {ParamName},
+		HostErrAgentNotFound:            {ParamName},
+		HostErrAgentSkillsBudgetRead:    {ParamName},
+		HostErrAgentExists:              {ParamName},
+		HostErrAgentInvalidName:         {ParamName},
 		HostErrMissingTo:                nil,
 		HostErrConflictingChannel:       nil,
 		HostErrConflictingPlacement:     nil,

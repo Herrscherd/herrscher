@@ -194,7 +194,7 @@ func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	appendCall(t, journal, "/first")
-	for _, foreign := range []any{[]int{1, 2}, "x"} {
+	for _, foreign := range []any{[]int{1, 2}, "x", nil} {
 		if err = journal.Append("testbackend:work", foreign); err != nil {
 			t.Fatal(err)
 		}
@@ -210,6 +210,9 @@ func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
 	first, second := strings.Index(text, "/first"), strings.Index(text, "/second")
 	if first < 0 || second < 0 || first > second {
 		t.Fatalf("log = %q, want /first then /second", text)
+	}
+	if rows := strings.Count(text, "\n") + 1; rows != 2 {
+		t.Fatalf("log = %q, want exactly the two calls", text)
 	}
 }
 

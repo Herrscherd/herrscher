@@ -125,7 +125,7 @@ func (actor Actor) Label() string {
 	return unlinkedLabelPrefix + actor.Principal
 }
 
-// ActorOfPrincipal resolves the actor behind a principal: the local person for the local principal, the person a session or an identity belongs to, and nobody otherwise.
+// ActorOfPrincipal resolves the actor behind a principal: the person the local socket is linked to, the local person by default, the person a session or an identity belongs to, and nobody otherwise.
 func (s *State) ActorOfPrincipal(principal string) (Actor, error) {
 	if principal == "" {
 		return Actor{}, ErrCallerUnlinked
@@ -139,7 +139,7 @@ func (s *State) actorOfPrincipalLocked(principal string) Actor {
 	actor := Actor{Principal: principal}
 	switch {
 	case principal == authz.LocalPrincipal:
-		actor.Person = LocalPersonID
+		actor.Person = s.localPersonLocked()
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
 			actor.Person = sessionPersonLocked(s.Sessions[idx])
@@ -226,6 +226,13 @@ func (s *State) personIndexLocked(person string) int {
 		}
 	}
 	return -1
+}
+
+func (s *State) localPersonLocked() string {
+	if person, linked := s.personOfLocked(authz.LocalPrincipal); linked {
+		return person
+	}
+	return LocalPersonID
 }
 
 func (s *State) personOfLocked(identity string) (string, bool) {

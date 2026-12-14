@@ -168,7 +168,7 @@ func TestLinkingTheSameIdentityTwiceKeepsOneCopy(t *testing.T) {
 	}
 }
 
-func TestASessionWithoutAPersonBelongsToTheLocalPerson(t *testing.T) {
+func TestASessionAddedWithoutAPersonBelongsToNobody(t *testing.T) {
 	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -176,8 +176,8 @@ func TestASessionWithoutAPersonBelongsToTheLocalPerson(t *testing.T) {
 	if err := st.AddSession(Session{Name: "alpha", ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := st.PersonOfSession("alpha"); got != LocalPersonID {
-		t.Fatalf("alpha belongs to %q, want local", got)
+	if got := st.PersonOfSession("alpha"); got != "" {
+		t.Fatalf("alpha belongs to %q, want nobody", got)
 	}
 	if got := st.PersonOfSession("missing"); got != "" {
 		t.Fatalf("an unknown session belongs to %q, want nobody", got)

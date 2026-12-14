@@ -103,7 +103,7 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 		return
 	}
 	for _, notice := range notices {
-		h.notifyChannel(ctx, req, channelID, notice)
+		h.notifyChannel(ctx, "", req, channelID, notice)
 	}
 }
 

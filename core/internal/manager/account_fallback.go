@@ -67,17 +67,17 @@ func (h *Handler) fallbackTargetUsable(hostName string, runtime runtimeChoice, a
 func (h *Handler) announceAccount(ctx context.Context, req createRequest, channelID string) {
 	for _, notice := range []*contracts.Notice{req.notice, req.outage} {
 		if notice != nil {
-			h.notifyChannel(ctx, req, channelID, *notice)
+			h.notifyChannel(ctx, req.name, req, channelID, *notice)
 		}
 	}
 }
 
-func (h *Handler) notifyChannel(ctx context.Context, req createRequest, channelID string, notice contracts.Notice) {
+func (h *Handler) notifyChannel(ctx context.Context, session string, req createRequest, channelID string, notice contracts.Notice) {
 	var gateways []string
 	if req.adopted != "" {
 		gateways = req.options.gateways
 	}
 	if h.notices != nil {
-		h.notices.Notify(ctx, req.home, gateways, channelID, h.noticeLanguage(req.lang), notice)
+		h.notices.Notify(ctx, session, req.home, gateways, channelID, h.noticeLanguage(req.lang), notice)
 	}
 }

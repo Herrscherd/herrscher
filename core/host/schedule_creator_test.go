@@ -74,7 +74,7 @@ func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 func TestAWriterCanRemoveASchedule(t *testing.T) {
 	st := governedMemoryState(t)
 	nightlyBy(t, st)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, "sam", time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	verb := scheduleRmVerb(clitext.NewMessages(), englishLanguage(), st)

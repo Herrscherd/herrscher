@@ -11,7 +11,7 @@ import (
 func newElementState(t *testing.T) *State {
 	t.Helper()
 	st := newGovernedProjectState(t)
-	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, "alice", orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
@@ -46,7 +46,7 @@ func TestAnElementOfAGovernedProjectIsHiddenFromStrangersAndFromWhatItsKindHides
 
 func TestAPrivateElementIsShownToTheAdminsOnly(t *testing.T) {
 	st := newElementState(t)
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityPrivate, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityPrivate, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if st.ElementVisibleTo("herrscher", ElementRepo, "herrscher", "bob", "") {
@@ -59,7 +59,7 @@ func TestAPrivateElementIsShownToTheAdminsOnly(t *testing.T) {
 
 func TestAPublicLinkElementIsShownToItsTokenAndRevokedWhenMovedAway(t *testing.T) {
 	st := newElementState(t)
-	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
+	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, PersonActor("alice"), orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestAPublicLinkElementIsShownToItsTokenAndRevokedWhenMovedAway(t *testing.T
 	if st.ElementVisibleTo("herrscher", ElementSession, "lead", "carol", "") {
 		t.Fatal("a stranger without token sees the element")
 	}
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPrivate, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPrivate, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if st.ElementVisibleTo("herrscher", ElementSession, "lead", "carol", token) {
@@ -85,14 +85,14 @@ func TestAPublicLinkElementIsShownToItsTokenAndRevokedWhenMovedAway(t *testing.T
 
 func TestEachPublicLinkGetsAFreshToken(t *testing.T) {
 	st := newElementState(t)
-	first, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
+	first, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, PersonActor("alice"), orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPrivate, "alice", orgNow()); err != nil {
+	if _, err = st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPrivate, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	second, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
+	second, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, PersonActor("alice"), orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,11 +115,11 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 	if addErr := st.AddProject(Project{Name: "herrscher", Repos: []string{"herrscher"}}); addErr != nil {
 		t.Fatal(addErr)
 	}
-	if addErr := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, "alice", orgNow()); addErr != nil {
+	if addErr := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()); addErr != nil {
 		t.Fatal(addErr)
 	}
 	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
-	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, "alice", orgNow())
+	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, PersonActor("alice"), orgNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 
 func TestAnElementChangeIsJournaledWithItsAuthor(t *testing.T) {
 	st := newElementState(t)
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityOrg, "alice", orgNow()); err != nil {
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "herrscher", VisibilityOrg, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	journal := st.Projects[0].Journal
@@ -146,7 +146,7 @@ func TestAnElementChangeIsJournaledWithItsAuthor(t *testing.T) {
 
 func TestAnElementOfAProjectRepoIsRefusedWhenNotARepo(t *testing.T) {
 	st := newElementState(t)
-	_, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "stranger", VisibilityProject, "alice", orgNow())
+	_, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "stranger", VisibilityProject, PersonActor("alice"), orgNow())
 	if !errors.Is(err, ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
 	}
@@ -207,7 +207,7 @@ func TestAnElementRefIsRefusedWhenItDoesNotBelongToTheProject(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := st.SetProjectElementVisibility("herrscher", tc.kind, tc.ref, VisibilityPublic, "alice", orgNow())
+			_, err := st.SetProjectElementVisibility("herrscher", tc.kind, tc.ref, VisibilityPublic, PersonActor("alice"), orgNow())
 			if tc.wantErr {
 				if !errors.Is(err, ErrElementUnknown) {
 					t.Fatalf("err = %v, want ErrElementUnknown", err)

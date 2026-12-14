@@ -13,7 +13,7 @@ func TestAnOldScheduleOfAGovernedProjectIsAttributedToTheLocalPerson(t *testing.
 	must(t, err)
 	must(t, seeded.AddPerson(Person{ID: "alice", Name: "alice"}))
 	must(t, seeded.AddProject(Project{Name: "herrscher", Repos: []string{"herrscher"}}))
-	must(t, seeded.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, "alice", orgNow()))
+	must(t, seeded.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	must(t, seeded.PutSchedule(schedule.Schedule{Name: "legacy", Project: "herrscher", Task: "build", Every: "1h"}))
 
 	back, err := LoadState(path)

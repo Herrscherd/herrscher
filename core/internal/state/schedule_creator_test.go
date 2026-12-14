@@ -10,9 +10,9 @@ import (
 
 func TestAScheduleWhoseCreatorLostTheWriteRightDoesNotFire(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()))
 	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "herrscher", Task: "build", Every: "1h", CreatedBy: "bob"}))
-	must(t, st.SetProjectMemberRole("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.SetProjectMemberRole("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 	sched := st.SnapshotSchedules()[0]
 	if err := st.RequireScheduleCreator(sched); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("a schedule of a demoted creator may fire: err = %v, want ErrProjectRole", err)

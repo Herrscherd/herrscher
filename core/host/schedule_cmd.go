@@ -78,11 +78,11 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 	if writerErr := requireScheduleWriter(store, principalOf(ctx), projectName); writerErr != nil {
 		return "", writerErr
 	}
-	creator, err := scheduleCreatorOf(store, principalOf(ctx))
+	creator, err := store.ActorOfPrincipal(principalOf(ctx).ID)
 	if err != nil {
 		return "", err
 	}
-	sched.CreatedBy = creator
+	sched.CreatedBy = creator.Label()
 	sched.ProjectID = projectID
 	if err := store.AddSchedule(sched); err != nil {
 		if errors.Is(err, state.ErrScheduleExists) {
@@ -115,20 +115,6 @@ func scheduleProjectName(store *state.State, sched schedule.Schedule) string {
 		return sched.Project
 	}
 	return store.SessionProjectName(sched.Session)
-}
-
-func scheduleCreatorOf(store *state.State, principal authz.Principal) (string, error) {
-	if principal.ID == authz.LocalPrincipal {
-		return state.LocalPersonID, nil
-	}
-	return store.ActorOfPrincipal(principal.ID)
-}
-
-func scheduleActor(store *state.State, principal authz.Principal) (string, error) {
-	if principal.ID == authz.LocalPrincipal {
-		return state.LocalPersonID, nil
-	}
-	return store.ActorOfPrincipal(principal.ID)
 }
 
 func requireScheduleManager(store *state.State, principal authz.Principal, name string) error {
@@ -238,7 +224,7 @@ func scheduleRmVerb(cliMessages *clitext.Messages, lang languageSource, store *s
 		Param(paramName, clitext.CmdParamScheduleRmName, true).
 		Do(func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(in.Get(paramName))
-			actor, err := scheduleActor(store, principalOf(cmdCtx))
+			actor, err := store.ActorOfPrincipal(principalOf(cmdCtx).ID)
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -259,7 +245,7 @@ func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		Param(paramName, clitext.CmdParamScheduleName, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(input.Get(paramName))
-			actor, err := scheduleActor(store, principalOf(cmdCtx))
+			actor, err := store.ActorOfPrincipal(principalOf(cmdCtx).ID)
 			if err != nil {
 				return contracts.Result{}, err
 			}
@@ -271,7 +257,7 @@ func schedulePauseVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		})
 }
 
-func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name, actor string, now time.Time) (string, error) {
+func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, actor state.Actor, now time.Time) (string, error) {
 	ok, err := store.SetSchedulePaused(name, paused, actor)
 	if err != nil {
 		return "", projectRoleFault(err)

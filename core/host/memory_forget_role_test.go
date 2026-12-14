@@ -43,7 +43,7 @@ func TestAReadOnlyMemberCannotUnlinkInAGovernedProject(t *testing.T) {
 
 func TestAWriterPassesTheRoleCheckToForgetAndUnlink(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, "sam", time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	principal := authz.Principal{ID: "chat:2", Session: "lead"}

@@ -27,10 +27,10 @@ func governedShop(t *testing.T) (*Handler, *state.State) {
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, "", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, "sam", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	return h, st
@@ -75,16 +75,16 @@ func TestAnAdminManagesTheMembersOfTheProject(t *testing.T) {
 	if _, err := h.projectRoleRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea", "role", "write")); err != nil {
 		t.Fatalf("the admin promotes lea: %v", err)
 	}
-	if err := st.RequireProjectRole("shop", "lea", state.ProjectRoleWrite); err != nil {
+	if err := st.RequireProjectRole("shop", state.PersonActor("lea"), state.ProjectRoleWrite); err != nil {
 		t.Fatalf("lea does not write: %v", err)
 	}
-	if !errors.Is(st.RequireProjectAdmin("shop", "lea"), state.ErrProjectRole) {
+	if !errors.Is(st.RequireProjectAdmin("shop", state.PersonActor("lea")), state.ErrProjectRole) {
 		t.Fatal("lea holds more than write")
 	}
 	if _, err := h.projectRemoveRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea")); err != nil {
 		t.Fatalf("the admin removes lea: %v", err)
 	}
-	if err := st.RequireProjectRole("shop", "lea", state.ProjectRoleRead); !errors.Is(err, state.ErrProjectNotMember) {
+	if err := st.RequireProjectRole("shop", state.PersonActor("lea"), state.ProjectRoleRead); !errors.Is(err, state.ErrProjectNotMember) {
 		t.Fatal("lea must have left the project")
 	}
 }

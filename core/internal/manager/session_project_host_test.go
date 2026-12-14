@@ -5,25 +5,27 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func declareProjectHost(t *testing.T, st *state.State, project, host string) {
+func declareProjectHost(t *testing.T, st *state.State, host string) {
 	t.Helper()
 	if err := st.AddHost(state.Host{Name: host}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProject(state.Project{Name: project, Repos: []string{project}}); err != nil {
+	if err := st.AddProject(state.Project{Name: "app", Repos: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectHost(project, host, state.LocalPersonID, time.Now()); err != nil {
+	if err := st.AddProjectHost("app", host, state.PersonActor(state.LocalPersonID), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "app", "build1")
+	declareProjectHost(t, st, "build1")
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app")); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +39,7 @@ func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 
 func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "app", "build1")
+	declareProjectHost(t, st, "build1")
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "build2"))
 	if !errors.Is(err, state.ErrProjectHostUnknown) {
 		t.Fatalf("an undeclared host must be refused with ErrProjectHostUnknown, got %v", err)
@@ -52,7 +54,7 @@ func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testi
 
 func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "app", "build1")
+	declareProjectHost(t, st, "build1")
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "local"))
 	if !errors.Is(err, state.ErrProjectHostUnknown) {
 		t.Fatalf("the local host must be refused for a project on build1, got %v", err)
@@ -64,7 +66,7 @@ func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.
 
 func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	declareProjectHost(t, st, "app", "build1")
+	declareProjectHost(t, st, "build1")
 	if err := st.AddSession(state.Session{Name: "demo", Repo: "app"}); err != nil {
 		t.Fatal(err)
 	}
@@ -77,5 +79,25 @@ func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 	}
 	if sess, _ := st.FindSession("demo"); sess.Project != "" {
 		t.Fatalf("a refused move recorded the project %q", sess.Project)
+	}
+}
+
+func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T) {
+	h, _, _, st := handlerWithHosts(t)
+	declareProjectHost(t, st, "build1")
+	if err := st.AddSession(state.Session{Name: "demo", Repo: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	h.langMu.Lock()
+	h.lang = i18n.French
+	h.langMu.Unlock()
+	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
+	want, textErr := h.messages.Text(i18n.French, clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: "app"})
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	localized, ok := errors.AsType[*localizedError](err)
+	if !ok || localized.text != want {
+		t.Fatalf("the refused host = %v, want the French text %q", err, want)
 	}
 }

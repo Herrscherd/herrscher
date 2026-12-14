@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -61,12 +62,15 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	project, _ := input.Lookup(projectParam)
-	person, actorErr := h.actorOfCaller(ctx)
+	actor, actorErr := h.actorOfCaller(ctx)
 	if actorErr != nil {
 		return contracts.Result{}, h.projectFault(project, actorErr)
 	}
 	target, found := h.st.FindProject(project)
 	if !found {
+		if !actor.Linked() {
+			return contracts.Result{}, h.projectFault(project, fmt.Errorf("%w: %q", state.ErrCallerUnlinked, actor.Principal))
+		}
 		return contracts.Result{}, &ProjectNotFoundError{Name: project}
 	}
 	if len(target.Repos) == 0 {
@@ -76,10 +80,10 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	if !slices.Contains(target.Repos, repo) {
 		return contracts.Result{}, &RepoNotInProjectError{Repo: repo, Project: project}
 	}
-	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(name, person, state.ProjectRoleWrite)); err != nil {
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(name, actor, state.ProjectRoleWrite)); err != nil {
 		return contracts.Result{}, err
 	}
-	if err := h.projectFault(project, h.st.RequireProjectRole(project, person, state.ProjectRoleWrite)); err != nil {
+	if err := h.projectFault(project, h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite)); err != nil {
 		return contracts.Result{}, err
 	}
 	if err := h.checkProjectOn(sess.Host, project); err != nil {
@@ -87,7 +91,7 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	}
 	changed := false
 	err := h.persisted(func() error {
-		moved, err := h.st.SetSessionProject(name, project, repo, person)
+		moved, err := h.st.SetSessionProject(name, project, repo, actor)
 		changed = moved
 		return err
 	})

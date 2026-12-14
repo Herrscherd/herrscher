@@ -238,19 +238,11 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 }
 
 func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
-	principal := principalOf(ctx)
-	person := sess.Person
-	if principal.Session != sess.Name {
-		actor, err := d.store.ActorOfPrincipal(principal.ID)
-		if err != nil {
-			return err
-		}
-		person = actor
+	actor, err := d.store.ActorOfPrincipal(principalOf(ctx).ID)
+	if err != nil {
+		return err
 	}
-	if person == "" {
-		person = state.LocalPersonID
-	}
-	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, person, state.ProjectRoleWrite))
+	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite))
 }
 
 func projectRoleFault(err error) error {

@@ -14,10 +14,10 @@ func TestASessionFollowsItsProjectIdentifierOverAStaleName(t *testing.T) {
 	if got := st.SessionProjectName("alpha"); got != "shop" {
 		t.Fatalf("the session shows project %q, want shop", got)
 	}
-	if err := st.RequireSessionProjectRole("alpha", "lea", ProjectRoleWrite); !errors.Is(err, ErrProjectNotMember) {
+	if err := st.RequireSessionProjectRole("alpha", PersonActor("lea"), ProjectRoleWrite); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("a stranger must be refused on the project the identifier names, got %v", err)
 	}
-	if err := st.RequireSessionProjectRole("alpha", "sam", ProjectRoleWrite); err != nil {
+	if err := st.RequireSessionProjectRole("alpha", PersonActor("sam"), ProjectRoleWrite); err != nil {
 		t.Fatalf("an admin of the project may write to its session: %v", err)
 	}
 }

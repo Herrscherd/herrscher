@@ -38,10 +38,10 @@ func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 	if _, err := h.projectJoinRun(asPrincipal("chat:3"), contracts.Input{Rest: []string{token}}); err != nil {
 		t.Fatalf("the invited person joins: %v", err)
 	}
-	if err := st.RequireProjectRole("shop", "max", state.ProjectRoleWrite); err != nil {
+	if err := st.RequireProjectRole("shop", state.PersonActor("max"), state.ProjectRoleWrite); err != nil {
 		t.Fatalf("max does not write: %v", err)
 	}
-	if !errors.Is(st.RequireProjectAdmin("shop", "max"), state.ErrProjectRole) {
+	if !errors.Is(st.RequireProjectAdmin("shop", state.PersonActor("max")), state.ErrProjectRole) {
 		t.Fatal("max holds more than write")
 	}
 }

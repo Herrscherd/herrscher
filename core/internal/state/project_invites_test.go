@@ -8,22 +8,22 @@ import (
 
 func issueProjectInvite(t *testing.T, st *State, role ProjectRole, token string, expires time.Time) {
 	t.Helper()
-	must(t, st.IssueProjectInvite("herrscher", role, "alice", InviteDigest(token), expires, orgNow()))
+	must(t, st.IssueProjectInvite("herrscher", role, PersonActor("alice"), InviteDigest(token), expires, orgNow()))
 }
 
 func TestAnInvitedPersonJoinsWithTheInvitedRole(t *testing.T) {
 	st := newGovernedProjectState(t)
 	issueProjectInvite(t, st, ProjectRoleWrite, "token-bob", orgNow().Add(time.Hour))
 
-	name, role, err := st.AcceptProjectInvite(InviteDigest("token-bob"), "bob", orgNow())
+	name, role, err := st.AcceptProjectInvite(InviteDigest("token-bob"), PersonActor("bob"), orgNow())
 	must(t, err)
 	if name != "herrscher" || role != ProjectRoleWrite {
 		t.Fatalf("joined %q as %q, want herrscher as write", name, role)
 	}
-	if err := st.RequireProjectRole("herrscher", "bob", ProjectRoleWrite); err != nil {
+	if err := st.RequireProjectRole("herrscher", PersonActor("bob"), ProjectRoleWrite); err != nil {
 		t.Fatalf("bob cannot write after joining: %v", err)
 	}
-	if !errors.Is(st.RequireProjectAdmin("herrscher", "bob"), ErrProjectRole) {
+	if !errors.Is(st.RequireProjectAdmin("herrscher", PersonActor("bob")), ErrProjectRole) {
 		t.Fatal("bob manages the project through an write invitation")
 	}
 	project, _ := st.FindProject("herrscher")
@@ -34,7 +34,7 @@ func TestAnInvitedPersonJoinsWithTheInvitedRole(t *testing.T) {
 }
 
 func acceptInvite(st *State, token, person string) error {
-	_, _, err := st.AcceptProjectInvite(InviteDigest(token), person, orgNow())
+	_, _, err := st.AcceptProjectInvite(InviteDigest(token), PersonActor(person), orgNow())
 	return err
 }
 
@@ -43,7 +43,7 @@ func TestAnInviteIsSingleUse(t *testing.T) {
 	issueProjectInvite(t, st, ProjectRoleRead, "token-carol", orgNow().Add(time.Hour))
 	must(t, acceptInvite(st, "token-carol", "carol"))
 
-	_, _, err := st.AcceptProjectInvite(InviteDigest("token-carol"), "carol", orgNow())
+	_, _, err := st.AcceptProjectInvite(InviteDigest("token-carol"), PersonActor("carol"), orgNow())
 	if !errors.Is(err, ErrInviteUnknown) {
 		t.Fatalf("second accept error = %v, want ErrInviteUnknown", err)
 	}
@@ -53,11 +53,11 @@ func TestAnExpiredInviteIsRefusedAndDropped(t *testing.T) {
 	st := newGovernedProjectState(t)
 	issueProjectInvite(t, st, ProjectRoleRead, "token-old", orgNow().Add(time.Minute))
 
-	_, _, err := st.AcceptProjectInvite(InviteDigest("token-old"), "bob", orgNow().Add(time.Hour))
+	_, _, err := st.AcceptProjectInvite(InviteDigest("token-old"), PersonActor("bob"), orgNow().Add(time.Hour))
 	if !errors.Is(err, ErrInviteExpired) {
 		t.Fatalf("accept after expiry = %v, want ErrInviteExpired", err)
 	}
-	if err := st.RequireProjectRole("herrscher", "bob", ProjectRoleRead); !errors.Is(err, ErrProjectNotMember) {
+	if err := st.RequireProjectRole("herrscher", PersonActor("bob"), ProjectRoleRead); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatal("bob joined through an expired invitation")
 	}
 	if err := acceptInvite(st, "token-old", "bob"); !errors.Is(err, ErrInviteUnknown) {
@@ -67,13 +67,13 @@ func TestAnExpiredInviteIsRefusedAndDropped(t *testing.T) {
 
 func TestOnlyAnAdminIssuesAnInvite(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 
-	err := st.IssueProjectInvite("herrscher", ProjectRoleRead, "bob", InviteDigest("t"), orgNow().Add(time.Hour), orgNow())
+	err := st.IssueProjectInvite("herrscher", ProjectRoleRead, PersonActor("bob"), InviteDigest("t"), orgNow().Add(time.Hour), orgNow())
 	if !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("a read-only member issued an invite: %v, want ErrProjectRole", err)
 	}
-	err = st.IssueProjectInvite("herrscher", ProjectRoleRead, "carol", InviteDigest("t"), orgNow().Add(time.Hour), orgNow())
+	err = st.IssueProjectInvite("herrscher", ProjectRoleRead, PersonActor("carol"), InviteDigest("t"), orgNow().Add(time.Hour), orgNow())
 	if !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("a stranger issued an invite: %v, want ErrProjectNotMember", err)
 	}
@@ -83,7 +83,7 @@ func TestAnOpenProjectCannotBeInvitedTo(t *testing.T) {
 	st := newOrgState(t)
 	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
 
-	err := st.IssueProjectInvite("open", ProjectRoleRead, LocalPersonID, InviteDigest("t"), orgNow().Add(time.Hour), orgNow())
+	err := st.IssueProjectInvite("open", ProjectRoleRead, PersonActor(LocalPersonID), InviteDigest("t"), orgNow().Add(time.Hour), orgNow())
 	if !errors.Is(err, ErrProjectNotGoverned) {
 		t.Fatalf("invite to an open project = %v, want ErrProjectNotGoverned", err)
 	}
@@ -106,9 +106,9 @@ func TestAnInviteCannotAddAnUnregisteredPerson(t *testing.T) {
 
 func TestADemotedIssuerCannotLetAnInviteJoin(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	issueProjectInvite(t, st, ProjectRoleRead, "token-dan", orgNow().Add(time.Hour))
-	must(t, st.SetProjectMemberRole("herrscher", "alice", ProjectRoleWrite, "bob", orgNow()))
+	must(t, st.SetProjectMemberRole("herrscher", "alice", ProjectRoleWrite, PersonActor("bob"), orgNow()))
 
 	if err := acceptInvite(st, "token-dan", "carol"); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("accept by an invite of a demoted issuer = %v, want ErrProjectRole", err)
@@ -122,7 +122,7 @@ func TestARevokedInviteNoLongerJoins(t *testing.T) {
 	st := newGovernedProjectState(t)
 	issueProjectInvite(t, st, ProjectRoleRead, "token-rev", orgNow().Add(time.Hour))
 
-	name, err := st.RevokeProjectInvite(InviteDigest("token-rev"), "alice")
+	name, err := st.RevokeProjectInvite(InviteDigest("token-rev"), PersonActor("alice"))
 	must(t, err)
 	if name != "herrscher" {
 		t.Fatalf("revoked invite of %q, want herrscher", name)
@@ -134,16 +134,16 @@ func TestARevokedInviteNoLongerJoins(t *testing.T) {
 
 func TestOnlyAnAdminRevokesAnInvite(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 	issueProjectInvite(t, st, ProjectRoleRead, "token-keep", orgNow().Add(time.Hour))
 
-	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), "bob"); !errors.Is(err, ErrProjectRole) {
+	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), PersonActor("bob")); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("read-only member revoked an invite: %v, want ErrProjectRole", err)
 	}
-	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), "carol"); !errors.Is(err, ErrProjectNotMember) {
+	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), PersonActor("carol")); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("stranger revoked an invite: %v, want ErrProjectNotMember", err)
 	}
-	if _, err := st.RevokeProjectInvite(InviteDigest("never-issued"), "alice"); !errors.Is(err, ErrInviteUnknown) {
+	if _, err := st.RevokeProjectInvite(InviteDigest("never-issued"), PersonActor("alice")); !errors.Is(err, ErrInviteUnknown) {
 		t.Fatalf("revoke of an unknown token = %v, want ErrInviteUnknown", err)
 	}
 }

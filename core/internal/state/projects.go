@@ -80,7 +80,7 @@ func (s *State) AddProject(project Project) error {
 }
 
 // AddProjectRepo adds repo to project on behalf of actor, who must administer a governed project.
-func (s *State) AddProjectRepo(project, repo, actor string) error {
+func (s *State) AddProjectRepo(project, repo string, actor Actor) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.changeProjectLocked(project, actor, func(target *Project) error {
@@ -93,7 +93,7 @@ func (s *State) AddProjectRepo(project, repo, actor string) error {
 }
 
 // RemoveProjectRepo drops repo from project on behalf of actor, who must administer a governed project.
-func (s *State) RemoveProjectRepo(project, repo, actor string) error {
+func (s *State) RemoveProjectRepo(project, repo string, actor Actor) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.changeProjectLocked(project, actor, func(target *Project) error {
@@ -122,7 +122,7 @@ func (s *State) EnsureMonoProject(name string) (bool, error) {
 }
 
 // SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone. It reports whether the project changed.
-func (s *State) SetSessionProject(name, project, repo, person string) (bool, error) {
+func (s *State) SetSessionProject(name, project, repo string, actor Actor) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -137,11 +137,11 @@ func (s *State) SetSessionProject(name, project, repo, person string) (bool, err
 		return false, fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
 	}
 	if from, found := s.projectOfSessionLocked(s.Sessions[idx]); found {
-		if err := s.requireRoleAtLocked(from, person, ProjectRoleWrite); err != nil {
+		if err := s.requireRoleAtLocked(from, actor, ProjectRoleWrite); err != nil {
 			return false, err
 		}
 	}
-	if err := s.requireRoleAtLocked(pidx, person, ProjectRoleWrite); err != nil {
+	if err := s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite); err != nil {
 		return false, err
 	}
 	previous := s.Sessions[idx]

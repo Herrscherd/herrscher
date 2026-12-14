@@ -70,7 +70,7 @@ func DefaultElementVisibility(kind ElementKind) Visibility {
 }
 
 // SetProjectElementVisibility sets who may see one element of a project and journals the change under the name of actor. A public element gets a fresh opaque token, and moving it to any other visibility revokes that token. It returns the token of the element, empty unless it is public.
-func (s *State) SetProjectElementVisibility(project string, kind ElementKind, ref string, visibility Visibility, actor string, now time.Time) (string, error) {
+func (s *State) SetProjectElementVisibility(project string, kind ElementKind, ref string, visibility Visibility, actor Actor, now time.Time) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := ParseElementKind(string(kind)); err != nil {
@@ -96,7 +96,7 @@ func (s *State) SetProjectElementVisibility(project string, kind ElementKind, re
 			token = newElementToken()
 			element.Token = tokenDigest(token)
 		}
-		recordProjectChange(target, now, actor, ProjectActionElement, string(kind)+":"+ref+"="+string(visibility), "")
+		recordProjectChange(target, now, actor.Label(), ProjectActionElement, string(kind)+":"+ref+"="+string(visibility), "")
 		return nil
 	})
 	return token, err

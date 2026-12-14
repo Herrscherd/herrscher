@@ -127,7 +127,7 @@ func (h *Handler) personOfCaller(ctx context.Context) string {
 	return h.st.PersonOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
-func (h *Handler) actorOfCaller(ctx context.Context) (string, error) {
+func (h *Handler) actorOfCaller(ctx context.Context) (state.Actor, error) {
 	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
@@ -136,7 +136,7 @@ func (h *Handler) viewerOf(ctx context.Context) string {
 	if err != nil {
 		return ""
 	}
-	return actor
+	return actor.Person
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
@@ -147,7 +147,7 @@ func (h *Handler) checkHostProject(hostName string, input contracts.Input) error
 func (h *Handler) checkProjectOn(hostName, project string) error {
 	if hostName == "" {
 		_, err := h.st.ProjectHostFor(project, state.LocalHost)
-		return err
+		return h.projectFault(project, err)
 	}
 	if h.hs == nil {
 		return nil

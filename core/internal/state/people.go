@@ -91,6 +91,11 @@ func (s *State) PersonOfPrincipal(principal string) string {
 	return LocalPersonID
 }
 
+func sessionActorLocked(sess Session) Actor {
+	person, _ := sessionPersonLocked(sess)
+	return Actor{Principal: authz.SessionPrefix + sess.Name, Person: person}
+}
+
 func sessionPersonLocked(sess Session) (string, bool) {
 	if sess.Guest || sess.Person == "" {
 		return "", false
@@ -98,25 +103,67 @@ func sessionPersonLocked(sess Session) (string, bool) {
 	return sess.Person, true
 }
 
-// ActorOfPrincipal returns the person whose project rights a principal exercises, or ErrCallerUnlinked when it has none.
-func (s *State) ActorOfPrincipal(principal string) (string, error) {
+// Actor is the caller of a state operation: its principal and the person it acts for.
+type Actor struct {
+	Principal string
+	Person    string
+}
+
+// PersonActor is the actor of a person acting under their own name.
+func PersonActor(person string) Actor {
+	return Actor{Principal: person, Person: person}
+}
+
+// Linked reports whether the actor acts for a registered person.
+func (actor Actor) Linked() bool {
+	return actor.Person != ""
+}
+
+// Label names the actor in journals and as the creator of a schedule: its person when linked, its principal otherwise.
+func (actor Actor) Label() string {
+	if actor.Linked() {
+		return actor.Person
+	}
+	return actor.Principal
+}
+
+func (actor Actor) requireLinked() error {
+	if actor.Linked() {
+		return nil
+	}
+	return fmt.Errorf("%w: %q", ErrCallerUnlinked, actor.Principal)
+}
+
+// ActorOfPrincipal resolves the actor behind a principal; only an empty principal is refused.
+func (s *State) ActorOfPrincipal(principal string) (Actor, error) {
+	if principal == "" {
+		return Actor{}, fmt.Errorf("%w: empty principal", ErrCallerUnlinked)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.actorOfPrincipalLocked(principal), nil
+}
+
+func (s *State) actorOfPrincipalLocked(principal string) Actor {
+	actor := Actor{Principal: principal}
 	switch {
 	case principal == authz.LocalPrincipal:
-		return LocalPersonID, nil
+		actor.Person = LocalPersonID
 	case strings.HasPrefix(principal, authz.SessionPrefix):
 		if idx, ok := s.sessionIndexLocked(strings.TrimPrefix(principal, authz.SessionPrefix)); ok {
-			if person, linked := sessionPersonLocked(s.Sessions[idx]); linked {
-				return person, nil
-			}
+			actor.Person, _ = sessionPersonLocked(s.Sessions[idx])
 		}
 	default:
-		if person, linked := s.personOfLocked(principal); linked {
-			return person, nil
-		}
+		actor.Person, _ = s.personOfLocked(principal)
 	}
-	return "", fmt.Errorf("%w: %q", ErrCallerUnlinked, principal)
+	return actor
+}
+
+func (s *State) creatorActorLocked(creator string) Actor {
+	if s.personIndexLocked(creator) >= 0 {
+		return PersonActor(creator)
+	}
+	return s.actorOfPrincipalLocked(creator)
 }
 
 // PersonOfSession returns the person a session belongs to, or empty when there is no such session.

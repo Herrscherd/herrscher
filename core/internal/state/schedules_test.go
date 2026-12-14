@@ -44,10 +44,10 @@ func TestPutScheduleUpsertsByName(t *testing.T) {
 
 func TestScheduleMutatorsReportAnUnknownName(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if ok, err := s.RemoveSchedule("nope", LocalPersonID); ok || err != nil {
+	if ok, err := s.RemoveSchedule("nope", PersonActor(LocalPersonID)); ok || err != nil {
 		t.Errorf("RemoveSchedule(unknown) = %v, %v, want false, nil", ok, err)
 	}
-	if ok, err := s.SetSchedulePaused("nope", true, LocalPersonID); ok || err != nil {
+	if ok, err := s.SetSchedulePaused("nope", true, PersonActor(LocalPersonID)); ok || err != nil {
 		t.Errorf("SetSchedulePaused(unknown) = %v, %v, want false, nil", ok, err)
 	}
 	if err := s.StampScheduleRun("nope", "2026-08-25T09:00:00Z"); err != nil {
@@ -61,7 +61,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 	if err := s.PutSchedule(schedule.Schedule{Name: "digest", Task: "t", CreatedAt: "2026-08-25T09:00:00Z"}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	if ok, err := s.SetSchedulePaused("digest", true, LocalPersonID); !ok || err != nil {
+	if ok, err := s.SetSchedulePaused("digest", true, PersonActor(LocalPersonID)); !ok || err != nil {
 		t.Fatalf("SetSchedulePaused = %v, %v", ok, err)
 	}
 	if err := s.StampScheduleRun("digest", "2026-08-25T10:00:00Z"); err != nil {
@@ -75,7 +75,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 	if len(got) != 1 || !got[0].Paused || got[0].LastRun != "2026-08-25T10:00:00Z" {
 		t.Fatalf("SnapshotSchedules = %+v, want it paused and stamped", got)
 	}
-	if ok, err := back.RemoveSchedule("digest", LocalPersonID); !ok || err != nil {
+	if ok, err := back.RemoveSchedule("digest", PersonActor(LocalPersonID)); !ok || err != nil {
 		t.Fatalf("RemoveSchedule = %v, %v", ok, err)
 	}
 	if got := back.SnapshotSchedules(); len(got) != 0 {
@@ -100,13 +100,13 @@ func TestAStateFileWithoutSchedulesLoadsNone(t *testing.T) {
 func TestAScheduleReachingTwoProjectsIsManagedByWritersOfBoth(t *testing.T) {
 	st := newElementState(t)
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
-	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}))
 	st.Schedules = append(st.Schedules, schedule.Schedule{Name: "both", Task: "t", Project: "herrscher", Session: "elsewhere"})
-	if _, err := st.SetSchedulePaused("both", true, "bob"); !errors.Is(err, ErrProjectNotMember) {
+	if _, err := st.SetSchedulePaused("both", true, PersonActor("bob")); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("a writer of one project paused a schedule reaching the other: err = %v, want ErrProjectNotMember", err)
 	}
-	if _, err := st.RemoveSchedule("both", "bob"); !errors.Is(err, ErrProjectNotMember) {
+	if _, err := st.RemoveSchedule("both", PersonActor("bob")); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("a writer of one project removed a schedule reaching the other: err = %v, want ErrProjectNotMember", err)
 	}
 	if len(st.Schedules) != 1 {

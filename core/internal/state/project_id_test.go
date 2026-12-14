@@ -66,7 +66,7 @@ func TestTheSessionOfAProjectCarriesItsIdentifier(t *testing.T) {
 	if got, _ := st.FindSession("lead"); got.ProjectID != shop.ID {
 		t.Fatalf("lead carries %q, want %q", got.ProjectID, shop.ID)
 	}
-	if _, err := st.SetSessionProject("lead", "blog", "site", LocalPersonID); err != nil {
+	if _, err := st.SetSessionProject("lead", "blog", "site", PersonActor(LocalPersonID)); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := st.FindSession("lead"); got.ProjectID != blog.ID || got.Project != "blog" {

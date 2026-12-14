@@ -19,10 +19,10 @@ func governedShopWithRepos(t *testing.T) (*Handler, *state.State) {
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, "", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, "sam", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	return h, st

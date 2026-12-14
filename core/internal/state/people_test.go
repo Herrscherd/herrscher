@@ -230,30 +230,29 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 		Session{Name: "orphan", Person: ""},
 	)
 
+	refused := []string{""}
+	for _, principal := range refused {
+		if _, err := st.ActorOfPrincipal(principal); !errors.Is(err, ErrCallerUnlinked) {
+			t.Fatalf("%q gave err %v; want ErrCallerUnlinked", principal, err)
+		}
+	}
+
 	cases := []struct {
-		principal string
-		want      string
-		unlinked  bool
+		principal  string
+		wantPerson string
 	}{
-		{principal: "", unlinked: true},
-		{principal: authz.LocalPrincipal, want: LocalPersonID},
-		{principal: "chat:1", want: "sam"},
-		{principal: authz.SessionPrefix + "mine", want: "sam"},
-		{principal: "chat:9", unlinked: true},
-		{principal: authz.SessionPrefix + "guest", unlinked: true},
-		{principal: authz.SessionPrefix + "orphan", unlinked: true},
-		{principal: authz.SessionPrefix + "missing", unlinked: true},
+		{principal: authz.LocalPrincipal, wantPerson: LocalPersonID},
+		{principal: "chat:1", wantPerson: "sam"},
+		{principal: authz.SessionPrefix + "mine", wantPerson: "sam"},
+		{principal: "chat:9", wantPerson: ""},
+		{principal: authz.SessionPrefix + "guest", wantPerson: ""},
+		{principal: authz.SessionPrefix + "orphan", wantPerson: ""},
+		{principal: authz.SessionPrefix + "missing", wantPerson: ""},
 	}
 	for _, tc := range cases {
 		got, err := st.ActorOfPrincipal(tc.principal)
-		if tc.unlinked {
-			if !errors.Is(err, ErrCallerUnlinked) {
-				t.Fatalf("%q gave %q, %v; want ErrCallerUnlinked", tc.principal, got, err)
-			}
-			continue
-		}
-		if err != nil || got != tc.want {
-			t.Fatalf("%q gave %q, %v; want %q", tc.principal, got, err, tc.want)
+		if err != nil || got.Principal != tc.principal || got.Person != tc.wantPerson {
+			t.Fatalf("%q gave %+v, %v; want person %q", tc.principal, got, err, tc.wantPerson)
 		}
 	}
 }

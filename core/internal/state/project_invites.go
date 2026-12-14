@@ -16,11 +16,14 @@ type ProjectInvite struct {
 }
 
 // IssueProjectInvite stores the digest of an invitation to a governed project, after an admin of the project issued it and dropping the expired ones.
-func (s *State) IssueProjectInvite(project string, role ProjectRole, issuer, digest string, expires, now time.Time) error {
+func (s *State) IssueProjectInvite(project string, role ProjectRole, issuer Actor, digest string, expires, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if role.rank() == 0 {
 		return ErrUnknownProjectRole
+	}
+	if err := issuer.requireLinked(); err != nil {
+		return err
 	}
 	if err := s.requireProjectAdminLocked(project, issuer); err != nil {
 		return err
@@ -30,15 +33,18 @@ func (s *State) IssueProjectInvite(project string, role ProjectRole, issuer, dig
 		return ErrProjectNotGoverned
 	}
 	previous := slices.Clone(s.ProjectInvites)
-	invite := ProjectInvite{Digest: digest, Project: s.Projects[idx].ID, Role: role, Issuer: issuer, ExpiresAt: expires}
+	invite := ProjectInvite{Digest: digest, Project: s.Projects[idx].ID, Role: role, Issuer: issuer.Person, ExpiresAt: expires}
 	s.ProjectInvites = append(dropExpired(s.ProjectInvites, func(held ProjectInvite) time.Time { return held.ExpiresAt }, now), invite)
 	return s.saveOrRevertLocked(func() { s.ProjectInvites = previous })
 }
 
 // AcceptProjectInvite consumes an invitation and adds the person to its project with the invited role, as AddProjectMember does. It returns the project name and the role granted.
-func (s *State) AcceptProjectInvite(digest, person string, now time.Time) (string, ProjectRole, error) {
+func (s *State) AcceptProjectInvite(digest string, joiner Actor, now time.Time) (string, ProjectRole, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := joiner.requireLinked(); err != nil {
+		return "", "", err
+	}
 	idx := slices.IndexFunc(s.ProjectInvites, func(invite ProjectInvite) bool { return invite.Digest == digest })
 	if idx < 0 {
 		return "", "", ErrInviteUnknown
@@ -54,13 +60,13 @@ func (s *State) AcceptProjectInvite(digest, person string, now time.Time) (strin
 	if !found {
 		return "", "", errors.Join(ErrNoProject, s.saveOrRevertLocked(revert))
 	}
-	if err := s.requireRoleAtLocked(pidx, invite.Issuer, ProjectRoleAdmin); err != nil {
+	if err := s.requireRoleAtLocked(pidx, PersonActor(invite.Issuer), ProjectRoleAdmin); err != nil {
 		return "", "", errors.Join(err, s.saveOrRevertLocked(revert))
 	}
-	if err := s.checkMemberLocked(person); err != nil {
+	if err := s.checkMemberLocked(joiner.Person); err != nil {
 		return "", "", errors.Join(err, s.saveOrRevertLocked(revert))
 	}
-	if err := addMemberTo(&s.Projects[pidx], person, invite.Role, person, now); err != nil {
+	if err := addMemberTo(&s.Projects[pidx], joiner.Person, invite.Role, joiner, now); err != nil {
 		revert()
 		return "", "", err
 	}
@@ -68,7 +74,7 @@ func (s *State) AcceptProjectInvite(digest, person string, now time.Time) (strin
 }
 
 // RevokeProjectInvite drops an unused invitation so its token no longer joins, on behalf of an admin of its project. It returns the project name.
-func (s *State) RevokeProjectInvite(digest, actor string) (string, error) {
+func (s *State) RevokeProjectInvite(digest string, actor Actor) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx := slices.IndexFunc(s.ProjectInvites, func(invite ProjectInvite) bool { return invite.Digest == digest })

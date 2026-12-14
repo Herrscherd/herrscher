@@ -30,7 +30,7 @@ func TestAReadOnlySessionCannotBeMovedInAGovernedProject(t *testing.T) {
 
 func TestAWriterSessionMayBeMovedInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, "sam", time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkWriterAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}, "lead"); err != nil {
@@ -87,7 +87,7 @@ func TestASessionOutsideAProjectNeedsNoRoleToBeMoved(t *testing.T) {
 
 func TestASessionWithoutAPersonActsForTheLocalPersonOfAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddProjectMember("shop", state.LocalPersonID, state.ProjectRoleAdmin, "sam", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", state.LocalPersonID, state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "orphan", Project: "shop", Repo: "api"}); err != nil {

@@ -61,7 +61,7 @@ func TestMemoryRootsPreferTheMemoryFields(t *testing.T) {
 
 func TestSetProjectPinnedRefusesAReaderOfAGovernedProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "main", Person: "bob", MemoryProject: "open"}))
 	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("a reader pinned the session to a governed project: err = %v, want ErrProjectRole", err)
@@ -74,7 +74,7 @@ func TestSetProjectPinnedRefusesAReaderOfAGovernedProject(t *testing.T) {
 
 func TestSetProjectPinnedAdmitsAWriterOfAGovernedProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "main", Person: "bob", MemoryProject: "open"}))
 	if err := st.SetProjectPinned("main", "herrscher"); err != nil {
 		t.Fatalf("a writer was refused: %v", err)
@@ -83,21 +83,21 @@ func TestSetProjectPinnedAdmitsAWriterOfAGovernedProject(t *testing.T) {
 
 func TestTheMemoryRoleCheckFollowsTheMemoryProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
 	must(t, st.AddSession(Session{Name: "placed", Project: "open", Person: "bob", MemoryProject: "herrscher"}))
 	must(t, st.AddSession(Session{Name: "learns", Project: "herrscher", Person: "bob", MemoryProject: "open"}))
-	if err := st.RequireSessionMemoryRole("placed", "bob", ProjectRoleWrite); !errors.Is(err, ErrProjectRole) {
+	if err := st.RequireSessionMemoryRole("placed", PersonActor("bob"), ProjectRoleWrite); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("a reader wrote the governed memory of a session placed elsewhere: err = %v", err)
 	}
-	if err := st.RequireSessionMemoryRole("learns", "bob", ProjectRoleWrite); err != nil {
+	if err := st.RequireSessionMemoryRole("learns", PersonActor("bob"), ProjectRoleWrite); err != nil {
 		t.Fatalf("an open memory project refused bob: %v", err)
 	}
 }
 
 func TestAGuestSessionCannotPinAGovernedProjectOnTheLocalPersonsRights(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "main", Person: LocalPersonID, Guest: true, MemoryProject: "open"}))
 	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, ErrCallerUnlinked) {
 		t.Fatalf("a guest session pinned a governed project on the local person's rights: err = %v, want ErrCallerUnlinked", err)
@@ -110,7 +110,7 @@ func TestAGuestSessionCannotPinAGovernedProjectOnTheLocalPersonsRights(t *testin
 
 func TestTheLocalPersonsSessionKeepsItsPinRight(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "main", Person: LocalPersonID, MemoryProject: "open"}))
 	if err := st.SetProjectPinned("main", "herrscher"); err != nil {
 		t.Fatalf("the local person's session was refused: %v", err)

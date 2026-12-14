@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func TestAReadOnlyMemberCannotScheduleInAGovernedProject(t *testing.T) {
 
 func TestAWriterSchedulesCarryTheProjectIdentifier(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, "sam", time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{ID: "chat:2"}); err != nil {
@@ -51,4 +52,52 @@ func TestAWriterSchedulesCarryTheProjectIdentifier(t *testing.T) {
 		}
 	}
 	t.Fatal("the schedule was not stored")
+}
+
+func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); err != nil {
+		t.Fatalf("an unlinked device must schedule on an open project: %v", err)
+	}
+	for _, sched := range st.SnapshotSchedules() {
+		if sched.Name == "nightly" {
+			if sched.CreatedBy != "chat:9" {
+				t.Fatalf("the schedule must carry the device principal, got %q", sched.CreatedBy)
+			}
+			return
+		}
+	}
+	t.Fatal("the schedule was not stored")
+}
+
+func TestAnUnlinkedDeviceCannotScheduleInAGovernedProject(t *testing.T) {
+	st := governedMemoryState(t)
+	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("an unlinked device on a governed project: err = %v, want ErrCallerUnlinked", err)
+	}
+}
+
+func TestAnEmptyPrincipalCannotScheduleEvenOnAnOpenProject(t *testing.T) {
+	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := scheduleAs(st, authz.Principal{}); !errors.Is(err, state.ErrCallerUnlinked) {
+		t.Fatalf("an empty principal must be refused: err = %v", err)
+	}
 }

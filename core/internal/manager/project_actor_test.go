@@ -30,14 +30,14 @@ func TestAnUnlinkedHumanCannotJoinAProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	const token = "invitation-token"
-	if err := st.IssueProjectInvite("shop", state.ProjectRoleRead, "sam", state.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
+	if err := st.IssueProjectInvite("shop", state.ProjectRoleRead, state.PersonActor("sam"), state.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.projectJoinRun(asPrincipal("chat:9"), contracts.Input{Rest: []string{token}})
 	if !errors.Is(err, state.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked human must not join through an invitation: got %v", err)
 	}
-	if err := st.RequireProjectRole("shop", state.LocalPersonID, state.ProjectRoleRead); !errors.Is(err, state.ErrProjectNotMember) {
+	if err := st.RequireProjectRole("shop", state.PersonActor(state.LocalPersonID), state.ProjectRoleRead); !errors.Is(err, state.ErrProjectNotMember) {
 		t.Fatal("the local person must not be recorded as a member of the project")
 	}
 }

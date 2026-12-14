@@ -29,7 +29,7 @@ func (s *State) RequireScheduleCreator(sched schedule.Schedule) error {
 		return err
 	}
 	for _, idx := range reached {
-		if err := s.requireRoleAtLocked(idx, sched.CreatedBy, ProjectRoleWrite); err != nil {
+		if err := s.requireRoleAtLocked(idx, s.creatorActorLocked(sched.CreatedBy), ProjectRoleWrite); err != nil {
 			return err
 		}
 	}
@@ -104,8 +104,8 @@ func (s *State) PutSchedule(sched schedule.Schedule) error {
 	return s.saveOrRevertLocked(func() { s.Schedules = previous })
 }
 
-func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor string) error {
-	if actor == LocalPersonID {
+func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor Actor) error {
+	if actor.Person == LocalPersonID {
 		return nil
 	}
 	reached, err := s.scheduleProjectsLocked(sched)
@@ -121,7 +121,7 @@ func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor strin
 }
 
 // RemoveSchedule drops a schedule and reports whether it was there.
-func (s *State) RemoveSchedule(name, actor string) (bool, error) {
+func (s *State) RemoveSchedule(name string, actor Actor) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Schedules {
@@ -139,7 +139,7 @@ func (s *State) RemoveSchedule(name, actor string) (bool, error) {
 
 // SetSchedulePaused suspends or resumes a schedule and reports whether it was
 // there.
-func (s *State) SetSchedulePaused(name string, paused bool, actor string) (bool, error) {
+func (s *State) SetSchedulePaused(name string, paused bool, actor Actor) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Schedules {

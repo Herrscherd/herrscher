@@ -40,7 +40,7 @@ func governedStateFile(t *testing.T) string {
 	if err := store.AddProject(state.Project{Name: "personal", Repos: []string{"personal"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddProjectMember("herrscher", "alice", state.ProjectRoleAdmin, "alice", now); err != nil {
+	if err := store.AddProjectMember("herrscher", "alice", state.ProjectRoleAdmin, state.PersonActor("alice"), now); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Save(); err != nil {

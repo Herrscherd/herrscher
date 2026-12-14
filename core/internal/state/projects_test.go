@@ -107,18 +107,18 @@ func TestAddAndRemoveProjectRepo(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	must(t, s.AddProject(Project{Name: "neublox"}))
-	must(t, s.AddProjectRepo("neublox", "api", ""))
-	must(t, s.AddProjectRepo("neublox", "web", ""))
+	must(t, s.AddProjectRepo("neublox", "api", PersonActor("")))
+	must(t, s.AddProjectRepo("neublox", "web", PersonActor("")))
 
-	if err := s.AddProjectRepo("neublox", "api", ""); !errors.Is(err, ErrRepoListed) {
+	if err := s.AddProjectRepo("neublox", "api", PersonActor("")); !errors.Is(err, ErrRepoListed) {
 		t.Fatalf("repeat add = %v, want ErrRepoListed", err)
 	}
-	if err := s.AddProjectRepo("ghost", "api", ""); !errors.Is(err, ErrNoProject) {
+	if err := s.AddProjectRepo("ghost", "api", PersonActor("")); !errors.Is(err, ErrNoProject) {
 		t.Fatalf("add to unknown project = %v, want ErrNoProject", err)
 	}
 
-	must(t, s.RemoveProjectRepo("neublox", "api", ""))
-	if err := s.RemoveProjectRepo("neublox", "api", ""); !errors.Is(err, ErrRepoNotListed) {
+	must(t, s.RemoveProjectRepo("neublox", "api", PersonActor("")))
+	if err := s.RemoveProjectRepo("neublox", "api", PersonActor("")); !errors.Is(err, ErrRepoNotListed) {
 		t.Fatalf("remove of an absent repo = %v, want ErrRepoNotListed", err)
 	}
 
@@ -154,12 +154,12 @@ func TestSetSessionProjectMovesOnlyTheProjectAndRepo(t *testing.T) {
 	s := NewState(path)
 	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api"}}))
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", Worktree: "/wt/api/lead", Dir: "/wt/api/lead", ChannelID: "1"}))
-	changed, err := s.SetSessionProject("lead", "platform", "api", LocalPersonID)
+	changed, err := s.SetSessionProject("lead", "platform", "api", PersonActor(""))
 	must(t, err)
 	if !changed {
 		t.Fatal("a move to another project must report a change")
 	}
-	again, err := s.SetSessionProject("lead", "platform", "api", LocalPersonID)
+	again, err := s.SetSessionProject("lead", "platform", "api", PersonActor(""))
 	must(t, err)
 	if again {
 		t.Fatal("a move to the same project must report no change")
@@ -180,9 +180,9 @@ func TestSetSessionProjectRefusesARepoRemovedFromTheProject(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddProject(Project{Name: "platform", Repos: []string{"api", "web"}}))
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}))
-	must(t, s.RemoveProjectRepo("platform", "web", ""))
+	must(t, s.RemoveProjectRepo("platform", "web", PersonActor("")))
 
-	if _, err := s.SetSessionProject("lead", "platform", "web", LocalPersonID); !errors.Is(err, ErrRepoNotInProject) {
+	if _, err := s.SetSessionProject("lead", "platform", "web", PersonActor("")); !errors.Is(err, ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
 	}
 	if sess, _ := s.FindSession("lead"); sess.Project != "neublox" || sess.Repo != "neublox" {
@@ -194,14 +194,14 @@ func TestSetSessionProjectRefusesAnUnknownProject(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
 
-	if _, err := s.SetSessionProject("lead", "ghost", "api", LocalPersonID); !errors.Is(err, ErrNoProject) {
+	if _, err := s.SetSessionProject("lead", "ghost", "api", PersonActor("")); !errors.Is(err, ErrNoProject) {
 		t.Fatalf("err = %v, want ErrNoProject", err)
 	}
 }
 
 func TestSetSessionProjectRefusesAnUnknownSession(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if _, err := s.SetSessionProject("ghost", "neublox", "api", LocalPersonID); !errors.Is(err, errNoSession) {
+	if _, err := s.SetSessionProject("ghost", "neublox", "api", PersonActor("")); !errors.Is(err, errNoSession) {
 		t.Fatalf("err = %v, want errNoSession", err)
 	}
 }
@@ -226,8 +226,8 @@ func TestProjectMutationsRollBackWhenTheWriteFails(t *testing.T) {
 
 	steps := map[string]func() error{
 		"add project": func() error { return s.AddProject(Project{Name: "platform"}) },
-		"add repo":    func() error { return s.AddProjectRepo("neublox", "web", "") },
-		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api", "") },
+		"add repo":    func() error { return s.AddProjectRepo("neublox", "web", PersonActor("")) },
+		"remove repo": func() error { return s.RemoveProjectRepo("neublox", "api", PersonActor("")) },
 		"ensure mono": func() error { _, err := s.EnsureMonoProject("platform"); return err },
 	}
 	for name, step := range steps {
@@ -246,7 +246,7 @@ func TestSetSessionProjectRollsBackWhenTheWriteFails(t *testing.T) {
 	must(t, s.AddSession(Session{Name: "lead", Project: "neublox", Repo: "api", ChannelID: "1"}))
 	s.write = failEveryWrite
 
-	if _, err := s.SetSessionProject("lead", "platform", "api", LocalPersonID); err == nil {
+	if _, err := s.SetSessionProject("lead", "platform", "api", PersonActor("")); err == nil {
 		t.Fatal("a failed write must surface")
 	}
 	if sess, _ := s.FindSession("lead"); sess.Project != "neublox" || sess.Repo != "api" {

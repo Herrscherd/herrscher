@@ -28,10 +28,10 @@ func governedMemoryState(t *testing.T) *state.State {
 	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, "", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, "sam", time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSession(state.Session{Name: "lead", Project: "shop", Repo: "api", Person: "lea"}); err != nil {
@@ -57,7 +57,7 @@ func TestAReadOnlyMemberSessionCannotRecordInAGovernedProject(t *testing.T) {
 
 func TestAWriterSessionPassesTheProjectRoleCheck(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, "sam", time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := recordAs(st, authz.Principal{ID: "chat:2", Session: "lead"}); errors.Is(err, errProjectRoleTooLow) {

@@ -30,11 +30,24 @@ person who created it, and it
 fires only while that person still writes every project it reaches: the project
 it names and the project of its target session. Once their role drops, the
 schedule stays in place but is not fired, and a warning is logged. A schedule
-naming a project that does not exist is refused at creation, and never fires.
+is checked in a fixed order. The project it names, and the project of its session,
+must exist; the caller must then write those projects; only after that is the name
+checked against the schedules already stored, under the write lock. A caller
+refused for rights therefore learns nothing about the names in use. A schedule
+whose project, or whose session's project, does not exist is refused at creation,
+and never fires.
 A schedule created before creators were recorded is attributed to the local
 person when the state loads, so it keeps firing. Project verbs are refused to
 sessions: only a person can run them. A guest session carries no person of its
 own, so it cannot pin a governed project.
+
+An open project has no roles to check, so a caller with no person behind it, such
+as a device or a guest session, can act on it. On a governed project the same
+caller is refused with `ErrCallerUnlinked`. Actions that need a real person refuse
+an unlinked caller even on an open project: becoming a member, creating a governed
+project with oneself as admin, and issuing or accepting an invitation. A schedule
+created by an unlinked caller records its principal as its creator. A request with
+an empty principal is refused everywhere.
 
 ## Visibility
 

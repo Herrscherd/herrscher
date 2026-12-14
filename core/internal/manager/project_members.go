@@ -19,7 +19,7 @@ const (
 	visibilityInput = "visibility"
 )
 
-type projectChange func(by string, now time.Time) error
+type projectChange func(by state.Actor, now time.Time) error
 
 func (h *Handler) projectAddRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	project, err := h.projectManaged(ctx, input)
@@ -35,7 +35,7 @@ func (h *Handler) projectAddRun(ctx context.Context, input contracts.Input) (con
 		return contracts.Result{}, err
 	}
 	text := h.text(clitext.ProjectMemberAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: h.roleLabel(role)})
-	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+	return h.commitProjectChange(ctx, input, project, func(by state.Actor, now time.Time) error {
 		return h.st.AddProjectMember(project.Name, member, role, by, now)
 	}, text)
 }
@@ -50,7 +50,7 @@ func (h *Handler) projectRemoveRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, err
 	}
 	text := h.text(clitext.ProjectMemberRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member})
-	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+	return h.commitProjectChange(ctx, input, project, func(by state.Actor, now time.Time) error {
 		return h.st.RemoveProjectMember(project.Name, member, by, now)
 	}, text)
 }
@@ -69,7 +69,7 @@ func (h *Handler) projectRoleRun(ctx context.Context, input contracts.Input) (co
 		return contracts.Result{}, err
 	}
 	text := h.text(clitext.ProjectMemberRoleSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: h.roleLabel(role)})
-	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+	return h.commitProjectChange(ctx, input, project, func(by state.Actor, now time.Time) error {
 		return h.st.SetProjectMemberRole(project.Name, member, role, by, now)
 	}, text)
 }
@@ -84,7 +84,7 @@ func (h *Handler) projectHostAddRun(ctx context.Context, input contracts.Input) 
 		return contracts.Result{}, err
 	}
 	text := h.text(clitext.ProjectHostAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamHost: host})
-	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+	return h.commitProjectChange(ctx, input, project, func(by state.Actor, now time.Time) error {
 		return h.st.AddProjectHost(project.Name, host, by, now)
 	}, text)
 }
@@ -99,7 +99,7 @@ func (h *Handler) projectVisibilityRun(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, err
 	}
 	text := h.text(clitext.ProjectVisibilitySet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamVisibility: string(visibility)})
-	return h.commitProjectChange(ctx, input, project, func(by string, now time.Time) error {
+	return h.commitProjectChange(ctx, input, project, func(by state.Actor, now time.Time) error {
 		return h.st.SetProjectVisibility(project.Name, visibility, by, now)
 	}, text)
 }

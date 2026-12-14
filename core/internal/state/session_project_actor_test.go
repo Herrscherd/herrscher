@@ -7,13 +7,13 @@ import (
 
 func TestSetSessionProjectRefusesAPersonWithoutWriteOnTheTargetProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()))
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"api"}}))
-	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, "alice", orgNow()))
-	must(t, st.AddProjectMember("shop", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
+	must(t, st.AddProjectMember("shop", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", ChannelID: "1"}))
 
-	if _, err := st.SetSessionProject("lead", "shop", "api", "bob"); !errors.Is(err, ErrProjectRole) {
+	if _, err := st.SetSessionProject("lead", "shop", "api", PersonActor("bob")); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("err = %v, want ErrProjectRole for a reader of the target", err)
 	}
 	if sess, _ := st.FindSession("lead"); sess.Project != "herrscher" {
@@ -23,13 +23,13 @@ func TestSetSessionProjectRefusesAPersonWithoutWriteOnTheTargetProject(t *testin
 
 func TestSetSessionProjectRefusesAPersonWhoLostWriteOnTheSourceProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"api"}}))
-	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, "alice", orgNow()))
-	must(t, st.AddProjectMember("shop", "bob", ProjectRoleWrite, "alice", orgNow()))
+	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
+	must(t, st.AddProjectMember("shop", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", ChannelID: "1"}))
 
-	if _, err := st.SetSessionProject("lead", "shop", "api", "bob"); !errors.Is(err, ErrProjectRole) {
+	if _, err := st.SetSessionProject("lead", "shop", "api", PersonActor("bob")); !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("err = %v, want ErrProjectRole for a reader of the session's project", err)
 	}
 	if sess, _ := st.FindSession("lead"); sess.Project != "herrscher" {
@@ -40,10 +40,10 @@ func TestSetSessionProjectRefusesAPersonWhoLostWriteOnTheSourceProject(t *testin
 func TestSetSessionProjectRefusesAStrangerToAGovernedProject(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"api"}}))
-	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", ChannelID: "1"}))
 
-	if _, err := st.SetSessionProject("lead", "shop", "api", "mallory"); !errors.Is(err, ErrProjectNotMember) {
+	if _, err := st.SetSessionProject("lead", "shop", "api", PersonActor("mallory")); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("err = %v, want ErrProjectNotMember", err)
 	}
 }

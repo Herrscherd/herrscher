@@ -38,10 +38,7 @@ func TestConnectionLogTextMarksACallWhoseFieldWasCut(t *testing.T) {
 		marker := replyText(cliMessages, lang).Text(clitext.HostConnectionLogCut, nil)
 		records := []json.RawMessage{connectionLogRecord(t, true), connectionLogRecord(t, false)}
 
-		text, err := formatConnectionLogRows(cliMessages, lang, records)
-		if err != nil {
-			t.Fatal(err)
-		}
+		text := formatConnectionLogRows(cliMessages, lang, records)
 		lines := strings.Split(text, "\n")
 		if len(lines) != 2 {
 			t.Fatalf("%v: %d lines, want 2: %q", lang, len(lines), text)

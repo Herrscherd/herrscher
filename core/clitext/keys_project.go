@@ -23,6 +23,7 @@ const (
 	CmdHelpProjectVisibility         = "cli.help.cmd.project.visibility"
 	CmdHelpProjectInvite             = "cli.help.cmd.project.invite"
 	CmdHelpProjectJoin               = "cli.help.cmd.project.join"
+	CmdHelpProjectInviteRevoke       = "cli.help.cmd.project.invite_revoke"
 	CmdParamProjectName              = "cli.help.param.project.name"
 	CmdParamProjectProject           = "cli.help.param.project.project"
 	CmdParamProjectRepo              = "cli.help.param.project.repo"
@@ -61,6 +62,7 @@ const (
 	ProjectJoined          = "cli.project.joined"
 	ProjectInviteExpired   = "cli.project.invite_expired"
 	ProjectInviteUnknown   = "cli.project.invite_unknown"
+	ProjectInviteRevoked   = "cli.project.invite_revoked"
 	ProjectNotGoverned     = "cli.project.not_governed"
 	ProjectCallerUnlinked  = "cli.project.caller_unlinked"
 	SessionProjectSet      = "cli.session.project_set"
@@ -84,6 +86,7 @@ func projectKeys() map[Key][]string {
 		CmdHelpProjectVisibility:         nil,
 		CmdHelpProjectInvite:             nil,
 		CmdHelpProjectJoin:               nil,
+		CmdHelpProjectInviteRevoke:       nil,
 		CmdParamProjectName:              nil,
 		CmdParamProjectProject:           nil,
 		CmdParamProjectRepo:              nil,
@@ -119,6 +122,7 @@ func projectKeys() map[Key][]string {
 		ProjectInvited:                   {ParamName, ParamRole, ParamExpires, ParamToken},
 		ProjectInviteWarning:             nil,
 		ProjectJoined:                    {ParamName, ParamRole},
+		ProjectInviteRevoked:             {ParamName},
 		ProjectInviteExpired:             nil,
 		ProjectInviteUnknown:             nil,
 		ProjectNotGoverned:               nil,

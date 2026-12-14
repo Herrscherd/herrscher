@@ -54,6 +54,9 @@ func (s *State) AcceptProjectInvite(digest, person string, now time.Time) (strin
 	if !found {
 		return "", "", errors.Join(ErrNoProject, s.saveOrRevertLocked(revert))
 	}
+	if err := s.requireRoleAtLocked(pidx, invite.Issuer, ProjectRoleAdmin); err != nil {
+		return "", "", errors.Join(err, s.saveOrRevertLocked(revert))
+	}
 	if err := s.checkMemberLocked(person); err != nil {
 		return "", "", errors.Join(err, s.saveOrRevertLocked(revert))
 	}
@@ -62,4 +65,24 @@ func (s *State) AcceptProjectInvite(digest, person string, now time.Time) (strin
 		return "", "", err
 	}
 	return s.Projects[pidx].Name, invite.Role, s.saveOrRevertLocked(revert)
+}
+
+// RevokeProjectInvite drops an unused invitation so its token no longer joins, on behalf of an admin of its project. It returns the project name.
+func (s *State) RevokeProjectInvite(digest, actor string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := slices.IndexFunc(s.ProjectInvites, func(invite ProjectInvite) bool { return invite.Digest == digest })
+	if idx < 0 {
+		return "", ErrInviteUnknown
+	}
+	pidx, found := s.projectIndexByIDLocked(s.ProjectInvites[idx].Project)
+	if !found {
+		return "", ErrNoProject
+	}
+	if err := s.requireRoleAtLocked(pidx, actor, ProjectRoleAdmin); err != nil {
+		return "", err
+	}
+	previous := s.ProjectInvites
+	s.ProjectInvites = slices.Delete(slices.Clone(previous), idx, idx+1)
+	return s.Projects[pidx].Name, s.saveOrRevertLocked(func() { s.ProjectInvites = previous })
 }

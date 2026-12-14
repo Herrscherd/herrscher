@@ -50,3 +50,34 @@ func TestAReadOnlyMemberCannotInviteToTheProject(t *testing.T) {
 		t.Fatalf("a read-only member must not invite: got %v", err)
 	}
 }
+
+func TestAnAdminRevokesAnInvitationSoItCannotBeJoined(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "ecrire"))
+	if err != nil {
+		t.Fatalf("the admin issues an invitation: %v", err)
+	}
+	token := issuedToken(t, res.Data())
+	if _, err := h.projectInviteRevokeRun(asPrincipal("chat:1"), contracts.Input{Rest: []string{token}}); err != nil {
+		t.Fatalf("the admin revokes the invitation: %v", err)
+	}
+	if _, err := h.projectJoinRun(asPrincipal("chat:3"), contracts.Input{Rest: []string{token}}); !errors.Is(err, state.ErrInviteUnknown) {
+		t.Fatalf("join with a revoked token = %v, want ErrInviteUnknown", err)
+	}
+}
+
+func TestAReadOnlyMemberCannotRevokeAnInvitation(t *testing.T) {
+	h, _ := governedShop(t)
+	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "ecrire"))
+	if err != nil {
+		t.Fatalf("the admin issues an invitation: %v", err)
+	}
+	token := issuedToken(t, res.Data())
+	_, err = h.projectInviteRevokeRun(asPrincipal("chat:2"), contracts.Input{Rest: []string{token}})
+	if !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member revokes: got %v, want ErrProjectRole", err)
+	}
+}

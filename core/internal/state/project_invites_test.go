@@ -100,3 +100,47 @@ func TestAnInviteCannotAddAnUnregisteredPerson(t *testing.T) {
 		t.Fatalf("accept by an unregistered person = %v, want ErrProjectMemberUnknown", err)
 	}
 }
+
+func TestADemotedIssuerCannotLetAnInviteJoin(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleAdmin, "alice", orgNow()))
+	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-dan", orgNow().Add(time.Hour))
+	must(t, st.SetProjectMemberRole("herrscher", "alice", ProjectRoleWrite, "bob", orgNow()))
+
+	if err := acceptInvite(st, "token-dan", "carol"); !errors.Is(err, ErrProjectRole) {
+		t.Fatalf("accept by an invite of a demoted issuer = %v, want ErrProjectRole", err)
+	}
+	if len(st.ProjectInvites) != 0 {
+		t.Fatalf("refused invite stays held: %d held, want it spent like the other refusals", len(st.ProjectInvites))
+	}
+}
+
+func TestARevokedInviteNoLongerJoins(t *testing.T) {
+	st := newGovernedProjectState(t)
+	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-rev", orgNow().Add(time.Hour))
+
+	name, err := st.RevokeProjectInvite(InviteDigest("token-rev"), "alice")
+	must(t, err)
+	if name != "herrscher" {
+		t.Fatalf("revoked invite of %q, want herrscher", name)
+	}
+	if err := acceptInvite(st, "token-rev", "bob"); !errors.Is(err, ErrInviteUnknown) {
+		t.Fatalf("accept of a revoked invite = %v, want ErrInviteUnknown", err)
+	}
+}
+
+func TestOnlyAnAdminRevokesAnInvite(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	issueProjectInvite(t, st, ProjectRoleRead, "alice", "token-keep", orgNow().Add(time.Hour))
+
+	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), "bob"); !errors.Is(err, ErrProjectRole) {
+		t.Fatalf("read-only member revoked an invite: %v, want ErrProjectRole", err)
+	}
+	if _, err := st.RevokeProjectInvite(InviteDigest("token-keep"), "carol"); !errors.Is(err, ErrProjectNotMember) {
+		t.Fatalf("stranger revoked an invite: %v, want ErrProjectNotMember", err)
+	}
+	if _, err := st.RevokeProjectInvite(InviteDigest("never-issued"), "alice"); !errors.Is(err, ErrInviteUnknown) {
+		t.Fatalf("revoke of an unknown token = %v, want ErrInviteUnknown", err)
+	}
+}

@@ -46,6 +46,27 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 	return h.projectReply(input, project, reply+"\n"+h.text(clitext.ProjectInviteWarning, nil))
 }
 
+func (h *Handler) projectInviteRevokeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	token := strings.TrimSpace(firstOperand(input))
+	if token == "" {
+		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: "name the invitation token"}
+	}
+	revoker, err := h.actorOfCaller(ctx)
+	if err != nil {
+		return contracts.Result{}, h.projectFault("", err)
+	}
+	var name string
+	err = h.persisted(func() error {
+		var revokeErr error
+		name, revokeErr = h.st.RevokeProjectInvite(state.InviteDigest(token), revoker)
+		return revokeErr
+	})
+	if err != nil {
+		return contracts.Result{}, h.projectFault("", err)
+	}
+	return contracts.DataResult(h.text(clitext.ProjectInviteRevoked, clitext.Params{clitext.ParamName: name})), nil
+}
+
 func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	token := strings.TrimSpace(firstOperand(input))
 	if token == "" {

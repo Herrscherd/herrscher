@@ -42,7 +42,8 @@ daemon keeps it.
 
 ## Owner, default and marks
 
-Every connection has an owner, a person of the daemon. A computed connection is
+Every connection has an owner, a person of the daemon or an organisation written
+`org:<name>` (see [Organisations](organisations.md)). A computed connection is
 owned by the local person (`local`). A declared connection is owned by the person
 given with `--owner`, and `local` when the flag is absent. An unknown owner is
 refused with `ErrUnknownPerson`.
@@ -190,6 +191,7 @@ offers is therefore this same list, for every connection type.
 | `connection revoke [<type:name>] [--session <session>]` | Ends the relayed grants of one connection, or of one session with `--session`, and prints how many it ended. See [Relayed calls](#relayed-calls). | Gérer right on the connection; with `--session` alone, the person of that session or the super admin, within the `owner` and `operator` roles |
 | `connection request <type:name> [--access <level>]` | Asks the owner for access on behalf of the caller (see [Access questions](#access-questions)). | Any person with a session; an agent may run it |
 | `connection log <type:name> [--limit N] [--json]` | Shows the relayed calls of a connection, oldest first, the last `N` (50 by default). | Gérer right on the connection |
+| `connection move <type:name> --to org:<name>` | Moves the connection into an organisation, keeping its shares. Refused unless the caller is an admin of that organisation (see [Organisations](organisations.md)). | Gérer right on the connection, and admin of the organisation |
 
 A computed connection is created by the verb of its source:
 

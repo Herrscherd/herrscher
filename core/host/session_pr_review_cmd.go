@@ -118,9 +118,9 @@ func (p sessionPRs) commentLine(ctx context.Context, input contracts.Input) (con
 		return contracts.Result{}, p.messages.Failure(language, errPRHeadUnrecorded, errPRHeadUnrecorded.key, clitext.Params{clitext.ParamNumber: sess.PullRequest})
 	}
 	target, err := p.reviewWrite(ctx, name, head.String(), func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
-		review, err := contracts.NewLineComment(target.ref, head, comment.path, comment.line, comment.side, comment.body)
-		if err != nil {
-			return err
+		review, reviewErr := contracts.NewLineComment(target.ref, head, comment.path, comment.line, comment.side, comment.body)
+		if reviewErr != nil {
+			return reviewErr
 		}
 		return reviewer.CommentOnLine(ctx, review)
 	})

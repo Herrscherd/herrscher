@@ -69,7 +69,7 @@ func TestReviewVerbsReachTheForgeAndReportTheirOutcome(t *testing.T) {
 		t.Fatalf("gate asked %d times, want once per verb", len(gate.calls))
 	}
 	for _, call := range gate.calls {
-		requireSingleGateCall(t, []gateCall{call}, prFixtureRepository, contracts.EffectWrite)
+		requireSingleGateCall(t, []gateCall{call}, contracts.EffectWrite)
 	}
 }
 
@@ -92,26 +92,30 @@ func TestReviewVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
 	for _, verb := range reviewVerbs() {
 		for _, tc := range redirectCases() {
 			t.Run(verb.name+"/"+tc.name, func(t *testing.T) {
-				dir, bare, decoy := redirectFixture(t)
-				tc.setup(t, dir, bare, decoy)
-				trace := traceGit(t)
-				st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
-					t.Fatal(err)
-				}
-				gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
-				opened := 0
-				_, err := runPR(t, redirectRegistry(t, st, gate, &opened), verb.args...)
-				if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
-					t.Fatalf("%s through a redirected origin = %v, want %q", verb.name, err, want)
-				}
-				if len(gate.calls) != 0 || opened != 0 {
-					t.Fatalf("%s through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", verb.name, len(gate.calls), opened)
-				}
-				requireNoContact(t, trace)
+				requireRedirectRefused(t, verb, tc.setup)
 			})
 		}
 	}
+}
+
+func requireRedirectRefused(t *testing.T, verb reviewVerb, setup func(t *testing.T, dir, bare, decoy string)) {
+	dir, bare, decoy := redirectFixture(t)
+	setup(t, dir, bare, decoy)
+	trace := traceGit(t)
+	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+		t.Fatal(err)
+	}
+	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+	opened := 0
+	_, err := runPR(t, redirectRegistry(t, st, gate, &opened), verb.args...)
+	if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
+		t.Fatalf("%s through a redirected origin = %v, want %q", verb.name, err, want)
+	}
+	if len(gate.calls) != 0 || opened != 0 {
+		t.Fatalf("%s through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", verb.name, len(gate.calls), opened)
+	}
+	requireNoContact(t, trace)
 }
 
 func TestReviewVerbsSayTheHeadMovedInsteadOfRetrying(t *testing.T) {
@@ -189,18 +193,18 @@ func TestReviewVerbsRefuseInvalidInputBeforeAnyGate(t *testing.T) {
 	}
 }
 
-func TestCommentLineEscapesThePathItEchoes(t *testing.T) {
+func TestReviewVerbsEscapeTheValuesTheyRefuse(t *testing.T) {
+	const side = "up\x1b[2J"
 	fake := reviewFake(t)
 	opened := 0
 	reg := reviewRegistry(t, fake, coveringGate(t, prFixtureRepository), &opened)
-	const path = "docs/\x1b[2Jreadme.md"
-	out, err := runPR(t, reg, commentLineArgs("--path", path)...)
-	want := endText(t, clitext.SessionPRLineCommented, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamPath: escapeLine(path), clitext.ParamLine: 3})
-	if err != nil || out != want {
-		t.Fatalf("comment-line echoed %q, %v, want %q", out, err, want)
+	_, err := runPR(t, reg, commentLineArgs("--side", side)...)
+	want := endText(t, clitext.SessionPRDiffSideInvalid, clitext.Params{clitext.ParamValue: escapeLine(side)})
+	if err == nil || err.Error() != want {
+		t.Fatalf("comment-line with side %q = %v, want %q", side, err, want)
 	}
-	if escapeLine(path) == path {
-		t.Fatal("the path has no escape to check")
+	if escapeLine(side) == side {
+		t.Fatal("the side has no control character to check")
 	}
 }
 

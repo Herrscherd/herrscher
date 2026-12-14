@@ -428,7 +428,7 @@ func TestVerdictVerbsAskTheGateForTheEffectOfTheirWeight(t *testing.T) {
 			if _, err := runPR(t, reg, append(tc.args, "--name", "alpha")...); err != nil {
 				t.Fatalf("%s through the gate = %v, want an admitted write", tc.name, err)
 			}
-			requireSingleGateCall(t, gate.calls, prFixtureRepository, tc.effect)
+			requireSingleGateCall(t, gate.calls, tc.effect)
 		})
 	}
 }

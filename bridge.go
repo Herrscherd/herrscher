@@ -128,6 +128,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
 		MemoryBudget:     bridge.AgentMemoryBudgetReader(log, rosterRoot, *agent),
 	}
+	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }
 	if mem != nil {
 		opts.Scope = vaultScopeResolver{mem: mem, log: log}
 	}
@@ -294,6 +295,14 @@ func projectGoverned(statePath, project string, log *slog.Logger) bool {
 		log.Debug("project governance unreadable, keeping the default scope", "err", err)
 	}
 	return governed
+}
+
+func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
+	allowed, err := host.SessionMayPin(statePath, session, project)
+	if err != nil {
+		log.Debug("session rights unreadable, keeping the launch scope", "err", err)
+	}
+	return allowed
 }
 
 func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {

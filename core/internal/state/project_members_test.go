@@ -239,7 +239,7 @@ func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	if _, err := st.SetProjectElementVisibility("herrscher", ElementMemory, "notes", ElementOrg, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
+	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", Person: "alice"}))
 	must(t, st.SetProjectPinned("lead", "herrscher"))
 	project, _ := st.FindProject("herrscher")
 	before, _ := st.FindSession("lead")

@@ -147,7 +147,7 @@ func requireSessionMemoryWriter(store *state.State, principal authz.Principal) e
 	if err != nil {
 		return err
 	}
-	return projectRoleFault(store.RequireSessionProjectRole(principal.Session, actor, state.ProjectRoleWrite))
+	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, state.ProjectRoleWrite))
 }
 
 func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (string, error) {

@@ -20,6 +20,18 @@ func ProjectGoverned(statePath, project string) (bool, error) {
 	return store.ProjectGoverned(project), nil
 }
 
+// SessionMayPin reports whether the session in the state file at statePath may be moved to project.
+func SessionMayPin(statePath, session, project string) (bool, error) {
+	if statePath == "" || session == "" || project == "" {
+		return true, nil
+	}
+	store, err := state.ReadState(statePath)
+	if err != nil {
+		return false, err
+	}
+	return store.SessionMayPinProject(session, project), nil
+}
+
 // ApplyOrchestratorScope threads a session's runtime scope into an orchestrator
 // plugin's config bag. It is the single source of truth for these Settings keys,
 // shared by the live bridge (bridge.go) and the one-shot seed so the two paths

@@ -64,3 +64,30 @@ func TestAWriterSessionPassesTheProjectRoleCheck(t *testing.T) {
 		t.Fatalf("an ecrire member's session was refused: %v", err)
 	}
 }
+
+func TestAReadOnlyMemberCannotRecordIntoAGovernedMemoryProjectWhateverTheSessionProject(t *testing.T) {
+	st := governedMemoryState(t)
+	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "placed", Project: "open", Person: "lea", MemoryProject: "shop"}); err != nil {
+		t.Fatal(err)
+	}
+	err := recordAs(st, authz.Principal{ID: "chat:2", Session: "placed"})
+	if !errors.Is(err, errProjectRoleTooLow) {
+		t.Fatalf("a lire member recorded into the governed memory of a session placed elsewhere: err = %v", err)
+	}
+}
+
+func TestAReadOnlyMemberRecordsIntoAnOpenMemoryProjectEvenInAGovernedProject(t *testing.T) {
+	st := governedMemoryState(t)
+	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordAs(st, authz.Principal{ID: "chat:2", Session: "learns"}); errors.Is(err, errProjectRoleTooLow) {
+		t.Fatalf("a session whose memory is open was refused: %v", err)
+	}
+}

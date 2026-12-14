@@ -210,6 +210,31 @@ func (s *State) RequireSessionProjectRole(session, person string, required Proje
 	return s.requireRoleAtLocked(pidx, person, required)
 }
 
+// RequireSessionMemoryRole admits a person whose role in the session's memory project is at least required.
+func (s *State) RequireSessionMemoryRole(session, person string, required ProjectRole) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(session)
+	if !ok {
+		return fmt.Errorf("%w: %q", errNoSession, session)
+	}
+	pidx, found := s.memoryProjectOfSessionLocked(s.Sessions[idx])
+	if !found {
+		return nil
+	}
+	return s.requireRoleAtLocked(pidx, person, required)
+}
+
+func (s *State) memoryProjectOfSessionLocked(sess Session) (int, bool) {
+	if sess.MemoryProjectID != "" {
+		return s.projectIndexByIDLocked(sess.MemoryProjectID)
+	}
+	if sess.MemoryProject != "" {
+		return s.projectIndexLocked(sess.MemoryProject)
+	}
+	return s.projectOfSessionLocked(sess)
+}
+
 func (s *State) requireProjectRoleLocked(project, person string, required ProjectRole) error {
 	idx, ok := s.projectIndexLocked(project)
 	if !ok {

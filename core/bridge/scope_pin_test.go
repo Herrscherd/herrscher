@@ -75,3 +75,23 @@ func TestNoPinSettlesNothing(t *testing.T) {
 		t.Fatalf("settle = %q, want empty; a pinned session is never re-scoped", got)
 	}
 }
+
+func TestPinRefusedByTheRightsCheckKeepsTheLaunchScope(t *testing.T) {
+	o := &scopedOrch{}
+	p := &scopePin{
+		resolve: &fixedResolver{answer: "shop"},
+		current: "herrscher",
+		agent:   "tui",
+		orch:    o,
+		allowed: func(project string) bool { return project != "shop" },
+	}
+	if got := p.settle(context.Background(), "je bosse sur shop"); got != "herrscher" {
+		t.Fatalf("settle = %q, want the launch scope kept", got)
+	}
+	if o.got.Project != "" {
+		t.Fatalf("a refused pin re-rooted the orchestrator to %q", o.got.Project)
+	}
+	if got := p.settle(context.Background(), "et encore shop"); got != "" {
+		t.Fatalf("a refused pin asked again: %q", got)
+	}
+}

@@ -152,7 +152,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	ProjectLearnedSkills(ctx, opts.Log, orch, cwd)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
-		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch}
+		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch, allowed: opts.CanPin}
 	}
 	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
@@ -207,6 +207,7 @@ type scopePin struct {
 	current string
 	agent   string
 	orch    contracts.Orchestrator
+	allowed func(project string) bool
 	settled bool
 }
 
@@ -217,6 +218,9 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 	p.settled = true
 	chosen := p.resolve.Resolve(ctx, prompt)
 	if chosen == "" || chosen == p.current {
+		return p.current
+	}
+	if p.allowed != nil && !p.allowed(chosen) {
 		return p.current
 	}
 	if scoper, ok := p.orch.(interface{ SetScope(contracts.MemoryScope) }); ok {

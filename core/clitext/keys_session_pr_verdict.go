@@ -11,6 +11,7 @@ const (
 	SessionPRChangesRequested   = "cli.session.pr.changes_requested"
 	SessionPRMerged             = "cli.session.pr.merged"
 	SessionPRHeadMoved          = "cli.session.pr.head_moved"
+	SessionPRHeadChanged        = "cli.session.pr.head_changed"
 	SessionPRHeadUnrecorded     = "cli.session.pr.head_unrecorded"
 	SessionPRMergeUnconfirmed   = "cli.session.pr.merge_unconfirmed"
 	SessionPRMergeRefused       = "cli.session.pr.merge_refused"
@@ -31,6 +32,7 @@ func sessionPRVerdictKeys() map[Key][]string {
 		SessionPRChangesRequested:   {ParamNumber},
 		SessionPRMerged:             {ParamNumber},
 		SessionPRHeadMoved:          {ParamNumber, ParamHead},
+		SessionPRHeadChanged:        {ParamNumber, ParamHead, ParamLive},
 		SessionPRHeadUnrecorded:     {ParamNumber},
 		SessionPRMergeUnconfirmed:   {ParamName},
 		SessionPRMergeRefused:       {ParamNumber, ParamMerge},

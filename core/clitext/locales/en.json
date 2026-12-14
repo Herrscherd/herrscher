@@ -7552,6 +7552,11 @@
     "other": "the head of pull request #{{.Number}} is no longer {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
   },
   {
+    "id": "cli.session.pr.head_changed",
+    "description": "Error: the merge found the head of the pull request moved since the action named it, and the forge now reads another",
+    "other": "the head of pull request #{{.Number}} is {{.Live}}, not {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
+  },
+  {
     "id": "cli.session.pr.head_unrecorded",
     "description": "Error: the session records no head for its pull request",
     "other": "pull request #{{.Number}} has no recorded head: run session pr status first, nothing was sent"

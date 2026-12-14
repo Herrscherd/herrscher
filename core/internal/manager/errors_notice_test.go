@@ -50,7 +50,7 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		{
 			name:     "channel kind under",
 			err:      &ChannelKindError{Channel: "123", Kind: "voice"},
-			text:     `channel 123 is "voice": under must be category or forum`,
+			text:     `channel 123 is "voice": under must be category or forum (to run in an existing conversation, pass channel-id)`,
 			wantCode: contracts.CodeChannelKindUnder,
 			wantArgs: []string{"Channel/3=123", "Kind/1=voice"},
 		},

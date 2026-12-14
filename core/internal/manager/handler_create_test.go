@@ -326,6 +326,9 @@ func TestSessionCreateUnderRejectsAPlainChannel(t *testing.T) {
 	if !strings.Contains(err.Error(), "under must be category or forum") {
 		t.Errorf("error should name the kinds under accepts, got %q", err)
 	}
+	if !strings.Contains(err.Error(), "pass channel-id") {
+		t.Errorf("error should say how to run in an existing conversation, got %q", err)
+	}
 	if _, ok := st.FindSession("nope"); ok {
 		t.Error("no session may be persisted when under is invalid")
 	}

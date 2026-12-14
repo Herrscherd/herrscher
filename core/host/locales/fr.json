@@ -1460,6 +1460,11 @@
     "other": "herrscher : {{.Name}} n’est pas un type qu’une connexion déclarée peut avoir : un backend ou une famille de connecteur"
   },
   {
+    "id": "connection.limit_too_large",
+    "description": "connection log nomme une limite au-delà du plafond ; Name est la valeur donnée et Max le plafond",
+    "other": "herrscher : {{.Name}} dépasse le plafond : le journal des connexions montre au plus {{.Max}} appels"
+  },
+  {
     "id": "connection.limit_invalid",
     "description": "connection log nomme une limite qui n’est pas un entier positif ; Name est la valeur donnée",
     "other": "herrscher : {{.Name}} n’est pas une limite valide : donner un nombre entier positif"

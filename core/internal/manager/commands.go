@@ -247,7 +247,7 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Help(clitext.CmdHelpAgentSetHost).
 			Param("name", clitext.CmdParamAgentName, true).
 			Param("value", clitext.CmdParamAgentValue, true).
-			Do(h.agentSetFieldRun("host", h.agents.SetHost)),
+			Do(h.agentSetFieldRun("host", h.setHost)),
 		contracts.New("agent", "set-account").
 			Help(clitext.CmdHelpAgentSetAccount).
 			Param("name", clitext.CmdParamAgentName, true).

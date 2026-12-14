@@ -1460,6 +1460,11 @@
     "other": "herrscher: {{.Name}} is not a type a declared connection can have: a backend or a connector family"
   },
   {
+    "id": "connection.limit_too_large",
+    "description": "connection log names a limit above the cap; Name is the value given and Max the cap",
+    "other": "herrscher: {{.Name}} is above the cap: the connection log shows at most {{.Max}} calls"
+  },
+  {
     "id": "connection.limit_invalid",
     "description": "connection log names a limit that is not a positive whole number; Name is the value given",
     "other": "herrscher: {{.Name}} is not a valid limit: give a positive whole number"

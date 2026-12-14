@@ -24,6 +24,7 @@ const (
 	kindSchedule    = "schedule"
 	kindProject     = "project"
 	liveSessionKind = "live session"
+	kindVariable    = "variable"
 	roleSession     = "session"
 	roleLead        = "lead"
 	roleParent      = "parent"

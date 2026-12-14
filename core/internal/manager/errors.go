@@ -70,7 +70,11 @@ type ChannelKindError struct {
 }
 
 func (e *ChannelKindError) Error() string {
-	return fmt.Sprintf("channel %s is %q: %s must be %s", e.Channel, e.Kind, e.placement(), homeKindsThatCanBeHome().Text(i18n.English))
+	text := fmt.Sprintf("channel %s is %q: %s must be %s", e.Channel, e.Kind, e.placement(), homeKindsThatCanBeHome().Text(i18n.English))
+	if e.Home {
+		return text
+	}
+	return text + " (to run in an existing conversation, pass channel-id)"
 }
 
 func (e *ChannelKindError) placement() string {

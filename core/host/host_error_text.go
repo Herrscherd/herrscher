@@ -37,6 +37,8 @@ func (e localizedHostError) Error() string { return e.text }
 
 func (e localizedHostError) Unwrap() error { return e.cause }
 
+func (localizedHostError) Phrased() {}
+
 type hostErrorKey struct {
 	sentinel error
 	key      string
@@ -62,6 +64,7 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionTokenVendor, clitext.HostFaultConnectionAuthVendor, nil},
 		{errConnectionTokenEmpty, clitext.HostFaultConnectionBlankInput, nil},
 		{errConnectionLimit, clitext.HostFaultConnectionLimit, nil},
+		{errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum, nil},
 		{connectors.ErrUnknownPrincipal, clitext.HostFaultUnknownPrincipal, nil},
 		{connectors.ErrNoIncarnation, clitext.HostFaultNoIncarnation, nil},
 		{ErrSignInConnectorMissing, clitext.HostFaultSignInConnectorMissing, nil},
@@ -250,6 +253,8 @@ func hostErrorKeys() []hostErrorKey {
 		{errConnectionManaged, clitext.HostFaultConnectionManaged, nil},
 		{errConnectionType, clitext.HostFaultConnectionType, nil},
 		{errConnectionRight, clitext.HostFaultConnectionRight, nil},
+		{errConnectionLogRight, clitext.HostFaultConnectionLogRight, nil},
+		{errConnectionLogNone, clitext.HostConnectionLogNone, nil},
 		{errConnectionNotShared, clitext.HostFaultConnectionNotShared, nil},
 		{state.ErrConnectionNotMember, clitext.HostFaultConnectionNotMember, nil},
 		{errAccessAsked, clitext.HostFaultAccessAsked, nil},

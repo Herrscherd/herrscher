@@ -138,7 +138,8 @@ func TestHostileConnectionNamesStayInsideTheDirectory(t *testing.T) {
 func TestJournalRotatesOnceAndKeepsOneGeneration(t *testing.T) {
 	store, dir := openStore(t)
 	padding := strings.Repeat("x", 400<<10)
-	appendAll(t, store, "provider:arbor",
+	appendAll(
+		t, store, "provider:arbor",
 		entry{Seq: 1, Padding: padding},
 		entry{Seq: 2, Padding: padding},
 		entry{Seq: 3, Padding: padding},
@@ -185,5 +186,117 @@ func TestSecondRotationDropsTheOldestGeneration(t *testing.T) {
 	}
 	if seqs[0] == 1 {
 		t.Fatalf("read %v kept the oldest generation past its rotation", seqs)
+	}
+}
+
+func TestReadSkipsATruncatedLineLeftByACrash(t *testing.T) {
+	store, _ := openStore(t)
+	path := store.path("provider:arbor")
+	journal := []byte(`{"seq":1}` + "\n" + `{"seq":2,"padd` + "\n" + `{"seq":3}` + "\n")
+	if err := os.WriteFile(path, journal, fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatalf("Read: %v, want the truncated line skipped", err)
+	}
+	if _, err := json.Marshal(records); err != nil {
+		t.Fatalf("marshal read records: %v", err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("read %v, want [1 3]", got)
+	}
+}
+
+func TestAppendAfterATruncatedLineStartsANewLine(t *testing.T) {
+	store, _ := openStore(t)
+	path := store.path("provider:arbor")
+	if err := os.WriteFile(path, []byte(`{"seq":1}`+"\n"+`{"seq":2,"padd`), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	appendAll(t, store, "provider:arbor", entry{Seq: 3})
+
+	records, err := store.Read("provider:arbor", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("read %v, want [1 3]", got)
+	}
+}
+
+func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
+	const connection = "provider:arbor"
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{name: "absent journal", want: false},
+		{name: "empty current journal", files: map[string]string{"": ""}, want: false},
+		{name: "current journal of blanks only", files: map[string]string{"": " \n\t\n"}, want: false},
+		{name: "current journal with a call", files: map[string]string{"": "{\"seq\":1}\n"}, want: true},
+		{name: "only the rotated generation", files: map[string]string{rotatedSuffix: "{\"seq\":1}\n"}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, _ := openStore(t)
+			for suffix, content := range tt.files {
+				if err := os.WriteFile(store.path(connection)+suffix, []byte(content), fileMode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := store.HasCalls(connection)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("HasCalls = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
+	store, _ := openStore(t)
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(`{"seq":1,"ver`), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got {
+		t.Fatal("HasCalls = true for a journal whose only line is truncated, want false")
+	}
+}
+
+func TestHasCallsAnswersTrueWhenAValidRecordPrecedesALineTooLong(t *testing.T) {
+	store, _ := openStore(t)
+	journal := `{"seq":1}` + "\n" + strings.Repeat("a", 3<<20)
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got {
+		t.Fatal("HasCalls = false for a journal whose first line is a valid record, want true")
+	}
+}
+
+func TestHasCallsFailsOnALineTooLongBeforeAnyRecord(t *testing.T) {
+	store, _ := openStore(t)
+	journal := strings.Repeat("a", 3<<20) + "\n" + `{"seq":2}`
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(journal), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.HasCalls("provider:arbor"); err == nil {
+		t.Fatal("HasCalls returned no error for a line too long before any record")
 	}
 }

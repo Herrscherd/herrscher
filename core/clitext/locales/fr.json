@@ -10392,12 +10392,12 @@
   {
     "id": "cli.host.fault.connection_limit",
     "description": "Erreur du journal de connexion : la limite donnée n'est pas un nombre entier positif",
-    "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif"
+    "other": "herrscher : la limite du journal de connexion doit être un nombre entier positif, et non {{.Value}}"
   },
   {
     "id": "cli.host.fault.connection_limit_maximum",
     "description": "Erreur du journal de connexion : la limite donnée dépasse le plafond que le journal peut montrer",
-    "other": "herrscher : la limite du journal de connexion est plafonnée : demandez un nombre d'appels plus petit"
+    "other": "herrscher : la limite du journal de connexion {{.Value}} dépasse le plafond de {{.Max}} : demandez un nombre d'appels plus petit"
   },
   {
     "id": "cli.host.fault.token_exhausted",

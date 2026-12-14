@@ -119,7 +119,7 @@ type connectionLogGroup struct {
 }
 
 func connectionLogText(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
-	limit, err := connectionLogLimit(input.Get(connLimitParam))
+	limit, err := connectionLogLimit(cliMessages, lang, input.Get(connLimitParam))
 	if err != nil {
 		return "", err
 	}
@@ -310,17 +310,17 @@ func journalSkipped(journal *connlog.Store, connID string) (int, error) {
 	return journal.SkippedLines(connID)
 }
 
-func connectionLogLimit(raw string) (int, error) {
+func connectionLogLimit(cliMessages *clitext.Messages, lang i18n.Language, raw string) (int, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
 		return connectionLogDefault, nil
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, errConnectionLimit
+		return 0, cliMessages.Failure(lang, errConnectionLimit, clitext.HostFaultConnectionLimit, clitext.Params{clitext.ParamValue: value})
 	}
 	if limit > connectionLogMaximum {
-		return 0, errConnectionLimitMaximum
+		return 0, cliMessages.Failure(lang, errConnectionLimitMaximum, clitext.HostFaultConnectionLimitMaximum, clitext.Params{clitext.ParamValue: value, clitext.ParamMax: connectionLogMaximum})
 	}
 	return limit, nil
 }

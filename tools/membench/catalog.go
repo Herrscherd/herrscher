@@ -4,12 +4,12 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"slices"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/msgcat"
 )
 
 //go:embed locales
@@ -31,11 +31,7 @@ type catalogue struct {
 }
 
 func loadCatalogue() catalogue {
-	sub, err := fs.Sub(locales, "locales")
-	if err != nil {
-		return catalogue{err: fmt.Errorf("%w: %w", errLocales, err)}
-	}
-	cat, err := i18n.NewCatalog(nil, sub)
+	cat, err := msgcat.Load(nil, locales)
 	if err != nil {
 		return catalogue{err: fmt.Errorf("%w: %w", errLocales, err)}
 	}

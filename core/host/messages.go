@@ -4,7 +4,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"maps"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/msgcat"
 )
 
 //go:embed locales/en.json locales/fr.json
@@ -66,11 +66,7 @@ func (m *Messages) Localize(cliMessages *clitext.Messages, lang i18n.Language, e
 }
 
 func buildHostCatalog() (*i18n.Catalog, error) {
-	sub, err := fs.Sub(hostLocales, "locales")
-	if err != nil {
-		return nil, err
-	}
-	return i18n.NewCatalog(slog.Default(), sub)
+	return msgcat.Load(slog.Default(), hostLocales)
 }
 
 func (m *hostMessages) text(lang i18n.Language, key string, params map[string]any) string {

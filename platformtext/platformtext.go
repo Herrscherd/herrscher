@@ -7,10 +7,10 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/msgcat"
 )
 
 //go:embed locales
@@ -36,11 +36,7 @@ func Keys() []Key {
 }
 
 func loadCatalog() (*i18n.Catalog, error) {
-	sources, err := fs.Sub(locales, "locales")
-	if err != nil {
-		return nil, fmt.Errorf("platform texts locales: %w", err)
-	}
-	return i18n.NewCatalog(nil, sources)
+	return msgcat.Load(nil, locales)
 }
 
 // Translator renders the platform texts in one language. It keeps the first

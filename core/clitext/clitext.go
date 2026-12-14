@@ -18,6 +18,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/msgcat"
 )
 
 //go:embed locales
@@ -115,7 +116,7 @@ func pluginCatalogs() []namedCatalog {
 }
 
 func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
-	host, subErr := fs.Sub(locales, "locales")
+	host, subErr := msgcat.Sub(locales)
 	if subErr != nil {
 		return nil, fmt.Errorf("command line locales: %w", subErr)
 	}
@@ -134,11 +135,11 @@ func catalogWith(plugins []namedCatalog) (*i18n.Catalog, error) {
 		}
 		sources = append(sources, plugin.fsys)
 	}
-	catalog, err := i18n.NewCatalog(nil, sources...)
+	merged, err := i18n.NewCatalog(nil, sources...)
 	if err != nil {
 		return nil, fmt.Errorf("message catalogs: %w", err)
 	}
-	return catalog, nil
+	return merged, nil
 }
 
 func claimMessages(owners map[string]string, catalog namedCatalog) error {

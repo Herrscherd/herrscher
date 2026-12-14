@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -91,5 +92,22 @@ func TestAStateFileWithoutSchedulesLoadsNone(t *testing.T) {
 	}
 	if got := s.SnapshotSchedules(); len(got) != 0 {
 		t.Fatalf("SnapshotSchedules = %+v, want none", got)
+	}
+}
+
+func TestAScheduleReachingTwoProjectsIsManagedByWritersOfBoth(t *testing.T) {
+	st := newElementState(t)
+	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
+	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, "alice", orgNow()))
+	must(t, st.AddSession(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}))
+	st.Schedules = append(st.Schedules, schedule.Schedule{Name: "both", Task: "t", Project: "herrscher", Session: "elsewhere"})
+	if _, err := st.SetSchedulePaused("both", true, "bob"); !errors.Is(err, ErrProjectNotMember) {
+		t.Fatalf("a writer of one project paused a schedule reaching the other: err = %v, want ErrProjectNotMember", err)
+	}
+	if _, err := st.RemoveSchedule("both", "bob"); !errors.Is(err, ErrProjectNotMember) {
+		t.Fatalf("a writer of one project removed a schedule reaching the other: err = %v, want ErrProjectNotMember", err)
+	}
+	if len(st.Schedules) != 1 {
+		t.Fatal("a refused removal dropped the schedule")
 	}
 }

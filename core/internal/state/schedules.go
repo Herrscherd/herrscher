@@ -92,22 +92,16 @@ func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor strin
 	if actor == LocalPersonID {
 		return nil
 	}
-	if sched.Project != "" {
-		pidx, ok := s.projectIndexLocked(sched.Project)
-		if !ok {
-			return fmt.Errorf("%w: %q", ErrNoProject, sched.Project)
+	reached, err := s.scheduleProjectsLocked(sched)
+	if err != nil {
+		return err
+	}
+	for _, pidx := range reached {
+		if err := s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite); err != nil {
+			return err
 		}
-		return s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite)
 	}
-	idx, ok := s.sessionIndexLocked(sched.Session)
-	if !ok {
-		return nil
-	}
-	pidx, found := s.projectOfSessionLocked(s.Sessions[idx])
-	if !found {
-		return nil
-	}
-	return s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite)
+	return nil
 }
 
 // RemoveSchedule drops a schedule and reports whether it was there.

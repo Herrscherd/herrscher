@@ -1,8 +1,6 @@
 package usage
 
 import (
-	"bufio"
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +9,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/boundedlines"
 )
 
 // DayCache keeps the records of each daily ledger file and decodes only what is appended to it.
@@ -103,48 +103,27 @@ func (c *DayCache) forgetBefore(cutoff time.Time) {
 }
 
 func decodeLines(file io.Reader, name string) ([]Record, int64, error) {
-	reader := bufio.NewReaderSize(file, maxLedgerLine)
+	lines := boundedlines.New(file, maxLedgerLine)
 	var out []Record
 	var consumed int64
 	for {
-		line, err := reader.ReadSlice('\n')
-		switch {
-		case errors.Is(err, io.EOF):
+		line, err := lines.Next()
+		if errors.Is(err, io.EOF) {
 			return out, consumed, nil
-		case errors.Is(err, bufio.ErrBufferFull):
-			skipped, terminated, skipErr := skipToNewline(reader)
-			if skipErr != nil {
-				return nil, 0, fmt.Errorf("usage ledger %s: %w", name, skipErr)
-			}
-			if !terminated {
-				return out, consumed, nil
-			}
-			consumed += int64(len(line)) + skipped
-			continue
-		case err != nil:
+		}
+		if err != nil {
 			return nil, 0, fmt.Errorf("usage ledger %s: %w", name, err)
 		}
-		consumed += int64(len(line))
-		var record Record
-		if json.Unmarshal(bytes.TrimSuffix(line, []byte{'\n'}), &record) == nil {
-			out = append(out, record)
+		if !line.Terminated {
+			return out, consumed, nil
 		}
-	}
-}
-
-func skipToNewline(reader *bufio.Reader) (int64, bool, error) {
-	var skipped int64
-	for {
-		chunk, err := reader.ReadSlice('\n')
-		skipped += int64(len(chunk))
-		switch {
-		case err == nil:
-			return skipped, true, nil
-		case errors.Is(err, bufio.ErrBufferFull):
-		case errors.Is(err, io.EOF):
-			return skipped, false, nil
-		default:
-			return 0, false, err
+		consumed += line.Size
+		if line.TooLong {
+			continue
+		}
+		var record Record
+		if json.Unmarshal(line.Data, &record) == nil {
+			out = append(out, record)
 		}
 	}
 }

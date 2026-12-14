@@ -48,7 +48,7 @@ func TestRotationKeepsEachFileWithinItsSize(t *testing.T) {
 	if _, err := os.Stat(Generation(path, 3)); err == nil {
 		t.Fatal("a third generation exists, past the two kept")
 	}
-	records, err := journal.Records()
+	records, _, err := journal.Records()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestRecordsSkipALineTornByACrash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	records, err := journal.Records()
+	records, _, err := journal.Records()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,7 +24,7 @@ const (
 // ErrEncode reports a record that could not be written as one JSON line.
 var ErrEncode = errors.New("connection journal record is not encodable")
 
-// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read can scan back.
+// ErrRecordTooLarge reports a record whose JSON line, newline included, is longer than Read keeps, so Read would skip it.
 var ErrRecordTooLarge = errors.New("connection journal record is too large to read back")
 
 // Store is a directory holding one journal per connection.
@@ -44,7 +44,7 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 
-// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read cannot scan back.
+// Append writes record as one JSON line, refusing with ErrRecordTooLarge a line Read would skip.
 func (s *Store) Append(connection string, record any) error {
 	line, err := json.Marshal(record)
 	if err != nil {
@@ -63,13 +63,13 @@ func (s *Store) Append(connection string, record any) error {
 	return nil
 }
 
-// Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less.
-func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
+// Read returns the last limit records of connection across its rotated and current journal, all of them when limit is zero or less, with the number of lines too long to read back that it skipped.
+func (s *Store) Read(connection string, limit int) ([]json.RawMessage, int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	lines, err := s.journal(connection).Records()
+	lines, skipped, err := s.journal(connection).Records()
 	if err != nil {
-		return nil, fmt.Errorf("read connection journal: %w", err)
+		return nil, 0, fmt.Errorf("read connection journal: %w", err)
 	}
 	records := make([]json.RawMessage, 0, len(lines))
 	for _, line := range lines {
@@ -78,14 +78,25 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	if limit > 0 && len(records) > limit {
 		records = slices.Clone(records[len(records)-limit:])
 	}
-	return records, nil
+	return records, skipped, nil
 }
 
-// HasCalls reports whether connection has any journaled record, reading each journal only up to its first record.
+// HasCalls reports whether connection has a valid record, skipping the lines too long to read back.
 func (s *Store) HasCalls(connection string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.journal(connection).HasRecord()
+}
+
+// SkippedLines reports how many lines of connection, across its rotated and current journal, are too long to read back.
+func (s *Store) SkippedLines(connection string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, skipped, err := s.journal(connection).Records()
+	if err != nil {
+		return 0, fmt.Errorf("read connection journal: %w", err)
+	}
+	return skipped, nil
 }
 
 func (s *Store) journal(connection string) jsonl.Journal {

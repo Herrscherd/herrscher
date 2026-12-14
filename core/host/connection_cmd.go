@@ -114,6 +114,7 @@ func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 type connectionLogGroup struct {
 	Connection string            `json:"connection"`
 	Calls      []json.RawMessage `json:"calls"`
+	Skipped    int               `json:"skipped"`
 	Truncated  bool              `json:"truncated"`
 }
 
@@ -133,7 +134,7 @@ func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages 
 	if input.Bool(connGroupParam) {
 		return renderGroupedConnectionLog(input.JSON, cliMessages, lang, groups)
 	}
-	return renderConnectionLog(input.JSON, cliMessages, lang, groups[0].Calls)
+	return renderConnectionLog(input.JSON, cliMessages, lang, groups[0])
 }
 
 func connectionLogTargets(ctx context.Context, store *state.State, input contracts.Input) ([]string, error) {
@@ -173,28 +174,45 @@ func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]co
 			if err != nil {
 				return nil, err
 			}
-			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Truncated: hasCalls})
+			skipped, err := journalSkipped(relay.journalOf(), connID)
+			if err != nil {
+				return nil, err
+			}
+			groups = append(groups, connectionLogGroup{Connection: connID, Calls: []json.RawMessage{}, Skipped: skipped, Truncated: hasCalls})
 			continue
 		}
-		read, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
+		read, skipped, err := readJournal(relay.journalOf(), connID, min(limit, remaining))
 		if err != nil {
 			return nil, err
 		}
 		remaining -= len(read)
-		groups = append(groups, connectionLogGroup{Connection: connID, Calls: read})
+		groups = append(groups, connectionLogGroup{Connection: connID, Calls: read, Skipped: skipped})
 	}
 	return groups, nil
 }
 
-func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
+func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
 	if asJSON {
-		body, err := json.Marshal(records)
+		body, err := json.Marshal(group.Calls)
 		return string(body), err
 	}
-	if len(records) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil), nil
+	return renderConnectionLogText(cliMessages, lang, group), nil
+}
+
+func renderConnectionLogText(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
+	text := replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil)
+	if len(group.Calls) > 0 {
+		text = formatConnectionLogRows(cliMessages, lang, group.Calls)
 	}
-	return formatConnectionLogRows(cliMessages, lang, records)
+	return withSkippedNote(text, cliMessages, lang, group.Skipped)
+}
+
+func withSkippedNote(text string, cliMessages *clitext.Messages, lang i18n.Language, skipped int) string {
+	if skipped == 0 {
+		return text
+	}
+	note := replyText(cliMessages, lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: skipped})
+	return text + "\n" + note
 }
 
 func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, groups []connectionLogGroup) (string, error) {
@@ -205,59 +223,77 @@ func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
 		header := replyText(cliMessages, lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
-		rows, err := renderGroupRows(cliMessages, lang, group)
-		if err != nil {
-			return "", err
-		}
-		sections = append(sections, header+"\n"+rows)
+		sections = append(sections, header+"\n"+renderGroupRows(cliMessages, lang, group))
 	}
 	return strings.Join(sections, "\n\n"), nil
 }
 
-func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) (string, error) {
+func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
 	if group.Truncated {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), nil
+		return withSkippedNote(replyText(cliMessages, lang).Text(clitext.HostConnectionLogTruncated, nil), cliMessages, lang, group.Skipped)
 	}
-	return renderConnectionLog(false, cliMessages, lang, group.Calls)
+	return renderConnectionLogText(cliMessages, lang, group)
 }
 
-func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
+func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) string {
 	var body strings.Builder
 	for _, raw := range records {
 		var call *keyproxy.Call
 		if err := json.Unmarshal(raw, &call); err != nil || call == nil {
 			continue
 		}
-		row := replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Params{
+		row := replyText(cliMessages, lang).Text(clitext.HostConnectionLogRow, clitext.Printable(clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),
 			clitext.ParamMethod:  call.Method,
 			clitext.ParamPath:    call.Path,
 			clitext.ParamStatus:  call.Status,
 			clitext.ParamOutcome: string(call.Outcome),
-			clitext.ParamLevel:   string(call.Level),
+			clitext.ParamLevel:   levelText(cliMessages, lang, call.Level),
 			clitext.ParamPerson:  call.Person,
 			clitext.ParamSession: call.Session,
-		})
+		}))
 		if call.FieldsCut {
 			row += replyText(cliMessages, lang).Text(clitext.HostConnectionLogCut, nil)
 		}
 		body.WriteString(row + "\n")
 	}
-	return strings.TrimRight(body.String(), "\n"), nil
+	return strings.TrimRight(body.String(), "\n")
 }
 
-func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMessage, error) {
+func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMessage, int, error) {
 	if journal == nil {
-		return []json.RawMessage{}, nil
+		return []json.RawMessage{}, 0, nil
 	}
-	records, err := journal.Read(connID, limit)
+	records, skipped, err := journal.Read(connID, limit)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if records == nil {
-		return []json.RawMessage{}, nil
+		return []json.RawMessage{}, skipped, nil
 	}
-	return records, nil
+	return records, skipped, nil
+}
+
+func levelText(cliMessages *clitext.Messages, lang i18n.Language, level contracts.Level) string {
+	key, known := levelKey(level)
+	if !known {
+		return string(level)
+	}
+	return replyText(cliMessages, lang).Text(key, nil)
+}
+
+func levelKey(level contracts.Level) (clitext.Key, bool) {
+	switch level {
+	case contracts.LevelRead:
+		return clitext.HostConnectionLevelRead, true
+	case contracts.LevelWrite:
+		return clitext.HostConnectionLevelWrite, true
+	case contracts.LevelSend:
+		return clitext.HostConnectionLevelSend, true
+	case contracts.LevelAdmin:
+		return clitext.HostConnectionLevelAdmin, true
+	}
+	return "", false
 }
 
 func journalHasCalls(journal *connlog.Store, connID string) (bool, error) {
@@ -265,6 +301,13 @@ func journalHasCalls(journal *connlog.Store, connID string) (bool, error) {
 		return false, nil
 	}
 	return journal.HasCalls(connID)
+}
+
+func journalSkipped(journal *connlog.Store, connID string) (int, error) {
+	if journal == nil {
+		return 0, nil
+	}
+	return journal.SkippedLines(connID)
 }
 
 func connectionLogLimit(messages *hostMessages, raw string) (int, error) {

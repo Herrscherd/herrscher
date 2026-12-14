@@ -211,7 +211,7 @@ func definitionOf(role Role) (definition, bool) {
 	case RoleOperator:
 		return definition{allowAll: true, deny: append([]string{roleFamily, "device approve", vaultFamily}, mcpWrites()...), exempt: roleMapVerbs(), plugins: true}, true
 	case RoleMember:
-		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: []string{connectionRequest}}, true
+		return definition{allow: append(append(viewerVerbs(), agentVerbs()...), memberVerbs()...), deny: agentDenies(), exempt: append([]string{connectionRequest}, memberConnectionVerbs()...)}, true
 	case RoleViewer:
 		return definition{allow: viewerVerbs()}, true
 	case RoleAgent:
@@ -298,7 +298,11 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return []string{"session changes", "org create", "org invite", "org remove"}
+	return append([]string{"session changes", "org create", "org invite", "org remove"}, memberConnectionVerbs()...)
+}
+
+func memberConnectionVerbs() []string {
+	return []string{"connection move", "connection share", "connection unshare", "connection default"}
 }
 
 func levelsOf(role Role) []contracts.Level {

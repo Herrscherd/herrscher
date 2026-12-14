@@ -840,13 +840,29 @@ func TestOnlyOwnerAndOperatorAddOrLinkAPerson(t *testing.T) {
 
 func TestOnlyOwnerAndOperatorRunConnectionVerbs(t *testing.T) {
 	human := Principal{ID: "chat:1"}
-	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}, {"connection", "default"}, {"connection", "share"}, {"connection", "unshare"}} {
+	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}, {"connection", "default"}, {"connection", "share"}, {"connection", "unshare"}, {"connection", "move"}} {
 		for _, role := range []Role{RoleOwner, RoleOperator} {
 			if ok, why := Decide(req(human, path...), role); !ok {
 				t.Fatalf("%+v refused %v: %+v", role, path, why)
 			}
 		}
+	}
+	for _, path := range [][]string{{"connection", "list"}, {"connection", "add"}, {"connection", "remove"}} {
 		for _, role := range []Role{RoleAgent, RoleSteward, RoleMember, RoleViewer} {
+			if ok, _ := Decide(req(human, path...), role); ok {
+				t.Fatalf("%s must not run %v", role, path)
+			}
+		}
+	}
+}
+
+func TestAMemberRunsTheConnectionVerbsAnOrgAdminNeeds(t *testing.T) {
+	human := Principal{ID: "chat:1"}
+	for _, path := range [][]string{{"connection", "move"}, {"connection", "share"}, {"connection", "unshare"}, {"connection", "default"}} {
+		if ok, why := Decide(req(human, path...), RoleMember); !ok {
+			t.Fatalf("member refused %v: %+v: the host guard decides who administers the connection", path, why)
+		}
+		for _, role := range []Role{RoleAgent, RoleSteward, RoleViewer} {
 			if ok, _ := Decide(req(human, path...), role); ok {
 				t.Fatalf("%s must not run %v", role, path)
 			}

@@ -31,8 +31,8 @@ func (a stateAnnouncer) announce(key clitext.Key, params clitext.Params) {
 	logWriteFailure(fmt.Fprintln(warningWriter(a.out), text))
 }
 
-func localizeStateFormatError(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
-	text, ok := stateFormatText(cliMessages, lang, err)
+func localizeStoredInstanceError(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
+	text, ok := storedInstanceText(cliMessages, lang, err)
 	if !ok {
 		return err
 	}
@@ -47,7 +47,7 @@ func approvalPersonText(cliMessages *clitext.Messages, lang i18n.Language, err e
 	return renderText(cliMessages, lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: addressed.person}), true
 }
 
-func stateFormatText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func storedInstanceText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	if invalid, ok := errors.AsType[*storedInstanceInvalidError](err); ok {
 		return renderText(cliMessages, lang, clitext.InstanceStoredInvalid, invalid.params()), true
 	}

@@ -34,9 +34,8 @@ func TestADaemonDownNoticeOnAnUnreadableStateNamesTheStateInsteadOfAMissingID(t 
 		mode os.FileMode
 		want string
 	}{
-		"corrupt":    {body: `{"format": `, mode: 0o600, want: "cannot read the state"},
-		"newer":      {body: `{"format": 9, "sessions": []}`, mode: 0o600, want: "not in the format this herrscher reads"},
-		"unreadable": {body: `{"format": 1, "instanceID": "work", "sessions": []}`, mode: 0o000, want: "permission denied"},
+		"corrupt":    {body: `{"sessions": `, mode: 0o600, want: "cannot read the state"},
+		"unreadable": {body: `{"instanceID": "work", "sessions": []}`, mode: 0o000, want: "permission denied"},
 	}
 	for name, tc := range cases {
 		if tc.mode == 0o000 && os.Geteuid() == 0 {
@@ -80,7 +79,7 @@ func unnamedNotice(t *testing.T) string {
 
 func TestADaemonDownNoticeOnAStateWithoutAnIDStillSaysNoIDYet(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(statePath, []byte(`{"format": 1, "home": {"id": "h", "type": "category"}, "sessions": []}`), 0o600); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"home": {"id": "h", "type": "category"}, "sessions": []}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	served := readServedInstance(statePath)
@@ -92,7 +91,7 @@ func TestADaemonDownNoticeOnAStateWithoutAnIDStillSaysNoIDYet(t *testing.T) {
 	}
 }
 
-const stateWithoutIncarnation = `{"format": 1, "instanceID": "work", "sessions": [{"id": "s_a", "name": "a"}]}`
+const stateWithoutIncarnation = `{"instanceID": "work", "sessions": [{"id": "s_a", "name": "a"}]}`
 
 func TestReadingTheServedInstanceLeavesTheDaemonStateUntouched(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")

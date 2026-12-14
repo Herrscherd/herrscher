@@ -78,7 +78,7 @@ func RunHub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Me
 }
 
 func localizeServeError(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, serveErr error) error {
-	if text, ok := stateFormatText(cliMessages, lang, serveErr); ok {
+	if text, ok := storedInstanceText(cliMessages, lang, serveErr); ok {
 		return localizedHostError{text: text, cause: serveErr}
 	}
 	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {

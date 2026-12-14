@@ -27,6 +27,7 @@ var (
 	ErrUnknownPerson = errors.New("no such person")
 	// ErrIdentityLinked reports an identity that another person already holds.
 	ErrIdentityLinked = errors.New("the identity is already linked to a person")
+	// ErrCallerUnlinked reports a caller that is linked to no person and holds no project right.
 	ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
 )
 

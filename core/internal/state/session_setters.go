@@ -46,32 +46,39 @@ func (s Session) MemoryRoots() (string, string) {
 func (s *State) SetProjectPinned(name, project string) error {
 	var refusal error
 	err := s.commit(func() (func(), bool) {
-		idx, ok := s.sessionIndexLocked(name)
-		if !ok {
-			return nil, false
-		}
-		sess := &s.Sessions[idx]
-		if sess.MemoryProject == project && sess.ProjectPinned {
-			return nil, false
-		}
-		if refusal = s.requireProjectPinLocked(*sess, project); refusal != nil {
-			return nil, false
-		}
-		previousProject, previousID, previousPinned := sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned
-		sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = project, s.projectIDOfLocked(project), true
-		return func() {
-			if idx, ok := s.sessionIndexLocked(name); ok {
-				sess := &s.Sessions[idx]
-				if sess.MemoryProject == project && sess.ProjectPinned {
-					sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = previousProject, previousID, previousPinned
-				}
-			}
-		}, true
+		revert, changed, pinErr := s.pinSessionLocked(name, project)
+		refusal = pinErr
+		return revert, changed
 	})
 	if refusal != nil {
 		return refusal
 	}
 	return err
+}
+
+func (s *State) pinSessionLocked(name, project string) (func(), bool, error) {
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return nil, false, nil
+	}
+	sess := &s.Sessions[idx]
+	if sess.MemoryProject == project && sess.ProjectPinned {
+		return nil, false, nil
+	}
+	if err := s.requireProjectPinLocked(*sess, project); err != nil {
+		return nil, false, err
+	}
+	previousProject, previousID, previousPinned := sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned
+	sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = project, s.projectIDOfLocked(project), true
+	revert := func() {
+		if idx, ok := s.sessionIndexLocked(name); ok {
+			sess := &s.Sessions[idx]
+			if sess.MemoryProject == project && sess.ProjectPinned {
+				sess.MemoryProject, sess.MemoryProjectID, sess.ProjectPinned = previousProject, previousID, previousPinned
+			}
+		}
+	}
+	return revert, true, nil
 }
 
 // SessionMayPinProject reports whether the session's person may move it to project.

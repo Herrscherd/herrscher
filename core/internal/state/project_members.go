@@ -84,22 +84,6 @@ type ProjectChange struct {
 	Role    ProjectRole `json:"role,omitempty"`
 }
 
-// ProjectRight is what a person holds on a project, resolved by ProjectRightOn from their own membership and that of their organisations.
-type ProjectRight struct {
-	Member bool
-	Role   ProjectRole
-}
-
-// Manages reports whether the right lets its holder change the members, the hosts and the visibility.
-func (r ProjectRight) Manages() bool {
-	return r.Member && r.Role == ProjectRoleAdmin
-}
-
-// Writes reports whether the right lets its holder launch sessions in the project and write its memory.
-func (r ProjectRight) Writes() bool {
-	return r.Member && r.Role.rank() >= ProjectRoleWrite.rank()
-}
-
 // ProjectRoleError reports the role a project action needs when the person holds a lower one.
 type ProjectRoleError struct {
 	Project  string
@@ -152,22 +136,6 @@ func (r ProjectRole) rank() int {
 		return projectRoleRankRead
 	}
 	return 0
-}
-
-// ProjectRightOn resolves what a person holds on a project. A person holds the role of their own membership, or of an organisation they belong to that is a member, whichever is higher.
-func (s *State) ProjectRightOn(project, person string) ProjectRight {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.projectRightLocked(project, person)
-}
-
-func (s *State) projectRightLocked(project, person string) ProjectRight {
-	idx, ok := s.projectIndexLocked(project)
-	if !ok {
-		return ProjectRight{}
-	}
-	role, member := s.memberRoleLocked(s.Projects[idx].Members, person)
-	return ProjectRight{Member: member, Role: role}
 }
 
 // RequireProjectRole reports ErrNoProject, ErrProjectNotMember or a ProjectRoleError unless the person holds the role or a higher one.

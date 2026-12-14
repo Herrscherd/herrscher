@@ -37,7 +37,7 @@ func TestAnUnlinkedHumanCannotJoinAProject(t *testing.T) {
 	if !errors.Is(err, state.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked human must not join through an invitation: got %v", err)
 	}
-	if right := st.ProjectRightOn("shop", state.LocalPersonID); right.Member {
+	if err := st.RequireProjectRole("shop", state.LocalPersonID, state.ProjectRoleRead); !errors.Is(err, state.ErrProjectNotMember) {
 		t.Fatal("the local person must not be recorded as a member of the project")
 	}
 }

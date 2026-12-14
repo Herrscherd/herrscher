@@ -74,13 +74,16 @@ func TestAnAdminManagesTheMembersOfTheProject(t *testing.T) {
 	if _, err := h.projectRoleRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea", "role", "ecrire")); err != nil {
 		t.Fatalf("the admin promotes lea: %v", err)
 	}
-	if right := st.ProjectRightOn("shop", "lea"); right.Role != state.ProjectRoleWrite {
-		t.Fatalf("lea holds %q, want ecrire", right.Role)
+	if err := st.RequireProjectRole("shop", "lea", state.ProjectRoleWrite); err != nil {
+		t.Fatalf("lea does not write: %v", err)
+	}
+	if !errors.Is(st.RequireProjectAdmin("shop", "lea"), state.ErrProjectRole) {
+		t.Fatal("lea holds more than ecrire")
 	}
 	if _, err := h.projectRemoveRun(asPrincipal("chat:1"), args("project", "shop", "member", "lea")); err != nil {
 		t.Fatalf("the admin removes lea: %v", err)
 	}
-	if right := st.ProjectRightOn("shop", "lea"); right.Member {
+	if err := st.RequireProjectRole("shop", "lea", state.ProjectRoleRead); !errors.Is(err, state.ErrProjectNotMember) {
 		t.Fatal("lea must have left the project")
 	}
 }

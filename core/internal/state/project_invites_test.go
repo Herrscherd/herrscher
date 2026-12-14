@@ -20,8 +20,11 @@ func TestAnInvitedPersonJoinsWithTheInvitedRole(t *testing.T) {
 	if name != "herrscher" || role != ProjectRoleWrite {
 		t.Fatalf("joined %q as %q, want herrscher as ecrire", name, role)
 	}
-	if right := st.ProjectRightOn("herrscher", "bob"); !right.Writes() || right.Manages() {
-		t.Fatalf("bob's right = %+v, want to write and not manage", right)
+	if err := st.RequireProjectRole("herrscher", "bob", ProjectRoleWrite); err != nil {
+		t.Fatalf("bob cannot write after joining: %v", err)
+	}
+	if !errors.Is(st.RequireProjectAdmin("herrscher", "bob"), ErrProjectRole) {
+		t.Fatal("bob manages the project through an ecrire invitation")
 	}
 	project, _ := st.FindProject("herrscher")
 	last := project.Journal[len(project.Journal)-1]
@@ -54,7 +57,7 @@ func TestAnExpiredInviteIsRefusedAndDropped(t *testing.T) {
 	if !errors.Is(err, ErrInviteExpired) {
 		t.Fatalf("accept after expiry = %v, want ErrInviteExpired", err)
 	}
-	if right := st.ProjectRightOn("herrscher", "bob"); right.Member {
+	if err := st.RequireProjectRole("herrscher", "bob", ProjectRoleRead); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatal("bob joined through an expired invitation")
 	}
 	if err := acceptInvite(st, "token-old", "bob"); !errors.Is(err, ErrInviteUnknown) {

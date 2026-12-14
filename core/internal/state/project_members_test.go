@@ -46,8 +46,8 @@ func TestOnlyTheLocalPersonManagesAnOpenProject(t *testing.T) {
 
 func TestTheFirstMemberOfAProjectBecomesItsAdmin(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if right := st.ProjectRightOn("herrscher", "alice"); !right.Manages() {
-		t.Fatalf("first member holds %+v, want admin", right)
+	if err := st.RequireProjectAdmin("herrscher", "alice"); err != nil {
+		t.Fatalf("first member is not admin: %v", err)
 	}
 }
 
@@ -59,9 +59,6 @@ func TestAReadOnlyMemberCannotWrite(t *testing.T) {
 	err := st.RequireProjectRole("herrscher", "bob", ProjectRoleWrite)
 	if !errors.Is(err, ErrProjectRole) {
 		t.Fatalf("read-only write check = %v, want ErrProjectRole", err)
-	}
-	if st.ProjectRightOn("herrscher", "bob").Writes() {
-		t.Fatal("read-only member reports writes")
 	}
 }
 
@@ -83,8 +80,8 @@ func TestTheLastOwnerCannotLeaveOrBeDemoted(t *testing.T) {
 	if err := st.SetProjectMemberRole("herrscher", "alice", ProjectRoleWrite, "alice", orgNow()); !errors.Is(err, ErrProjectLastOwner) {
 		t.Fatalf("demoting the last owner = %v, want ErrProjectLastOwner", err)
 	}
-	if !st.ProjectRightOn("herrscher", "alice").Manages() {
-		t.Fatal("the last owner lost its role after a refused change")
+	if err := st.RequireProjectAdmin("herrscher", "alice"); err != nil {
+		t.Fatalf("the last owner lost its role after a refused change: %v", err)
 	}
 }
 
@@ -96,10 +93,10 @@ func TestAnOrgMemberInheritsTheOrgRole(t *testing.T) {
 	if err := st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleWrite, "alice", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if !st.ProjectRightOn("herrscher", "carol").Writes() {
-		t.Fatal("org member does not inherit the org's project role")
+	if err := st.RequireProjectRole("herrscher", "carol", ProjectRoleWrite); err != nil {
+		t.Fatalf("org member does not inherit the org's project role: %v", err)
 	}
-	if st.ProjectRightOn("herrscher", "carol").Manages() {
+	if !errors.Is(st.RequireProjectAdmin("herrscher", "carol"), ErrProjectRole) {
 		t.Fatal("org role of ecrire granted admin")
 	}
 }
@@ -227,8 +224,8 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 	if err := st.RequireProjectAdmin("herrscher", "alice"); err != nil {
 		t.Fatalf("the other owner lost the project: %v", err)
 	}
-	if right := st.ProjectRightOn("herrscher", "carol"); right.Member {
-		t.Fatal("carol kept a right through the org that left")
+	if err := st.RequireProjectRole("herrscher", "carol", ProjectRoleRead); !errors.Is(err, ErrProjectNotMember) {
+		t.Fatalf("carol kept a right through the org that left: %v", err)
 	}
 }
 

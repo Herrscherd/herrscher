@@ -5448,8 +5448,8 @@
   },
   {
     "id": "cli.spend.mode_unknown",
-    "description": "Erreur pour une vue de usage qui n'est ni limits, ni cost, ni tokens, ni compaction, Name est le mot donné",
-    "other": "vue {{.Name}} inconnue, utilisez limits, cost, tokens ou compaction"
+    "description": "Erreur pour une vue de usage qui ne figure pas parmi les vues, Name est le mot donné, Views la liste des vues séparées par des virgules",
+    "other": "vue {{.Name}} inconnue : {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",

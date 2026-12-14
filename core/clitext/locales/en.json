@@ -5448,8 +5448,8 @@
   },
   {
     "id": "cli.spend.mode_unknown",
-    "description": "Error for a usage view that is not limits, cost, tokens or compaction, Name is the word given",
-    "other": "unknown usage view {{.Name}}, use limits, cost, tokens or compaction"
+    "description": "Error for a usage view that is not one of the views, Name is the word given, Views the list of the views separated by commas",
+    "other": "unknown usage view {{.Name}}: {{.Views}}"
   },
   {
     "id": "cli.spend.account_invalid",

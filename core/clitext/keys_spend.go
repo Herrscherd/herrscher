@@ -153,7 +153,7 @@ func spendKeys() map[Key][]string {
 		CmdHelpUsageVendor:          nil,
 		SpendDaemonDown:             {ParamSocket},
 		SpendRangeUnknown:           {ParamName},
-		SpendModeUnknown:            {ParamName},
+		SpendModeUnknown:            {ParamName, ParamViews},
 		SpendAccountInvalid:         {ParamName},
 		QuotaColAccount:             nil,
 		QuotaColRemaining:           nil,

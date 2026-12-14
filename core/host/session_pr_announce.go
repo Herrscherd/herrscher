@@ -3,6 +3,7 @@ package host
 import (
 	"log/slog"
 	"strconv"
+	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -10,25 +11,55 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+const pendingNoticeLimit = 256
+
+type pendingNotice struct {
+	session string
+	event   contracts.Event
+}
+
 type sessionNotices struct {
+	mu      sync.Mutex
 	publish func(session string, event contracts.Event)
+	pending []pendingNotice
 }
 
 func (n *sessionNotices) bind(publish func(session string, event contracts.Event)) {
-	if n != nil {
-		n.publish = publish
+	if n == nil {
+		return
 	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.publish = publish
+	for _, held := range n.pending {
+		publish(held.session, held.event)
+	}
+	n.pending = nil
 }
 
 func (n *sessionNotices) linked() bool {
-	return n != nil && n.publish != nil
+	return n != nil
 }
 
 func (n *sessionNotices) emit(session string, event contracts.Event) {
 	if !n.linked() {
 		return
 	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.publish == nil {
+		n.hold(session, event)
+		return
+	}
 	n.publish(session, event)
+}
+
+func (n *sessionNotices) hold(session string, event contracts.Event) {
+	if len(n.pending) >= pendingNoticeLimit {
+		slog.Warn("session notice dropped: events socket not bound yet", "session", session)
+		return
+	}
+	n.pending = append(n.pending, pendingNotice{session: session, event: event})
 }
 
 func (n *sessionNotices) notice(session string, notice contracts.Notice) {

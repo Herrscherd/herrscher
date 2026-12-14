@@ -21,11 +21,13 @@ type socketRecorder struct {
 	events []publishedEvent
 }
 
+func (r *socketRecorder) record(session string, event contracts.Event) {
+	r.events = append(r.events, publishedEvent{session: session, event: event})
+}
+
 func (r *socketRecorder) sink() *sessionNotices {
 	socket := &sessionNotices{}
-	socket.bind(func(session string, event contracts.Event) {
-		r.events = append(r.events, publishedEvent{session: session, event: event})
-	})
+	socket.bind(r.record)
 	return socket
 }
 

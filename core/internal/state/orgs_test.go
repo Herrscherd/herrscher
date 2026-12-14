@@ -135,7 +135,7 @@ func TestMovingAConnectionKeepsItsSharesAndGivesTheOrgTheRights(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AttachConnection("github:vsk", "github", "alice", true); err != nil {
+	if err := st.AttachConnection("chatnet:vsk", "chatnet", "alice", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("m"), orgNow.Add(time.Hour), orgNow); err != nil {
@@ -144,19 +144,19 @@ func TestMovingAConnectionKeepsItsSharesAndGivesTheOrgTheRights(t *testing.T) {
 	if _, _, err := st.AcceptInvite(InviteDigest("m"), "bob", orgNow); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.MoveConnectionToOrg("github:vsk", "vsk"); err != nil {
+	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.MoveConnectionToOrg("github:vsk", "vsk"); !errors.Is(err, ErrConnectionAlreadyInOrg) {
+	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); !errors.Is(err, ErrConnectionAlreadyInOrg) {
 		t.Fatalf("second move = %v, want ErrConnectionAlreadyInOrg", err)
 	}
-	if owner := st.ConnectionOwner("github:vsk"); owner != OrgOwner("vsk") {
+	if owner := st.ConnectionOwner("chatnet:vsk"); owner != OrgOwner("vsk") {
 		t.Fatalf("owner = %q, want the org", owner)
 	}
-	if !st.ConnectionHeldBy("github:vsk", "bob") || !st.ConnectionManagedBy("github:vsk", "alice") || st.ConnectionManagedBy("github:vsk", "bob") {
+	if !st.ConnectionHeldBy("chatnet:vsk", "bob") || !st.ConnectionManagedBy("chatnet:vsk", "alice") || st.ConnectionManagedBy("chatnet:vsk", "bob") {
 		t.Fatal("org members should use the connection, only admins should manage it")
 	}
-	if approvers := st.ConnectionApprovers("github:vsk"); len(approvers) != 1 || approvers[0] != "alice" {
+	if approvers := st.ConnectionApprovers("chatnet:vsk"); len(approvers) != 1 || approvers[0] != "alice" {
 		t.Fatalf("approvers = %v, want the admin alice", approvers)
 	}
 }
@@ -166,14 +166,14 @@ func TestAConnectionOfNoOrgFallsBackToTheLocalPersonWhenTheOrgHasNoAdmin(t *test
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AttachConnection("github:vsk", "github", "alice", false); err != nil {
+	if err := st.AttachConnection("chatnet:vsk", "chatnet", "alice", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.MoveConnectionToOrg("github:vsk", "vsk"); err != nil {
+	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {
 		t.Fatal(err)
 	}
 	st.Orgs[0].Members = nil
-	if approvers := st.ConnectionApprovers("github:vsk"); len(approvers) != 1 || approvers[0] != LocalPersonID {
+	if approvers := st.ConnectionApprovers("chatnet:vsk"); len(approvers) != 1 || approvers[0] != LocalPersonID {
 		t.Fatalf("approvers without an admin = %v, want the local person", approvers)
 	}
 }

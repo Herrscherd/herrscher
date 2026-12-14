@@ -61,3 +61,21 @@ func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.
 		t.Fatalf("a refused host must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
 	}
 }
+
+func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st, "app", "build1")
+	if err := st.AddSession(state.Session{Name: "demo", Repo: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
+	if !errors.Is(err, state.ErrProjectHostUnknown) {
+		t.Fatalf("a local session moved into a project on build1: err = %v, want ErrProjectHostUnknown", err)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused move must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if sess, _ := st.FindSession("demo"); sess.Project != "" {
+		t.Fatalf("a refused move recorded the project %q", sess.Project)
+	}
+}

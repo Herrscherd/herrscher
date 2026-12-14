@@ -145,7 +145,11 @@ func (h *Handler) checkHostProject(hostName string, input contracts.Input) error
 }
 
 func (h *Handler) checkProjectOn(hostName, project string) error {
-	if hostName == "" || h.hs == nil {
+	if hostName == "" {
+		_, err := h.st.ProjectHostFor(project, state.LocalHost)
+		return err
+	}
+	if h.hs == nil {
 		return nil
 	}
 	return h.hs.CheckProject(hostName, project)

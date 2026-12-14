@@ -294,7 +294,9 @@ func TestMergeDeclaresConfirmAsRequiredAndRefusesItsAbsenceAtParse(t *testing.T)
 
 func requireRequiredParam(t *testing.T, reg *cli.Registry, path []string, name string) {
 	t.Helper()
-	for _, cmd := range reg.Commands() {
+	commands := reg.Commands()
+	for i := range commands {
+		cmd := &commands[i]
 		if !slices.Equal(cmd.Path, path) {
 			continue
 		}

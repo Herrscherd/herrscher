@@ -141,3 +141,56 @@ func TestHeldWriterRotatesAtTheThreshold(t *testing.T) {
 		t.Fatalf("journal = %q, %v; want the record after the rotation", current, err)
 	}
 }
+
+func TestAppendLineInAppendsWithinItsRootAndRepairsATornLine(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "day.jsonl"), []byte(`{"torn"`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if _, err = AppendLineIn(root, "day.jsonl", []byte(`{"whole":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	records, err := Lines(filepath.Join(dir, "day.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(records))
+	for _, record := range records {
+		got = append(got, string(record))
+	}
+	if want := []string{`{"torn"`, `{"whole":1}`}; !slices.Equal(got, want) {
+		t.Fatalf("records = %q, want %q", got, want)
+	}
+}
+
+func TestAppendLineInRefusesAPathOutsideItsRoot(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "root")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if _, err = AppendLineIn(root, "../escaped.jsonl", []byte(`{"x":1}`), 0o600); err == nil {
+		t.Fatal("AppendLineIn wrote outside its root")
+	}
+	if _, statErr := os.Stat(filepath.Join(parent, "escaped.jsonl")); statErr == nil {
+		t.Fatal("a file was created outside the root")
+	}
+}

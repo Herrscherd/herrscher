@@ -163,6 +163,16 @@ func (j Journal) open() (*os.File, error) {
 	return os.OpenFile(filepath.Clean(j.path), os.O_APPEND|os.O_CREATE|os.O_WRONLY, j.mode)
 }
 
+// AppendLineIn is AppendLine for the file name inside root, confined to root and created with mode when it is missing. It repairs a torn last line first, and does not rotate.
+func AppendLineIn(root *os.Root, name string, line []byte, mode os.FileMode) (int, error) {
+	file, err := root.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_RDWR, mode)
+	if err != nil {
+		return 0, err
+	}
+	written, err := WriteLine(file, line)
+	return written, errors.Join(err, file.Close())
+}
+
 func (j Journal) rotateFor(size int) error {
 	current, err := j.Size()
 	if err != nil {

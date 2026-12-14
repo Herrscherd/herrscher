@@ -226,12 +226,7 @@ func (l Ledger) readDay(root *os.Root, name string, since time.Time) ([]Record, 
 }
 
 func appendFile(root *os.Root, name string, data []byte) error {
-	file, err := root.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_RDWR, fileMode)
-	if err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	_, writeErr := jsonl.WriteLine(file, data)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
+	if _, err := jsonl.AppendLineIn(root, name, data, fileMode); err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
 	return nil

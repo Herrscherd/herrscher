@@ -94,6 +94,18 @@ type Actor struct {
 	Person    string
 }
 
+// SessionOwner is the person a session opened by the actor belongs to: the local person when the actor is linked to none, and nobody for a guest session.
+func (actor Actor) SessionOwner(guest bool) string {
+	switch {
+	case guest:
+		return ""
+	case actor.Person == "":
+		return LocalPersonID
+	default:
+		return actor.Person
+	}
+}
+
 // PersonActor is the actor of a person acting under their own name.
 func PersonActor(person string) Actor {
 	return Actor{Principal: person, Person: person}

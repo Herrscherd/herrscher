@@ -61,8 +61,8 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		runDir = place.repo
 	}
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
-	sess.Person = actor.Person
 	sess.Guest = h.openedByGuest(ctx)
+	sess.Person = actor.SessionOwner(sess.Guest)
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {

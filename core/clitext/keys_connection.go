@@ -14,6 +14,9 @@ const (
 	CmdHelpConnectionLog                  = "cli.help.cmd.connection.log"
 	CmdParamConnectionSession             = "cli.help.param.connection.session"
 	CmdParamConnectionLimit               = "cli.help.param.connection.limit"
+	CmdParamConnectionGroup               = "cli.help.param.connection.group"
+	HostConnectionLogGroup                = "cli.host.connection.log_group"
+	HostFaultConnectionLogRight           = "cli.host.fault.connection_log_right"
 	HostConnectionRevoked                 = "cli.host.connection.revoked"
 	HostConnectionLogEmpty                = "cli.host.connection.log_empty"
 	HostConnectionLogRow                  = "cli.host.connection.log_row"
@@ -81,6 +84,9 @@ func connectionKeys() map[Key][]string {
 		CmdHelpConnectionLog:                  nil,
 		CmdParamConnectionSession:             nil,
 		CmdParamConnectionLimit:               nil,
+		CmdParamConnectionGroup:               nil,
+		HostConnectionLogGroup:                {ParamConnection},
+		HostFaultConnectionLogRight:           nil,
 		HostConnectionRevoked:                 {ParamCount},
 		HostConnectionLogEmpty:                nil,
 		HostConnectionLogRow:                  {ParamTime, ParamMethod, ParamPath, ParamStatus, ParamOutcome, ParamLevel, ParamPerson, ParamSession},

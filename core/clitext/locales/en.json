@@ -9971,6 +9971,11 @@
     "other": "end only the grants of this session"
   },
   {
+    "id": "cli.help.param.connection.group",
+    "description": "Help of the group flag of log",
+    "other": "group the calls by connection, one block per connection; without a connection, every connection you manage"
+  },
+  {
     "id": "cli.help.param.connection.limit",
     "description": "Help of the connection limit flag of log",
     "other": "show at most this many of the latest calls (50 by default)"
@@ -9980,6 +9985,11 @@
     "description": "Reply of connection revoke; Count is the number of grants ended",
     "one": "1 grant ended",
     "other": "{{.Count}} grants ended"
+  },
+  {
+    "id": "cli.host.connection.log_group",
+    "description": "Heading of one connection in the grouped log; ID is the connection identifier",
+    "other": "connection {{.Connection}}"
   },
   {
     "id": "cli.host.connection.log_empty",
@@ -10101,6 +10111,11 @@
     "id": "cli.host.connection.share_list_empty",
     "description": "Partage : cli.host.connection.share_list_empty",
     "other": "no share"
+  },
+  {
+    "id": "cli.host.fault.connection_log_right",
+    "description": "Refusal to read a connection log without the Gérer right on the connection",
+    "other": "herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_right",

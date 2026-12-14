@@ -29,11 +29,13 @@ const (
 	connTimeLayout       = "2006-01-02 15:04"
 	connSessionParam     = "session"
 	connLimitParam       = "limit"
+	connGroupParam       = "group"
 	connectionLogDefault = 50
 )
 
 var (
 	errConnectionLimit         = errors.New("herrscher: the connection log limit must be a positive whole number")
+	errConnectionLogRight      = errors.New("herrscher: reading this connection's log needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin")
 	errConnectionRefMissing    = errors.New("herrscher: name the connection, for example `herrscher connection list` shows the identifiers")
 	errConnectionManaged       = errors.New("herrscher: the connection is stored elsewhere: remove an account with `herrscher account remove`, a connector with the remove verb of its family, or a provider key in the configuration")
 	errConnectionNeedsOperator = errors.New("herrscher: the connection verbs are run by the owner or the operator only; until a role is granted, only the local owner runs them")
@@ -99,34 +101,104 @@ func connectionLogVerb(messages *hostMessages, cliMessages *clitext.Messages, la
 		Help(clitext.CmdHelpConnectionLog).
 		ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 		ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
+		Param(connGroupParam, clitext.CmdParamConnectionGroup, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(connectionLogText(ctx, messages, cliMessages, lang(), relay, store, input))
 		})
 }
 
+type connectionLogGroup struct {
+	Connection string            `json:"connection"`
+	Calls      []json.RawMessage `json:"calls"`
+}
+
 func connectionLogText(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
-	connID := optionalConnectionOperand(input)
-	if connID == "" {
-		return "", errConnectionRefMissing
-	}
-	if err := requireManage(ctx, store, connID); err != nil {
-		return "", err
-	}
 	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
 	if err != nil {
 		return "", err
 	}
-	records, err := readJournal(relay.journalOf(), connID, limit)
+	targets, err := connectionLogTargets(ctx, store, input)
 	if err != nil {
 		return "", err
 	}
-	if input.JSON {
-		body, marshalErr := json.Marshal(records)
-		return string(body), marshalErr
+	groups, err := readConnectionLogGroups(relay, targets, limit)
+	if err != nil {
+		return "", err
+	}
+	if input.Bool(connGroupParam) {
+		return renderGroupedConnectionLog(input.JSON, cliMessages, lang, groups)
+	}
+	return renderConnectionLog(input.JSON, cliMessages, lang, groups[0].Calls)
+}
+
+func connectionLogTargets(ctx context.Context, store *state.State, input contracts.Input) ([]string, error) {
+	if connID := optionalConnectionOperand(input); connID != "" {
+		if err := requireManage(ctx, store, connID); err != nil {
+			return nil, errConnectionLogRight
+		}
+		return []string{connID}, nil
+	}
+	if !input.Bool(connGroupParam) {
+		return nil, errConnectionRefMissing
+	}
+	return managedConnectionIDs(ctx, store), nil
+}
+
+func managedConnectionIDs(ctx context.Context, store *state.State) []string {
+	var ids []string
+	for _, mark := range store.SnapshotConnectionMarks() {
+		if requireManage(ctx, store, mark.ID) == nil {
+			ids = append(ids, mark.ID)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+func readConnectionLogGroups(relay *relayHub, targets []string, limit int) ([]connectionLogGroup, error) {
+	groups := make([]connectionLogGroup, 0, len(targets))
+	for _, connID := range targets {
+		records, err := readJournal(relay.journalOf(), connID, limit)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, connectionLogGroup{Connection: connID, Calls: records})
+	}
+	return groups, nil
+}
+
+func renderConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
+	if asJSON {
+		body, err := json.Marshal(records)
+		return string(body), err
 	}
 	if len(records) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil), nil
 	}
+	return formatConnectionLogRows(cliMessages, lang, records)
+}
+
+func renderGroupedConnectionLog(asJSON bool, cliMessages *clitext.Messages, lang i18n.Language, groups []connectionLogGroup) (string, error) {
+	if asJSON {
+		body, err := json.Marshal(groups)
+		return string(body), err
+	}
+	if len(groups) == 0 {
+		return replyText(cliMessages, lang).Text(clitext.HostConnectionLogEmpty, nil), nil
+	}
+	sections := make([]string, 0, len(groups))
+	for _, group := range groups {
+		header := replyText(cliMessages, lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
+		rows, err := renderConnectionLog(false, cliMessages, lang, group.Calls)
+		if err != nil {
+			return "", err
+		}
+		sections = append(sections, header+"\n"+rows)
+	}
+	return strings.Join(sections, "\n\n"), nil
+}
+
+func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) (string, error) {
 	var body strings.Builder
 	for _, raw := range records {
 		var call keyproxy.Call

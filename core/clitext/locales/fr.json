@@ -9956,6 +9956,11 @@
     "other": "ne mettre fin qu’aux accès de cette session"
   },
   {
+    "id": "cli.help.param.connection.group",
+    "description": "Aide de l'option de regroupement de log",
+    "other": "regrouper les appels par connexion, un bloc par connexion ; sans connexion, toutes celles que vous gérez"
+  },
+  {
     "id": "cli.help.param.connection.limit",
     "description": "Aide de l’option de limite du journal",
     "other": "afficher au plus ce nombre d’appels, les plus récents (50 par défaut)"
@@ -9965,6 +9970,11 @@
     "description": "Réponse de la révocation ; Count est le nombre d’accès terminés",
     "one": "1 accès terminé",
     "other": "{{.Count}} accès terminés"
+  },
+  {
+    "id": "cli.host.connection.log_group",
+    "description": "Titre d'une connexion dans le journal regroupé",
+    "other": "connexion {{.Connection}}"
   },
   {
     "id": "cli.host.connection.log_empty",
@@ -10086,6 +10096,11 @@
     "id": "cli.host.connection.share_list_empty",
     "description": "Partage : cli.host.connection.share_list_empty",
     "other": "aucun partage"
+  },
+  {
+    "id": "cli.host.fault.connection_log_right",
+    "description": "Refus de lire le journal d'une connexion sans le droit Gérer sur elle",
+    "other": "herrscher : lire le journal de cette connexion demande le droit Gérer sur elle : son propriétaire, un détenteur du niveau administrer, ou le super administrateur"
   },
   {
     "id": "cli.host.fault.connection_right",

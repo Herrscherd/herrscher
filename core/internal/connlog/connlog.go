@@ -7,24 +7,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
-	"unicode"
 )
 
 const (
-	dirMode          = 0o700
-	fileMode         = 0o600
-	maxJournal       = 1 << 20
-	journalSuffix    = ".jsonl"
-	rotatedSuffix    = ".1"
-	maxJournalLine   = 2 * maxJournal
-	journalProbeSize = 4 << 10
+	dirMode        = 0o700
+	fileMode       = 0o600
+	maxJournal     = 1 << 20
+	journalSuffix  = ".jsonl"
+	rotatedSuffix  = ".1"
+	maxJournalLine = 2 * maxJournal
 )
 
 // ErrEncode reports a record that could not be written as one JSON line.
@@ -92,7 +89,7 @@ func (s *Store) Read(connection string, limit int) ([]json.RawMessage, error) {
 	return records, nil
 }
 
-// HasCalls reports whether connection has any journaled record, reading each journal only up to its first non-blank character.
+// HasCalls reports whether connection has at least one record that Read returns, stopping at the first one found.
 func (s *Store) HasCalls(connection string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -107,10 +104,6 @@ func (s *Store) HasCalls(connection string) (bool, error) {
 }
 
 func hasRecord(path string) (bool, error) {
-	size, err := fileSize(path)
-	if err != nil || size == 0 {
-		return false, err
-	}
 	file, err := os.Open(filepath.Clean(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -118,7 +111,7 @@ func hasRecord(path string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("open connection journal: %w", err)
 	}
-	found, scanErr := containsNonBlank(file)
+	found, scanErr := containsRecord(file)
 	closeErr := file.Close()
 	if err := errors.Join(scanErr, closeErr); err != nil {
 		return false, err
@@ -126,20 +119,17 @@ func hasRecord(path string) (bool, error) {
 	return found, nil
 }
 
-func containsNonBlank(file *os.File) (bool, error) {
-	reader := bufio.NewReaderSize(file, journalProbeSize)
-	for {
-		character, _, err := reader.ReadRune()
-		if errors.Is(err, io.EOF) {
-			return false, nil
-		}
-		if err != nil {
-			return false, fmt.Errorf("read connection journal: %w", err)
-		}
-		if !unicode.IsSpace(character) {
+func containsRecord(file *os.File) (bool, error) {
+	scanner := newJournalScanner(file)
+	for scanner.Scan() {
+		if _, ok := validRecord(scanner.Bytes()); ok {
 			return true, nil
 		}
 	}
+	if err := scanner.Err(); err != nil {
+		return false, fmt.Errorf("read connection journal: %w", err)
+	}
+	return false, nil
 }
 
 func (s *Store) path(connection string) string {
@@ -212,15 +202,28 @@ func readLines(path string) ([]json.RawMessage, error) {
 
 func scanJournal(file *os.File) ([]json.RawMessage, error) {
 	var records []json.RawMessage
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, maxJournal), maxJournalLine)
+	scanner := newJournalScanner(file)
 	for scanner.Scan() {
-		if line := bytes.TrimSpace(scanner.Bytes()); json.Valid(line) {
-			records = append(records, json.RawMessage(bytes.Clone(line)))
+		if record, ok := validRecord(scanner.Bytes()); ok {
+			records = append(records, record)
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read connection journal: %w", err)
 	}
 	return records, nil
+}
+
+func newJournalScanner(file *os.File) *bufio.Scanner {
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 0, maxJournal), maxJournalLine)
+	return scanner
+}
+
+func validRecord(line []byte) (json.RawMessage, bool) {
+	trimmed := bytes.TrimSpace(line)
+	if !json.Valid(trimmed) {
+		return nil, false
+	}
+	return json.RawMessage(bytes.Clone(trimmed)), true
 }

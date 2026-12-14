@@ -256,3 +256,18 @@ func TestHasCallsReportsWhetherAnyRecordWasWritten(t *testing.T) {
 		})
 	}
 }
+
+func TestHasCallsIgnoresATruncatedOnlyLine(t *testing.T) {
+	store, _ := openStore(t)
+	if err := os.WriteFile(store.path("provider:arbor"), []byte(`{"seq":1,"ver`), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.HasCalls("provider:arbor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got {
+		t.Fatal("HasCalls = true for a journal whose only line is truncated, want false")
+	}
+}

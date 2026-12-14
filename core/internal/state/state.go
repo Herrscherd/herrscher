@@ -60,6 +60,7 @@ type Session struct {
 	Base       string `json:"base,omitempty"`
 	Project    string `json:"project,omitempty"`
 	Repo       string `json:"repo,omitempty"`
+	ProjectID  string `json:"projectId,omitempty"`
 	Agent      string `json:"agent,omitempty"`
 	Person     string `json:"person,omitempty"`
 	Guest      bool   `json:"guest,omitempty"`
@@ -558,6 +559,9 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
+	if sess.Project != "" && sess.ProjectID == "" {
+		sess.ProjectID = s.projectIDOfLocked(sess.Project)
+	}
 	sess.Person = PersonOrLocal(sess.Person)
 	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)

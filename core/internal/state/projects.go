@@ -1,6 +1,7 @@
 package state
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"slices"
@@ -21,6 +22,7 @@ var (
 
 // Project is a named group of repository directories under the workspace root. A project with no member is open to everyone, as before members existed.
 type Project struct {
+	ID          string          `json:"id,omitempty"`
 	Name        string          `json:"name"`
 	Repos       []string        `json:"repos"`
 	Members     []ProjectMember `json:"members,omitempty"`
@@ -60,7 +62,11 @@ func (s *State) AddProject(project Project) error {
 		return fmt.Errorf("%w: %q", ErrProjectExists, project.Name)
 	}
 	previous := s.cloneProjectsLocked()
-	s.Projects = append(s.Projects, cloneProject(project))
+	added := cloneProject(project)
+	if added.ID == "" {
+		added.ID = s.newProjectIDLocked()
+	}
+	s.Projects = append(s.Projects, added)
 	return s.saveProjectsLocked(previous)
 }
 
@@ -105,7 +111,7 @@ func (s *State) EnsureMonoProject(name string) (bool, error) {
 		return false, nil
 	}
 	previous := s.cloneProjectsLocked()
-	s.Projects = append(s.Projects, Project{Name: name, Repos: []string{name}})
+	s.Projects = append(s.Projects, Project{ID: s.newProjectIDLocked(), Name: name, Repos: []string{name}})
 	if err := s.saveProjectsLocked(previous); err != nil {
 		return false, err
 	}
@@ -129,7 +135,7 @@ func (s *State) SetSessionProject(name, project, repo string) (bool, error) {
 	}
 	previous := s.Sessions[idx]
 	next := previous
-	next.Project, next.Repo = project, repo
+	next.Project, next.Repo, next.ProjectID = project, repo, s.Projects[pidx].ID
 	s.Sessions[idx] = next
 	if err := s.saveLocked(); err != nil {
 		s.Sessions[idx] = previous
@@ -163,6 +169,32 @@ func (s *State) projectIndexLocked(name string) (int, bool) {
 	return 0, false
 }
 
+func (s *State) projectIDOfLocked(name string) string {
+	idx, ok := s.projectIndexLocked(name)
+	if !ok {
+		return ""
+	}
+	return s.Projects[idx].ID
+}
+
+func (s *State) newProjectIDLocked() string {
+	for {
+		id := "prj_" + rand.Text()
+		if !s.projectIDTakenLocked(id) {
+			return id
+		}
+	}
+}
+
+func (s *State) projectIDTakenLocked(id string) bool {
+	for idx := range s.Projects {
+		if s.Projects[idx].ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *State) ensureProjectsLocked() bool {
 	dirty := false
 	for idx := range s.Sessions {
@@ -179,11 +211,25 @@ func (s *State) ensureProjectsLocked() bool {
 			dirty = true
 		}
 	}
+	for idx := range s.Projects {
+		if s.Projects[idx].ID == "" {
+			s.Projects[idx].ID = s.newProjectIDLocked()
+			dirty = true
+		}
+	}
+	for idx := range s.Sessions {
+		sess := &s.Sessions[idx]
+		if id := s.projectIDOfLocked(sess.Project); id != "" && sess.ProjectID != id {
+			sess.ProjectID = id
+			dirty = true
+		}
+	}
 	return dirty
 }
 
 func cloneProject(project Project) Project {
 	return Project{
+		ID:          project.ID,
 		Name:        project.Name,
 		Repos:       append([]string(nil), project.Repos...),
 		Members:     append([]ProjectMember(nil), project.Members...),

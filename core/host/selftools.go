@@ -15,12 +15,14 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
@@ -207,7 +209,7 @@ const EnvSelfToolsBytes = "HERRSCHER_SELF_TOOLS_BYTES"
 
 const selfToolsProbeWait = 10 * time.Second
 
-var errSelfToolsSilent = errors.New("herrscher mcp answered, but listed no tool")
+var errSelfToolsSilent = localized.NewSentinel(clitext.HostFaultSelfToolsSilent, "herrscher mcp answered, but listed no tool")
 
 func selfToolsEnv(socket string) []string {
 	return append(gitenv.Environ(), SessionCommandSocketVar+"="+socket)

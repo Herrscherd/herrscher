@@ -410,7 +410,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 
 func renderedHostText(lang i18n.Language, key string, params map[string]any) string {
 	if strings.HasPrefix(key, "cli.") {
-		text, err := clitext.Text(lang, clitext.Key(key), clitext.Params(params))
+		text, err := clitext.Text(lang, clitext.Key(key), params)
 		if err != nil {
 			return err.Error()
 		}
@@ -803,7 +803,7 @@ func TestWrapHostErrorRendersThroughItsOwnerCatalog(t *testing.T) {
 
 func TestErrorTextKeepsTheWrapperPrefix(t *testing.T) {
 	messages := newHostMessages()
-	inner := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("boom")}
+	inner := requireHostWrap(t, wrapHost(messages, errors.New("boom"), "serve.load_state", nil))
 	err := fmt.Errorf("ctx: %w", inner)
 	want := "ctx: " + inner.render(messages, i18n.French)
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -818,8 +818,8 @@ func TestErrorTextKeepsTheWrapperPrefix(t *testing.T) {
 
 func TestErrorTextLocalisesOnlyTheFirstOfTwoSiblingErrors(t *testing.T) {
 	messages := newHostMessages()
-	first := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("premier")}
-	second := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("second")}
+	first := requireHostWrap(t, wrapHost(messages, errors.New("premier"), "serve.load_state", nil))
+	second := requireHostWrap(t, wrapHost(messages, errors.New("second"), "serve.load_state", nil))
 	err := fmt.Errorf("%w: %w", first, second)
 	want := first.render(messages, i18n.French) + ": " + second.Error()
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -829,7 +829,7 @@ func TestErrorTextLocalisesOnlyTheFirstOfTwoSiblingErrors(t *testing.T) {
 
 func TestErrorTextKeepsTheTextOfEveryJoinedBranch(t *testing.T) {
 	messages := newHostMessages()
-	inner := &hostWrapError{messages: messages, key: "serve.load_state", cause: errors.New("boom")}
+	inner := requireHostWrap(t, wrapHost(messages, errors.New("boom"), "serve.load_state", nil))
 	err := errors.Join(inner, errors.New("close"))
 	want := inner.render(messages, i18n.French) + "\n" + "close"
 	if got := errorTextIn(messages, i18n.French, err); got != want {
@@ -846,4 +846,13 @@ func TestGitRefusalWrappedByCheckpointReadsInFrench(t *testing.T) {
 	if strings.Contains(text, "refused: lfs is not") {
 		t.Fatalf("the English refusal is still shown: %q", text)
 	}
+}
+
+func requireHostWrap(t *testing.T, err error) *hostWrapError {
+	t.Helper()
+	wrapped, isHostWrap := errors.AsType[*hostWrapError](err)
+	if !isHostWrap {
+		t.Fatalf("wrapHost returned %T, want *hostWrapError", err)
+	}
+	return wrapped
 }

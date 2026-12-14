@@ -153,7 +153,7 @@ func (model *setupModel) connectForge() tea.Cmd {
 	events := make(chan tea.Msg, forgeEventBuffer)
 	messages := model.messages
 	text := func(key string, params map[string]any) string {
-		return msg(messages, clitext.Key(key), clitext.Params(params))
+		return msg(messages, clitext.Key(key), params)
 	}
 	go func() {
 		defer close(finished)

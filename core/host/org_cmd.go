@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -32,15 +33,16 @@ const (
 )
 
 var (
-	errOrgOperand          = errors.New("herrscher: an organisation operand is missing or malformed")
-	errOrgRoleWord         = errors.New("herrscher: the organisation role is neither admin nor membre")
-	errOrgTargetWrong      = errors.New("herrscher: the move target is an organisation written org:<name>")
-	errOrgMemberOperand    = errors.New("herrscher: name the member to remove, by identifier, after the organisation")
-	errConnectionMoveRight = errors.New("herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
+	errOrgOperand          = localized.NewSentinel(clitext.HostFaultOrgOperand, "herrscher: an organisation operand is missing or malformed")
+	errOrgRoleWord         = localized.NewSentinel(clitext.HostFaultOrgRoleWord, "herrscher: the organisation role is neither admin nor membre")
+	errOrgTargetWrong      = localized.NewSentinel(clitext.HostFaultOrgTargetWrong, "herrscher: the move target is an organisation written org:<name>")
+	errOrgMemberOperand    = localized.NewSentinel(clitext.HostFaultOrgMemberOperand, "herrscher: name the member to remove, by identifier, after the organisation")
+	errConnectionMoveRight = localized.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
 )
 
 func addOrgCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, source *usageSource, relay *relayHub) error {
-	return addVerbs(reg,
+	return addVerbs(
+		reg,
 		orgCreateVerb(messages, cliMessages, lang, store),
 		orgInviteVerb(messages, cliMessages, lang, store),
 		orgJoinVerb(messages, cliMessages, lang, store),

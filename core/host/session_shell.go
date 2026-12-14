@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
 )
 
@@ -31,10 +32,10 @@ const (
 )
 
 var (
-	errShellRefused        = errors.New("command refused")
-	errEmptyShellCommand   = errors.New("session shell: the command is empty")
-	errUnknownShellSession = errors.New("session shell: unknown session")
-	errRemoteShellSession  = errors.New("session shell: remote session, command refused")
+	errShellRefused        = localized.NewSentinel(clitext.HostFaultShellRefused, "command refused")
+	errEmptyShellCommand   = localized.NewSentinel(clitext.HostFaultEmptyShellCommand, "session shell: the command is empty")
+	errUnknownShellSession = localized.NewSentinel(clitext.HostFaultUnknownShellSession, "session shell: unknown session")
+	errRemoteShellSession  = localized.NewSentinel(clitext.HostFaultRemoteShellSession, "session shell: remote session, command refused")
 )
 
 func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {

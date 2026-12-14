@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -28,10 +29,10 @@ const (
 )
 
 var (
-	errMCPHeaderUnauthenticated = errors.New("mcp header refused: the caller does not hold this session's token")
-	errMCPHeaderNotYours        = errors.New("mcp header refused: the server is not signed in for this session")
-	errMCPHeaderUnavailable     = errors.New("mcp header unavailable: the provider did not answer in time")
-	errMCPHeaderNoDaemon        = errors.New("herrscher mcp header: no daemon answers on the operator socket")
+	errMCPHeaderUnauthenticated = localized.NewSentinel(clitext.HostFaultMcpHeaderUnauthenticated, "mcp header refused: the caller does not hold this session's token")
+	errMCPHeaderNotYours        = localized.NewSentinel(clitext.HostFaultMcpHeaderNotYours, "mcp header refused: the server is not signed in for this session")
+	errMCPHeaderUnavailable     = localized.NewSentinel(clitext.HostFaultMcpHeaderUnavailable, "mcp header unavailable: the provider did not answer in time")
+	errMCPHeaderNoDaemon        = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
 )
 
 func mcpHeaderVerb(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) contracts.Cmd {

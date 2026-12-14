@@ -6,10 +6,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-// Choices is a closed set of values a message lists as alternatives, such as the values an option takes.
+// Choices is a closed set of values a message lists as alternatives.
 type Choices []string
 
-// Enumeration is a set of words a message lists together, such as the parts of a view.
+// Enumeration is a set of words a message lists together.
 type Enumeration []string
 
 type joinWords struct {
@@ -36,12 +36,22 @@ func (c Choices) Text(lang i18n.Language) string {
 	return joinItems(alternativesIn(lang), c)
 }
 
+// Format renders the alternatives in the language of the message they fill.
+func (c Choices) Format(lang i18n.Language) any {
+	return c.Text(lang)
+}
+
 // Text lists the words in lang, as "a, b and c" in English and "a, b et c" in French.
 func (e Enumeration) Text(lang i18n.Language) string {
 	return joinItems(enumerationIn(lang), e)
 }
 
-// Pipes writes the words of a command line syntax one after another, separated by "|", as in "install|status".
+// Format renders the words in the language of the message they fill.
+func (e Enumeration) Format(lang i18n.Language) any {
+	return e.Text(lang)
+}
+
+// Pipes writes the words of a command line syntax one after another, separated by "|".
 func Pipes(words []string) string {
 	return strings.Join(words, "|")
 }
@@ -55,19 +65,4 @@ func joinItems(words joinWords, items []string) string {
 	}
 	head := strings.Join(items[:len(items)-1], words.between)
 	return head + words.last + items[len(items)-1]
-}
-
-func resolveLists(lang i18n.Language, params Params) Params {
-	resolved := make(Params, len(params))
-	for name, value := range params {
-		switch list := value.(type) {
-		case Choices:
-			resolved[name] = list.Text(lang)
-		case Enumeration:
-			resolved[name] = list.Text(lang)
-		default:
-			resolved[name] = value
-		}
-	}
-	return resolved
 }

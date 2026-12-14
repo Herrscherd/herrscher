@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const accessPickPrefix = "herrscher-access:"
@@ -33,11 +34,11 @@ const (
 )
 
 var (
-	errAccessAsked            = errors.New("herrscher: an access question was sent to the owner of this connection: try again once they answer")
-	errAccessDenied           = errors.New("herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
-	errAccessNotOwner         = errors.New("herrscher: only the owner of this connection, or a holder of the manage right, answers its access question")
-	errAccessSessionScope     = errors.New("herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
-	errConnectionRequestLevel = errors.New("herrscher: unknown level for this connection, the levels are " + clitext.Choices(connectionLevelNames()).Text(i18n.English))
+	errAccessAsked            = localized.NewSentinel(clitext.HostFaultAccessAsked, "herrscher: an access question was sent to the owner of this connection: try again once they answer")
+	errAccessDenied           = localized.NewSentinel(clitext.HostFaultAccessDenied, "herrscher: the owner of this connection refused to share it: the question is not asked again for a day")
+	errAccessNotOwner         = localized.NewSentinel(clitext.HostFaultAccessNotOwner, "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question")
+	errAccessSessionScope     = localized.NewSentinel(clitext.HostFaultAccessSession, "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
+	errConnectionRequestLevel = localized.NewSentinel(clitext.HostFaultConnectionRequestLevel, "herrscher: unknown level for this connection, the levels are "+clitext.Choices(connectionLevelNames()).Text(i18n.English))
 )
 
 type accessScope uint8

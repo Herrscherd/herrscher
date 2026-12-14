@@ -3676,6 +3676,11 @@
     "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
   },
   {
+    "id": "cli.host.err.account_resolve",
+    "description": "Reply of a host command, err account resolve",
+    "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND: {{.Err}}"
+  },
+  {
     "id": "cli.host.err.account_remote",
     "description": "Reply of a host command, err account remote",
     "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"
@@ -6575,6 +6580,56 @@
     "id": "cli.session.changes.remote",
     "description": "Erreur : la session tourne sur une autre machine",
     "other": "la session {{.Name}} tourne sur une autre machine, ses modifications ne peuvent pas être lues d'ici"
+  },
+  {
+    "id": "cli.help.cmd.session.git",
+    "description": "Aide de la commande session git",
+    "other": "état git de la branche d'une session : commits en avance et en retard sur sa branche amont et sur sa base, et commits pas encore poussés"
+  },
+  {
+    "id": "cli.help.param.session.git.name",
+    "description": "Aide du paramètre --name de la commande session git",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.session.git.no_base",
+    "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
+    "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"
+  },
+  {
+    "id": "cli.session.git.no_dir",
+    "description": "Erreur : la session n'a pas de dossier où lire son état git",
+    "other": "la session {{.Name}} n'a pas de dossier où lire son état git"
+  },
+  {
+    "id": "cli.session.git.remote",
+    "description": "Erreur : la session tourne sur une autre machine",
+    "other": "la session {{.Name}} tourne sur une autre machine, son état git ne peut pas être lu d'ici"
+  },
+  {
+    "id": "cli.session.git.bad_base",
+    "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
+    "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et l'état git n'est pas lu"
+  },
+  {
+    "id": "cli.session.git.not_repo",
+    "description": "Erreur : le dossier de la session n'est pas un dépôt git",
+    "other": "la session {{.Name}} n'est pas dans un dépôt git, son état git ne peut pas être lu"
+  },
+  {
+    "id": "cli.session.git.detached",
+    "description": "Erreur : le HEAD de la session est détaché, aucune branche à lire",
+    "other": "la session {{.Name}} est en HEAD détaché : il n'y a aucune branche dont lire l'état git"
+  },
+  {
+    "id": "cli.session.git.read",
+    "description": "Erreur : git n'a pas pu lire l'état git de la session",
+    "other": "git n'a pas pu lire l'état git de la session {{.Name}}"
+  },
+  {
+    "id": "cli.session.git.gone",
+    "description": "Erreur : le dossier de la session n'existe plus, son état git ne peut pas être lu",
+    "other": "le dossier de la session {{.Name}} n'existe plus, son état git ne peut pas être lu. Restaurez d'abord le dossier"
   },
   {
     "id": "cli.help.cmd.session.pr.status",
@@ -10031,6 +10086,11 @@
     "id": "cli.host.connection.log_empty",
     "description": "Réponse du journal quand aucun appel n’est enregistré pour la connexion",
     "other": "aucun appel enregistré pour cette connexion"
+  },
+  {
+    "id": "cli.host.connection.log_cut",
+    "description": "Marqueur ajouté à une ligne du journal de connexion dont la méthode ou le chemin a été coupé à sa taille conservée",
+    "other": "  [méthode ou chemin coupé]"
   },
   {
     "id": "cli.host.connection.log_row",

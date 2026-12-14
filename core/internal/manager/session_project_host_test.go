@@ -97,8 +97,8 @@ func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	localized, ok := errors.AsType[*localizedError](err)
-	if !ok || localized.text != want {
+	localized, ok := errors.AsType[failureError](err)
+	if !ok || localized.Text() != want {
 		t.Fatalf("the refused host = %v, want the French text %q", err, want)
 	}
 }

@@ -17,7 +17,7 @@ import (
 func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	vendor := input.Get("vendor")
 	cmd, cmdSupplied := input.Lookup("cmd")
@@ -50,7 +50,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	if persistErr != nil {
-		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, persistErr)
+		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: persistErr.Error()}, persistErr)
 	}
 	sess, _ := h.st.FindSession(name)
 	switchNote := h.switchApprovalsNote(sess)

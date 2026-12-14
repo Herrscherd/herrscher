@@ -52,8 +52,8 @@ func TestAProjectConnectionAlreadyListedIsWrittenInFrench(t *testing.T) {
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	localized, ok := errors.AsType[*localizedError](err)
-	if !ok || localized.text != want {
+	localized, ok := errors.AsType[failureError](err)
+	if !ok || localized.Text() != want {
 		t.Fatalf("connection listed = %v, want the French text %q", err, want)
 	}
 }
@@ -84,8 +84,8 @@ func TestProjectRepoAddMessagesAreWrittenInFrench(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, listedErr := h.projectRepoAddRun(localCtx(), args("project", "shop", "repo", "api"))
-	localized, ok := errors.AsType[*localizedError](listedErr)
-	if !ok || localized.text != want || !errors.Is(listedErr, state.ErrRepoListed) {
+	localized, ok := errors.AsType[failureError](listedErr)
+	if !ok || localized.Text() != want || !errors.Is(listedErr, state.ErrRepoListed) {
 		t.Fatalf("repo already listed = %v, want the French text %q", listedErr, want)
 	}
 }

@@ -106,7 +106,7 @@ const Auto = "auto"
 
 // Tags lists the BCP 47 tag of each supported language, English first.
 func Tags() []string {
-	langs := i18n.Languages()
+	langs := Supported()
 	tags := make([]string, 0, len(langs))
 	for _, lang := range langs {
 		tags = append(tags, lang.String())

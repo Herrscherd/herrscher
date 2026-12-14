@@ -171,7 +171,7 @@ func (h *Handler) writeSessionLine(out *strings.Builder, session state.Session) 
 func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -198,7 +198,7 @@ func (h *Handler) sessionWhoRun(_ context.Context, input contracts.Input) (contr
 func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {

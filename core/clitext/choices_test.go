@@ -35,9 +35,8 @@ func TestChoicesOfOneAndNone(t *testing.T) {
 	}
 }
 
-func TestEveryListParamIsResolvedBeforeRender(t *testing.T) {
-	resolved := resolveLists(i18n.French, Params{ParamChoices: Choices{"low", "high"}, ParamName: "x"})
-	if resolved[ParamChoices] != "low ou high" || resolved[ParamName] != "x" {
-		t.Fatalf("resolved = %v", resolved)
+func TestListParamsFormatInTheMessageLanguage(t *testing.T) {
+	if got := (Choices{"low", "high"}).Format(i18n.French); got != "low ou high" {
+		t.Fatalf("format = %v", got)
 	}
 }

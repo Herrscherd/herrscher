@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -36,11 +35,11 @@ type budgetPlan struct {
 func (h *Handler) agentRenameRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	newName, ok := input.Lookup(newNameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingNewName, clitext.HostErrMissingNewName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingNewName, nil, ErrMissingNewName)
 	}
 	agentName, targetName := slugify(name), slugify(newName)
 	if err := h.refuseWithTokens(agentName); err != nil {
@@ -55,7 +54,7 @@ func (h *Handler) agentRenameRun(_ context.Context, input contracts.Input) (cont
 func (h *Handler) agentDeleteRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	agentName := slugify(name)
 	if err := h.refuseWithTokens(agentName); err != nil {
@@ -91,7 +90,7 @@ func (h *Handler) agentSetFieldRun(field string, write func(name, value string) 
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		name, ok := input.Lookup(nameParam)
 		if !ok {
-			return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+			return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 		}
 		value, ok := input.Lookup(valueParam)
 		if !ok {
@@ -112,7 +111,7 @@ func (h *Handler) setTags(name, value string) error {
 func (h *Handler) setHost(name, host string) error {
 	trimmed := strings.TrimSpace(host)
 	if trimmed != "" && trimmed != state.LocalHost && h.knownHost != nil && !h.knownHost(trimmed) {
-		return localize(h.messages, h.currentLanguage(), fmt.Sprintf("session wants host %q but %v", trimmed, ErrNoHostRegistered), clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: trimmed}, ErrNoHostRegistered)
+		return h.failure(clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: trimmed}, ErrNoHostRegistered)
 	}
 	return h.agents.SetHost(name, host)
 }
@@ -164,7 +163,7 @@ func (h *Handler) clearFallback(name string, value agent.Switch) error {
 func (h *Handler) agentSetBudgetRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	agentName := slugify(name)
 	plan, err := h.budgetPlan(agentName, input)
@@ -208,7 +207,7 @@ func (h *Handler) budgetPlan(agentName string, input contracts.Input) (budgetPla
 func (h *Handler) skillsBudgetPlan(agentName, menu string, hasMenu bool, expansion string, hasExpansion bool) (agent.SkillsBudget, error) {
 	budget, err := h.agents.SkillsBudget(agentName)
 	if err != nil {
-		return agent.SkillsBudget{}, localize(h.messages, h.currentLanguage(), fmt.Sprintf("read skills budget of %s: %v", agentName, err), clitext.HostErrAgentSkillsBudgetRead, clitext.Params{clitext.ParamName: agentName}, err)
+		return agent.SkillsBudget{}, h.failure(clitext.HostErrAgentSkillsBudgetRead, clitext.Params{clitext.ParamName: agentName}, err)
 	}
 	if hasMenu {
 		if budget.MenuTokens, err = h.budgetTokens(skillsMenuParam, menu); err != nil {
@@ -273,7 +272,7 @@ func (h *Handler) budgetTokens(field, text string) (int, error) {
 func (h *Handler) refuseWithTokens(name string) error {
 	for _, present := range h.tokenPresence(name) {
 		if present {
-			return localize(h.messages, h.currentLanguage(), ErrAgentHasTokens.Error(), clitext.HostErrAgentHasBot, clitext.Params{clitext.ParamName: name}, ErrAgentHasTokens)
+			return h.failure(clitext.HostErrAgentHasBot, clitext.Params{clitext.ParamName: name}, ErrAgentHasTokens)
 		}
 	}
 	return nil
@@ -281,16 +280,16 @@ func (h *Handler) refuseWithTokens(name string) error {
 
 func (h *Handler) profileError(err error) error {
 	if valueErr, typed := errors.AsType[*agent.ProfileValueError](err); typed {
-		return localize(h.messages, h.currentLanguage(), valueErr.Error(), clitext.HostErrAgentValue, clitext.Params{clitext.ParamField: valueErr.Field, clitext.ParamValue: valueErr.Value}, err)
+		return h.failure(clitext.HostErrAgentValue, clitext.Params{clitext.ParamField: valueErr.Field, clitext.ParamValue: valueErr.Value}, err)
 	}
 	if notFound, typed := errors.AsType[*agent.NotFoundError](err); typed {
-		return localize(h.messages, h.currentLanguage(), notFound.Error(), clitext.HostErrAgentNotFound, clitext.Params{clitext.ParamName: notFound.Name}, err)
+		return h.failure(clitext.HostErrAgentNotFound, clitext.Params{clitext.ParamName: notFound.Name}, err)
 	}
 	if exists, typed := errors.AsType[*agent.ExistsError](err); typed {
-		return localize(h.messages, h.currentLanguage(), exists.Error(), clitext.HostErrAgentExists, clitext.Params{clitext.ParamName: exists.Name}, err)
+		return h.failure(clitext.HostErrAgentExists, clitext.Params{clitext.ParamName: exists.Name}, err)
 	}
 	if invalid, typed := errors.AsType[*agent.InvalidNameError](err); typed {
-		return localize(h.messages, h.currentLanguage(), invalid.Error(), clitext.HostErrAgentInvalidName, clitext.Params{clitext.ParamName: invalid.Name}, err)
+		return h.failure(clitext.HostErrAgentInvalidName, clitext.Params{clitext.ParamName: invalid.Name}, err)
 	}
 	return err
 }

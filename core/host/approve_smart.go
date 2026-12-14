@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"os"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func riskNames() []string {
@@ -23,8 +23,8 @@ func riskNames() []string {
 }
 
 var (
-	errNoRiskModel    = errors.New("no LLM backend is configured")
-	errRiskUnreadable = errors.New("the model did not answer " + clitext.Choices(riskNames()).Text(i18n.English))
+	errNoRiskModel    = localized.NewSentinel(clitext.HostFaultNoRiskModel, "no LLM backend is configured")
+	errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskUnreadable, "the model did not answer "+clitext.Choices(riskNames()).Text(i18n.English))
 )
 
 const (

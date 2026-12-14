@@ -4,6 +4,9 @@ package oauthflow
 import (
 	"errors"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -25,33 +28,33 @@ type Pages struct {
 
 var (
 	// ErrProviderRefused reports a provider that refused the sign in or its token exchange, without saying why to the operator's log.
-	ErrProviderRefused = errors.New("the provider refused the sign in")
+	ErrProviderRefused = localized.NewSentinel(clitext.HostFaultOAuthRefused, "the provider refused the sign in")
 	// ErrProviderUnavailable reports a token request the provider could not answer as a refusal: the tokens stay held, and the request can be tried again.
-	ErrProviderUnavailable = errors.New("the provider could not answer the token request: try again later")
+	ErrProviderUnavailable = localized.NewSentinel(clitext.HostFaultOAuthUnavailable, "the provider could not answer the token request: try again later")
 	// ErrFlowLate reports a sign in the operator did not finish before its deadline.
-	ErrFlowLate = errors.New("the operator did not finish the sign in before the deadline")
+	ErrFlowLate = localized.NewSentinel(clitext.HostFaultOAuthLate, "the operator did not finish the sign in before the deadline")
 	// ErrFlowBusy reports a sign in of the same family while another waits for the operator.
-	ErrFlowBusy = errors.New("another sign in of this family is waiting for the operator")
+	ErrFlowBusy = localized.NewSentinel(clitext.HostFaultOAuthBusy, "another sign in of this family is waiting for the operator")
 	// ErrLoopbackBusy reports that the loopback address of the redirect could not be listened on.
-	ErrLoopbackBusy = errors.New("the loopback address of the sign in could not be listened on")
+	ErrLoopbackBusy = localized.NewSentinel(clitext.HostFaultOAuthLoopback, "the loopback address of the sign in could not be listened on")
 	// ErrNoLink reports a sign in started without the function that shows the operator its link.
 	ErrNoLink = errors.New("a sign in needs a function that shows the operator its link")
 	// ErrNoAccessToken reports a token answer without an access token.
 	ErrNoAccessToken = errors.New("the provider answered no access token")
 	// ErrReconnect reports an instance whose refresh the provider refused: the operator signs in again, and the other instances are unaffected.
-	ErrReconnect = errors.New("the provider refused the refresh of this instance: sign in again")
+	ErrReconnect = localized.NewSentinel(clitext.HostFaultOAuthReconnect, "the provider refused the refresh of this instance: sign in again")
 	// ErrUnnamedRefusal reports a refresh the provider refused without a code it names: the tokens are kept and the instance is marked to sign in again.
-	ErrUnnamedRefusal = errors.New("the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept")
+	ErrUnnamedRefusal = localized.NewSentinel(clitext.HostFaultOAuthUnnamed, "the provider refused the refresh without naming a reason: this instance is marked to sign in again, its tokens are kept")
 	// ErrNeedsSignIn reports an instance marked to sign in again, whose refresh the host no longer asks the provider for.
-	ErrNeedsSignIn = errors.New("this instance is marked to sign in again: remove it, then add it again")
+	ErrNeedsSignIn = localized.NewSentinel(clitext.HostFaultOAuthNeedsSignIn, "this instance is marked to sign in again: remove it, then add it again")
 	// ErrTokensBusy reports a remove or a refresh that gave up waiting for a refresh of the same instance in flight: nothing was written.
-	ErrTokensBusy = errors.New("the tokens of this instance are being refreshed: try again once the refresh ends")
+	ErrTokensBusy = localized.NewSentinel(clitext.HostFaultOAuthTokensBusy, "the tokens of this instance are being refreshed: try again once the refresh ends")
 	// ErrForbiddenAddress reports a call whose provider name resolved to an address the sign in may not reach.
 	ErrForbiddenAddress = errors.New("the provider name resolves to an address the sign in may not reach")
 	// ErrInsecureRedirect reports a provider that redirected the sign in to a target that is not https.
 	ErrInsecureRedirect = errors.New("the provider redirected the sign in to a target that is not https")
 	// ErrNoTokens reports an instance the host holds no token for.
-	ErrNoTokens = errors.New("the host holds no token for this instance: sign in again")
+	ErrNoTokens = localized.NewSentinel(clitext.HostFaultOAuthNoTokens, "the host holds no token for this instance: sign in again")
 )
 
 // Tokens are the tokens of one instance. They never leave the host except the

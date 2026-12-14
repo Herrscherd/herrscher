@@ -1,7 +1,9 @@
 package connlog
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -298,5 +300,64 @@ func TestHasCallsFailsOnALineTooLongBeforeAnyRecord(t *testing.T) {
 
 	if _, err := store.HasCalls("provider:arbor"); err == nil {
 		t.Fatal("HasCalls returned no error for a line too long before any record")
+	}
+}
+
+func recordOfLineLength(t *testing.T, length int) entry {
+	t.Helper()
+	probe, err := json.Marshal(entry{Seq: 1, Padding: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overhead := len(probe) - 1
+	return entry{Seq: 1, Padding: strings.Repeat("x", length-1-overhead)}
+}
+
+func TestAppendRefusesARecordOneByteOverTheReadLimit(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	appendAll(t, store, connection, entry{Seq: 1})
+	before, err := os.ReadFile(store.path(connection))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = store.Append(connection, recordOfLineLength(t, maxJournalLine+1))
+	if !errors.Is(err, ErrRecordTooLarge) {
+		t.Fatalf("Append = %v, want ErrRecordTooLarge", err)
+	}
+	after, err := os.ReadFile(store.path(connection))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("refused record changed the current journal")
+	}
+	if _, statErr := os.Stat(store.path(connection) + rotatedSuffix); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("refused record rotated the journal (stat: %v)", statErr)
+	}
+	records, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 1 || got[0] != 1 {
+		t.Fatalf("read %v after a refused record, want [1]", got)
+	}
+}
+
+func TestAppendAcceptsARecordAtTheReadLimitAndReadsItBack(t *testing.T) {
+	store, _ := openStore(t)
+	const connection = "provider:arbor"
+	appendAll(t, store, connection, recordOfLineLength(t, maxJournalLine), entry{Seq: 2})
+
+	records, err := store.Read(connection, 0)
+	if err != nil {
+		t.Fatalf("Read: %v, want the record at the limit read back", err)
+	}
+	if got := decodeSeqs(t, records); len(got) != 2 || got[0] != 1 || got[1] != 2 {
+		t.Fatalf("read %v, want [1 2]", got)
+	}
+	if len(records[0]) != maxJournalLine-1 {
+		t.Fatalf("record at the limit read back as %d bytes, want %d", len(records[0]), maxJournalLine-1)
 	}
 }

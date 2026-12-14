@@ -3,6 +3,7 @@ package manager
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -165,33 +166,43 @@ func TestSentinelsKeepTheirIdentityAndRenderInFrench(t *testing.T) {
 }
 
 func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
-	err := &localizedError{english: "restart failed; rollback failed", text: "red\u00e9marrage échoué ; retour arrière échoué", causes: []error{ErrNoHome, ErrSessionLimit}}
+	messages := clitext.NewMessages()
+	err := restartLostError(messages, i18n.French, "alpha", ErrNoHome, ErrSessionLimit)
 	if !errors.Is(err, ErrNoHome) || !errors.Is(err, ErrSessionLimit) {
-		t.Fatal("localizedError must expose every cause to errors.Is")
+		t.Fatal("a localized failure must expose every cause to errors.Is")
 	}
-	if got := err.Error(); got != "restart failed; rollback failed" {
-		t.Fatalf("Error() = %q, want the English text", got)
+	params := clitext.Params{clitext.ParamName: "alpha", clitext.ParamErr: ErrNoHome.Error(), clitext.ParamRollbackErr: ErrSessionLimit.Error()}
+	english, textErr := messages.Text(i18n.English, clitext.SessionSwitchRestartLost, params)
+	if textErr != nil {
+		t.Fatal(textErr)
 	}
-	if got := renderNotice(t, i18n.French, err); got != "erreur inattendue : red\u00e9marrage échoué ; retour arrière échoué" {
-		t.Fatalf("fr = %q", got)
+	if got := err.Error(); got != english {
+		t.Fatalf("Error() = %q, want the English text %q", got, english)
+	}
+	french, textErr := messages.Text(i18n.French, clitext.SessionSwitchRestartLost, params)
+	if textErr != nil {
+		t.Fatal(textErr)
+	}
+	if got := renderNotice(t, i18n.French, err); !strings.HasSuffix(got, french) {
+		t.Fatalf("fr = %q, want it to end with %q", got, french)
 	}
 }
 
 func TestLocalizedManagerErrorRendersInTheOperatorLanguage(t *testing.T) {
 	cause := errors.New("disk full")
 	h := &Handler{lang: i18n.French, messages: clitext.NewMessages()}
-	err := h.labelled("worktree", clitext.HostErrWorktree, cause)
+	err := h.failure(clitext.HostErrWorktree, clitext.Params{clitext.ParamErr: cause.Error()}, cause)
 	if err.Error() != "worktree: disk full" {
 		t.Fatalf("Error() = %q, want the English text", err.Error())
 	}
 	if !errors.Is(err, cause) {
 		t.Fatalf("the cause must stay reachable through errors.Is")
 	}
-	var localized *localizedError
-	if !errors.As(err, &localized) {
-		t.Fatalf("the error is %T, want a localizedError", err)
+	var failure failureError
+	if !errors.As(err, &failure) {
+		t.Fatalf("the error is %T, want a failureError", err)
 	}
-	notice := localized.Notice()
+	notice := failure.Notice()
 	want := clitext.For(i18n.French).Text(clitext.HostErrWorktree, clitext.Params{clitext.ParamErr: "disk full"})
 	if len(notice.Args) != 1 || fmt.Sprint(notice.Args[0].Value()) != want {
 		t.Fatalf("notice detail = %v, want %q", notice.Args, want)

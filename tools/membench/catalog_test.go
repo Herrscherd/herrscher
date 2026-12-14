@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func declaredMessageKeys(t *testing.T) []string {
@@ -124,11 +125,11 @@ func TestPluralFormsDifferBetweenOneAndMany(t *testing.T) {
 	msgs := loadCatalogue()
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		for _, key := range []msgKey{msgNotRun, msgNotStarted, msgSkippedLong} {
-			one, err := msgs.text(lang, key, params{paramCount: 1})
+			one, err := msgs.Text(lang, key, params{paramCount: 1})
 			if err != nil {
 				t.Fatalf("%s for 1 in %v: %v", key, lang, err)
 			}
-			many, err := msgs.text(lang, key, params{paramCount: 2})
+			many, err := msgs.Text(lang, key, params{paramCount: 2})
 			if err != nil {
 				t.Fatalf("%s for 2 in %v: %v", key, lang, err)
 			}
@@ -170,11 +171,11 @@ func TestFrenchWordingDiffersFromEnglish(t *testing.T) {
 			continue
 		}
 		args := sampleParams(msgKey(key))
-		english, err := msgs.text(i18n.English, msgKey(key), args)
+		english, err := msgs.Text(i18n.English, msgKey(key), args)
 		if err != nil {
 			t.Fatalf("%s in English: %v", key, err)
 		}
-		french, err := msgs.text(i18n.French, msgKey(key), args)
+		french, err := msgs.Text(i18n.French, msgKey(key), args)
 		if err != nil {
 			t.Fatalf("%s in French: %v", key, err)
 		}
@@ -197,7 +198,7 @@ func sampleParams(key msgKey) params {
 
 func checkRendered(t *testing.T, msgs catalogue, lang i18n.Language, key msgKey, args params) {
 	t.Helper()
-	text, err := msgs.text(lang, key, args)
+	text, err := msgs.Text(lang, key, args)
 	if err != nil {
 		t.Errorf("%s in %v: %v", key, lang, err)
 		return
@@ -209,7 +210,7 @@ func checkRendered(t *testing.T, msgs catalogue, lang i18n.Language, key msgKey,
 
 func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T) {
 	t.Parallel()
-	broken := catalogue{err: errors.New("locales unreadable")}
+	broken := localized.Broken(errors.New("locales unreadable"))
 	if got := failureText(broken, i18n.French, messageError{key: msgErrRun, params: params{paramRun: "arm"}}); got != string(msgErrSystem) {
 		t.Fatalf("failureText = %q, want the generic failure key %q", got, msgErrSystem)
 	}
@@ -220,12 +221,12 @@ func TestFailureTextFallsBackToTheSystemKeyWhenTheCatalogueIsBroken(t *testing.T
 
 func TestParamsMismatchKeepsTheKeyAndTheGivenNames(t *testing.T) {
 	t.Parallel()
-	_, err := loadCatalogue().text(i18n.English, msgErrRun, params{"bogus": 1})
-	var detail paramsError
-	if !errors.Is(err, errParamsMismatch) || !errors.As(err, &detail) {
+	_, err := loadCatalogue().Text(i18n.English, msgErrRun, params{"bogus": 1})
+	var detail localized.ParamsError
+	if !errors.Is(err, localized.ErrParamsMismatch) || !errors.As(err, &detail) {
 		t.Fatalf("a parameter mismatch lost its sentinel or its detail: %v", err)
 	}
-	if detail.key != msgErrRun || len(detail.given) != 1 || detail.given[0] != "bogus" {
+	if detail.Key() != msgErrRun || len(detail.Given()) != 1 || detail.Given()[0] != "bogus" {
 		t.Fatalf("the detail does not name the key and the given params: %+v", detail)
 	}
 }

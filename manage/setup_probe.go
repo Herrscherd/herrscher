@@ -16,6 +16,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -26,8 +27,8 @@ const (
 )
 
 var (
-	errNoProbeCommand = clitext.SentinelError("the check runs no command")
-	errNoProbeMessage = clitext.SentinelError("the check says nothing")
+	errNoProbeCommand = localized.CauseError("the check runs no command")
+	errNoProbeMessage = localized.CauseError("the check says nothing")
 )
 
 type probeState int

@@ -1,177 +1,358 @@
 package clitext
 
+import (
+	"maps"
+)
+
+// Host failure keys name the catalog texts of the sentinels the host returns.
+const (
+	HostFaultConversationAccount          = "cli.host.fault.conversation_account"
+	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
+	HostFaultConversationRestore          = "cli.host.fault.conversation_restore"
+	HostFaultScopeConflict                = "cli.host.fault.scope_conflict"
+	HostFaultNoRiskModel                  = "cli.host.fault.no_risk_model"
+	HostFaultAnnounceDisabled             = "cli.host.fault.announce_disabled"
+	HostFaultAnnounceNoDirect             = "cli.host.fault.announce_no_direct"
+	HostFaultAnnounceNoAddress            = "cli.host.fault.announce_no_address"
+	HostFaultAnnounceStart                = "cli.host.fault.announce_start"
+	HostFaultAnnounceStopped              = "cli.host.fault.announce_stopped"
+	HostFaultRiskUnreadable               = "cli.host.fault.risk_unreadable"
+	HostFaultWhatInvalid                  = "cli.host.fault.what_invalid"
+	HostFaultDaemonRequired               = "cli.host.fault.daemon_required"
+	HostFaultStateLockBusy                = "cli.host.fault.state_lock_busy"
+	HostFaultRewindNeedsDaemon            = "cli.host.fault.rewind_needs_daemon"
+	HostFaultForkNeedsDaemon              = "cli.host.fault.fork_needs_daemon"
+	HostFaultKeysVaultName                = "cli.host.fault.keys_vault_name"
+	HostFaultKeyVault                     = "cli.host.fault.key_vault"
+	HostFaultVaultUnknownVersion          = "cli.host.fault.vault_unknown_version"
+	HostFaultVaultKeyAbsent               = "cli.host.fault.vault_key_absent"
+	HostFaultVaultKeyringTimeout          = "cli.host.fault.vault_keyring_timeout"
+	HostFaultVaultKeyFileOpen             = "cli.host.fault.vault_key_file_open"
+	HostFaultVaultKeyNotRegular           = "cli.host.fault.vault_key_not_regular"
+	HostFaultVaultKeyLength               = "cli.host.fault.vault_key_length"
+	HostFaultVaultKeyEncoding             = "cli.host.fault.vault_key_encoding"
+	HostFaultNatsNeedsTLSURL              = "cli.host.fault.nats_needs_tls_url"
+	HostFaultNatsURLNamesNoServer         = "cli.host.fault.nats_url_names_no_server"
+	HostFaultVaultLocked                  = "cli.host.fault.vault_locked"
+	HostFaultVaultEmptySecret             = "cli.host.fault.vault_empty_secret"
+	HostFaultVaultNotFound                = "cli.host.fault.vault_not_found"
+	HostFaultVaultBadName                 = "cli.host.fault.vault_bad_name"
+	HostFaultVaultNothingToRotate         = "cli.host.fault.vault_nothing_to_rotate"
+	HostFaultVaultWriteInProgress         = "cli.host.fault.vault_write_in_progress"
+	HostFaultVaultNotPostQuantum          = "cli.host.fault.vault_not_post_quantum"
+	HostFaultVaultBadRecipient            = "cli.host.fault.vault_bad_recipient"
+	HostFaultVaultExportTooLarge          = "cli.host.fault.vault_export_too_large"
+	HostFaultVaultExportWrite             = "cli.host.fault.vault_export_write"
+	HostFaultVaultExportExists            = "cli.host.fault.vault_export_exists"
+	HostFaultTurnInFlight                 = "cli.host.fault.turn_in_flight"
+	HostFaultCheckpointNumber             = "cli.host.fault.checkpoint_number"
+	HostFaultNotCheckpointable            = "cli.host.fault.not_checkpointable"
+	HostFaultForkNoWorktree               = "cli.host.fault.fork_no_worktree"
+	HostFaultCompactUnsupported           = "cli.host.fault.compact_unsupported"
+	HostFaultBridgeGone                   = "cli.host.fault.bridge_gone"
+	HostFaultHistoryTimeout               = "cli.host.fault.history_timeout"
+	HostFaultCompactionTimeout            = "cli.host.fault.compaction_timeout"
+	HostFaultTurnQueueFull                = "cli.host.fault.turn_queue_full"
+	HostFaultTurnQueueFullAfterSend       = "cli.host.fault.turn_queue_full_after_send"
+	HostFaultDemuxStopped                 = "cli.host.fault.demux_stopped"
+	HostFaultContextBusy                  = "cli.host.fault.context_busy"
+	HostFaultTooManyEdits                 = "cli.host.fault.too_many_edits"
+	HostFaultTailnetPort                  = "cli.host.fault.tailnet_port"
+	HostFaultHealthNotReady               = "cli.host.fault.health_not_ready"
+	HostFaultNoCompactorFactory           = "cli.host.fault.no_compactor_factory"
+	HostFaultNilCompactor                 = "cli.host.fault.nil_compactor"
+	HostFaultNoCompactorPlugin            = "cli.host.fault.no_compactor_plugin"
+	HostFaultCompactQueueFull             = "cli.host.fault.compact_queue_full"
+	HostFaultWarningAbandoned             = "cli.host.fault.warning_abandoned"
+	HostFaultWarningLate                  = "cli.host.fault.warning_late"
+	HostFaultRequestNameMissing           = "cli.host.fault.request_name_missing"
+	HostFaultApproveRuleUsesRules         = "cli.host.fault.approve_rule_uses_rules"
+	HostFaultApproveAskUnauthenticated    = "cli.host.fault.approve_ask_unauthenticated"
+	HostFaultMcpHeaderUnauthenticated     = "cli.host.fault.mcp_header_unauthenticated"
+	HostFaultMcpHeaderNotYours            = "cli.host.fault.mcp_header_not_yours"
+	HostFaultMcpHeaderUnavailable         = "cli.host.fault.mcp_header_unavailable"
+	HostFaultMcpHeaderNoDaemon            = "cli.host.fault.mcp_header_no_daemon"
+	HostFaultSeedWithoutApprovalDesk      = "cli.host.fault.seed_without_approval_desk"
+	HostFaultUsageEmptyValue              = "cli.host.fault.usage_empty_value"
+	HostFaultMemoryLocateUnsupported      = "cli.host.fault.memory_locate_unsupported"
+	HostFaultMemoryForgetUnsupported      = "cli.host.fault.memory_forget_unsupported"
+	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
+	HostFaultProtocolMismatch             = "cli.host.fault.protocol_mismatch"
+	HostFaultEventProtocolMismatch        = "cli.host.fault.event_protocol_mismatch"
+	HostFaultNoGatewayPlugin              = "cli.host.fault.no_gateway_plugin"
+	HostFaultGatewayFactoryEmpty          = "cli.host.fault.gateway_factory_empty"
+	HostFaultHostNameMissing              = "cli.host.fault.host_name_missing"
+	HostFaultLocalHostReserved            = "cli.host.fault.local_host_reserved"
+	HostFaultNoMemoryPlugin               = "cli.host.fault.no_memory_plugin"
+	HostFaultPrincipalMissing             = "cli.host.fault.principal_missing"
+	HostFaultPrincipalExample             = "cli.host.fault.principal_example"
+	HostFaultLocalPrincipalRole           = "cli.host.fault.local_principal_role"
+	HostFaultUIProfileTooLarge            = "cli.host.fault.ui_profile_too_large"
+	HostFaultUIProfileNotJSON             = "cli.host.fault.ui_profile_not_json"
+	HostFaultUIProfileNoPerson            = "cli.host.fault.ui_profile_no_person"
+	HostFaultUIProfileRevisionStale       = "cli.host.fault.ui_profile_revision_stale"
+	HostFaultUICatalog                    = "cli.host.fault.ui_catalog"
+	HostFaultUIAppTooLarge                = "cli.host.fault.ui_app_too_large"
+	HostFaultUIAppNotJSON                 = "cli.host.fault.ui_app_not_json"
+	HostFaultUIAppID                      = "cli.host.fault.ui_app_id"
+	HostFaultUIAppInvalid                 = "cli.host.fault.ui_app_invalid"
+	HostFaultUIAppCollides                = "cli.host.fault.ui_app_collides"
+	HostFaultUIAppLimit                   = "cli.host.fault.ui_app_limit"
+	HostFaultUIAppExists                  = "cli.host.fault.ui_app_exists"
+	HostFaultUIAppMissing                 = "cli.host.fault.ui_app_missing"
+	HostFaultUIAppRevisionStale           = "cli.host.fault.ui_app_revision_stale"
+	HostFaultUIAppNoPerson                = "cli.host.fault.ui_app_no_person"
+	HostFaultEnvKey                       = "cli.host.fault.env_key"
+	HostFaultEnvValue                     = "cli.host.fault.env_value"
+	HostFaultEnvValueTooLong              = "cli.host.fault.env_value_too_long"
+	HostFaultEnvNoFile                    = "cli.host.fault.env_no_file"
+	HostFaultEnvNoSuchKey                 = "cli.host.fault.env_no_such_key"
+	HostFaultEnvNoSuchSecret              = "cli.host.fault.env_no_such_secret"
+	HostFaultSecretFromSession            = "cli.host.fault.secret_from_session"
+	HostFaultSettingsNoPlugin             = "cli.host.fault.settings_no_plugin"
+	HostFaultSettingsUndeclared           = "cli.host.fault.settings_undeclared"
+	HostFaultSettingsNoEnv                = "cli.host.fault.settings_no_env"
+	HostFaultSettingsNoValue              = "cli.host.fault.settings_no_value"
+	HostFaultSettingsSession              = "cli.host.fault.settings_session"
+	HostFaultSettingSecretName            = "cli.host.fault.setting_secret_name"
+	HostFaultSettingRequired              = "cli.host.fault.setting_required"
+	HostFaultSettingURL                   = "cli.host.fault.setting_url"
+	HostFaultSettingNumber                = "cli.host.fault.setting_number"
+	HostFaultSettingDuration              = "cli.host.fault.setting_duration"
+	HostFaultSettingBool                  = "cli.host.fault.setting_bool"
+	HostFaultSettingChoice                = "cli.host.fault.setting_choice"
+	HostFaultSessionOriginForged          = "cli.host.fault.session_origin_forged"
+	HostFaultEnvRequestOutside            = "cli.host.fault.env_request_outside"
+	HostFaultEnvRequestUnheard            = "cli.host.fault.env_request_unheard"
+	HostFaultEnvQuote                     = "cli.host.fault.env_quote"
+	HostFaultSelfToolsSilent              = "cli.host.fault.self_tools_silent"
+	HostFaultSourceNotSet                 = "cli.host.fault.source_not_set"
+	HostFaultWorktreeSubcommand           = "cli.host.fault.worktree_subcommand"
+	HostFaultWorktreeMaterializeRequired  = "cli.host.fault.worktree_materialize_required"
+	HostFaultWorktreeSessionsRead         = "cli.host.fault.worktree_sessions_read"
+	HostFaultSeedTimeout                  = "cli.host.fault.seed_timeout"
+	HostFaultSeedArchivedSession          = "cli.host.fault.seed_archived_session"
+	HostFaultNoBackendPlugin              = "cli.host.fault.no_backend_plugin"
+	HostFaultDefaultBackendUnset          = "cli.host.fault.default_backend_unset"
+	HostFaultHostNoneRegistered           = "cli.host.fault.host_none_registered"
+	HostFaultGatewayOnlyNoModel           = "cli.host.fault.gateway_only_no_model"
+	HostFaultFanoutNoTasks                = "cli.host.fault.fanout_no_tasks"
+	HostFaultRouteEmptyTask               = "cli.host.fault.route_empty_task"
+	HostFaultRouteNoAgent                 = "cli.host.fault.route_no_agent"
+	HostFaultSealExpectedPositive         = "cli.host.fault.seal_expected_positive"
+	HostFaultDiscoveryNoAnswer            = "cli.host.fault.discovery_no_answer"
+	HostFaultCacheLockBusy                = "cli.host.fault.cache_lock_busy"
+	HostFaultLockNotOwned                 = "cli.host.fault.lock_not_owned"
+	HostFaultLockSymlink                  = "cli.host.fault.lock_symlink"
+	HostFaultLockUnsupportedPlatform      = "cli.host.fault.lock_unsupported_platform"
+	HostFaultNoPendingChoice              = "cli.host.fault.no_pending_choice"
+	HostFaultHandoffTargets               = "cli.host.fault.handoff_targets"
+	HostFaultHandoffAgentTargets          = "cli.host.fault.handoff_agent_targets"
+	HostFaultHandoffAgentHost             = "cli.host.fault.handoff_agent_host"
+	HostFaultHandoffNoCreate              = "cli.host.fault.handoff_no_create"
+	HostFaultHandoffNoSource              = "cli.host.fault.handoff_no_source"
+	HostFaultHandoffBusy                  = "cli.host.fault.handoff_busy"
+	HostFaultHandoffQuota                 = "cli.host.fault.handoff_quota"
+	HostFaultShellRefused                 = "cli.host.fault.shell_refused"
+	HostFaultProxyUnknownChannel          = "cli.host.fault.proxy_unknown_channel"
+	HostFaultProxyDaemonAbsent            = "cli.host.fault.proxy_daemon_absent"
+	HostFaultProxyDialFailed              = "cli.host.fault.proxy_dial_failed"
+	HostFaultProxyUnsupportedPlatform     = "cli.host.fault.proxy_unsupported_platform"
+	HostFaultProxyNoHalfClose             = "cli.host.fault.proxy_no_half_close"
+	HostFaultDaemonEventsUnreachable      = "cli.host.fault.daemon_events_unreachable"
+	HostFaultDaemonInstanceUnrecorded     = "cli.host.fault.daemon_instance_unrecorded"
+	HostFaultNoRuntimeDir                 = "cli.host.fault.no_runtime_dir"
+	HostFaultIssueWebhookStopped          = "cli.host.fault.issue_webhook_stopped"
+	HostFaultIssueWebhookUndeclared       = "cli.host.fault.issue_webhook_undeclared"
+	HostFaultOrphanClaimRelease           = "cli.host.fault.orphan_claim_release"
+	HostFaultHubClosed                    = "cli.host.fault.hub_closed"
+	HostFaultSeedTimedOut                 = "cli.host.fault.seed_timed_out"
+	HostFaultStillStopping                = "cli.host.fault.still_stopping"
+	HostFaultInstanceLocked               = "cli.host.fault.instance_locked"
+	HostFaultSocketTaken                  = "cli.host.fault.socket_taken"
+	HostFaultEmptyShellCommand            = "cli.host.fault.empty_shell_command"
+	HostFaultUnknownShellSession          = "cli.host.fault.unknown_shell_session"
+	HostFaultRemoteShellSession           = "cli.host.fault.remote_shell_session"
+	HostFaultAccessRefusalTextUnavailable = "cli.host.fault.access_refusal_text_unavailable"
+)
+
+// HostErrorParams returns the params each host failure key declares.
+func HostErrorParams() map[Key][]string {
+	return maps.Clone(hostErrKeys())
+}
+
 func hostErrKeys() map[Key][]string {
 	return map[Key][]string{
-		"cli.host.fault.conversation_account":            nil,
-		"cli.host.fault.conversation_fork":               nil,
-		"cli.host.fault.conversation_restore":            nil,
-		"cli.host.fault.scope_conflict":                  nil,
-		"cli.host.fault.no_risk_model":                   nil,
-		"cli.host.fault.announce_disabled":               nil,
-		"cli.host.fault.announce_no_direct":              nil,
-		"cli.host.fault.announce_no_address":             nil,
-		"cli.host.fault.announce_start":                  nil,
-		"cli.host.fault.announce_stopped":                nil,
-		"cli.host.fault.risk_unreadable":                 {ParamChoices},
-		"cli.host.fault.what_invalid":                    {ParamChoices},
-		"cli.host.fault.daemon_required":                 nil,
-		HostFaultUnsupportedLang:                         {ParamChoices},
-		"cli.host.fault.state_lock_busy":                 nil,
-		"cli.host.fault.rewind_needs_daemon":             nil,
-		"cli.host.fault.fork_needs_daemon":               nil,
-		"cli.host.fault.keys_vault_name":                 nil,
-		"cli.host.fault.key_vault":                       nil,
-		"cli.host.fault.vault_unknown_version":           nil,
-		"cli.host.fault.vault_key_absent":                nil,
-		"cli.host.fault.vault_keyring_timeout":           nil,
-		"cli.host.fault.vault_key_file_open":             nil,
-		"cli.host.fault.vault_key_not_regular":           nil,
-		"cli.host.fault.vault_key_length":                nil,
-		"cli.host.fault.vault_key_encoding":              nil,
-		"cli.host.fault.nats_needs_tls_url":              nil,
-		"cli.host.fault.nats_url_names_no_server":        nil,
-		"cli.host.fault.vault_locked":                    nil,
-		"cli.host.fault.vault_empty_secret":              nil,
-		"cli.host.fault.vault_not_found":                 nil,
-		"cli.host.fault.vault_bad_name":                  nil,
-		"cli.host.fault.vault_nothing_to_rotate":         nil,
-		"cli.host.fault.vault_write_in_progress":         nil,
-		"cli.host.fault.vault_not_post_quantum":          nil,
-		"cli.host.fault.vault_bad_recipient":             nil,
-		"cli.host.fault.vault_export_too_large":          nil,
-		"cli.host.fault.vault_export_write":              nil,
-		"cli.host.fault.vault_export_exists":             nil,
-		"cli.host.fault.turn_in_flight":                  nil,
-		"cli.host.fault.checkpoint_number":               nil,
-		"cli.host.fault.not_checkpointable":              nil,
-		"cli.host.fault.fork_no_worktree":                nil,
-		"cli.host.fault.compact_unsupported":             nil,
-		"cli.host.fault.bridge_gone":                     nil,
-		"cli.host.fault.history_timeout":                 nil,
-		"cli.host.fault.compaction_timeout":              nil,
-		"cli.host.fault.turn_queue_full":                 nil,
-		"cli.host.fault.turn_queue_full_after_send":      nil,
-		"cli.host.fault.demux_stopped":                   nil,
-		"cli.host.fault.context_busy":                    nil,
-		"cli.host.fault.too_many_edits":                  nil,
-		"cli.host.fault.tailnet_port":                    nil,
-		"cli.host.fault.health_not_ready":                nil,
-		"cli.host.fault.no_compactor_factory":            nil,
-		"cli.host.fault.nil_compactor":                   nil,
-		"cli.host.fault.no_compactor_plugin":             nil,
-		"cli.host.fault.compact_queue_full":              nil,
-		"cli.host.fault.warning_abandoned":               nil,
-		"cli.host.fault.warning_late":                    nil,
-		"cli.host.fault.request_name_missing":            nil,
-		HostFaultApproveModeUsage:                        {ParamModes},
-		HostFaultApproveModeUnknown:                      {ParamMode, ParamModes},
-		"cli.host.fault.approve_rule_uses_rules":         nil,
-		"cli.host.fault.approve_ask_unauthenticated":     nil,
-		"cli.host.fault.mcp_header_unauthenticated":      nil,
-		"cli.host.fault.mcp_header_not_yours":            nil,
-		"cli.host.fault.mcp_header_unavailable":          nil,
-		"cli.host.fault.mcp_header_no_daemon":            nil,
-		"cli.host.fault.seed_without_approval_desk":      nil,
-		"cli.host.fault.usage_empty_value":               nil,
-		"cli.host.fault.memory_locate_unsupported":       nil,
-		"cli.host.fault.memory_forget_unsupported":       nil,
-		"cli.host.fault.command_socket_empty":            nil,
-		"cli.host.fault.protocol_mismatch":               nil,
-		"cli.host.fault.event_protocol_mismatch":         nil,
-		"cli.host.fault.no_gateway_plugin":               nil,
-		"cli.host.fault.gateway_factory_empty":           nil,
-		"cli.host.fault.host_name_missing":               nil,
-		"cli.host.fault.local_host_reserved":             nil,
-		"cli.host.fault.no_memory_plugin":                nil,
-		"cli.host.fault.principal_missing":               nil,
-		"cli.host.fault.principal_example":               nil,
-		"cli.host.fault.local_principal_role":            nil,
-		"cli.host.fault.ui_profile_too_large":            nil,
-		"cli.host.fault.ui_profile_not_json":             nil,
-		"cli.host.fault.ui_profile_no_person":            nil,
-		"cli.host.fault.ui_profile_revision_stale":       nil,
-		"cli.host.fault.ui_catalog":                      nil,
-		"cli.host.fault.ui_app_too_large":                nil,
-		"cli.host.fault.ui_app_not_json":                 nil,
-		"cli.host.fault.ui_app_id":                       nil,
-		"cli.host.fault.ui_app_invalid":                  nil,
-		"cli.host.fault.ui_app_collides":                 nil,
-		"cli.host.fault.ui_app_limit":                    nil,
-		"cli.host.fault.ui_app_exists":                   nil,
-		"cli.host.fault.ui_app_missing":                  nil,
-		"cli.host.fault.ui_app_revision_stale":           nil,
-		"cli.host.fault.ui_app_no_person":                nil,
-		"cli.host.fault.env_key":                         nil,
-		"cli.host.fault.env_value":                       nil,
-		"cli.host.fault.env_value_too_long":              nil,
-		"cli.host.fault.env_no_file":                     nil,
-		"cli.host.fault.env_no_such_key":                 nil,
-		"cli.host.fault.env_no_such_secret":              nil,
-		"cli.host.fault.secret_from_session":             nil,
-		"cli.host.fault.settings_no_plugin":              nil,
-		"cli.host.fault.settings_undeclared":             nil,
-		"cli.host.fault.settings_no_env":                 nil,
-		"cli.host.fault.settings_no_value":               nil,
-		"cli.host.fault.settings_session":                nil,
-		"cli.host.fault.setting_secret_name":             nil,
-		"cli.host.fault.setting_required":                nil,
-		"cli.host.fault.setting_url":                     nil,
-		"cli.host.fault.setting_number":                  nil,
-		"cli.host.fault.setting_duration":                nil,
-		"cli.host.fault.setting_bool":                    nil,
-		"cli.host.fault.setting_choice":                  nil,
-		"cli.host.fault.session_origin_forged":           nil,
-		"cli.host.fault.env_request_outside":             nil,
-		"cli.host.fault.env_request_unheard":             nil,
-		"cli.host.fault.env_quote":                       nil,
-		"cli.host.fault.self_tools_silent":               nil,
-		"cli.host.fault.source_not_set":                  nil,
-		"cli.host.fault.worktree_subcommand":             nil,
-		"cli.host.fault.worktree_materialize_required":   nil,
-		"cli.host.fault.worktree_sessions_read":          nil,
-		"cli.host.fault.seed_timeout":                    nil,
-		"cli.host.fault.seed_archived_session":           nil,
-		"cli.host.fault.no_backend_plugin":               nil,
-		"cli.host.fault.default_backend_unset":           nil,
-		"cli.host.fault.host_none_registered":            nil,
-		"cli.host.fault.gateway_only_no_model":           nil,
-		"cli.host.fault.fanout_no_tasks":                 nil,
-		"cli.host.fault.route_empty_task":                nil,
-		"cli.host.fault.route_no_agent":                  nil,
-		"cli.host.fault.seal_expected_positive":          nil,
-		"cli.host.fault.discovery_no_answer":             nil,
-		"cli.host.fault.cache_lock_busy":                 nil,
-		"cli.host.fault.lock_not_owned":                  nil,
-		"cli.host.fault.lock_symlink":                    nil,
-		"cli.host.fault.lock_unsupported_platform":       nil,
-		"cli.host.fault.no_pending_choice":               nil,
-		"cli.host.fault.handoff_targets":                 nil,
-		"cli.host.fault.handoff_agent_targets":           nil,
-		"cli.host.fault.handoff_agent_host":              nil,
-		"cli.host.fault.handoff_no_create":               nil,
-		"cli.host.fault.handoff_no_source":               nil,
-		"cli.host.fault.handoff_busy":                    nil,
-		"cli.host.fault.handoff_quota":                   nil,
-		"cli.host.fault.shell_refused":                   nil,
-		"cli.host.fault.proxy_unknown_channel":           nil,
-		"cli.host.fault.proxy_daemon_absent":             nil,
-		"cli.host.fault.proxy_dial_failed":               nil,
-		"cli.host.fault.proxy_unsupported_platform":      nil,
-		"cli.host.fault.proxy_no_half_close":             nil,
-		"cli.host.fault.daemon_events_unreachable":       nil,
-		"cli.host.fault.daemon_instance_unrecorded":      nil,
-		"cli.host.fault.no_runtime_dir":                  nil,
-		"cli.host.fault.issue_webhook_stopped":           nil,
-		"cli.host.fault.issue_webhook_undeclared":        nil,
-		"cli.host.fault.orphan_claim_release":            nil,
-		"cli.host.fault.hub_closed":                      nil,
-		"cli.host.fault.seed_timed_out":                  nil,
-		"cli.host.fault.still_stopping":                  nil,
-		"cli.host.fault.instance_locked":                 nil,
-		"cli.host.fault.socket_taken":                    nil,
-		"cli.host.fault.empty_shell_command":             nil,
-		"cli.host.fault.unknown_shell_session":           nil,
-		"cli.host.fault.remote_shell_session":            nil,
-		"cli.host.fault.access_refusal_text_unavailable": nil,
+		HostFaultConversationAccount:          nil,
+		HostFaultConversationFork:             nil,
+		HostFaultConversationRestore:          nil,
+		HostFaultScopeConflict:                nil,
+		HostFaultNoRiskModel:                  nil,
+		HostFaultAnnounceDisabled:             nil,
+		HostFaultAnnounceNoDirect:             nil,
+		HostFaultAnnounceNoAddress:            nil,
+		HostFaultAnnounceStart:                nil,
+		HostFaultAnnounceStopped:              nil,
+		HostFaultRiskUnreadable:               {ParamChoices},
+		HostFaultWhatInvalid:                  {ParamChoices},
+		HostFaultDaemonRequired:               nil,
+		HostFaultUnsupportedLang:              {ParamChoices},
+		HostFaultStateLockBusy:                nil,
+		HostFaultRewindNeedsDaemon:            nil,
+		HostFaultForkNeedsDaemon:              nil,
+		HostFaultKeysVaultName:                nil,
+		HostFaultKeyVault:                     nil,
+		HostFaultVaultUnknownVersion:          nil,
+		HostFaultVaultKeyAbsent:               nil,
+		HostFaultVaultKeyringTimeout:          nil,
+		HostFaultVaultKeyFileOpen:             nil,
+		HostFaultVaultKeyNotRegular:           nil,
+		HostFaultVaultKeyLength:               nil,
+		HostFaultVaultKeyEncoding:             nil,
+		HostFaultNatsNeedsTLSURL:              nil,
+		HostFaultNatsURLNamesNoServer:         nil,
+		HostFaultVaultLocked:                  nil,
+		HostFaultVaultEmptySecret:             nil,
+		HostFaultVaultNotFound:                nil,
+		HostFaultVaultBadName:                 nil,
+		HostFaultVaultNothingToRotate:         nil,
+		HostFaultVaultWriteInProgress:         nil,
+		HostFaultVaultNotPostQuantum:          nil,
+		HostFaultVaultBadRecipient:            nil,
+		HostFaultVaultExportTooLarge:          nil,
+		HostFaultVaultExportWrite:             nil,
+		HostFaultVaultExportExists:            nil,
+		HostFaultTurnInFlight:                 nil,
+		HostFaultCheckpointNumber:             nil,
+		HostFaultNotCheckpointable:            nil,
+		HostFaultForkNoWorktree:               nil,
+		HostFaultCompactUnsupported:           nil,
+		HostFaultBridgeGone:                   nil,
+		HostFaultHistoryTimeout:               nil,
+		HostFaultCompactionTimeout:            nil,
+		HostFaultTurnQueueFull:                nil,
+		HostFaultTurnQueueFullAfterSend:       nil,
+		HostFaultDemuxStopped:                 nil,
+		HostFaultContextBusy:                  nil,
+		HostFaultTooManyEdits:                 nil,
+		HostFaultTailnetPort:                  nil,
+		HostFaultHealthNotReady:               nil,
+		HostFaultNoCompactorFactory:           nil,
+		HostFaultNilCompactor:                 nil,
+		HostFaultNoCompactorPlugin:            nil,
+		HostFaultCompactQueueFull:             nil,
+		HostFaultWarningAbandoned:             nil,
+		HostFaultWarningLate:                  nil,
+		HostFaultRequestNameMissing:           nil,
+		HostFaultApproveModeUsage:             {ParamModes},
+		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
+		HostFaultApproveRuleUsesRules:         nil,
+		HostFaultApproveAskUnauthenticated:    nil,
+		HostFaultMcpHeaderUnauthenticated:     nil,
+		HostFaultMcpHeaderNotYours:            nil,
+		HostFaultMcpHeaderUnavailable:         nil,
+		HostFaultMcpHeaderNoDaemon:            nil,
+		HostFaultSeedWithoutApprovalDesk:      nil,
+		HostFaultUsageEmptyValue:              nil,
+		HostFaultMemoryLocateUnsupported:      nil,
+		HostFaultMemoryForgetUnsupported:      nil,
+		HostFaultCommandSocketEmpty:           nil,
+		HostFaultProtocolMismatch:             nil,
+		HostFaultEventProtocolMismatch:        nil,
+		HostFaultNoGatewayPlugin:              nil,
+		HostFaultGatewayFactoryEmpty:          nil,
+		HostFaultHostNameMissing:              nil,
+		HostFaultLocalHostReserved:            nil,
+		HostFaultNoMemoryPlugin:               nil,
+		HostFaultPrincipalMissing:             nil,
+		HostFaultPrincipalExample:             nil,
+		HostFaultLocalPrincipalRole:           nil,
+		HostFaultUIProfileTooLarge:            nil,
+		HostFaultUIProfileNotJSON:             nil,
+		HostFaultUIProfileNoPerson:            nil,
+		HostFaultUIProfileRevisionStale:       nil,
+		HostFaultUICatalog:                    nil,
+		HostFaultUIAppTooLarge:                nil,
+		HostFaultUIAppNotJSON:                 nil,
+		HostFaultUIAppID:                      nil,
+		HostFaultUIAppInvalid:                 nil,
+		HostFaultUIAppCollides:                nil,
+		HostFaultUIAppLimit:                   nil,
+		HostFaultUIAppExists:                  nil,
+		HostFaultUIAppMissing:                 nil,
+		HostFaultUIAppRevisionStale:           nil,
+		HostFaultUIAppNoPerson:                nil,
+		HostFaultEnvKey:                       nil,
+		HostFaultEnvValue:                     nil,
+		HostFaultEnvValueTooLong:              nil,
+		HostFaultEnvNoFile:                    nil,
+		HostFaultEnvNoSuchKey:                 nil,
+		HostFaultEnvNoSuchSecret:              nil,
+		HostFaultSecretFromSession:            nil,
+		HostFaultSettingsNoPlugin:             nil,
+		HostFaultSettingsUndeclared:           nil,
+		HostFaultSettingsNoEnv:                nil,
+		HostFaultSettingsNoValue:              nil,
+		HostFaultSettingsSession:              nil,
+		HostFaultSettingSecretName:            nil,
+		HostFaultSettingRequired:              nil,
+		HostFaultSettingURL:                   nil,
+		HostFaultSettingNumber:                nil,
+		HostFaultSettingDuration:              nil,
+		HostFaultSettingBool:                  nil,
+		HostFaultSettingChoice:                nil,
+		HostFaultSessionOriginForged:          nil,
+		HostFaultEnvRequestOutside:            nil,
+		HostFaultEnvRequestUnheard:            nil,
+		HostFaultEnvQuote:                     nil,
+		HostFaultSelfToolsSilent:              nil,
+		HostFaultSourceNotSet:                 nil,
+		HostFaultWorktreeSubcommand:           nil,
+		HostFaultWorktreeMaterializeRequired:  nil,
+		HostFaultWorktreeSessionsRead:         nil,
+		HostFaultSeedTimeout:                  nil,
+		HostFaultSeedArchivedSession:          nil,
+		HostFaultNoBackendPlugin:              nil,
+		HostFaultDefaultBackendUnset:          nil,
+		HostFaultHostNoneRegistered:           nil,
+		HostFaultGatewayOnlyNoModel:           nil,
+		HostFaultFanoutNoTasks:                nil,
+		HostFaultRouteEmptyTask:               nil,
+		HostFaultRouteNoAgent:                 nil,
+		HostFaultSealExpectedPositive:         nil,
+		HostFaultDiscoveryNoAnswer:            nil,
+		HostFaultCacheLockBusy:                nil,
+		HostFaultLockNotOwned:                 nil,
+		HostFaultLockSymlink:                  nil,
+		HostFaultLockUnsupportedPlatform:      nil,
+		HostFaultNoPendingChoice:              nil,
+		HostFaultHandoffTargets:               nil,
+		HostFaultHandoffAgentTargets:          nil,
+		HostFaultHandoffAgentHost:             nil,
+		HostFaultHandoffNoCreate:              nil,
+		HostFaultHandoffNoSource:              nil,
+		HostFaultHandoffBusy:                  nil,
+		HostFaultHandoffQuota:                 nil,
+		HostFaultShellRefused:                 nil,
+		HostFaultProxyUnknownChannel:          nil,
+		HostFaultProxyDaemonAbsent:            nil,
+		HostFaultProxyDialFailed:              nil,
+		HostFaultProxyUnsupportedPlatform:     nil,
+		HostFaultProxyNoHalfClose:             nil,
+		HostFaultDaemonEventsUnreachable:      nil,
+		HostFaultDaemonInstanceUnrecorded:     nil,
+		HostFaultNoRuntimeDir:                 nil,
+		HostFaultIssueWebhookStopped:          nil,
+		HostFaultIssueWebhookUndeclared:       nil,
+		HostFaultOrphanClaimRelease:           nil,
+		HostFaultHubClosed:                    nil,
+		HostFaultSeedTimedOut:                 nil,
+		HostFaultStillStopping:                nil,
+		HostFaultInstanceLocked:               nil,
+		HostFaultSocketTaken:                  nil,
+		HostFaultEmptyShellCommand:            nil,
+		HostFaultUnknownShellSession:          nil,
+		HostFaultRemoteShellSession:           nil,
+		HostFaultAccessRefusalTextUnavailable: nil,
 	}
 }

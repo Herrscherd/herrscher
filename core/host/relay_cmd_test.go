@@ -159,7 +159,7 @@ func TestRemovingAConnectionThroughItsVerbEndsItsGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := reg.Dispatch(t.Context(), []string{"connection", "remove", "testbackend:work"}); err != nil {
+	if _, err := reg.Dispatch(withLocalPrincipal(t.Context()), []string{"connection", "remove", "testbackend:work"}); err != nil {
 		t.Fatalf("connection remove: %v", err)
 	}
 	if left := relay.revoke("testbackend:work", ""); left != 0 {

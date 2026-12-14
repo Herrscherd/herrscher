@@ -28,24 +28,33 @@ func (h *Handler) sessionSetModeRun(ctx context.Context, input contracts.Input) 
 	}
 	rawMode, _ := input.Lookup("mode")
 	mode := strings.TrimSpace(rawMode)
-	if mode == "" {
-		return contracts.Result{}, &UnknownApprovalModeError{Mode: mode}
-	}
-	if err := validateApprovalsMode(mode); err != nil {
+	sess, err := CheckSessionMode(h.st, h.gate, name, mode)
+	if err != nil {
 		return contracts.Result{}, err
 	}
-	sess, ok := h.st.FindSession(name)
-	if !ok {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
-	}
 	gate := h.gateFor(sess.Vendor)
-	if parsed, _ := approval.ParseMode(mode); parsed == approval.ModePlan && !gate.enforced {
-		return contracts.Result{}, &planUnsupportedError{Session: name, Vendor: sess.Vendor, Why: gate.why}
-	}
 	if err := h.persisted(func() error { return h.st.SetSessionApprovals(name, mode) }); err != nil {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(h.setModeReply(sess, mode, gate) + h.hookAfterMode(ctx, sess, gate)), nil
+}
+
+// CheckSessionMode returns the session named name when it may take mode, and the refusal otherwise: an unknown mode, a missing session, or plan on a backend that cannot enforce it.
+func CheckSessionMode(store *state.State, resolve GateResolver, name, mode string) (state.Session, error) {
+	parsed, ok := approval.ParseMode(mode)
+	if !ok {
+		return state.Session{}, &UnknownApprovalModeError{Mode: mode}
+	}
+	sess, found := store.FindSession(name)
+	if !found {
+		return state.Session{}, &SessionNotFoundError{Name: name}
+	}
+	if parsed == approval.ModePlan {
+		if gate := gateOf(resolve, sess.Vendor); !gate.enforced {
+			return state.Session{}, &planUnsupportedError{Session: name, Vendor: sess.Vendor, Why: gate.why}
+		}
+	}
+	return sess, nil
 }
 
 // HookApprovals writes the approval hook of the session named name once its approval mode changed, and returns the warning to append to the reply when the session stays ungated.

@@ -1,0 +1,73 @@
+package host
+
+import (
+	"context"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const departureOrgName = "vsk"
+
+func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t *testing.T) {
+	st := connectionTestState(t)
+	if err := st.AddPerson(state.Person{ID: choiceAlice, Name: choiceAlice, Identities: []string{choiceAlice}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateOrg(departureOrgName, choiceAlice); err != nil {
+		t.Fatal(err)
+	}
+	const successorDigest = "successor-admin"
+	if err := st.IssueInvite(departureOrgName, state.OrgRoleAdmin, choiceAlice, state.InviteDigest(successorDigest), time.Now().Add(time.Hour), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.AcceptInvite(state.InviteDigest(successorDigest), "bob", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AttachConnection(choiceOrgConn, backendfixture.Kind, state.LocalPersonID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MoveConnectionToOrg(choiceOrgConn, departureOrgName); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSession(state.Session{Name: choiceSession, Person: choiceAlice, Vendor: backendfixture.Kind, Connection: choiceOrgConn}); err != nil {
+		t.Fatal(err)
+	}
+
+	toBridge := make(chan contracts.Event, 4)
+	fromBridge := make(chan contracts.Event, 4)
+	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), choiceSession, nil, toBridge, fromBridge, io.Discard)
+	d.keepsAccess = sessionKeepsAccess(st, choiceSession)
+	var tapped []contracts.Event
+	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	ctx := context.Background()
+
+	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {
+		t.Fatal("the first turn was refused while the person was still a member")
+	}
+	if err := st.LeaveOrg(departureOrgName, choiceAlice); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "second", TurnID: newTurnID()}}); started {
+		t.Fatal("a turn started after the person left the organisation that owns the connection")
+	}
+	if !hasStoppedStatus(tapped, choiceSession) {
+		t.Fatalf("no status naming session %q was emitted after the refusal: %+v", choiceSession, tapped)
+	}
+}
+
+func hasStoppedStatus(events []contracts.Event, session string) bool {
+	for index := range events {
+		if events[index].T == eventwire.EventStatus && strings.Contains(events[index].Text, session) {
+			return true
+		}
+	}
+	return false
+}

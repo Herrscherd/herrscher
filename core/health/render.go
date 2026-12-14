@@ -201,6 +201,8 @@ func groupKey(group Group) clitext.Key {
 		return clitext.HealthGroupKeys
 	case GroupForge:
 		return clitext.HealthGroupForge
+	case GroupInterfaces:
+		return clitext.HealthGroupInterfaces
 	}
 	return ""
 }

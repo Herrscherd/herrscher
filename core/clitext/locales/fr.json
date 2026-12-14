@@ -2597,7 +2597,7 @@
   {
     "id": "cli.help.cmd.approve.mode",
     "description": "Help of the command approve mode",
-    "other": "régler la posture d'une session : ask (défaut), accept-edits, plan, auto, bypass, strict, ou smart (un modèle évalue chaque appel)"
+    "other": "régler la posture d'une session : {{.Modes}} ; ask est le défaut, et smart demande à un modèle d'évaluer chaque appel"
   },
   {
     "id": "cli.help.param.approve.allow.id",
@@ -2657,7 +2657,7 @@
   {
     "id": "cli.help.param.approve.mode.mode",
     "description": "Help of the --mode param of the command approve mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict | smart ; accepte aussi un second argument nu"
+    "other": "{{.Modes}} ; accepte aussi un second argument nu"
   },
   {
     "id": "cli.help.cmd.session.create",
@@ -2712,7 +2712,7 @@
   {
     "id": "cli.help.cmd.session.set_mode",
     "description": "Help of the command session set-mode",
-    "other": "régler la posture d'approbation d'une session en direct : ask (manuel), accept-edits, plan (lecture seule), auto (les règles de refus tiennent), bypass"
+    "other": "régler la posture d'approbation d'une session en direct : {{.Modes}} ; ask demande confirmation pour chaque appel, plan est en lecture seule, auto laisse tenir les règles de refus, smart demande à un modèle d'évaluer chaque appel"
   },
   {
     "id": "cli.help.cmd.session.get_mode",
@@ -2852,7 +2852,7 @@
   {
     "id": "cli.help.param.session.create.approvals",
     "description": "Help of the --approvals param of the command session create",
-    "other": "posture d'approbation : ask (défaut), accept-edits, plan, auto, bypass, strict (voir `approve rule`)"
+    "other": "posture d'approbation : {{.Modes}} (ask est le défaut, voir `approve rule`)"
   },
   {
     "id": "cli.help.param.session.create.memory-project",
@@ -3027,7 +3027,7 @@
   {
     "id": "cli.help.param.session.set_mode.mode",
     "description": "Help of the --mode param of the command session set-mode",
-    "other": "ask | accept-edits | plan | auto | bypass | strict"
+    "other": "{{.Modes}}"
   },
   {
     "id": "cli.help.param.session.get_mode.name",
@@ -4028,8 +4028,13 @@
   },
   {
     "id": "cli.host.fault.approve_mode_usage",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage)",
-    "other": "usage : approve mode <session> <ask|bypass|strict|smart>"
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage), Modes est la liste des modes séparés par |",
+    "other": "usage : approve mode <session> <{{.Modes}}>"
+  },
+  {
+    "id": "cli.host.fault.approve_mode_unknown",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode, mode inconnu), Mode est le mode demandé, Modes la liste des modes séparés par des virgules",
+    "other": "mode inconnu « {{.Mode}} » : {{.Modes}}"
   },
   {
     "id": "cli.host.fault.approve_rule_uses_rules",
@@ -6329,6 +6334,11 @@
     "id": "cli.health.group.forge",
     "description": "Nom du groupe forge de code dans health",
     "other": "forge de code"
+  },
+  {
+    "id": "cli.health.group.interfaces",
+    "description": "Nom du groupe des interfaces de plugin dans health",
+    "other": "interfaces de plugin"
   },
   {
     "id": "cli.health.facts.forge_source",
@@ -10083,6 +10093,11 @@
     "other": "herrscher : la connexion n'est pas partagée avec cette personne : son propriétaire la partage avec `herrscher connection share`"
   },
   {
+    "id": "cli.host.fault.connection_not_member",
+    "description": "Partage : cli.host.fault.connection_not_member",
+    "other": "herrscher : cette connexion appartient à une organisation, et seuls ses membres peuvent la demander ou l'utiliser : rejoignez à nouveau l'organisation pour y accéder"
+  },
+  {
     "id": "cli.host.fault.connection_raw_level",
     "description": "Partage : cli.host.fault.connection_raw_level",
     "other": "herrscher : cette connexion ne remet son jeton brut qu'à son propriétaire ou à un partage administrer : le proxy de clés ne tourne pas, ou le backend ne déclare pas l'upstream et la passerelle qu'il pourrait restreindre"
@@ -10373,6 +10388,11 @@
     "other": "cet appelant n'est relié à aucune personne, il n'a donc pas de profil d'interface : reliez-le avec `person link`"
   },
   {
+    "id": "cli.host.fault.ui_catalog",
+    "description": "Error of a host command shown to the operator (plugin catalog unreadable or too large)",
+    "other": "le catalogue du plugin est illisible ou dépasse 256 KiB"
+  },
+  {
     "id": "cli.usage.group.access",
     "description": "Titre des commandes sur les machines et les accès",
     "other": "MACHINES ET ACCÈS"
@@ -10416,6 +10436,11 @@
     "id": "cli.usage.connection.verbs",
     "description": "Ligne d'usage : les verbes de connexion",
     "other": "connexions d'un fournisseur pour un propriétaire"
+  },
+  {
+    "id": "cli.usage.org.verbs",
+    "description": "Ligne d'usage : les verbes d'organisation",
+    "other": "organisations, leurs membres et leur usage"
   },
   {
     "id": "cli.usage.device.verbs",
@@ -10506,5 +10531,150 @@
     "id": "cli.host.fault.connection_request_level",
     "description": "Erreur de demande de connexion avec un niveau --access inconnu, Levels liste les niveaux proposés",
     "other": "herrscher : niveau inconnu pour cette connexion, les niveaux sont lire, écrire, envoyer et administrer"
+  },
+  {
+    "id": "cli.help.cmd.org.create",
+    "description": "Aide de la commande org create",
+    "other": "crée une organisation ; vous en devenez l'admin"
+  },
+  {
+    "id": "cli.help.cmd.org.invite",
+    "description": "Aide de la commande org invite",
+    "other": "crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent"
+  },
+  {
+    "id": "cli.help.cmd.org.join",
+    "description": "Aide de la commande org join",
+    "other": "rejoint une organisation avec un jeton d'invitation"
+  },
+  {
+    "id": "cli.help.cmd.org.members",
+    "description": "Aide de la commande org members",
+    "other": "liste les membres d'une organisation et leurs rôles"
+  },
+  {
+    "id": "cli.help.cmd.org.usage",
+    "description": "Aide de la commande org usage",
+    "other": "afficher les appels et la dépense des connexions d'une organisation, par connexion et par membre (admins) ; un membre ne voit que les siens"
+  },
+  {
+    "id": "cli.help.cmd.org.leave",
+    "description": "Aide de la commande org leave",
+    "other": "quitte une organisation ; vos connexions restent à vous, celles de l'organisation restent à elle"
+  },
+  {
+    "id": "cli.help.cmd.connection.move",
+    "description": "Aide de la commande connection move",
+    "other": "confie une connexion à une organisation : connection move <connexion> --to org:<nom>"
+  },
+  {
+    "id": "cli.help.param.org.name",
+    "description": "Aide, paramètre du nom d'une organisation",
+    "other": "le nom de l'organisation, sans espace ni deux-points"
+  },
+  {
+    "id": "cli.help.param.org.member",
+    "description": "Aide, paramètre du membre affiché par org usage",
+    "other": "le membre à afficher : admins seulement ; un membre ne peut afficher que lui-même"
+  },
+  {
+    "id": "cli.help.param.org.role",
+    "description": "Aide, paramètre du rôle d'une invitation",
+    "other": "le rôle de l'invité : admin ou membre (membre par défaut)"
+  },
+  {
+    "id": "cli.help.param.connection.to",
+    "description": "Aide, paramètre de la cible de connection move",
+    "other": "l'organisation qui reçoit la connexion, sous la forme org:<nom>"
+  },
+  {
+    "id": "cli.host.org.created",
+    "description": "Réponse de org create, une organisation a été créée",
+    "other": "organisation {{.Name}} créée ; vous en êtes l'admin"
+  },
+  {
+    "id": "cli.host.org.invited",
+    "description": "Réponse de org invite, un lien d'invitation a été créé",
+    "other": "invitation à {{.Name}} en tant que {{.Role}}, valide jusqu'au {{.Expires}} : herrscher org join {{.Token}}"
+  },
+  {
+    "id": "cli.host.org.joined",
+    "description": "Réponse de org join, la personne a rejoint l'organisation",
+    "other": "a rejoint {{.Name}} en tant que {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.member_row",
+    "description": "Ligne de org members, un membre et son rôle",
+    "other": "{{.Person}}  {{.Role}}"
+  },
+  {
+    "id": "cli.host.org.usage.connection_row",
+    "description": "Ligne de org usage, une connexion de l'organisation",
+    "other": "connexion {{.Connection}} : {{.Calls}} appels, {{.In}} entrées, {{.Out}} sorties, {{.Cost}} $"
+  },
+  {
+    "id": "cli.host.org.usage.member_row",
+    "description": "Ligne de org usage, un membre de l'organisation",
+    "other": "membre {{.Person}} : {{.Calls}} appels, {{.In}} entrées, {{.Out}} sorties, {{.Cost}} $"
+  },
+  {
+    "id": "cli.host.org.usage.empty",
+    "description": "Réponse de org usage quand rien n'a été enregistré",
+    "other": "aucun usage enregistré pour cette organisation sur cette période"
+  },
+  {
+    "id": "cli.host.org.left",
+    "description": "Réponse de org leave, la personne a quitté l'organisation",
+    "other": "a quitté {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.org.remove",
+    "description": "Aide de la commande org remove",
+    "other": "retire un membre d'une organisation (admins seulement) ; ses connexions restent à l'organisation"
+  },
+  {
+    "id": "cli.host.org.member_removed",
+    "description": "Réponse de org remove, la personne a été retirée",
+    "other": "{{.Person}} retiré de {{.Name}}"
+  },
+  {
+    "id": "cli.host.org.invite_warning",
+    "description": "Avertissement affiché après une invitation : le jeton donne accès à son détenteur",
+    "other": "attention : le jeton ci-dessus donne accès à qui le détient ; envoyez-le en privé, jamais dans un canal partagé"
+  },
+  {
+    "id": "cli.host.connection.moved",
+    "description": "Réponse de connection move, la connexion change de propriétaire",
+    "other": "{{.ID}} appartient désormais à {{.Owner}}"
+  },
+  {
+    "id": "cli.whoami.org_list",
+    "description": "Ligne de whoami qui nomme les organisations de la personne",
+    "other": "organisations : {{.Names}}"
+  },
+  {
+    "id": "cli.host.fault.org_operand",
+    "description": "Erreur d'un verbe org : l'opérande d'organisation manque ou est mal formé",
+    "other": "herrscher : un opérande d'organisation manque ou est mal formé"
+  },
+  {
+    "id": "cli.host.fault.org_member_operand",
+    "description": "Erreur de org remove : le membre à retirer manque",
+    "other": "herrscher : nommez le membre à retirer, par son identifiant, après l'organisation"
+  },
+  {
+    "id": "cli.host.fault.connection_move",
+    "description": "Erreur de connection move : seul le propriétaire ou un admin de l'organisation propriétaire peut déplacer",
+    "other": "herrscher : déplacer une connexion demande son propriétaire, ou un admin de l'organisation qui la possède : un partage ne déplace jamais rien"
+  },
+  {
+    "id": "cli.host.fault.org_role_word",
+    "description": "Erreur d'un verbe org : le mot de rôle n'est ni admin ni membre",
+    "other": "herrscher : le rôle d'organisation n'est ni admin ni membre"
+  },
+  {
+    "id": "cli.host.fault.org_target_wrong",
+    "description": "Erreur de connection move : la cible n'est pas une organisation écrite org:<nom>",
+    "other": "herrscher : la cible du déplacement est une organisation écrite org:<nom>"
   }
 ]

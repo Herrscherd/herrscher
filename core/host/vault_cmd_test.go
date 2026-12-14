@@ -35,7 +35,9 @@ func vaultVerbsFor(stdin string) []contracts.Cmd {
 
 func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	for _, cmd := range vaultVerbsFor(stdin) {
+	verbs := vaultVerbsFor(stdin)
+	for index := range verbs {
+		cmd := &verbs[index]
 		if cmd.Path[1] != verb {
 			continue
 		}

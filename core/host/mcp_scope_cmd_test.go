@@ -50,8 +50,10 @@ func scopeRegistry(t *testing.T, probe mcpProbe, refresher mcpRefresher) (map[st
 	}
 	agents := singleAgent{name: "builder", home: t.TempDir()}
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, agents, refresher, testKeeper(t), nil) {
-		cmds[cmd.Path[1]] = cmd
+	verbs := mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, agents, refresher, testKeeper(t), nil)
+	for index := range verbs {
+		cmd := &verbs[index]
+		cmds[cmd.Path[1]] = *cmd
 	}
 	return cmds, store
 }

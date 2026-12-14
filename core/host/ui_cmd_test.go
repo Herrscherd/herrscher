@@ -149,7 +149,8 @@ func uiAction(t *testing.T, kind string, verb ...string) contracts.Plugin {
 func uiContributionKinds(cmds []contracts.Cmd, contributed, hostedConnectors []string, plugins []contracts.Plugin) string {
 	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
 	owners := verbOwners{contributed: isContributed, hostedConnectors: hostedConnectors}
-	got := uiBundlesOf(uiServedBy(cmds, owners, plugins, slog.New(slog.DiscardHandler)))
+	served, _ := uiServedBy(cmds, owners, plugins, slog.New(slog.DiscardHandler))
+	got := uiBundlesOf(served)
 	kinds := make([]string, 0, len(got))
 	for index := range got {
 		kinds = append(kinds, got[index].Kind)
@@ -161,11 +162,11 @@ func uiNoop(context.Context, contracts.Input) (contracts.Result, error) {
 	return contracts.Result{}, nil
 }
 
-func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrASharedReadVerb(t *testing.T) {
+func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *testing.T) {
 	cmds := []contracts.Cmd{
 		contracts.New("album", "count").Reads().Do(uiNoop),
-		contracts.New("health").Reads().Do(uiNoop),
-		contracts.New("memory", "search").Reads().Do(uiNoop),
+		contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop),
+		contracts.New("memory", "search").Reads().Reach(contracts.UIReachAll()).Do(uiNoop),
 	}
 	plugins := []contracts.Plugin{
 		uiBinding(t, "album", "album", "count"),
@@ -194,6 +195,30 @@ func TestUIContributionsLeaveOutAnActionOnANativeVerbOfThePluginsKind(t *testing
 	plugins := []contracts.Plugin{uiAction(t, "session", "session", "new")}
 	if got := uiContributionKinds(cmds, nil, nil, plugins); got != "" {
 		t.Fatalf("contributions = %q, want none: a native verb belongs to no plugin", got)
+	}
+}
+
+func TestUIContributionsFollowTheReachOfANativeVerb(t *testing.T) {
+	cases := map[string]struct {
+		cmd    contracts.Cmd
+		plugin contracts.Plugin
+		want   string
+	}{
+		"read opened to all":                     {contracts.New("health").Reads().Reach(contracts.UIReachAll()).Do(uiNoop), uiBinding(t, "native", "health"), "native"},
+		"read not opened":                        {contracts.New("health").Reads().Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"read opened to another plugin":          {contracts.New("health").Reads().Reach(contracts.UIReachPlugins("other")).Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"read opened to the plugin by name":      {contracts.New("health").Reads().Reach(contracts.UIReachPlugins("native")).Do(uiNoop), uiBinding(t, "native", "health"), "native"},
+		"read opened to nobody":                  {contracts.New("health").Reads().Reach(contracts.UIReachNone()).Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"write opened to all, read by a binding": {contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop), uiBinding(t, "native", "health"), ""},
+		"write opened to all, run by an action":  {contracts.New("health").Reach(contracts.UIReachAll()).Do(uiNoop), uiAction(t, "native", "health"), "native"},
+		"write not opened, run by an action":     {contracts.New("health").Do(uiNoop), uiAction(t, "native", "health"), ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := uiContributionKinds([]contracts.Cmd{tc.cmd}, nil, nil, []contracts.Plugin{tc.plugin}); got != tc.want {
+				t.Fatalf("contributions = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -314,7 +339,8 @@ func uiCatalogPlugin(t *testing.T, kind string, catalogs fstest.MapFS) contracts
 
 func uiServedFor(cmds []contracts.Cmd, contributed []string, plugins []contracts.Plugin) []uiServed {
 	isContributed := func(path []string) bool { return slices.Contains(contributed, strings.Join(path, " ")) }
-	return uiServedBy(cmds, verbOwners{contributed: isContributed}, plugins, slog.New(slog.DiscardHandler))
+	served, _ := uiServedBy(cmds, verbOwners{contributed: isContributed}, plugins, slog.New(slog.DiscardHandler))
+	return served
 }
 
 func TestUICatalogAnswersInTheLanguageAsked(t *testing.T) {
@@ -409,11 +435,11 @@ func TestUICatalogLeavesOutAPluginWhoseEnglishFileIsBroken(t *testing.T) {
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums FR"}]`)},
 	})
 	var logs bytes.Buffer
-	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.NewTextHandler(&logs, nil)))
-	if len(got) != 0 {
-		t.Fatalf("ui catalog = %s, want the plugin left out when its English file is broken", catalogSummary(got))
+	served, rejected := uiServedBy(nil, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.NewTextHandler(&logs, nil)))
+	if len(served) != 0 || len(rejected) != 1 {
+		t.Fatalf("served = %s, rejected = %+v, want the plugin left out when its English file is broken", catalogSummary(uiCatalogOf(served, i18n.French, slog.New(slog.DiscardHandler))), rejected)
 	}
-	if !strings.Contains(logs.String(), "plugin catalog left out") {
+	if !strings.Contains(logs.String(), "plugin interface left out") {
 		t.Fatalf("log = %q, want a warning for the plugin left out", logs.String())
 	}
 }
@@ -441,11 +467,11 @@ func TestUICatalogLeavesOutACatalogOverTheLimit(t *testing.T) {
 	oversized := `[{"id":"album.label","other":"` + strings.Repeat("a", uiCatalogMaxBytes) + `"}]`
 	plugin := uiCatalogPlugin(t, "album", fstest.MapFS{"en.json": {Data: []byte(oversized)}})
 	var logs bytes.Buffer
-	got := uiCatalogOf(uiServedFor(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)))
-	if len(got) != 0 {
-		t.Fatalf("ui catalog = %s, want the oversized catalog left out", catalogSummary(got))
+	served, rejected := uiServedBy(nil, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.NewTextHandler(&logs, nil)))
+	if len(served) != 0 || len(rejected) != 1 {
+		t.Fatalf("served = %d, rejected = %+v, want the oversized catalog left out", len(served), rejected)
 	}
-	if !strings.Contains(logs.String(), "plugin catalog left out") {
+	if !strings.Contains(logs.String(), "plugin interface left out") {
 		t.Fatalf("log = %q, want a warning for the oversized catalog", logs.String())
 	}
 }

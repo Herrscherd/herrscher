@@ -19,7 +19,7 @@ func bindSessionConnection(messages *hostMessages, store *state.State, catalog c
 	live := liveConnections(entries)
 	connID := sess.Connection
 	if connID == "" {
-		connID = store.DefaultConnection(sess.Person, sess.Vendor, live)
+		connID = chooseConnection(store, sess.Person, sess.Vendor, live)
 	}
 	if connID == "" {
 		return sess, nil

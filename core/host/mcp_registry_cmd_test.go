@@ -32,8 +32,10 @@ func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, 
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
 	cmds := make(map[string]contracts.Cmd)
-	for _, cmd := range mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, testKeeper(t), nil) {
-		cmds[cmd.Path[1]] = cmd
+	verbs := mcpRegistryVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, nil, nil, testKeeper(t), nil)
+	for index := range verbs {
+		cmd := &verbs[index]
+		cmds[cmd.Path[1]] = *cmd
 	}
 	return cmds, store, path
 }

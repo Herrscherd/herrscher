@@ -179,9 +179,9 @@ func knownHost(store *state.State) func(host string) error {
 }
 
 func findCommand(cmds []contracts.Cmd, path ...string) (contracts.Cmd, bool) {
-	for _, cmd := range cmds {
-		if slices.Equal(cmd.Path, path) {
-			return cmd, true
+	for index := range cmds {
+		if slices.Equal(cmds[index].Path, path) {
+			return cmds[index], true
 		}
 	}
 	return contracts.Cmd{}, false

@@ -44,6 +44,7 @@ type healthInputs struct {
 	probes        *probeCache
 
 	selfToolsAnswer func(ctx context.Context, socket string) (int, error)
+	interfaces      func() []uiRejection
 }
 
 type healthSource struct {
@@ -80,6 +81,7 @@ func healthProbes(inputs healthInputs) []health.Probe {
 	probes = append(probes, inputs.probes.memoAll(memoryProbes(inputs.memory))...)
 	probes = append(probes, forgeProbes(inputs)...)
 	probes = append(probes, selfToolsProbes(inputs)...)
+	probes = append(probes, uiInterfaceProbes(inputs)...)
 	probes = append(probes, rtkProbes(inputs)...)
 	probes = append(probes, inputs.probes.memoAll(inputs.connectors.probes())...)
 	history := lastCompactions(inputs.ledger)

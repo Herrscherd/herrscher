@@ -213,6 +213,8 @@ type State struct {
 	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
 	MCPPending      []string            `json:"mcpPending,omitempty"`
 	People          []Person            `json:"people,omitempty"`
+	Orgs            []Org               `json:"orgs,omitempty"`
+	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
 	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
 	Shares          []Share             `json:"shares,omitempty"`
 	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`
@@ -556,9 +558,7 @@ func (s *State) addSessionLocked(sess Session) error {
 		sess.ID = newSessionID(sess.Name, seen)
 	}
 	sess.Incarnation = ""
-	if sess.Person == "" {
-		sess.Person = LocalPersonID
-	}
+	sess.Person = PersonOrLocal(sess.Person)
 	previous := s.Sessions
 	s.Sessions = append(s.Sessions, sess)
 	if err := s.saveLocked(); err != nil {

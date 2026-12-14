@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os/exec"
 	"strings"
 
@@ -96,7 +95,18 @@ func prGit(ctx context.Context, dir string, env []string, args ...string) (strin
 	gitenv.Extend(cmd, env)
 	out, err := cmd.Output()
 	if err != nil && ctx.Err() != nil {
-		return "", fmt.Errorf("git interrupted: %w", ctx.Err())
+		return "", prGitInterruptedError{args: args, cause: ctx.Err()}
 	}
 	return strings.TrimSpace(string(out)), err
 }
+
+type prGitInterruptedError struct {
+	args  []string
+	cause error
+}
+
+func (e prGitInterruptedError) Error() string {
+	return "git " + strings.Join(e.args, " ") + ": " + e.cause.Error()
+}
+
+func (e prGitInterruptedError) Unwrap() error { return e.cause }

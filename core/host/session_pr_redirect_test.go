@@ -56,17 +56,27 @@ func redirectCases() []redirectCase {
 	}
 }
 
+func redirectPRs(t *testing.T, st *state.State, gate repositoryGate, opened *int) sessionPRs {
+	t.Helper()
+	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&fakePRForge{}, opened), sessionPRForgeLimit, &sessionNotices{}, nil)
+}
+
 func TestPullRequestBranchCheckRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 	for _, tc := range redirectCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, bare, decoy := redirectFixture(t)
 			tc.setup(t, dir, bare, decoy)
+			ctx := WithLocalOperator(t.Context())
 			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-			repo, err := prOriginRepo(t.Context(), dir)
+			repo, err := prOriginRepo(ctx, dir)
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = endPRs(t, st, &sessionNotices{}).pushedBranch(t.Context(), i18n.English, dir, repo, nil)
+			credentials, err := coveringGate(t, prFixtureRepository).ForgeCredentials(ctx, connectorCallerOf(st, principalOf(ctx)), repo, contracts.EffectSend)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = endPRs(t, st, &sessionNotices{}).pushedBranch(ctx, i18n.English, dir, repo, credentials)
 			if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
 				t.Fatalf("pushedBranch through a redirected origin = %v, want %q", err, want)
 			}
@@ -83,9 +93,14 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 				t.Fatal(err)
 			}
-			_, err := endPRs(t, st, &sessionNotices{}).endTarget(t.Context(), "alpha")
+			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+			opened := 0
+			_, err := redirectPRs(t, st, gate, &opened).endTarget(WithLocalOperator(t.Context()), "alpha")
 			if want := endText(t, clitext.SessionPRRedirected, nil); err == nil || err.Error() != want {
 				t.Fatalf("end through a redirected origin = %v, want %q", err, want)
+			}
+			if len(gate.calls) != 0 || opened != 0 {
+				t.Fatalf("end through a redirected origin asked the gate %d times and opened the forge %d times, want 0 and 0", len(gate.calls), opened)
 			}
 		})
 	}

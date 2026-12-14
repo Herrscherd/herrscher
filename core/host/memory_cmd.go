@@ -22,9 +22,9 @@ func addMemoryVerbs(reg *cli.Registry, messages *hostMessages, cliMessages *clit
 	return addVerbs(
 		reg,
 		memoryLocateVerb(messages),
-		memoryForgetVerb(messages, cliMessages, lang),
+		memoryForgetVerb(messages, cliMessages, lang, store),
 		memoryRecordVerb(messages, cliMessages, lang, store),
-		memoryUnlinkVerb(messages, cliMessages, lang),
+		memoryUnlinkVerb(messages, cliMessages, lang, store),
 	)
 }
 
@@ -100,11 +100,14 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 	return line.File, nil
 }
 
-func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func memoryForgetVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "forget").
 		Help(clitext.CmdHelpMemoryForget).
 		Param("key", clitext.CmdParamMemoryForgetKey, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+			if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+				return contracts.Result{}, err
+			}
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				return cli.Data(forgetMemoryNode(cmdCtx, cliMessages, lang(), mem, input))
 			})
@@ -167,12 +170,15 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return replyText(cliMessages, lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
-func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
+func memoryUnlinkVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("memory", "unlink").
 		Help(clitext.CmdHelpMemoryUnlink).
 		Param("from", clitext.CmdParamMemoryUnlinkFrom, true).
 		Param("to", clitext.CmdParamMemoryUnlinkTo, true).
 		Do(func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+			if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+				return contracts.Result{}, err
+			}
 			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 				if err := mem.Unlink(cmdCtx, input.Get("from"), input.Get("to")); err != nil {
 					return contracts.Result{}, err

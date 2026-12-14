@@ -512,6 +512,7 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 	var limited *contracts.ForgeRateLimitedError
 	var origin prOriginError
 	var redirection gitenv.RemoteRedirectionError
+	var gitFailed prGitFailedError
 	switch {
 	case errors.Is(err, errPRReplyRefused):
 		return p.messages.Failure(language, err, errPRReplyRefused.key, nil)
@@ -535,6 +536,8 @@ func (p sessionPRs) failure(language i18n.Language, err error) error {
 		return p.originFailure(language, origin)
 	case errors.As(err, &redirection):
 		return p.messages.Failure(language, err, clitext.SessionPRRedirected, nil)
+	case errors.As(err, &gitFailed) && gitFailed.output != "":
+		return p.messages.Failure(language, err, clitext.SessionPRGitFailed, clitext.Params{clitext.ParamOutput: escapeLine(gitFailed.output)})
 	}
 	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
 }

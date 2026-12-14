@@ -199,7 +199,7 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 }
 
 func TestSyncBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
-	var buf syncBuffer
+	buf := syncBuffer{limit: proxyStderrLimit}
 	if _, err := buf.Write([]byte("short\n")); err != nil {
 		t.Fatal(err)
 	}

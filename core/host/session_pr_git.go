@@ -11,14 +11,16 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
 const (
-	originRemote   = "origin"
-	gitMissingKey  = 1
-	gitDetachedKey = 1
-	gitUnbornKey   = 1
+	originRemote     = "origin"
+	gitMissingKey    = 1
+	gitDetachedKey   = 1
+	gitUnbornKey     = 1
+	prGitStderrLimit = 4 << 10
 )
 
 type prOriginError struct {
@@ -124,12 +126,34 @@ func (p sessionPRs) refusePRRedirection(ctx context.Context, language i18n.Langu
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
+	stderr := &syncBuffer{limit: prGitStderrLimit}
+	cmd.Stderr = stderr
 	out, err := cmd.Output()
+	text := strings.TrimSpace(string(out))
 	if err != nil && ctx.Err() != nil {
 		return "", prGitInterruptedError{args: args, cause: ctx.Err()}
 	}
-	return strings.TrimSpace(string(out)), err
+	if err != nil {
+		return text, prGitFailedError{args: args, output: redact.Output([]byte(stderr.String())), cause: err}
+	}
+	return text, nil
 }
+
+type prGitFailedError struct {
+	args   []string
+	output string
+	cause  error
+}
+
+func (e prGitFailedError) Error() string {
+	command := "git " + strings.Join(e.args, " ")
+	if e.output == "" {
+		return command + ": " + e.cause.Error()
+	}
+	return command + ": " + e.output + ": " + e.cause.Error()
+}
+
+func (e prGitFailedError) Unwrap() error { return e.cause }
 
 type prGitInterruptedError struct {
 	args  []string

@@ -6977,6 +6977,11 @@
     "other": "la commande pull request a échoué : {{.Err}}"
   },
   {
+    "id": "cli.session.pr.git_failed",
+    "description": "Échec : git a refusé la commande, sa sortie d'erreur transmise masquée et bornée",
+    "other": "la commande pull request a échoué, git a répondu : {{.Output}}"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Repli pour une valeur d'énumération que ce build ne connaît pas",
     "other": "valeur inconnue {{.Value}}"

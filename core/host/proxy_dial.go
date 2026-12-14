@@ -55,7 +55,7 @@ func DialProxy(ctx context.Context, target, bin string, channel ProxyChannel) (*
 		cancel()
 		return nil, err
 	}
-	stderr := &syncBuffer{}
+	stderr := &syncBuffer{limit: proxyStderrLimit}
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		cancel()
@@ -111,15 +111,16 @@ func (c *ProxyConn) Close() error {
 }
 
 type syncBuffer struct {
-	mu  sync.Mutex
-	buf []byte
+	mu    sync.Mutex
+	buf   []byte
+	limit int
 }
 
 func (b *syncBuffer) Write(data []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.buf = append(b.buf, data...)
-	if excess := len(b.buf) - proxyStderrLimit; excess > 0 {
+	if excess := len(b.buf) - b.limit; excess > 0 {
 		b.buf = b.buf[excess:]
 	}
 	return len(data), nil

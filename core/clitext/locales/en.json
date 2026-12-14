@@ -6992,6 +6992,11 @@
     "other": "the pull request command failed: {{.Err}}"
   },
   {
+    "id": "cli.session.pr.git_failed",
+    "description": "Failure: git refused the command, its error output passed through masked and bounded",
+    "other": "the pull request command failed, git reported: {{.Output}}"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Fallback for an enum value this build does not know",
     "other": "unknown value {{.Value}}"

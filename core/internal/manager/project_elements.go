@@ -1,0 +1,80 @@
+package manager
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	kindInput = "kind"
+	refInput  = "ref"
+)
+
+func (h *Handler) projectElementRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	project, err := h.projectManaged(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	kind, err := projectElementKindInput(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	ref, err := requiredInput(input, refInput, "name the repository, memory, schedule or session")
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if kind == state.ElementRepo && !slices.Contains(project.Repos, ref) {
+		return contracts.Result{}, &RepoNotInProjectError{Repo: ref, Project: project.Name}
+	}
+	visibility, err := projectElementVisibilityInput(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	by := h.personOfCaller(ctx)
+	var token string
+	saved := h.persisted(func() error {
+		issued, setErr := h.st.SetProjectElementVisibility(project.Name, kind, ref, visibility, by, time.Now())
+		token = issued
+		return setErr
+	})
+	if saved != nil {
+		return contracts.Result{}, h.projectFault(project.Name, saved)
+	}
+	text := h.text(clitext.ProjectElementSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamKind: string(kind), clitext.ParamRef: ref, clitext.ParamVisibility: string(visibility)})
+	if visibility == state.ElementPublicLink {
+		text += "\n" + h.text(clitext.ProjectElementLink, clitext.Params{clitext.ParamToken: token})
+	}
+	return h.projectReply(input, project, text)
+}
+
+func projectElementKindInput(input contracts.Input) (state.ElementKind, error) {
+	text, _ := input.Lookup(kindInput)
+	kind, err := state.ParseElementKind(text)
+	if err != nil {
+		return "", &InvalidValueError{Field: kindInput, Value: text, Hint: "use repo, memory, schedule or session"}
+	}
+	return kind, nil
+}
+
+func projectElementVisibilityInput(input contracts.Input) (state.ElementVisibility, error) {
+	text, _ := input.Lookup(visibilityInput)
+	visibility, err := state.ParseElementVisibility(text)
+	if err != nil {
+		return "", &InvalidValueError{Field: visibilityInput, Value: text, Hint: "use private, project, org or public-link"}
+	}
+	return visibility, nil
+}
+
+func (h *Handler) projectAsSeenBy(ctx context.Context, project state.Project) state.Project {
+	person := h.personOfCaller(ctx)
+	seen := state.Project{ID: project.ID, Name: project.Name, Visibility: project.Visibility}
+	seen.Repos = slices.DeleteFunc(slices.Clone(project.Repos), func(repo string) bool {
+		return !h.st.ElementVisibleTo(project.Name, state.ElementRepo, repo, person, "")
+	})
+	return seen
+}

@@ -28,6 +28,10 @@ const (
 	CmdParamProjectRole              = "cli.help.param.project.role"
 	CmdParamProjectHost              = "cli.help.param.project.host"
 	CmdParamProjectVisibility        = "cli.help.param.project.visibility"
+	CmdHelpProjectElement            = "cli.help.cmd.project.element"
+	CmdParamProjectKind              = "cli.help.param.project.kind"
+	CmdParamProjectRef               = "cli.help.param.project.ref"
+	CmdParamProjectElementVisibility = "cli.help.param.project.element_visibility"
 
 	ProjectRow             = "cli.project.row"
 	ProjectListEmpty       = "cli.project.list_empty"
@@ -40,6 +44,8 @@ const (
 	ProjectMemberRoleSet   = "cli.project.member_role_set"
 	ProjectHostAdded       = "cli.project.host_added"
 	ProjectVisibilitySet   = "cli.project.visibility_set"
+	ProjectElementSet      = "cli.project.element_set"
+	ProjectElementLink     = "cli.project.element_link"
 	ProjectLastOwner       = "cli.project.last_owner"
 	ProjectMemberUnknown   = "cli.project.member_unknown"
 	ProjectMemberListed    = "cli.project.member_listed"
@@ -74,6 +80,10 @@ func projectKeys() map[Key][]string {
 		CmdParamProjectRole:              nil,
 		CmdParamProjectHost:              nil,
 		CmdParamProjectVisibility:        nil,
+		CmdHelpProjectElement:            nil,
+		CmdParamProjectKind:              nil,
+		CmdParamProjectRef:               nil,
+		CmdParamProjectElementVisibility: nil,
 		ProjectRow:                       {ParamName, ParamRepos},
 		ProjectListEmpty:                 {},
 		ProjectCreated:                   {ParamName},
@@ -85,6 +95,8 @@ func projectKeys() map[Key][]string {
 		ProjectMemberRoleSet:             {ParamName, ParamMember, ParamRole},
 		ProjectHostAdded:                 {ParamName, ParamHost},
 		ProjectVisibilitySet:             {ParamName, ParamVisibility},
+		ProjectElementSet:                {ParamName, ParamKind, ParamRef, ParamVisibility},
+		ProjectElementLink:               {ParamToken},
 		ProjectLastOwner:                 {},
 		ProjectMemberUnknown:             {},
 		ProjectMemberListed:              {},

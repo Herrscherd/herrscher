@@ -119,7 +119,7 @@ func (h *Handler) projectListRun(ctx context.Context, input contracts.Input) (co
 	if input.JSON {
 		infos := make([]contracts.ProjectInfo, 0, len(projects))
 		for idx := range projects {
-			infos = append(infos, projectInfo(projects[idx]))
+			infos = append(infos, projectInfo(h.projectAsSeenBy(ctx, projects[idx])))
 		}
 		return jsonResult(infos)
 	}
@@ -128,7 +128,7 @@ func (h *Handler) projectListRun(ctx context.Context, input contracts.Input) (co
 	}
 	rows := make([]string, 0, len(projects))
 	for idx := range projects {
-		rows = append(rows, projectRow(h, projects[idx]))
+		rows = append(rows, projectRow(h, h.projectAsSeenBy(ctx, projects[idx])))
 	}
 	return contracts.DataResult(strings.Join(rows, "\n")), nil
 }
@@ -141,7 +141,7 @@ func (h *Handler) projectShowRun(ctx context.Context, input contracts.Input) (co
 	if !h.st.ProjectVisibleTo(project.Name, h.personOfCaller(ctx)) {
 		return contracts.Result{}, &ProjectNotFoundError{Name: project.Name}
 	}
-	return h.projectReply(input, project, projectRow(h, project))
+	return h.projectReply(input, project, projectRow(h, h.projectAsSeenBy(ctx, project)))
 }
 
 func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

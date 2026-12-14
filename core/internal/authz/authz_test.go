@@ -96,6 +96,7 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 		{[]string{"project", "role"}, false, true},
 		{[]string{"project", "host-add"}, false, true},
 		{[]string{"project", "visibility"}, false, true},
+		{[]string{"project", "element"}, false, true},
 	}
 	for _, tc := range cases {
 		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {
@@ -112,7 +113,7 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 
 func TestNoSessionReachesAProjectVerb(t *testing.T) {
 	session := SessionPrincipal("s1")
-	for _, path := range [][]string{{"project", "list"}, {"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}} {
+	for _, path := range [][]string{{"project", "list"}, {"project", "show"}, {"project", "add"}, {"project", "role"}, {"project", "host-add"}, {"project", "visibility"}, {"project", "element"}} {
 		for _, role := range []Role{RoleAgent, RoleSteward} {
 			if ok, _ := Decide(req(session, path...), role); ok {
 				t.Errorf("session as %v reached %v", role, path)

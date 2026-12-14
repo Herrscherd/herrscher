@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -203,5 +204,30 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 	}
 	if got := len(st.Projects[0].Connections); got != 0 {
 		t.Fatalf("connections after the org left = %d, want 0", got)
+	}
+}
+
+func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.CreateOrg("vsk", "carol"))
+	must(t, st.AddProjectRepo("herrscher", "banyan"))
+	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, "alice", orgNow()))
+	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "banyan", ElementOrg, "alice", orgNow()); err != nil {
+		t.Fatal(err)
+	}
+	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), "alice", orgNow()))
+
+	project, _ := st.FindProject("herrscher")
+	if !slices.Equal(project.Repos, []string{"herrscher", "banyan"}) {
+		t.Fatalf("repos after the org left = %v, want both kept", project.Repos)
+	}
+	if got := st.ProjectElementVisibility("herrscher", ElementRepo, "banyan"); got != ElementOrg {
+		t.Fatalf("repository visibility after the org left = %q, want org", got)
+	}
+	if err := st.RequireProjectAdmin("herrscher", "alice"); err != nil {
+		t.Fatalf("the other owner lost the project: %v", err)
+	}
+	if right := st.ProjectRightOn("herrscher", "carol"); right.Member {
+		t.Fatal("carol kept a right through the org that left")
 	}
 }

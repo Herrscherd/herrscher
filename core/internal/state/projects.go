@@ -22,14 +22,15 @@ var (
 
 // Project is a named group of repository directories under the workspace root. A project with no member is open to everyone, as before members existed.
 type Project struct {
-	ID          string          `json:"id,omitempty"`
-	Name        string          `json:"name"`
-	Repos       []string        `json:"repos"`
-	Members     []ProjectMember `json:"members,omitempty"`
-	Hosts       []string        `json:"hosts,omitempty"`
-	Visibility  Visibility      `json:"visibility,omitempty"`
-	Connections []string        `json:"connections,omitempty"`
-	Journal     []ProjectChange `json:"journal,omitempty"`
+	ID          string           `json:"id,omitempty"`
+	Name        string           `json:"name"`
+	Repos       []string         `json:"repos"`
+	Members     []ProjectMember  `json:"members,omitempty"`
+	Hosts       []string         `json:"hosts,omitempty"`
+	Visibility  Visibility       `json:"visibility,omitempty"`
+	Connections []string         `json:"connections,omitempty"`
+	Elements    []ProjectElement `json:"elements,omitempty"`
+	Journal     []ProjectChange  `json:"journal,omitempty"`
 }
 
 func (project Project) governed() bool {
@@ -265,6 +266,7 @@ func cloneProject(project Project) Project {
 		Hosts:       append([]string(nil), project.Hosts...),
 		Visibility:  project.Visibility,
 		Connections: append([]string(nil), project.Connections...),
+		Elements:    append([]ProjectElement(nil), project.Elements...),
 		Journal:     append([]ProjectChange(nil), project.Journal...),
 	}
 }

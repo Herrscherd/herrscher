@@ -300,7 +300,7 @@ func viewerVerbs() []string {
 }
 
 func memberVerbs() []string {
-	return append([]string{"session changes", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility"}, memberConnectionVerbs()...)
+	return append([]string{"session changes", "org create", "org invite", "org remove", "project add", "project remove", "project role", "project host-add", "project visibility", "project element"}, memberConnectionVerbs()...)
 }
 
 func memberConnectionVerbs() []string {

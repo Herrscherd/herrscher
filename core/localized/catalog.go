@@ -38,6 +38,9 @@ type Catalogue struct {
 
 // NewCatalogue returns the catalogue that renders from cat and checks params with declared.
 func NewCatalogue(cat *i18n.Catalog, declared Declarations) Catalogue {
+	if declared == nil {
+		declared = func(Key) ([]string, bool) { return nil, false }
+	}
 	return Catalogue{cat: cat, declared: declared}
 }
 
@@ -47,7 +50,7 @@ func LoadCatalogue(fsys fs.FS, fields func(Key) []string) Catalogue {
 	if err != nil {
 		return Broken(fmt.Errorf("%w: %w", ErrLocales, err))
 	}
-	return NewCatalogue(cat, func(key Key) ([]string, bool) { return fields(key), true })
+	return NewCatalogue(cat, func(key Key) ([]string, bool) { return fields(key), cat.Has(string(key)) })
 }
 
 // Broken returns a catalogue whose every lookup fails with err.
@@ -63,11 +66,11 @@ func (c Catalogue) Text(lang i18n.Language, key Key, params Params) (string, err
 	if c.cat == nil {
 		return "", ErrLocales
 	}
-	if !c.cat.Has(string(key)) {
-		return "", fmt.Errorf("%q: %w", key, ErrUndeclaredKey)
-	}
 	fields, declared := c.declared(key)
 	if !declared {
+		if !c.cat.Has(string(key)) {
+			return "", fmt.Errorf("%q: %w", key, ErrUndeclaredKey)
+		}
 		return c.cat.Message(lang, string(key), formatted(lang, params))
 	}
 	if !namesExactly(fields, params) {

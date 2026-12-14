@@ -88,7 +88,17 @@ member and the journal entry exactly as a direct add would. An open project has
 no members yet, so it cannot be invited to; the first `project add` by the local
 person makes it governed.
 
-Every change is journaled with the person who made it.
+A person who is already a member and accepts an invitation is refused with "the
+member is already in the project", and the invitation stays unused until it
+expires or is revoked. A token that is unknown or already used is refused with
+"no such invitation, or it was already used". An expired invitation is refused
+with "the invitation has expired" and is dropped. The same drop happens when the
+invitation can no longer be honoured: the project is gone, its issuer is no
+longer an admin, or the invitee is not a known person.
+
+Every change to a governed project is journaled with the person who made it.
+`project create` records no creator and no journal entry for an open project, so
+the first `project add` by the local person is the first recorded change.
 
 When an organisation leaves a project, its connections are detached from the
 project. The project, its repositories, its elements and the memory roots of its

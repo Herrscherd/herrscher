@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the session git verb: its usage and its refusals.
 const (
 	CmdHelpSessionGit      = "cli.help.cmd.session.git"
 	CmdParamSessionGitName = "cli.help.param.session.git.name"

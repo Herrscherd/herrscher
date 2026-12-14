@@ -26,7 +26,7 @@ func TestGroupedLogCapsTheRecordsAcrossConnections(t *testing.T) {
 	for _, connection := range []string{shareTestConnection, connectionLogOtherTestConnection} {
 		for range connectionLogMaximum {
 			call := keyproxy.Call{Method: http.MethodPost, Path: "/bulk", Connection: connection, Outcome: keyproxy.OutcomeDone, Status: http.StatusOK, Level: contracts.LevelWrite}
-			if err = journal.Append(connection, call); err != nil {
+			if _, err = journal.Append(connection, call); err != nil {
 				t.Fatal(err)
 			}
 		}

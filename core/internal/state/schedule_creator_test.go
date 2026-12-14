@@ -1,0 +1,53 @@
+package state
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/schedule"
+)
+
+func TestAScheduleWhoseCreatorLostTheWriteRightDoesNotFire(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, "alice", orgNow()))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "herrscher", Task: "build", Every: "1h", CreatedBy: "bob"}))
+	must(t, st.SetProjectMemberRole("herrscher", "bob", ProjectRoleRead, "alice", orgNow()))
+	sched := st.SnapshotSchedules()[0]
+	if err := st.RequireScheduleCreator(sched); !errors.Is(err, ErrProjectRole) {
+		t.Fatalf("a schedule of a demoted creator may fire: err = %v, want ErrProjectRole", err)
+	}
+}
+
+func TestAScheduleOfAStillWritingCreatorFires(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "herrscher", Task: "build", Every: "1h", CreatedBy: "alice"}))
+	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err != nil {
+		t.Fatalf("an admin's schedule was refused: %v", err)
+	}
+}
+
+func TestTheLocalPersonsScheduleAlwaysFires(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "herrscher", Task: "build", Every: "1h", CreatedBy: LocalPersonID}))
+	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err != nil {
+		t.Fatalf("the local person's schedule was refused: %v", err)
+	}
+}
+
+func TestAGovernedScheduleWithoutACreatorDoesNotFire(t *testing.T) {
+	st := newGovernedProjectState(t)
+	must(t, st.PutSchedule(schedule.Schedule{Name: "legacy", Project: "herrscher", Task: "build", Every: "1h"}))
+	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err == nil {
+		t.Fatal("an unattributed schedule of a governed project may fire")
+	}
+}
+
+func TestAScheduleOfAnOpenProjectFiresWithoutACreator(t *testing.T) {
+	st := newOrgState(t)
+	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "legacy", Project: "open", Task: "build", Every: "1h", CreatedAt: time.Now().UTC().Format(time.RFC3339)}))
+	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err != nil {
+		t.Fatalf("an open project's schedule was refused: %v", err)
+	}
+}

@@ -15,6 +15,26 @@ func (s *State) SnapshotSchedules() []schedule.Schedule {
 	return append([]schedule.Schedule(nil), s.Schedules...)
 }
 
+// RequireScheduleCreator admits a schedule whose creator still writes the project it runs in.
+func (s *State) RequireScheduleCreator(sched schedule.Schedule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sched.CreatedBy == LocalPersonID {
+		return nil
+	}
+	project := sched.Project
+	if project == "" && sched.Session != "" {
+		if idx, ok := s.sessionIndexLocked(sched.Session); ok {
+			project = s.Sessions[idx].Project
+		}
+	}
+	idx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return nil
+	}
+	return s.requireRoleAtLocked(idx, sched.CreatedBy, ProjectRoleWrite)
+}
+
 // PutSchedule adds or replaces a schedule, by name.
 func (s *State) PutSchedule(sched schedule.Schedule) error {
 	s.mu.Lock()

@@ -37,6 +37,7 @@ type Schedule struct {
 	Cron      string `json:"cron,omitempty"`
 	Grace     string `json:"grace,omitempty"`
 	Paused    bool   `json:"paused,omitempty"`
+	CreatedBy string `json:"createdBy,omitempty"`
 	// LastRun est le point d'ou la prochaine fenetre se compte, en RFC3339 : le
 	// dernier tir qui a effectivement atteint une session, ou l'instant ou une
 	// fenetre perimee a ete abandonnee (voir Stale). Vide veut dire jamais tire,

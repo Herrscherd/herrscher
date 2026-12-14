@@ -20,6 +20,7 @@ const (
 type scheduleStore interface {
 	SnapshotSchedules() []schedule.Schedule
 	StampScheduleRun(name, at string) error
+	RequireScheduleCreator(schedule.Schedule) error
 }
 
 type scheduleCreator interface {
@@ -295,6 +296,10 @@ func (s *scheduler) launch(ctx context.Context, definition schedule.Schedule, pr
 }
 
 func (s *scheduler) fire(ctx context.Context, definition schedule.Schedule, prefix string) bool {
+	if err := s.store.RequireScheduleCreator(definition); err != nil {
+		slog.Warn("schedule: its creator no longer writes the project, not firing", keySchedule, definition.Name, "err", err)
+		return false
+	}
 	name, ok := s.target(ctx, definition)
 	if !ok {
 		return false

@@ -16,6 +16,24 @@ type fakeScheduleStore struct {
 	rows      []schedule.Schedule
 	stamped   []string
 	stampedAt []string
+	refuse    error
+}
+
+func (f *fakeScheduleStore) RequireScheduleCreator(schedule.Schedule) error { return f.refuse }
+
+func TestAScheduleWhoseCreatorLostTheRoleDoesNotFire(t *testing.T) {
+	store := &fakeScheduleStore{
+		rows:   []schedule.Schedule{{Name: "digest", Session: "live", Every: "30m", Task: "t", CreatedBy: "sam", LastRun: mustStamp(t, "2026-08-25 09:00")}},
+		refuse: errors.New("the creator no longer writes the project"),
+	}
+	var seeded []string
+	sch := newTestScheduler(store, &fakeScheduleSessions{rows: []state.Session{{Name: "live"}}}, &fakeScheduleCreator{}, &seeded, mkHostTime(t, "2026-08-25 09:05"))
+	if err := sch.fireNow(context.Background(), "digest"); err == nil {
+		t.Fatal("fireNow fired a schedule whose creator lost the role")
+	}
+	if len(seeded) != 0 {
+		t.Fatalf("seeded = %v, want nothing handed to a session", seeded)
+	}
 }
 
 func (f *fakeScheduleStore) SnapshotSchedules() []schedule.Schedule {

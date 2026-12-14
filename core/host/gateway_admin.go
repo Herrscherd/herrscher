@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 )
 
-var errGatewayHasNoChannels = clitext.SentinelError("this gateway manages no channels")
+var errGatewayHasNoChannels = clitext.NewSentinel(clitext.GatewayHasNoChannels, "this gateway manages no channels")
 
 type postingAdmin struct {
 	gateway contracts.Gateway

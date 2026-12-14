@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/mcprelay"
 )
 
@@ -27,7 +27,7 @@ func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *Messages, req
 	headers := func(ctx context.Context, renew bool) (map[string]string, error) {
 		return FetchMCPHeaders(ctx, layout, owner, name, renew)
 	}
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	describe := func(err error) string {
 		return relayFailureText(owner.owner, lang, err)
 	}

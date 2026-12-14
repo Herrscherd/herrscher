@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -235,7 +236,7 @@ func (r *connectorAdd) instance() connectors.Instance {
 }
 
 func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	request, err := parseConnectorAdd(messages, lang, connector, args)
 	if err != nil {
 		return err

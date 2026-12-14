@@ -4,9 +4,11 @@ import (
 	"errors"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-var errNoRuntimeLayout = errors.New("the daemon was started without a runtime directory")
+var errNoRuntimeLayout = clitext.NewSentinel(clitext.HostFaultNoRuntimeDir, "the daemon was started without a runtime directory")
 
 // RuntimeLayout is the per-user directory where a daemon and its clients put
 // their sockets and locks. Every function that reaches a socket takes one, so

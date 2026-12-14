@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -17,11 +18,11 @@ var errAnnounceKeyUnset = errors.New("HERRSCHER_ANNOUNCE_KEY is unset: the remot
 func announceKeyFromEnv(messages *clitext.Messages) (transport.AnnounceKey, error) {
 	secret := strings.TrimSpace(host.AnnounceKeySecret())
 	if secret == "" {
-		return transport.AnnounceKey{}, messages.Failure(clitext.ClientLanguage(), errAnnounceKeyUnset, clitext.TransportAnnounceKeyUnset, nil)
+		return transport.AnnounceKey{}, messages.Failure(config.ClientLanguage(), errAnnounceKeyUnset, clitext.TransportAnnounceKeyUnset, nil)
 	}
 	key, err := transport.ParseAnnounceKey([]byte(secret))
 	if err != nil {
-		return transport.AnnounceKey{}, messages.Failure(clitext.ClientLanguage(), err, clitext.TransportAnnounceKeyInvalid, clitext.Params{clitext.ParamErr: err.Error()})
+		return transport.AnnounceKey{}, messages.Failure(config.ClientLanguage(), err, clitext.TransportAnnounceKeyInvalid, clitext.Params{clitext.ParamErr: err.Error()})
 	}
 	return key, nil
 }

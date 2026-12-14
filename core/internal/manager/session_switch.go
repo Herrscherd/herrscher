@@ -16,7 +16,7 @@ import (
 func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	vendor := input.Get("vendor")
 	cmd, cmdSupplied := input.Lookup("cmd")

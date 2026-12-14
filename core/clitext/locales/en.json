@@ -10871,5 +10871,185 @@
     "id": "cli.host.fault.org_target_wrong",
     "description": "Error of connection move: the target is not an organisation written org:<name>",
     "other": "herrscher: the move target is an organisation written org:<name>"
+  },
+  {
+    "id": "cli.worktree.hidden_repository",
+    "description": "Cause of a worktree refusal: git finds no repository under a .git entry on the path",
+    "other": "git finds no repository under a .git entry"
+  },
+  {
+    "id": "cli.worktree.outside_root_cause",
+    "description": "Cause of a worktree refusal: the recorded path is outside the instance root",
+    "other": "the recorded path is outside the instance root"
+  },
+  {
+    "id": "cli.project.repo_not_in_project",
+    "description": "Error of a project verb: the repository is not in the project",
+    "other": "the repository is not in the project"
+  },
+  {
+    "id": "cli.project.repo_ambiguous",
+    "description": "Error of a project verb: the project has several repositories and none was chosen",
+    "other": "the project has several repositories"
+  },
+  {
+    "id": "cli.project.repo_not_found",
+    "description": "Error of a project verb: the repository directory is missing from the workspace",
+    "other": "the repository directory is not found"
+  },
+  {
+    "id": "cli.project.no_repo",
+    "description": "Error of a project verb: the project holds no repository yet",
+    "other": "the project has no repository"
+  },
+  {
+    "id": "cli.host.fault.gateway_no_channels",
+    "description": "Error of a gateway: the gateway manages no channels",
+    "other": "this gateway manages no channels"
+  },
+  {
+    "id": "cli.manage.err.unknown_plugin",
+    "description": "Error of the plugin and setup commands: unknown plugin",
+    "other": "unknown plugin"
+  },
+  {
+    "id": "cli.manage.err.ambiguous_plugin",
+    "description": "Error of the plugin and setup commands: ambiguous plugin",
+    "other": "ambiguous plugin"
+  },
+  {
+    "id": "cli.manage.err.remove_version",
+    "description": "Error of the plugin and setup commands: remove takes no version",
+    "other": "remove takes no version"
+  },
+  {
+    "id": "cli.manage.err.no_host_module",
+    "description": "Error of the plugin and setup commands: no host module found (looked for plugins.go); pass --host DIR",
+    "other": "no host module found (looked for plugins.go); pass --host DIR"
+  },
+  {
+    "id": "cli.manage.err.not_compiled_in",
+    "description": "Error of the plugin and setup commands: module is not compiled in; run herrscher plugin add first",
+    "other": "module is not compiled in; run herrscher plugin add first"
+  },
+  {
+    "id": "cli.manage.err.marker_not_found",
+    "description": "Error of the plugin and setup commands: managed region: marker not found",
+    "other": "managed region: marker not found"
+  },
+  {
+    "id": "cli.manage.err.duplicate_marker",
+    "description": "Error of the plugin and setup commands: duplicate marker",
+    "other": "duplicate marker"
+  },
+  {
+    "id": "cli.manage.err.marker_order",
+    "description": "Error of the plugin and setup commands: end marker precedes begin marker",
+    "other": "end marker precedes begin marker"
+  },
+  {
+    "id": "cli.manage.err.not_module_path",
+    "description": "Error of the plugin and setup commands: not a module path",
+    "other": "not a module path"
+  },
+  {
+    "id": "cli.manage.err.no_gateway_creds",
+    "description": "Error of the plugin and setup commands: gateway-only with no gateway credentials: every session would fail to start",
+    "other": "gateway-only with no gateway credentials: every session would fail to start"
+  },
+  {
+    "id": "cli.manage.err.incomplete_creds",
+    "description": "Error of the plugin and setup commands: incomplete gateway credentials: the URL and the token go together",
+    "other": "incomplete gateway credentials: the URL and the token go together"
+  },
+  {
+    "id": "cli.manage.err.unknown_action",
+    "description": "Error of the plugin and setup commands: unknown plugin action",
+    "other": "unknown plugin action"
+  },
+  {
+    "id": "cli.manage.err.unknown_section",
+    "description": "Error of the plugin and setup commands: unknown setup section",
+    "other": "unknown setup section"
+  },
+  {
+    "id": "cli.manage.err.needs_terminal",
+    "description": "Error of the plugin and setup commands: setup needs an interactive terminal",
+    "other": "setup needs an interactive terminal"
+  },
+  {
+    "id": "cli.manage.err.stack_takes_no_section",
+    "description": "Error of the plugin and setup commands: setup composing a stack takes no section",
+    "other": "setup composing a stack takes no section"
+  },
+  {
+    "id": "cli.manage.err.stack_flag_needs_yes",
+    "description": "Error of the plugin and setup commands: flag only applies when setup composes a stack",
+    "other": "flag only applies when setup composes a stack"
+  },
+  {
+    "id": "cli.manage.err.install_aborted",
+    "description": "Error of the plugin and setup commands: install aborted",
+    "other": "install aborted"
+  },
+  {
+    "id": "cli.manage.err.step_still_runs",
+    "description": "Error of the plugin and setup commands: install step still running",
+    "other": "install step still running"
+  },
+  {
+    "id": "cli.manage.err.no_probe_command",
+    "description": "Error of the plugin and setup commands: the check runs no command",
+    "other": "the check runs no command"
+  },
+  {
+    "id": "cli.manage.err.no_probe_message",
+    "description": "Error of the plugin and setup commands: the check says nothing",
+    "other": "the check says nothing"
+  },
+  {
+    "id": "cli.manage.err.unknown_kind",
+    "description": "Error of the plugin and setup commands: unknown kind",
+    "other": "unknown kind"
+  },
+  {
+    "id": "cli.manage.err.invalid_module_path",
+    "description": "Error of the plugin and setup commands: invalid module path",
+    "other": "invalid module path"
+  },
+  {
+    "id": "cli.manage.err.empty_stack",
+    "description": "Error of the plugin and setup commands: empty stack: every category was set to none",
+    "other": "empty stack: every category was set to none"
+  },
+  {
+    "id": "cli.manage.err.setup_name",
+    "description": "Error of the plugin and setup commands: another section of the setup has this name",
+    "other": "another section of the setup has this name"
+  },
+  {
+    "id": "cli.manage.err.setup_module_taken",
+    "description": "Error of the plugin and setup commands: another plugin declares this setup module",
+    "other": "another plugin declares this setup module"
+  },
+  {
+    "id": "cli.manage.err.setup_host_variable",
+    "description": "Error of the plugin and setup commands: the setup of a plugin may not write a variable of herrscher",
+    "other": "the setup of a plugin may not write a variable of herrscher"
+  },
+  {
+    "id": "cli.manage.err.setup_system_variable",
+    "description": "Error of the plugin and setup commands: the setup of a plugin may not write a variable of the system",
+    "other": "the setup of a plugin may not write a variable of the system"
+  },
+  {
+    "id": "cli.manage.err.setup_variable_taken",
+    "description": "Error of the plugin and setup commands: another plugin reads this variable",
+    "other": "another plugin reads this variable"
+  },
+  {
+    "id": "cli.manage.err.no_versions",
+    "description": "Error of the plugin and setup commands: no published versions",
+    "other": "no published versions"
   }
 ]

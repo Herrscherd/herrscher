@@ -12,13 +12,14 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 var (
-	errUnknownKind       = clitext.SentinelError("unknown kind")
-	errInvalidModulePath = clitext.SentinelError("invalid module path")
-	errEmptyStack        = clitext.SentinelError("empty stack: every category was set to none")
+	errUnknownKind       = clitext.NewSentinel(clitext.ManageErrUnknownKind, "unknown kind")
+	errInvalidModulePath = clitext.NewSentinel(clitext.ManageErrInvalidModulePath, "invalid module path")
+	errEmptyStack        = clitext.NewSentinel(clitext.ManageErrEmptyStack, "empty stack: every category was set to none")
 )
 
 const hostModule = "github.com/Herrscherd/herrscher"
@@ -246,7 +247,7 @@ func seedEnv(messages *clitext.Messages, out, errOut *errwriter.Writer, dir stri
 }
 
 func writeCatalog(messages *clitext.Messages, out *errwriter.Writer, available setupModules) {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	defer logRenderErr(translator)
 	for _, cat := range categories() {
 		offered := available.optional(cat)

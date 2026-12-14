@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -22,7 +21,7 @@ import (
 
 const approvalsFile = "APPROVALS"
 
-var errScopeConflict = errors.New("--session and --always are two scopes: pick one")
+var errScopeConflict = clitext.NewSentinel(clitext.HostFaultScopeConflict, "--session and --always are two scopes: pick one")
 
 type hookWriter func(ctx context.Context, session string) string
 

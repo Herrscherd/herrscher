@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
@@ -20,7 +21,7 @@ var (
 )
 
 func runService(ctx context.Context, messages *clitext.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if len(args) == 0 {
 		return serviceUsageError(messages, lang)
 	}
@@ -98,7 +99,7 @@ func unexpectedArgument(messages *clitext.Messages, lang i18n.Language, sub, arg
 }
 
 func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg service.Config, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err

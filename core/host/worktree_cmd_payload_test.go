@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 func TestProvisionWorktreeMCPLocalizesAPayloadErrorWithoutEchoingIt(t *testing.T) {
@@ -19,7 +20,7 @@ func TestProvisionWorktreeMCPLocalizesAPayloadErrorWithoutEchoingIt(t *testing.T
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := provisionWorktreeMCP(context.Background(), clitext.NewMessages(), clitext.ClientLanguage(), "/worktree", strings.NewReader(tc.payload))
+			err := provisionWorktreeMCP(context.Background(), clitext.NewMessages(), config.ClientLanguage(), "/worktree", strings.NewReader(tc.payload))
 			if err == nil {
 				t.Fatal("a payload that does not decode was accepted")
 			}

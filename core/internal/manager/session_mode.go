@@ -24,7 +24,7 @@ func (e *planUnsupportedError) Error() string {
 func (h *Handler) sessionSetModeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	rawMode, _ := input.Lookup("mode")
 	mode := strings.TrimSpace(rawMode)
@@ -86,7 +86,7 @@ func (h *Handler) hookAfterMode(ctx context.Context, sess state.Session, gate ap
 func (h *Handler) sessionGetModeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	sess, ok := h.st.FindSession(name)
 	if !ok {

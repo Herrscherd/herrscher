@@ -20,9 +20,9 @@ import (
 )
 
 var (
-	errDeviceIDMissing   = errors.New("name a device (see `device list`)")
-	errDeviceCodeMissing = errors.New("name the pairing code that `device pair` printed")
-	errDeviceNeedsRoles  = errors.New("the device verbs need a role table: grant a role with `role grant` first, until then only the local operator runs them")
+	errDeviceIDMissing   = clitext.NewSentinel(clitext.HostDeviceIDMissing, "name a device (see `device list`)")
+	errDeviceCodeMissing = clitext.NewSentinel(clitext.HostDeviceCodeMissing, "name the pairing code that `device pair` printed")
+	errDeviceNeedsRoles  = clitext.NewSentinel(clitext.DeviceFaultNeedsRoles, "the device verbs need a role table: grant a role with `role grant` first, until then only the local operator runs them")
 )
 
 type deviceView struct {

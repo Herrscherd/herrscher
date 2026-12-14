@@ -129,7 +129,7 @@ func (h *Handler) checkProjectOn(hostName, project string) error {
 func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return createRequest{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return createRequest{}, h.localized(ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
@@ -215,13 +215,13 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 		return home, admin, nil
 	}
 	if adopted != "" {
-		return state.HomeRef{}, nil, h.localized(ErrConflictingChannel, clitext.HostErrConflictingChannel)
+		return state.HomeRef{}, nil, h.localized(ErrConflictingChannel)
 	}
 	if terminalOnly {
-		return state.HomeRef{}, nil, h.localized(ErrConflictingPlacement, clitext.HostErrConflictingPlacement)
+		return state.HomeRef{}, nil, h.localized(ErrConflictingPlacement)
 	}
 	if admin == nil {
-		return state.HomeRef{}, nil, h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin)
+		return state.HomeRef{}, nil, h.localized(ErrNoChannelAdmin)
 	}
 	kind, err := admin.Kind(ctx, under)
 	if err != nil {

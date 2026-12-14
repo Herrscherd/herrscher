@@ -6,11 +6,12 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func runProxy(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if len(args) != 1 {
 		return proxyUsage(messages, lang)
 	}

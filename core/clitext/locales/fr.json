@@ -10871,5 +10871,185 @@
     "id": "cli.host.fault.org_target_wrong",
     "description": "Erreur de connection move : la cible n'est pas une organisation écrite org:<nom>",
     "other": "herrscher : la cible du déplacement est une organisation écrite org:<nom>"
+  },
+  {
+    "id": "cli.worktree.hidden_repository",
+    "description": "Cause d'un refus de worktree : git ne trouve aucun dépôt sous une entrée .git du chemin",
+    "other": "git ne trouve aucun dépôt sous une entrée .git"
+  },
+  {
+    "id": "cli.worktree.outside_root_cause",
+    "description": "Cause d'un refus de worktree : le chemin enregistré est hors de la racine de l'instance",
+    "other": "le chemin enregistré est hors de la racine de l'instance"
+  },
+  {
+    "id": "cli.project.repo_not_in_project",
+    "description": "Erreur d'une commande de projet : le dépôt n'est pas dans le projet",
+    "other": "le dépôt n'est pas dans le projet"
+  },
+  {
+    "id": "cli.project.repo_ambiguous",
+    "description": "Erreur d'une commande de projet : le projet a plusieurs dépôts et aucun n'a été choisi",
+    "other": "le projet a plusieurs dépôts"
+  },
+  {
+    "id": "cli.project.repo_not_found",
+    "description": "Erreur d'une commande de projet : le dossier du dépôt manque dans l'espace de travail",
+    "other": "le dossier du dépôt est introuvable"
+  },
+  {
+    "id": "cli.project.no_repo",
+    "description": "Erreur d'une commande de projet : le projet ne contient encore aucun dépôt",
+    "other": "le projet ne contient aucun dépôt"
+  },
+  {
+    "id": "cli.host.fault.gateway_no_channels",
+    "description": "Erreur d'une passerelle : la passerelle ne gère aucun canal",
+    "other": "cette passerelle ne gère aucun canal"
+  },
+  {
+    "id": "cli.manage.err.unknown_plugin",
+    "description": "Erreur des commandes de plugin et de configuration : unknown plugin",
+    "other": "plugin inconnu"
+  },
+  {
+    "id": "cli.manage.err.ambiguous_plugin",
+    "description": "Erreur des commandes de plugin et de configuration : ambiguous plugin",
+    "other": "plugin ambigu"
+  },
+  {
+    "id": "cli.manage.err.remove_version",
+    "description": "Erreur des commandes de plugin et de configuration : remove takes no version",
+    "other": "remove n'accepte pas de version"
+  },
+  {
+    "id": "cli.manage.err.no_host_module",
+    "description": "Erreur des commandes de plugin et de configuration : no host module found (looked for plugins.go); pass --host DIR",
+    "other": "aucun module hôte trouvé (plugins.go cherché) ; passez --host DIR"
+  },
+  {
+    "id": "cli.manage.err.not_compiled_in",
+    "description": "Erreur des commandes de plugin et de configuration : module is not compiled in; run herrscher plugin add first",
+    "other": "le module n'est pas compilé dedans ; lancez herrscher plugin add d'abord"
+  },
+  {
+    "id": "cli.manage.err.marker_not_found",
+    "description": "Erreur des commandes de plugin et de configuration : managed region: marker not found",
+    "other": "zone gérée : marqueur introuvable"
+  },
+  {
+    "id": "cli.manage.err.duplicate_marker",
+    "description": "Erreur des commandes de plugin et de configuration : duplicate marker",
+    "other": "marqueur en double"
+  },
+  {
+    "id": "cli.manage.err.marker_order",
+    "description": "Erreur des commandes de plugin et de configuration : end marker precedes begin marker",
+    "other": "le marqueur de fin précède le marqueur de début"
+  },
+  {
+    "id": "cli.manage.err.not_module_path",
+    "description": "Erreur des commandes de plugin et de configuration : not a module path",
+    "other": "pas un chemin de module"
+  },
+  {
+    "id": "cli.manage.err.no_gateway_creds",
+    "description": "Erreur des commandes de plugin et de configuration : gateway-only with no gateway credentials: every session would fail to start",
+    "other": "gateway-only sans identifiants de passerelle : chaque session échouerait au démarrage"
+  },
+  {
+    "id": "cli.manage.err.incomplete_creds",
+    "description": "Erreur des commandes de plugin et de configuration : incomplete gateway credentials: the URL and the token go together",
+    "other": "identifiants de passerelle incomplets : l'URL et le jeton vont ensemble"
+  },
+  {
+    "id": "cli.manage.err.unknown_action",
+    "description": "Erreur des commandes de plugin et de configuration : unknown plugin action",
+    "other": "action de plugin inconnue"
+  },
+  {
+    "id": "cli.manage.err.unknown_section",
+    "description": "Erreur des commandes de plugin et de configuration : unknown setup section",
+    "other": "section de configuration inconnue"
+  },
+  {
+    "id": "cli.manage.err.needs_terminal",
+    "description": "Erreur des commandes de plugin et de configuration : setup needs an interactive terminal",
+    "other": "la configuration demande un terminal interactif"
+  },
+  {
+    "id": "cli.manage.err.stack_takes_no_section",
+    "description": "Erreur des commandes de plugin et de configuration : setup composing a stack takes no section",
+    "other": "la configuration d'une pile ne prend aucune section"
+  },
+  {
+    "id": "cli.manage.err.stack_flag_needs_yes",
+    "description": "Erreur des commandes de plugin et de configuration : flag only applies when setup composes a stack",
+    "other": "l'option ne s'applique que lorsque la configuration compose une pile"
+  },
+  {
+    "id": "cli.manage.err.install_aborted",
+    "description": "Erreur des commandes de plugin et de configuration : install aborted",
+    "other": "installation interrompue"
+  },
+  {
+    "id": "cli.manage.err.step_still_runs",
+    "description": "Erreur des commandes de plugin et de configuration : install step still running",
+    "other": "étape d'installation encore en cours"
+  },
+  {
+    "id": "cli.manage.err.no_probe_command",
+    "description": "Erreur des commandes de plugin et de configuration : the check runs no command",
+    "other": "la vérification n'exécute aucune commande"
+  },
+  {
+    "id": "cli.manage.err.no_probe_message",
+    "description": "Erreur des commandes de plugin et de configuration : the check says nothing",
+    "other": "la vérification ne dit rien"
+  },
+  {
+    "id": "cli.manage.err.unknown_kind",
+    "description": "Erreur des commandes de plugin et de configuration : unknown kind",
+    "other": "genre inconnu"
+  },
+  {
+    "id": "cli.manage.err.invalid_module_path",
+    "description": "Erreur des commandes de plugin et de configuration : invalid module path",
+    "other": "chemin de module invalide"
+  },
+  {
+    "id": "cli.manage.err.empty_stack",
+    "description": "Erreur des commandes de plugin et de configuration : empty stack: every category was set to none",
+    "other": "pile vide : chaque catégorie est à none"
+  },
+  {
+    "id": "cli.manage.err.setup_name",
+    "description": "Erreur des commandes de plugin et de configuration : another section of the setup has this name",
+    "other": "une autre section de la configuration porte ce nom"
+  },
+  {
+    "id": "cli.manage.err.setup_module_taken",
+    "description": "Erreur des commandes de plugin et de configuration : another plugin declares this setup module",
+    "other": "un autre plugin déclare ce module de configuration"
+  },
+  {
+    "id": "cli.manage.err.setup_host_variable",
+    "description": "Erreur des commandes de plugin et de configuration : the setup of a plugin may not write a variable of herrscher",
+    "other": "la configuration d'un plugin ne peut pas écrire une variable de herrscher"
+  },
+  {
+    "id": "cli.manage.err.setup_system_variable",
+    "description": "Erreur des commandes de plugin et de configuration : the setup of a plugin may not write a variable of the system",
+    "other": "la configuration d'un plugin ne peut pas écrire une variable du système"
+  },
+  {
+    "id": "cli.manage.err.setup_variable_taken",
+    "description": "Erreur des commandes de plugin et de configuration : another plugin reads this variable",
+    "other": "un autre plugin lit cette variable"
+  },
+  {
+    "id": "cli.manage.err.no_versions",
+    "description": "Erreur des commandes de plugin et de configuration : no published versions",
+    "other": "aucune version publiée"
   }
 ]

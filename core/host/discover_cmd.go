@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -30,7 +29,7 @@ const (
 	discoverPortFault = "discover.tailnet_port"
 )
 
-var errTailnetPort = errors.New("the tailnet port must be from 1 to 65535")
+var errTailnetPort = clitext.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
 
 func hostDiscoverVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) contracts.Cmd {
 	return contracts.New("host", "discover").Reads().

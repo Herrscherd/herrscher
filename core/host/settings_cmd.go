@@ -26,12 +26,12 @@ const (
 )
 
 var (
-	errSettingsNoPlugin  = errors.New("no installed plugin has this kind")
-	errSettingUndeclared = errors.New("the plugin declares no setting with this key")
-	errSettingNoEnv      = errors.New("the setting names no environment variable, so the daemon has nowhere to keep its value")
-	errSettingNoValue    = errors.New("give the value as the third argument: an empty string clears the setting")
-	errSettingSession    = errors.New("a session never reads or sets a plugin setting: ask the operator")
-	errSettingSecretName = errors.New("a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
+	errSettingsNoPlugin  = clitext.NewSentinel(clitext.HostFaultSettingsNoPlugin, "no installed plugin has this kind")
+	errSettingUndeclared = clitext.NewSentinel(clitext.HostFaultSettingsUndeclared, "the plugin declares no setting with this key")
+	errSettingNoEnv      = clitext.NewSentinel(clitext.HostFaultSettingsNoEnv, "the setting names no environment variable, so the daemon has nowhere to keep its value")
+	errSettingNoValue    = clitext.NewSentinel(clitext.HostFaultSettingsNoValue, "give the value as the third argument: an empty string clears the setting")
+	errSettingSession    = clitext.NewSentinel(clitext.HostFaultSettingsSession, "a session never reads or sets a plugin setting: ask the operator")
+	errSettingSecretName = clitext.NewSentinel(clitext.HostFaultSettingSecretName, "a secret setting needs a secret variable name, such as one ending in _TOKEN: otherwise its value would sit in clear in the settings file")
 )
 
 type settingChoiceView struct {

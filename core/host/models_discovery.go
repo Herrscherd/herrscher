@@ -17,6 +17,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/filelock"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -43,8 +45,8 @@ const (
 )
 
 var (
-	errDiscoveryNoAnswer = errors.New("no answer before the discovery deadline")
-	errCacheLockBusy     = errors.New("model cache is held by another writer")
+	errDiscoveryNoAnswer = clitext.NewSentinel(clitext.HostFaultDiscoveryNoAnswer, "no answer before the discovery deadline")
+	errCacheLockBusy     = clitext.NewSentinel(clitext.HostFaultCacheLockBusy, "model cache is held by another writer")
 )
 
 type discoverySettings struct {

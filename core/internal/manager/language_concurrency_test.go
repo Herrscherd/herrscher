@@ -23,7 +23,7 @@ func TestOperatorLanguageIsSafeToChangeWhileReplying(t *testing.T) {
 		defer wg.Done()
 		for range 100 {
 			_ = h.text(clitext.HostLangReset, clitext.Params{clitext.ParamLang: "en"})
-			if err := h.localized(ErrUnsupportedLang, clitext.HostErrUnsupportedLang); err == nil {
+			if err := h.localized(ErrUnsupportedLang); err == nil {
 				t.Error("localized returned no error")
 			}
 		}

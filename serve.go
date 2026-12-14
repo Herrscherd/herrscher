@@ -35,7 +35,7 @@ type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *cl
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, serve serveFunc) error {
 	cfg, err := host.LoadConfig(hostMessages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return hostMessages.Localize(messages, config.ClientLanguage(), err)
 	}
 	langs, err := serveLanguages(slog.Default(), cfg, args)
 	if err != nil {
@@ -267,7 +267,7 @@ func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Langua
 func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (config.Config, language.Languages, error) {
 	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
 	if err != nil {
-		return config.Config{}, language.Languages{}, hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return config.Config{}, language.Languages{}, hostMessages.Localize(messages, config.ClientLanguage(), err)
 	}
 	langs, err := prepareLanguages(slog.Default(), cfg, host.DefaultStatePath())
 	return cfg, langs, err

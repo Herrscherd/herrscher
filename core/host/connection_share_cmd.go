@@ -22,9 +22,9 @@ const (
 )
 
 var (
-	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
-	errConnectionShareTarget = errors.New("herrscher: a share names one person by identifier")
-	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are lire, écrire, envoyer and " + string(contracts.LevelAdmin))
+	errConnectionRight       = clitext.NewSentinel(clitext.HostFaultConnectionRight, "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the "+string(contracts.LevelAdmin)+" level, or the super admin")
+	errConnectionShareTarget = clitext.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
+	errConnectionShareLevel  = clitext.NewSentinel(clitext.HostFaultConnectionShareLevel, "herrscher: unknown level; the levels are lire, écrire, envoyer and "+string(contracts.LevelAdmin))
 )
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {

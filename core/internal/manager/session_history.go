@@ -18,7 +18,7 @@ const sinceParam = "since"
 func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	name := slugify(raw)
 	if !h.hasHistory(name) {

@@ -26,8 +26,8 @@ const (
 )
 
 var (
-	errNoProbeCommand = clitext.SentinelError("the check runs no command")
-	errNoProbeMessage = clitext.SentinelError("the check says nothing")
+	errNoProbeCommand = clitext.NewSentinel(clitext.ManageErrNoProbeCommand, "the check runs no command")
+	errNoProbeMessage = clitext.NewSentinel(clitext.ManageErrNoProbeMessage, "the check says nothing")
 )
 
 type probeState int

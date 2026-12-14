@@ -25,7 +25,7 @@ import (
 var errModelNotRoutable = errors.New("cannot be routed through the remote backend resolver")
 
 func agentSwitches(hostMessages *host.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	switches := []host.AgentSwitch{
 		host.AgentContextDelta(hostMessages, lang, rosterRoot, name, os.Getenv(host.EnvContextDelta)),
 		host.AgentStablePrefix(hostMessages, lang, rosterRoot, name, os.Getenv(host.EnvStablePrefix)),
@@ -39,7 +39,7 @@ func agentSwitches(hostMessages *host.Messages, log *slog.Logger, rosterRoot, na
 }
 
 func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	flags := flag.NewFlagSet("bridge", flag.ContinueOnError)
 	channel := channelFlag(messages, flags)
 	backendFlags := declareBackendFlags(flags, translator)
@@ -75,7 +75,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 
 	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
 	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return hostMessages.Localize(messages, config.ClientLanguage(), err)
 	}
 
 	host.CaptureGatewayCreds()
@@ -85,7 +85,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 
 	resolver, err := newResolver(messages, hostMessages, log)
 	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return hostMessages.Localize(messages, config.ClientLanguage(), err)
 	}
 	keys, err := keyproxy.Open(ctx, cfg.Keys, keyproxy.OSLoader(), log, nil)
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
@@ -201,7 +201,7 @@ type backendResolver interface {
 
 func newBackendFor(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
 	backend, err := resolveBackendFor(ctx, messages, hostMessages, br, req)
-	return backend, hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	return backend, hostMessages.Localize(messages, config.ClientLanguage(), err)
 }
 
 func resolveBackendFor(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
@@ -214,7 +214,7 @@ func resolveBackendFor(ctx context.Context, messages *clitext.Messages, hostMess
 			return nil, err
 		}
 		if req.ModelID != "" {
-			return nil, renderError(messages, clitext.ClientLanguage(), errModelNotRoutable, clitext.BridgeModelNotRoutable, clitext.Params{clitext.ParamModel: strconv.Quote(req.ModelID)})
+			return nil, renderError(messages, config.ClientLanguage(), errModelNotRoutable, clitext.BridgeModelNotRoutable, clitext.Params{clitext.ParamModel: strconv.Quote(req.ModelID)})
 		}
 		return backend, nil
 	}
@@ -350,7 +350,7 @@ func applyEnvFromStdin(messages *clitext.Messages, r io.Reader) error {
 	}
 	for key, v := range contracts.ParseEnvSetting(block.String()) {
 		if err := os.Setenv(key, v); err != nil {
-			return renderError(messages, clitext.ClientLanguage(), err, clitext.BridgeEnvStdinFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
+			return renderError(messages, config.ClientLanguage(), err, clitext.BridgeEnvStdinFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
 		}
 	}
 	return nil

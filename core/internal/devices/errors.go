@@ -1,99 +1,103 @@
 package devices
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+)
 
 // ErrMalformedDeviceID reports an identifier NewDeviceID could not have made.
-var ErrMalformedDeviceID = errors.New("malformed device id")
+var ErrMalformedDeviceID = clitext.NewSentinel(clitext.DeviceFaultMalformedID, "malformed device id")
 
 // ErrMalformedCode reports a pairing code that is not ten characters of the code alphabet.
-var ErrMalformedCode = errors.New("malformed pairing code")
+var ErrMalformedCode = clitext.NewSentinel(clitext.DeviceFaultMalformedCode, "malformed pairing code")
 
 // ErrUngrantableRole reports a role that a device may not be given.
-var ErrUngrantableRole = errors.New("a device can only be given a role herrscher grants")
+var ErrUngrantableRole = clitext.NewSentinel(clitext.DeviceFaultRole, "a device can only be given a role herrscher grants")
 
 // ErrInvalidName reports a device name longer than sixty-four characters or holding one that is not printable.
-var ErrInvalidName = errors.New("a device name is at most 64 characters and holds no control or non-printable character")
+var ErrInvalidName = clitext.NewSentinel(clitext.DeviceFaultName, "a device name is at most 64 characters and holds no control or non-printable character")
 
 // ErrPairingOpen reports a pairing window that is already open and not yet expired.
-var ErrPairingOpen = errors.New("a pairing window is already open")
+var ErrPairingOpen = clitext.NewSentinel(clitext.DeviceFaultWindowOpen, "a pairing window is already open")
 
 // ErrNoPairingWindow reports a pairing attempt when no window is open.
-var ErrNoPairingWindow = errors.New("no pairing window is open")
+var ErrNoPairingWindow = clitext.NewSentinel(clitext.DeviceFaultNoWindow, "no pairing window is open")
 
 // ErrPairingExpired reports a pairing code presented after its window closed by time.
-var ErrPairingExpired = errors.New("the pairing code has expired")
+var ErrPairingExpired = clitext.NewSentinel(clitext.DeviceFaultExpired, "the pairing code has expired")
 
 // ErrPairingAlreadyRedeemed reports a pairing code presented again after a request already came in with it.
-var ErrPairingAlreadyRedeemed = errors.New("the pairing code was already redeemed")
+var ErrPairingAlreadyRedeemed = clitext.NewSentinel(clitext.DeviceFaultRedeemed, "the pairing code was already redeemed")
 
 // ErrAwaitingApproval reports a device whose request waits for an operator's approval, so it asks again later.
 var ErrAwaitingApproval = errors.New("the device request is waiting for an operator to approve it")
 
 // ErrNothingPending reports an approval when no device has redeemed the code.
-var ErrNothingPending = errors.New("no device is waiting for approval")
+var ErrNothingPending = clitext.NewSentinel(clitext.DeviceFaultNothingPending, "no device is waiting for approval")
 
 // ErrWrongCode reports a pairing code that does not match the open window.
-var ErrWrongCode = errors.New("the pairing code is wrong")
+var ErrWrongCode = clitext.NewSentinel(clitext.DeviceFaultWrongCode, "the pairing code is wrong")
 
 // ErrTooManyAttempts reports the wrong code that closed the window.
-var ErrTooManyAttempts = errors.New("too many wrong pairing codes: the window is closed")
+var ErrTooManyAttempts = clitext.NewSentinel(clitext.DeviceFaultTooMany, "too many wrong pairing codes: the window is closed")
 
 // ErrBadRequest reports a certificate request whose signature does not check out.
-var ErrBadRequest = errors.New("the certificate request is not valid")
+var ErrBadRequest = clitext.NewSentinel(clitext.DeviceFaultBadRequest, "the certificate request is not valid")
 
 // ErrUnsupportedKey reports a device key that is not ECDSA on an accepted curve.
-var ErrUnsupportedKey = errors.New("the device key must be an ECDSA P-256 key")
+var ErrUnsupportedKey = clitext.NewSentinel(clitext.DeviceFaultUnsupportedKey, "the device key must be an ECDSA P-256 key")
 
 // ErrUnknownDevice reports a certificate naming a device the registry does not hold.
-var ErrUnknownDevice = errors.New("unknown device")
+var ErrUnknownDevice = clitext.NewSentinel(clitext.DeviceFaultUnknown, "unknown device")
 
 // ErrDeviceRevoked reports a device an operator revoked.
-var ErrDeviceRevoked = errors.New("the device is revoked")
+var ErrDeviceRevoked = clitext.NewSentinel(clitext.DeviceFaultRevoked, "the device is revoked")
 
 // ErrDeviceExpired reports a device that has not connected for thirty days.
-var ErrDeviceExpired = errors.New("the device has not connected for thirty days")
+var ErrDeviceExpired = clitext.NewSentinel(clitext.DeviceFaultInactive, "the device has not connected for thirty days")
 
 // ErrCertificateExpired reports a client certificate presented outside its validity period.
-var ErrCertificateExpired = errors.New("the client certificate is outside its validity period")
+var ErrCertificateExpired = clitext.NewSentinel(clitext.DeviceFaultCertificateExpired, "the client certificate is outside its validity period")
 
 // ErrCertificateMismatch reports a client certificate whose serial or key differs from the device record.
-var ErrCertificateMismatch = errors.New("the client certificate does not match the device record")
+var ErrCertificateMismatch = clitext.NewSentinel(clitext.DeviceFaultCertificateMismatch, "the client certificate does not match the device record")
 
 // ErrUntrustedCertificate reports a client certificate that the daemon's authority did not issue.
-var ErrUntrustedCertificate = errors.New("the client certificate was not issued by this daemon")
+var ErrUntrustedCertificate = clitext.NewSentinel(clitext.DeviceFaultUntrusted, "the client certificate was not issued by this daemon")
 
 // ErrAuthorityExpired reports a stored authority certificate past its validity.
-var ErrAuthorityExpired = errors.New("the device authority certificate has expired")
+var ErrAuthorityExpired = clitext.NewSentinel(clitext.DeviceFaultAuthority, "the device authority certificate has expired")
 
 // ErrAuthorityFiles reports a device authority whose files are missing, partial or unreadable.
-var ErrAuthorityFiles = errors.New("the device authority files are missing or unreadable")
+var ErrAuthorityFiles = clitext.NewSentinel(clitext.DeviceFaultAuthority, "the device authority files are missing or unreadable")
 
 // ErrAuthorityCurve reports a device authority whose key is not ECDSA P-384, which must be generated again.
-var ErrAuthorityCurve = errors.New("the device authority key is not ECDSA P-384: revoke each paired device, then restart the daemon")
+var ErrAuthorityCurve = clitext.NewSentinel(clitext.HostFaultAuthorityCurve, "the device authority key is not ECDSA P-384: revoke each paired device, then restart the daemon")
 
 // ErrRandomSource reports that the operating system's random source failed.
-var ErrRandomSource = errors.New("the operating system's random source failed")
+var ErrRandomSource = clitext.NewSentinel(clitext.DeviceFaultRandom, "the operating system's random source failed")
 
 // ErrSigning reports that the authority could not sign a certificate.
-var ErrSigning = errors.New("the device certificate could not be signed")
+var ErrSigning = clitext.NewSentinel(clitext.DeviceFaultSigning, "the device certificate could not be signed")
 
 // ErrUnsupportedSignature reports a certificate request signed with an algorithm other than ECDSA over SHA-256 or SHA-384.
-var ErrUnsupportedSignature = errors.New("the certificate request must be signed with ECDSA and SHA-256 or SHA-384")
+var ErrUnsupportedSignature = clitext.NewSentinel(clitext.DeviceFaultSignature, "the certificate request must be signed with ECDSA and SHA-256 or SHA-384")
 
 // ErrRenewalNotDue reports a renewal asked outside the window in which the device's certificate may be renewed.
 var ErrRenewalNotDue = errors.New("the client certificate is not due for renewal")
 
 // ErrMalformedFingerprint reports a short fingerprint that is not sixteen symbols of the pairing alphabet.
-var ErrMalformedFingerprint = errors.New("malformed fingerprint")
+var ErrMalformedFingerprint = clitext.NewSentinel(clitext.DeviceFaultMalformedFingerprint, "malformed fingerprint")
 
 // ErrFingerprintMismatch reports a fingerprint that does not match the key the device sent.
-var ErrFingerprintMismatch = errors.New("the fingerprint does not match the one the device shows: nothing was signed")
+var ErrFingerprintMismatch = clitext.NewSentinel(clitext.DeviceFaultFingerprint, "the fingerprint does not match the one the device shows: nothing was signed")
 
 // ErrAuthorityMissing reports that the device authority is gone while devices are paired, so nothing is rebuilt.
-var ErrAuthorityMissing = errors.New("the device authority is missing although devices are paired: nothing was rebuilt")
+var ErrAuthorityMissing = clitext.NewSentinel(clitext.DeviceFaultAuthorityMissing, "the device authority is missing although devices are paired: nothing was rebuilt")
 
 // ErrRequestTooLarge reports a certificate request larger than any device request can legitimately be.
-var ErrRequestTooLarge = errors.New("the certificate request is too large")
+var ErrRequestTooLarge = clitext.NewSentinel(clitext.DeviceFaultRequestTooLarge, "the certificate request is too large")
 
 // ErrMalformedRequest reports a request line the daemon could not read as a device request.
 var ErrMalformedRequest = errors.New("the daemon refused a malformed request")
@@ -120,7 +124,7 @@ var ErrAuthorityPinMismatch = errors.New("the daemon's authority does not match 
 var ErrDaemonUnverified = errors.New("the daemon's certificate does not verify for the address the device dialled")
 
 // ErrUnspecifiedHost reports a listen address without a host, or with an unspecified one such as 0.0.0.0 or ::.
-var ErrUnspecifiedHost = errors.New("the device listener needs the host devices reach, not an empty or unspecified address")
+var ErrUnspecifiedHost = clitext.NewSentinel(clitext.DeviceFaultUnspecifiedHost, "the device listener needs the host devices reach, not an empty or unspecified address")
 
 // ErrPairingThrottled reports a pairing attempt refused because the daemon limits how often it takes them.
 var ErrPairingThrottled = errors.New("the daemon refuses pairing attempts for a while")

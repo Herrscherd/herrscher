@@ -93,7 +93,7 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 		return channelSlot{id: req.adopted, typ: "text"}, nil
 	}
 	if req.admin == nil {
-		return channelSlot{}, h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin)
+		return channelSlot{}, h.localized(ErrNoChannelAdmin)
 	}
 	switch req.home.Type {
 	case categoryKind, terminalPlace:
@@ -156,7 +156,7 @@ func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
 	}
 	admin := h.adminFor(sess)
 	if admin == nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin).Error()})
+		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: h.localized(ErrNoChannelAdmin).Error()})
 	}
 	if err := admin.Archive(ctx, sess.ChannelID); err != nil {
 		return "\n" + h.text(clitext.SessionChannelLeftOpen, clitext.Params{clitext.ParamErr: err.Error()})

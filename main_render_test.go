@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
@@ -63,7 +64,7 @@ func TestRunRefusesACatalogCollisionBeforeAnyCommand(t *testing.T) {
 	contracts.Default = contracts.Registry{}
 	contracts.Default.Register(collidingPlugin("alpha", "a"))
 	contracts.Default.Register(collidingPlugin("beta", "b"))
-	refusal := testMessages().For(clitext.ClientLanguage()).Err()
+	refusal := testMessages().For(config.ClientLanguage()).Err()
 	if refusal == nil {
 		t.Fatal("the colliding plugins must break the catalogs")
 	}

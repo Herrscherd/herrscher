@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -32,7 +33,7 @@ type connectOptions struct {
 }
 
 func runConnect(ctx context.Context, messages *clitext.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if len(args) == 0 {
 		return connectUsage(messages, lang)
 	}

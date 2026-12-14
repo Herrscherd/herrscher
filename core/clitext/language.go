@@ -2,26 +2,11 @@ package clitext
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/language"
 )
 
 type callerLanguageKey struct{}
-
-// ClientLanguage resolves the language the command line renders in, through
-// core/language, from the language of the config file when it can be read.
-func ClientLanguage() i18n.Language {
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		slog.Warn("config.json unreadable, client language falls back to LANG", "err", err)
-		return language.ForClient("")
-	}
-	return language.ForClient(cfg.Language)
-}
 
 // WithCallerLanguage carries the language of the client that sent a command
 // along its context. A tag that names no supported language leaves ctx unchanged.

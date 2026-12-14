@@ -106,7 +106,7 @@ func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hos
 func (h *Handler) cloneError(err error) error {
 	switch {
 	case errors.Is(err, forge.ErrRepoSpec):
-		return h.localized(forge.ErrRepoSpec, clitext.HostErrRepoSpec)
+		return h.localizedExternal(forge.ErrRepoSpec, clitext.HostErrRepoSpec)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
 		return localize(h.messages, h.currentLanguage(), "clone: "+err.Error(), clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()}, err)
 	}

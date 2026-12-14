@@ -8,7 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-var errNotModulePath = clitext.SentinelError("not a module path")
+var errNotModulePath = clitext.NewSentinel(clitext.ManageErrNotModulePath, "not a module path")
 
 const pinFile = ".herrscher-pins"
 

@@ -2,7 +2,6 @@ package vault
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -10,6 +9,8 @@ import (
 
 	"filippo.io/age"
 	"filippo.io/age/armor"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 // ExportVersion is the format version of the decrypted export, a JSON object with a version and the list of entries.
@@ -23,15 +24,15 @@ const (
 
 var (
 	// ErrNotPostQuantum reports a recipient that is not a post-quantum hybrid key, such as a classic X25519 or SSH key, so the export would not resist a quantum attacker.
-	ErrNotPostQuantum = errors.New("export recipient must be a post-quantum key starting with age1pq1: create one with age-keygen -pq")
+	ErrNotPostQuantum = clitext.NewSentinel(clitext.HostFaultVaultNotPostQuantum, "export recipient must be a post-quantum key starting with age1pq1: create one with age-keygen -pq")
 	// ErrBadRecipient reports a post-quantum recipient whose encoding does not parse.
-	ErrBadRecipient = errors.New("export recipient is not a valid post-quantum age key")
+	ErrBadRecipient = clitext.NewSentinel(clitext.HostFaultVaultBadRecipient, "export recipient is not a valid post-quantum age key")
 	// ErrExportWrite reports an export that could not be encrypted or written to its destination.
-	ErrExportWrite = errors.New("vault export could not be written")
+	ErrExportWrite = clitext.NewSentinel(clitext.HostFaultVaultExportWrite, "vault export could not be written")
 	// ErrExportExists reports an export file that already exists, which the export never overwrites.
-	ErrExportExists = errors.New("export file already exists, choose another name")
+	ErrExportExists = clitext.NewSentinel(clitext.HostFaultVaultExportExists, "export file already exists, choose another name")
 	// ErrExportTooLarge reports an export whose armored text is past the bound a daemon reply carries, so nothing is sent.
-	ErrExportTooLarge = errors.New("vault export is too large for one reply")
+	ErrExportTooLarge = clitext.NewSentinel(clitext.HostFaultVaultExportTooLarge, "vault export is too large for one reply")
 )
 
 type exportEntry struct {

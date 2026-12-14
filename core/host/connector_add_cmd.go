@@ -33,14 +33,14 @@ const (
 )
 
 var (
-	errConnectorAddOutside    = errors.New("add from the daemon is how a session asks the operator for an instance; from a terminal, run `herrscher <family> add`")
-	errConnectorAddParameter  = errors.New("add takes a name, --kind, --folders, --agents and the settings of the kinds that are not secret; never a secret, which the operator types in a terminal")
-	errConnectorAddKind       = errors.New("add needs --kind")
-	errConnectorAddValue      = errors.New("an add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
-	errConnectorAddFolder     = errors.New("an add folder holds a backquote")
-	errConnectorSignInBusy    = errors.New("another sign in is waiting for the operator: try again once it ends")
-	errConnectorSignInLate    = errors.New("the operator did not sign in before the deadline, so nothing was connected")
-	errConnectorSignInNowhere = errors.New("none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`")
+	errConnectorAddOutside    = clitext.NewSentinel(clitext.HostFaultConnectorAddOutside, "add from the daemon is how a session asks the operator for an instance; from a terminal, run `herrscher <family> add`")
+	errConnectorAddParameter  = clitext.NewSentinel(clitext.HostFaultConnectorAddParameter, "add takes a name, --kind, --folders, --agents and the settings of the kinds that are not secret; never a secret, which the operator types in a terminal")
+	errConnectorAddKind       = clitext.NewSentinel(clitext.HostFaultConnectorAddKind, "add needs --kind")
+	errConnectorAddValue      = clitext.NewSentinel(clitext.HostFaultConnectorAddValue, "an add setting holds a character other than ASCII letters, digits and . _ / : @ + = -")
+	errConnectorAddFolder     = clitext.NewSentinel(clitext.HostFaultConnectorAddFolder, "an add folder holds a backquote")
+	errConnectorSignInBusy    = clitext.NewSentinel(clitext.HostFaultConnectorSignInBusy, "another sign in is waiting for the operator: try again once it ends")
+	errConnectorSignInLate    = clitext.NewSentinel(clitext.HostFaultConnectorSignInLate, "the operator did not sign in before the deadline, so nothing was connected")
+	errConnectorSignInNowhere = clitext.NewSentinel(clitext.HostFaultConnectorSignInNowhere, "none of the session's gateways can post a message that no session reads, so the sign in link has nowhere safe to go: connect the instance from a terminal with `herrscher <family> add`")
 )
 
 type addRequest struct {
@@ -178,7 +178,7 @@ func (v *connectorVerbs) addSettings(input contracts.Input) ([]addSetting, error
 	return settings, nil
 }
 
-var errConnectorAddSetting = errors.New("add needs every setting that is not a secret and that its kind requires")
+var errConnectorAddSetting = clitext.NewSentinel(clitext.HostFaultConnectorAddSetting, "add needs every setting that is not a secret and that its kind requires")
 
 type missingSettingError struct {
 	Kind    string

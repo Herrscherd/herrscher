@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 func TestMsgLogsAMessageThatFailsToRender(t *testing.T) {
@@ -29,7 +30,7 @@ func TestMsgLogsAMessageThatFailsToRender(t *testing.T) {
 func TestWritingPluginRowsRendersEveryRow(t *testing.T) {
 	rows := versionRows(200)
 	messages := testMessages()
-	pinned := messages.For(clitext.ClientLanguage()).Text(clitext.ManagePinnedTag, nil)
+	pinned := messages.For(config.ClientLanguage()).Text(clitext.ManagePinnedTag, nil)
 	var want strings.Builder
 	for _, row := range rows {
 		pin := ""

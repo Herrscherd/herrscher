@@ -22,6 +22,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/selftools"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 // EnvSelfTools switches off the herrscher MCP server a session gets in its worktree when set to a false spelling.
@@ -207,7 +209,7 @@ const EnvSelfToolsBytes = "HERRSCHER_SELF_TOOLS_BYTES"
 
 const selfToolsProbeWait = 10 * time.Second
 
-var errSelfToolsSilent = errors.New("herrscher mcp answered, but listed no tool")
+var errSelfToolsSilent = clitext.NewSentinel(clitext.HostFaultSelfToolsSilent, "herrscher mcp answered, but listed no tool")
 
 func selfToolsEnv(socket string) []string {
 	return append(gitenv.Environ(), SessionCommandSocketVar+"="+socket)

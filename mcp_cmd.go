@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/selftools"
@@ -40,7 +41,7 @@ func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, err
 		return "", errNoDaemon
 	}
 	if err != nil {
-		return "", d.hostMessages.Localize(d.messages, clitext.ClientLanguage(), err)
+		return "", d.hostMessages.Localize(d.messages, config.ClientLanguage(), err)
 	}
 	return out, nil
 }
@@ -55,7 +56,7 @@ func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Me
 	if len(args) > 0 && args[0] == mcpRelaySubcommand {
 		return runMCPRelay(ctx, layout, messages, hostMessages, args[1:])
 	}
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if len(args) > 0 {
 		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: mcpVerb, clitext.ParamName: args[0]})
 	}
@@ -74,7 +75,7 @@ func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		return errMCPHeaderName
 	}
 	if err := host.RunMCPHeader(ctx, layout, hostMessages, os.Stdout, args[0]); err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return hostMessages.Localize(messages, config.ClientLanguage(), err)
 	}
 	return nil
 }
@@ -83,10 +84,10 @@ var errMCPRelayArgs = errors.New("herrscher mcp relay: name the OAuth MCP server
 
 func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	if len(args) != mcpRelayArgCount {
-		return renderError(messages, clitext.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
+		return renderError(messages, config.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
 	}
 	if err := host.RunMCPRelay(ctx, layout, hostMessages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return hostMessages.Localize(messages, config.ClientLanguage(), err)
 	}
 	return nil
 }

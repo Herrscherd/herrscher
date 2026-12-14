@@ -23,7 +23,7 @@ import (
 func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	raw, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
@@ -31,7 +31,7 @@ func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (cont
 	}
 	soul, _ := input.Lookup("soul")
 	if mcp, _ := input.Lookup("mcp"); strings.TrimSpace(mcp) != "" {
-		return contracts.Result{}, h.localized(ErrAgentMCPRemoved, clitext.HostErrAgentMCPRemoved)
+		return contracts.Result{}, h.localized(ErrAgentMCPRemoved)
 	}
 	backend, _ := input.Lookup("backend")
 	cmd, _ := input.Lookup("cmd")
@@ -79,7 +79,7 @@ type agentView struct {
 func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	candidate, ok := h.agents.Get(slugify(name))
 	if !ok {
@@ -238,7 +238,7 @@ func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (co
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		if len(operands) == 0 {
-			return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+			return contracts.Result{}, h.localized(ErrMissingName)
 		}
 		name, operands = operands[0], operands[1:]
 	}
@@ -248,7 +248,7 @@ func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (co
 	}
 	rule, err := contracts.ParseReplyRule(ruleText)
 	if err != nil {
-		return contracts.Result{}, h.localized(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule)
+		return contracts.Result{}, h.localizedExternal(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule)
 	}
 	channels, err := h.parseChannels(operands)
 	if err != nil {
@@ -294,11 +294,11 @@ func (h *Handler) parseChannels(texts []string) ([]agent.Channel, error) {
 func (h *Handler) agentSetSoulRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	soul, ok := input.Lookup("soul")
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingSoul, clitext.HostErrMissingSoul)
+		return contracts.Result{}, h.localized(ErrMissingSoul)
 	}
 	if err := h.agents.SetSoul(slugify(name), soul); err != nil {
 		return contracts.Result{}, err

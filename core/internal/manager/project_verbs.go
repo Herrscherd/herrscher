@@ -55,7 +55,7 @@ func pickRepo(project state.Project, repo string) (string, error) {
 func (h *Handler) sessionSetProjectRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -137,7 +137,7 @@ func (h *Handler) projectShowRun(_ context.Context, input contracts.Input) (cont
 func (h *Handler) projectCreateRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	if !ValidProject(name) {
 		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: name, Hint: "use a name without /, spaces or .."}
@@ -196,7 +196,7 @@ func (h *Handler) projectArg(input contracts.Input) (state.Project, error) {
 		name, ok = input.Lookup(projectParam)
 	}
 	if !ok {
-		return state.Project{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return state.Project{}, h.localized(ErrMissingName)
 	}
 	project, found := h.st.FindProject(name)
 	if !found {

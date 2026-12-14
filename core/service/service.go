@@ -449,7 +449,7 @@ func firstToken(token string) string {
 // inline. Used by the `herrscher service update` CLI (a separate process from the
 // daemon).
 func Update(ctx context.Context, messages *clitext.Messages, cfg Config, src string, pull bool) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if pull {
 		if err := Pull(ctx, messages, lang, src); err != nil {
 			return err
@@ -770,7 +770,7 @@ func cmdQuote(value string) string {
 // DefaultConfig fills a Config from the current environment (binary path, home,
 // user, default env-file location and health address).
 func DefaultConfig(messages *clitext.Messages) (Config, error) {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	translator := messages.For(lang)
 	bin, err := os.Executable()
 	if err != nil {
@@ -911,7 +911,7 @@ func runPlan(ctx context.Context, messages *clitext.Messages, plan Plan) error {
 }
 
 func writeFile(messages *clitext.Messages, write FileWrite) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if write.Template {
 		switch _, err := os.Stat(write.Path); {
 		case err == nil:

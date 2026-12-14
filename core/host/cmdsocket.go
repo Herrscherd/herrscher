@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -58,7 +59,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	if deadline, ok := ctx.Deadline(); ok {
 		logCleanup(conn.SetDeadline(deadline))
 	}
-	payload, err := json.Marshal(cmdRequest{Argv: argv, Token: callerTokenFrom(ctx), Lang: clitext.ClientLanguage().String()})
+	payload, err := json.Marshal(cmdRequest{Argv: argv, Token: callerTokenFrom(ctx), Lang: config.ClientLanguage().String()})
 	if err != nil {
 		return "", true, err
 	}
@@ -121,9 +122,9 @@ func openSocket(ctx context.Context, messages *hostMessages, layout runtimedir.L
 	return listenCommandSocket(ctx, messages, layout, path)
 }
 
-var errSocketTaken = errors.New("another daemon already answers on this socket (same instance, another state file): stop it or pass --instance")
+var errSocketTaken = clitext.NewSentinel(clitext.HostFaultSocketTaken, "another daemon already answers on this socket (same instance, another state file): stop it or pass --instance")
 
-var errInstanceLocked = errors.New("another daemon already holds the lock of this instance: stop it or pass --instance")
+var errInstanceLocked = clitext.NewSentinel(clitext.HostFaultInstanceLocked, "another daemon already holds the lock of this instance: stop it or pass --instance")
 
 func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
 	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {

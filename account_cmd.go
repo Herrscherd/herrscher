@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -25,11 +26,11 @@ var errAccountUsage = errors.New("account usage")
 func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return messages.Failure(clitext.ClientLanguage(), err, clitext.AccountResolveHome, clitext.Params{clitext.ParamErr: err.Error()})
+		return messages.Failure(config.ClientLanguage(), err, clitext.AccountResolveHome, clitext.Params{clitext.ParamErr: err.Error()})
 	}
 	store := accounts.Store{Root: accounts.DefaultRoot(home)}
 	if len(args) == 0 {
-		return accountUsage(messages, clitext.ClientLanguage())
+		return accountUsage(messages, config.ClientLanguage())
 	}
 	switch args[0] {
 	case "list":
@@ -54,13 +55,13 @@ func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *h
 		if setErr := store.SetDefault(vendor, name); setErr != nil {
 			return setErr
 		}
-		translator := messages.For(clitext.ClientLanguage())
+		translator := messages.For(config.ClientLanguage())
 		if defaultErr := writeText(os.Stdout, translator, clitext.AccountDefault, clitext.Params{clitext.ParamVendor: vendor, clitext.ParamName: string(name)}); defaultErr != nil {
 			return defaultErr
 		}
 		return warnResumingSessions(messages, hostMessages, vendor, os.Stdout)
 	}
-	return accountUsage(messages, clitext.ClientLanguage())
+	return accountUsage(messages, config.ClientLanguage())
 }
 
 func accountUsage(messages *clitext.Messages, lang i18n.Language) error {
@@ -69,7 +70,7 @@ func accountUsage(messages *clitext.Messages, lang i18n.Language) error {
 
 func accountArgs(messages *clitext.Messages, args []string) (string, contracts.ProfileName, error) {
 	if len(args) != accountArgCount {
-		return "", "", accountUsage(messages, clitext.ClientLanguage())
+		return "", "", accountUsage(messages, config.ClientLanguage())
 	}
 	if _, err := declaration.HomeEnv(args[1]); err != nil {
 		return "", "", err
@@ -95,7 +96,7 @@ func writeText(output io.Writer, translator *clitext.Translator, key clitext.Key
 }
 
 func listAccounts(ctx context.Context, messages *clitext.Messages, store accounts.Store, output io.Writer) error {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	profiles, err := store.List()
 	if err != nil {
 		return err
@@ -134,7 +135,7 @@ func loginState(ctx context.Context, translator *clitext.Translator, vendor stri
 }
 
 func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	translator := messages.For(lang)
 	dir, err := store.Create(vendor, name)
 	if err != nil {
@@ -165,7 +166,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 }
 
 func removeAccount(messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	defaultName, err := store.Default(vendor)
 	if err != nil {
 		return err
@@ -186,7 +187,7 @@ func removeAccount(messages *clitext.Messages, hostMessages *host.Messages, stor
 	}
 	answer, err := bufio.NewReader(input).ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
-		return messages.Failure(clitext.ClientLanguage(), err, clitext.AccountReadConfirmation, clitext.Params{clitext.ParamErr: err.Error()})
+		return messages.Failure(config.ClientLanguage(), err, clitext.AccountReadConfirmation, clitext.Params{clitext.ParamErr: err.Error()})
 	}
 	if !confirmed(answer) {
 		return writeText(output, translator, clitext.AccountCancelled, nil)
@@ -198,7 +199,7 @@ func refuseProfileInUse(messages *clitext.Messages, vendor string, name contract
 	if len(users) == 0 {
 		return nil
 	}
-	return messages.Failure(clitext.ClientLanguage(), accounts.ErrInUse, clitext.AccountInUse, clitext.Params{
+	return messages.Failure(config.ClientLanguage(), accounts.ErrInUse, clitext.AccountInUse, clitext.Params{
 		clitext.ParamVendor:   vendor,
 		clitext.ParamName:     string(name),
 		clitext.ParamSessions: strings.Join(users, ", "),
@@ -217,7 +218,7 @@ func warnResuming(messages *clitext.Messages, vendor string, names []string, out
 	if len(names) == 0 {
 		return nil
 	}
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	return writeText(output, translator, clitext.AccountResuming, clitext.Params{
 		clitext.ParamCount:    len(names),
 		clitext.ParamVendor:   vendor,

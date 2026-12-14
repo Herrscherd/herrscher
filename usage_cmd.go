@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 	usagecore "github.com/Herrscherd/herrscher/core/usage"
@@ -39,7 +40,7 @@ type usageOptions struct {
 }
 
 func runUsage(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	opts, err := parseUsageArgs(messages, lang, args)
 	if err != nil {
 		return err

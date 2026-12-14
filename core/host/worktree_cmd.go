@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -40,7 +41,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return &worktreeFlagsError{Sub: flags.sub}
 	}
 	if namespacedWorktreeSub(flags.sub) && !instanceid.Validate(flags.instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(flags.instance)})
+		text := renderText(cliMessages, config.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(flags.instance)})
 		return &worktreeInstanceError{text: text}
 	}
 	return runWorktreeSub(ctx, cliMessages, hostMessages, flags)
@@ -116,9 +117,9 @@ func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMess
 		return removeWorktree(ctx, worktrees, file)
 	case worktreeSubMaterialize:
 		if file.mcp {
-			return provisionWorktreeMCP(ctx, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
+			return provisionWorktreeMCP(ctx, cliMessages, config.ClientLanguage(), file.worktreePath, os.Stdin)
 		}
-		return materializeWorktree(ctx, hostMessages, cliMessages, clitext.ClientLanguage(), file.worktreePath, os.Stdin)
+		return materializeWorktree(ctx, hostMessages, cliMessages, config.ClientLanguage(), file.worktreePath, os.Stdin)
 	default:
 		return &unknownWorktreeSubcommandError{Sub: file.sub}
 	}

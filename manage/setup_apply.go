@@ -20,8 +20,8 @@ const (
 )
 
 var (
-	errInstallAborted = clitext.SentinelError("install aborted")
-	errStepStillRuns  = clitext.SentinelError("install step still running")
+	errInstallAborted = clitext.NewSentinel(clitext.ManageErrInstallAborted, "install aborted")
+	errStepStillRuns  = clitext.NewSentinel(clitext.ManageErrStepStillRuns, "install step still running")
 )
 
 type installStep struct {

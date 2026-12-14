@@ -9,9 +9,9 @@ import (
 )
 
 var (
-	errMarkerNotFound  = clitext.SentinelError("managed region: marker not found")
-	errDuplicateMarker = clitext.SentinelError("duplicate marker")
-	errMarkerOrder     = clitext.SentinelError("end marker precedes begin marker")
+	errMarkerNotFound  = clitext.NewSentinel(clitext.ManageErrMarkerNotFound, "managed region: marker not found")
+	errDuplicateMarker = clitext.NewSentinel(clitext.ManageErrDuplicateMarker, "duplicate marker")
+	errMarkerOrder     = clitext.NewSentinel(clitext.ManageErrMarkerOrder, "end marker precedes begin marker")
 )
 
 const (

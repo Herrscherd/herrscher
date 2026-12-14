@@ -8,11 +8,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/probewire"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const defaultProbeWait = 3 * time.Second
 
-var errContextBusy = errors.New("the session is busy: its context was not read in time")
+var errContextBusy = clitext.NewSentinel(clitext.HostFaultContextBusy, "the session is busy: its context was not read in time")
 
 func (d *sessionDriver) sizeContext(ctx context.Context) ([]contracts.InjectedPart, error) {
 	request := probewire.Probe(d.nextCallID())

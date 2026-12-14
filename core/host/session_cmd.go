@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -24,8 +23,8 @@ import (
 )
 
 var (
-	errNoPendingChoice = errors.New("has no pending choice")
-	errUnsupportedLang = errors.New("unsupported language, use " + language.Choices(i18n.English))
+	errNoPendingChoice = clitext.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
+	errUnsupportedLang = clitext.NewSentinel(clitext.HostFaultUnsupportedLang, "unsupported language, use "+language.Choices(i18n.English))
 )
 
 func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
@@ -139,7 +138,7 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 		})
 }
 
-var errSessionOriginForged = errors.New("only the operator names the gateway a message comes from: a session or a device sends it without origin")
+var errSessionOriginForged = clitext.NewSentinel(clitext.HostFaultSessionOriginForged, "only the operator names the gateway a message comes from: a session or a device sends it without origin")
 
 func messageOrigin(ctx context.Context, requested string) (contracts.Conversation, error) {
 	if requested == "" {

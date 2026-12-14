@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 )
 
 type rowKind int
@@ -331,7 +332,7 @@ func (model *setupModel) language() i18n.Language {
 	if lang, err := i18n.ParseLanguage(model.draft.value(envLanguage)); err == nil {
 		return lang
 	}
-	return clitext.ClientLanguage()
+	return config.ClientLanguage()
 }
 
 func (model *setupModel) languageName(lang i18n.Language) string {

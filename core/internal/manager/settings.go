@@ -13,10 +13,10 @@ import (
 func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	channelID, ok := input.Lookup("channel")
 	if !ok || channelID == "" {
-		return contracts.Result{}, h.localized(ErrMissingChannel, clitext.HostErrMissingChannel)
+		return contracts.Result{}, h.localized(ErrMissingChannel)
 	}
 	if h.d == nil {
-		return contracts.Result{}, h.localized(ErrNoChannelAdmin, clitext.HostErrNoChannelAdmin)
+		return contracts.Result{}, h.localized(ErrNoChannelAdmin)
 	}
 	kind, err := h.d.Kind(ctx, channelID)
 	if err != nil {
@@ -34,7 +34,7 @@ func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contra
 func (h *Handler) setSourceRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	path, ok := input.Lookup("path")
 	if !ok || path == "" {
-		return contracts.Result{}, h.localized(ErrMissingPath, clitext.HostErrMissingPath)
+		return contracts.Result{}, h.localized(ErrMissingPath)
 	}
 	if err := h.persisted(func() error { return h.st.SetSource(path) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)

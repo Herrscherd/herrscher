@@ -36,11 +36,11 @@ type budgetPlan struct {
 func (h *Handler) agentRenameRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	newName, ok := input.Lookup(newNameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingNewName, clitext.HostErrMissingNewName)
+		return contracts.Result{}, h.localized(ErrMissingNewName)
 	}
 	agentName, targetName := slugify(name), slugify(newName)
 	if err := h.refuseWithTokens(agentName); err != nil {
@@ -55,7 +55,7 @@ func (h *Handler) agentRenameRun(_ context.Context, input contracts.Input) (cont
 func (h *Handler) agentDeleteRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	agentName := slugify(name)
 	if err := h.refuseWithTokens(agentName); err != nil {
@@ -91,7 +91,7 @@ func (h *Handler) agentSetFieldRun(field string, write func(name, value string) 
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		name, ok := input.Lookup(nameParam)
 		if !ok {
-			return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+			return contracts.Result{}, h.localized(ErrMissingName)
 		}
 		value, ok := input.Lookup(valueParam)
 		if !ok {
@@ -164,7 +164,7 @@ func (h *Handler) clearFallback(name string, value agent.Switch) error {
 func (h *Handler) agentSetBudgetRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	agentName := slugify(name)
 	plan, err := h.budgetPlan(agentName, input)

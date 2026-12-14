@@ -21,6 +21,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -41,16 +43,16 @@ const (
 )
 
 var (
-	errUIAppTooLarge      = errors.New("the app is larger than 256 KiB")
-	errUIAppNotJSON       = errors.New("the app is not a JSON document with a declaration and a catalog")
-	errUIAppID            = errors.New("the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
-	errUIAppInvalid       = errors.New("the app is refused by the interface contract: check its declaration and its english catalog")
-	errUIAppCollides      = errors.New("the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
-	errUIAppLimit         = errors.New("this person already has 32 apps: delete one before adding another")
-	errUIAppExists        = errors.New("this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
-	errUIAppMissing       = errors.New("this person has no app with this identifier")
-	errUIAppRevisionStale = errors.New("the app changed since it was read: read it again, merge your changes, then retry")
-	errUIAppNoPerson      = errors.New("this caller is linked to no person, so it has no apps: link it with `person link`")
+	errUIAppTooLarge      = clitext.NewSentinel(clitext.HostFaultUiAppTooLarge, "the app is larger than 256 KiB")
+	errUIAppNotJSON       = clitext.NewSentinel(clitext.HostFaultUiAppNotJson, "the app is not a JSON document with a declaration and a catalog")
+	errUIAppID            = clitext.NewSentinel(clitext.HostFaultUiAppId, "the app identifier is 1 to 48 lowercase letters, digits and hyphens, and does not start or end with a hyphen")
+	errUIAppInvalid       = clitext.NewSentinel(clitext.HostFaultUiAppInvalid, "the app is refused by the interface contract: check its declaration and its english catalog")
+	errUIAppCollides      = clitext.NewSentinel(clitext.HostFaultUiAppCollides, "the app identifier is the kind of an installed plugin, or overlaps its namespace: choose another")
+	errUIAppLimit         = clitext.NewSentinel(clitext.HostFaultUiAppLimit, "this person already has 32 apps: delete one before adding another")
+	errUIAppExists        = clitext.NewSentinel(clitext.HostFaultUiAppExists, "this person already has an app with this identifier: read it with ui apps get, then set it again with --if-revision to replace it")
+	errUIAppMissing       = clitext.NewSentinel(clitext.HostFaultUiAppMissing, "this person has no app with this identifier")
+	errUIAppRevisionStale = clitext.NewSentinel(clitext.HostFaultUiAppRevisionStale, "the app changed since it was read: read it again, merge your changes, then retry")
+	errUIAppNoPerson      = clitext.NewSentinel(clitext.HostFaultUiAppNoPerson, "this caller is linked to no person, so it has no apps: link it with `person link`")
 )
 
 type uiApps struct {

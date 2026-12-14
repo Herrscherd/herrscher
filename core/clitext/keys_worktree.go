@@ -20,6 +20,8 @@ const (
 	WorktreeScratchRemoveRefused     = "cli.worktree.scratch_remove_refused"
 	WorktreeOutsideRoot              = "cli.worktree.outside_root"
 	WorktreeOutsideRootGone          = "cli.worktree.outside_root_gone"
+	WorktreeOutsideRootCause         = "cli.worktree.outside_root_cause"
+	WorktreeHiddenRepository         = "cli.worktree.hidden_repository"
 	WorktreeScratchCreate            = "cli.worktree.scratch_create"
 	WorktreeScratchRemove            = "cli.worktree.scratch_remove"
 	WorktreeFlagBase                 = "cli.worktree.flag_base"
@@ -58,6 +60,8 @@ func worktreeKeys() map[Key][]string {
 		WorktreeScratchRemoveRefused:     {ParamName, ParamRoot},
 		WorktreeOutsideRoot:              {ParamPath, ParamRoot},
 		WorktreeOutsideRootGone:          {ParamPath, ParamRoot},
+		WorktreeOutsideRootCause:         nil,
+		WorktreeHiddenRepository:         nil,
 		WorktreeScratchCreate:            {ParamPath, ParamErr},
 		WorktreeScratchRemove:            {ParamPath, ParamErr},
 		WorktreeFlagBase:                 {ParamRef},

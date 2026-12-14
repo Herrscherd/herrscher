@@ -5,11 +5,12 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 func msg(messages *clitext.Messages, key clitext.Key, params clitext.Params) string {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	text := translator.Text(key, params)
 	logRenderErr(translator)
 	return text
@@ -22,7 +23,7 @@ func logRenderErr(translator *clitext.Translator) {
 }
 
 func failure(messages *clitext.Messages, cause error, key clitext.Key, params clitext.Params) error {
-	return messages.Failure(clitext.ClientLanguage(), cause, key, params)
+	return messages.Failure(config.ClientLanguage(), cause, key, params)
 }
 
 func stateWord(messages *clitext.Messages, sub string) string {

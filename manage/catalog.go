@@ -10,9 +10,9 @@ import (
 )
 
 var (
-	errUnknownPlugin   = clitext.SentinelError("unknown plugin")
-	errAmbiguousPlugin = clitext.SentinelError("ambiguous plugin")
-	errRemoveVersion   = clitext.SentinelError("remove takes no version")
+	errUnknownPlugin   = clitext.NewSentinel(clitext.ManageErrUnknownPlugin, "unknown plugin")
+	errAmbiguousPlugin = clitext.NewSentinel(clitext.ManageErrAmbiguousPlugin, "ambiguous plugin")
+	errRemoveVersion   = clitext.NewSentinel(clitext.ManageErrRemoveVersion, "remove takes no version")
 )
 
 func editTarget(messages *clitext.Messages, catalog setupModules, sub, arg string) (string, string, error) {

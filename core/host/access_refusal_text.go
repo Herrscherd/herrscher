@@ -11,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/language"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -21,7 +23,7 @@ const (
 	accessRefusedNameTakenKey   = "access.refusal.name_taken"
 )
 
-var errAccessRefusalTextUnavailable = errors.New("access refusal text is empty or absent")
+var errAccessRefusalTextUnavailable = clitext.NewSentinel(clitext.HostFaultAccessRefusalTextUnavailable, "access refusal text is empty or absent")
 
 func needsRoleRefusals() []error {
 	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}

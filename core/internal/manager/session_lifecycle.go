@@ -17,7 +17,7 @@ import (
 func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	var out contracts.Result
 	err := GuardClose(ctx, name, func() error {
@@ -99,7 +99,7 @@ func (h *Handler) keptBranch(ctx context.Context, worktrees Worktrees, path stri
 func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -118,11 +118,11 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	raw, ok := input.Lookup("to")
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingTo, clitext.HostErrMissingTo)
+		return contracts.Result{}, h.localized(ErrMissingTo)
 	}
 	target := slugify(raw)
 	if target == "" || !sessionNameRe.MatchString(target) {
@@ -197,7 +197,7 @@ func scheduleOwning(schedules []schedule.Schedule, session string) string {
 func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
-		return contracts.Result{}, h.localized(ErrMissingName, clitext.HostErrMissingName)
+		return contracts.Result{}, h.localized(ErrMissingName)
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {

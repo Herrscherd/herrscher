@@ -12,6 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type liveSession struct {
@@ -23,7 +25,7 @@ type liveSession struct {
 	gateways    []string
 }
 
-var errHubClosed = errors.New("the daemon is shutting down and starts no session")
+var errHubClosed = clitext.NewSentinel(clitext.HostFaultHubClosed, "the daemon is shutting down and starts no session")
 
 func (h *hub) goLive(ctx context.Context, sess state.Session) error {
 	h.lifecycle.Lock()

@@ -17,6 +17,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -24,11 +26,11 @@ const (
 	commandParam   = "Command"
 )
 
-var errTokenExhausted = errors.New("herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
+var errTokenExhausted = clitext.NewSentinel(clitext.HostFaultAuthExhausted, "herrscher: the token of this connection has no quota left in its current window: wait for the window to reset or make another connection the default")
 
-var errTokenRefused = errors.New("herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
+var errTokenRefused = clitext.NewSentinel(clitext.HostFaultAuthRefused, "herrscher: the backend refused the token of this connection, which has expired or was revoked: recreate it with the setup command of the backend, then add it again with `herrscher connection add <connection> --token`")
 
-var errConnectionNoToken = errors.New("herrscher: this connection holds no token in the vault")
+var errConnectionNoToken = clitext.NewSentinel(clitext.HostFaultConnectionNoAuth, "herrscher: this connection holds no token in the vault")
 
 type connectionTokens struct {
 	dir string

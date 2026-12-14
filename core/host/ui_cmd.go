@@ -39,11 +39,11 @@ const (
 )
 
 var (
-	errUIProfileTooLarge      = errors.New("the interface profile is larger than 256 KiB")
-	errUIProfileNotJSON       = errors.New("the interface profile is not a JSON value")
-	errUIProfileNoPerson      = errors.New("this caller is linked to no person, so it has no interface profile: link it with `person link`")
-	errUIProfileRevisionStale = errors.New("the interface profile changed since it was read: read it again, merge your changes, then retry")
-	errUICatalog              = errors.New("the plugin catalog is unreadable or larger than 256 KiB")
+	errUIProfileTooLarge      = clitext.NewSentinel(clitext.HostFaultUiProfileTooLarge, "the interface profile is larger than 256 KiB")
+	errUIProfileNotJSON       = clitext.NewSentinel(clitext.HostFaultUiProfileNotJson, "the interface profile is not a JSON value")
+	errUIProfileNoPerson      = clitext.NewSentinel(clitext.HostFaultUiProfileNoPerson, "this caller is linked to no person, so it has no interface profile: link it with `person link`")
+	errUIProfileRevisionStale = clitext.NewSentinel(clitext.HostFaultUiProfileRevisionStale, "the interface profile changed since it was read: read it again, merge your changes, then retry")
+	errUICatalog              = clitext.NewSentinel(clitext.HostFaultUiCatalog, "the plugin catalog is unreadable or larger than 256 KiB")
 )
 
 func uiVerbs(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) ([]contracts.Cmd, func() []uiRejection) {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -93,7 +94,7 @@ func planPluginUpdates(ctx context.Context, messages *clitext.Messages, out, err
 		installed = nil
 	}
 	cmds, skipped := updatePlan(mods, pins, installed)
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	for _, skip := range skipped {
 		out.Println(translator.Text(clitext.ManageSkippedPinned, clitext.Params{clitext.ParamModule: skip.module, clitext.ParamVersion: skip.version}))
 	}

@@ -31,6 +31,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
@@ -58,12 +59,12 @@ func runWith(layout host.RuntimeLayout) int {
 
 	messages := clitext.NewMessages()
 	hostMessages := host.NewMessages()
-	if refuseBrokenCatalogs(messages, os.Stderr) || refuseBrokenPlugins(messages, clitext.ClientLanguage(), os.Stderr) {
+	if refuseBrokenCatalogs(messages, os.Stderr) || refuseBrokenPlugins(messages, config.ClientLanguage(), os.Stderr) {
 		return refusalExit(os.Args[1:])
 	}
 
 	if err := host.HardenProcess(); err != nil {
-		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
+		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, config.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
 	}
 	if err := host.CaptureStartupSecrets(func() error { return loadHostEnv(messages) }, hideGatewayKeys); err != nil {
 		return reportError(messages, err)
@@ -82,7 +83,7 @@ func runWith(layout host.RuntimeLayout) int {
 
 	if task, ok := promptOf(cmd, args); ok {
 		if task.Text == "" {
-			fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.TaskNeedsText, clitext.Params{clitext.ParamVerb: cmd}))
+			fmt.Fprintln(os.Stderr, render(messages, config.ClientLanguage(), clitext.TaskNeedsText, clitext.Params{clitext.ParamVerb: cmd}))
 			return exitUsage
 		}
 		return reportOutcome(ctx, messages, runPrompt(ctx, layout, messages, hostMessages, task))
@@ -94,7 +95,7 @@ func runWith(layout host.RuntimeLayout) int {
 
 	switch cmd {
 	case "-h", "--help", "help":
-		if err := usage(messages, clitext.ClientLanguage()); err != nil {
+		if err := usage(messages, config.ClientLanguage()); err != nil {
 			return reportError(messages, err)
 		}
 		return 0
@@ -180,7 +181,7 @@ func envPrefixReasonKeys() map[contracts.EnvPrefixRule]clitext.Key {
 }
 
 func loadHostEnv(messages *clitext.Messages) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	if explicitPath := os.Getenv(envFileVar); explicitPath != "" {
 		return loadEnvFile(context.Background(), messages, absoluteOrSame(explicitPath), lang)
 	}
@@ -220,7 +221,7 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
 	}
 	if firstRun {
-		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
+		fmt.Fprintln(os.Stderr, render(messages, config.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
 		return usageExit(messages)
 	}
 	return runDaemonStatus(ctx, messages, hostMessages, onTerminal)
@@ -317,7 +318,7 @@ func worktreeRoutesToFacade(args []string) bool {
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	out, code, derr := dispatchUnknown(ctx, messages, lang, cmd, args, func(ctx context.Context, argv []string) (string, bool, error) {
 		return forwardUnknownVerb(ctx, layout, hostMessages, argv)
 	})
@@ -368,7 +369,7 @@ func reportErrorTo(messages *clitext.Messages, stderr io.Writer, err error) int 
 	if errors.As(err, &status) {
 		return status.code
 	}
-	line := cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ErrorLine, clitext.Params{clitext.ParamMessage: err.Error()}))
+	line := cliErrorLine(render(messages, config.ClientLanguage(), clitext.ErrorLine, clitext.Params{clitext.ParamMessage: err.Error()}))
 	if _, writeErr := fmt.Fprintln(stderr, line); writeErr != nil {
 		slog.Warn("write error line", "err", writeErr)
 	}
@@ -384,7 +385,7 @@ func dispatchUnknown(ctx context.Context, messages *clitext.Messages, lang i18n.
 }
 
 func channelFlag(messages *clitext.Messages, flags *flag.FlagSet) *string {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	channel := flags.String("channel", "", translator.Text(clitext.FlagChannel, nil))
 	flags.StringVar(channel, "c", "", translator.Text(clitext.FlagChannelShort, nil))
 	if err := translator.Err(); err != nil {
@@ -397,11 +398,11 @@ func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) e
 	asJSON := false
 	for _, arg := range args {
 		if arg != argJSON {
-			return renderError(messages, clitext.ClientLanguage(), errUnknownArgument, clitext.WhoamiUnknownArgument, clitext.Params{clitext.ParamArg: strconv.Quote(arg)})
+			return renderError(messages, config.ClientLanguage(), errUnknownArgument, clitext.WhoamiUnknownArgument, clitext.Params{clitext.ParamArg: strconv.Quote(arg)})
 		}
 		asJSON = true
 	}
-	out, err := host.WhoamiOut(ctx, messages, clitext.ClientLanguage(), asJSON)
+	out, err := host.WhoamiOut(ctx, messages, config.ClientLanguage(), asJSON)
 	if err != nil {
 		return err
 	}

@@ -26,8 +26,8 @@ import (
 )
 
 var (
-	errNoHostModule  = clitext.SentinelError("no host module found (looked for plugins.go); pass --host DIR")
-	errNotCompiledIn = clitext.SentinelError("module is not compiled in; run herrscher plugin add first")
+	errNoHostModule  = clitext.NewSentinel(clitext.ManageErrNoHostModule, "no host module found (looked for plugins.go); pass --host DIR")
+	errNotCompiledIn = clitext.NewSentinel(clitext.ManageErrNotCompiledIn, "module is not compiled in; run herrscher plugin add first")
 )
 
 func parseExit(err error) int {
@@ -462,7 +462,7 @@ func listWithVersions(ctx context.Context, messages *clitext.Messages, dir, src 
 }
 
 func writePluginRows(messages *clitext.Messages, out io.Writer, rows []PluginVersion) error {
-	translator := messages.For(clitext.ClientLanguage())
+	translator := messages.For(config.ClientLanguage())
 	defer logRenderErr(translator)
 	for _, row := range rows {
 		pin := ""

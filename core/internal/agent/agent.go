@@ -21,6 +21,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
@@ -77,7 +78,7 @@ const HookWait = hookWaitSeconds * time.Second
 // Warned and not repaired: there is nothing to fall back to, and refusing to
 // create the session would trade a weaker session for no session at all.
 func SelfBin() string {
-	return selfBin(os.Executable, os.Stderr, clitext.ClientLanguage)
+	return selfBin(os.Executable, os.Stderr, config.ClientLanguage)
 }
 
 func selfBin(executable func() (string, error), stderr io.Writer, language func() i18n.Language) string {

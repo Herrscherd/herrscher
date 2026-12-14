@@ -7,8 +7,8 @@ import (
 )
 
 var (
-	errNoGatewayCreds  = clitext.SentinelError("gateway-only with no gateway credentials: every session would fail to start")
-	errIncompleteCreds = clitext.SentinelError("incomplete gateway credentials: the URL and the token go together")
+	errNoGatewayCreds  = clitext.NewSentinel(clitext.ManageErrNoGatewayCreds, "gateway-only with no gateway credentials: every session would fail to start")
+	errIncompleteCreds = clitext.NewSentinel(clitext.ManageErrIncompleteCreds, "incomplete gateway credentials: the URL and the token go together")
 )
 
 type catalogFn func(contracts.RoutePolicy) ([]host.CatalogEntry, error)

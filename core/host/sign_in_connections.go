@@ -2,19 +2,20 @@ package host
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var (
 	// ErrSignInConnectorMissing is returned when no connector of this build declares an interactive sign in with a host setting.
-	ErrSignInConnectorMissing = errors.New("no connector of this build declares an interactive sign in with a host setting")
-	errSignInKindMissing      = errors.New("the connector declares no interactive sign in with a host setting")
+	ErrSignInConnectorMissing = clitext.NewSentinel(clitext.HostFaultSignInConnectorMissing, "no connector of this build declares an interactive sign in with a host setting")
+	errSignInKindMissing      = clitext.NewSentinel(clitext.HostFaultSignInKindMissing, "the connector declares no interactive sign in with a host setting")
 )
 
 // SignInConnections is the interactive sign in of one connector family, as run from a terminal.

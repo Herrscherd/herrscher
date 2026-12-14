@@ -19,10 +19,10 @@ import (
 )
 
 var (
-	errUnknownSection      = clitext.SentinelError("unknown setup section")
-	errNeedsTerminal       = clitext.SentinelError("setup needs an interactive terminal")
-	errStackTakesNoSection = clitext.SentinelError("setup composing a stack takes no section")
-	errStackFlagNeedsYes   = clitext.SentinelError("flag only applies when setup composes a stack")
+	errUnknownSection      = clitext.NewSentinel(clitext.ManageErrUnknownSection, "unknown setup section")
+	errNeedsTerminal       = clitext.NewSentinel(clitext.ManageErrNeedsTerminal, "setup needs an interactive terminal")
+	errStackTakesNoSection = clitext.NewSentinel(clitext.ManageErrStackTakesNoSection, "setup composing a stack takes no section")
+	errStackFlagNeedsYes   = clitext.NewSentinel(clitext.ManageErrStackFlagNeedsYes, "flag only applies when setup composes a stack")
 )
 
 const (

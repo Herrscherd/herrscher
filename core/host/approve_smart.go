@@ -2,18 +2,19 @@ package host
 
 import (
 	"context"
-	"errors"
 	"os"
 	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var (
-	errNoRiskModel    = errors.New("no LLM backend is configured")
-	errRiskUnreadable = errors.New("the model did not answer low, medium or high")
+	errNoRiskModel    = clitext.NewSentinel(clitext.HostFaultNoRiskModel, "no LLM backend is configured")
+	errRiskUnreadable = clitext.NewSentinel(clitext.HostFaultRiskUnreadable, "the model did not answer low, medium or high")
 )
 
 const (

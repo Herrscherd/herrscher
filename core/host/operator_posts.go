@@ -16,6 +16,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -23,7 +25,7 @@ const (
 	operatorPostsDirMode  = 0o700
 )
 
-var errLedgerEntryWithoutToken = errors.New("the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
+var errLedgerEntryWithoutToken = clitext.NewSentinel(clitext.HostFaultLedgerWithoutToken, "the ledger of the posts for the operator holds an entry without a token: check its conversations, then remove only that entry. Removing the whole file also forgets the sign in links still waiting to be withdrawn")
 
 type abandonedWait struct {
 	ID   string         `json:"id"`

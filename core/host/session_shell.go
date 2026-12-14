@@ -31,10 +31,10 @@ const (
 )
 
 var (
-	errShellRefused        = errors.New("command refused")
-	errEmptyShellCommand   = errors.New("session shell: the command is empty")
-	errUnknownShellSession = errors.New("session shell: unknown session")
-	errRemoteShellSession  = errors.New("session shell: remote session, command refused")
+	errShellRefused        = clitext.NewSentinel(clitext.HostFaultShellRefused, "command refused")
+	errEmptyShellCommand   = clitext.NewSentinel(clitext.HostFaultEmptyShellCommand, "session shell: the command is empty")
+	errUnknownShellSession = clitext.NewSentinel(clitext.HostFaultUnknownShellSession, "session shell: unknown session")
+	errRemoteShellSession  = clitext.NewSentinel(clitext.HostFaultRemoteShellSession, "session shell: remote session, command refused")
 )
 
 func sessionShellVerb(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {

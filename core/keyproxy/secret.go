@@ -8,13 +8,15 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/vault"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var (
 	// ErrKeyEmpty reports a key source that yields a blank key.
 	ErrKeyEmpty = errors.New("key source yields an empty key")
 	// ErrKeyVault reports a key that names a vault entry while no vault is open.
-	ErrKeyVault = errors.New("key names a vault entry, but no vault is open")
+	ErrKeyVault = clitext.NewSentinel(clitext.HostFaultKeyVault, "key names a vault entry, but no vault is open")
 )
 
 // Secret is one API key, named by its source in the config. Its value never prints.

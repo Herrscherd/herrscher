@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -30,7 +31,7 @@ func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 }
 
 func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
+	lang := config.ClientLanguage()
 	forward := func(ctx context.Context, argv []string) (string, bool, error) {
 		return forwardUnknownVerb(ctx, layout, hostMessages, argv)
 	}

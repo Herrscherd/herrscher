@@ -204,9 +204,9 @@ func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout Runt
 	return subscribeAt(ctx, messages.owner, layout, servedSocket(layout, instanceID, EventsSocketPathIn), append(line, '\n'))
 }
 
-var errDaemonEventsUnreachable = errors.New("the daemon does not answer on its events socket")
+var errDaemonEventsUnreachable = clitext.NewSentinel(clitext.HostFaultDaemonEventsUnreachable, "the daemon does not answer on its events socket")
 
-var errDaemonInstanceUnrecorded = errors.New("the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment")
+var errDaemonInstanceUnrecorded = clitext.NewSentinel(clitext.HostFaultDaemonInstanceUnrecorded, "the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment")
 
 func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, cursor []byte) (<-chan DaemonEvent, error) {
 	if path == "" {

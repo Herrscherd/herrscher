@@ -3,20 +3,20 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 var (
-	errMoveForeignPath = errors.New("the move may only act on a session worktree this instance recorded under its repository")
-	errMoveManifest    = errors.New("the move manifest is not valid JSON")
+	errMoveForeignPath = clitext.NewSentinel(clitext.HostFaultMoveForeignPath, "the move may only act on a session worktree this instance recorded under its repository")
+	errMoveManifest    = clitext.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
 )
 
 func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts worktreeFlags) error {
@@ -24,7 +24,7 @@ func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, opts wo
 		return &worktreeFlagsError{Sub: opts.sub}
 	}
 	if !instanceid.Validate(opts.instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(opts.instance)})
+		text := renderText(cliMessages, config.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(opts.instance)})
 		return &worktreeInstanceError{text: text}
 	}
 	if !worktree.OwnsSessionPath(opts.repo, opts.instance, opts.worktreePath) {

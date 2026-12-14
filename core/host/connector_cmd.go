@@ -43,11 +43,11 @@ const (
 )
 
 var (
-	errConnectorNameMissing    = errors.New("name an instance (see the list verb of its family)")
-	errConnectorPruneTarget    = errors.New("name what to prune: --session <name>, or --gone for every session the daemon no longer holds")
-	errConnectorMixedForms     = errors.New("name the instance and the paths once each, either as words or as flags, and nothing more")
-	errConnectorAgentMissing   = errors.New("name an agent, or * for every agent the instance does not name")
-	errConnectorLocalForbidden = errors.New("only a session or the operator's own terminal reads into or writes from a local file")
+	errConnectorNameMissing    = clitext.NewSentinel(clitext.HostFaultConnectorNameMissing, "name an instance (see the list verb of its family)")
+	errConnectorPruneTarget    = clitext.NewSentinel(clitext.HostFaultConnectorPruneTarget, "name what to prune: --session <name>, or --gone for every session the daemon no longer holds")
+	errConnectorMixedForms     = clitext.NewSentinel(clitext.HostFaultConnectorMixedForms, "name the instance and the paths once each, either as words or as flags, and nothing more")
+	errConnectorAgentMissing   = clitext.NewSentinel(clitext.HostFaultConnectorAgentMissing, "name an agent, or * for every agent the instance does not name")
+	errConnectorLocalForbidden = clitext.NewSentinel(clitext.HostFaultConnectorLocalForbidden, "only a session or the operator's own terminal reads into or writes from a local file")
 )
 
 // Connectors returns the connectors of the plugins compiled in that the host

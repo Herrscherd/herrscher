@@ -1,7 +1,6 @@
 package host
 
 import (
-	"errors"
 	"math"
 	"net/url"
 	"slices"
@@ -10,15 +9,17 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var (
-	errSettingRequired = errors.New("this setting is required and has no default, so it cannot be cleared")
-	errSettingURL      = errors.New("a url setting takes an absolute http or https URL with a host")
-	errSettingNumber   = errors.New("a number setting takes a finite decimal number")
-	errSettingDuration = errors.New("a duration setting takes a duration such as 30s or 5m")
-	errSettingBool     = errors.New("a bool setting takes true or false")
-	errSettingChoice   = errors.New("a choice setting takes one of its declared values, a multi setting a comma-separated list of them without repeats")
+	errSettingRequired = clitext.NewSentinel(clitext.HostFaultSettingRequired, "this setting is required and has no default, so it cannot be cleared")
+	errSettingURL      = clitext.NewSentinel(clitext.HostFaultSettingUrl, "a url setting takes an absolute http or https URL with a host")
+	errSettingNumber   = clitext.NewSentinel(clitext.HostFaultSettingNumber, "a number setting takes a finite decimal number")
+	errSettingDuration = clitext.NewSentinel(clitext.HostFaultSettingDuration, "a duration setting takes a duration such as 30s or 5m")
+	errSettingBool     = clitext.NewSentinel(clitext.HostFaultSettingBool, "a bool setting takes true or false")
+	errSettingChoice   = clitext.NewSentinel(clitext.HostFaultSettingChoice, "a choice setting takes one of its declared values, a multi setting a comma-separated list of them without repeats")
 )
 
 func checkSettingValue(setting *contracts.Setting, value string) error {

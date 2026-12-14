@@ -12,43 +12,43 @@ import (
 
 var (
 	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
-	ErrCloneUnsupported = clitext.SentinelError("clone is not supported on this host: create the project locally first, then create the session with --host")
+	ErrCloneUnsupported = clitext.NewSentinel(clitext.HostErrCloneUnsupported, "clone is not supported on this host: create the project locally first, then create the session with --host")
 	// ErrMCPBusy is returned when another MCP change keeps the MCP slot until the operation deadline.
-	ErrMCPBusy = clitext.SentinelError("another MCP change is still running: wait for it to finish, then run the command again")
+	ErrMCPBusy = clitext.NewSentinel(clitext.HostErrMCPBusy, "another MCP change is still running: wait for it to finish, then run the command again")
 	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
-	ErrWorkspaceTaken = clitext.SentinelError("the session folder is still the folder of another session")
+	ErrWorkspaceTaken = clitext.NewSentinel(clitext.HostErrWorkspaceTaken, "the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
-	ErrWorkspaceShared = clitext.SentinelError("the session folder is also the folder of another session")
+	ErrWorkspaceShared = clitext.NewSentinel(clitext.HostErrWorkspaceShared, "the session folder is also the folder of another session")
 	// ErrConflictingChannel is returned when channel-id and under are both given.
-	ErrConflictingChannel = clitext.SentinelError("pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
+	ErrConflictingChannel = clitext.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
-	ErrConflictingPlacement = clitext.SentinelError("terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
+	ErrConflictingPlacement = clitext.NewSentinel(clitext.HostErrConflictingPlacement, "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
 	// ErrExplicitCmdRefused is returned when a session names a cmd under the gateway-only route policy.
 	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
 	// ErrNoChannelAdmin is returned when a home is set while no running gateway manages channels.
-	ErrNoChannelAdmin = clitext.SentinelError("no running gateway manages channels")
+	ErrNoChannelAdmin = clitext.NewSentinel(clitext.HostErrNoChannelAdmin, "no running gateway manages channels")
 	// ErrMissingChannel is returned when a command omits the channel it targets.
-	ErrMissingChannel = clitext.SentinelError("missing channel")
+	ErrMissingChannel = clitext.NewSentinel(clitext.HostErrMissingChannel, "missing channel")
 	// ErrMissingName is returned when a command omits the session name.
-	ErrMissingName = clitext.SentinelError("missing name")
+	ErrMissingName = clitext.NewSentinel(clitext.HostErrMissingName, "missing name")
 	// ErrMissingNewName is returned when a rename omits the new name.
-	ErrMissingNewName = clitext.SentinelError("missing new name")
+	ErrMissingNewName = clitext.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
 	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
-	ErrAgentHasTokens = clitext.SentinelError("agent has bot tokens")
+	ErrAgentHasTokens = clitext.NewSentinel(clitext.HostErrAgentHasBot, "agent has bot tokens")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
-	ErrSessionCloseUnsaved = clitext.SentinelError("the session is stopped and still listed, because its removal was not saved")
+	ErrSessionCloseUnsaved = clitext.NewSentinel(clitext.SessionCloseUnsaved, "the session is stopped and still listed, because its removal was not saved")
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
-	ErrSessionWorkdirGone = clitext.SentinelError("the session folder no longer exists")
+	ErrSessionWorkdirGone = clitext.NewSentinel(clitext.SessionWorkdirGone, "the session folder no longer exists")
 	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
-	ErrAgentMCPRemoved = clitext.SentinelError("agent create no longer takes --mcp")
+	ErrAgentMCPRemoved = clitext.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
 	// ErrMissingPath is returned when a command omits the path it operates on.
-	ErrMissingPath = clitext.SentinelError("missing path")
+	ErrMissingPath = clitext.NewSentinel(clitext.HostErrMissingPath, "missing path")
 	// ErrMissingSoul is returned when an agent is created without a soul.
-	ErrMissingSoul = clitext.SentinelError("missing soul")
+	ErrMissingSoul = clitext.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
 	// ErrUnsupportedLang is returned when /set lang names a language outside the supported ones.
-	ErrUnsupportedLang = clitext.SentinelError("unsupported language, use " + language.Choices(i18n.English))
+	ErrUnsupportedLang = clitext.NewSentinel(clitext.HostErrUnsupportedLang, "unsupported language, use "+language.Choices(i18n.English))
 	// ErrMissingTo is returned when a rename omits the new name.
-	ErrMissingTo = clitext.SentinelError("missing to")
+	ErrMissingTo = clitext.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
 	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
 	// ErrNoHome is returned when a session is created before a home channel is set.
@@ -58,7 +58,7 @@ var (
 	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
 	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
-	ErrSessionLimit = clitext.SentinelError("session limit reached: close a session before creating another")
+	ErrSessionLimit = clitext.NewSentinel(clitext.HostErrSessionLimit, "session limit reached: close a session before creating another")
 )
 
 // ChannelKindError reports a channel whose kind does not fit the requested placement.
@@ -223,8 +223,12 @@ func (h *Handler) keyed(key clitext.Key, params clitext.Params, causes ...error)
 	return localize(h.messages, h.currentLanguage(), string(key), key, params, causes...)
 }
 
-func (h *Handler) localized(sentinel error, key clitext.Key) error {
-	return localize(h.messages, h.currentLanguage(), sentinel.Error(), key, nil, sentinel)
+func (h *Handler) localized(sentinel *clitext.Sentinel) error {
+	return localize(h.messages, h.currentLanguage(), sentinel.Error(), sentinel.Key(), nil, sentinel)
+}
+
+func (h *Handler) localizedExternal(cause error, key clitext.Key) error {
+	return localize(h.messages, h.currentLanguage(), cause.Error(), key, nil, cause)
 }
 
 func (h *Handler) labelled(label string, key clitext.Key, err error) error {

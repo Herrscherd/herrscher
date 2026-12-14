@@ -1,4 +1,4 @@
-package clitext
+package config
 
 import (
 	"io"

@@ -194,7 +194,7 @@ func (s *Staged) release() {
 	}
 }
 
-// Update replaces path with the content change returns for it, reading and writing under one exclusive lock of path, so two updaters never lose each other's change. A missing file reads as nil, and Update writes nothing when change returns the bytes already in the file. The lock is taken across processes.
+// Update replaces path with the content change returns for it, under one exclusive lock held across processes so that two updaters never lose each other's change. A missing file reads as nil, and nothing is written when change returns the bytes already there.
 func Update(ctx context.Context, path string, perm os.FileMode, change func(current []byte) ([]byte, error)) error {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {

@@ -67,7 +67,7 @@ const (
 	transcriptKeepBytes = transcriptMaxBytes / 2
 )
 
-// AppendTranscript appends one JSON-line entry and creates a missing parent directory. A line that a crash tore is skipped when the transcript is read. Past transcriptMaxBytes the file is compacted to its newest entries, so the transcript stays bounded.
+// AppendTranscript appends one JSON-line entry, then compacts the transcript to its newest entries once it passes transcriptMaxBytes. A line that a crash tore is skipped when the transcript is read.
 func AppendTranscript(log *slog.Logger, path string, entry TranscriptEntry) error {
 	if path == "" {
 		return nil

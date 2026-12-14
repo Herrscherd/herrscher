@@ -252,7 +252,7 @@ func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *host.
 func bindGateways(messages *clitext.Messages, sets []host.Deps, lang i18n.Language) ([]host.Deps, []contracts.Gateway, []contracts.Cmd, error) {
 	extra, err := host.CollectCommands(sets)
 	if err != nil {
-		return nil, nil, nil, renderError(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{clitext.ParamErr: err.Error()})
+		return nil, nil, nil, renderCaused(messages, lang, err, clitext.ServeGatewayCommands, clitext.Params{})
 	}
 	gws := make([]host.Deps, 0, len(sets))
 	closers := make([]contracts.Gateway, 0, len(sets))
@@ -383,7 +383,7 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 			}
 		}
 		localized := cli.Localize(messages, err, lang)
-		return renderError(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name, clitext.ParamErr: localized.Error()})
+		return renderCaused(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
 	}
 	reply, err := cli.Text(res, lang)
 	if err != nil {

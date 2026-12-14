@@ -68,14 +68,12 @@ func startDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *
 	failure := clitext.Params{clitext.ParamPath: logPath}
 	logFile, err := os.OpenFile(filepath.Clean(logPath), os.O_CREATE|os.O_WRONLY|os.O_APPEND, modeSecret)
 	if err != nil {
-		failure[clitext.ParamErr] = err.Error()
-		return renderError(messages, lang, err, clitext.BareDaemonStartFailed, failure)
+		return renderCaused(messages, lang, err, clitext.BareDaemonStartFailed, failure)
 	}
 	exited, err := launchDaemon(ctx, logFile)
 	closeErr := logFile.Close()
 	if err != nil {
-		failure[clitext.ParamErr] = err.Error()
-		return renderError(messages, lang, errors.Join(err, closeErr), clitext.BareDaemonStartFailed, failure)
+		return renderCaused(messages, lang, errors.Join(err, closeErr), clitext.BareDaemonStartFailed, failure)
 	}
 	return awaitDaemon(ctx, messages, hostMessages, lang, statePath, logPath, exited)
 }
@@ -113,7 +111,7 @@ func awaitDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *
 		case <-ctx.Done():
 			return ctx.Err()
 		case err := <-exited:
-			return renderError(messages, lang, err, clitext.BareDaemonStartFailed, clitext.Params{clitext.ParamErr: err.Error(), clitext.ParamPath: logPath})
+			return renderCaused(messages, lang, err, clitext.BareDaemonStartFailed, clitext.Params{clitext.ParamPath: logPath})
 		case <-deadline.C:
 			return renderError(messages, lang, errDaemonExited, clitext.BareDaemonStartTimeout, clitext.Params{clitext.ParamWait: daemonStartTimeout.String(), clitext.ParamPath: logPath})
 		case <-ticker.C:

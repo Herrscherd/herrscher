@@ -48,7 +48,7 @@ func dispatchConnect(ctx context.Context, messages *clitext.Messages, lang i18n.
 	}
 	sign, err := pickSignIn(signIns, args[0])
 	if err != nil {
-		return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: args[0], clitext.ParamErr: termpaint.Escape(err.Error()).String()})
+		return renderCaused(messages, lang, escapedError{err}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: args[0]})
 	}
 	if len(args) > 1 && args[1] == connectSubLogout {
 		opts, parseErr := parseConnectArgs(messages, lang, sign, args[2:])
@@ -140,7 +140,7 @@ func applyConnectArg(messages *clitext.Messages, lang i18n.Language, opts *conne
 	}
 	parsed, parseErr := contracts.ParseForgeHost(value)
 	if parseErr != nil {
-		return index, renderError(messages, lang, parseErr, clitext.ConnectHostInvalid, clitext.Params{clitext.ParamErr: termpaint.Escape(parseErr.Error()).String()})
+		return index, renderCaused(messages, lang, escapedError{parseErr}, clitext.ConnectHostInvalid, nil)
 	}
 	opts.host = parsed
 	return index, nil
@@ -167,7 +167,7 @@ func connectSignIn(ctx context.Context, messages *clitext.Messages, lang i18n.La
 }
 
 func connectFailure(messages *clitext.Messages, lang i18n.Language, forgeHost contracts.ForgeHost, cause error) error {
-	return renderError(messages, lang, cause, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String(), clitext.ParamErr: termpaint.Escape(cause.Error()).String()})
+	return renderCaused(messages, lang, escapedError{cause}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String()})
 }
 
 func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, output io.Writer) error {
@@ -176,7 +176,7 @@ func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	for index := range signIns {
 		found, err := signIns[index].Connections(ctx)
 		if err != nil {
-			return renderError(messages, lang, err, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: defaultHostText(signIns[index]), clitext.ParamErr: termpaint.Escape(err.Error()).String()})
+			return renderCaused(messages, lang, escapedError{err}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: defaultHostText(signIns[index])})
 		}
 		connections = append(connections, found...)
 	}
@@ -260,4 +260,16 @@ func connectLogout(ctx context.Context, messages *clitext.Messages, lang i18n.La
 		return nil
 	}
 	return writeText(output, translator, clitext.ConnectLogoutRevoke, clitext.Params{clitext.ParamURL: sign.Pages().Revoke})
+}
+
+type escapedError struct {
+	err error
+}
+
+func (e escapedError) Error() string {
+	return termpaint.Escape(e.err.Error()).String()
+}
+
+func (e escapedError) Unwrap() error {
+	return e.err
 }

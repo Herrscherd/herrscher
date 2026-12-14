@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 type rowKind int
@@ -186,9 +187,9 @@ func (model *setupModel) probeRows(mod *setupModule, label string) []setupRow {
 	case probeRunning:
 		rows = append(rows, line(toneDim, "  "+model.text(clitext.SetupProbeRunning, nil)))
 	case probePassed:
-		rows = append(rows, line(toneOK, "  ✓ "+model.text(result.key, result.params)))
+		rows = append(rows, line(toneOK, "  ✓ "+msgCaused(model.messages, result.key, result.params, result.cause)))
 	case probeFailed:
-		rows = append(rows, line(toneBad, "  ✗ "+model.text(result.key, result.params)))
+		rows = append(rows, line(toneBad, "  ✗ "+msgCaused(model.messages, result.key, result.params, result.cause)))
 	case probeIdle:
 	}
 	return rows
@@ -348,7 +349,7 @@ func (model *setupModel) modelRows() []setupRow {
 	current := model.draft.value(envModel)
 	rows := []setupRow{choice(current == "", model.text(clitext.SetupRouteNoModel, nil), "", modelChoice(""))}
 	if model.route.err != nil {
-		rows = append(rows, line(toneWarn, model.text(clitext.SetupRouteCatalogFailed, clitext.Params{clitext.ParamErr: model.route.err.Error()})))
+		rows = append(rows, line(toneWarn, msgCaused(model.messages, clitext.SetupRouteCatalogFailed, nil, localized.CauseError(model.route.err.Error()))))
 	}
 	offered := model.offeredModels()
 	for idx := range offered {
@@ -626,7 +627,7 @@ func (model *setupModel) resultState(result probeResult) sectionState {
 	if result.state == probeFailed {
 		tone = toneWarn
 	}
-	return sectionState{tone: tone, text: model.text(result.key, result.params)}
+	return sectionState{tone: tone, text: msgCaused(model.messages, result.key, result.params, result.cause)}
 }
 
 func (model *setupModel) routeState() string {

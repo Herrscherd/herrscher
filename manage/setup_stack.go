@@ -77,7 +77,7 @@ func composeStack(ctx context.Context, messages *clitext.Messages, out, errOut *
 func rewritePlugins(messages *clitext.Messages, errOut *errwriter.Writer, manifest string, modules []string) int {
 	src, err := os.ReadFile(manifest)
 	if err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
 	rendered, err := setPlugins(messages, string(src), modules)
@@ -86,7 +86,7 @@ func rewritePlugins(messages *clitext.Messages, errOut *errwriter.Writer, manife
 		return 1
 	}
 	if err := os.WriteFile(manifest, []byte(rendered), modeFile); err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: manifest, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
 	return 0
@@ -101,7 +101,7 @@ func buildOrRestore(ctx context.Context, messages *clitext.Messages, errOut *err
 		}
 	}
 	if err := swapBinary(target); err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: target, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: target}))
 		restoreAfterFailedBuild(messages, errOut, dir, saved)
 		return 1
 	}
@@ -240,7 +240,7 @@ func seedEnv(messages *clitext.Messages, out, errOut *errwriter.Writer, dir stri
 		return
 	}
 	if err := os.WriteFile(dst, src, modeSecret); err != nil {
-		errOut.Println(failure(messages, err, clitext.ManageSeedFailed, clitext.Params{clitext.ParamPath: dst, clitext.ParamErr: err.Error()}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageSeedFailed, clitext.Params{clitext.ParamPath: dst}))
 		return
 	}
 	out.Println(msg(messages, clitext.ManageSeeded, clitext.Params{clitext.ParamPath: dst}))

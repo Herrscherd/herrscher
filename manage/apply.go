@@ -78,7 +78,7 @@ func saveComposition(messages *clitext.Messages, dir string) (map[string][]byte,
 		case errors.Is(err, os.ErrNotExist):
 			saved[name] = nil
 		case err != nil:
-			return nil, failure(messages, err, clitext.ManageSaveFailed, clitext.Params{clitext.ParamPath: name, clitext.ParamErr: err.Error()})
+			return nil, causedFailure(messages, err, clitext.ManageSaveFailed, clitext.Params{clitext.ParamPath: name})
 		default:
 			saved[name] = body
 		}
@@ -103,7 +103,7 @@ func restoreComposition(messages *clitext.Messages, dir string, saved map[string
 			err = os.WriteFile(path, body, modeFile)
 		}
 		if err != nil {
-			return failure(messages, err, clitext.ManageRestoreFailed, clitext.Params{clitext.ParamPath: name, clitext.ParamErr: err.Error()})
+			return causedFailure(messages, err, clitext.ManageRestoreFailed, clitext.Params{clitext.ParamPath: name})
 		}
 	}
 	return nil

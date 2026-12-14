@@ -21,7 +21,7 @@ func announceKeyFromEnv(messages *clitext.Messages) (transport.AnnounceKey, erro
 	}
 	key, err := transport.ParseAnnounceKey([]byte(secret))
 	if err != nil {
-		return transport.AnnounceKey{}, messages.Failure(clitext.ClientLanguage(), err, clitext.TransportAnnounceKeyInvalid, clitext.Params{clitext.ParamErr: err.Error()})
+		return transport.AnnounceKey{}, messages.CausedFailure(clitext.ClientLanguage(), err, clitext.TransportAnnounceKeyInvalid, clitext.Params{})
 	}
 	return key, nil
 }

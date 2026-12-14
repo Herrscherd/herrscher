@@ -348,6 +348,9 @@ func (m *Messages) CausedFailure(lang i18n.Language, cause error, key Key, param
 
 // CauseDetail renders the cause as the detail that follows a phrase: a localized failure keeps its translation, and any other error stays in its own words.
 func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
+	if cause == nil {
+		return ""
+	}
 	return m.separator(lang, DetailCause, ": ") + m.renderCauses(lang, cause)
 }
 
@@ -369,6 +372,10 @@ func (m *Messages) separator(lang i18n.Language, key Key, fallback string) strin
 		return fallback
 	}
 	return text
+}
+
+func DetailOf(translator *Translator, cause error) string {
+	return translator.Text(DetailCause, nil) + cause.Error()
 }
 
 func (m *Messages) renderCause(lang i18n.Language, cause error) string {

@@ -38,7 +38,7 @@ func installSkillsInto(ctx context.Context, translator *clitext.Translator, dst 
 	reportSkills(translator, dst, plug)
 	retired, err := retireSkills(dst, plug)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, translator.Text(clitext.SkillsRetireFailed, clitext.Printable(clitext.Params{clitext.ParamErr: err.Error()})))
+		fmt.Fprintln(os.Stderr, translator.Text(clitext.SkillsRetireFailed, nil)+clitext.DetailOf(translator, err))
 	}
 	reportRetired(translator, dst, retired)
 }
@@ -89,13 +89,13 @@ func installPluginSkills(ctx context.Context, translator *clitext.Translator, pl
 		kind := plugin.Manifest.Kind
 		cfg, err := pluginSkillsConfig(plugin, getenv)
 		if err != nil {
-			notes = append(notes, translator.Text(clitext.SkillsNotConfigured, clitext.Params{clitext.ParamKind: kind, clitext.ParamErr: err.Error()}))
+			notes = append(notes, translator.Text(clitext.SkillsNotConfigured, clitext.Params{clitext.ParamKind: kind})+clitext.DetailOf(translator, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}
 		tree, err := plugin.Skills(ctx, cfg)
 		if err != nil {
-			notes = append(notes, translator.Text(clitext.SkillsPluginFailed, clitext.Params{clitext.ParamKind: kind, clitext.ParamErr: err.Error()}))
+			notes = append(notes, translator.Text(clitext.SkillsPluginFailed, clitext.Params{clitext.ParamKind: kind})+clitext.DetailOf(translator, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}
@@ -111,7 +111,7 @@ func installPluginSkills(ctx context.Context, translator *clitext.Translator, pl
 		}
 		out, err := skills.Install(src, dst)
 		if err != nil {
-			notes = append(notes, translator.Text(clitext.SkillsInstallFailed, clitext.Params{clitext.ParamKind: kind, clitext.ParamErr: err.Error()}))
+			notes = append(notes, translator.Text(clitext.SkillsInstallFailed, clitext.Params{clitext.ParamKind: kind})+clitext.DetailOf(translator, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}

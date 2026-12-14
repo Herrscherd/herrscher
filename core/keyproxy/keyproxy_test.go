@@ -291,6 +291,21 @@ func TestPoolStateCountsTheCoolingKeysAndTheirStatus(t *testing.T) {
 	}
 }
 
+func TestPoolOverloadFollowsTheStatusOfEachKey(t *testing.T) {
+	pool := NewPool("arbor", []Secret{{name: "a"}, {name: "b"}}, PoolOptions{
+		Strategy: config.StrategyFailover,
+		Cooldown: time.Hour,
+	})
+	now := time.Now()
+	pool.cool(0, now, 0, statusOverloaded)
+	pool.cool(1, now, 0, http.StatusTooManyRequests)
+
+	state := pool.State(now)
+	if state.Usable != 0 || state.OverloadedKeys != 1 || !state.Overloaded() {
+		t.Fatalf("State = %+v, want every key cooling with one of them on an overload, so the pool is overloaded", state)
+	}
+}
+
 func TestProxyListsItsPoolsByProvider(t *testing.T) {
 	upstream := &stubUpstream{respond: func(string) (int, string) { return http.StatusOK, "answer" }}
 	server := httptest.NewServer(upstream)

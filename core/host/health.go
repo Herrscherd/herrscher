@@ -175,7 +175,7 @@ func poolState(pool keyproxy.PoolState) contracts.HealthState {
 	switch {
 	case pool.Keys == 0:
 		return contracts.HealthOff
-	case pool.Usable == 0:
+	case pool.Overloaded():
 		return contracts.HealthDown
 	case pool.Usable < pool.Keys:
 		return contracts.HealthDegraded

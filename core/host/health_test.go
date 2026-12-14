@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -23,7 +24,12 @@ func TestPoolStateFollowsTheUsableKeys(t *testing.T) {
 		{name: "no key configured", pool: keyproxy.PoolState{Keys: 0}, want: contracts.HealthOff},
 		{name: "every key usable", pool: keyproxy.PoolState{Keys: 2, Usable: 2}, want: contracts.HealthOK},
 		{name: "some keys cooling", pool: keyproxy.PoolState{Keys: 3, Usable: 1}, want: contracts.HealthDegraded},
-		{name: "no key usable", pool: keyproxy.PoolState{Keys: 2, Usable: 0}, want: contracts.HealthDown},
+		{name: "some keys cooling on an overload, one usable", pool: keyproxy.PoolState{Keys: 3, Usable: 1, OverloadedKeys: 2, LastStatus: 529}, want: contracts.HealthDegraded},
+		{name: "no key usable after a quota status", pool: keyproxy.PoolState{Keys: 2, Usable: 0, LastStatus: http.StatusTooManyRequests}, want: contracts.HealthDegraded},
+		{name: "single key cooling after a quota status", pool: keyproxy.PoolState{Keys: 1, Usable: 0, LastStatus: http.StatusTooManyRequests}, want: contracts.HealthDegraded},
+		{name: "every key cooling after an overload", pool: keyproxy.PoolState{Keys: 2, Usable: 0, OverloadedKeys: 2, LastStatus: 529}, want: contracts.HealthDown},
+		{name: "single key cooling after an overload", pool: keyproxy.PoolState{Keys: 1, Usable: 0, OverloadedKeys: 1, LastStatus: http.StatusServiceUnavailable}, want: contracts.HealthDown},
+		{name: "a key on an overload, the last on a quota", pool: keyproxy.PoolState{Keys: 2, Usable: 0, OverloadedKeys: 1, LastStatus: http.StatusTooManyRequests}, want: contracts.HealthDown},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

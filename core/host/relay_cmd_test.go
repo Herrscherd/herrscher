@@ -195,7 +195,7 @@ func TestConnectionLogSkipsRecordsOfAnotherShape(t *testing.T) {
 	}
 	appendCall(t, journal, "/first")
 	for _, foreign := range []any{[]int{1, 2}, "x"} {
-		if err := journal.Append("testbackend:work", foreign); err != nil {
+		if err = journal.Append("testbackend:work", foreign); err != nil {
 			t.Fatal(err)
 		}
 	}

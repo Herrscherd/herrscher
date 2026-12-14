@@ -141,7 +141,7 @@ func (s *State) SetSessionProject(name, project, repo string) (bool, error) {
 		s.Sessions[idx] = previous
 		return false, fmt.Errorf("record the project of %q: %w", name, err)
 	}
-	return previous.Project != project, nil
+	return previous.ProjectID != next.ProjectID, nil
 }
 
 func (s *State) cloneProjectsLocked() []Project {
@@ -187,12 +187,37 @@ func (s *State) newProjectIDLocked() string {
 }
 
 func (s *State) projectIDTakenLocked(id string) bool {
+	_, taken := s.projectIndexByIDLocked(id)
+	return taken
+}
+
+func (s *State) projectIndexByIDLocked(id string) (int, bool) {
 	for idx := range s.Projects {
 		if s.Projects[idx].ID == id {
-			return true
+			return idx, true
 		}
 	}
-	return false
+	return 0, false
+}
+
+func (s *State) projectOfSessionLocked(sess Session) (int, bool) {
+	if sess.ProjectID != "" {
+		return s.projectIndexByIDLocked(sess.ProjectID)
+	}
+	return s.projectIndexLocked(sess.Project)
+}
+
+func (s *State) SessionProjectName(session string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(session)
+	if !ok {
+		return ""
+	}
+	if pidx, found := s.projectOfSessionLocked(s.Sessions[idx]); found {
+		return s.Projects[pidx].Name
+	}
+	return s.Sessions[idx].Project
 }
 
 func (s *State) ensureProjectsLocked() bool {
@@ -219,7 +244,10 @@ func (s *State) ensureProjectsLocked() bool {
 	}
 	for idx := range s.Sessions {
 		sess := &s.Sessions[idx]
-		if id := s.projectIDOfLocked(sess.Project); id != "" && sess.ProjectID != id {
+		if sess.ProjectID != "" {
+			continue
+		}
+		if id := s.projectIDOfLocked(sess.Project); id != "" {
 			sess.ProjectID = id
 			dirty = true
 		}

@@ -81,6 +81,13 @@ func (s *State) PersonOf(identity string) (string, bool) {
 	return s.personOfLocked(identity)
 }
 
+func (s *State) PersonOfPrincipal(principal string) string {
+	if person, linked := s.PersonOf(principal); linked {
+		return person
+	}
+	return LocalPersonID
+}
+
 // PersonOfSession returns the person a session belongs to, or empty when there is no such session.
 func (s *State) PersonOfSession(name string) string {
 	s.mu.Lock()

@@ -63,8 +63,6 @@ var (
 	ErrProjectHostUnknown = errors.New("the host is not a host of the project")
 	// ErrProjectHostListed reports an add of a host the project already lives on.
 	ErrProjectHostListed = errors.New("the host is already a host of the project")
-	// ErrProjectNotVisible reports a project the person may not see.
-	ErrProjectNotVisible = errors.New("the project is not visible to this person")
 	// ErrProjectConnectionListed reports an attach of a connection the project already holds.
 	ErrProjectConnectionListed = errors.New("the connection is already attached to the project")
 )
@@ -179,20 +177,40 @@ func (s *State) RequireProjectAdmin(project, person string) error {
 	return s.requireProjectRoleLocked(project, person, ProjectRoleAdmin)
 }
 
+// RequireSessionProjectRole applies RequireProjectRole to the project a session belongs to, found by its identifier. A session without a project needs no role.
+func (s *State) RequireSessionProjectRole(session, person string, required ProjectRole) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(session)
+	if !ok {
+		return fmt.Errorf("%w: %q", errNoSession, session)
+	}
+	pidx, found := s.projectOfSessionLocked(s.Sessions[idx])
+	if !found {
+		return nil
+	}
+	return s.requireRoleAtLocked(pidx, person, required)
+}
+
 func (s *State) requireProjectRoleLocked(project, person string, required ProjectRole) error {
 	idx, ok := s.projectIndexLocked(project)
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoProject, project)
 	}
-	if !s.Projects[idx].governed() {
+	return s.requireRoleAtLocked(idx, person, required)
+}
+
+func (s *State) requireRoleAtLocked(idx int, person string, required ProjectRole) error {
+	project := s.Projects[idx]
+	if !project.governed() {
 		return nil
 	}
-	role, member := s.memberRoleLocked(s.Projects[idx].Members, person)
+	role, member := s.memberRoleLocked(project.Members, person)
 	if !member {
-		return fmt.Errorf("%w: %q in %q", ErrProjectNotMember, person, project)
+		return fmt.Errorf("%w: %q in %q", ErrProjectNotMember, person, project.Name)
 	}
 	if role.rank() < required.rank() {
-		return &ProjectRoleError{Project: project, Person: person, Required: required}
+		return &ProjectRoleError{Project: project.Name, Person: person, Required: required}
 	}
 	return nil
 }
@@ -228,7 +246,27 @@ func (s *State) ProjectHostFor(project, requested string) (string, error) {
 	if !ok {
 		return requested, nil
 	}
-	hosts := s.Projects[idx].Hosts
+	return s.projectHostAtLocked(idx, requested)
+}
+
+// SessionProjectHost applies ProjectHostFor to the project a session belongs to, found by its identifier. A session without a project accepts any host.
+func (s *State) SessionProjectHost(session, requested string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(session)
+	if !ok {
+		return "", fmt.Errorf("%w: %q", errNoSession, session)
+	}
+	pidx, found := s.projectOfSessionLocked(s.Sessions[idx])
+	if !found {
+		return requested, nil
+	}
+	return s.projectHostAtLocked(pidx, requested)
+}
+
+func (s *State) projectHostAtLocked(idx int, requested string) (string, error) {
+	project := s.Projects[idx]
+	hosts := project.Hosts
 	switch {
 	case len(hosts) == 0:
 		return requested, nil
@@ -237,7 +275,7 @@ func (s *State) ProjectHostFor(project, requested string) (string, error) {
 	case slices.Contains(hosts, requested):
 		return requested, nil
 	}
-	return "", fmt.Errorf("%w: %q for %q", ErrProjectHostUnknown, requested, project)
+	return "", fmt.Errorf("%w: %q for %q", ErrProjectHostUnknown, requested, project.Name)
 }
 
 // AddProjectMember adds a person or an organisation to a project with a role, and journals it under the name of actor.

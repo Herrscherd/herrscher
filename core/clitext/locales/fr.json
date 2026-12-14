@@ -4517,6 +4517,11 @@
     "other": "refusé : l'option git {{.Option}} n'est pas connue de herrscher, elle pourrait masquer la commande lancée"
   },
   {
+    "id": "cli.worktree.git_redirect_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_redirect_refused)",
+    "other": "refusé : {{.Option}} ferait pointer git vers un autre dépôt, une autre arborescence, un autre espace de noms ou un autre préfixe de chemin que celui que herrscher protège"
+  },
+  {
     "id": "cli.worktree.git_verb_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
     "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"

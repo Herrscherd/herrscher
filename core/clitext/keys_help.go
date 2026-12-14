@@ -6,6 +6,27 @@ const (
 	CmdHelpAgentList                      = "cli.help.cmd.agent.list"
 	CmdHelpAgentSetSoul                   = "cli.help.cmd.agent.set_soul"
 	CmdHelpAgentSetReply                  = "cli.help.cmd.agent.set_reply"
+	CmdHelpAgentRename                    = "cli.help.cmd.agent.rename"
+	CmdHelpAgentDelete                    = "cli.help.cmd.agent.delete"
+	CmdHelpAgentSetDescription            = "cli.help.cmd.agent.set_description"
+	CmdHelpAgentSetColor                  = "cli.help.cmd.agent.set_color"
+	CmdHelpAgentSetAvatar                 = "cli.help.cmd.agent.set_avatar"
+	CmdHelpAgentSetLanguage               = "cli.help.cmd.agent.set_language"
+	CmdHelpAgentSetTags                   = "cli.help.cmd.agent.set_tags"
+	CmdHelpAgentSetModel                  = "cli.help.cmd.agent.set_model"
+	CmdHelpAgentSetHost                   = "cli.help.cmd.agent.set_host"
+	CmdHelpAgentSetAccount                = "cli.help.cmd.agent.set_account"
+	CmdHelpAgentSetFallback               = "cli.help.cmd.agent.set_fallback"
+	CmdHelpAgentSetBudget                 = "cli.help.cmd.agent.set_budget"
+	CmdHelpAgentSetMemoryBudget           = "cli.help.cmd.agent.set_memory_budget"
+	CmdHelpAgentSetDefault                = "cli.help.cmd.agent.set_default"
+	CmdParamAgentName                     = "cli.help.param.agent.name"
+	CmdParamAgentNewName                  = "cli.help.param.agent.new_name"
+	CmdParamAgentValue                    = "cli.help.param.agent.value"
+	CmdParamAgentMemoryRecall             = "cli.help.param.agent.set_budget.memory_recall"
+	CmdParamAgentSkillsMenu               = "cli.help.param.agent.set_budget.skills_menu"
+	CmdParamAgentSkillsExpansion          = "cli.help.param.agent.set_budget.skills_expansion"
+	CmdParamAgentSessionCost              = "cli.help.param.agent.set_budget.session_cost"
 	CmdHelpAgentShow                      = "cli.help.cmd.agent.show"
 	CmdHelpApproveAllow                   = "cli.help.cmd.approve.allow"
 	CmdHelpApproveAsk                     = "cli.help.cmd.approve.ask"
@@ -280,6 +301,20 @@ func helpKeys() map[Key][]string {
 		CmdHelpAgentList:                      nil,
 		CmdHelpAgentSetSoul:                   nil,
 		CmdHelpAgentSetReply:                  nil,
+		CmdHelpAgentRename:                    nil,
+		CmdHelpAgentDelete:                    nil,
+		CmdHelpAgentSetDescription:            nil,
+		CmdHelpAgentSetColor:                  nil,
+		CmdHelpAgentSetAvatar:                 nil,
+		CmdHelpAgentSetLanguage:               nil,
+		CmdHelpAgentSetTags:                   nil,
+		CmdHelpAgentSetModel:                  nil,
+		CmdHelpAgentSetHost:                   nil,
+		CmdHelpAgentSetAccount:                nil,
+		CmdHelpAgentSetFallback:               nil,
+		CmdHelpAgentSetBudget:                 nil,
+		CmdHelpAgentSetMemoryBudget:           nil,
+		CmdHelpAgentSetDefault:                nil,
 		CmdHelpAgentShow:                      nil,
 		CmdHelpApproveAllow:                   nil,
 		CmdHelpApproveAsk:                     nil,
@@ -384,6 +419,13 @@ func helpKeys() map[Key][]string {
 		CmdParamAgentCreateTags:               nil,
 		CmdParamAgentSetSoulName:              nil,
 		CmdParamAgentSetSoulSoul:              nil,
+		CmdParamAgentName:                     nil,
+		CmdParamAgentNewName:                  nil,
+		CmdParamAgentValue:                    nil,
+		CmdParamAgentMemoryRecall:             nil,
+		CmdParamAgentSkillsMenu:               nil,
+		CmdParamAgentSkillsExpansion:          nil,
+		CmdParamAgentSessionCost:              nil,
 		CmdParamAgentSetReplyName:             nil,
 		CmdParamAgentSetReplyRule:             nil,
 		CmdParamAgentShowName:                 nil,

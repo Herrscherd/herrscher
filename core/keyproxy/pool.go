@@ -1,11 +1,14 @@
 package keyproxy
 
 import (
+	"net/http"
 	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/config"
 )
+
+const statusOverloaded = 529
 
 // PoolOptions are the rules a pool rotates its keys by.
 type PoolOptions struct {
@@ -24,18 +27,30 @@ type Pool struct {
 
 	mu         sync.Mutex
 	cooling    []time.Time
+	overloaded []bool
 	cursor     int
 	lastStatus int
 }
 
 // PoolState is what a pool looks like at one instant: how many of its keys are
-// usable, and the status that last sent a key to cool down.
+// usable, how many cooling keys were sent there by an overload, and the status
+// that last sent a key to cool down, for display.
 type PoolState struct {
-	Provider   string
-	Keys       int
-	Usable     int
-	LastStatus int
-	CoolingFor time.Duration
+	Provider       string
+	Keys           int
+	Usable         int
+	OverloadedKeys int
+	LastStatus     int
+	CoolingFor     time.Duration
+}
+
+// Overloaded reports whether no key is usable and at least one cooling key was sent there by an overload, so the provider cannot take a call now.
+func (s PoolState) Overloaded() bool {
+	return s.Keys > 0 && s.Usable == 0 && s.OverloadedKeys > 0
+}
+
+func isOverload(status int) bool {
+	return status == http.StatusServiceUnavailable || status == statusOverloaded
 }
 
 // NewPool builds a pool over keys with the given rules.
@@ -45,11 +60,12 @@ func NewPool(name string, keys []Secret, options PoolOptions) *Pool {
 		failures[status] = true
 	}
 	return &Pool{
-		name:     name,
-		keys:     append([]Secret(nil), keys...),
-		options:  options,
-		failures: failures,
-		cooling:  make([]time.Time, len(keys)),
+		name:       name,
+		keys:       append([]Secret(nil), keys...),
+		options:    options,
+		failures:   failures,
+		cooling:    make([]time.Time, len(keys)),
+		overloaded: make([]bool, len(keys)),
 	}
 }
 
@@ -76,7 +92,11 @@ func (p *Pool) rotates() bool {
 }
 
 func (p *Pool) fails(status int) bool {
-	return p.rotates() && p.failures[status]
+	return p.failures[status]
+}
+
+func (p *Pool) skips(index int, now time.Time) bool {
+	return p.rotates() && p.cooling[index].After(now)
 }
 
 func (p *Pool) pick(now time.Time, tried map[int]bool) (int, bool) {
@@ -90,7 +110,7 @@ func (p *Pool) pick(now time.Time, tried map[int]bool) (int, bool) {
 	count := len(p.keys)
 	for offset := range count {
 		index := (start + offset) % count
-		if tried[index] || p.cooling[index].After(now) {
+		if tried[index] || p.skips(index, now) {
 			continue
 		}
 		if roundRobin {
@@ -120,6 +140,7 @@ func (p *Pool) cool(index int, now time.Time, retryAfter time.Duration, status i
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.cooling[index] = now.Add(duration)
+	p.overloaded[index] = isOverload(status)
 	p.lastStatus = status
 }
 
@@ -129,11 +150,14 @@ func (p *Pool) State(now time.Time) PoolState {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	state := PoolState{Provider: p.name, Keys: len(p.keys), LastStatus: p.lastStatus}
-	for _, until := range p.cooling {
+	for index, until := range p.cooling {
 		wait := until.Sub(now)
 		if wait <= 0 {
 			state.Usable++
 			continue
+		}
+		if p.overloaded[index] {
+			state.OverloadedKeys++
 		}
 		if state.CoolingFor == 0 || wait < state.CoolingFor {
 			state.CoolingFor = wait

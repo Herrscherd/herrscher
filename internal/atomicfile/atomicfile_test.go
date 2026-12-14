@@ -224,25 +224,35 @@ func TestReadersNeverSeeAPartialReplacement(t *testing.T) {
 	stop := make(chan struct{})
 	var readers sync.WaitGroup
 	readers.Add(1)
-	go func() {
-		defer readers.Done()
-		for {
-			select {
-			case <-stop:
-				return
-			default:
-			}
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				t.Errorf("read during replacement: %v", err)
-				return
-			}
-			if !bytes.Equal(raw, first) && !bytes.Equal(raw, second) {
-				t.Errorf("reader saw %d bytes that are neither the old nor the new file", len(raw))
-				return
-			}
+	go readUntilStopped(t, path, first, second, stop, &readers)
+	replaceAlternately(t, path, first, second)
+	close(stop)
+	readers.Wait()
+}
+
+func readUntilStopped(t *testing.T, path string, first, second []byte, stop <-chan struct{}, done *sync.WaitGroup) {
+	t.Helper()
+	defer done.Done()
+	for {
+		select {
+		case <-stop:
+			return
+		default:
 		}
-	}()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("read during replacement: %v", err)
+			return
+		}
+		if !bytes.Equal(raw, first) && !bytes.Equal(raw, second) {
+			t.Errorf("reader saw %d bytes that are neither the old nor the new file", len(raw))
+			return
+		}
+	}
+}
+
+func replaceAlternately(t *testing.T, path string, first, second []byte) {
+	t.Helper()
 	for round := range 200 {
 		content := first
 		if round%2 == 0 {
@@ -252,8 +262,31 @@ func TestReadersNeverSeeAPartialReplacement(t *testing.T) {
 			t.Fatalf("Write round %d: %v", round, err)
 		}
 	}
-	close(stop)
-	readers.Wait()
+}
+
+func TestCommitStagesAgainWhenItsStagingFileWasSwept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state")
+	staged, err := Stage(path, []byte("new\n"), 0o600)
+	if err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	swept := false
+	staged.rename = func(from, to string) error {
+		if !swept {
+			swept = true
+			if removeErr := os.Remove(from); removeErr != nil {
+				t.Fatalf("simulate a sweep: %v", removeErr)
+			}
+		}
+		return os.Rename(from, to)
+	}
+	if err = staged.Commit(); err != nil {
+		t.Fatalf("Commit after its staging file was swept: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || string(raw) != "new\n" {
+		t.Fatalf("content = %q, %v; want new", raw, err)
+	}
 }
 
 func TestUpdateKeepsEveryConcurrentChange(t *testing.T) {

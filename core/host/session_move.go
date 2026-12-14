@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -214,10 +215,13 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
+	if err := d.checkWriter(ctx, sess); err != nil {
+		return "", err
+	}
 	if sess.Host == destination {
 		return "", errMoveSameHost
 	}
-	if err := d.checkDestination(destination, sess.Project); err != nil {
+	if err := d.checkDestination(destination, sess); err != nil {
 		return "", err
 	}
 	if principalOf(ctx).Session == name {
@@ -233,7 +237,32 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))
 }
 
-func (d moveDeps) checkDestination(destination, project string) error {
+func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
+	principal := principalOf(ctx)
+	person := d.store.PersonOfPrincipal(principal.ID)
+	if principal.Session == sess.Name {
+		person = sess.Person
+	}
+	if person == "" {
+		person = state.LocalPersonID
+	}
+	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, person, state.ProjectRoleWrite))
+}
+
+func projectRoleFault(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+		return fmt.Errorf("%w: %w", errProjectRoleTooLow, err)
+	}
+	return err
+}
+
+func (d moveDeps) checkDestination(destination string, sess state.Session) error {
+	if _, err := d.store.SessionProjectHost(sess.Name, destinationHostName(destination)); err != nil {
+		return projectHostFault(err)
+	}
 	if destination == "" {
 		return nil
 	}
@@ -241,7 +270,21 @@ func (d moveDeps) checkDestination(destination, project string) error {
 	if !ok {
 		return unknownHost(d.store, destination, "")
 	}
-	return checkProject(host, project)
+	return checkProject(host, sess.Project)
+}
+
+func destinationHostName(destination string) string {
+	if destination == "" {
+		return state.LocalHost
+	}
+	return destination
+}
+
+func projectHostFault(err error) error {
+	if errors.Is(err, state.ErrProjectHostUnknown) {
+		return fmt.Errorf("%w: %w", errProjectHostDenied, err)
+	}
+	return err
 }
 
 func (d moveDeps) execute(ctx context.Context, name, destination string, wait bool) (string, error) {
@@ -287,7 +330,7 @@ func (d moveDeps) checkAtExecution(name, destination string) (state.Session, err
 	if sess.Host == destination {
 		return state.Session{}, errMoveSameHost
 	}
-	return sess, d.checkDestination(destination, sess.Project)
+	return sess, d.checkDestination(destination, sess)
 }
 
 func (d moveDeps) deferred(name, destination string) func(ctx context.Context) {

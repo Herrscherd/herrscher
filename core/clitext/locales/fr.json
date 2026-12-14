@@ -7686,6 +7686,16 @@
     "other": "le projet ne figure pas dans la liste autorisée de l'hôte"
   },
   {
+    "id": "cli.host.fault.project_role_too_low",
+    "description": "Reply of a session move or set-project, the person's role in the session's project is too low",
+    "other": "votre rôle dans le projet de la session est trop faible pour cela : il faut un rédacteur ou un admin"
+  },
+  {
+    "id": "cli.host.fault.project_host_not_declared",
+    "description": "Reply of a session move, the destination is not a host the session's project lives on",
+    "other": "la destination n'est pas un hôte où vit le projet de la session"
+  },
+  {
     "id": "cli.host.fault.project_missing",
     "description": "Reply of a session create, the session names no project on a host that has a project list",
     "other": "la session ne nomme aucun projet, et l'hôte n'exécute que les projets de sa liste"

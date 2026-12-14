@@ -120,7 +120,7 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	if !declared || req.Account != "" || req.Connection == "" {
 		return nil, noRelease, false, nil
 	}
-	lease, err := req.connectionLease()
+	lease, err := req.connectionLease(ctx, tokenLeaseLevel(req, vendor))
 	if err != nil {
 		return nil, noRelease, false, err
 	}
@@ -143,8 +143,22 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	return env, release, true, err
 }
 
-func (req BackendRequest) connectionLease() (keyproxy.Lease, error) {
+func (req BackendRequest) connectionLease(ctx context.Context, level contracts.Level) (keyproxy.Lease, error) {
+	if req.leases != nil && req.leases.ready {
+		return req.leases.lease, req.leases.err
+	}
+	lease, err := req.resolveLease(ctx, level)
+	if req.leases != nil {
+		req.leases.ready, req.leases.lease, req.leases.err = true, lease, err
+	}
+	return lease, err
+}
+
+func (req BackendRequest) resolveLease(ctx context.Context, level contracts.Level) (keyproxy.Lease, error) {
 	lease, err := relayLease(req.Connection, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
+	if errors.Is(err, errConnectionNotShared) {
+		lease, err = accessLease(ctx, req, level)
+	}
 	if err != nil {
 		return keyproxy.Lease{}, fmt.Errorf("%w: %q", err, req.Connection)
 	}
@@ -169,7 +183,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	if !declared || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
 		return nil
 	}
-	if _, err := req.connectionLease(); err != nil {
+	if _, err := req.connectionLease(ctx, tokenLeaseLevel(req, plugin.Manifest.Kind)); err != nil {
 		return err
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)

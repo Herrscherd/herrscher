@@ -47,6 +47,9 @@ const (
 	CmdParamPersonID                      = "cli.help.param.person.id"
 	CmdParamPersonIdentity                = "cli.help.param.person.identity"
 	CmdHelpRoleRevoke                     = "cli.help.cmd.role.revoke"
+	CmdHelpRoleMapAdd                     = "cli.help.cmd.role.map.add"
+	CmdHelpRoleMapRemove                  = "cli.help.cmd.role.map.remove"
+	CmdHelpRoleMapList                    = "cli.help.cmd.role.map.list"
 	CmdHelpRoleShow                       = "cli.help.cmd.role.show"
 	CmdHelpScheduleAdd                    = "cli.help.cmd.schedule.add"
 	CmdHelpScheduleList                   = "cli.help.cmd.schedule.list"
@@ -142,6 +145,8 @@ const (
 	CmdParamRoleGrantLabel                = "cli.help.param.role.grant.label"
 	CmdParamRoleGrantPrincipal            = "cli.help.param.role.grant.principal"
 	CmdParamRoleGrantRole                 = "cli.help.param.role.grant.role"
+	CmdParamRoleMapGroup                  = "cli.help.param.role.map.group"
+	CmdParamRoleMapRole                   = "cli.help.param.role.map.role"
 	CmdParamRoleRevokePrincipal           = "cli.help.param.role.revoke.principal"
 	CmdParamRoleShowPrincipal             = "cli.help.param.role.show.principal"
 	CmdParamScheduleAddAgent              = "cli.help.param.schedule.add.agent"
@@ -202,6 +207,7 @@ const (
 	CmdParamSessionHandoffAccount         = "cli.help.param.session.handoff.account"
 	CmdParamSessionHandoffChannelID       = "cli.help.param.session.handoff.channel-id"
 	CmdParamSessionHandoffModel           = "cli.help.param.session.handoff.model"
+	CmdParamSessionHandoffHost            = "cli.help.param.session.handoff.host"
 	CmdParamSessionHandoffName            = "cli.help.param.session.handoff.name"
 	CmdParamSessionHandoffProject         = "cli.help.param.session.handoff.project"
 	CmdParamSessionHandoffTo              = "cli.help.param.session.handoff.to"
@@ -221,6 +227,8 @@ const (
 	CmdParamSessionScrollbackName         = "cli.help.param.session.scrollback.name"
 	CmdParamSessionWatchName              = "cli.help.param.session.watch.name"
 	CmdParamSessionWatchSince             = "cli.help.param.session.watch.since"
+	CmdParamSessionWatchHistory           = "cli.help.param.session.watch.history"
+	CmdParamSessionWatchSinceTurn         = "cli.help.param.session.watch.since_turn"
 	CmdParamSessionHistoryName            = "cli.help.param.session.history.name"
 	CmdParamSessionHistorySince           = "cli.help.param.session.history.since"
 	CmdParamSessionSeedName               = "cli.help.param.session.seed.name"
@@ -310,6 +318,9 @@ func helpKeys() map[Key][]string {
 		CmdParamPersonID:                      nil,
 		CmdParamPersonIdentity:                nil,
 		CmdHelpRoleRevoke:                     nil,
+		CmdHelpRoleMapAdd:                     nil,
+		CmdHelpRoleMapRemove:                  nil,
+		CmdHelpRoleMapList:                    nil,
 		CmdHelpRoleShow:                       nil,
 		CmdHelpScheduleAdd:                    nil,
 		CmdHelpScheduleList:                   nil,
@@ -405,6 +416,8 @@ func helpKeys() map[Key][]string {
 		CmdParamRoleGrantLabel:                nil,
 		CmdParamRoleGrantPrincipal:            nil,
 		CmdParamRoleGrantRole:                 {"Roles"},
+		CmdParamRoleMapGroup:                  nil,
+		CmdParamRoleMapRole:                   {"Roles"},
 		CmdParamRoleRevokePrincipal:           nil,
 		CmdParamRoleShowPrincipal:             nil,
 		CmdParamScheduleAddAgent:              nil,
@@ -465,6 +478,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionHandoffAccount:         nil,
 		CmdParamSessionHandoffChannelID:       nil,
 		CmdParamSessionHandoffModel:           nil,
+		CmdParamSessionHandoffHost:            nil,
 		CmdParamSessionHandoffName:            nil,
 		CmdParamSessionHandoffProject:         nil,
 		CmdParamSessionHandoffTo:              nil,
@@ -484,6 +498,8 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionScrollbackName:         nil,
 		CmdParamSessionWatchName:              nil,
 		CmdParamSessionWatchSince:             nil,
+		CmdParamSessionWatchHistory:           nil,
+		CmdParamSessionWatchSinceTurn:         nil,
 		CmdParamSessionHistoryName:            nil,
 		CmdParamSessionHistorySince:           nil,
 		CmdParamSessionSeedName:               nil,

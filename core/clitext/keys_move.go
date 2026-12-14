@@ -5,6 +5,8 @@ const (
 	SessionMoved                      = "cli.session.move.done"
 	SessionMovedNoResume              = "cli.session.move.no_resume"
 	SessionMoveOriginLeft             = "cli.session.move.origin_left"
+	SessionMoveDeferred               = "cli.session.move.deferred"
+	SessionMoveDeferredFailed         = "cli.session.move.deferred_failed"
 	CmdHelpSessionMove                = "cli.help.cmd.session.move"
 	CmdParamSessionMoveName           = "cli.help.param.session.move.name"
 	CmdParamSessionMoveHost           = "cli.help.param.session.move.host"
@@ -13,6 +15,8 @@ const (
 	HostFaultMoveNoHost               = "cli.host.fault.move_no_host"
 	HostFaultMoveSameHost             = "cli.host.fault.move_same_host"
 	HostFaultMoveBusy                 = "cli.host.fault.move_busy"
+	HostFaultMovePending              = "cli.host.fault.move_pending"
+	HostFaultMoveStopping             = "cli.host.fault.move_stopping"
 	HostFaultMoveScratch              = "cli.host.fault.move_scratch"
 	HostFaultMoveRunDir               = "cli.host.fault.move_run_dir"
 	HostFaultMoveNotGit               = "cli.host.fault.move_not_git"
@@ -46,6 +50,8 @@ func moveKeys() map[Key][]string {
 		SessionMoved:                      {ParamName, ParamHost},
 		SessionMovedNoResume:              {ParamName, ParamHost},
 		SessionMoveOriginLeft:             {ParamName, ParamErr},
+		SessionMoveDeferred:               {ParamName, ParamHost},
+		SessionMoveDeferredFailed:         {ParamName, ParamHost, ParamErr},
 		CmdHelpSessionMove:                nil,
 		CmdParamSessionMoveName:           nil,
 		CmdParamSessionMoveHost:           nil,
@@ -54,6 +60,8 @@ func moveKeys() map[Key][]string {
 		HostFaultMoveNoHost:               nil,
 		HostFaultMoveSameHost:             nil,
 		HostFaultMoveBusy:                 nil,
+		HostFaultMovePending:              nil,
+		HostFaultMoveStopping:             nil,
 		HostFaultMoveScratch:              nil,
 		HostFaultMoveRunDir:               nil,
 		HostFaultMoveNotGit:               nil,

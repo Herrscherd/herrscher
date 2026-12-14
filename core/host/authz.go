@@ -18,10 +18,13 @@ import (
 type corePrincipalKey struct{}
 
 func withSessionPrincipal(ctx context.Context, session string) context.Context {
-	return context.WithValue(ctx, corePrincipalKey{}, authz.SessionPrincipal(session))
+	principal := authz.SessionPrincipal(session)
+	ctx = contracts.WithPrincipal(ctx, principal.ID)
+	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 
 func withLocalPrincipal(ctx context.Context) context.Context {
+	ctx = contracts.WithPrincipal(ctx, authz.LocalPrincipal)
 	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
 }
 
@@ -38,7 +41,7 @@ func principalOf(ctx context.Context) authz.Principal {
 	if authz.Reserved(raw) {
 		return authz.Principal{ID: unverifiedPrefix + raw}
 	}
-	return authz.Principal{ID: raw}
+	return authz.Principal{ID: raw, Groups: contracts.PrincipalGroupsFrom(ctx)}
 }
 
 type asSession struct {
@@ -202,13 +205,17 @@ func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
 	}
 	contributed := h.isContributedCommand(args) || h.reg.Contributed(path)
 	req := authz.Request{
-		Principal:   principal,
-		Path:        path,
-		Contributed: contributed,
-		Access:      h.reg.AccessOf(path),
-		Connector:   h.verbClass(path),
-		Subject:     h.subjectOf(principal, path, input),
-		Person:      personOf(h.st, principal),
+		Principal:    principal,
+		Path:         path,
+		Contributed:  contributed,
+		Access:       h.reg.AccessOf(path),
+		Connector:    h.verbClass(path),
+		Subject:      h.subjectOf(principal, path, input),
+		Person:       personOf(h.st, principal),
+		AccessAnswer: h.answersAccessQuestion(path, input),
+	}
+	if h.actsThroughMapping(principal) && !personlessMayReach(req.Subject.Person) {
+		return admission{}, h.localized(errIdentityUnlinked)
 	}
 	return h.verdict(ctx, args, role, path, input, req)
 }
@@ -225,8 +232,10 @@ func (h *hub) verdict(ctx context.Context, args []string, role authz.Role, path 
 	if !allowed && !escalable {
 		return admission{}, h.localized(&accessDeniedError{Refusal: why})
 	}
-	if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
-		return admission{}, err
+	if !req.AccessAnswer {
+		if err := h.refuseUnsafeAnswer(principal, role, path, input); err != nil {
+			return admission{}, err
+		}
 	}
 	if allowed {
 		return h.admitted(principal.Session, path, shown, role, req.Contributed, req.Connector)
@@ -371,6 +380,9 @@ func (h *hub) unlinkedIdentity(principal authz.Principal) string {
 	if _, linked := h.st.PersonOf(principal.ID); linked {
 		return ""
 	}
+	if _, mapped := h.mappedRole(principal); mapped {
+		return ""
+	}
 	if strings.HasPrefix(principal.ID, authz.DevicePrefix) && !authz.HoldsHumanAssignment(h.roleNames()) {
 		return ""
 	}
@@ -473,7 +485,7 @@ func answeredApproval(path []string, input contracts.Input) (string, approvalSco
 		return approvalID, scope, err == nil, err
 	case path[0] == "approve" && path[1] == verbDeny:
 		return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
-	case path[0] == nsSession && path[1] == "pick":
+	case path[0] == nsSession && path[1] == verbPick:
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
 		return approvalID, answer.scope, ok, nil
 	}
@@ -581,6 +593,14 @@ func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error)
 }
 
 func (h *hub) guestMayTalkTo(name string) bool {
-	person := h.st.PersonOfSession(name)
+	return personlessMayReach(h.st.PersonOfSession(name))
+}
+
+func personlessMayReach(person string) bool {
 	return person == "" || person == state.LocalPersonID
+}
+
+func (h *hub) actsThroughMapping(principal authz.Principal) bool {
+	_, mapped := h.mappedRole(principal)
+	return mapped
 }

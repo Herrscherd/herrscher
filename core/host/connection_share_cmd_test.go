@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -206,6 +207,46 @@ func TestLoweringAShareEndsTheGrantsItGave(t *testing.T) {
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
 		t.Fatalf("grants at the old level left = %d, want 0", left)
+	}
+}
+
+func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
+	const second = "testbackend:second"
+	store := shareTestStore(t, shareTestConnection, second)
+	putShareTest(t, store, shareTestConnection, string(contracts.LevelRead))
+	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
+	if err := store.PutShare(state.Share{Connection: second, Kind: state.ShareToPerson, Target: "ana", Level: string(contracts.LevelRead), Origin: state.ShareOriginAlways, GrantedBy: state.LocalPersonID}, live); err != nil {
+		t.Fatal(err)
+	}
+	ctx := principalCtx(t, authz.LocalPrincipal)
+	text, err := listShares(ctx, clitext.NewMessages(), i18n.English, store, contracts.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, origin := range []string{state.ShareOriginCommand, state.ShareOriginAlways} {
+		if !strings.Contains(text, origin) {
+			t.Fatalf("text list %q does not show origin %q", text, origin)
+		}
+	}
+	body, err := listShares(ctx, clitext.NewMessages(), i18n.English, store, contracts.Input{JSON: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shares []state.Share
+	if err := json.Unmarshal([]byte(body), &shares); err != nil {
+		t.Fatalf("json list %q: %v", body, err)
+	}
+	origins := make(map[string]bool)
+	for _, share := range shares {
+		origins[share.Origin] = true
+	}
+	if !origins[state.ShareOriginCommand] || !origins[state.ShareOriginAlways] || len(origins) != 2 {
+		t.Fatalf("json origins = %v, want command and always", origins)
+	}
+	for _, output := range []string{text, body} {
+		if strings.Contains(strings.ToLower(output), "token") || strings.Contains(output, "hsk_") {
+			t.Fatalf("list output carries a token: %q", output)
+		}
 	}
 }
 

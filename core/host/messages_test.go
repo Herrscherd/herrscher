@@ -172,6 +172,7 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		"remote.gateway_env_unsupported":     {"Model"},
 		"remote.account_unsupported":         {"Account"},
 		"approval.prompt":                    {"Request"},
+		"access.prompt":                      {"Connection", "Person"},
 		"approval.hint":                      {"Command", "Help"},
 		"seed.consolidate":                   {"Detail", "Elapsed", "Name"},
 		"seed.late_transcript":               {"Name"},

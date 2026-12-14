@@ -70,6 +70,9 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 		{"Banyan", []string{"session", "send"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 		{"identité pr reply", []string{"session", "pr", "reply"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
 		{"identité issue comment", []string{"session", "issue", "comment"}, contracts.LevelSend, []authz.Role{authz.RoleMember, authz.RoleAgent}},
+		{"revue pr ready", []string{"session", "pr", "ready"}, contracts.LevelSend, []authz.Role{authz.RoleOperator, authz.RoleOwner}},
+		{"revue pr resolve", []string{"session", "pr", "resolve"}, contracts.LevelSend, []authz.Role{authz.RoleOperator, authz.RoleOwner}},
+		{"revue pr comment-line", []string{"session", "pr", "comment-line"}, contracts.LevelSend, []authz.Role{authz.RoleOperator, authz.RoleOwner}},
 	}
 	for _, tc := range types {
 		declared := reg.AccessOf(tc.path)
@@ -88,12 +91,9 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 func TestAHostTypeRefusesTheLevelAboveItsDeclarationToTheRolesThatHoldIt(t *testing.T) {
 	reg := operatorRegistryForTest(t)
 	types := map[string][]string{
-		"session send":            {"session", "send"},
-		"session pr reply":        {"session", "pr", "reply"},
-		"session pr ready":        {"session", "pr", "ready"},
-		"session pr resolve":      {"session", "pr", "resolve"},
-		"session pr comment-line": {"session", "pr", "comment-line"},
-		"session issue comment":   {"session", "issue", "comment"},
+		"session send":          {"session", "send"},
+		"session pr reply":      {"session", "pr", "reply"},
+		"session issue comment": {"session", "issue", "comment"},
 	}
 	for name, path := range types {
 		declared := reg.AccessOf(path)

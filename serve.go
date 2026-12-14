@@ -158,22 +158,20 @@ type gatewayStatus interface {
 	Refused() []string
 }
 
-func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Key, clitext.Params)) {
+func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Key, clitext.Params, string)) {
 	for _, f := range hub.Unconfigured() {
-		emit(clitext.ServeGatewaySkipped, escapedParam(clitext.ParamFailure, f))
+		emit(clitext.ServeGatewaySkipped, nil, f)
 	}
 	for _, kind := range hub.Refused() {
-		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind))
+		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind), "")
 	}
 	hub.AwaitPending(ctx, host.GatewayRetryWindow, func(failures []string, wait time.Duration) {
 		for _, f := range failures {
-			params := escapedParam(clitext.ParamFailure, f)
-			params[clitext.ParamWait] = wait.String()
-			emit(clitext.ServeGatewayRetrying, params)
+			emit(clitext.ServeGatewayRetrying, clitext.Params{clitext.ParamWait: wait.String()}, f)
 		}
 	})
 	for _, f := range hub.Failures() {
-		emit(clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, f))
+		emit(clitext.ServeGatewayUnavailable, nil, f)
 	}
 }
 
@@ -204,8 +202,8 @@ func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18
 		reportGatewayLine(stderr, gatewayUnavailableLine(messages, lang, err))
 		return startedGateways{live: func() []host.Deps { return nil }}, nil
 	}
-	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params) {
-		reportGatewayLine(stderr, render(messages, lang, key, params))
+	gatewayNotices(ctx, hub, func(key clitext.Key, params clitext.Params, cause string) {
+		reportGatewayLine(stderr, renderCausedLine(messages, lang, key, params, cause))
 	})
 	return startedFrom(messages, hub, lang)
 }
@@ -558,5 +556,5 @@ func gatewayUnavailableLine(messages *clitext.Messages, lang i18n.Language, err 
 	if host.IsNoGateway(err) {
 		return render(messages, lang, clitext.ServeGatewayNone, clitext.Params{clitext.ParamCommand: setupCommand()})
 	}
-	return render(messages, lang, clitext.ServeGatewayUnavailable, escapedParam(clitext.ParamFailure, err.Error()))
+	return renderCausedLine(messages, lang, clitext.ServeGatewayUnavailable, nil, err.Error())
 }

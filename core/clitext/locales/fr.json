@@ -382,17 +382,17 @@
   {
     "id": "cli.serve.gateway_skipped",
     "description": "Ligne d'erreur pour une passerelle écartée parce que sa configuration est absente",
-    "other": "herrscher : passerelle non configurée, ignorée : {{.Failure}}"
+    "other": "herrscher : passerelle non configurée, ignorée"
   },
   {
     "id": "cli.serve.gateway_retrying",
     "description": "Ligne d'erreur pour une passerelle encore indisponible au démarrage, avant le prochain essai",
-    "other": "herrscher : passerelle pas encore prête : {{.Failure}} ; nouvel essai dans {{.Wait}}"
+    "other": "herrscher : passerelle pas encore prête ; nouvel essai dans {{.Wait}}"
   },
   {
     "id": "cli.serve.gateway_unavailable",
     "description": "Ligne d'erreur pour une passerelle restée indisponible au démarrage",
-    "other": "herrscher : passerelle indisponible : {{.Failure}}"
+    "other": "herrscher : passerelle indisponible"
   },
   {
     "id": "cli.serve.gateway_none",
@@ -2415,7 +2415,7 @@
   {
     "id": "cli.discover.source_unavailable",
     "description": "Reply of host discover, a source could not be read",
-    "other": "source {{.Source}} indisponible ({{.Reason}}), ses hôtes ne sont pas listés"
+    "other": "source {{.Source}} indisponible, ses hôtes ne sont pas listés"
   },
   {
     "id": "cli.discover.add_unsafe",
@@ -3924,11 +3924,6 @@
     "id": "cli.host.fault.fork_needs_daemon",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (fork needs daemon)",
     "other": "la bifurcation de session n'est disponible que depuis le démon en cours"
-  },
-  {
-    "id": "cli.host.fault.turn_in_flight",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn in flight)",
-    "other": "a un tour en cours : interrompez-le (échap) avant de revenir en arrière"
   },
   {
     "id": "cli.host.fault.checkpoint_number",
@@ -6358,7 +6353,7 @@
   {
     "id": "cli.health.facts.forge_repo_unreadable",
     "description": "Ligne de détail de la forge de code quand l’accès au dépôt de la session n’a pas pu être lu, Reason est la raison technique",
-    "other": "l’accès au dépôt n’a pas pu être lu : {{.Reason}}"
+    "other": "l’accès au dépôt n’a pas pu être lu"
   },
   {
     "id": "cli.forge.source.saved",
@@ -6978,7 +6973,7 @@
   {
     "id": "cli.session.ci.refund_failed",
     "description": "Notice à l'humain d'une session : une tentative de correction a été dépensée sur un message non remis et son état n'a pu être restauré",
-    "other": "PR #{{.Number}} : la tentative de correction {{.Attempt}} a été dépensée sur un message non remis, et son état n'a pu être restauré. La boucle attend une nouvelle tête de la branche."
+    "other": "PR #{{.Number}} : la boucle attend une nouvelle tête de la branche, la tentative de correction {{.Attempt}} a été dépensée sur un message non remis, et son état n'a pu être restauré"
   },
   {
     "id": "cli.session.pr.state.open",
@@ -7143,12 +7138,12 @@
   {
     "id": "cli.mcp.weight.failed",
     "description": "Un serveur du rapport mcp weight non mesuré, Reason est la cause",
-    "other": "{{.Name}} ({{.Transport}}) : non mesuré, {{.Reason}}"
+    "other": "{{.Name}} ({{.Transport}}) : non mesuré"
   },
   {
     "id": "cli.mcp.weight.stopped",
     "description": "Un serveur mesuré dont l'arrêt a échoué : ses outils sont gardés, Reason dit pourquoi",
-    "other": "{{.Name}} : mesuré, mais {{.Reason}}"
+    "other": "{{.Name}} : mesuré, mais la mesure s’est arrêtée"
   },
   {
     "id": "cli.mcp.weight.stderr",
@@ -9024,7 +9019,7 @@
   {
     "id": "cli.health.facts.config_ignored",
     "description": "One config.json value the daemon did not accept, in health and setup check: Name is the key, Value the value quoted, Mode what the daemon reads instead and Reason why it was refused",
-    "other": "{{.Name}} {{.Value}} lu comme {{.Mode}} ({{.Reason}})"
+    "other": "{{.Name}} {{.Value}} lu comme {{.Mode}}"
   },
   {
     "id": "cli.config.fallback.unset",
@@ -9350,7 +9345,7 @@
   {
     "id": "cli.mcp.list.cause",
     "description": "Line of mcp list giving why the last probe of a server failed, Reason is the cause",
-    "other": "  échec : {{.Reason}}"
+    "other": "  échec"
   },
   {
     "id": "cli.mcp.list.journal",

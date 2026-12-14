@@ -162,7 +162,7 @@ func selfToolsKeys() map[Key][]string {
 
 		HealthSelfToolsPluginWritesUnknown: {ParamMode, ParamValue, ParamName},
 
-		HealthConfigIgnored:   {ParamName, ParamValue, ParamReason, ParamMode},
+		HealthConfigIgnored:   {ParamName, ParamValue, ParamMode},
 		ConfigFallbackUnset:   nil,
 		ConfigFallbackOff:     nil,
 		ConfigFallbackAsk:     nil,

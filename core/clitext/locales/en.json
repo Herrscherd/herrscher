@@ -382,17 +382,17 @@
   {
     "id": "cli.serve.gateway_skipped",
     "description": "Stderr line for a gateway left out because its config is absent",
-    "other": "herrscher: gateway not configured, skipping: {{.Failure}}"
+    "other": "herrscher: gateway not configured, skipping"
   },
   {
     "id": "cli.serve.gateway_retrying",
     "description": "Stderr line for a gateway still down at startup, before the next retry",
-    "other": "herrscher: gateway not up yet: {{.Failure}}; retrying in {{.Wait}}"
+    "other": "herrscher: gateway not up yet; retrying in {{.Wait}}"
   },
   {
     "id": "cli.serve.gateway_unavailable",
     "description": "Stderr line for a gateway that stayed down at startup",
-    "other": "herrscher: gateway unavailable: {{.Failure}}"
+    "other": "herrscher: gateway unavailable"
   },
   {
     "id": "cli.serve.gateway_none",
@@ -2415,7 +2415,7 @@
   {
     "id": "cli.discover.source_unavailable",
     "description": "Reply of host discover, a source could not be read",
-    "other": "source {{.Source}} unavailable ({{.Reason}}), its hosts are not listed"
+    "other": "source {{.Source}} unavailable, its hosts are not listed"
   },
   {
     "id": "cli.discover.add_unsafe",
@@ -3924,11 +3924,6 @@
     "id": "cli.host.fault.fork_needs_daemon",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (fork needs daemon)",
     "other": "session fork is only available from the running daemon"
-  },
-  {
-    "id": "cli.host.fault.turn_in_flight",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn in flight)",
-    "other": "has a turn in flight: interrupt it (esc) before rewinding"
   },
   {
     "id": "cli.host.fault.checkpoint_number",
@@ -6373,7 +6368,7 @@
   {
     "id": "cli.health.facts.forge_repo_unreadable",
     "description": "Detail line of the code forge when the access to the session repository could not be read, Reason is the technical reason",
-    "other": "repository access could not be read: {{.Reason}}"
+    "other": "repository access could not be read"
   },
   {
     "id": "cli.forge.source.saved",
@@ -6993,7 +6988,7 @@
   {
     "id": "cli.session.ci.refund_failed",
     "description": "Notice to the human of a session: a fix attempt was spent on a message that was not delivered and its record could not be restored",
-    "other": "pull request #{{.Number}}: fix attempt {{.Attempt}} was spent on a message that was not delivered, and its record could not be restored. The loop waits for a new head of the branch."
+    "other": "pull request #{{.Number}}: the loop waits for a new head of the branch, fix attempt {{.Attempt}} was spent on a message that was not delivered, and its record could not be restored"
   },
   {
     "id": "cli.session.pr.state.open",
@@ -7158,12 +7153,12 @@
   {
     "id": "cli.mcp.weight.failed",
     "description": "One server of the mcp weight report that was not measured, Reason is the cause",
-    "other": "{{.Name}} ({{.Transport}}): not measured, {{.Reason}}"
+    "other": "{{.Name}} ({{.Transport}}): not measured"
   },
   {
     "id": "cli.mcp.weight.stopped",
     "description": "A measured server whose stop failed: its tools are kept, Reason says why",
-    "other": "{{.Name}}: measured, but {{.Reason}}"
+    "other": "{{.Name}}: measured, but the measure stopped"
   },
   {
     "id": "cli.mcp.weight.stderr",
@@ -9039,7 +9034,7 @@
   {
     "id": "cli.health.facts.config_ignored",
     "description": "One config.json value the daemon did not accept, in health and setup check: Name is the key, Value the value quoted, Mode what the daemon reads instead and Reason why it was refused",
-    "other": "{{.Name}} {{.Value}} read as {{.Mode}} ({{.Reason}})"
+    "other": "{{.Name}} {{.Value}} read as {{.Mode}}"
   },
   {
     "id": "cli.config.fallback.unset",
@@ -9365,7 +9360,7 @@
   {
     "id": "cli.mcp.list.cause",
     "description": "Line of mcp list giving why the last probe of a server failed, Reason is the cause",
-    "other": "  failed: {{.Reason}}"
+    "other": "  failed"
   },
   {
     "id": "cli.mcp.list.journal",

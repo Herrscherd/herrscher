@@ -108,7 +108,7 @@ func healthKeys() map[Key][]string {
 		HealthForgeReset:          {ParamTime},
 		HealthForgeRepo:           {ParamRepo, ParamPermission},
 		HealthForgeRepoUnknown:    {ParamRepo},
-		HealthForgeRepoUnreadable: {ParamReason},
+		HealthForgeRepoUnreadable: nil,
 		HealthRTKFacts:            {ParamVersion},
 		HealthRTKUserHook:         {ParamVersion},
 		HealthRTKAbsent:           nil,

@@ -290,7 +290,8 @@ func (model *setupModel) routeRows() []setupRow {
 		choice(policy == contracts.PolicyGatewayOnly, string(contracts.PolicyGatewayOnly), model.text(clitext.ManagePolicyGatewayHelp, nil), policyChoice(contracts.PolicyGatewayOnly)),
 	}
 	if policy == contracts.PolicyGatewayOnly {
-		rows = append(rows,
+		rows = append(
+			rows,
 			fieldRow(envGatewayURL, envGatewayURL, ""),
 			fieldRow(envGatewayToken, envGatewayToken, model.text(clitext.ManageGatewayPairRequired, nil)),
 		)
@@ -522,7 +523,8 @@ func (model *setupModel) hubRows() []setupRow {
 	for _, section := range model.sections() {
 		rows = append(rows, setupRow{kind: rowAction, dot: true, tone: section.tone, text: section.name, hint: section.state, activate: openSection(section.screen)})
 	}
-	return append(rows,
+	return append(
+		rows,
 		blank(),
 		line(toneDim, model.text(clitext.SetupHubShortcut, clitext.Params{clitext.ParamName: model.sampleSection()})),
 		blank(),

@@ -301,7 +301,8 @@ func (model *setupModel) forgeFailure(err error) sectionState {
 }
 
 func (model *setupModel) connectionRows() []setupRow {
-	return append(model.forgeRows(),
+	return append(
+		model.forgeRows(),
 		blank(),
 		action(model.text(clitext.SetupConnectionsSkip, nil), "", func(target *setupModel) tea.Cmd { return target.back() }),
 	)

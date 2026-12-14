@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -82,7 +83,7 @@ type RepoAmbiguousError struct {
 }
 
 func (e *RepoAmbiguousError) Error() string {
-	return fmt.Sprintf("project %q has several repositories (%s): choose one", e.Project, strings.Join(e.Repos, ", "))
+	return fmt.Sprintf("project %q has several repositories (%s): choose one", e.Project, clitext.Enumeration(e.Repos).Text(i18n.English))
 }
 
 func (e *RepoAmbiguousError) Unwrap() error {

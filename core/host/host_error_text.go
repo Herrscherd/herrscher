@@ -464,7 +464,7 @@ func tlsHalfConfiguredPhrase(cliMessages *clitext.Messages, lang i18n.Language, 
 	if !found {
 		return "", "", false
 	}
-	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: strings.Join(half.Missing, ", ")})
+	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: clitext.Enumeration(half.Missing)})
 	if textErr != nil {
 		return "", "", false
 	}

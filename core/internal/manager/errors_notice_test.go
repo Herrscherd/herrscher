@@ -36,7 +36,7 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		{
 			name:     "unknown approval mode",
 			err:      &UnknownApprovalModeError{Mode: "yolo"},
-			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict, smart`,
+			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict or smart`,
 			wantCode: contracts.CodeUnknownApprovalMode,
 			wantArgs: []string{"Mode/1=yolo"},
 		},
@@ -49,15 +49,15 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		},
 		{
 			name:     "channel kind under",
-			err:      &ChannelKindError{Channel: "123", Kind: "voice", Need: "x"},
-			text:     `channel 123 is "voice": x`,
+			err:      &ChannelKindError{Channel: "123", Kind: "voice"},
+			text:     `channel 123 is "voice": under must be category or forum`,
 			wantCode: contracts.CodeChannelKindUnder,
 			wantArgs: []string{"Channel/3=123", "Kind/1=voice"},
 		},
 		{
 			name:     "channel kind home",
-			err:      &ChannelKindError{Channel: "123", Kind: "voice", Need: "x", Home: true},
-			text:     `channel 123 is "voice": x`,
+			err:      &ChannelKindError{Channel: "123", Kind: "voice", Home: true},
+			text:     `channel 123 is "voice": home must be category or forum`,
 			wantCode: contracts.CodeChannelKindHome,
 			wantArgs: []string{"Channel/3=123", "Kind/1=voice"},
 		},
@@ -145,11 +145,11 @@ func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
 }
 
 func TestChannelKindCodeFollowsThePlacement(t *testing.T) {
-	under := &ChannelKindError{Channel: "123", Kind: "voice", Need: "x"}
+	under := &ChannelKindError{Channel: "123", Kind: "voice"}
 	if got := under.Notice().Code; got != contracts.CodeChannelKindUnder {
 		t.Fatalf("under code = %s", got.Key())
 	}
-	home := &ChannelKindError{Channel: "123", Kind: "voice", Need: "x", Home: true}
+	home := &ChannelKindError{Channel: "123", Kind: "voice", Home: true}
 	if got := home.Notice().Code; got != contracts.CodeChannelKindHome {
 		t.Fatalf("home code = %s", got.Key())
 	}

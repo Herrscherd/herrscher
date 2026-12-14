@@ -251,6 +251,8 @@ func TestSessionCreateTerminalHome(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "term-home", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
+	term := &fakeChannelAdmin{homeType: "terminal", idPrefix: "terminal/"}
+	h.SetTerminalAdmin(term)
 
 	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "alpha", "terminal-only", "true", "shared", "true")))
 	if err != nil {
@@ -260,14 +262,17 @@ func TestSessionCreateTerminalHome(t *testing.T) {
 	if !ok {
 		t.Fatal("session not persisted")
 	}
-	if sess.Type != "text" || sess.ChannelID == "" {
+	if sess.Type != "text" || !strings.HasPrefix(sess.ChannelID, "terminal/") {
 		t.Fatalf("bad session: %+v", sess)
 	}
 	if strings.Contains(out, "<#") || strings.Contains(out, "<@") {
 		t.Fatalf("output must be platform-neutral: %q", out)
 	}
-	if len(d.created) == 0 {
-		t.Fatal("CreateUnder should have been called for terminal home")
+	if len(term.created) == 0 {
+		t.Fatal("the terminal admin should mint the channel of a terminal-only session")
+	}
+	if len(d.created) != 0 {
+		t.Fatalf("the chat admin must not mint a terminal-only channel, got %+v", d.created)
 	}
 }
 
@@ -318,8 +323,8 @@ func TestSessionCreateUnderRejectsAPlainChannel(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected a plain text channel to be refused")
 	}
-	if !strings.Contains(err.Error(), "channel-id") {
-		t.Errorf("error should point at channel-id, got %q", err)
+	if !strings.Contains(err.Error(), "under must be category or forum") {
+		t.Errorf("error should name the kinds under accepts, got %q", err)
 	}
 	if _, ok := st.FindSession("nope"); ok {
 		t.Error("no session may be persisted when under is invalid")

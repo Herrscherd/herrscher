@@ -12,6 +12,7 @@ func TestSessionCreateTerminalOnlyIgnoresWorkspaceProject(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "terminal", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
+	h.SetTerminalAdmin(&fakeChannelAdmin{homeType: "terminal", idPrefix: "terminal/"})
 	if err := st.SetWorkspace("/workspaces/demo"); err != nil {
 		t.Fatal(err)
 	}

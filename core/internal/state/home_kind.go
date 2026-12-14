@@ -9,6 +9,11 @@ const HomeForum = "forum"
 // HomeTerminal is the home type of the terminal, the place sessions run with no chat platform.
 const HomeTerminal = "terminal"
 
+// HomeKinds lists every home type the state declares, in the order a message names them.
+func HomeKinds() []string {
+	return []string{HomeCategory, HomeForum, HomeTerminal}
+}
+
 // HomeKind declares what a kind of home can do. Behaviour reads these properties, never the name of the kind.
 type HomeKind struct {
 	chatless      bool

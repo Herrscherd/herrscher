@@ -4,6 +4,8 @@ import (
 	"flag"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestEverySetupCategoryIsDerivedFromTheTable(t *testing.T) {
@@ -22,6 +24,12 @@ func TestEverySetupCategoryIsDerivedFromTheTable(t *testing.T) {
 		if group.title == "" || group.sub == "" {
 			t.Fatalf("category %q has no title or sub line", group.category)
 		}
+	}
+}
+
+func TestModuleSubOfAnUnknownCategoryFallsBackToTheHub(t *testing.T) {
+	if got := moduleSub("unknown"); got != clitext.SetupHubSub {
+		t.Fatalf("moduleSub(unknown) = %q, want the hub sub line %q", got, clitext.SetupHubSub)
 	}
 }
 

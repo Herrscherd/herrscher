@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,13 +23,22 @@ const (
 )
 
 var (
-	errConnectionRight       = errors.New("herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
+	errConnectionRight       = errors.New("herrscher: this verb needs the manage right on the connection: its owner, a holder of the " + string(contracts.LevelAdmin) + " level, or the super admin")
 	errConnectionShareTarget = errors.New("herrscher: a share names one person by identifier")
 	errConnectionShareLevel  = errors.New("herrscher: unknown level; the levels are " + clitext.Choices(connectionLevelNames()).Text(i18n.English))
 )
 
+func connectionLevels() []contracts.Level {
+	return []contracts.Level{contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin}
+}
+
 func connectionLevelNames() []string {
-	return []string{string(contracts.LevelRead), string(contracts.LevelWrite), string(contracts.LevelSend), string(contracts.LevelAdmin)}
+	levels := connectionLevels()
+	names := make([]string, 0, len(levels))
+	for _, level := range levels {
+		names = append(names, string(level))
+	}
+	return names
 }
 
 func requireManage(ctx context.Context, store *state.State, connID string) error {
@@ -96,12 +106,11 @@ func shareLevelOf(input contracts.Input) (contracts.Level, error) {
 	if raw == "" {
 		return contracts.LevelRead, nil
 	}
-	switch level := contracts.Level(raw); level {
-	case contracts.LevelRead, contracts.LevelWrite, contracts.LevelSend, contracts.LevelAdmin:
-		return level, nil
-	default:
+	level := contracts.Level(raw)
+	if !slices.Contains(connectionLevels(), level) {
 		return "", errConnectionShareLevel
 	}
+	return level, nil
 }
 
 func connectionOperands(input contracts.Input) (string, error) {

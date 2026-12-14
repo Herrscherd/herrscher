@@ -36,9 +36,9 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		separator string
 	}{
 		{[]string{"approve", "mode"}, "", ", "},
-		{[]string{"approve", "mode"}, "mode", " | "},
+		{[]string{"approve", "mode"}, "mode", "|"},
 		{[]string{"session", "set-mode"}, "", ", "},
-		{[]string{"session", "set-mode"}, "mode", " | "},
+		{[]string{"session", "set-mode"}, "mode", "|"},
 		{[]string{"session", "create"}, "approvals", ", "},
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
@@ -48,7 +48,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 		}
 		for _, target := range targets {
 			text := approvalModeHelpText(t, specs, target.path, target.param)
-			want := approval.ModeNames(target.separator)
+			want := clitext.Pipes(approval.ModeNames())
 			if target.separator == ", " {
 				want = modeListIn(t, lang)
 			}
@@ -80,10 +80,5 @@ func approvalModeHelpText(t *testing.T, specs []cli.Spec, path []string, param s
 
 func modeListIn(t *testing.T, lang i18n.Language) string {
 	t.Helper()
-	modes := approval.Modes()
-	names := make([]string, 0, len(modes))
-	for _, mode := range modes {
-		names = append(names, mode.String())
-	}
-	return clitext.Choices(names).Text(lang)
+	return clitext.Choices(approval.ModeNames()).Text(lang)
 }

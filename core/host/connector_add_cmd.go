@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -505,7 +506,7 @@ type unknownKindError struct {
 }
 
 func (e *unknownKindError) Error() string {
-	return e.Family + " kind " + strconv.Quote(e.Value) + " is none of " + strings.Join(e.Known, ", ")
+	return e.Family + " kind " + strconv.Quote(e.Value) + " is none of " + clitext.Choices(e.Known).Text(i18n.English)
 }
 
 func kindNames(connector *contracts.Connector) []string {

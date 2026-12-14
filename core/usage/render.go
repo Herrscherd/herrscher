@@ -227,7 +227,7 @@ func costNotes(snapshot Snapshot, text *renderer) []string {
 		note(clitext.SpendPricesMissing, nil)
 	}
 	if len(snapshot.Spend.Unpriced) > 0 {
-		note(clitext.SpendUnpriced, clitext.Params{clitext.ParamModels: strings.Join(snapshot.Spend.Unpriced, ", ")})
+		note(clitext.SpendUnpriced, clitext.Params{clitext.ParamModels: clitext.Enumeration(snapshot.Spend.Unpriced)})
 	}
 	if len(notes) == 0 {
 		return nil

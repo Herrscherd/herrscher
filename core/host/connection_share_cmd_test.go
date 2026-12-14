@@ -49,8 +49,8 @@ func TestRevokeRefusesAUserWithoutTheManageRight(t *testing.T) {
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
 	}
-	if !strings.Contains(err.Error(), "Gérer") {
-		t.Fatalf("refusal %q does not name the Gérer right", err)
+	if !strings.Contains(err.Error(), "manage") {
+		t.Fatalf("refusal %q does not name the manage right", err)
 	}
 }
 

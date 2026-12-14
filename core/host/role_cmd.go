@@ -15,8 +15,8 @@ import (
 )
 
 func addRoleCommands(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, hostState *state.State) error {
-	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": strings.Join(authz.GrantableRoles(), ", ")})
-	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": strings.Join(mappableRoles(), ", ")})
+	reg.SetHelpParams(clitext.CmdParamRoleGrantRole, clitext.Params{"Roles": clitext.Choices(authz.GrantableRoles())})
+	reg.SetHelpParams(clitext.CmdParamRoleMapRole, clitext.Params{"Roles": clitext.Choices(mappableRoles())})
 	return addVerbs(
 		reg,
 		roleListVerb(cliMessages, lang, hostState),
@@ -45,7 +45,7 @@ func listRoles(cliMessages *clitext.Messages, lang i18n.Language, st *state.Stat
 	}
 	var body strings.Builder
 	writeRoleAssignments(cliMessages, lang, &body, assignments)
-	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: strings.Join(authz.GrantableRoles(), ", ")}) + "\n")
+	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(authz.GrantableRoles())}) + "\n")
 	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleAgentNote, nil))
 	return body.String(), nil
 }

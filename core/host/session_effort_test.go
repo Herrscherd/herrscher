@@ -26,7 +26,7 @@ func TestEffortMustBeOneTheModelOffers(t *testing.T) {
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("an effort the model does not offer must be refused, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "offered: low, high") {
+	if !strings.Contains(err.Error(), "offered: low or high") {
 		t.Fatalf("the refusal must name the efforts offered, got %q", err)
 	}
 }

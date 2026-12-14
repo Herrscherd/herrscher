@@ -10050,7 +10050,7 @@
   {
     "id": "cli.help.cmd.connection.share",
     "description": "Partage : cli.help.cmd.connection.share",
-    "other": "give a person the use of a connection at a level: only its owner or a holder of Gérer does it"
+    "other": "give a person the use of a connection at a level: only its owner or a holder of the manage right does it"
   },
   {
     "id": "cli.help.cmd.connection.unshare",
@@ -10080,7 +10080,7 @@
   {
     "id": "cli.host.fault.access_not_owner",
     "description": "Partage : cli.host.fault.access_not_owner",
-    "other": "herrscher: only the owner of this connection, or a holder of the Gérer right, answers its access question"
+    "other": "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question"
   },
   {
     "id": "cli.help.param.connection.access",
@@ -10116,7 +10116,7 @@
   {
     "id": "cli.host.fault.connection_right",
     "description": "Partage : cli.host.fault.connection_right",
-    "other": "herrscher: this verb needs the Gérer right on the connection: its owner, a holder of the administrer level, or the super admin"
+    "other": "herrscher: this verb needs the manage right on the connection: its owner, a holder of the administrer level, or the super admin"
   },
   {
     "id": "cli.host.fault.connection_not_shared",

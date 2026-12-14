@@ -177,14 +177,14 @@ func Modes() []Mode {
 	return []Mode{ModeAsk, ModeAcceptEdits, ModePlan, ModeAuto, ModeBypass, ModeStrict, ModeSmart}
 }
 
-// ModeNames joins the words of every approval mode with sep, in the order the operator sees them.
-func ModeNames(sep string) string {
+// ModeNames lists the word of every approval mode, in the order the operator sees them.
+func ModeNames() []string {
 	modes := Modes()
 	words := make([]string, 0, len(modes))
 	for _, mode := range modes {
 		words = append(words, mode.String())
 	}
-	return strings.Join(words, sep)
+	return words
 }
 
 // String returns the word an operator types for m, which is also the word the

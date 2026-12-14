@@ -176,8 +176,8 @@ func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
 	if !strings.Contains(err.Error(), "usage : ") {
 		t.Fatalf("usage = %q, want the French usage line", err)
 	}
-	if !strings.Contains(err.Error(), approval.ModeNames("|")) {
-		t.Fatalf("usage = %q, want the full list %q", err, approval.ModeNames("|"))
+	if !strings.Contains(err.Error(), clitext.Pipes(approval.ModeNames())) {
+		t.Fatalf("usage = %q, want the full list %q", err, clitext.Pipes(approval.ModeNames()))
 	}
 }
 

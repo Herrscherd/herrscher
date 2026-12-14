@@ -24,7 +24,7 @@ func (h *Handler) setHomeRun(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, h.labelled("inspect channel", clitext.HostErrInspectChannel, err)
 	}
 	if !state.KindOfHome(kind).CanBeHome() {
-		return contracts.Result{}, &ChannelKindError{Channel: channelID, Kind: kind, Need: "home must be a category or forum", Home: true}
+		return contracts.Result{}, &ChannelKindError{Channel: channelID, Kind: kind, Home: true}
 	}
 	if err := h.persisted(func() error { return h.st.SetHome(state.HomeRef{ID: channelID, Type: kind}) }); err != nil {
 		return contracts.Result{}, h.labelled("persist", clitext.HostErrPersist, err)

@@ -109,7 +109,25 @@ func keyedSentinelName(node ast.Node) (string, bool) {
 	if !isIdent || !isCatalogReference(pair.Elts[1]) {
 		return "", false
 	}
+	if len(pair.Elts) == 3 && !isNilOrCatalogParams(pair.Elts[2]) {
+		return "", false
+	}
 	return name.Name, true
+}
+
+func isNilOrCatalogParams(expr ast.Expr) bool {
+	switch typed := expr.(type) {
+	case *ast.Ident:
+		return typed.Name == "nil"
+	case *ast.CompositeLit:
+		selector, ok := typed.Type.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		qualifier, isIdent := selector.X.(*ast.Ident)
+		return isIdent && qualifier.Name == "clitext" && selector.Sel.Name == "Params"
+	}
+	return false
 }
 
 func isCatalogReference(expr ast.Expr) bool {

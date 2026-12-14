@@ -21,8 +21,8 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, mcpTransports(), clitext.CmdParamMCPTransport)
 	setChoices(reg, clitext.ParamChoices, manager.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
 	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CmdHelpSetupCheck)
-	setChoices(reg, clitext.ParamModes, approvalModeNames(), clitext.CmdHelpApproveMode, clitext.CmdHelpSessionSetMode, clitext.CmdParamSessionCreateApprovals)
-	setSyntax(reg, clitext.ParamModes, approval.ModeNames(" | "), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
+	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CmdHelpApproveMode, clitext.CmdHelpSessionSetMode, clitext.CmdParamSessionCreateApprovals)
+	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
 }
 
 func setChoices(reg *cli.Registry, param string, items []string, keys ...clitext.Key) {
@@ -35,13 +35,4 @@ func setSyntax(reg *cli.Registry, param, syntax string, keys ...clitext.Key) {
 	for _, key := range keys {
 		reg.SetHelpParams(key, clitext.Params{param: syntax})
 	}
-}
-
-func approvalModeNames() []string {
-	modes := approval.Modes()
-	names := make([]string, 0, len(modes))
-	for _, mode := range modes {
-		names = append(names, mode.String())
-	}
-	return names
 }

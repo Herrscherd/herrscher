@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -65,12 +66,28 @@ var (
 type ChannelKindError struct {
 	Channel string
 	Kind    string
-	Need    string
 	Home    bool
 }
 
 func (e *ChannelKindError) Error() string {
-	return fmt.Sprintf("channel %s is %q: %s", e.Channel, e.Kind, e.Need)
+	return fmt.Sprintf("channel %s is %q: %s must be %s", e.Channel, e.Kind, e.placement(), homeKindsThatCanBeHome().Text(i18n.English))
+}
+
+func (e *ChannelKindError) placement() string {
+	if e.Home {
+		return "home"
+	}
+	return "under"
+}
+
+func homeKindsThatCanBeHome() clitext.Choices {
+	var kinds clitext.Choices
+	for _, kind := range state.HomeKinds() {
+		if state.KindOfHome(kind).CanBeHome() {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds
 }
 
 // Notice returns the notice that renders ChannelKindError in the caller's language.
@@ -152,7 +169,7 @@ type UnknownApprovalModeError struct {
 }
 
 func (e *UnknownApprovalModeError) Error() string {
-	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, approval.ModeNames(", "))
+	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
 }
 
 // Notice returns the notice that renders UnknownApprovalModeError in the caller's language.

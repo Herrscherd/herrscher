@@ -172,8 +172,12 @@ func (model *setupModel) screenSub() clitext.Key {
 }
 
 func moduleSub(category string) clitext.Key {
-	index := slices.IndexFunc(setupCategories(), func(group setupCategory) bool { return group.category == category })
-	return setupCategories()[index].sub
+	categories := setupCategories()
+	index := slices.IndexFunc(categories, func(group setupCategory) bool { return group.category == category })
+	if index < 0 {
+		return clitext.SetupHubSub
+	}
+	return categories[index].sub
 }
 
 func (model *setupModel) keyHints() string {

@@ -181,6 +181,12 @@ func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
 	if got := approvalWaitCeiling(); got != state.MaxApprovalWait {
 		t.Fatalf("ceiling = %v, want state.MaxApprovalWait %v", got, state.MaxApprovalWait)
 	}
+	if got := BridgeApprovalWait(); got != 14*time.Minute {
+		t.Fatalf("bridge approval wait = %v, want 14m0s", got)
+	}
+	if got := HookAnswerWait(); got != 14*time.Minute+30*time.Second {
+		t.Fatalf("hook answer wait = %v, want 14m30s", got)
+	}
 	if BridgeApprovalWait() >= agent.HookWait {
 		t.Fatalf("the bridge waits %v, which reaches the hook's %v cut", BridgeApprovalWait(), agent.HookWait)
 	}

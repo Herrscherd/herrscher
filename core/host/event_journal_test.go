@@ -440,6 +440,7 @@ func TestEventSocketSignalsADroppedGapToALateCursorThatIsUnreadable(t *testing.T
 		{name: "not JSON", line: "not json\n"},
 		{name: "null", line: "null\n"},
 		{name: "cut by the byte bound", line: `{"session":"` + strings.Repeat("a", cursorBytes) + `"}` + "\n"},
+		{name: "valid object cut by the byte bound", line: `{"session":"a"}` + strings.Repeat(" ", cursorBytes) + "\n"},
 		{name: "since without session", line: `{"since":1}` + "\n"},
 	}
 	for _, tc := range cases {

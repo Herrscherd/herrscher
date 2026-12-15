@@ -26,6 +26,7 @@ const (
 	msgApprovalRefusalTooMany      messageKey = "approval.refusal.too_many"
 	msgApprovalRefusalUnclassified messageKey = "approval.refusal.unclassified"
 	msgApprovalRefusalUnknown      messageKey = "approval.refusal.unknown"
+	msgApprovalRequestNotWaiting   messageKey = "approval.request_not_waiting"
 	msgApprovalRequestUnreadable   messageKey = "approval.request_unreadable"
 	msgApprovalRuleNotSaved        messageKey = "approval.rule_not_saved"
 	msgApprovalSecretNotRuled      messageKey = "approval.secret_not_ruled"

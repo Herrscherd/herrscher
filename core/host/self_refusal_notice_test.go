@@ -154,7 +154,7 @@ func settleByOperator(t *testing.T, approvals *approvalTable, sessions *sessionT
 	if reason != "" {
 		value += ":" + reason
 	}
-	if !answerApprovalPick(approvals, "s1", value) {
+	if handled, err := answerApprovalPick(approvals, "s1", value); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	select {

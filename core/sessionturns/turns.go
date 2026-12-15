@@ -191,10 +191,11 @@ func (w turnWriter) exchange(turn Turn) error {
 
 func (w turnWriter) tools(calls []timeline.Call) error {
 	for index := range calls {
-		key, params := clitext.ToolCallLine(w.lang, calls[index])
-		if err := w.line(key, params); err != nil {
+		text, err := clitext.ToolCallText(w.text, w.lang, calls[index])
+		if err != nil {
 			return err
 		}
+		w.out.WriteString(text + "\n")
 	}
 	return nil
 }

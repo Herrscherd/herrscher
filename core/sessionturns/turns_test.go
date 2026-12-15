@@ -81,8 +81,9 @@ func TestRenderTurnShowsToolLinesAsLiveTurnsDo(t *testing.T) {
 		t.Fatalf("RenderTurn: %v", err)
 	}
 	for _, call := range []timeline.Call{ok, failed} {
-		key, params := clitext.ToolCallLine(i18n.English, call)
-		want, err := messages.Text(i18n.English, key, params)
+		want, err := clitext.ToolCallText(func(key clitext.Key, params clitext.Params) (string, error) {
+			return messages.Text(i18n.English, key, params)
+		}, i18n.English, call)
 		if err != nil {
 			t.Fatal(err)
 		}

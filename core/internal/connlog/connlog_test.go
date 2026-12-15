@@ -147,7 +147,8 @@ func TestHostileConnectionNamesStayInsideTheDirectory(t *testing.T) {
 func TestJournalRotatesOnceAndKeepsOneGeneration(t *testing.T) {
 	store, dir := openStore(t)
 	padding := strings.Repeat("x", 400<<10)
-	appendAll(t, store, "provider:arbor",
+	appendAll(
+		t, store, "provider:arbor",
 		entry{Seq: 1, Padding: padding},
 		entry{Seq: 2, Padding: padding},
 		entry{Seq: 3, Padding: padding},
@@ -720,7 +721,8 @@ func TestReadDuringRotationKeepsTheSnapshotTakenBeforeIt(t *testing.T) {
 	store, _ := openStore(t)
 	const connection = "provider:arbor"
 	padding := strings.Repeat("x", 600<<10)
-	appendAll(t, store, connection,
+	appendAll(
+		t, store, connection,
 		entry{Seq: 1, Padding: padding},
 		entry{Seq: 2, Padding: padding},
 		entry{Seq: 3},

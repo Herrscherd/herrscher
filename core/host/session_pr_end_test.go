@@ -514,7 +514,7 @@ func TestSessionEndReportsARemoteBranchThatCouldNotBeDeleted(t *testing.T) {
 	if closed != 1 {
 		t.Fatalf("session closed %d times, want 1", closed)
 	}
-	want := endText(t, clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: "feat", clitext.ParamErr: "network down"})
+	want := endText(t, clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: "feat"})
 	if out := endOutput(t, res); !strings.Contains(out, want) {
 		t.Fatalf("end output %q does not report the remote branch left behind", out)
 	}

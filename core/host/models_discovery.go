@@ -284,7 +284,7 @@ func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, er
 		return emptyDiscoveryCache(), nil
 	}
 	if err != nil {
-		return emptyDiscoveryCache(), wrapHost(messages, err, "models.cache_read", nil)
+		return emptyDiscoveryCache(), wrapHost(messages, err, msgModelsCacheRead, nil)
 	}
 	return decodeDiscoveryCache(messages, data)
 }
@@ -296,7 +296,7 @@ func emptyDiscoveryCache() discoveryCache {
 func decodeDiscoveryCache(messages *hostMessages, data []byte) (discoveryCache, error) {
 	var cache discoveryCache
 	if err := json.Unmarshal(data, &cache); err != nil {
-		return emptyDiscoveryCache(), wrapHost(messages, err, "models.cache_decode", nil)
+		return emptyDiscoveryCache(), wrapHost(messages, err, msgModelsCacheDecode, nil)
 	}
 	if cache.Vendors == nil {
 		cache.Vendors = make(map[string]vendorDiscovery)
@@ -307,11 +307,11 @@ func decodeDiscoveryCache(messages *hostMessages, data []byte) (discoveryCache, 
 func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path string, change func(latest discoveryCache) discoveryCache) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, cacheDirMode); err != nil {
-		return wrapHost(messages, err, "models.cache_dir", nil)
+		return wrapHost(messages, err, msgModelsCacheDir, nil)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return wrapHost(messages, err, "models.cache_dir_open", nil)
+		return wrapHost(messages, err, msgModelsCacheDirOpen, nil)
 	}
 	update := atomicfile.UpdateIn(ctx, root, filepath.Base(path), cacheFileMode, func(current []byte) ([]byte, error) {
 		latest := emptyDiscoveryCache()
@@ -324,13 +324,13 @@ func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path stri
 		}
 		data, encodeErr := json.MarshalIndent(change(latest), "", "  ")
 		if encodeErr != nil {
-			return nil, wrapHost(messages, encodeErr, "models.cache_encode", nil)
+			return nil, wrapHost(messages, encodeErr, msgModelsCacheEncode, nil)
 		}
 		return data, nil
 	})
 	var replaceErr error
 	if update != nil {
-		replaceErr = wrapHost(messages, update, "models.cache_replace", nil)
+		replaceErr = wrapHost(messages, update, msgModelsCacheReplace, nil)
 	}
 	return errors.Join(replaceErr, root.Close())
 }

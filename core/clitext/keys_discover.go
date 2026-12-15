@@ -41,7 +41,7 @@ func discoverKeys() map[Key][]string {
 		DiscoverFingerprintUnknown: nil,
 		DiscoverVerified:           nil,
 		DiscoverTailnetNotProbed:   nil,
-		DiscoverSourceUnavailable:  {ParamSource, ParamReason},
+		DiscoverSourceUnavailable:  {ParamSource},
 		DiscoverAddUnsafe:          nil,
 		DiscoverDropped:            {ParamCount},
 		DiscoverReasonFailed:       nil,

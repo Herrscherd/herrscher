@@ -128,7 +128,7 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return nil, noRelease, false, wrapHost(messages, err, "account.token_read", nil)
+		return nil, noRelease, false, wrapHost(messages, err, msgAccountTokenRead, nil)
 	}
 	if !found {
 		return nil, noRelease, false, nil
@@ -188,12 +188,12 @@ func (req BackendRequest) shareLease() (heldLease, error) {
 func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.base_url", nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
 	grant, err := req.Keys.Grant(route, lease.Lease)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, "gateway.key_proxy", nil)
+		return nil, noRelease, wrapHost(messages, err, msgGatewayKeyProxy, nil)
 	}
 	if !lease.stillHeld() {
 		grant.Release()
@@ -212,7 +212,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return wrapHost(messages, err, "account.token_read", nil)
+		return wrapHost(messages, err, msgAccountTokenRead, nil)
 	}
 	if !found {
 		return nil
@@ -222,12 +222,12 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	target.Credential = tokenFingerprint(token)
 	entry := req.limitsCache().Read(ctx, []usage.Target{target})[0]
 	if entry.Refused() {
-		return wrapHost(messages, errTokenRefused, "account.token_refused", map[string]any{nameParam: req.Connection, commandParam: strings.Join(decl.SetupCommand, " ")})
+		return wrapHost(messages, errTokenRefused, msgAccountTokenRefused, map[string]any{nameParam: req.Connection, commandParam: strings.Join(decl.SetupCommand, " ")})
 	}
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return wrapHost(messages, errTokenExhausted, "account.token_exhausted", map[string]any{nameParam: req.Connection})
+	return wrapHost(messages, errTokenExhausted, msgAccountTokenExhausted, map[string]any{nameParam: req.Connection})
 }
 
 func tokenFingerprint(token string) string {

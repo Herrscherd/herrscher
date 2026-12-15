@@ -14,15 +14,15 @@ func lockInstance(messages *hostMessages, _ runtimedir.Layout, instanceID string
 	name := `Local\herrscher-instance-` + instanceID
 	mutexName, err := windows.UTF16PtrFromString(name)
 	if err != nil {
-		return nil, wrapHost(messages, err, "lock.state", nil)
+		return nil, wrapHost(messages, err, msgLockState, nil)
 	}
 	handle, err := windows.CreateMutex(nil, false, mutexName)
 	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		logCleanup(windows.CloseHandle(handle))
-		return nil, wrapHost(messages, errInstanceLocked, "daemon.instance_locked", map[string]any{pathParam: name})
+		return nil, wrapHost(messages, errInstanceLocked, msgDaemonInstanceLocked, map[string]any{pathParam: name})
 	}
 	if err != nil {
-		return nil, wrapHost(messages, err, "lock.state", nil)
+		return nil, wrapHost(messages, err, msgLockState, nil)
 	}
 	return func() { logCleanup(windows.CloseHandle(handle)) }, nil
 }

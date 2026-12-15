@@ -168,7 +168,7 @@ func TestASmartModeThatCannotRateWarnsInFrench(t *testing.T) {
 	}
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	approvals.rated(context.Background(), sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, approval.Deny)
-	expectWarning(t, &buf, "approbations : le mode smart n'a pas pu évaluer Bash(git push) (boom), il est donc décidé comme en mode demande")
+	expectWarning(t, &buf, "approbations : le mode smart n'a pas pu évaluer Bash(git push), il est donc décidé comme en mode demande : boom")
 }
 
 func TestASmartModeWithoutAJudgeWarnsInFrench(t *testing.T) {

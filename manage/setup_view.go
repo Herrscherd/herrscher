@@ -178,7 +178,7 @@ func moduleSub(category string) clitext.Key {
 	case catBackend:
 		return clitext.SetupBackendSub
 	case catMemory:
-		return clitext.SetupMemorySub
+		return clitext.SetupCategoryMemory
 	}
 	index := slices.IndexFunc(moduleGroups(), func(group moduleGroup) bool { return group.category == category })
 	return moduleGroups()[index].title

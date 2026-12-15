@@ -5,17 +5,10 @@ import (
 	"sync"
 )
 
-const (
-	lateTranscriptKey = "seed.late_transcript"
-	lateEventKey      = "seed.late_event"
-	lateUsageKey      = "seed.late_usage"
-	lateResumeKey     = "seed.late_resume"
-)
-
 type seedGate struct {
 	mu       sync.Mutex
 	closed   bool
-	refused  map[string]bool
+	refused  map[messageKey]bool
 	session  string
 	messages *hostMessages
 	warn     io.Writer
@@ -23,10 +16,10 @@ type seedGate struct {
 }
 
 func newSeedGate(messages *hostMessages, session string, warn io.Writer, language languageSource) *seedGate {
-	return &seedGate{refused: make(map[string]bool), messages: messages, session: session, warn: warn, language: language}
+	return &seedGate{refused: make(map[messageKey]bool), messages: messages, session: session, warn: warn, language: language}
 }
 
-func (g *seedGate) admit(lateKey string, deliver func()) {
+func (g *seedGate) admit(lateKey messageKey, deliver func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.closed {

@@ -180,7 +180,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	if err != nil {
 		return "", err
 	}
-	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store))
+	rep := checkHost(ctx, run, host, sourceVersionOf(ctx, store), checkNotes{messages: cliMessages, lang: lang()})
 	var answering hostRunner
 	if rep.Reachable {
 		answering = run
@@ -218,7 +218,7 @@ func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hos
 func hostProvisionVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, layout RuntimeLayout) contracts.Cmd {
 	return contracts.New("host", "provision").
 		Help(clitext.CmdHelpHostProvision).
-		ValueParam(paramName, clitext.CmdParamHostProvisionName, false).
+		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(provisionRegisteredHost(ctx, messages, cliMessages, lang, warn, layout, store, in))
 		})
@@ -255,7 +255,7 @@ func recordProvisioned(provisioned state.Host) func(*state.Host) error {
 func hostRmVerb(store *state.State) contracts.Cmd {
 	return contracts.New("host", "rm").
 		Help(clitext.CmdHelpHostRm).
-		ValueParam(paramName, clitext.CmdParamHostRmName, false).
+		ValueParam(paramName, clitext.CmdParamHostCheckName, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(forgetHost(store, in))
 		})

@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -49,14 +48,11 @@ func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testin
 func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRigOwnedBy(t, provider, "sam")
-	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
+	writes := watchLedgerWrites(rig)
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	waitFor(t, "the link to be noted with its message", func() bool {
-		raw, err := os.ReadFile(ledger)
-		return err == nil && strings.Contains(string(raw), "private-1")
-	})
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	if err := rig.store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); err != nil {
 		t.Fatalf("declare alpha:box during the sign in: %v", err)
 	}

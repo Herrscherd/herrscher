@@ -18,7 +18,8 @@ import (
 
 func profiledWeight(t *testing.T, profiles string) (singleAgent, *state.State) {
 	t.Helper()
-	store := weightRegistry(t,
+	store := weightRegistry(
+		t,
 		state.MCPServer{Name: "keep", Transport: transportStdio, Command: "/nonexistent/keep", Status: state.MCPPending},
 		state.MCPServer{Name: "drop", Transport: transportStdio, Command: "/nonexistent/drop", Status: state.MCPPending},
 	)

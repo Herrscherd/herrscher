@@ -32,7 +32,7 @@ import (
 
 func startTelemetry(ctx context.Context, messages *hostMessages, lang i18n.Language, log *slog.Logger, off bool) (otelexport.Exporter, func()) {
 	if off {
-		log.Info("turn telemetry disabled", "reason", messages.text(lang, "telemetry.disabled_by_config", nil))
+		log.Info("turn telemetry disabled", "reason", messages.text(lang, msgTelemetryDisabledByConfig, nil))
 		return otelexport.Exporter{}, func() {}
 	}
 	telemetry, err := otelexport.Setup(ctx, os.LookupEnv)
@@ -53,11 +53,11 @@ func startTelemetryForConfig(ctx context.Context, messages *hostMessages, lang i
 func telemetryDisabledText(messages *hostMessages, lang i18n.Language, err error) string {
 	switch {
 	case errors.Is(err, otelexport.ErrInvalidEndpoint):
-		return messages.text(lang, "telemetry.endpoint_invalid", nil)
+		return messages.text(lang, msgTelemetryEndpointInvalid, nil)
 	case errors.Is(err, otelexport.ErrUnsupportedProtocol):
-		return messages.text(lang, "telemetry.protocol_unsupported", nil)
+		return messages.text(lang, msgTelemetryProtocolUnsupported, nil)
 	}
-	return messages.text(lang, "telemetry.exporter_failed", nil)
+	return messages.text(lang, msgTelemetryExporterFailed, nil)
 }
 
 // RunHub is the always-on multi-gateway daemon: it supervises one pure-runner
@@ -89,7 +89,7 @@ func localizeServeError(messages *hostMessages, cliMessages *clitext.Messages, l
 
 func localizeCompactorSettings(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, settings compactorSettingsError) error {
 	notice := cli.Localize(cliMessages, settings, lang).Error()
-	text := messages.text(lang, "compaction.stack_named", map[string]any{nameParam: settings.stage, detailParam: notice})
+	text := messages.text(lang, msgCompactionStackNamed, map[string]any{nameParam: settings.stage, detailParam: notice})
 	return localizedHostError{text: text, cause: settings}
 }
 
@@ -147,18 +147,18 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, err
 	}
-	warnIgnored(messages, options.Warnings, options.languageSource(), "warn.config_ignored", cfg.Ignored)
+	warnIgnored(messages, options.Warnings, options.languageSource(), msgWarnConfigIgnored, cfg.Ignored)
 	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
 	if settings.pluginWrites.unknown != "" {
-		warnLive(messages, options.Warnings, options.languageSource(), "warn.plugin_writes_unknown", map[string]any{nameParam: settings.pluginWrites.from, valueParam: strconv.Quote(settings.pluginWrites.unknown)})
+		warnLive(messages, options.Warnings, options.languageSource(), msgWarnPluginWritesUnknown, map[string]any{nameParam: settings.pluginWrites.from, valueParam: strconv.Quote(settings.pluginWrites.unknown)})
 	}
 	var envIgnored []config.IgnoredValue
 	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
-	warnIgnored(messages, options.Warnings, options.languageSource(), "warn.env_ignored", envIgnored)
+	warnIgnored(messages, options.Warnings, options.languageSource(), msgWarnEnvIgnored, envIgnored)
 	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
 	settings.compaction, err = newCompactionPolicy(ctx, messages, options.languageSource(), options.Warnings, options.CompactPercent, options.CompactStack, options.ContextLimits)
 	if err != nil {
-		return hubSettings{}, wrapHost(messages, err, "serve.compaction", nil)
+		return hubSettings{}, wrapHost(messages, err, msgServeCompaction, nil)
 	}
 	if keysErr := checkHubKeys(ctx, messages, cfg); keysErr != nil {
 		return hubSettings{}, keysErr
@@ -174,7 +174,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 
 func checkHubKeys(ctx context.Context, messages *hostMessages, cfg config.Config) error {
 	if err := keyproxy.Check(ctx, cfg.Keys, keyproxy.OSLoader()); err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
-		return wrapHost(messages, err, "serve.key_proxy", nil)
+		return wrapHost(messages, err, msgServeKeyProxy, nil)
 	}
 	return nil
 }
@@ -182,7 +182,7 @@ func checkHubKeys(ctx context.Context, messages *hostMessages, cfg config.Config
 func loadHubKeys(ctx context.Context, messages *hostMessages, cfg config.Config) (keyproxy.Loaded, error) {
 	loaded, err := keyproxy.Load(ctx, cfg.Keys, keyproxy.OSLoader())
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
-		return keyproxy.Loaded{}, wrapHost(messages, err, "serve.key_proxy", nil)
+		return keyproxy.Loaded{}, wrapHost(messages, err, msgServeKeyProxy, nil)
 	}
 	return loaded, nil
 }
@@ -207,7 +207,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	cfg, contextDelta, stablePrefix := settings.cfg, settings.contextDelta, settings.stablePrefix
 	store, err := loadHubState(options, log)
 	if err != nil {
-		return wrapHost(messages, err, "serve.load_state", nil)
+		return wrapHost(messages, err, msgServeLoadState, nil)
 	}
 	instID, releaseInstance, err := serveInstanceID(ctx, messages, announcer, store, options)
 	if err != nil {
@@ -254,7 +254,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	terminal := newTerminalChannelAdmin()
 	reg, deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedCommands, approvals, sessions)
 	if err != nil {
-		return wrapHost(messages, err, "serve.registry", nil)
+		return wrapHost(messages, err, msgServeRegistry, nil)
 	}
 	sessions.keeper = deps.handler.MCPKeeper()
 	kinds := contributedKinds(options.ContributedCommands)
@@ -266,7 +266,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbClass, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
-		warnLive(messages, options.Warnings, options.languageSource(), "warn.self_tools_hand_edited", map[string]any{nameParam: session, pathParam: path})
+		warnLive(messages, options.Warnings, options.languageSource(), msgWarnSelfToolsHandEdited, map[string]any{nameParam: session, pathParam: path})
 	}))
 	wireGatewayHandler(deps.handler, gws, terminal)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
@@ -364,7 +364,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	go func() {
 		defer close(resumesStopped)
 		resumeAfterSelfRestart(ctx, store, sessions.Seed, func(session string) string {
-			return messages.text(runningHub.sessionLanguageSource(session)(), "daemon.restart_resumed", nil)
+			return messages.text(runningHub.sessionLanguageSource(session)(), msgDaemonRestartResumed, nil)
 		}, log)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
@@ -434,7 +434,7 @@ func awaitStopsWithin(budget time.Duration, stops ...namedStop) []string {
 func openConnectionJournal(messages *hostMessages, partDir string) (*connlog.Store, error) {
 	journal, err := connlog.Open(filepath.Join(partDir, connectionLogDir))
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.connection_log", map[string]any{detailParam: err})
+		return nil, wrapHost(messages, err, msgServeConnectionLog, map[string]any{detailParam: err})
 	}
 	return journal, nil
 }
@@ -450,7 +450,7 @@ func serveKeyProxy(ctx context.Context, messages *hostMessages, log *slog.Logger
 	}
 	keys, err := loadedKeys.Serve(ctx, log, callJournal{store: journal, log: log})
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.key_proxy", nil)
+		return nil, wrapHost(messages, err, msgServeKeyProxy, nil)
 	}
 	sessions.relay.attach(keys, journal)
 	return keys, nil

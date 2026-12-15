@@ -115,7 +115,7 @@ func (r issueWebhookRoutes) open(ctx context.Context, run func(context.Context) 
 func issueWebhookSettings(messages *hostMessages) (issuewebhook.Config, error) {
 	cfg, err := issuewebhook.ParseConfig(envx.Get(envWebhookAddr), webhookSecret())
 	if err != nil {
-		return issuewebhook.Config{}, wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
+		return issuewebhook.Config{}, wrapHost(messages, err, msgServeWebhook, nil)
 	}
 	return cfg, nil
 }
@@ -184,7 +184,7 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", cfg.Addr())
 	if err != nil {
-		return wrapHost(messages, err, "serve.webhook", map[string]any{detailParam: err.Error()})
+		return wrapHost(messages, err, msgServeWebhook, nil)
 	}
 	log.Info("issue webhook listening", "addr", cfg.Addr())
 	intake.background.Add(1)

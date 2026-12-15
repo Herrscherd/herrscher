@@ -23,7 +23,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 	}
 	token, err := state.NewInviteToken()
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	now := time.Now()
 	expires := now.Add(projectInviteTTL)

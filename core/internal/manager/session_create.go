@@ -77,7 +77,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
-		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
@@ -243,7 +243,7 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 	}
 	kind, err := admin.Kind(ctx, under)
 	if err != nil {
-		return state.HomeRef{}, nil, h.failure(clitext.HostErrInspectChannel, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return state.HomeRef{}, nil, h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
 	}
 	if kind != categoryKind && kind != forumKind {
 		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind, Need: "under must be a category or forum (to run in an existing conversation, pass channel-id)"}

@@ -45,7 +45,7 @@ func (mod *setupModule) about() clitext.Key {
 	if !mod.compiledIn() {
 		return ""
 	}
-	return clitext.Key(mod.plugin.Setup.About)
+	return clitext.ExternalKey(mod.plugin.Setup.About)
 }
 
 func (mod *setupModule) screen() *contracts.SetupScreen {

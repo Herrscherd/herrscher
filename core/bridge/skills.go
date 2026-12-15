@@ -49,14 +49,14 @@ func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
 
 func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) string {
 	if read, ok := errors.AsType[*budgetReadError](err); ok {
-		return messages.render(lang, read.key(), map[string]any{detailParam: budgetCause(read.err)})
+		return messages.renderCaused(lang, read.key(), nil, budgetCause(read.err))
 	}
 	if broken, ok := budgetErrorOf(err, agent.BudgetSkills); ok {
 		key := "skills.budget.malformed"
 		if broken.Directory {
 			key = "skills.budget.directory"
 		}
-		return messages.render(lang, key, map[string]any{agentParam: broken.Name, detailParam: budgetCause(broken.Err)})
+		return messages.renderCaused(lang, key, map[string]any{agentParam: broken.Name}, budgetCause(broken.Err))
 	}
 	if floor, ok := errors.AsType[*skillMenuFloorError](err); ok {
 		return messages.render(lang, "skills.budget.floor", map[string]any{"Menu": floor.menu, "Floor": floor.floor})

@@ -638,7 +638,7 @@ against the same 5 USD ceiling.
 ## Messages of the measurement tools
 
 `tools/contextab` and `tools/membench` show every sentence through their own
-message catalog: the keys are declared in `keys.go`, and each key has an English
+message catalog: the keys are declared in `keys_contextab.go` and `keys_membench.go`, and each key has an English
 and a French text in `locales/en.json` and `locales/fr.json`. Both directories
 are in the presentation scope of `tools/i18ncheck` (run by `scripts/check.sh`),
 so a sentence typed directly in their Go code fails the check.

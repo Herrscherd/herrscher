@@ -92,7 +92,8 @@ func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
 func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome otelexport.CommandOutcome) {
 	ended := h.instant()
 	role := roleLabel(call.role)
-	slog.Info("device command",
+	slog.Info(
+		"device command",
 		"device", call.who.id.String(),
 		"name", call.name,
 		"role", role,

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestOperatorLanguageIsSafeToChangeWhileReplying(t *testing.T) {
@@ -23,7 +24,7 @@ func TestOperatorLanguageIsSafeToChangeWhileReplying(t *testing.T) {
 		defer wg.Done()
 		for range 100 {
 			_ = h.text(clitext.HostLangReset, clitext.Params{clitext.ParamLang: "en"})
-			if err := h.failure(clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: "xx"}, ErrUnsupportedLang); err == nil {
+			if err := h.failure(clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: "xx", clitext.ParamChoices: language.Choices()}); err == nil {
 				t.Error("failure returned no error")
 			}
 		}

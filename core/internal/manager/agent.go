@@ -87,23 +87,23 @@ func (h *Handler) agentShowRun(_ context.Context, input contracts.Input) (contra
 	}
 	soul, err := os.ReadFile(filepath.Join(candidate.Home, "SOUL.md"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return contracts.Result{}, h.failure(clitext.HostErrReadSoul, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadSoul, clitext.Params{}, err)
 	}
 	reply, err := h.agents.Reply(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrReadVoice, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	channels, err := h.agents.Channels(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrReadVoice, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	memory, err := h.agents.MemoryBudget(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrReadVoice, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	skills, err := h.agents.SkillsBudget(candidate.Name)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrReadVoice, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return contracts.Result{}, h.causedBy(clitext.HostErrReadVoice, clitext.Params{}, err)
 	}
 	defaultName := h.defaultAgent()
 	view := agentView{agent: candidate, soul: string(soul), reply: reply, channels: channels, tokens: h.tokenPresence(candidate.Name), memory: memory, skills: skills, isDefault: defaultName == candidate.Name}
@@ -270,7 +270,7 @@ func (h *Handler) setReplyError(err error) error {
 	if _, typed := errors.AsType[contracts.NoticeError](err); typed {
 		return err
 	}
-	return h.failure(clitext.HostErrSetVoice, clitext.Params{clitext.ParamErr: err.Error()}, err)
+	return h.causedBy(clitext.HostErrSetVoice, clitext.Params{}, err)
 }
 
 func (h *Handler) invalidateVoices() {

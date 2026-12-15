@@ -40,7 +40,7 @@ func (p sessionPRs) readyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReady).
 		Help(clitext.CmdHelpSessionPRReady).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(p.ready)
 }
 
@@ -48,7 +48,7 @@ func (p sessionPRs) resolveVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRResolve).
 		Help(clitext.CmdHelpSessionPRResolve).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramThread, clitext.CmdParamSessionPRThread, true).
 		Do(p.resolve)
 }
@@ -57,7 +57,7 @@ func (p sessionPRs) commentLineVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRCommentLine).
 		Help(clitext.CmdHelpSessionPRLine).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionPRName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramPath, clitext.CmdParamSessionPRPath, true).
 		ValueParam(paramLine, clitext.CmdParamSessionPRLine, true).
 		ValueParam(paramSide, clitext.CmdParamSessionPRSide, false).

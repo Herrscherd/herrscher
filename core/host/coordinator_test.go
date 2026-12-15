@@ -286,7 +286,8 @@ func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	parentCmd := "cedar --model gum-5.6-terra --effort medium"
-	c := newCoordinator(newHostMessages(),
+	c := newCoordinator(
+		newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter"}}},
 		&fakeWTC{clean: true},
@@ -313,7 +314,8 @@ func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 
 func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 	cr := &fakeCreator{}
-	c := newCoordinator(newHostMessages(),
+	c := newCoordinator(
+		newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {
 			Name: "scripter", Backend: "banyan", Cmd: "banyan --model spruce",
@@ -339,7 +341,8 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 
 func TestDelegateKeepsBanyanDefaultsWhenNoParentTarget(t *testing.T) {
 	cr := &fakeCreator{}
-	c := newCoordinator(newHostMessages(),
+	c := newCoordinator(
+		newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter"}}},
 		&fakeWTC{clean: true},
@@ -638,7 +641,8 @@ func TestCoordinationViewConcurrentWithReport(t *testing.T) {
 
 func TestRoutePicksAndDelegates(t *testing.T) {
 	seeded := make(map[string]string)
-	c := newCoordinator(newHostMessages(),
+	c := newCoordinator(
+		newHostMessages(),
 		&fakeCreator{},
 		fakeAgents{roster: []agent.Agent{
 			{Name: "netter", Tags: []string{"network"}},
@@ -1182,7 +1186,8 @@ func fakeWTCOf(t *testing.T, wt any) *fakeWTC {
 }
 
 func newRoleCoordinator(cr sessionCreator, target agent.Agent, lead state.Session, seeded *[]string) *coordinator {
-	return newCoordinator(newHostMessages(),
+	return newCoordinator(
+		newHostMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{target.Name: target}},
 		&fakeWTC{clean: true},

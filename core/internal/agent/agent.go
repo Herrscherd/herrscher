@@ -90,7 +90,11 @@ func selfBin(executable func() (string, error), stderr io.Writer, language func(
 }
 
 func warnSelfBin(stderr io.Writer, lang i18n.Language, cause error) {
-	text, err := clitext.Text(lang, clitext.AgentSelfBinUnnamed, clitext.Params{clitext.ParamErr: cause.Error()})
+	messages := clitext.NewMessages()
+	text, err := messages.Text(lang, clitext.AgentSelfBinUnnamed, nil)
+	if err == nil {
+		text += messages.CauseDetail(lang, cause)
+	}
 	if err != nil {
 		text = err.Error()
 	}

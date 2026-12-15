@@ -107,7 +107,7 @@ func accountName(account AccountLimits, text *renderer) string {
 
 func accountText(account string, text *renderer) string {
 	if account == "" {
-		return text.text(clitext.QuotaAccountNative, nil)
+		return text.text(clitext.AccountNativeLabel, nil)
 	}
 	return account
 }

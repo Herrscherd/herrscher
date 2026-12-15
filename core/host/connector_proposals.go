@@ -49,7 +49,7 @@ func (e *proposalsFullError) Error() string {
 	return fmt.Sprintf("the family already holds %d waiting proposals", e.Limit)
 }
 
-func (e *proposalsFullError) MessageKey() string { return clitext.HostFaultConnectorProposalsFull }
+func (e *proposalsFullError) MessageKey() clitext.Key { return clitext.HostFaultConnectorProposalsFull }
 
 func (e *proposalsFullError) MessageParams() map[string]any {
 	return map[string]any{clitext.ParamCount: e.Limit}

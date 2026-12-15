@@ -29,7 +29,7 @@ func TestRunOneTurnRefusesADanglingMemoryBudgetDirectoryBeforeTheBackend(t *test
 		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
 	}
 	reply, ok := lastReply(sink)
-	if !ok || !strings.Contains(reply.Text, "The memory budget directory of agent alpha cannot be read (") {
+	if !ok || !strings.Contains(reply.Text, "The memory budget directory of agent alpha cannot be read") {
 		t.Fatalf("the dangling memory budget directory must be named to the operator with its own text, got %+v", sink.events)
 	}
 	if strings.Contains(reply.Text, root) {

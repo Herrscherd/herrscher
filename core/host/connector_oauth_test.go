@@ -192,7 +192,7 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 
 	done := rig.callAsync(WithLocalOperator(t.Context()), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.holds("private-1"))
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	private, _ := rig.gateway.operatorPosts()
 	if len(private) != 1 {
 		t.Fatalf("operator posts before the browser answers = %q, want the link once", private)
@@ -230,7 +230,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read", "--default")
 	rig.allowOnly(t, oauthAddSubject+" --default")
-	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.holds("private-1"))
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	private, _ := rig.gateway.operatorPosts()
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	call := <-done
@@ -577,7 +577,7 @@ func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 	if !strings.Contains(before, `"conversation"`) || !strings.Contains(before, `"message":""`) {
 		t.Fatalf("the ledger when the link is sent = %q, want the conversation noted before the send", before)
 	}
-	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.holds("private-1"))
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	private, _ := rig.gateway.operatorPosts()
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	if call := <-done; call.err != nil {

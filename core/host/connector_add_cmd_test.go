@@ -489,7 +489,7 @@ func TestAPendingLinkIsInTheLedgerUntilItIsWithdrawn(t *testing.T) {
 	if ledger.path != filepath.Join(rig.partDir, "alphas", "operator-posts.json") {
 		t.Fatalf("ledger path = %s, want the one the alphas always used", ledger.path)
 	}
-	awaitSignal(t, writes.changed, "the link in the ledger", writes.holds("private-1"))
+	awaitSignal(t, writes.changed, "the link in the ledger", writes.linkNoted())
 	records, err := ledger.load()
 	if err != nil || len(records) != 1 || records[0].Gateway != "chat" || records[0].Conversation != "" || records[0].Message != "private-1" {
 		t.Fatalf("ledger after the link = %+v (%v), want the chat link alone with its message", records, err)

@@ -151,19 +151,6 @@ func (g *plainGateway) changes() chan struct{} {
 	return g.changed
 }
 
-func awaitSignal(t *testing.T, changed <-chan struct{}, what string, holds func() bool) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	for !holds() {
-		select {
-		case <-changed:
-		case <-ctx.Done():
-			t.Fatalf("timed out waiting until %s", what)
-		}
-	}
-}
-
 type ledgerWatch struct {
 	mu      sync.Mutex
 	written string
@@ -190,11 +177,11 @@ func watchLedgerWrites(rig connRig) *ledgerWatch {
 	return watch
 }
 
-func (w *ledgerWatch) holds(text string) func() bool {
+func (w *ledgerWatch) linkNoted() func() bool {
 	return func() bool {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		return strings.Contains(w.written, text)
+		return strings.Contains(w.written, "private-1")
 	}
 }
 

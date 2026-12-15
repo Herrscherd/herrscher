@@ -52,7 +52,7 @@ func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.holds("private-1"))
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	if err := rig.store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); err != nil {
 		t.Fatalf("declare alpha:box during the sign in: %v", err)
 	}

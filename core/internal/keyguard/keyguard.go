@@ -141,7 +141,7 @@ func collectCatalogueKeys(pkg *packages.Package, file *ast.File, keyType types.T
 	})
 }
 
-func isMapOfKeys(typ types.Type, keyType types.Type) bool {
+func isMapOfKeys(typ, keyType types.Type) bool {
 	if typ == nil {
 		return false
 	}

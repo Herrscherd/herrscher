@@ -53,15 +53,18 @@ func TestSessionRevertRefusesAFifoSwappedInBeforeTheRead(t *testing.T) {
 	gitIn(t.Context(), t, work, "add", revertTracked)
 	writeFile(t, file, "seen\n")
 	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
-	written := make(chan error, 1)
 	seams := revertSeams{beforeRootOpen: func(path string) {
 		if err := replaceWithFifo(path); err != nil {
 			t.Error(err)
 			return
 		}
+		written := make(chan error, 1)
 		go func() {
 			written <- writeToFifo(path, "seen\n")
 		}()
+		t.Cleanup(func() {
+			settleFifoWriter(t, path, written)
+		})
 	}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
@@ -73,7 +76,6 @@ func TestSessionRevertRefusesAFifoSwappedInBeforeTheRead(t *testing.T) {
 	if info.Mode().Type() != fs.ModeNamedPipe {
 		t.Fatalf("path holds %v, a refused revert must not replace the FIFO", info.Mode())
 	}
-	settleFifoWriter(t, file, written)
 }
 
 func TestSessionRevertRefusesAFileReplacedBeforeTheRead(t *testing.T) {
@@ -123,14 +125,15 @@ func settleFifoWriter(t *testing.T, path string, written <-chan error) {
 	t.Helper()
 	reader, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		t.Fatal(err)
+		t.Error(err)
+		return
 	}
 	writeErr := <-written
 	if err := reader.Close(); err != nil {
-		t.Fatal(err)
+		t.Error(err)
 	}
 	if writeErr != nil {
-		t.Fatal(writeErr)
+		t.Error(writeErr)
 	}
 }
 

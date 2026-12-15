@@ -69,8 +69,8 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 		if entry.Ts != "" {
 			t.LastDone = entry.Ts
 		}
-		if entry.Text != "" {
-			t.LastReply = clipText(entry.Text)
+		if shown := entry.ShownText(); shown != "" {
+			t.LastReply = clipText(shown)
 		}
 		t.foldTurnDuration(entry)
 		t.Assistant.add(entry)

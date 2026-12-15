@@ -69,9 +69,8 @@ func TestEndRecordedBeforeProcessStartIsNotAnnouncedAtStartup(t *testing.T) {
 
 func TestHeldEndsBeyondTheLimitAreCountedNotKept(t *testing.T) {
 	notices := &sessionNotices{}
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	for i := range pendingNoticeLimit + 1 {
-		notices.holdEndUntilBound(fmt.Sprintf("session-%d", i), merged)
+		notices.holdEndUntilBound(fmt.Sprintf("session-%d", i))
 	}
 
 	if held := notices.takeHeldEnds(); len(held) != pendingNoticeLimit {

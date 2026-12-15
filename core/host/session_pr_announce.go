@@ -2,6 +2,8 @@ package host
 
 import (
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -22,7 +24,7 @@ type sessionNotices struct {
 	mu       sync.Mutex
 	publish  func(session string, event contracts.Event)
 	pending  []pendingNotice
-	heldEnds map[string]state.PullRequestRecord
+	heldEnds map[string]struct{}
 	lost     int
 }
 
@@ -47,7 +49,16 @@ func (n *sessionNotices) linked() bool {
 	return n != nil
 }
 
-func (n *sessionNotices) holdEndUntilBound(name string, record state.PullRequestRecord) bool {
+func (n *sessionNotices) bound() bool {
+	if n == nil {
+		return false
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.publish != nil
+}
+
+func (n *sessionNotices) holdEndUntilBound(name string) bool {
 	if n == nil {
 		return true
 	}
@@ -61,21 +72,21 @@ func (n *sessionNotices) holdEndUntilBound(name string, record state.PullRequest
 		return true
 	}
 	if n.heldEnds == nil {
-		n.heldEnds = make(map[string]state.PullRequestRecord)
+		n.heldEnds = make(map[string]struct{})
 	}
-	n.heldEnds[name] = record
+	n.heldEnds[name] = struct{}{}
 	return true
 }
 
-func (n *sessionNotices) takeHeldEnds() map[string]state.PullRequestRecord {
+func (n *sessionNotices) takeHeldEnds() []string {
 	if n == nil {
 		return nil
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	held := n.heldEnds
-	n.heldEnds = nil
-	return held
+	names := slices.Sorted(maps.Keys(n.heldEnds))
+	clear(n.heldEnds)
+	return names
 }
 
 func (n *sessionNotices) emit(session string, event contracts.Event) {
@@ -114,8 +125,16 @@ func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecor
 	return nil
 }
 
+func (p sessionPRs) announceHeldEnd(name string) {
+	sess, ok := p.store.FindSession(name)
+	if !ok {
+		return
+	}
+	p.announceEnd(name, sess.PullRequestRecord())
+}
+
 func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
-	if !record.Ended() || p.notices.holdEndUntilBound(name, record) {
+	if !record.Ended() || p.notices.holdEndUntilBound(name) {
 		return
 	}
 	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(nameParam, escapeLine(name)), contracts.Text(numberParam, strconv.Itoa(record.Number))}}

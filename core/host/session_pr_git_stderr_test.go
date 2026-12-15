@@ -150,7 +150,7 @@ exit 1
 }
 
 func TestPRGitKeepsTheTailOfAHugeStderr(t *testing.T) {
-	shimGit(t, "head -c 200000 /dev/zero | tr '\\0' x >&2\nprintf 'tailmark\\n' >&2\nexit 1\n")
+	shimGit(t, "head -c 200000 /dev/zero | tr '\\0' x >&2\nprintf '\\n' >&2\nprintf 'tailmark\\n' >&2\nexit 1\n")
 	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse")
 	var failed prGitFailedError
 	if !errors.As(err, &failed) {
@@ -164,6 +164,55 @@ func TestPRGitKeepsTheTailOfAHugeStderr(t *testing.T) {
 	}
 	if len(failed.output) > 4096+len(redact.TruncatedMarker)+1 {
 		t.Fatalf("prGit output holds %d bytes, want at most 4096 plus the marker", len(failed.output))
+	}
+}
+
+func TestPRGitRunsGitWithoutTraceVariables(t *testing.T) {
+	t.Setenv("GIT_TRACE_CURL", "/leaked")
+	shimGit(t, "printf 'trace=%s\\n' \"${GIT_TRACE_CURL-absent}\" >&2\nexit 1\n")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse")
+	var failed prGitFailedError
+	if !errors.As(err, &failed) {
+		t.Fatalf("prGit on a failing git = %v, want a prGitFailedError", err)
+	}
+	if !strings.Contains(failed.output, "trace=absent") {
+		t.Fatalf("git ran with a trace variable inherited: %q", failed.output)
+	}
+}
+
+func TestPRGitStderrMasksAURLSplitBetweenTwoWrites(t *testing.T) {
+	stderr := newPRGitStderr()
+	for _, part := range []string{"fatal: unable to access https://alice:s3", "cret@forge.example/x\n"} {
+		if _, err := stderr.Write([]byte(part)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := prGitOutput(stderr)
+	for _, leak := range []string{"s3cret", "cret@", "alice:s3"} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("stderr leaks %q from a URL split between two writes: %q", leak, out)
+		}
+	}
+	if !strings.Contains(out, "forge.example") {
+		t.Fatalf("stderr = %q, want the host kept as diagnostic context", out)
+	}
+}
+
+func TestPRGitStderrReplacesAnOverlongPendingLineWholeAndKeepsTheNextLine(t *testing.T) {
+	stderr := newPRGitStderr()
+	for _, part := range []string{"https://user:" + strings.Repeat("a", 9000), "s3cret@host\n", "next line\n"} {
+		if _, err := stderr.Write([]byte(part)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := prGitOutput(stderr)
+	for _, leak := range []string{"user:", "aaaa", "s3cret", "host"} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("stderr keeps a half of the overlong line, %q in %q", leak, out)
+		}
+	}
+	if !strings.HasPrefix(out, redact.TruncatedMarker) || !strings.HasSuffix(out, "next line") {
+		t.Fatalf("stderr = %q, want the marker then the next line", out)
 	}
 }
 

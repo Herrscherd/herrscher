@@ -198,16 +198,16 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 	}
 }
 
-func TestSyncBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
-	buf := syncBuffer{limit: proxyStderrLimit}
+func TestBoundedBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
+	buf := newBoundedBuffer(proxyStderrLimit, nil)
 	if _, err := buf.Write([]byte("short\n")); err != nil {
 		t.Fatal(err)
 	}
 	if got := buf.String(); got != "short\n" {
 		t.Fatalf("stderr = %q, want the short output whole", got)
 	}
-	filler := []byte(strings.Repeat("x", 4096))
-	for range proxyStderrLimit / len(filler) {
+	filler := []byte(strings.Repeat("x", 1023) + "\n")
+	for range proxyStderrLimit/len(filler) + 1 {
 		if _, err := buf.Write(filler); err != nil {
 			t.Fatal(err)
 		}
@@ -216,11 +216,14 @@ func TestSyncBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := buf.String()
-	if len(got) != proxyStderrLimit {
-		t.Fatalf("stderr holds %d bytes, want the limit %d", len(got), proxyStderrLimit)
+	if len(got) > proxyStderrLimit {
+		t.Fatalf("stderr holds %d bytes, want at most the limit %d", len(got), proxyStderrLimit)
 	}
 	if !strings.HasSuffix(got, "the daemon reason\n") {
 		t.Fatalf("stderr = %q, want the end of the output", got[len(got)-40:])
+	}
+	if !buf.Dropped() {
+		t.Fatal("stderr over its limit is not reported as dropped")
 	}
 }
 

@@ -32,6 +32,8 @@ func TestOutputMasksSecrets(t *testing.T) {
 		{"aws4 authorization header", "Authorization: AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260101/us-east-1/s3/aws4_request, Signature=abcdef0123\nrefused", "AKIDEXAMPLE", "refused"},
 		{"proxy authorization header", "Proxy-Authorization: Basic cHJveHk=\nrefused", "cHJveHk=", "refused"},
 		{"git trace send header", "=> Send header: Authorization: NTLM TlRMTVNTUAABAAAA\nrefused", "TlRMTVNTUAABAAAA", "refused"},
+		{"timestamped git trace curl header", "12:00:00.000000 http.c:123 => Send header: Authorization: Basic dXNlcjpzM2NyZXQ=\nrefused", "dXNlcjpzM2NyZXQ=", "refused"},
+		{"authorization mid-sentence in git error", "error: request: authorization: tok_Q7xZ refused", "tok_Q7xZ", "error: request:"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -49,6 +51,13 @@ func TestOutputMasksSecrets(t *testing.T) {
 	}
 }
 
+func TestAuthorizationSchemeStaysVisibleWhileItsCredentialIsMasked(t *testing.T) {
+	const in = "Authorization: Negotiate YWJjZGVmZ2g=\nrefused"
+	if got, want := Output([]byte(in)), "Authorization: Negotiate REDACTED\nrefused"; got != want {
+		t.Fatalf("Output(%q) = %q, want %q", in, got, want)
+	}
+}
+
 func TestOutputReadsAuthorizationOnlyAsAHeaderLine(t *testing.T) {
 	cases := []struct {
 		name string
@@ -56,9 +65,9 @@ func TestOutputReadsAuthorizationOnlyAsAHeaderLine(t *testing.T) {
 		want string
 	}{
 		{
-			"phrase mid-sentence is not a header and stays",
+			"phrase mid-sentence is masked to the end of its line",
 			"the forge replied authorization: denied by policy, retry later",
-			"the forge replied authorization: denied by policy, retry later",
+			"the forge replied authorization: REDACTED",
 		},
 		{
 			"a bare name followed by a line break does not swallow the next line",

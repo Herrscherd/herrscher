@@ -142,7 +142,8 @@ func (p sessionPRs) refusePRRedirection(ctx context.Context, language i18n.Langu
 func prGit(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
-	stderr := &prGitStderr{}
+	gitenv.Untraced(cmd)
+	stderr := newPRGitStderr()
 	cmd.Stderr = stderr
 	out, err := cmd.Output()
 	text := strings.TrimSpace(string(out))
@@ -172,24 +173,13 @@ func prGitVerb(args []string) string {
 	return ""
 }
 
-type prGitStderr struct {
-	text    string
-	dropped bool
+func newPRGitStderr() *boundedBuffer {
+	return newBoundedBuffer(prGitStderrLimit, func(text string) string { return redact.Mask([]byte(text)) })
 }
 
-func (s *prGitStderr) Write(data []byte) (int, error) {
-	masked := redact.Mask([]byte(s.text + string(data)))
-	if excess := len(masked) - prGitStderrLimit; excess > 0 {
-		masked = masked[excess:]
-		s.dropped = true
-	}
-	s.text = masked
-	return len(data), nil
-}
-
-func prGitOutput(stderr *prGitStderr) string {
-	output := redact.Output([]byte(stderr.text))
-	if stderr.dropped {
+func prGitOutput(stderr *boundedBuffer) string {
+	output := redact.Output([]byte(stderr.String()))
+	if stderr.Dropped() {
 		return strings.TrimSpace(redact.TruncatedMarker + " " + output)
 	}
 	return output

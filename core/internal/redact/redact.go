@@ -38,7 +38,7 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask},
-	{regexp.MustCompile(`(?im)(^[ \t]*(?:[<>=]+[ \t]+)?(?:(?:send|recv) header:[ \t]*)?(?:proxy-)?authorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(\bauthorization:[ \t]*(?:(?:basic|bearer|digest|negotiate|ntlm|token)[ \t]+)?)[^\s][^\r\n]*`), `${1}` + mask},
 }
 
 // TruncatedMarker is the suffix that tells a reader a masked output was cut to its length cap.
@@ -81,9 +81,9 @@ func shortShapeBody() string {
 	return "(?:" + strings.Join(alternatives, "|") + ")"
 }
 
-func shapeSources() []string {
+func shapeSources(prefixes []string) []string {
 	var glued, short []string
-	for _, prefix := range shapePrefixes() {
+	for _, prefix := range prefixes {
 		if len(prefix) >= gluedMinPrefixLen {
 			glued = append(glued, prefix)
 		} else {
@@ -99,23 +99,23 @@ func shapeSources() []string {
 
 var shapeMemo struct {
 	mu       sync.Mutex
-	source   string
+	prefixes []string
 	compiled []*regexp.Regexp
 }
 
 // ShapeRegexps returns the matchers of the token forms masked everywhere: group 1 is the character before a token, group 2 the token. They are compiled once per declared set of shapes.
 func ShapeRegexps() []*regexp.Regexp {
-	sources := shapeSources()
-	source := strings.Join(sources, "\n")
+	prefixes := shapePrefixes()
 	shapeMemo.mu.Lock()
 	defer shapeMemo.mu.Unlock()
-	if shapeMemo.compiled == nil || shapeMemo.source != source {
+	if shapeMemo.compiled == nil || !slices.Equal(shapeMemo.prefixes, prefixes) {
+		sources := shapeSources(prefixes)
 		compiled := make([]*regexp.Regexp, 0, len(sources))
 		for _, s := range sources {
 			compiled = append(compiled, regexp.MustCompile(s))
 		}
 		shapeMemo.compiled = compiled
-		shapeMemo.source = source
+		shapeMemo.prefixes = prefixes
 	}
 	return shapeMemo.compiled
 }

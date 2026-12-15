@@ -10607,6 +10607,21 @@
     "other": "régler qui peut voir un projet au-delà de ses membres"
   },
   {
+    "id": "cli.help.cmd.project.abbrev_set",
+    "description": "Aide de la commande project abbrev-set",
+    "other": "régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules"
+  },
+  {
+    "id": "cli.help.cmd.project.abbrev_clear",
+    "description": "Aide de la commande project abbrev-clear",
+    "other": "effacer l'abréviation d'un projet"
+  },
+  {
+    "id": "cli.help.param.project.abbrev",
+    "description": "Aide du paramètre abbrev de la commande project abbrev-set",
+    "other": "d'une à trois lettres ASCII, comme HR ou hr"
+  },
+  {
     "id": "cli.help.cmd.project.invite",
     "description": "Aide de la commande project invite",
     "other": "créer un jeton d'invitation au projet, avec le rôle qu'il accorde"
@@ -10710,6 +10725,16 @@
     "id": "cli.project.visibility_set",
     "description": "Sortie de project visibility",
     "other": "le projet {{.Name}} est maintenant visible en mode {{.Visibility}}"
+  },
+  {
+    "id": "cli.project.abbrev_set",
+    "description": "Sortie de project abbrev-set",
+    "other": "le projet {{.Name}} a maintenant pour abréviation {{.Abbrev}}"
+  },
+  {
+    "id": "cli.project.abbrev_cleared",
+    "description": "Sortie de project abbrev-clear",
+    "other": "le projet {{.Name}} n'a plus d'abréviation"
   },
   {
     "id": "cli.project.element_link",
@@ -10830,6 +10855,11 @@
     "id": "cli.project.hint_visibility",
     "description": "Indication d'un argument de projet invalide",
     "other": "utilisez l'une de : {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_abbrev",
+    "description": "Indication d'une abréviation de projet invalide",
+    "other": "utilisez d'une à trois lettres ASCII, comme HR ou hr"
   },
   {
     "id": "cli.project.hint_element_ref",

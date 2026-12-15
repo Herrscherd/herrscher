@@ -6,6 +6,7 @@ const (
 	ParamRepos      = "Repos"
 	ParamMember     = "Member"
 	ParamVisibility = "Visibility"
+	ParamAbbrev     = "Abbrev"
 
 	CmdHelpSessionSetProject         = "cli.help.cmd.session.set_project"
 	CmdParamSessionSetProjectName    = "cli.help.param.session.set_project.name"
@@ -24,6 +25,9 @@ const (
 	CmdHelpProjectInvite             = "cli.help.cmd.project.invite"
 	CmdHelpProjectJoin               = "cli.help.cmd.project.join"
 	CmdHelpProjectInviteRevoke       = "cli.help.cmd.project.invite_revoke"
+	CmdHelpProjectAbbrevSet          = "cli.help.cmd.project.abbrev_set"
+	CmdHelpProjectAbbrevClear        = "cli.help.cmd.project.abbrev_clear"
+	CmdParamProjectAbbrev            = "cli.help.param.project.abbrev"
 	CmdParamProjectName              = "cli.help.param.project.name"
 	CmdParamProjectProject           = "cli.help.param.project.project"
 	CmdParamProjectRepo              = "cli.help.param.project.repo"
@@ -74,6 +78,9 @@ const (
 	ProjectHintElementKind  = "cli.project.hint_element_kind"
 	ProjectHintToken        = "cli.project.hint_token"
 	ProjectHintName         = "cli.project.hint_name"
+	ProjectHintAbbrev       = "cli.project.hint_abbrev"
+	ProjectAbbrevSet        = "cli.project.abbrev_set"
+	ProjectAbbrevCleared    = "cli.project.abbrev_cleared"
 	ProjectHintRepoProject  = "cli.project.hint_repo_project"
 	ProjectHintRepoName     = "cli.project.hint_repo_name"
 	ProjectConnectionListed = "cli.project.connection_listed"
@@ -102,6 +109,12 @@ func projectKeys() map[Key][]string {
 		CmdHelpProjectInvite:             nil,
 		CmdHelpProjectJoin:               nil,
 		CmdHelpProjectInviteRevoke:       nil,
+		CmdHelpProjectAbbrevSet:          nil,
+		CmdHelpProjectAbbrevClear:        nil,
+		CmdParamProjectAbbrev:            nil,
+		ProjectHintAbbrev:                nil,
+		ProjectAbbrevSet:                 {ParamName, ParamAbbrev},
+		ProjectAbbrevCleared:             {ParamName},
 		ProjectHintMember:                nil,
 		ProjectHintHost:                  nil,
 		ProjectRoleLabelAdmin:            nil,

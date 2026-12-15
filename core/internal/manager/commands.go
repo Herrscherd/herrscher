@@ -61,6 +61,15 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Help(clitext.CmdHelpProjectCreate).
 			Param(nameParam, clitext.CmdParamProjectName, true).
 			Do(h.projectCreateRun),
+		contracts.New("project", "abbrev-set").
+			Help(clitext.CmdHelpProjectAbbrevSet).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Param(abbrevParam, clitext.CmdParamProjectAbbrev, true).
+			Do(h.projectAbbrevSetRun),
+		contracts.New("project", "abbrev-clear").
+			Help(clitext.CmdHelpProjectAbbrevClear).
+			Param(projectParam, clitext.CmdParamProjectProject, true).
+			Do(h.projectAbbrevClearRun),
 		contracts.New("project", "repo-add").
 			Help(clitext.CmdHelpProjectRepoAdd).
 			Param(projectParam, clitext.CmdParamProjectProject, true).

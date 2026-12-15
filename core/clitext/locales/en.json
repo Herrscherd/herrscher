@@ -10632,6 +10632,21 @@
     "other": "set who may see a project beyond its members"
   },
   {
+    "id": "cli.help.cmd.project.abbrev_set",
+    "description": "Help of the command project abbrev-set",
+    "other": "set the short abbreviation of a project, one to three ASCII letters, stored in uppercase"
+  },
+  {
+    "id": "cli.help.cmd.project.abbrev_clear",
+    "description": "Help of the command project abbrev-clear",
+    "other": "clear the abbreviation of a project"
+  },
+  {
+    "id": "cli.help.param.project.abbrev",
+    "description": "Help of the abbrev param of the project abbrev-set command",
+    "other": "one to three ASCII letters, such as HR or hr"
+  },
+  {
     "id": "cli.help.cmd.project.invite",
     "description": "Help of the command project invite",
     "other": "create an invitation token to the project, with the role it grants"
@@ -10735,6 +10750,16 @@
     "id": "cli.project.visibility_set",
     "description": "Output of project visibility",
     "other": "project {{.Name}} is now visible as {{.Visibility}}"
+  },
+  {
+    "id": "cli.project.abbrev_set",
+    "description": "Output of project abbrev-set",
+    "other": "project {{.Name}} is now abbreviated {{.Abbrev}}"
+  },
+  {
+    "id": "cli.project.abbrev_cleared",
+    "description": "Output of project abbrev-clear",
+    "other": "project {{.Name}} has no abbreviation now"
   },
   {
     "id": "cli.project.element_link",
@@ -10855,6 +10880,11 @@
     "id": "cli.project.hint_visibility",
     "description": "Hint of an invalid project argument",
     "other": "use one of: {{.Allowed}}"
+  },
+  {
+    "id": "cli.project.hint_abbrev",
+    "description": "Hint of an invalid project abbreviation",
+    "other": "use one to three ASCII letters, such as HR or hr"
   },
   {
     "id": "cli.project.hint_element_ref",

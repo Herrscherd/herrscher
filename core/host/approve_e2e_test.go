@@ -62,14 +62,14 @@ func (m *menuRecorder) Menu(_ context.Context, _ contracts.Conversation, _ contr
 func newApprovalRegistry(t *testing.T, approvalTab *approvalTable, menus *menuRecorder) *cli.Registry {
 	t.Helper()
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(statePath, []byte(`{"format":1,"sessions":[],"approvalTimeout":"3s"}`), 0o644); err != nil {
+	if err := os.WriteFile(statePath, []byte(`{"sessions":[],"approvalTimeout":"3s"}`), 0o644); err != nil {
 		t.Fatalf("write state: %v", err)
 	}
 	st, err := state.LoadState(statePath)
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {

@@ -52,8 +52,8 @@ func TestCommandResponsesCarryTheProtocolVersionAndAStableCode(t *testing.T) {
 
 func TestDispatchLiveCommandRefusesADaemonOfAnotherProtocolVersion(t *testing.T) {
 	answers := map[string]string{
-		"without a version":                            `{"ok":"from an older daemon"}`,
-		"version 1 session list without ContextWindow": `{"protocol":1,"ok":"[{\"Name\":\"lead\",\"ContextTokens\":4200}]"}`,
+		"without a protocol field":       `{"ok":"from another daemon"}`,
+		"another version's session list": `{"protocol":1,"ok":"[{\"Name\":\"lead\",\"ContextTokens\":4200}]"}`,
 	}
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {

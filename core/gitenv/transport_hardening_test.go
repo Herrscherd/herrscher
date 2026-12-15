@@ -419,8 +419,10 @@ func isGitenvError(err error) bool {
 	var programOption gitenv.ProgramOptionRefusalError
 	var origin gitenv.OriginRefusalError
 	var globalOption gitenv.UnknownGlobalOptionError
+	var redirect gitenv.GlobalRedirectRefusalError
 	return errors.As(err, &settings) || errors.As(err, &upload) || errors.As(err, &recursion) || errors.As(err, &config) ||
-		errors.As(err, &commandConfig) || errors.As(err, &programOption) || errors.As(err, &origin) || errors.As(err, &globalOption)
+		errors.As(err, &commandConfig) || errors.As(err, &programOption) || errors.As(err, &origin) || errors.As(err, &globalOption) ||
+		errors.As(err, &redirect)
 }
 
 func withoutAllowList(env []string) []string {

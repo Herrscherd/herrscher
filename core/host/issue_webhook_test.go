@@ -200,7 +200,7 @@ func TestStartupReleasesClaimsWhoseSessionNeverOpened(t *testing.T) {
 	if _, err := store.ClaimIssue("forge.example.test/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "issue-kept-2"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "issue-kept-2"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := releaseOrphanClaims(store, discardLogger()); err != nil {

@@ -16,7 +16,7 @@ import (
 func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.State) {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, live: make(map[string]liveSession)}), st
@@ -62,7 +62,7 @@ func TestAnnounceInterruptedTurnKeepsMarkWhenTranscriptFails(t *testing.T) {
 func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.T) {
 	name := "restore-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ResumeToken: "old", InterruptedTurn: "turn-1", Incarnation: "incarnation"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ResumeToken: "old", InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
@@ -89,7 +89,7 @@ func stateFailingAfter(t *testing.T, sess state.Session) *state.State {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(path); err != nil {
@@ -149,7 +149,7 @@ func TestAnnounceInterruptedTurnWarnsWhenTheMarkCannotBeCleared(t *testing.T) {
 func TestResumeOfAnArchivedSessionAnnouncesItsMark(t *testing.T) {
 	name := "archived-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Archived: true, InterruptedTurn: "turn-1", Incarnation: "incarnation"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Archived: true, InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
@@ -167,7 +167,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	warnings := &lockedBuffer{}
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "main"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "main"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()

@@ -61,7 +61,7 @@ type Host struct {
 	Version   string `json:"version,omitempty"`
 	GOOS      string `json:"goos,omitempty"`
 	GOARCH    string `json:"goarch,omitempty"`
-	// HostKey is the SHA256 fingerprint of the ssh host key the operator confirmed. Empty on a host registered before pinning existed.
+	// HostKey is the SHA256 fingerprint of the ssh host key the operator confirmed.
 	HostKey string `json:"hostkey,omitempty"`
 	// KnownHosts is the dedicated known_hosts file that pins HostKey for every connection to this host.
 	KnownHosts string `json:"knownhosts,omitempty"`
@@ -69,7 +69,7 @@ type Host struct {
 	KeyChanged string `json:"keychanged,omitempty"`
 	// BinSHA256 is the digest of the herrscher binary provisioned on the host, checked at every launch.
 	BinSHA256 string `json:"binsha256,omitempty"`
-	// Projects lists the projects a session may use on this host. Empty allows every project.
+	// Projects lists the projects a session may use on this host, unless AllProjects is set.
 	Projects    []string `json:"projects,omitempty"`
 	AllProjects bool     `json:"allprojects,omitempty"`
 	// MaxSessions caps the sessions running on this host at once. Zero means no cap.

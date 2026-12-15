@@ -39,41 +39,8 @@ func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
 	}
 }
 
-func TestAnExistingStateWithoutPeopleGetsTheLocalPersonOnceWithItsSessions(t *testing.T) {
-	path := writeRawState(t, map[string]any{
-		"format":   CurrentFormat,
-		"sessions": []map[string]any{{"name": "alpha", "channelID": "c1"}, {"name": "beta", "agent": "coder", "channelID": "c2"}, {"name": "visitor", "channelID": "c3", "guest": true}},
-	})
-	st, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := st.PersonOfSession("visitor"); got != "" {
-		t.Fatalf("the guest session belongs to %q after the migration, want nobody", got)
-	}
-	if got := st.SnapshotPeople(); !sameJSON(got, localOnly()) {
-		t.Fatalf("migrated people = %+v, want only the local person", got)
-	}
-	for _, name := range []string{"alpha", "beta"} {
-		if got := st.PersonOfSession(name); got != LocalPersonID {
-			t.Fatalf("session %s belongs to %q after the migration, want local", name, got)
-		}
-	}
-	reloaded, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := reloaded.SnapshotPeople(); !sameJSON(got, localOnly()) {
-		t.Fatalf("second load holds %+v, the migration must run once", got)
-	}
-	if got := reloaded.PersonOfSession("beta"); got != LocalPersonID {
-		t.Fatalf("second load gives beta %q, want local", got)
-	}
-}
-
 func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
 	path := writeRawState(t, map[string]any{
-		"format":   CurrentFormat,
 		"people":   []map[string]any{{"id": "sam", "identities": []string{"chat:1"}}},
 		"sessions": []map[string]any{{"name": "alpha", "person": "sam", "channelID": "c1"}},
 	})
@@ -92,8 +59,7 @@ func TestAStateThatAlreadyHasPeopleKeepsThem(t *testing.T) {
 func TestARoleNameThisBuildNoLongerDefinesRefusesTheState(t *testing.T) {
 	for _, retired := range []string{"observer", "approver"} {
 		path := writeRawState(t, map[string]any{
-			"format": CurrentFormat,
-			"roles":  map[string]any{"chat:1": map[string]any{"role": retired}},
+			"roles": map[string]any{"chat:1": map[string]any{"role": retired}},
 		})
 		_, err := LoadState(path)
 		var unknown *UnknownRoleError
@@ -111,7 +77,6 @@ func TestARoleNameThisBuildNoLongerDefinesRefusesTheState(t *testing.T) {
 
 func TestAStateWithCurrentRolesLoads(t *testing.T) {
 	path := writeRawState(t, map[string]any{
-		"format": CurrentFormat,
 		"roles": map[string]any{
 			"chat:1": map[string]any{"role": "owner"},
 			"chat:2": map[string]any{"role": "member"},
@@ -176,7 +141,7 @@ func TestASessionAddedWithoutAPersonBelongsToNobody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(Session{Name: "alpha", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "alpha", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := st.PersonOfSession("alpha"); got != "" {
@@ -191,8 +156,7 @@ func TestAHumanHoldingASessionOnlyRoleRefusesTheState(t *testing.T) {
 	for _, principal := range []string{"chat:1", "device:abc"} {
 		for _, role := range []string{"steward", "agent"} {
 			path := writeRawState(t, map[string]any{
-				"format": CurrentFormat,
-				"roles":  map[string]any{principal: map[string]any{"role": role}},
+				"roles": map[string]any{principal: map[string]any{"role": role}},
 			})
 			_, err := LoadState(path)
 			var unknown *UnknownRoleError
@@ -205,8 +169,7 @@ func TestAHumanHoldingASessionOnlyRoleRefusesTheState(t *testing.T) {
 
 func TestASessionMayHoldTheStewardRole(t *testing.T) {
 	path := writeRawState(t, map[string]any{
-		"format": CurrentFormat,
-		"roles":  map[string]any{"session:revue": map[string]any{"role": "steward"}},
+		"roles": map[string]any{"session:revue": map[string]any{"role": "steward"}},
 	})
 	if _, err := LoadState(path); err != nil {
 		t.Fatalf("a session holding steward gave %v, want it to load", err)
@@ -227,7 +190,8 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	st.Sessions = append(st.Sessions,
+	st.Sessions = append(
+		st.Sessions,
 		Session{Name: "mine", Person: "sam"},
 		Session{Name: "guest", Person: "", Guest: true},
 		Session{Name: "orphan", Person: ""},
@@ -258,5 +222,21 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 		if err != nil || got.Principal != tc.principal || got.Person != tc.wantPerson {
 			t.Fatalf("%q gave %+v, %v; want person %q", tc.principal, got, err, tc.wantPerson)
 		}
+	}
+}
+
+func TestTheActorOfAGuestSessionKeepsTheGuestFlag(t *testing.T) {
+	st, err := LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Sessions = append(st.Sessions, Session{Name: "guest", Guest: true})
+
+	got, err := st.ActorOfPrincipal(authz.SessionPrefix + "guest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Guest {
+		t.Fatalf("the actor of a guest session is not a guest: %+v", got)
 	}
 }

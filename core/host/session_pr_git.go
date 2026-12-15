@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
@@ -150,6 +151,9 @@ func prGit(ctx context.Context, dir string, env []string, args ...string) (strin
 	verb := prGitVerb(args)
 	if err != nil && ctx.Err() != nil {
 		return "", prGitInterruptedError{verb: verb, cause: ctx.Err()}
+	}
+	if clitext.IsGitRefusal(err) {
+		return text, err
 	}
 	var exited *exec.ExitError
 	if errors.As(err, &exited) {

@@ -132,8 +132,7 @@ const (
 // same session left out just before it, past RefusalsPerWindow. Path is the
 // first path of the call; Paths holds every path of a call that names more
 // than one, each whole, so a path holding a space stays one path. Instance
-// keeps the key drive, which every journal written before the connectors
-// already used.
+// is the drive instance the call went through.
 type Entry struct {
 	Time        time.Time `json:"time"`
 	Incarnation string    `json:"incarnation,omitempty"`

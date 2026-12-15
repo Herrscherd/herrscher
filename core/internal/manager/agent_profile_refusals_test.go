@@ -77,7 +77,7 @@ func TestAgentSetFallbackTakesAModelAndOffClearsIt(t *testing.T) {
 func TestAgentDeleteWarnsAboutSessionsThatKeepItsName(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	createRin(t, h)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "work", Agent: "rin"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "work", Agent: "rin"}, nil); err != nil {
 		t.Fatalf("add session: %v", err)
 	}
 	res, err := h.agentDeleteRun(context.Background(), args("name", "rin"))

@@ -17,7 +17,7 @@ func TestRefusedBridgeLeavesAnAlreadyLiveSessionListening(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "live-refusal-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))

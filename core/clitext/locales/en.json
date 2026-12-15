@@ -522,7 +522,7 @@
   {
     "id": "cli.bridge.flag.model",
     "description": "Help of the --model flag of bridge",
-    "other": "catalog model id (see `herrscher models list`); empty = legacy path, the model rides in --cmd"
+    "other": "catalog model id (see `herrscher models list`); empty = the model rides in --cmd"
   },
   {
     "id": "cli.bridge.flag.account",
@@ -1335,11 +1335,6 @@
     "id": "cli.session.watch.bad_since",
     "description": "Error of session watch when --since is not a seq number",
     "other": "--since {{.Arg}} is not a seq number: give the seq of the last event seen"
-  },
-  {
-    "id": "cli.session.watch.old_daemon",
-    "description": "Error of session watch when the daemon sends events without a seq",
-    "other": "the daemon does not number its events: restart it to use session watch"
   },
   {
     "id": "cli.session.watch.bad_history",
@@ -4517,9 +4512,19 @@
     "other": "refused: the git option {{.Option}} is not one herrscher knows, so it could hide the command it runs"
   },
   {
+    "id": "cli.worktree.git_redirect_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_redirect_refused)",
+    "other": "refused: {{.Option}} would point git at another repository, work tree, namespace or path prefix than the one herrscher protects"
+  },
+  {
     "id": "cli.worktree.git_verb_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
     "other": "refused: {{.Verb}} is not a command herrscher allows, so git could run it as an alias, a helper or a program"
+  },
+  {
+    "id": "cli.worktree.git_worktree_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "other": "refused: the repository sets core.worktree to another directory, so git would run in that directory instead"
   },
   {
     "id": "cli.worktree.git_environment_refused",
@@ -6667,6 +6672,66 @@
     "other": "git could not commit the changes of session {{.Name}}"
   },
   {
+    "id": "cli.help.cmd.session.revert",
+    "description": "Help of the command session revert",
+    "other": "restore a tracked file of a session to its last commit, only when its content still has the fingerprint given with --hash; untracked files are never touched"
+  },
+  {
+    "id": "cli.help.param.session.revert.name",
+    "description": "Help of the --name param of the command session revert",
+    "other": "session name"
+  },
+  {
+    "id": "cli.help.param.session.revert.path",
+    "description": "Help of the --path param of the command session revert",
+    "other": "path of the file, relative to the session folder"
+  },
+  {
+    "id": "cli.help.param.session.revert.hash",
+    "description": "Help of the --hash param of the command session revert",
+    "other": "git hash-object of the file as shown before the revert; the revert is refused when the file changed since"
+  },
+  {
+    "id": "cli.session.revert.bad_path",
+    "description": "Error: the path is empty, absolute, contains .. or leaves the session folder",
+    "other": "session {{.Name}}: the path {{.Path}} is refused, it must be relative to the session folder and stay inside it"
+  },
+  {
+    "id": "cli.session.revert.git_dir",
+    "description": "Error: the path is inside a .git directory",
+    "other": "session {{.Name}}: the path {{.Path}} is inside a .git directory and is refused"
+  },
+  {
+    "id": "cli.session.revert.bad_hash",
+    "description": "Error: the fingerprint is not a git object id",
+    "other": "session {{.Name}}: the fingerprint of {{.Path}} is not a git object id, nothing was reverted"
+  },
+  {
+    "id": "cli.session.revert.absent",
+    "description": "Error: the path is not a regular file of the session folder",
+    "other": "session {{.Name}}: {{.Path}} is not a regular file of the session folder, nothing was reverted"
+  },
+  {
+    "id": "cli.session.revert.symlink",
+    "description": "Error: a symbolic link is on the path",
+    "other": "session {{.Name}}: {{.Path}} goes through a symbolic link, symbolic links are never reverted"
+  },
+  {
+    "id": "cli.session.revert.untracked",
+    "description": "Error: the path is not tracked by the last commit",
+    "other": "session {{.Name}}: {{.Path}} is not tracked by the last commit, so it cannot be reverted to it; nothing was touched"
+  },
+  {
+    "id": "cli.session.revert.stale",
+    "description": "Error: the file changed since its fingerprint was read",
+    "other": "session {{.Name}}: {{.Path}} changed since it was read, the revert is refused and the file is untouched"
+  },
+  {
+    "id": "cli.session.revert.failed",
+    "description": "Error: git could not restore the file",
+    "other": "git could not revert {{.Path}} in session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Help of the command session push",
     "other": "push the branch of a session to origin, setting its upstream on the first push; never forces"
@@ -7002,6 +7067,31 @@
     "other": "the pull request command failed, git exited with status {{.Code}}"
   },
   {
+    "id": "cli.session.pr.forbidden",
+    "description": "Failure: the forge refused the action for lack of rights",
+    "other": "the forge refused access: this account lacks the rights for this action"
+  },
+  {
+    "id": "cli.session.pr.forge_not_found",
+    "description": "Failure: the forge has no such pull request or resource",
+    "other": "the forge does not find this pull request or this resource"
+  },
+  {
+    "id": "cli.session.pr.repository_refused",
+    "description": "Failure: the repository is closed to herrscher",
+    "other": "this repository is closed to herrscher: no pull request can be opened here"
+  },
+  {
+    "id": "cli.session.pr.origin_invalid",
+    "description": "Failure: the origin remote is not a repository reference",
+    "other": "the origin remote is not a valid repository reference"
+  },
+  {
+    "id": "cli.session.pr.record_mismatch",
+    "description": "Failure: the recorded pull request differs from the forge's",
+    "other": "the recorded pull request does not match the one the forge returned"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Fallback for an enum value this build does not know",
     "other": "unknown value {{.Value}}"
@@ -7140,11 +7230,6 @@
     "id": "cli.worktree.instance_invalid",
     "description": "Refusal of the worktree verb: the instance id the driving daemon passed is empty or invalid",
     "other": "worktree: --instance {{.Value}} is not a valid instance id (lowercase letters, digits and dashes, 16 characters at most, not starting with a dash), and an empty one would build the paths and branches of a daemon without an instance id; the daemon driving this host is older than this herrscher, so upgrade it, then try again"
-  },
-  {
-    "id": "cli.authority.replaced",
-    "description": "Notice of the device authority start, a P-256 authority with no paired device was replaced by P-384",
-    "other": "herrscher: the device authority was on ECDSA P-256 with no device paired to it, so it was replaced by a new ECDSA P-384 authority: the old P-256 authority no longer exists"
   },
   {
     "id": "cli.instance.generated",
@@ -7517,6 +7602,161 @@
     "other": "replied in a review thread of pull request #{{.Number}}"
   },
   {
+    "id": "cli.help.cmd.session.pr.ready",
+    "description": "Help of the command session pr ready",
+    "other": "mark the draft pull request of a session ready for review"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.resolve",
+    "description": "Help of the command session pr resolve",
+    "other": "resolve one review thread of a session's pull request"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.comment_line",
+    "description": "Help of the command session pr comment-line",
+    "other": "comment one line of the diff of a session's pull request, on the head the session knows"
+  },
+  {
+    "id": "cli.help.param.session.pr.path",
+    "description": "Help of the parameter path of session pr comment-line",
+    "other": "the path of the file in the diff, relative to the repository root"
+  },
+  {
+    "id": "cli.help.param.session.pr.line",
+    "description": "Help of the parameter line of session pr comment-line",
+    "other": "the line number in the file, from 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.side",
+    "description": "Help of the parameter side of session pr comment-line",
+    "other": "the side of the diff the line is read from: left or right (right by default)"
+  },
+  {
+    "id": "cli.help.param.session.pr.line_body",
+    "description": "Help of the parameter body of session pr comment-line",
+    "other": "the comment, in Markdown"
+  },
+  {
+    "id": "cli.session.pr.marked_ready",
+    "description": "Reply of session pr ready",
+    "other": "pull request #{{.Number}} is ready for review"
+  },
+  {
+    "id": "cli.session.pr.thread_resolved",
+    "description": "Reply of session pr resolve",
+    "other": "review thread resolved in pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.line_commented",
+    "description": "Reply of session pr comment-line",
+    "other": "line {{.Path}}:{{.Line}} commented in pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.comment_empty",
+    "description": "Error: a line comment has no text",
+    "other": "a line comment needs a text: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.diff_path_invalid",
+    "description": "Error: the path of a line comment is not a relative path inside the repository",
+    "other": "{{.Value}} is not a relative path inside the repository: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.diff_line_invalid",
+    "description": "Error: the line of a line comment is not a number from 1",
+    "other": "a line is a number from 1, not {{.Value}}: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.diff_side_invalid",
+    "description": "Error: the side of a line comment is not left or right",
+    "other": "a diff side is left or right, not {{.Value}}: nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.ref_invalid",
+    "description": "Error: the thread to resolve is missing or not a thread id",
+    "other": "a thread id is needed to resolve a thread: nothing was sent"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.approve",
+    "description": "Help of the command session pr approve",
+    "other": "approve the pull request of a session as a review"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.request_changes",
+    "description": "Help of the command session pr request-changes",
+    "other": "ask for changes on the pull request of a session, with the text of the review"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.merge",
+    "description": "Help of the command session pr merge",
+    "other": "merge the pull request of a session by a merge commit, on the head that --confirm names"
+  },
+  {
+    "id": "cli.help.param.session.pr.verdict_body",
+    "description": "Help of the parameter body of session pr approve and request-changes",
+    "other": "the text of the review, in Markdown (required by request-changes)"
+  },
+  {
+    "id": "cli.help.param.session.pr.confirm",
+    "description": "Help of the parameter confirm of session pr merge",
+    "other": "the head of the pull request, as session pr show gives it: the merge runs only on that head"
+  },
+  {
+    "id": "cli.session.pr.approved",
+    "description": "Reply of session pr approve",
+    "other": "pull request #{{.Number}} approved"
+  },
+  {
+    "id": "cli.session.pr.changes_requested",
+    "description": "Reply of session pr request-changes",
+    "other": "changes requested on pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.merged",
+    "description": "Reply of session pr merge",
+    "other": "pull request #{{.Number}} merged by a merge commit"
+  },
+  {
+    "id": "cli.session.pr.head_moved",
+    "description": "Error: the head of the pull request is no longer the one the action named",
+    "other": "the head of pull request #{{.Number}} is no longer {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
+  },
+  {
+    "id": "cli.session.pr.head_changed",
+    "description": "Error: the merge found the head of the pull request moved since the action named it, and the forge now reads another",
+    "other": "the head of pull request #{{.Number}} is {{.Live}}, not {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
+  },
+  {
+    "id": "cli.session.pr.head_unrecorded",
+    "description": "Error: the session records no head for its pull request",
+    "other": "pull request #{{.Number}} has no recorded head: run session pr status first, nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.merge_unconfirmed",
+    "description": "Error: session pr merge ran without a valid --confirm head",
+    "other": "merge of session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
+  },
+  {
+    "id": "cli.session.pr.merge_refused",
+    "description": "Error: the forge refused the merge with the state of the pull request",
+    "other": "the forge refused the merge of pull request #{{.Number}}: the pull request is {{.Merge}}"
+  },
+  {
+    "id": "cli.session.pr.review_body_required",
+    "description": "Error: session pr request-changes ran with no text",
+    "other": "a request for changes needs a text: nothing was sent to pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.write_refused",
+    "description": "Error: the forge refused the review or the merge as invalid",
+    "other": "the forge refused the write on pull request #{{.Number}} as invalid"
+  },
+  {
+    "id": "cli.session.pr.review_unsupported",
+    "description": "Error: the forge plugin cannot move a pull request through review",
+    "other": "the {{.Forge}} forge cannot review a pull request through herrscher"
+  },
+  {
     "id": "cli.health.facts.rtk",
     "description": "Facts of the rtk health check when rtk is installed",
     "other": "rtk {{.Version}}: agents can have their Bash output condensed through it, off by default and per agent"
@@ -7776,11 +8016,6 @@
     "other": "host {{.Host}}: the CPU and RAM could not be read, the last measured figures are kept"
   },
   {
-    "id": "cli.host.key.unpinned",
-    "description": "Reply of host check, a host without a pinned key",
-    "other": "host {{.Host}} has no pinned host key: check {{.Fingerprint}} on the machine, then run `host trust {{.Host}} --host-key {{.Fingerprint}}`"
-  },
-  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "the host key of {{.Host}} changed from {{.Pinned}} to {{.Fingerprint}}: the host takes no session. Check the change, then run `host trust {{.Host}} --host-key {{.Fingerprint}}` to accept it"
@@ -7791,19 +8026,9 @@
     "other": "key pinned"
   },
   {
-    "id": "cli.host.key.state_not_pinned",
-    "description": "Word of host list, a host without a pinned key",
-    "other": "key not pinned"
-  },
-  {
     "id": "cli.host.key.state_blocked",
     "description": "Word of host list, a host blocked by a changed key",
     "other": "key changed, host blocked"
-  },
-  {
-    "id": "cli.host.binary.unrecorded",
-    "description": "Reply of host check and warning, a binary without a recorded digest",
-    "other": "the herrscher binary of {{.Host}} has no recorded digest: run `host provision {{.Host}}` to record it"
   },
   {
     "id": "cli.host.sessions.line",
@@ -7846,11 +8071,6 @@
     "other": "host {{.Host}} updated"
   },
   {
-    "id": "cli.host.warn.unpinned",
-    "description": "Warning when a session starts on a host without a pinned key",
-    "other": "host {{.Host}} has no pinned host key: its connections use the ssh defaults until `host trust` pins one"
-  },
-  {
     "id": "cli.host.fault.key_mismatch",
     "description": "Reply of a host command, the host key given does not match the one shown",
     "other": "the host key given does not match the one shown: nothing was registered"
@@ -7886,11 +8106,6 @@
     "other": "the host offers no ed25519 host key and no RSA host key of 3072 bits or more: add an ed25519 host key to it, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
   },
   {
-    "id": "cli.host.fault.pinned_ecdsa",
-    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
-    "other": "the host is pinned with an ECDSA host key, which herrscher no longer accepts: add an ed25519 host key to the host, then learn it again with `herrscher host trust`, giving the host name and the fingerprint it shows"
-  },
-  {
     "id": "cli.host.fault.tls_partial",
     "description": "Error of a remote plugin connection, the TLS settings are only partly set: cli.host.fault.tls_partial",
     "other": "TLS is half-configured: {{.Settings}} missing, set the CA, the certificate and the key together, or none of them for plaintext on loopback"
@@ -7901,14 +8116,9 @@
     "other": "the CA file {{.File}} holds no usable certificate"
   },
   {
-    "id": "cli.host.fault.authority_curve",
-    "description": "Error of a device command, the device authority is not on P-384",
-    "other": "the device authority is not on ECDSA P-384: revoke each paired device with `herrscher device revoke`, then restart the daemon"
-  },
-  {
     "id": "cli.host.fault.key_pin_missing",
-    "description": "Reply of a host command, a pinned host without its known_hosts file",
-    "other": "the host has a pinned key but its known_hosts file is missing: run `host trust` again"
+    "description": "Reply of a host command, a host without its pinned key or known_hosts file",
+    "other": "the host has no pinned key or no known_hosts file: run `host trust` again"
   },
   {
     "id": "cli.host.fault.binary_changed",
@@ -8085,11 +8295,6 @@
     "id": "cli.host.fault.load_unreadable",
     "description": "Message of host key pinning, project allow list or host load: cli.host.fault.load_unreadable",
     "other": "the load average could not be read"
-  },
-  {
-    "id": "cli.host.projects.unset",
-    "description": "Message of host key pinning, project allow list or host load: cli.host.projects.unset",
-    "other": "{{.Host}} has no project list, so every project is allowed: run host set {{.Host}} --allow-all-projects to say so, or --allow-project to restrict it"
   },
   {
     "id": "cli.host.approve.row",
@@ -8586,11 +8791,6 @@
     "id": "cli.spend.tool_output.calls_unmeasured",
     "description": "Usage report, per-tool table: the calls of a tool that reported a size, then how many of its calls did not report one",
     "other": "{{.Calls}} (not measured: {{.Unmeasured}})"
-  },
-  {
-    "id": "cli.state.incompatible",
-    "description": "Refusal of a state file this herrscher cannot read",
-    "other": "state {{.Path}} is not in the format this herrscher reads: delete that file, then start herrscher serve again to create a new state"
   },
   {
     "id": "cli.help.cmd.routes",
@@ -9723,11 +9923,6 @@
     "id": "cli.host.err.mcp_foreign",
     "description": "Reply of a host command, a provider configuration file that exists without a footprint of Herrscher is not overwritten",
     "other": "{{.Path}} exists and was not written by Herrscher; remove it or rename it, then start the session again"
-  },
-  {
-    "id": "cli.host.err.mcp_footprint",
-    "description": "Reply of a host command, the footprint file of the provider configuration files is in an incompatible format and is not migrated",
-    "other": "{{.Path}} is in a footprint format this version of Herrscher does not read: remove this file, then start the session again. Herrscher does not migrate it"
   },
   {
     "id": "cli.host.err.mcp_hand_edited",
@@ -10896,7 +11091,7 @@
   {
     "id": "cli.help.cmd.agent.set_budget",
     "description": "Help of the command agent set-budget",
-    "other": "set the cost cap of the sessions of an agent in dollars (session-cost), and its memory recall and skills budgets in estimated tokens (legacy flags, see set-memory-budget); a flag left out keeps its value"
+    "other": "set the cost cap of the sessions of an agent in dollars (session-cost); a flag left out keeps its value"
   },
   {
     "id": "cli.help.cmd.agent.set_memory_budget",

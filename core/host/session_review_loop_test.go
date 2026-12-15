@@ -414,35 +414,6 @@ func TestDeletedCommentDoesNotHideTheNextHumanComment(t *testing.T) {
 	}
 }
 
-func TestLegacyCountsConvertToMarksWithoutRedelivery(t *testing.T) {
-	st := reviewTestState(t)
-	recorder := &seedRecorder{accept: true}
-	loop, ref := reviewTestLoop(t, st, recorder.seed)
-	base := time.Now().Add(-time.Hour)
-	counted := contracts.ReviewThread{ID: "t1", Path: "main.go", Line: 4, Comments: []contracts.ReviewComment{
-		at(ownerActor(), "rename this", base),
-		at(memberActor("bob"), "later", base.Add(time.Second)),
-	}}
-	uncounted := contracts.ReviewThread{ID: "t2", Path: "other.go", Line: 1, Comments: []contracts.ReviewComment{
-		at(ownerActor(), "new thread", base.Add(2*time.Second)),
-	}}
-	if ok, err := st.CompareAndSetReviewPosition("main", state.ReviewPosition{}, state.ReviewPosition{Number: prTestNumber, Legacy: map[string]int{"t1": 2}}); err != nil || !ok {
-		t.Fatalf("legacy position = %v, %v, want written", ok, err)
-	}
-
-	loop.observe(t.Context(), "main", &fakePRForge{threadPages: [][]contracts.ReviewThread{{counted, uncounted}}}, ref)
-
-	if len(recorder.tasks) != 1 || !strings.Contains(recorder.tasks[0], "new thread") {
-		t.Fatalf("messages = %q, want only the thread the counts did not know", recorder.tasks)
-	}
-	if strings.Contains(recorder.tasks[0], "later") {
-		t.Fatalf("a comment already counted was handed again: %q", recorder.tasks[0])
-	}
-	if sess, _ := st.FindSession("main"); sess.ReviewSeen != nil {
-		t.Fatalf("legacy counts kept after the conversion: %v", sess.ReviewSeen)
-	}
-}
-
 func TestReplyKeepsItsPendingEntryWhenAnObserverClaimsFirst(t *testing.T) {
 	st := replyTestState(t)
 	recorder := &seedRecorder{accept: true}

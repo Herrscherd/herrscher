@@ -173,7 +173,7 @@ func TestSessionListEmptyAndPopulated(t *testing.T) {
 	if out, err := cli.Plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.Contains(out, "No active sessions") {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionListRun(context.Background(), args()))
@@ -187,7 +187,7 @@ func TestSessionListNeutralForTerminalHome(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "term-home", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "terminal/alpha-1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "terminal/alpha-1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionListRun(context.Background(), args()))
@@ -204,7 +204,7 @@ func TestSessionListNeutralForTerminalHome(t *testing.T) {
 
 func TestSessionWhoListsParticipants(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	jp := state.ParticipantsPath(h.PartDir(), "demo")
@@ -226,7 +226,7 @@ func TestSessionWhoListsParticipants(t *testing.T) {
 
 func TestSessionWhoEmpty(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli.Plain(h.sessionWhoRun(context.Background(), args("name", "demo")))

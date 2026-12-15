@@ -66,7 +66,7 @@ func TestAHeldSlotCountsUntilItIsConvertedOrReleased(t *testing.T) {
 
 func TestAFailedRecordGivesTheSlotBack(t *testing.T) {
 	st := NewState(t.TempDir() + "/state.json")
-	if err := st.AddSession(Session{Name: "run-a", Host: "build1"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "run-a", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	slot, err := st.ReserveHostSlot("build1", 2)
@@ -143,7 +143,7 @@ func TestAddHostRefusesAnExistingName(t *testing.T) {
 
 func TestResumeSessionInSlotConvertsThePlaceIntoTheSession(t *testing.T) {
 	st := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(Session{Name: "parked", Host: "build1", Archived: true}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "parked", Host: "build1", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	slot, err := st.ReserveHostSlot("build1", 1)
@@ -163,7 +163,7 @@ func TestResumeSessionInSlotConvertsThePlaceIntoTheSession(t *testing.T) {
 
 func TestResumeGivesBackTheResumedPlace(t *testing.T) {
 	st := NewState(t.TempDir() + "/state.json")
-	if err := st.AddSession(Session{Name: "parked", Host: "build1", Archived: true}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "parked", Host: "build1", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	slot, err := st.ReserveHostSlot("build1", 1)

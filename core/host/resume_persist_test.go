@@ -18,7 +18,7 @@ func TestResumeWhoseArchiveFlagCannotBePersistedStartsNoBridge(t *testing.T) {
 	name := "persist-fail-" + newTurnID()
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(statePath)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetArchived(name, true); err != nil {

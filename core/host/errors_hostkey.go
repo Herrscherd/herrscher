@@ -25,7 +25,7 @@ func withDetail(cause error, detail string) error {
 var (
 	errHostKeyMismatch    = localized.NewSentinel(clitext.HostFaultKeyMismatch, "the host key given does not match the one shown: nothing was registered")
 	errHostKeyChanged     = localized.NewSentinel(clitext.HostFaultKeyChanged, "the host key changed since it was confirmed: the host takes no session until its new key is trusted")
-	errHostKeyPinMissing  = localized.NewSentinel(clitext.HostFaultKeyPinMissing, "the host has a pinned key but its known_hosts file is missing: run `host trust` again")
+	errHostKeyPinMissing  = localized.NewSentinel(clitext.HostFaultKeyPinMissing, "the host has no pinned key or no known_hosts file: run `host trust` again")
 	errHostFull           = localized.NewSentinel(clitext.HostFaultHostFull, "the host is at its session limit")
 	errHostWaitLimit      = localized.NewSentinel(clitext.HostFaultWaitLimit, "the host stayed full past the wait limit")
 	errProjectNotAllowed  = localized.NewSentinel(clitext.HostFaultProjectDenied, "the project is not on the allowed list of the host")

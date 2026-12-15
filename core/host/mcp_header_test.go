@@ -61,7 +61,7 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 		{Name: headerOtherSession, ChannelID: "c-other", Vendor: backendfixture.Kind, Person: headerOtherPerson},
 	}
 	for idx := range sessions {
-		if err := store.AddSession(sessions[idx]); err != nil {
+		if err := store.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatalf("AddSession %s: %v", sessions[idx].Name, err)
 		}
 	}

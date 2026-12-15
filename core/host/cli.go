@@ -371,7 +371,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, localizeStateFormatError(cliMessages, lang, err)
+		return nil, localizeStoredInstanceError(cliMessages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = nonTerminalKinds(gws)
@@ -385,7 +385,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	announcer := stateAnnouncer{cliMessages: cliMessages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
 	instID, err := operatorInstanceID(messages, announcer, hostState, options)
 	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
-		return nil, localizeStateFormatError(cliMessages, lang, err)
+		return nil, localizeStoredInstanceError(cliMessages, lang, err)
 	}
 	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
 	if err != nil && !instanceUnset {

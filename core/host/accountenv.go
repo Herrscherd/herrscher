@@ -147,9 +147,6 @@ func mergeInto(dst, src map[string]string) {
 
 func persistedSessions(messages *hostMessages) ([]state.Session, error) {
 	persisted, err := state.ReadState(DefaultStatePath())
-	if _, refused := errors.AsType[*state.IncompatibleFormatError](err); refused {
-		return nil, err
-	}
 	if err != nil {
 		return nil, wrapHost(messages, err, "session.read", nil)
 	}

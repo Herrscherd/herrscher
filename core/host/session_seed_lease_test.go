@@ -32,7 +32,7 @@ func TestSeedTokenRefusesAContextThatNeverEnds(t *testing.T) {
 func TestLiveSessionAllowedAdmitsOnlyActiveSessions(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"live", "doomed"} {
-		if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name, Incarnation: name}); err != nil {
+		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name, Incarnation: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -53,7 +53,7 @@ func TestLiveSessionAllowedAdmitsOnlyActiveSessions(t *testing.T) {
 
 func TestSeedTokenIsRefusedForAnArchivedSession(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "doomed", ChannelID: "c-doomed", Incarnation: "doomed"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "doomed", ChannelID: "c-doomed", Incarnation: "doomed"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SetArchived("doomed", true); err != nil {

@@ -8,7 +8,7 @@ import (
 func TestSetResumeTokenPersists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.AddSession(Session{Name: "main"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "main"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetResumeToken("main", "sid-1"); err != nil {
@@ -33,7 +33,7 @@ func TestSetResumeTokenUnknownSessionIsNoop(t *testing.T) {
 
 func TestSetResumeTokenUnchangedIsNoop(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main", ResumeToken: "sid-1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main", ResumeToken: "sid-1"}, nil))
 	if err := s.SetResumeToken("main", "sid-1"); err != nil {
 		t.Fatalf("unchanged token must be a no-op, got %v", err)
 	}

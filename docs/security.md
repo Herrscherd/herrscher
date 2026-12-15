@@ -15,13 +15,11 @@ OpenSSH installed on the machine, and which stay outside what herrscher can cont
 | TLS links between herrscher processes | the device listener, the device pairing, renewal and the tailnet probe | `core/host`, `core/discovery` |
 | TLS clients of third-party services | the key proxy to the model providers, the attachment and price downloads, the forge sign-in flow and the OTLP exporter | `core/keyproxy`, `core/bridge`, `core/usage`, `core/internal/oauthflow`, `core/otelexport` |
 | Device authority | ECDSA P-384, certificates signed with SHA-384 | `core/internal/devices` |
-| Authority from before | an authority on P-256 with no paired device is replaced by a P-384 one at start, and the log says so. With paired devices it is refused with an error that gives the order to follow: revoke the paired devices, restart, which replaces the authority, then pair the devices again | `core/internal/devices`, [remote](remote.md) |
 | ssh key exchange | `mlkem768x25519-sha256,sntrup761x25519-sha512` on OpenSSH 9.9 and later, `sntrup761x25519-sha512@openssh.com` on 8.5 to 9.8 | `core/internal/runner`, on every `ssh`, `scp` and host key scan |
 | ssh host and login keys | `ssh-ed25519,rsa-sha2-512` only, which leaves out `ssh-rsa` (SHA-1) and the ECDSA keys | `core/internal/runner`, the same calls |
 | RSA host key size | an RSA host key under 3072 bits is refused when `host add` learns it | `core/internal/runner` and `core/host` |
 
-The version-dependent rules refuse instead of falling back: an old ssh stops with a typed error that names the fix, and
-an authority on P-256 stops with an error that names the fix when devices are paired to it.
+The version-dependent rules refuse instead of falling back: an old ssh stops with a typed error that names the fix.
 
 ## What depends on the system
 
@@ -43,11 +41,6 @@ The remote end matters too. Its sshd must accept one of the key exchanges above:
 `sntrup761x25519-sha512@openssh.com` by default, and 8.5 to 8.8 offer it only when configured. Its host key must be of
 type `ssh-ed25519` or an RSA key of at least 3072 bits. A host whose sshd only offers an ECDSA host key cannot be added
 until it offers one of those two.
-
-A host that was pinned earlier with an ECDSA key is refused too, with an error that names the fix. The ssh options
-herrscher passes no longer accept that key, so the connection fails with a host key verification error. The fix is to
-add an ed25519 host key to the host, then pin it again with `herrscher host trust`, giving the name of the host and the
-fingerprint it shows.
 
 The TLS key exchange `X25519MLKEM768` comes from the Go standard library the herrscher binary is built with, so a
 binary built with an older Go does not offer it. Between herrscher processes the policy offers no other curve, so two

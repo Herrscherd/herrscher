@@ -193,7 +193,7 @@ func prState(t *testing.T, dir, language string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Language: language}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir, Language: language}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st

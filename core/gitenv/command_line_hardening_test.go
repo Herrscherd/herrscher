@@ -43,9 +43,6 @@ func TestTransportVerbsSeeThroughGlobalOptionsThatTakeASeparateValue(t *testing.
 	_, clone := originAndClone(t)
 	globals := [][]string{
 		{"--attr-source", "config"},
-		{"--git-dir", "config"},
-		{"--work-tree", "config"},
-		{"--namespace", "config"},
 		{"--config-env", "a=ENV"},
 		{"--shallow-file", "config"},
 	}

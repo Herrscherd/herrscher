@@ -227,10 +227,24 @@ func TestPRGitOriginFailureKeepsGitsStderr(t *testing.T) {
 func shimGit(t *testing.T, script string) {
 	t.Helper()
 	shims := t.TempDir()
-	if err := os.WriteFile(filepath.Join(shims, "git"), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(shims, "git"), []byte("#!/bin/sh\n"+settingsProbeAnswersNoEntries+script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", shims+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+const settingsProbeAnswersNoEntries = "case \"$*\" in *--show-scope*) exit 1;; *ls-files*--stage*) exit 0;; esac\n"
+
+func TestPRGitKeepsASettingsRefusalApartFromGitsOwnFailure(t *testing.T) {
+	shims := t.TempDir()
+	if err := os.WriteFile(filepath.Join(shims, "git"), []byte("#!/bin/sh\nexit 128\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shims+string(os.PathListSeparator)+os.Getenv("PATH"))
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse", "--verify", "HEAD")
+	if _, failed := errors.AsType[prGitFailedError](err); failed || !clitext.IsGitRefusal(err) {
+		t.Fatalf("prGit with an unreadable settings probe = %v, want the gitenv refusal and no prGitFailedError", err)
+	}
 }
 
 func renderPRFailure(err error) string {

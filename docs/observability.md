@@ -324,7 +324,7 @@ total prices those turns from the transcripts, not from the ledger, and a row ca
 share of that total. A row is per session name: a name reused after its session is deleted
 adds the turns of both sessions into one row. The herrscher session transcripts are not
 read. Vendor sessions read from the vendor transcripts have no row, and the vendor
-transcripts still feed the period totals and the by-model figures, as before. The cache
+transcripts still feed the period totals and the by-model figures. The cache
 share is the cache read over the input of the session, the input, the cache read and the
 cache write together, as the period's cache share is. The rows are sorted by cost and the
 text views show the first eight, with a line for the sessions they leave out.
@@ -350,9 +350,8 @@ ledger with the cost of that turn. The average is that total over the turns of t
 that carry a measurement. It comes from the same ledger records as the cost of the row, and
 a name reused after a delete adds the measured turns of both sessions, as it adds the cost.
 
-A turn with no ledger record, such as one with no usage, is not counted. A record written
-before this version carries no measurement and is left out: a session whose turns all
-predate it reads `n/a`.
+A turn with no ledger record, such as one with no usage, is not counted. A record that
+carries no measurement is left out: a session whose turns carry none reads `n/a`.
 
 The tool output figure is an estimate too, marked `~`. A backend that fills the size of a
 tool result on its finished call gives the host the bytes of that result, the text blocks
@@ -392,9 +391,7 @@ since they come from the model records and not from the tool list.
 
 `--range` takes `24h`, `7d`, `30d` or `90d`, and `--account` and `--vendor` narrow the
 figures to one account or one vendor, with the same rule as for turns: a compaction is
-kept when its vendor and account match the filter. A compaction recorded before the
-account was stored has no account, so it is counted when no filter is set and left out
-by a filter it cannot match, as an unaccounted turn is. `--json` prints the same
+kept when its vendor and account match the filter. `--json` prints the same
 figures as structured data for a script.
 
 The turns read from the transcripts are priced from the LiteLLM price list. A request whose context (input, cache
@@ -468,8 +465,8 @@ is therefore priced at the standard cache-read rate even when the session ran fa
 
 A failed compaction keeps the class of its error in the ledger, never its text: an
 unknown error is recorded as `unknown failure`, a stage that failed without an error
-as `fell back`. `herrscher health` shows that class in words. A note written by an
-earlier version as free text is never shown: it reads as an unknown failure.
+as `fell back`. `herrscher health` shows that class in words. A note that is not one of
+the known classes reads as an unknown failure.
 
 ## Model routing
 
@@ -642,7 +639,7 @@ servers a session of that role keeps:
 ```
 
 The file is optional and off by default. Without it, for a session whose role has no
-entry, and for a session with no role, every server of `mcp.json` is kept, as before.
+entry, and for a session with no role, every server of `mcp.json` is kept.
 The role of a session is the delegation role the coordinator gives it: a session spawned
 by a lead is a `worker`, and a top-level session has no role. `worker` is the only role
 the provisioning assigns, so it is the only key the file accepts. Any other key (`lead`,

@@ -28,9 +28,7 @@ and it belongs to the projection: it is rewritten and pruned at session start, s
 hand-written should live there. The projection runs in both places a session starts: the
 hub of a long-running session and the one-shot run of `--print` or a seed, which projects
 into the session's worktree before its backend starts and builds its host-side engine on
-that worktree, not on the working directory of its process. An earlier release projected
-into `<workspace>/.herrscher/skills`; that directory is removed at the next projection
-that reads the vault, and kept when the vault cannot be read. Nothing is projected,
+that worktree, not on the working directory of its process. Nothing is projected,
 removed or handed to the vendor when `.herrscher`, `.herrscher/.claude` or one of the two
 skill roots is a symbolic link, since a repository could commit one that points outside
 the worktree. A skill whose directory is a symbolic link is skipped, and each `SKILL.md`
@@ -51,7 +49,7 @@ claiming one skill name is reported too, and the first claim keeps it.
 
 Your copies stay yours. A skill you edited is reported as **diverged** and left
 alone: a playbook is a file precisely so it can be edited where the agent runs.
-One still byte-identical to what an earlier release wrote is ours, and gets
+One still byte-identical to what herrscher last wrote is ours, and gets
 replaced, so a rewritten playbook actually reaches the agent instead of freezing
 at first install. The fingerprints live beside the skills in
 `.herrscher-shipped.json`, a file and not a directory, so `Discover` never
@@ -159,7 +157,7 @@ on every input turn, so an edit applies from the next turn on without restarting
 - `menuTokens` caps the menu, `expansionTokens` caps the active skill bodies, both in
   estimated tokens.
 - A missing file means **no budget**: the menu lists every skill and every body is injected
-  in full, exactly as before budgets existed. A symbolic link whose target is missing is not a
+  in full. A symbolic link whose target is missing is not a
   missing file: it is refused like any file that cannot be read.
 - The agents directory, `<agents>`, is checked first, with the same rules. A directory that does
   not exist at all means **no budget**. A directory that is a symbolic link to a missing target

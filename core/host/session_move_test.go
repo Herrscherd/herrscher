@@ -118,11 +118,11 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *move
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	for i := range hosts {
-		if err := st.AddHost(hosts[i]); err != nil {
+		if err := st.AddHost(pinnedForTest(hosts[i])); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddSession(sess); err != nil {
+	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 	f := &moveFixture{st: st, log: &moveLog{}}
@@ -158,7 +158,7 @@ func moveInput(name, host string) contracts.Input {
 }
 
 func banyanOnBox() state.Session {
-	return state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo"}
+	return state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo", Repo: "demo"}
 }
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
@@ -251,7 +251,7 @@ func TestMoveRefusesAFullDestination(t *testing.T) {
 
 func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
 	spare := provisioned("spare")
-	spare.Projects = []string{"other"}
+	spare.AllProjects, spare.Projects = false, []string{"other"}
 	f := newMoveFixture(t, banyanOnBox(), spare)
 	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
 		t.Fatalf("err = %v, want errProjectNotAllowed", err)

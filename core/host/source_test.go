@@ -9,7 +9,7 @@ import (
 func TestConfiguredSourcePrefersTheLiveStateOverConfig(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", dir)
-	writeSourceFile(t, filepath.Join(dir, "state.json"), `{"format":1,"source":"/live/checkout"}`)
+	writeSourceFile(t, filepath.Join(dir, "state.json"), `{"source":"/live/checkout"}`)
 	writeSourceFile(t, filepath.Join(dir, "config.json"), `{"source":"/config/checkout"}`)
 
 	got, err := ConfiguredSource()
@@ -24,7 +24,7 @@ func TestConfiguredSourcePrefersTheLiveStateOverConfig(t *testing.T) {
 func TestConfiguredSourceFallsBackToConfigWithoutALiveSource(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", dir)
-	writeSourceFile(t, filepath.Join(dir, "state.json"), `{"format":1}`)
+	writeSourceFile(t, filepath.Join(dir, "state.json"), `{}`)
 	writeSourceFile(t, filepath.Join(dir, "config.json"), `{"source":"/config/checkout"}`)
 
 	got, err := ConfiguredSource()

@@ -242,7 +242,7 @@ func TestUIContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(
 
 func TestTheLocalSocketLinkedToAPersonKeepsThatPersonsProfile(t *testing.T) {
 	dir := t.TempDir()
-	seeded, err := json.Marshal(&state.State{Format: state.CurrentFormat, People: []state.Person{{ID: "sam", Identities: []string{"chat:sam", authz.LocalPrincipal}}}})
+	seeded, err := json.Marshal(&state.State{People: []state.Person{{ID: "sam", Identities: []string{"chat:sam", authz.LocalPrincipal}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

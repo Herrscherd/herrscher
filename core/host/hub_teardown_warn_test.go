@@ -13,7 +13,7 @@ import (
 
 func TestAStuckTeardownWarnsOnceForItsWindow(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "slow", ChannelID: "c1", Incarnation: "slow"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "slow", ChannelID: "c1", Incarnation: "slow"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var warnings lockedBuffer

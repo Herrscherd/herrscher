@@ -5,15 +5,15 @@ import (
 	"testing"
 )
 
-func TestAPersonalProjectMigratesWithItsSessionsReposAndMemories(t *testing.T) {
+func TestAPersonalProjectKeepsItsSessionsReposAndMemoriesAcrossALoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	seeded := NewState(path)
-	must(t, seeded.AddSession(Session{
+	must(t, seeded.AddSessionInSlot(Session{
 		Name: "lead", Project: "neublox", Repo: "web", ChannelID: "1",
 		Agent: "builder", MemoryProject: "neublox-lore", MemoryAgent: "lead-agent", ProjectPinned: true,
-	}))
-	must(t, seeded.AddSession(Session{Name: "bob", Project: "neublox", Repo: "api", ChannelID: "2"}))
-	must(t, seeded.AddSession(Session{Name: "solo", Project: "api", ChannelID: "3"}))
+	}, nil))
+	must(t, seeded.AddSessionInSlot(Session{Name: "bob", Project: "neublox", Repo: "api", ChannelID: "2"}, nil))
+	must(t, seeded.AddSessionInSlot(Session{Name: "solo", Project: "api", ChannelID: "3"}, nil))
 	before, err := LoadState(path)
 	must(t, err)
 	wantLead, _ := before.FindSession("lead")
@@ -23,13 +23,13 @@ func TestAPersonalProjectMigratesWithItsSessionsReposAndMemories(t *testing.T) {
 	must(t, err)
 	lead, _ := back.FindSession("lead")
 	if lead.Project != "neublox" || lead.Repo != "web" || lead.Agent != "builder" || !lead.ProjectPinned {
-		t.Fatalf("session lead changed on migration: %+v", lead)
+		t.Fatalf("session lead changed across a load: %+v", lead)
 	}
 	if project, agent := lead.MemoryRoots(); project != wantProject || agent != wantAgent {
 		t.Fatalf("memory roots = %q %q, want %q %q", project, agent, wantProject, wantAgent)
 	}
 	if lead.MemoryProject != "neublox-lore" || lead.MemoryAgent != "lead-agent" {
-		t.Fatalf("memory of lead moved on migration: project %q agent %q", lead.MemoryProject, lead.MemoryAgent)
+		t.Fatalf("memory of lead moved across a load: project %q agent %q", lead.MemoryProject, lead.MemoryAgent)
 	}
 	bob, _ := back.FindSession("bob")
 	if bob.Repo != "api" {

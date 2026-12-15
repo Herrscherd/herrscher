@@ -64,17 +64,6 @@ func (s *State) scheduleProjectsLocked(sched schedule.Schedule) ([]int, error) {
 	return append(reached, pidx), nil
 }
 
-func (s *State) ensureScheduleCreatorsLocked() bool {
-	dirty := false
-	for idx := range s.Schedules {
-		if s.Schedules[idx].CreatedBy == "" {
-			s.Schedules[idx].CreatedBy = LocalPersonID
-			dirty = true
-		}
-	}
-	return dirty
-}
-
 // ErrScheduleExists reports an attempt to add a schedule under a name already taken.
 var ErrScheduleExists = errors.New("a schedule with this name already exists")
 

@@ -97,8 +97,7 @@ Gérer right on.
 
 Each share records its origin: `command` for a share made with `connection share`,
 `always` for an answer of "always" to an access question, and `chat` for an
-answer to a `connection request`. A share read from a state written before
-origins existed reads as `command`. `connection list --shared`
+answer to a `connection request`. `connection list --shared`
 prints the origin in its text and JSON forms, and never a token.
 
 A share belongs to the connection it names. Removing the connection, or a
@@ -305,7 +304,7 @@ A session bound to a token connection receives the token through the relayed
 calls described below, never in its environment, when the key proxy runs and the
 backend declares its upstream. Without the proxy, the session receives
 `CLAUDE_CODE_OAUTH_TOKEN` in its process environment. A session without a token
-connection keeps the local profile, as before. `connection remove` deletes the connection, then its token from
+connection keeps the local profile. `connection remove` deletes the connection, then its token from
 the vault; a refused removal keeps both. If the token cannot be deleted, the
 connection stays removed, the token stays in the vault, and the error prints the
 `herrscher vault rm claude-oauth.<identifier>` command that deletes it: nothing is
@@ -375,7 +374,7 @@ and the proxy substitutes the stored OAuth token as `Authorization: Bearer` on t
 way to the upstream. The journal names the connection, never the token. This
 applies when the key proxy runs and the backend declares both its upstream and its
 gateway; without the proxy, or for a backend that declares no upstream, the token
-goes into the session environment as before, and only for the owner or an
+goes into the session environment, and only for the owner or an
 `administrer` share: the proxy cannot narrow a raw token, so a narrower share is
 refused there with a message naming the connection. `connection remove` ends the grants
 of the connection, so a session that still holds the old grant is refused with a
@@ -414,8 +413,7 @@ of the connection, so a session that still holds the old grant is refused with a
   Since the client fields are bounded, every record of a relayed call fits in a
   line of 2 MiB, so the store never refuses one; a line that would exceed 2 MiB
   is refused anyway and the daemon logs a warning, so the journal stays readable.
-  A line longer than 2 MiB that a file holds anyway (written by an older build or
-  damaged) is skipped when reading, without loading it in memory: the other lines
+  A line longer than 2 MiB that a file holds anyway (damaged) is skipped when reading, without loading it in memory: the other lines
   are still read, and `connection log` notes how many were skipped.
 - **Verbs.** `connection log <type:name>` reads that journal. `--json` prints the
   records as a JSON array, and `--limit N` keeps only the last `N`. The text view

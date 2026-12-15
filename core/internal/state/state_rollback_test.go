@@ -14,10 +14,10 @@ import (
 
 func TestAddSessionRollsBackWhenTheWriteFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "lead", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil))
 	s.write = failEveryWrite
 
-	if err := s.AddSession(Session{Name: "bob", ChannelID: "2"}); !errors.Is(err, errInjectedSave) {
+	if err := s.AddSessionInSlot(Session{Name: "bob", ChannelID: "2"}, nil); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("AddSession = %v, want the save failure", err)
 	}
 	if _, ok := s.FindSession("bob"); ok {
@@ -130,7 +130,7 @@ func TestSetInstanceIDRollsBackSoTheIdStaysOpenWhenTheWriteFails(t *testing.T) {
 func newStateWithLead(t *testing.T) *State {
 	t.Helper()
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "lead", ChannelID: "1"}))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil))
 	return s
 }
 

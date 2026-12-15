@@ -171,7 +171,7 @@ func TestMCPDisableForSessionCutsTheServerAndRegeneratesTheSession(t *testing.T)
 	refresher := &fakeRefresher{}
 	cmds, store := scopeRegistry(t, fakeProbe("", false), refresher)
 	registerScopeDocs(t, cmds)
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runMCP(t, cmds, verbMCPDisable, map[string]string{paramName: "docs", paramSession: "s1"}); err != nil {
@@ -190,7 +190,7 @@ func TestMCPSessionCutIsRevertedWhenRegenerationFails(t *testing.T) {
 	refresher := &fakeRefresher{session: "s1", err: errors.New("regeneration refused")}
 	cmds, store := scopeRegistry(t, fakeProbe("", false), refresher)
 	registerScopeDocs(t, cmds)
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runMCP(t, cmds, verbMCPDisable, map[string]string{paramName: "docs", paramSession: "s1"}); err == nil {

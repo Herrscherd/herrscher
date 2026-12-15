@@ -153,8 +153,8 @@ func TestResultStatsWithoutNoticeRoundTrip(t *testing.T) {
 
 func TestResultWithoutStatsDecodesNilStats(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeSettingInvalid, Args: []contracts.Arg{contracts.Count(3)}}
-	legacy := mustResult(t, contracts.CompactResult{Notice: notice})
-	for _, frame := range []contracts.Event{legacy, mustResult(t, contracts.CompactResult{})} {
+	noticeOnly := mustResult(t, contracts.CompactResult{Notice: notice})
+	for _, frame := range []contracts.Event{noticeOnly, mustResult(t, contracts.CompactResult{})} {
 		got, err := DecodeResult(frame)
 		if err != nil {
 			t.Fatalf("DecodeResult(%q): %v", frame.Value, err)
@@ -165,7 +165,7 @@ func TestResultWithoutStatsDecodesNilStats(t *testing.T) {
 	}
 }
 
-func TestDecodeResultReadsAnOldBackendFrame(t *testing.T) {
+func TestDecodeResultOfANoticeOnlyFrame(t *testing.T) {
 	frame := contracts.Event{
 		T:      EventResult,
 		Text:   "compacté",
@@ -178,7 +178,7 @@ func TestDecodeResultReadsAnOldBackendFrame(t *testing.T) {
 		t.Fatalf("DecodeResult: %v", err)
 	}
 	if got.Stats != nil {
-		t.Fatalf("stats = %+v, want nil for a backend that sends no stats", got.Stats)
+		t.Fatalf("stats = %+v, want nil for a frame that carries no stats", got.Stats)
 	}
 	if got.Notice.Code != contracts.CodeSettingInvalid || len(got.Notice.Args) != 2 {
 		t.Fatalf("notice = %+v, want setting-invalid with two arguments", got.Notice)
@@ -194,7 +194,7 @@ func TestDecodeResultReadsAnOldBackendFrame(t *testing.T) {
 	}
 }
 
-func TestResultWithoutStatsWritesTheOldWireForm(t *testing.T) {
+func TestResultWithoutStatsWritesTheNoticeOnlyForm(t *testing.T) {
 	notice := contracts.Notice{Code: contracts.CodeSettingInvalid, Args: []contracts.Arg{
 		contracts.Text("Setting", "compactAt"),
 		contracts.Count(3),
@@ -231,14 +231,14 @@ func TestResultWithStatsWritesTheWireForm(t *testing.T) {
 	}
 }
 
-func TestDecodeResultReadsTheOldWireFormWithStats(t *testing.T) {
+func TestDecodeResultReadsStatsNextToTheNotice(t *testing.T) {
 	value := `{"code":7,"args":[{"name":"Setting","kind":1,"value":"compactAt"},{"name":"Count","kind":2,"value":3}],"stats":{"Stage":"backend","Outcome":"short","Calls":4,"Kept":1,"Truncated":2,"Pruned":1,"Pinned":3,"CharsBefore":9000,"CharsAfter":2000,"TokensRemoved":1800,"Requests":2,"RequestTokens":5000,"Duration":1500000000}}`
 	got, err := DecodeResult(contracts.Event{T: EventResult, Value: value, Text: "compacté", Tokens: 12_000, Done: true})
 	if err != nil {
 		t.Fatalf("DecodeResult: %v", err)
 	}
 	if got.Stats == nil || got.Stats.Stage != "backend" || got.Stats.Outcome != contracts.CompactShort || got.Stats.Duration != 1500*time.Millisecond || got.Stats.RequestTokens != 5_000 {
-		t.Fatalf("stats = %+v, want the backend stats of the old form", got.Stats)
+		t.Fatalf("stats = %+v, want the backend stats of the frame", got.Stats)
 	}
 	if got.Notice.Code != contracts.CodeSettingInvalid || len(got.Notice.Args) != 2 || got.Notice.Args[1].Value() != 3 {
 		t.Fatalf("notice = %+v, want setting-invalid with its arguments", got.Notice)

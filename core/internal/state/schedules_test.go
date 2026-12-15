@@ -85,7 +85,7 @@ func TestSchedulePauseAndStampPersist(t *testing.T) {
 
 func TestAStateFileWithoutSchedulesLoadsNone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(path, []byte(`{"format":1,"home":{},"sessions":[]}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"home":{},"sessions":[]}`), 0o600); err != nil {
 		t.Fatalf("seed state.json: %v", err)
 	}
 	s, err := LoadState(path)
@@ -101,7 +101,7 @@ func TestAScheduleReachingTwoProjectsIsManagedByWritersOfBoth(t *testing.T) {
 	st := newElementState(t)
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
 	must(t, st.AddProjectMember("shop", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()))
-	must(t, st.AddSession(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}))
+	must(t, st.AddSessionInSlot(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}, nil))
 	st.Schedules = append(st.Schedules, schedule.Schedule{Name: "both", Task: "t", Project: "herrscher", Session: "elsewhere"})
 	if _, err := st.SetSchedulePaused("both", true, PersonActor("bob")); !errors.Is(err, ErrProjectNotMember) {
 		t.Fatalf("a writer of one project paused a schedule reaching the other: err = %v, want ErrProjectNotMember", err)

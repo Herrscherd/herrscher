@@ -15,8 +15,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -124,7 +122,7 @@ func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state
 }
 
 func (p sessionPRs) addTo(reg *cli.Registry) error {
-	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.endVerb(reg))...)
+	return addVerbs(reg, append(p.issueVerbs(), p.openVerb(), p.statusVerb(), p.showVerb(), p.checksVerb(), p.commentsVerb(), p.replyVerb(), p.readyVerb(), p.resolveVerb(), p.commentLineVerb(), p.endVerb(reg), p.approveVerb(), p.requestChangesVerb(), p.mergeVerb())...)
 }
 
 func (p sessionPRs) openVerb() contracts.Cmd {
@@ -509,46 +507,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 }
 
 func (p sessionPRs) failure(language i18n.Language, err error) error {
-	var limited *contracts.ForgeRateLimitedError
-	var origin prOriginError
-	var redirection gitenv.RemoteRedirectionError
-	var gitFailed prGitFailedError
-	switch {
-	case errors.Is(err, errPRReplyRefused):
-		return p.messages.Failure(language, err, errPRReplyRefused.key, nil)
-	case errors.Is(err, context.DeadlineExceeded):
-		return p.messages.Failure(language, err, clitext.SessionPRTimedOut, nil)
-	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return p.messages.Failure(language, err, clitext.SessionPRNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	case errors.Is(err, contracts.ErrForgeUnauthorized):
-		return p.messages.Failure(language, err, clitext.SessionPRUnauthorized, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	case errors.As(err, &limited):
-		return p.messages.Failure(language, err, clitext.SessionPRRateLimited, clitext.Params{clitext.ParamReset: resetText(limited.Reset)})
-	case errors.Is(err, contracts.ErrForgeWrongHost):
-		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, clitext.Params{clitext.ParamHost: forgeport.DefaultHost()})
-	case errors.Is(err, forgeport.ErrNoPlugin):
-		return p.messages.Failure(language, err, clitext.SessionPRForgeMissing, nil)
-	case errors.Is(err, forge.ErrTooManyPages):
-		return p.messages.Failure(language, err, clitext.SessionPRPagesExceeded, clitext.Params{clitext.ParamPages: forge.MaxPages})
-	case errors.Is(err, errPRNoBase):
-		return p.messages.Failure(language, err, errPRNoBase.key, nil)
-	case errors.As(err, &origin):
-		return p.originFailure(language, origin)
-	case errors.As(err, &redirection):
-		return p.messages.Failure(language, err, clitext.SessionPRRedirected, nil)
-	case errors.As(err, &gitFailed) && gitFailed.output != "":
-		return p.messages.Failure(language, err, clitext.SessionPRGitFailed, clitext.Params{clitext.ParamOutput: escapeLine(gitFailed.output)})
-	case errors.As(err, &gitFailed):
-		return p.messages.Failure(language, err, clitext.SessionPRGitExited, clitext.Params{clitext.ParamCode: gitFailed.code})
-	}
-	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
-}
-
-func (p sessionPRs) originFailure(language i18n.Language, origin prOriginError) error {
-	if errors.Is(origin.cause, errPRNoOrigin) {
-		return p.messages.Failure(language, origin, clitext.SessionPRNoOrigin, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
-	}
-	return p.messages.Failure(language, origin, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.reason())})
+	return p.faultError(language, err, prFacts{})
 }
 
 func compareThreads(a, b contracts.ReviewThread) int {

@@ -23,6 +23,7 @@ var (
 
 type sessionTable struct {
 	mu           sync.Mutex
+	rebindMu     sync.Mutex
 	access       *accessTable
 	liveness     func() (map[string]bool, error)
 	transcriptTs func(name string) string
@@ -92,6 +93,8 @@ func (t *sessionTable) register(name string, driver *sessionDriver) {
 }
 
 func (t *sessionTable) Rebind(store *state.State, name string) bool {
+	t.rebindMu.Lock()
+	defer t.rebindMu.Unlock()
 	t.mu.Lock()
 	driver, live := t.m[name]
 	gateways := t.gateways
@@ -290,7 +293,8 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		driver.tellAllGateways(notice)
 		return func(context.Context) {}
 	}
-	reserved, err := ledger.reserve(driver.gatewayRecords(abandon))
+	gateways := driver.noticeGateways()
+	reserved, err := ledger.reserve(driver.gatewayRecords(gateways, abandon))
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
 		driver.tellAllGateways(notice)
@@ -302,7 +306,7 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		defer close(recorded)
 		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
 		defer cancel()
-		posts = driver.postRecordedToGateways(postCtx, notice, abandon)
+		posts = driver.postRecordedToGateways(postCtx, gateways, notice, abandon)
 		if err := ledger.settle(reserved, posts); err != nil {
 			slog.Warn("the ledger of the posts for the gateways was not updated", "err", err)
 		}

@@ -146,9 +146,9 @@ func (d *sessionDriver) gatewayConversation(gateway contracts.GatewaySet) contra
 	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
 }
 
-func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostRecord {
+func (d *sessionDriver) gatewayRecords(gateways []contracts.GatewaySet, abandon abandonedWait) []operatorPostRecord {
 	var records []operatorPostRecord
-	for _, gateway := range d.boundGateways() {
+	for _, gateway := range gateways {
 		if gateway.Gateway == nil {
 			continue
 		}
@@ -158,9 +158,9 @@ func (d *sessionDriver) gatewayRecords(abandon abandonedWait) []operatorPostReco
 	return records
 }
 
-func (d *sessionDriver) postRecordedToGateways(ctx context.Context, notice contracts.Notice, abandon abandonedWait) []operatorPost {
+func (d *sessionDriver) postRecordedToGateways(ctx context.Context, gateways []contracts.GatewaySet, notice contracts.Notice, abandon abandonedWait) []operatorPost {
 	var posts []operatorPost
-	for _, gateway := range d.boundGateways() {
+	for _, gateway := range gateways {
 		if gateway.Gateway == nil {
 			continue
 		}

@@ -8,7 +8,7 @@ import (
 func TestSetSessionLanguagePersists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.AddSession(Session{Name: "main"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "main"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	found, err := s.SetSessionLanguage("main", "fr")

@@ -274,7 +274,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if seen.Fingerprint == confirmed.Fingerprint {
 		t.Fatal("the restarted host must present a new key for the test to mean anything")
 	}
-	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
+	host := state.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
 	run, err := runnerFor(newHostMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), host)
 	if err != nil {
 		t.Fatal(err)
@@ -309,8 +309,8 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
-	p := placerWithLayout(t, host, "", layout)
+	host := state.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
+	p := productionPlacerWithLayout(t, host, layout)
 	slot, err := p.Ready(t.Context(), "build1")
 	if err != nil {
 		t.Fatalf("the recorded binary must be admitted, got %v", err)

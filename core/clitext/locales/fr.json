@@ -522,7 +522,7 @@
   {
     "id": "cli.bridge.flag.model",
     "description": "Aide de l'option --model de bridge",
-    "other": "identifiant de modèle du catalogue (voir `herrscher models list`) ; vide = chemin historique, le modèle passe dans --cmd"
+    "other": "identifiant de modèle du catalogue (voir `herrscher models list`) ; vide = le modèle passe dans --cmd"
   },
   {
     "id": "cli.bridge.flag.account",
@@ -1335,11 +1335,6 @@
     "id": "cli.session.watch.bad_since",
     "description": "Error of session watch when --since is not a seq number",
     "other": "--since {{.Arg}} n'est pas un numéro de seq : donne le seq du dernier événement vu"
-  },
-  {
-    "id": "cli.session.watch.old_daemon",
-    "description": "Error of session watch when the daemon sends events without a seq",
-    "other": "le daemon ne numérote pas ses événements : redémarrez-le pour utiliser session watch"
   },
   {
     "id": "cli.session.watch.bad_history",
@@ -4517,9 +4512,19 @@
     "other": "refusé : l'option git {{.Option}} n'est pas connue de herrscher, elle pourrait masquer la commande lancée"
   },
   {
+    "id": "cli.worktree.git_redirect_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_redirect_refused)",
+    "other": "refusé : {{.Option}} ferait pointer git vers un autre dépôt, une autre arborescence, un autre espace de noms ou un autre préfixe de chemin que celui que herrscher protège"
+  },
+  {
     "id": "cli.worktree.git_verb_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
     "other": "refusé : {{.Verb}} n'est pas une commande autorisée par herrscher, git pourrait la lancer comme alias, aide ou programme"
+  },
+  {
+    "id": "cli.worktree.git_worktree_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "other": "refusé : le dépôt définit core.worktree vers un autre dossier, git travaillerait donc dans ce dossier à la place"
   },
   {
     "id": "cli.worktree.git_environment_refused",
@@ -6337,8 +6342,8 @@
   },
   {
     "id": "cli.connect.logout_revoke",
-    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur le forge",
-    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur le forge, ouvrez {{.URL}}"
+    "description": "Rappel affiché après la déconnexion : le jeton enregistré n'est pas révoqué sur la forge",
+    "other": "La déconnexion ne révoque pas le jeton enregistré. Pour révoquer l'application herrscher sur la forge, ouvrez {{.URL}}"
   },
   {
     "id": "cli.health.group.forge",
@@ -6650,6 +6655,66 @@
     "id": "cli.session.commit.failed",
     "description": "Erreur : git n'a pas pu créer le commit",
     "other": "git n'a pas pu committer les changements de la session {{.Name}}"
+  },
+  {
+    "id": "cli.help.cmd.session.revert",
+    "description": "Aide de la commande session revert",
+    "other": "remettre un fichier suivi d'une session à son dernier commit, seulement si son contenu porte encore l'empreinte donnée avec --hash ; les fichiers non suivis ne sont jamais touchés"
+  },
+  {
+    "id": "cli.help.param.session.revert.name",
+    "description": "Aide du paramètre --name de la commande session revert",
+    "other": "nom de la session"
+  },
+  {
+    "id": "cli.help.param.session.revert.path",
+    "description": "Aide du paramètre --path de la commande session revert",
+    "other": "chemin du fichier, relatif au dossier de la session"
+  },
+  {
+    "id": "cli.help.param.session.revert.hash",
+    "description": "Aide du paramètre --hash de la commande session revert",
+    "other": "git hash-object du fichier tel qu'affiché avant l'annulation ; l'annulation est refusée si le fichier a changé depuis"
+  },
+  {
+    "id": "cli.session.revert.bad_path",
+    "description": "Erreur : le chemin est vide, absolu, contient .. ou sort du dossier de la session",
+    "other": "session {{.Name}} : le chemin {{.Path}} est refusé, il doit être relatif au dossier de la session et y rester"
+  },
+  {
+    "id": "cli.session.revert.git_dir",
+    "description": "Erreur : le chemin est dans un dossier .git",
+    "other": "session {{.Name}} : le chemin {{.Path}} est dans un dossier .git et il est refusé"
+  },
+  {
+    "id": "cli.session.revert.bad_hash",
+    "description": "Erreur : l'empreinte n'est pas un identifiant d'objet git",
+    "other": "session {{.Name}} : l'empreinte de {{.Path}} n'est pas un identifiant d'objet git, rien n'a été annulé"
+  },
+  {
+    "id": "cli.session.revert.absent",
+    "description": "Erreur : le chemin n'est pas un fichier régulier du dossier de la session",
+    "other": "session {{.Name}} : {{.Path}} n'est pas un fichier régulier du dossier de la session, rien n'a été annulé"
+  },
+  {
+    "id": "cli.session.revert.symlink",
+    "description": "Erreur : un lien symbolique est sur le chemin",
+    "other": "session {{.Name}} : {{.Path}} passe par un lien symbolique, les liens symboliques ne sont jamais annulés"
+  },
+  {
+    "id": "cli.session.revert.untracked",
+    "description": "Erreur : le chemin n'est pas suivi par le dernier commit",
+    "other": "session {{.Name}} : {{.Path}} n'est pas suivi par le dernier commit, il ne peut pas y être remis ; rien n'a été touché"
+  },
+  {
+    "id": "cli.session.revert.stale",
+    "description": "Erreur : le fichier a changé depuis la lecture de son empreinte",
+    "other": "session {{.Name}} : {{.Path}} a changé depuis sa lecture, l'annulation est refusée et le fichier est intact"
+  },
+  {
+    "id": "cli.session.revert.failed",
+    "description": "Erreur : git n'a pas pu restaurer le fichier",
+    "other": "git n'a pas pu annuler {{.Path}} dans la session {{.Name}}"
   },
   {
     "id": "cli.help.cmd.session.push",
@@ -6977,6 +7042,31 @@
     "other": "la commande pull request a échoué : {{.Err}}"
   },
   {
+    "id": "cli.session.pr.forbidden",
+    "description": "Échec : la forge a refusé l'action faute de droits",
+    "other": "la forge a refusé l'accès : ce compte n'a pas les droits pour cette action"
+  },
+  {
+    "id": "cli.session.pr.forge_not_found",
+    "description": "Échec : la forge n'a pas cette pull request ni cette ressource",
+    "other": "la forge ne trouve pas cette pull request ni cette ressource"
+  },
+  {
+    "id": "cli.session.pr.repository_refused",
+    "description": "Échec : le dépôt est fermé à herrscher",
+    "other": "ce dépôt est fermé à herrscher : aucune pull request ne peut s'ouvrir ici"
+  },
+  {
+    "id": "cli.session.pr.origin_invalid",
+    "description": "Échec : le remote origin n'est pas une référence de dépôt",
+    "other": "la référence du remote origin n'est pas un dépôt valide"
+  },
+  {
+    "id": "cli.session.pr.record_mismatch",
+    "description": "Échec : la pull request enregistrée diffère de celle de la forge",
+    "other": "la pull request enregistrée ne correspond pas à celle que la forge a renvoyée"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Repli pour une valeur d'énumération que ce build ne connaît pas",
     "other": "valeur inconnue {{.Value}}"
@@ -6998,7 +7088,7 @@
   },
   {
     "id": "cli.session.ci.no_log",
-    "description": "Remplacement du journal d'un check en échec quand le forge n'en donne aucun",
+    "description": "Remplacement du journal d'un check en échec quand la forge n'en donne aucun",
     "other": "Le forge ne donne aucun journal lisible pour ce check. Travaillez à partir de la page du check et de son nom."
   },
   {
@@ -7115,11 +7205,6 @@
     "id": "cli.worktree.instance_invalid",
     "description": "Refus du verbe worktree : l'id d'instance passé par le daemon qui pilote est vide ou invalide",
     "other": "worktree : --instance {{.Value}} n'est pas un id d'instance valide (lettres minuscules, chiffres et tirets, 16 caractères au plus, sans tiret en tête), et un id vide bâtirait les chemins et branches d'un daemon sans id d'instance ; le daemon qui pilote cet hôte est plus ancien que ce herrscher, donc mettez-le à jour, puis réessayez"
-  },
-  {
-    "id": "cli.authority.replaced",
-    "description": "Avis du démarrage de l'autorité des appareils, une autorité P-256 sans appareil appairé a été remplacée par une P-384",
-    "other": "herrscher : l'autorité des appareils était en ECDSA P-256 sans aucun appareil appairé : elle a été remplacée par une nouvelle autorité ECDSA P-384, l'ancienne autorité P-256 n'existe plus"
   },
   {
     "id": "cli.instance.generated",
@@ -7492,6 +7577,161 @@
     "other": "réponse postée dans un fil de revue de la pull request #{{.Number}}"
   },
   {
+    "id": "cli.help.cmd.session.pr.ready",
+    "description": "Help of the command session pr ready",
+    "other": "passer la pull request brouillon d'une session en prête pour revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.resolve",
+    "description": "Help of the command session pr resolve",
+    "other": "résoudre un fil de revue de la pull request d'une session"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.comment_line",
+    "description": "Help of the command session pr comment-line",
+    "other": "commenter une ligne du diff de la pull request d'une session, sur la tête connue de la session"
+  },
+  {
+    "id": "cli.help.param.session.pr.path",
+    "description": "Help of the parameter path of session pr comment-line",
+    "other": "le chemin du fichier dans le diff, relatif à la racine du dépôt"
+  },
+  {
+    "id": "cli.help.param.session.pr.line",
+    "description": "Help of the parameter line of session pr comment-line",
+    "other": "le numéro de la ligne dans le fichier, à partir de 1"
+  },
+  {
+    "id": "cli.help.param.session.pr.side",
+    "description": "Help of the parameter side of session pr comment-line",
+    "other": "le côté du diff où la ligne est lue : left ou right (right par défaut)"
+  },
+  {
+    "id": "cli.help.param.session.pr.line_body",
+    "description": "Help of the parameter body of session pr comment-line",
+    "other": "le commentaire, en Markdown"
+  },
+  {
+    "id": "cli.session.pr.marked_ready",
+    "description": "Reply of session pr ready",
+    "other": "pull request #{{.Number}} prête pour revue"
+  },
+  {
+    "id": "cli.session.pr.thread_resolved",
+    "description": "Reply of session pr resolve",
+    "other": "fil de revue résolu dans la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.line_commented",
+    "description": "Reply of session pr comment-line",
+    "other": "ligne {{.Path}}:{{.Line}} commentée dans la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.comment_empty",
+    "description": "Error: un commentaire de ligne n'a pas de texte",
+    "other": "un commentaire de ligne a besoin d'un texte : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_path_invalid",
+    "description": "Error: le chemin d'un commentaire de ligne n'est pas un chemin relatif dans le dépôt",
+    "other": "{{.Value}} n'est pas un chemin relatif dans le dépôt : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_line_invalid",
+    "description": "Error: la ligne d'un commentaire de ligne n'est pas un nombre à partir de 1",
+    "other": "une ligne est un nombre à partir de 1, pas {{.Value}} : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.diff_side_invalid",
+    "description": "Error: le côté d'un commentaire de ligne n'est ni left ni right",
+    "other": "un côté du diff est left ou right, pas {{.Value}} : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.ref_invalid",
+    "description": "Error: le fil à résoudre est absent ou n'est pas un identifiant de fil",
+    "other": "un identifiant de fil est nécessaire pour résoudre un fil : rien n'a été envoyé"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.approve",
+    "description": "Help of the command session pr approve",
+    "other": "approuver la pull request d'une session par une revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.request_changes",
+    "description": "Help of the command session pr request-changes",
+    "other": "demander des modifications sur la pull request d'une session, avec le texte de la revue"
+  },
+  {
+    "id": "cli.help.cmd.session.pr.merge",
+    "description": "Help of the command session pr merge",
+    "other": "fusionner la pull request d'une session par un commit de fusion, sur la tête que --confirm donne"
+  },
+  {
+    "id": "cli.help.param.session.pr.verdict_body",
+    "description": "Help of the parameter body of session pr approve and request-changes",
+    "other": "le texte de la revue, en Markdown (obligatoire pour request-changes)"
+  },
+  {
+    "id": "cli.help.param.session.pr.confirm",
+    "description": "Help of the parameter confirm of session pr merge",
+    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+  },
+  {
+    "id": "cli.session.pr.approved",
+    "description": "Reply of session pr approve",
+    "other": "pull request #{{.Number}} approuvée"
+  },
+  {
+    "id": "cli.session.pr.changes_requested",
+    "description": "Reply of session pr request-changes",
+    "other": "modifications demandées sur la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.merged",
+    "description": "Reply of session pr merge",
+    "other": "pull request #{{.Number}} fusionnée par un commit de fusion"
+  },
+  {
+    "id": "cli.session.pr.head_moved",
+    "description": "Error: the head of the pull request is no longer the one the action named",
+    "other": "la tête de la pull request #{{.Number}} n'est plus {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_changed",
+    "description": "Erreur : la fusion a constaté que la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
+    "other": "la tête de la pull request #{{.Number}} est {{.Live}}, pas {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
+  },
+  {
+    "id": "cli.session.pr.head_unrecorded",
+    "description": "Error: the session records no head for its pull request",
+    "other": "la pull request #{{.Number}} n'a pas de tête enregistrée : lance d'abord session pr status, rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_unconfirmed",
+    "description": "Error: session pr merge ran without a valid --confirm head",
+    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+  },
+  {
+    "id": "cli.session.pr.merge_refused",
+    "description": "Error: the forge refused the merge with the state of the pull request",
+    "other": "la forge a refusé la fusion de la pull request #{{.Number}} : elle est {{.Merge}}"
+  },
+  {
+    "id": "cli.session.pr.review_body_required",
+    "description": "Error: session pr request-changes ran with no text",
+    "other": "une demande de modifications exige un texte : rien n'a été envoyé à la pull request #{{.Number}}"
+  },
+  {
+    "id": "cli.session.pr.write_refused",
+    "description": "Error: the forge refused the review or the merge as invalid",
+    "other": "la forge a refusé l'écriture sur la pull request #{{.Number}} comme invalide"
+  },
+  {
+    "id": "cli.session.pr.review_unsupported",
+    "description": "Error: the forge plugin cannot move a pull request through review",
+    "other": "la forge {{.Forge}} ne permet pas de revoir une pull request depuis herrscher"
+  },
+  {
     "id": "cli.health.facts.rtk",
     "description": "Faits de la sonde rtk quand rtk est installé",
     "other": "rtk {{.Version}} : les agents peuvent faire condenser leur sortie Bash par rtk, désactivé par défaut et par agent"
@@ -7751,11 +7991,6 @@
     "other": "l'hôte {{.Host}} : le processeur et la RAM n'ont pas pu être lus, les derniers chiffres mesurés sont conservés"
   },
   {
-    "id": "cli.host.key.unpinned",
-    "description": "Reply of host check, a host without a pinned key",
-    "other": "l'hôte {{.Host}} n'a pas de clé d'hôte épinglée : vérifiez {{.Fingerprint}} sur la machine, puis lancez `host trust {{.Host}} --host-key {{.Fingerprint}}`"
-  },
-  {
     "id": "cli.host.key.changed",
     "description": "Reply of host check, a host key that differs from the pinned one",
     "other": "la clé d'hôte de {{.Host}} est passée de {{.Pinned}} à {{.Fingerprint}} : l'hôte n'accepte plus de session. Vérifiez le changement, puis lancez `host trust {{.Host}} --host-key {{.Fingerprint}}` pour l'accepter"
@@ -7766,19 +8001,9 @@
     "other": "clé épinglée"
   },
   {
-    "id": "cli.host.key.state_not_pinned",
-    "description": "Word of host list, a host without a pinned key",
-    "other": "clé non épinglée"
-  },
-  {
     "id": "cli.host.key.state_blocked",
     "description": "Word of host list, a host blocked by a changed key",
     "other": "clé changée, hôte bloqué"
-  },
-  {
-    "id": "cli.host.binary.unrecorded",
-    "description": "Reply of host check and warning, a binary without a recorded digest",
-    "other": "le binaire herrscher de {{.Host}} n'a pas d'empreinte enregistrée : lancez `host provision {{.Host}}` pour l'enregistrer"
   },
   {
     "id": "cli.host.sessions.line",
@@ -7821,11 +8046,6 @@
     "other": "hôte {{.Host}} mis à jour"
   },
   {
-    "id": "cli.host.warn.unpinned",
-    "description": "Warning when a session starts on a host without a pinned key",
-    "other": "l'hôte {{.Host}} n'a pas de clé d'hôte épinglée : ses connexions suivent les défauts ssh jusqu'à un `host trust`"
-  },
-  {
     "id": "cli.host.fault.key_mismatch",
     "description": "Reply of a host command, the host key given does not match the one shown",
     "other": "la clé d'hôte donnée ne correspond pas à celle affichée : rien n'a été enregistré"
@@ -7861,11 +8081,6 @@
     "other": "l'hôte n'offre ni clé d'hôte ed25519 ni clé RSA d'au moins 3072 bits : ajoutez-lui une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
   },
   {
-    "id": "cli.host.fault.pinned_ecdsa",
-    "description": "Reply of a host command, the host is pinned with an ECDSA key that herrscher no longer accepts",
-    "other": "l'hôte est épinglé avec une clé d'hôte ECDSA, que herrscher n'accepte plus : ajoutez à l'hôte une clé ed25519, puis réapprenez-le avec `herrscher host trust`, en donnant le nom de l'hôte et l'empreinte qu'il affiche"
-  },
-  {
     "id": "cli.host.fault.tls_partial",
     "description": "Erreur de connexion à un plugin distant, les réglages TLS ne sont renseignés qu'en partie : cli.host.fault.tls_partial",
     "other": "TLS est configuré à moitié : {{.Settings}} manque ; renseignez ensemble l'autorité (CA), le certificat et la clé, ou aucun des trois pour un loopback en clair"
@@ -7876,14 +8091,9 @@
     "other": "le fichier de CA {{.File}} ne contient aucun certificat utilisable"
   },
   {
-    "id": "cli.host.fault.authority_curve",
-    "description": "Error of a device command, the device authority is not on P-384",
-    "other": "l'autorité des appareils n'est pas en ECDSA P-384 : révoquez chaque appareil appairé avec `herrscher device revoke`, puis redémarrez le daemon"
-  },
-  {
     "id": "cli.host.fault.key_pin_missing",
-    "description": "Reply of a host command, a pinned host without its known_hosts file",
-    "other": "l'hôte a une clé épinglée mais son fichier known_hosts manque : relancez `host trust`"
+    "description": "Reply of a host command, a host without its pinned key or known_hosts file",
+    "other": "l'hôte n'a pas de clé épinglée ou son fichier known_hosts manque : relancez `host trust`"
   },
   {
     "id": "cli.host.fault.binary_changed",
@@ -8060,11 +8270,6 @@
     "id": "cli.host.fault.load_unreadable",
     "description": "Message of host key pinning, project allow list or host load: cli.host.fault.load_unreadable",
     "other": "la charge moyenne n'a pas pu être lue"
-  },
-  {
-    "id": "cli.host.projects.unset",
-    "description": "Message of host key pinning, project allow list or host load: cli.host.projects.unset",
-    "other": "{{.Host}} n'a pas de liste de projets, donc tous les projets sont autorisés (host set {{.Host}} --allow-all-projects le confirme, --allow-project le restreint)"
   },
   {
     "id": "cli.host.approve.row",
@@ -8561,11 +8766,6 @@
     "id": "cli.spend.tool_output.calls_unmeasured",
     "description": "Rapport d'usage, tableau par outil : les appels d'un outil ayant annoncé une taille, puis combien de ses appels n'en ont pas annoncé",
     "other": "{{.Calls}} (non mesurés : {{.Unmeasured}})"
-  },
-  {
-    "id": "cli.state.incompatible",
-    "description": "Refus d'un fichier d'état que ce herrscher ne sait pas lire",
-    "other": "l'état {{.Path}} n'est pas au format que ce herrscher lit : supprimez ce fichier, puis relancez herrscher serve pour en créer un neuf"
   },
   {
     "id": "cli.help.cmd.routes",
@@ -9698,11 +9898,6 @@
     "id": "cli.host.err.mcp_foreign",
     "description": "Réponse d'une commande de l'hôte, un fichier de configuration du fournisseur qui existe sans empreinte de Herrscher n'est pas écrasé",
     "other": "{{.Path}} existe et n'a pas été écrit par Herrscher ; retirez-le ou renommez-le, puis relancez la session"
-  },
-  {
-    "id": "cli.host.err.mcp_footprint",
-    "description": "Réponse d'une commande de l'hôte, le fichier d'empreintes des fichiers de configuration du fournisseur est dans un format incompatible et n'est pas migré",
-    "other": "{{.Path}} est dans un format d'empreintes que cette version de Herrscher ne lit pas : retirez ce fichier, puis relancez la session. Herrscher ne le migre pas"
   },
   {
     "id": "cli.host.err.mcp_hand_edited",
@@ -10886,7 +11081,7 @@
   {
     "id": "cli.help.cmd.agent.set_budget",
     "description": "Aide de la commande agent.set-budget",
-    "other": "régler le plafond de coût des sessions d'un agent en dollars (session-cost), et ses budgets de rappel mémoire et de compétences en jetons estimés (drapeaux historiques, voir set-memory-budget) ; un drapeau absent garde sa valeur"
+    "other": "régler le plafond de coût des sessions d'un agent en dollars (session-cost) ; un drapeau absent garde sa valeur"
   },
   {
     "id": "cli.help.cmd.agent.set_memory_budget",

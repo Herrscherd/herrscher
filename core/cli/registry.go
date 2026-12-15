@@ -371,14 +371,7 @@ func hasPrefix(args, path []string) bool {
 //
 // parse takes the token after a flag as that flag's value only when it does not
 // itself begin with "--", so a value that does needs the inline "--name=value"
-// form. Free text is where this happens: a task, a typed message, anything an
-// operator or an agent wrote rather than chose.
-//
-// The inline form is used only where it is needed, and that restraint is the
-// point. The two-token form is what every released daemon parses, and an
-// attached CLI dials a daemon it may predate; switching every argv to a shape an
-// older parser reads as one unknown flag would break every message to buy back
-// the one that was already broken.
+// form. The two-token form is used for every other value.
 func FlagArg(name, value string) []string {
 	if strings.HasPrefix(value, "--") {
 		return []string{"--" + name + "=" + value}

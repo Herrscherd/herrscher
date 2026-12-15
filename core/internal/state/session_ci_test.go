@@ -11,7 +11,7 @@ func loadWithSession(t *testing.T) *State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(Session{Name: "alpha", PullRequestHeadSHA: "a"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "alpha", PullRequestHeadSHA: "a"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st

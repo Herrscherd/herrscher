@@ -60,8 +60,7 @@ one, the branch `HEAD` was on when the worktree was made, or its commit when
 `HEAD` was detached. `baseSource` is then `recorded`. When the requested base
 is not applied, because the session's branch or worktree already existed or the
 directory is not a git repository, nothing is recorded and the create reply says
-so. A session with no recorded base, including one created before the base was
-recorded, falls back to the repository's default branch on each call,
+so. A session with no recorded base falls back to the repository's default branch on each call,
 `origin/HEAD` when it is set, otherwise the local `main` or `master`, and
 `baseSource` is `inferred`. A base starting with a dash is refused, at creation
 and when reading, because git would read it as an option. The comparison starts
@@ -134,6 +133,29 @@ repository without one refuses the commit. Nothing is committed when the chosen
 paths have no change. The answer is JSON with the session name, the short SHA
 and the subject of the new commit.
 
+`herrscher session revert --name <session> --path <file> --hash <fingerprint>`
+puts one tracked file back to its last commit, in the index and in the worktree.
+The fingerprint is the `git hash-object` of the file's current content, as the
+caller read it: the daemon recomputes it and refuses the revert, touching
+nothing, when the file changed since. The check protects against a stale view
+of the session, not against an agent that rewrites the file while the revert
+runs: the fingerprint check and the restore are two git calls, not one atomic
+step. A repository whose local or worktree configuration sets `core.worktree`
+to a directory other than its own is refused by every session git command, so
+git never works in a directory other than the repository's own working tree.
+The check follows symbolic links: a `.git` that links to a git directory outside
+the working tree, whose `core.worktree` leaves the working tree, is refused the
+same way. A `.git` file that links to a target outside the working tree is refused
+as unreadable settings. A `.git` that is neither a directory nor a regular file
+(a named pipe, for example) is refused without being opened, and a `.git` file
+larger than 4 KiB is refused without being read in full.
+The path is relative to the session
+folder and must not be absolute, contain `..`, lead into `.git`, or go through
+a symbolic link. A file the last commit does not track is refused rather than
+deleted, because deleting unsaved work cannot be undone. A tracked file that is
+missing from the worktree is refused too. The verb needs the write level of the
+session, like commit. The answer is JSON with the session name and the path.
+
 `herrscher session push --name <session>` pushes the session's branch to
 `origin`. The first push creates the remote branch and sets its upstream to
 `origin/<branch>`; later pushes update it. The answer is JSON with the session,
@@ -199,13 +221,10 @@ workspace, so no other path is read. The verb is read-only and writes nothing.
 
 ## The state file
 
-`state.json` carries a `format` number. This build reads and writes format 1
-and no other. A file of another format, older or newer, or one with no `format`
-field, is refused by `herrscher serve` and by every command that reads the
-state, and the refusal names the file and says to delete it, then start
-`herrscher serve` again to create a new state. Nothing is converted and no copy
-is kept: the file is left as it is, and the worktrees and branches its sessions
-used stay in their repositories.
+`state.json` is a JSON document that the daemon reads at start and writes on
+each change. A file that does not decode is refused by `herrscher serve` and by
+every command that reads the state, with the JSON decoding error. The file is
+left as it is.
 
 The daemon writes the file only when its bytes change, in the order the changes
 were made, so an older state never replaces a newer one on disk. A change whose
@@ -349,8 +368,7 @@ is refused the same way, before anything is created.
 The role follows the agent after a slash because `delegate` and `fanout` name the
 agent they start. `route` names no agent, so its role sits in the keyword, as in
 `route/research`. A role route is a separate marker from the plain `route:`, which
-still takes no role, so a trailer written before roles existed keeps its exact
-meaning.
+takes no role.
 
 The other ways to cut what a session sends to the model are in
 [Context tokens](context.md#reductions).

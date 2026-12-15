@@ -101,8 +101,7 @@ who ran the session and to the connection it used, so an admin sees the calls
 and the spend of every connection of the organisation, and of every member on
 them. A member sees only their own line, and asking for another member needs the
 admin role. The command shows counts and spend, never the content of a turn.
-Replies recorded before this attribution existed have no person and are left
-out of the per-member figures.
+A reply with no person is left out of the per-member figures.
 
 A moved connection carries its usage history with it: the calls recorded on it
 before the move appear under the organisation from then on, since the usage of

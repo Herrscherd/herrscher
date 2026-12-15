@@ -9,7 +9,7 @@ import (
 func TestSaveWritesPrivatelyPastAStrayStagingName(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.AddSession(Session{Name: "alpha"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(path+".tmp", 0o700); err != nil {

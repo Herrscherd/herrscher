@@ -58,7 +58,7 @@ func TestPlatformFromUname(t *testing.T) {
 }
 
 func TestProvisionRefusesWithoutASourceCheckout(t *testing.T) {
-	_, err := provisionHost(context.Background(), newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), &scriptedRunner{}, state.Host{Name: "build1", SSH: "me@b1"}, "")
+	_, err := provisionHost(context.Background(), newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), &scriptedRunner{}, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}, "")
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
@@ -69,7 +69,7 @@ func TestProvisionRefusesWithoutASourceCheckout(t *testing.T) {
 
 func TestProvisionStopsOnAnUnsupportedPlatform(t *testing.T) {
 	run := &scriptedRunner{replies: []string{"printf 'Plan9 vax'"}}
-	_, err := provisionHost(context.Background(), newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), run, state.Host{Name: "build1", SSH: "me@b1"}, t.TempDir())
+	_, err := provisionHost(context.Background(), newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "unsupported") {
 		t.Fatalf("want an unsupported-platform refusal, got %v", err)
 	}
@@ -85,7 +85,7 @@ func TestCheckReportsTheFourPoints(t *testing.T) {
 		"true",
 		"true",
 	}}
-	rep := checkHost(context.Background(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234")
+	rep := checkHost(context.Background(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234")
 	if !rep.Reachable || !rep.Workspace || !rep.Git || rep.Herrscher == "" {
 		t.Fatalf("report = %+v", rep)
 	}
@@ -96,7 +96,7 @@ func TestCheckReportsTheFourPoints(t *testing.T) {
 
 func TestCheckReportsVersionDrift(t *testing.T) {
 	run := &scriptedRunner{replies: []string{"true", "true", "true", "true"}}
-	rep := checkHost(context.Background(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "old1234"}, "new5678")
+	rep := checkHost(context.Background(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "old1234"}, "new5678")
 	if !rep.Drift {
 		t.Fatal("want drift")
 	}
@@ -107,7 +107,7 @@ func TestCheckReportsVersionDrift(t *testing.T) {
 
 func TestCheckOnAnUnreachableHostSaysSoAndStops(t *testing.T) {
 	run := &scriptedRunner{replies: []string{"exit 255"}}
-	rep := checkHost(context.Background(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs"}, "v")
+	rep := checkHost(context.Background(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs"}, "v")
 	if rep.Reachable {
 		t.Fatal("want unreachable")
 	}
@@ -118,7 +118,7 @@ func TestCheckOnAnUnreachableHostSaysSoAndStops(t *testing.T) {
 
 func TestCheckSaysWhenNothingIsProvisioned(t *testing.T) {
 	run := &scriptedRunner{replies: []string{"true", "true", "true"}}
-	rep := checkHost(context.Background(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}, "v")
+	rep := checkHost(context.Background(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}, "v")
 	if rep.Herrscher != "" {
 		t.Fatalf("Herrscher = %q, want empty", rep.Herrscher)
 	}
@@ -169,7 +169,7 @@ func (s *steppedRunner) Describe() string { return "stepped" }
 
 func TestCheckRunsItsIndependentChecksTogether(t *testing.T) {
 	run := newSteppedRunner(nil, false)
-	rep := checkHost(t.Context(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234")
+	rep := checkHost(t.Context(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs", Version: "abc1234"}, "abc1234")
 	if rep.Herrscher != "abc1234" || !rep.Workspace || !rep.Git {
 		t.Fatalf("the checks did not all answer together: %+v", rep)
 	}
@@ -177,7 +177,7 @@ func TestCheckRunsItsIndependentChecksTogether(t *testing.T) {
 
 func TestCheckKeepsItsNotesInSequenceWhenChecksFinishOutOfOrder(t *testing.T) {
 	run := newSteppedRunner(map[string]time.Duration{"/hs": 150 * time.Millisecond, "test": 80 * time.Millisecond}, true)
-	rep := checkHost(t.Context(), run, state.Host{Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs"}, "v")
+	rep := checkHost(t.Context(), run, state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work", Bin: "/hs"}, "v")
 	notes := strings.Join(rep.Notes, "\n")
 	binary := strings.Index(notes, "does not answer --help")
 	workspace := strings.Index(notes, "is not a directory over there")

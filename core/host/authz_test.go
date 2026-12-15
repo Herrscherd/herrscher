@@ -58,7 +58,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 	}
 	for idx := range sessions {
 		s := sessions[idx]
-		if err := st.AddSession(s); err != nil {
+		if err := st.AddSessionInSlot(s, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -382,7 +382,12 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 		{"session", "pr", "checks"},
 		{"session", "pr", "comments"},
 	}
-	h := authzHub(t, st, verbs...)
+	verdicts := [][]string{
+		{"session", "pr", "approve"},
+		{"session", "pr", "request-changes"},
+		{"session", "pr", "merge"},
+	}
+	h := authzHub(t, st, append(slices.Clone(verbs), verdicts...)...)
 	ctx := withSessionPrincipal(context.Background(), "revue")
 	for _, verb := range verbs {
 		own := append(slices.Clone(verb), "--name", "revue")
@@ -392,6 +397,19 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 		other := append(slices.Clone(verb), "--name", "release")
 		if _, err := h.authorize(ctx, other); err == nil {
 			t.Fatalf("a session may not run %v on another session", verb)
+		}
+		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
+			t.Fatalf("the operator socket was refused %v: %v", verb, err)
+		}
+	}
+	for _, verb := range verdicts {
+		own := append(slices.Clone(verb), "--name", "revue")
+		if _, err := h.authorize(ctx, own); err == nil {
+			t.Fatalf("a session was admitted to %v on its own pull request, which the agent role does not reach", verb)
+		}
+		other := append(slices.Clone(verb), "--name", "release")
+		if _, err := h.authorize(ctx, other); err == nil {
+			t.Fatalf("a session was admitted to %v on another session", verb)
 		}
 		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", verb, err)

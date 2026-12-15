@@ -45,7 +45,7 @@ func TestAReservedUnverifiedLocalPrincipalIsUnlinkedOnAnOpenProject(t *testing.T
 func TestAGuestSessionCreatesASessionOnAnOpenProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "guest", Guest: true}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "guest", Guest: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(asPrincipal(authz.SessionPrefix+"guest"), args("name", "demo", "project", "app")); err != nil {
@@ -95,7 +95,7 @@ func TestAGuestSessionCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	if err := st.AddProjectMember("app", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "guest", Guest: true}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "guest", Guest: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(asPrincipal(authz.SessionPrefix+"guest"), args("name", "demo", "project", "app"))

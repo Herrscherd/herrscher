@@ -4,7 +4,7 @@ import "testing"
 
 func seedPinnedLeads(s *State) error {
 	for idx, name := range []string{"lead", "other", "third"} {
-		if err := s.AddSession(Session{Name: name, ChannelID: string(rune('1' + idx))}); err != nil {
+		if err := s.AddSessionInSlot(Session{Name: name, ChannelID: string(rune('1' + idx))}, nil); err != nil {
 			return err
 		}
 	}

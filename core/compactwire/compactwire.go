@@ -80,8 +80,7 @@ func Progress(line string) contracts.Event {
 }
 
 // Result encodes the outcome of a compaction. The stats of the stage travel in the value
-// next to the notice, so a result without stats is the notice alone, as older backends
-// send it.
+// next to the notice, so a result without stats is the notice alone.
 func Result(res contracts.CompactResult) (contracts.Event, error) {
 	value := ""
 	if res.Notice.Code != 0 || res.Stats != nil {

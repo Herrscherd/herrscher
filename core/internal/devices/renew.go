@@ -53,12 +53,8 @@ func RenewalDue(expiresAt, now time.Time) bool {
 	return now.Before(expiresAt) && !now.Before(expiresAt.Add(-renewalWindow))
 }
 
-// CertExpiry is when the device's current certificate expires. A record written before expiries were kept takes the
-// expiry of the thirty-day certificate it was enrolled with.
+// CertExpiry is when the device's current certificate expires.
 func (d Device) CertExpiry() time.Time {
-	if d.CertExpiresAt.IsZero() {
-		return d.CreatedAt.Add(clientCertValidity)
-	}
 	return d.CertExpiresAt
 }
 

@@ -58,7 +58,7 @@ func TestARenamedScratchSessionClosesItsScratchDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: path, Dir: path, Scratch: true}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: path, Dir: path, Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	renameSession(t, h, "alpha", "beta")
@@ -104,7 +104,7 @@ func createSessionWorktree(t *testing.T, h *Handler, wt *worktree.Worktreer, rep
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Worktree: path, Dir: path}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Worktree: path, Dir: path}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return path

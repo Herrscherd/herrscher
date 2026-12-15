@@ -24,7 +24,7 @@ func ownedHub(t *testing.T) (*hub, *state.State) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: "revue", Person: state.LocalPersonID}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: state.LocalPersonID}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHub(t, st, []string{"session", "send"}, []string{"session", "pick"})
@@ -134,7 +134,7 @@ func TestALinkedMemberCannotAnswerAQuestionOnSomeoneElsesSession(t *testing.T) {
 
 func TestASessionCannotAnswerItsChildsQuestion(t *testing.T) {
 	h, st := ownedHub(t)
-	if err := st.AddSession(state.Session{Name: "helper", Person: state.LocalPersonID, Parent: "revue"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "helper", Person: state.LocalPersonID, Parent: "revue"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"session", "pick", "--name=helper", "--value=yes"}); err == nil {

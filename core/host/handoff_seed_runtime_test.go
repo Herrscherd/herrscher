@@ -55,7 +55,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
 	st := state.NewState(statePath)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)

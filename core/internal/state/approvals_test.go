@@ -47,7 +47,7 @@ func TestApprovalWaitDefaultsAndParses(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(path, []byte(`{"format":1,"sessions":[],"approvalTimeout":"90s"}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"sessions":[],"approvalTimeout":"90s"}`), 0o644); err != nil {
 		t.Fatalf("write state: %v", err)
 	}
 	st, err := LoadState(path)
@@ -69,7 +69,7 @@ func TestApprovalWaitDefaultsAndParses(t *testing.T) {
 
 func TestSetSessionApprovals(t *testing.T) {
 	st := newTestState(t)
-	if err := st.AddSession(Session{Name: "s1", ChannelID: "c1"}); err != nil {
+	if err := st.AddSessionInSlot(Session{Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if err := st.SetSessionApprovals("s1", "bypass"); err != nil {

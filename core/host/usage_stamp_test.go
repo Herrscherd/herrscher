@@ -14,7 +14,7 @@ import (
 func TestStampUsageTakesTheLiveAccountOfTheSession(t *testing.T) {
 	now := time.Now().UTC()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Account: "pro"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Account: "pro"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	stored := state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Account: "stale"}
@@ -50,7 +50,7 @@ func TestStampUsageFallsBackToTheStoredSessionWhenNotLive(t *testing.T) {
 
 func TestStampUsageLabelsTokenSpendByItsConnection(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	stored := state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}
@@ -66,7 +66,7 @@ func TestStampUsageLabelsTokenSpendByItsConnection(t *testing.T) {
 
 func TestStampUsageKeepsAConnectionWithoutAStoredTokenUnlabelled(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:plain"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:plain"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	stored := state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:plain"}

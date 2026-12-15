@@ -9,14 +9,12 @@ import (
 
 // ReviewPosition is how far the review threads of a session's pull request were handed to its
 // agent: the number of that request, the mark of each thread, the replies the session posted and
-// the replies it still waits to see on the forge. Legacy holds the counts of a state written
-// before the marks existed, until the first observation converts them.
+// the replies it still waits to see on the forge.
 type ReviewPosition struct {
 	Number  int
 	Marks   map[string]reviewloop.Mark
 	Own     []reviewloop.Own
 	Pending []reviewloop.Pending
-	Legacy  map[string]int
 }
 
 // ReviewPosition returns the review position recorded on the session.
@@ -26,12 +24,11 @@ func (s Session) ReviewPosition() ReviewPosition {
 		Marks:   s.ReviewMarks,
 		Own:     s.ReviewOwn,
 		Pending: s.ReviewPending,
-		Legacy:  s.ReviewSeen,
 	}
 }
 
-// ForRequest returns the position as it applies to pull request number: the marks, replies and
-// legacy counts of another request do not apply, so they are left empty.
+// ForRequest returns the position as it applies to pull request number: the marks and replies of
+// another request do not apply, so they are left empty.
 func (p ReviewPosition) ForRequest(number int) ReviewPosition {
 	if p.Number == number {
 		return p
@@ -39,14 +36,12 @@ func (p ReviewPosition) ForRequest(number int) ReviewPosition {
 	return ReviewPosition{Number: number}
 }
 
-// Equal reports whether two positions name the same request and hold the same marks, replies
-// and counts.
+// Equal reports whether two positions name the same request and hold the same marks and replies.
 func (p ReviewPosition) Equal(other ReviewPosition) bool {
 	return p.Number == other.Number &&
 		maps.EqualFunc(p.Marks, other.Marks, reviewloop.Mark.Equal) &&
 		slices.EqualFunc(p.Own, other.Own, reviewloop.Own.Equal) &&
-		slices.EqualFunc(p.Pending, other.Pending, reviewloop.Pending.Equal) &&
-		maps.Equal(p.Legacy, other.Legacy)
+		slices.EqualFunc(p.Pending, other.Pending, reviewloop.Pending.Equal)
 }
 
 // CompareAndSetReviewPosition replaces the review position of the named session by next only when
@@ -66,5 +61,4 @@ func setSessionReviewPosition(session *Session, position ReviewPosition) {
 	session.ReviewMarks = position.Marks
 	session.ReviewOwn = position.Own
 	session.ReviewPending = position.Pending
-	session.ReviewSeen = position.Legacy
 }

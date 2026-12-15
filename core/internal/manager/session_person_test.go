@@ -34,6 +34,24 @@ func TestASessionStartedWithoutAnIdentityBelongsToTheLocalPerson(t *testing.T) {
 	}
 }
 
+func TestASessionStartedByAnUnlinkedDeviceBelongsToTheLocalPersonAndAnotherPersonCannotClose(t *testing.T) {
+	h, _, _ := homedRenamedHandler(t)
+	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(asPrincipal(authz.DevicePrefix+"phone"), args("name", "alpha")); err != nil {
+		t.Fatalf("create alpha: %v", err)
+	}
+	owner := h.st.PersonOfSession("alpha")
+	if owner != state.LocalPersonID {
+		t.Fatalf("alpha belongs to %q, want local", owner)
+	}
+	ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: []string{"session", "close"}, Person: "sam", Subject: authz.Subject{Person: owner}}, authz.RoleOwner)
+	if ok || why.Kind != authz.RefusalOtherPerson {
+		t.Fatalf("sam closes the device's session: Decide = %v, %+v; want refused as another person", ok, why)
+	}
+}
+
 func TestASessionStartedByAnUnlinkedIdentityIsAGuest(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
@@ -42,6 +60,22 @@ func TestASessionStartedByAnUnlinkedIdentityIsAGuest(t *testing.T) {
 	}
 	if !h.st.IsGuestSession("alpha") {
 		t.Fatal("a session opened by an identity nobody linked must run as a guest")
+	}
+}
+
+func TestASessionOpenedBySessionOfAGuestIsAGuestWithoutPerson(t *testing.T) {
+	h, _, _ := homedRenamedHandler(t)
+	if err := h.st.AddSessionInSlot(state.Session{Name: "guest", Guest: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(asPrincipal(authz.SessionPrefix+"guest"), args("name", "child")); err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	if !h.st.IsGuestSession("child") {
+		t.Fatal("a session opened by a guest session must be a guest")
+	}
+	if got := h.st.PersonOfSession("child"); got != "" {
+		t.Fatalf("child belongs to %q, want no person", got)
 	}
 }
 

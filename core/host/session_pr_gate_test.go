@@ -44,13 +44,13 @@ func coveringGate(t *testing.T, folders ...string) repositoryGate {
 	return connectors.NewService(catalog, fake.Connector())
 }
 
-func requireSingleGateCall(t *testing.T, calls []gateCall, repository string, effect contracts.Effect) {
+func requireSingleGateCall(t *testing.T, calls []gateCall, effect contracts.Effect) {
 	t.Helper()
 	if len(calls) != 1 {
 		t.Fatalf("gate asked %d times, want once: %+v", len(calls), calls)
 	}
-	if calls[0].repository != repository || calls[0].effect != effect {
-		t.Fatalf("gate call = %+v, want %s with effect %s", calls[0], repository, effect)
+	if calls[0].repository != prFixtureRepository || calls[0].effect != effect {
+		t.Fatalf("gate call = %+v, want %s with effect %s", calls[0], prFixtureRepository, effect)
 	}
 }
 
@@ -73,6 +73,9 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 		{name: "checks", args: []string{verbPRChecks, "--name", "alpha"}, recorded: true, effect: contracts.EffectRead},
 		{name: "comments", args: []string{verbPRComments, "--name", "alpha"}, recorded: true, effect: contracts.EffectRead},
 		{name: "reply", args: []string{verbPRReply, "--name", "alpha", "--thread", "t", "--body", "b"}, recorded: true, effect: contracts.EffectWrite},
+		{name: "ready", args: []string{verbPRReady, "--name", "alpha"}, recorded: true, effect: contracts.EffectWrite},
+		{name: "resolve", args: []string{verbPRResolve, "--name", "alpha", "--thread", "t"}, recorded: true, effect: contracts.EffectWrite},
+		{name: "comment-line", args: []string{verbPRCommentLine, "--name", "alpha", "--path", "a.go", "--line", "3", "--body", "b"}, recorded: true, effect: contracts.EffectWrite},
 		{name: "open", args: []string{verbPROpen, "--name", "alpha", "--title", "T"}, effect: contracts.EffectSend},
 	}
 	for _, tc := range cases {
@@ -80,7 +83,7 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
 			if tc.recorded {
-				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -90,7 +93,7 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			if _, err := runPR(t, reg, tc.args...); err != nil {
 				t.Logf("%s after the gate: %v", tc.name, err)
 			}
-			requireSingleGateCall(t, gate.calls, prFixtureRepository, tc.effect)
+			requireSingleGateCall(t, gate.calls, tc.effect)
 		})
 	}
 }
@@ -116,7 +119,7 @@ func TestIssueVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			if _, err := reg.Dispatch(t.Context(), append([]string{nsSession, verbIssue}, tc.args...)); err != nil {
 				t.Logf("%s after the gate: %v", tc.name, err)
 			}
-			requireSingleGateCall(t, gate.calls, prFixtureRepository, tc.effect)
+			requireSingleGateCall(t, gate.calls, tc.effect)
 		})
 	}
 }

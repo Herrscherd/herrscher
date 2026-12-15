@@ -127,7 +127,7 @@ func (e *stateUnreadableError) Unwrap() error { return e.cause }
 
 // StateUnreadableText renders in lang why StoredInstanceID could not read the state.
 func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := stateFormatText(cliMessages, lang, err); ok {
+	if text, ok := storedInstanceText(cliMessages, lang, err); ok {
 		return text
 	}
 	unreadable, ok := errors.AsType[*stateUnreadableError](err)

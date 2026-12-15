@@ -1,9 +1,16 @@
 package usage
 
-// Charge is the cost of one record and whether a subscription paid for it.
+// Charge is the cost and the tokens of one record and whether a subscription paid for it.
 type Charge struct {
 	Cost         float64
+	Tokens       uint64
 	Subscription bool
+}
+
+// Counted is what a set of charges adds up to once the subscription ones are weighed in.
+type Counted struct {
+	Cost   float64
+	Tokens uint64
 }
 
 // ChargesOf lists the charges of the records, compactions left out.
@@ -14,19 +21,20 @@ func ChargesOf(records []Record) []Charge {
 		if record.Compaction != nil {
 			continue
 		}
-		charges = append(charges, Charge{Cost: record.Cost, Subscription: record.Subscription})
+		charges = append(charges, Charge{Cost: record.Cost, Tokens: uint64(max(record.In, 0) + max(record.Out, 0)), Subscription: record.Subscription})
 	}
 	return charges
 }
 
-// CountedCost sums the charges, the subscription ones only when asked to count them.
-func CountedCost(charges []Charge, countSubscriptions bool) float64 {
-	var total float64
+// CountedSpend sums the charges' cost and tokens, the subscription ones only when asked to count them.
+func CountedSpend(charges []Charge, countSubscriptions bool) Counted {
+	var counted Counted
 	for _, charge := range charges {
 		if charge.Subscription && !countSubscriptions {
 			continue
 		}
-		total += charge.Cost
+		counted.Cost += charge.Cost
+		counted.Tokens += charge.Tokens
 	}
-	return total
+	return counted
 }

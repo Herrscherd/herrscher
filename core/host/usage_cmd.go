@@ -301,7 +301,7 @@ func (s *usageSource) daySpend(countSubscriptions bool) (float64, error) {
 		book := s.prices.Book()
 		book.Price(records)
 	}
-	return usage.CountedCost(usage.ChargesOf(records), countSubscriptions), err
+	return usage.CountedSpend(usage.ChargesOf(records), countSubscriptions).Cost, err
 }
 
 func (s *usageSource) priceCompactions(records []usage.Record) {

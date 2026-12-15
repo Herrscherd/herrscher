@@ -124,8 +124,9 @@ off, a typed refusal named by the rule; a rule can also name them, as in
 `deny Agent`, `Task` being the older name of the same tool) and the subscription switch
 (`subscriptions`). A connection added with `connection add --subscription` is
 recorded as a subscription login, valued at its API price. Its cost is counted in
-the session, cohort and day cost caps only when the switch is on; token caps count
-its tokens either way. A connection added without that
+the session, cohort and day cost caps, and its tokens in the session and cohort
+token caps, only when the switch is on. With the switch off, a subscription login's
+usage counts in neither dollars nor tokens. A connection added without that
 flag, or without a recorded mode, counts as an API key.
 
 `approve rules --json` lists each rule as an object with its `rule`, its

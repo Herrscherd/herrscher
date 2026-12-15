@@ -19,7 +19,6 @@ func cohortTotals(target state.Session, all []state.Session,
 		}
 	}
 	var charges []usage.Charge
-	var totalTokens uint64
 	visited := make(map[string]bool)
 	var walk func(name string)
 	walk = func(name string) {
@@ -32,14 +31,14 @@ func cohortTotals(target state.Session, all []state.Session,
 			return
 		}
 		spent := usageFor(member)
-		charges = append(charges, usage.Charge{Cost: spent.cost, Subscription: spent.subscription})
-		totalTokens += spent.tokens
+		charges = append(charges, usage.Charge{Cost: spent.cost, Tokens: spent.tokens, Subscription: spent.subscription})
 		for _, ch := range children[name] {
 			walk(ch)
 		}
 	}
 	walk(state.TreeRoot(all, target.Name))
-	return sessionUsage{cost: usage.CountedCost(charges, countSubscriptions), tokens: totalTokens}
+	counted := usage.CountedSpend(charges, countSubscriptions)
+	return sessionUsage{cost: counted.Cost, tokens: counted.Tokens}
 }
 
 func usageView(tally transcripts.Tally) *usageJSON {

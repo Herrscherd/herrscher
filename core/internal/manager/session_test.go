@@ -74,8 +74,8 @@ func TestCohortTotals_SubscriptionMembersCountOnlyWhenSwitched(t *testing.T) {
 	}
 	usageFor := func(s state.Session) sessionUsage { return usage[s.Name] }
 	off := cohortTotals(all[0], all, usageFor, false)
-	if off.cost != 3 || off.tokens != 80 {
-		t.Fatalf("cohort with subscriptions off = %v/%v, want 3/80", off.cost, off.tokens)
+	if off.cost != 3 || off.tokens != 30 {
+		t.Fatalf("cohort with subscriptions off = %v/%v, want 3/30", off.cost, off.tokens)
 	}
 	on := cohortTotals(all[0], all, usageFor, true)
 	if on.cost != 8 || on.tokens != 80 {

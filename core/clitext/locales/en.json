@@ -11884,7 +11884,7 @@
   {
     "id": "cli.help.param.approve.defaults.subscriptions",
     "description": "Help of the parameter approve defaults --subscriptions",
-    "other": "on or off: whether usage of subscription accounts counts toward the day and session caps, valued at API prices"
+    "other": "on or off: whether usage of subscription accounts counts toward the day and session caps and toward the session and cohort token caps, valued at API prices"
   },
   {
     "id": "cli.host.fault.execution_day",

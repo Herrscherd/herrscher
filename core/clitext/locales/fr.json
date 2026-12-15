@@ -11884,7 +11884,7 @@
   {
     "id": "cli.help.param.approve.defaults.subscriptions",
     "description": "Aide du paramètre approve defaults --subscriptions",
-    "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, valorisé au prix de l'API"
+    "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, et dans les plafonds de jetons par session et par cohorte, valorisé au prix de l'API"
   },
   {
     "id": "cli.host.fault.execution_day",

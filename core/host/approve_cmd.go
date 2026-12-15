@@ -222,7 +222,7 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			session := strings.TrimSpace(input.Get(paramSession))
 			if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-				return contracts.Result{}, wrapHost(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, map[string]any{nameParam: session})
+				return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
 			}
 			req := approval.Request{
 				Tool:    strings.TrimSpace(input.Get("tool")),

@@ -56,6 +56,10 @@ const DefaultApprovalWait = 5 * time.Minute
 func (s *State) ApprovalWait() time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.approvalWaitLocked()
+}
+
+func (s *State) approvalWaitLocked() time.Duration {
 	if s.ApprovalTimeout == "" {
 		return DefaultApprovalWait
 	}

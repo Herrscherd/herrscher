@@ -11353,5 +11353,45 @@
     "id": "cli.host.fault.org_target_wrong",
     "description": "Error of connection move: the target is not an organisation written org:<name>",
     "other": "herrscher: the move target is an organisation written org:<name>"
+  },
+  {
+    "id": "cli.help.cmd.approve.defaults",
+    "description": "Help of the command approve defaults",
+    "other": "show or set the daemon's execution defaults: approval wait, default approval mode and default session cost cap"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.wait",
+    "description": "Help of the parameter approve defaults --wait",
+    "other": "approval wait, between 1m and 1h (for example 5m)"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.mode",
+    "description": "Help of the parameter approve defaults --mode",
+    "other": "default approval mode of new sessions"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.session_cost",
+    "description": "Help of the parameter approve defaults --session-cost",
+    "other": "default session cost cap of new sessions, 0 for none"
+  },
+  {
+    "id": "cli.host.execution.defaults",
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap)"
+  },
+  {
+    "id": "cli.host.fault.execution_wait",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, délai hors bornes), Value est la valeur donnée, Min et Max les bornes",
+    "other": "invalid approval wait \"{{.Value}}\": it must be between {{.Min}} and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_cost",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "invalid session cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_session",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
+    "other": "approve defaults is reserved to the operator: a session cannot change the daemon's defaults"
   }
 ]

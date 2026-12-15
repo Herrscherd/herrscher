@@ -184,6 +184,9 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, cycleErr
 	}
 	mode := strings.TrimSpace(input.Get("approvals"))
+	if mode == "" {
+		mode = h.defaultApprovalMode()
+	}
 	if modeErr := validateApprovalsMode(mode); modeErr != nil {
 		return createRequest{}, modeErr
 	}

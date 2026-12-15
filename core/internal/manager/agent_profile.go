@@ -368,6 +368,9 @@ func (h *Handler) withAgentCostCap(agentName string, caps budgetCaps) budgetCaps
 	if ok {
 		caps.cost = profile.SessionCostBudget
 	}
+	if caps.cost == 0 {
+		caps.cost = h.defaultSessionCost()
+	}
 	return caps
 }
 

@@ -189,10 +189,12 @@ type State struct {
 	Approvals []string `json:"approvals,omitempty"`
 	// ApprovalTimeout bounds how long a pending request waits for a human.
 	// Empty is five minutes.
-	ApprovalTimeout string    `json:"approvalTimeout,omitempty"`
-	Sessions        []Session `json:"sessions"`
-	StatusMessageID string    `json:"statusMessageID,omitempty"`
-	InstanceID      string    `json:"instanceID,omitempty"`
+	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
+	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
+	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	Sessions            []Session `json:"sessions"`
+	StatusMessageID     string    `json:"statusMessageID,omitempty"`
+	InstanceID          string    `json:"instanceID,omitempty"`
 	// Schedules holds the proactive schedules. They live here rather than in a
 	// store of their own because state.json is already rewritten on every turn
 	// (each reply folds its resume token back in): putting them here does not

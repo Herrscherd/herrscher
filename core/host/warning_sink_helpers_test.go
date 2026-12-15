@@ -104,6 +104,11 @@ type summaryRefusingWriter struct {
 	out     lockedBuffer
 	refused bool
 	always  bool
+	written chan struct{}
+}
+
+func newSummaryRefusingWriter(always bool) *summaryRefusingWriter {
+	return &summaryRefusingWriter{always: always, written: make(chan struct{}, 1)}
 }
 
 func (w *summaryRefusingWriter) Write(p []byte) (int, error) {
@@ -111,7 +116,12 @@ func (w *summaryRefusingWriter) Write(p []byte) (int, error) {
 		w.refused = true
 		return 0, errors.New("the summary was refused")
 	}
-	return w.out.Write(p)
+	n, err := w.out.Write(p)
+	select {
+	case w.written <- struct{}{}:
+	default:
+	}
+	return n, err
 }
 
 func unconfirmedLine(text string) string {

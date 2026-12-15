@@ -1,16 +1,17 @@
 //go:build windows
 
-package devices
+package atomicfile
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/windows"
 )
 
-func syncDirectory(dir string) error {
-	name, err := windows.UTF16PtrFromString(filepath.Clean(dir))
+func syncDirectory(root *os.Root) error {
+	name, err := windows.UTF16PtrFromString(filepath.Clean(root.Name()))
 	if err != nil {
 		return err
 	}

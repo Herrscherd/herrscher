@@ -14,6 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
+
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 var (
@@ -85,7 +87,7 @@ func rewritePlugins(messages *clitext.Messages, errOut *errwriter.Writer, manife
 		errOut.Println(err)
 		return 1
 	}
-	if err := os.WriteFile(manifest, []byte(rendered), modeFile); err != nil {
+	if err := atomicfile.Write(manifest, []byte(rendered), modeFile); err != nil {
 		errOut.Println(failure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: manifest, clitext.ParamErr: err.Error()}))
 		return 1
 	}
@@ -199,7 +201,7 @@ func writeSecretsTo(path string, secrets map[string]string) error {
 	}
 	lines = mergeSecrets(lines, secrets)
 	out := strings.Join(lines, "\n") + "\n"
-	if err := os.WriteFile(path, []byte(out), modeSecret); err != nil {
+	if err := atomicfile.Write(path, []byte(out), modeSecret); err != nil {
 		return err
 	}
 	return os.Chmod(path, modeSecret)
@@ -239,7 +241,7 @@ func seedEnv(messages *clitext.Messages, out, errOut *errwriter.Writer, dir stri
 	if err != nil {
 		return
 	}
-	if err := os.WriteFile(dst, src, modeSecret); err != nil {
+	if err := atomicfile.Write(dst, src, modeSecret); err != nil {
 		errOut.Println(failure(messages, err, clitext.ManageSeedFailed, clitext.Params{clitext.ParamPath: dst, clitext.ParamErr: err.Error()}))
 		return
 	}

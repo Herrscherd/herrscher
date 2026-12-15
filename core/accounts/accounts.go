@@ -8,20 +8,23 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
 	defaultsFileName = "defaults.json"
+	defaultsLockWait = 10 * time.Second
 	dirMode          = 0o700
 	fileMode         = 0o600
 )
@@ -142,7 +145,7 @@ func compareProfiles(left, right Profile) int {
 }
 
 // SetDefault makes a stored profile the vendor default.
-func (s Store) SetDefault(vendor string, name contracts.ProfileName) error {
+func (s Store) SetDefault(ctx context.Context, vendor string, name contracts.ProfileName) error {
 	dir, err := s.Dir(vendor, name)
 	if err != nil {
 		return err
@@ -150,12 +153,9 @@ func (s Store) SetDefault(vendor string, name contracts.ProfileName) error {
 	if _, statErr := os.Stat(dir); statErr != nil {
 		return fmt.Errorf("%s/%s: %w", vendor, name, ErrNotFound)
 	}
-	defaults, err := s.loadDefaults()
-	if err != nil {
-		return err
-	}
-	defaults[vendor] = string(name)
-	return s.saveDefaults(defaults)
+	return s.updateDefaults(ctx, func(defaults map[string]string) {
+		defaults[vendor] = string(name)
+	})
 }
 
 // Default returns the vendor default profile name, empty when none is set.
@@ -168,7 +168,7 @@ func (s Store) Default(vendor string) (string, error) {
 }
 
 // Remove deletes a profile directory unless a live session uses it.
-func (s Store) Remove(vendor string, name contracts.ProfileName, inUse bool) error {
+func (s Store) Remove(ctx context.Context, vendor string, name contracts.ProfileName, inUse bool) error {
 	dir, err := s.Dir(vendor, name)
 	if err != nil {
 		return err
@@ -182,15 +182,11 @@ func (s Store) Remove(vendor string, name contracts.ProfileName, inUse bool) err
 	if err = os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove profile dir: %w", err)
 	}
-	defaults, err := s.loadDefaults()
-	if err != nil {
-		return err
-	}
-	if defaults[vendor] == string(name) {
-		delete(defaults, vendor)
-		return s.saveDefaults(defaults)
-	}
-	return nil
+	return s.updateDefaults(ctx, func(defaults map[string]string) {
+		if defaults[vendor] == string(name) {
+			delete(defaults, vendor)
+		}
+	})
 }
 
 // Resolve returns the profile a spawn uses: the session choice, then the vendor default.
@@ -221,33 +217,52 @@ func (s Store) Resolve(session, vendor string) (string, string, error) {
 }
 
 func (s Store) loadDefaults() (map[string]string, error) {
-	path := filepath.Join(s.Root, defaultsFileName)
-	data, err := os.ReadFile(filepath.Clean(path))
+	raw, err := os.ReadFile(filepath.Clean(s.defaultsPath()))
 	if errors.Is(err, fs.ErrNotExist) {
 		return make(map[string]string), nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read account defaults: %w", err)
 	}
+	return parseDefaults(raw)
+}
+
+func (s Store) defaultsPath() string {
+	return filepath.Join(s.Root, defaultsFileName)
+}
+
+func parseDefaults(raw []byte) (map[string]string, error) {
 	defaults := make(map[string]string)
-	if err := json.Unmarshal(data, &defaults); err != nil {
+	if len(raw) == 0 {
+		return defaults, nil
+	}
+	if err := json.Unmarshal(raw, &defaults); err != nil {
 		return nil, fmt.Errorf("parse account defaults: %w", err)
 	}
 	return defaults, nil
 }
 
-func (s Store) saveDefaults(defaults map[string]string) error {
+func (s Store) updateDefaults(ctx context.Context, change func(defaults map[string]string)) error {
 	if err := os.MkdirAll(s.Root, dirMode); err != nil {
 		return fmt.Errorf("create accounts root: %w", err)
 	}
-	data, err := json.MarshalIndent(defaults, "", "  ")
+	lockCtx, cancel := context.WithTimeout(ctx, defaultsLockWait)
+	defer cancel()
+	path := s.defaultsPath()
+	err := atomicfile.Update(lockCtx, path, fileMode, func(current []byte) ([]byte, error) {
+		defaults, err := parseDefaults(current)
+		if err != nil {
+			return nil, err
+		}
+		before := maps.Clone(defaults)
+		change(defaults)
+		if maps.Equal(before, defaults) {
+			return current, nil
+		}
+		return json.MarshalIndent(defaults, "", "  ")
+	})
 	if err != nil {
-		return fmt.Errorf("encode account defaults: %w", err)
-	}
-	path := filepath.Join(s.Root, defaultsFileName)
-	atomicfile.SweepLogged(path)
-	if err := atomicfile.Write(path, data, fileMode); err != nil {
-		return fmt.Errorf("write account defaults: %w", err)
+		return fmt.Errorf("update account defaults: %w", err)
 	}
 	return nil
 }

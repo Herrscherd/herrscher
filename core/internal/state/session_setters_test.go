@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestSetAccountRollsBackWhenSaveFails(t *testing.T) {

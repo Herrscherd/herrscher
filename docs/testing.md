@@ -200,7 +200,7 @@ an ssh host when these environment variables are set:
 
 ## Write failures
 
-`core/internal/atomicfile` has no test that the old content survives a failed rename over a regular file on Linux: without an injection seam that rename cannot be made to fail, and none exists.
+`internal/atomicfile` has no test that the old content survives a failed rename over a regular file on Linux: without an injection seam that rename cannot be made to fail, and none exists.
 
 ## How check.sh runs
 

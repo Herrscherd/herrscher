@@ -67,7 +67,7 @@ func TestSessionAccountWinsOverTheVendorDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if setErr := store.SetDefault(backendfixture.Kind, perso); setErr != nil {
+	if setErr := store.SetDefault(context.Background(), backendfixture.Kind, perso); setErr != nil {
 		t.Fatal(setErr)
 	}
 	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "boulot"}, backendfixture.Kind, modelRoute{})
@@ -82,7 +82,7 @@ func TestSessionAccountWinsOverTheVendorDefault(t *testing.T) {
 
 func TestDefaultProfileAppliesWhenTheSessionChoosesNone(t *testing.T) {
 	root, store := profileRoot(t, "perso")
-	if err := store.SetDefault(backendfixture.Kind, mustProfile(t, "perso")); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, mustProfile(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
 	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, backendfixture.Kind, modelRoute{})

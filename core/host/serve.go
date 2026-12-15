@@ -17,7 +17,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -28,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 type serviceUpdater struct {
@@ -226,7 +226,7 @@ func CloseKeyProxy(ctx context.Context, log *slog.Logger, keys *keyproxy.Proxy) 
 }
 
 func loadHubState(opts Options, log *slog.Logger) (*state.State, error) {
-	logCleanup(atomicfile.Sweep(opts.StatePath))
+	logCleanup(sweepStateStaging(opts.StatePath))
 	store, err := state.LoadState(opts.StatePath, state.Logger(log))
 	if err != nil {
 		return nil, err
@@ -470,4 +470,13 @@ func boundGateways(all []Deps, kinds []string) []Deps {
 		}
 	}
 	return out
+}
+
+func sweepStateStaging(path string) error {
+	if path == "" {
+		return nil
+	}
+	return atomicfile.WithRoot(filepath.Dir(path), func(root *os.Root) error {
+		return atomicfile.SweepIn(root, filepath.Base(path))
+	})
 }

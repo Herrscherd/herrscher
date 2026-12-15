@@ -13,15 +13,16 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const (
@@ -37,7 +38,6 @@ const (
 	serverKeyFile      = "server-key.pem"
 	serialBytes        = 16
 	authorityLockFile  = "authority.lock"
-	temporarySuffix    = ".tmp-"
 	serialTopBitMask   = 0x7f
 	clockSkew          = time.Minute
 	pemECKey           = "EC PRIVATE KEY"
@@ -64,9 +64,9 @@ type AuthorityGate struct {
 // cancelled ctx ends the wait in either.
 func (g *AuthorityGate) LoadOrCreate(ctx context.Context, stateDir string, now time.Time, rnd io.Reader, enrolled bool) (*Authority, error) {
 	var authority *Authority
-	err := g.locked(ctx, stateDir, func(dir string) error {
+	err := g.locked(ctx, stateDir, func(root *os.Root) error {
 		var loadErr error
-		authority, loadErr = loadOrCreateAuthority(dir, now, rnd, enrolled)
+		authority, loadErr = loadOrCreateAuthority(root, now, rnd, enrolled)
 		return loadErr
 	})
 	return authority, err
@@ -81,20 +81,20 @@ func (g *AuthorityGate) LoadListener(ctx context.Context, stateDir string, now t
 	}
 	var authority *Authority
 	var server tls.Certificate
-	err := g.locked(ctx, stateDir, func(dir string) error {
+	err := g.locked(ctx, stateDir, func(root *os.Root) error {
 		var loadErr error
-		authority, loadErr = loadOrCreateAuthority(dir, now, rnd, enrolled)
+		authority, loadErr = loadOrCreateAuthority(root, now, rnd, enrolled)
 		if loadErr != nil {
 			return loadErr
 		}
 		var serverErr error
-		server, serverErr = loadOrIssueServerCertificate(dir, authority, hosts, now, rnd)
+		server, serverErr = loadOrIssueServerCertificate(root, authority, hosts, now, rnd)
 		return serverErr
 	})
 	return authority, server, err
 }
 
-func (g *AuthorityGate) locked(ctx context.Context, stateDir string, work func(dir string) error) error {
+func (g *AuthorityGate) locked(ctx context.Context, stateDir string, work func(root *os.Root) error) error {
 	g.once.Do(func() { g.turn = make(chan struct{}, 1) })
 	select {
 	case g.turn <- struct{}{}:
@@ -106,7 +106,16 @@ func (g *AuthorityGate) locked(ctx context.Context, stateDir string, work func(d
 	if err := prepareSecretDir(dir); err != nil {
 		return err
 	}
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, authorityLockFile))
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
+	}
+	defer func() {
+		if closeErr := root.Close(); closeErr != nil {
+			slog.Warn("close authority directory", "err", closeErr)
+		}
+	}()
+	release, err := filelock.AcquireIn(ctx, root, authorityLockFile)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
@@ -114,7 +123,7 @@ func (g *AuthorityGate) locked(ctx context.Context, stateDir string, work func(d
 	if err := sweepTemporaries(dir); err != nil {
 		return err
 	}
-	return work(dir)
+	return work(root)
 }
 
 func unspecifiedHost(host string) bool {
@@ -123,17 +132,10 @@ func unspecifiedHost(host string) bool {
 }
 
 func sweepTemporaries(dir string) error {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
+	if err := atomicfile.WithRoot(dir, func(root *os.Root) error {
+		return atomicfile.SweepDirIn(root, ".pem")
+	}); err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.Contains(entry.Name(), temporarySuffix) {
-			continue
-		}
-		if err := removeTemporary(filepath.Join(dir, entry.Name())); err != nil {
-			return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-		}
 	}
 	return nil
 }
@@ -165,8 +167,8 @@ const (
 	pairPartial
 )
 
-func loadOrCreateAuthority(dir string, now time.Time, rnd io.Reader, enrolled bool) (*Authority, error) {
-	caCert, caKey, err := loadOrCreateAuthorityCertificate(dir, now, rnd, enrolled)
+func loadOrCreateAuthority(root *os.Root, now time.Time, rnd io.Reader, enrolled bool) (*Authority, error) {
+	caCert, caKey, err := loadOrCreateAuthorityCertificate(root, now, rnd, enrolled)
 	if err != nil {
 		return nil, err
 	}
@@ -255,38 +257,34 @@ func (a *Authority) AuthorityCertificate() *x509.Certificate {
 	return a.caCert
 }
 
-func loadOrCreateAuthorityCertificate(dir string, now time.Time, rnd io.Reader, enrolled bool) (*x509.Certificate, *ecdsa.PrivateKey, error) {
-	certPath := filepath.Join(dir, authorityCertFile)
-	keyPath := filepath.Join(dir, authorityKeyFile)
-	state, err := pairStateOf(certPath, keyPath)
+func loadOrCreateAuthorityCertificate(root *os.Root, now time.Time, rnd io.Reader, enrolled bool) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+	state, err := pairStateOf(root, authorityCertFile, authorityKeyFile)
 	if err != nil {
 		return nil, nil, err
 	}
 	switch {
 	case state == pairComplete:
-		return readPair(certPath, keyPath)
+		return readPair(root, authorityCertFile, authorityKeyFile)
 	case state == pairAbsent && enrolled:
 		return nil, nil, ErrAuthorityMissing
 	case state == pairPartial && enrolled:
 		return nil, nil, ErrAuthorityFiles
 	}
-	return createAuthorityCertificate(now, rnd, certPath, keyPath)
+	return createAuthorityCertificate(now, rnd, root, authorityCertFile, authorityKeyFile)
 }
 
-func loadOrIssueServerCertificate(dir string, authority *Authority, hosts []string, now time.Time, rnd io.Reader) (tls.Certificate, error) {
-	certPath := filepath.Join(dir, serverCertFile)
-	keyPath := filepath.Join(dir, serverKeyFile)
-	state, err := pairStateOf(certPath, keyPath)
+func loadOrIssueServerCertificate(root *os.Root, authority *Authority, hosts []string, now time.Time, rnd io.Reader) (tls.Certificate, error) {
+	state, err := pairStateOf(root, serverCertFile, serverKeyFile)
 	if err != nil {
 		return tls.Certificate{}, err
 	}
 	if state == pairComplete {
-		server, key, readErr := readPair(certPath, keyPath)
+		server, key, readErr := readPair(root, serverCertFile, serverKeyFile)
 		if readErr == nil && now.Before(server.NotAfter) && server.CheckSignatureFrom(authority.caCert) == nil && namesAll(server, hosts) {
 			return serverTLS(server, key, authority.caCert), nil
 		}
 	}
-	server, key, err := issueServerCertificate(authority.caCert, authority.caKey, hosts, now, rnd, certPath, keyPath)
+	server, key, err := issueServerCertificate(authority.caCert, authority.caKey, hosts, now, rnd, root, serverCertFile, serverKeyFile)
 	if err != nil {
 		return tls.Certificate{}, err
 	}
@@ -301,9 +299,9 @@ func serverTLS(leaf *x509.Certificate, key *ecdsa.PrivateKey, authority *x509.Ce
 	}
 }
 
-func pairStateOf(certPath, keyPath string) (pairState, error) {
-	_, certErr := os.Stat(certPath)
-	_, keyErr := os.Stat(keyPath)
+func pairStateOf(root *os.Root, certName, keyName string) (pairState, error) {
+	_, certErr := root.Stat(certName)
+	_, keyErr := root.Stat(keyName)
 	certMissing := errors.Is(certErr, fs.ErrNotExist)
 	keyMissing := errors.Is(keyErr, fs.ErrNotExist)
 	switch {
@@ -319,12 +317,12 @@ func pairStateOf(certPath, keyPath string) (pairState, error) {
 	return pairPartial, nil
 }
 
-func readPair(certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
-	certPEM, err := os.ReadFile(filepath.Clean(certPath))
+func readPair(root *os.Root, certName, keyName string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+	certPEM, err := root.ReadFile(certName)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
-	keyPEM, err := os.ReadFile(filepath.Clean(keyPath))
+	keyPEM, err := root.ReadFile(keyName)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
@@ -339,7 +337,7 @@ func readPair(certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, e
 	return cert, key, nil
 }
 
-func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+func createAuthorityCertificate(now time.Time, rnd io.Reader, root *os.Root, certName, keyName string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P384(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
@@ -366,7 +364,7 @@ func createAuthorityCertificate(now time.Time, rnd io.Reader, certPath, keyPath 
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
-	if err := writePair(certPath, keyPath, der, key); err != nil {
+	if err := writePair(root, certName, keyName, der, key); err != nil {
 		return nil, nil, err
 	}
 	return cert, key, nil
@@ -381,7 +379,7 @@ func namesAll(server *x509.Certificate, hosts []string) bool {
 	return true
 }
 
-func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, hosts []string, now time.Time, rnd io.Reader, certPath, keyPath string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
+func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, hosts []string, now time.Time, rnd io.Reader, root *os.Root, certName, keyName string) (*x509.Certificate, *ecdsa.PrivateKey, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P384(), rnd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrRandomSource, err)
@@ -411,7 +409,7 @@ func issueServerCertificate(caCert *x509.Certificate, caKey *ecdsa.PrivateKey, h
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
-	if err := writePair(certPath, keyPath, der, key); err != nil {
+	if err := writePair(root, certName, keyName, der, key); err != nil {
 		return nil, nil, err
 	}
 	return cert, key, nil
@@ -430,48 +428,20 @@ func serverNames(hosts []string) ([]string, []net.IP) {
 	return dnsNames, ips
 }
 
-func writePair(certPath, keyPath string, der []byte, key *ecdsa.PrivateKey) error {
+func writePair(root *os.Root, certName, keyName string, der []byte, key *ecdsa.PrivateKey) error {
 	keyDER, err := x509.MarshalECPrivateKey(key)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
 	}
-	if err := writePrivate(keyPath, pem.EncodeToMemory(&pem.Block{Type: pemECKey, Bytes: keyDER})); err != nil {
+	if err := writePrivate(root, keyName, pem.EncodeToMemory(&pem.Block{Type: pemECKey, Bytes: keyDER})); err != nil {
 		return err
 	}
-	return writePrivate(certPath, pem.EncodeToMemory(&pem.Block{Type: pemCertificate, Bytes: der}))
+	return writePrivate(root, certName, pem.EncodeToMemory(&pem.Block{Type: pemCertificate, Bytes: der}))
 }
 
-func writePrivate(path string, data []byte) error {
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+temporarySuffix+"*")
-	if err != nil {
+func writePrivate(root *os.Root, name string, data []byte) error {
+	if err := atomicfile.WriteIn(root, name, data, privateFileMode); err != nil {
 		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-	}
-	temporary := file.Name()
-	if err := writeSynced(file, data); err != nil {
-		return fmt.Errorf("%w: %w", ErrAuthorityFiles, errors.Join(err, removeTemporary(temporary)))
-	}
-	if err := os.Rename(temporary, path); err != nil {
-		return fmt.Errorf("%w: %w", ErrAuthorityFiles, errors.Join(err, removeTemporary(temporary)))
-	}
-	if err := syncDirectory(filepath.Dir(path)); err != nil {
-		return fmt.Errorf("%w: %w", ErrAuthorityFiles, err)
-	}
-	return nil
-}
-
-func writeSynced(file *os.File, data []byte) error {
-	if _, err := file.Write(data); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	if err := file.Sync(); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	return file.Close()
-}
-
-func removeTemporary(name string) error {
-	if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
 	}
 	return nil
 }

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestTallyFoldsAppendedEntriesIncrementally(t *testing.T) {

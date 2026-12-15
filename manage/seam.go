@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 var errUnknownAction = localized.CauseError("unknown plugin action")
@@ -81,7 +82,7 @@ func (o *PluginOps) Apply(ctx context.Context, action, module, version string) (
 		if err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(filepath.Join(o.dir, manifestFile), []byte(out), modeFile); err != nil {
+		if err := atomicfile.Write(filepath.Join(o.dir, manifestFile), []byte(out), modeFile); err != nil {
 			return "", err
 		}
 		return o.run(ctx, buildCommands())

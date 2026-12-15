@@ -216,6 +216,15 @@ func (s *testSSHD) fingerprintOnDisk(t *testing.T) string {
 	return strings.Fields(string(out))[1]
 }
 
+func (s *testSSHD) publicKeyBody(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(s.dir, "hostkey.pub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Fields(string(raw))[1]
+}
+
 func pinFor(t *testing.T, target string) (runner.HostKey, string) {
 	t.Helper()
 	key, err := runner.ScanHostKey(t.Context(), target, nil)

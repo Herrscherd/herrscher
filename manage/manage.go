@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -161,7 +162,7 @@ func pluginAddRemove(ctx context.Context, messages *clitext.Messages, env plugin
 		return 0
 	}
 	if env.noBuild {
-		if writeErr := os.WriteFile(env.manifest, []byte(rendered), modeFile); writeErr != nil {
+		if writeErr := atomicfile.Write(env.manifest, []byte(rendered), modeFile); writeErr != nil {
 			env.errOut.Println(failure(messages, writeErr, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: env.manifest, clitext.ParamErr: writeErr.Error()}))
 			return 1
 		}
@@ -344,7 +345,7 @@ func cmdStep(errOut *errwriter.Writer, dir, name string, args ...string) step {
 
 func fileStep(path, body string) step {
 	return func(context.Context) (string, error) {
-		return "", os.WriteFile(path, []byte(body), modeFile)
+		return "", atomicfile.Write(path, []byte(body), modeFile)
 	}
 }
 
@@ -521,7 +522,7 @@ func pinModule(messages *clitext.Messages, dir, module string, pinned bool) erro
 	} else {
 		delete(pins, module)
 	}
-	return os.WriteFile(filepath.Join(dir, pinFile), []byte(writePins(pins)), modeFile)
+	return atomicfile.Write(filepath.Join(dir, pinFile), []byte(writePins(pins)), modeFile)
 }
 
 func run(ctx context.Context, messages *clitext.Messages, errOut *errwriter.Writer, dir, name string, args ...string) int {

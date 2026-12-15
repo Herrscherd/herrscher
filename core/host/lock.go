@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // StateLockPath is the lock a daemon holds for the whole time it serves. It sits
@@ -28,7 +28,35 @@ func connectionIDLockPath(statePath string) string {
 }
 
 func lockConnectionIDs(ctx context.Context, statePath string) (func(), error) {
-	return filelock.Acquire(ctx, connectionIDLockPath(statePath))
+	dir, name := splitLockPath(connectionIDLockPath(statePath))
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	release, err := filelock.AcquireIn(ctx, root, name)
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
+	}
+	return func() {
+		release()
+		logCleanup(root.Close())
+	}, nil
+}
+
+func splitLockPath(path string) (string, string) {
+	dir, name := filepath.Split(path)
+	return filepath.Clean(dir), name
+}
+
+func openLockFile(path string) (*os.File, error) {
+	dir, name := splitLockPath(path)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	file, err := filelock.OpenIn(root, name)
+	logCleanup(root.Close())
+	return file, err
 }
 
 // LockState claims the right to serve for one state file and returns the release.
@@ -90,7 +118,7 @@ func takeLock(messages *hostMessages, path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
 		return nil, wrapHost(messages, err, "lock.dir", nil)
 	}
-	lockFile, err := filelock.Open(path)
+	lockFile, err := openLockFile(path)
 	if err != nil {
 		return nil, wrapHost(messages, lockOpenFailure(err), "lock.unsafe", map[string]any{pathParam: path, detailParam: err.Error()})
 	}

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const manifestName = ".herrscher-shipped.json"
@@ -142,7 +144,7 @@ func copyTree(src fs.FS, root, dest string) error {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(target, payload, privateFileMode)
+		return atomicfile.Write(target, payload, privateFileMode)
 	})
 }
 
@@ -231,5 +233,5 @@ func writeManifest(dir string, m manifest) {
 	if err := os.MkdirAll(dir, privateDirMode); err != nil {
 		return
 	}
-	logFailure("write manifest", os.WriteFile(filepath.Join(dir, manifestName), append(encoded, '\n'), privateFileMode))
+	logFailure("write manifest", atomicfile.Write(filepath.Join(dir, manifestName), append(encoded, '\n'), privateFileMode))
 }

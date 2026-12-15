@@ -4,28 +4,27 @@ package filelock
 
 import (
 	"errors"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"syscall"
 
 	"golang.org/x/sys/unix"
 )
 
-// Open opens or creates the lock file at path for the owner only. It refuses
-// a symbolic link and a file owned by another user.
-func Open(path string) (*os.File, error) {
-	file, err := os.OpenFile(filepath.Clean(path), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, lockFileMode)
-	if errors.Is(err, syscall.ELOOP) {
-		return nil, ErrSymlink
-	}
+func openIn(root *os.Root, name string) (*os.File, error) {
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, lockFileMode)
 	if err != nil {
-		return nil, err
+		return nil, symlinkOr(root, name, err)
 	}
 	if err := checkOwner(file, os.Getuid()); err != nil {
 		closeFile(file)
 		return nil, err
 	}
 	return file, nil
+}
+
+func refusesLink(info fs.FileInfo) bool {
+	return info.Mode()&fs.ModeSymlink != 0
 }
 
 func checkOwner(file *os.File, uid int) error {

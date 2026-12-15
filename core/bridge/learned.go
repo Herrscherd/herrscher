@@ -10,8 +10,8 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 type skillSource interface {
@@ -77,7 +77,6 @@ func writeSkillFile(dir, body string) error {
 		return err
 	}
 	skillPath := filepath.Join(dir, "SKILL.md")
-	atomicfile.SweepLogged(skillPath)
 	return atomicfile.Write(skillPath, []byte(body), fileSecret)
 }
 

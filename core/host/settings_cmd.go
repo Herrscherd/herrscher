@@ -157,7 +157,7 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 		return "", err
 	}
 	if storedInVault(setting) {
-		return editVault(ctx, cliMessages, lang(), value != "", func(opened *vault.Vault) (string, error) {
+		return editVault(ctx, cliMessages, lang(), value != "", func(opened *vault.Editor) (string, error) {
 			if err := writeVaultSetting(opened, setting.Env, value); err != nil {
 				return "", err
 			}
@@ -173,7 +173,7 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 	})
 }
 
-func writeVaultSetting(opened *vault.Vault, env, value string) error {
+func writeVaultSetting(opened *vault.Editor, env, value string) error {
 	name := vault.EnvName(env)
 	if value == "" {
 		err := opened.Remove(name)

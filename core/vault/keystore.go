@@ -16,7 +16,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -181,58 +181,43 @@ func endsWhileWaiting(ctx context.Context) <-chan struct{} {
 }
 
 type keyStore struct {
+	root    *os.Root
 	dir     string
 	account string
 	ring    *ringGate
 }
 
-func newKeyStore(dir string, ring *ringGate) (keyStore, error) {
-	abs, err := filepath.Abs(dir)
+func newKeyStore(root *os.Root, ring *ringGate) (keyStore, error) {
+	abs, err := filepath.Abs(root.Name())
 	if err != nil {
 		return keyStore{}, fmt.Errorf("resolve vault directory: %w", err)
 	}
-	resolved, err := resolveDir(abs)
+	resolved, err := filepath.EvalSymlinks(abs)
 	if err != nil {
 		return keyStore{}, fmt.Errorf("resolve vault directory: %w", err)
 	}
 	sum := sha256.Sum256([]byte(resolved))
 	return keyStore{
+		root:    root,
 		dir:     resolved,
 		account: accountPrefix + hex.EncodeToString(sum[:accountBytes]),
 		ring:    ring,
 	}, nil
 }
 
-func resolveDir(abs string) (string, error) {
-	rest := ""
-	for dir := abs; ; {
-		resolved, err := filepath.EvalSymlinks(dir)
-		if err == nil {
-			return filepath.Join(resolved, rest), nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return abs, nil
-		}
-		rest = filepath.Join(filepath.Base(dir), rest)
-		dir = parent
-	}
-}
-
 func (s keyStore) current() keySlot {
-	return keySlot{ring: s.ring, account: s.account, file: filepath.Join(s.dir, keyFileName)}
+	return keySlot{ring: s.ring, account: s.account, root: s.root, name: keyFileName, file: filepath.Join(s.dir, keyFileName)}
 }
 
 func (s keyStore) pending() keySlot {
-	return keySlot{ring: s.ring, account: s.account + stagedSuffix, file: filepath.Join(s.dir, keyStaging)}
+	return keySlot{ring: s.ring, account: s.account + stagedSuffix, root: s.root, name: keyStaging, file: filepath.Join(s.dir, keyStaging)}
 }
 
 type keySlot struct {
 	ring    *ringGate
 	account string
+	root    *os.Root
+	name    string
 	file    string
 }
 
@@ -251,7 +236,7 @@ func (s keySlot) candidates(ctx context.Context) (keySlotReading, error) {
 	var found []keyCandidate
 	ringErr := s.readKeyring(ctx, &found)
 	fault := fallbackReason(ringErr)
-	fileKey, fileErr := readKey(s.file)
+	fileKey, fileErr := readKey(s.root, s.name)
 	if fileErr == nil {
 		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file, Fallback: fault}})
 	}
@@ -271,7 +256,7 @@ func (s keySlot) staged(ctx context.Context) (keySlotReading, error) {
 	if errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
 		return keySlotReading{}, ringErr
 	}
-	fileKey, fileErr := readKey(s.file)
+	fileKey, fileErr := readKey(s.root, s.name)
 	switch {
 	case fileErr == nil:
 		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file}})
@@ -314,13 +299,13 @@ func fallbackReason(ringErr error) error {
 func (s keySlot) store(ctx context.Context, key []byte) (KeyHome, error) {
 	setErr := s.ring.set(ctx, s.account, base64.StdEncoding.EncodeToString(key))
 	if setErr == nil {
-		if err := removeIfPresent(s.file); err != nil {
+		if err := removeIfPresent(s.root, s.name); err != nil {
 			return KeyHome{}, err
 		}
 		return KeyHome{Keyring: true, Account: s.account}, nil
 	}
 	forgetKeyring(ctx, s.ring, s.account)
-	if err := atomicfile.Write(s.file, key, fileMode); err != nil {
+	if err := atomicfile.WriteIn(s.root, s.name, key, fileMode); err != nil {
 		return KeyHome{}, fmt.Errorf("write vault key file: %w", err)
 	}
 	return KeyHome{Path: s.file, Fallback: setErr}, nil
@@ -328,7 +313,7 @@ func (s keySlot) store(ctx context.Context, key []byte) (KeyHome, error) {
 
 func (s keySlot) remove(ctx context.Context) error {
 	forgetKeyring(ctx, s.ring, s.account)
-	return removeIfPresent(s.file)
+	return removeIfPresent(s.root, s.name)
 }
 
 func forgetKeyring(ctx context.Context, ring *ringGate, account string) {
@@ -337,8 +322,8 @@ func forgetKeyring(ctx context.Context, ring *ringGate, account string) {
 	}
 }
 
-func removeIfPresent(path string) error {
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+func removeIfPresent(root *os.Root, name string) error {
+	if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove vault key file: %w", err)
 	}
 	return nil

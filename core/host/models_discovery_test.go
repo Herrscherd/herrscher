@@ -317,7 +317,7 @@ func TestPersistRefreshedKeepsVendorsWrittenByOthers(t *testing.T) {
 	next := discoveryCache{Vendors: map[string]vendorDiscovery{
 		"alpha": {FetchedAt: now, Models: []cachedModel{{ID: "a-new", Label: "A new", Arg: "new", Route: "native"}}},
 	}}
-	if err := persistRefreshed(newHostMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
+	if err := persistRefreshed(t.Context(), newHostMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
 		t.Fatalf("persistRefreshed: %v", err)
 	}
 	got, err := loadDiscoveryCache(newHostMessages(), path)
@@ -516,7 +516,7 @@ func TestConcurrentPersistKeepsEveryWriterVendor(t *testing.T) {
 			go func(vendor string) {
 				defer group.Done()
 				<-start
-				errs <- persistRefreshed(newHostMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
+				errs <- persistRefreshed(t.Context(), newHostMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
 			}(vendor)
 		}
 		close(start)
@@ -662,4 +662,8 @@ func TestModelsListTextFollowsTheLanguage(t *testing.T) {
 	if got := modelsListText(clitext.NewMessages(), i18n.English, nil); got != "no models offered under the current route policy" {
 		t.Fatalf("modelsListText(clitext.NewMessages(), en, none) = %q", got)
 	}
+}
+
+func saveDiscoveryCache(messages *hostMessages, path string, cache discoveryCache) error {
+	return updateDiscoveryCache(context.Background(), messages, path, func(discoveryCache) discoveryCache { return cache })
 }

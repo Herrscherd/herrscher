@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/filelock"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 func TestInstanceLockLivesInThePrivateDirKeyedByInstance(t *testing.T) {

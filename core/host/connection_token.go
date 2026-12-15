@@ -89,7 +89,7 @@ func (t connectionTokens) store(ctx context.Context, connID, token string) error
 	if !declared {
 		return errConnectionNoToken
 	}
-	return vault.Edit(ctx, t.dir, true, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, t.dir, true, func(opened *vault.Editor) error {
 		return opened.Set(tokenVaultName(decl.VaultPrefix, connID), tokenVaultKind, token)
 	})
 }
@@ -99,7 +99,7 @@ func (t connectionTokens) forget(ctx context.Context, connID string) error {
 	if !declared || !t.present() {
 		return nil
 	}
-	err := vault.Edit(ctx, t.dir, false, func(opened *vault.Vault) error {
+	err := vault.Edit(ctx, t.dir, false, func(opened *vault.Editor) error {
 		return opened.Remove(tokenVaultName(decl.VaultPrefix, connID))
 	})
 	if errors.Is(err, vault.ErrNotFound) {

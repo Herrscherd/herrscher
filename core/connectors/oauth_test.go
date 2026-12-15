@@ -523,7 +523,7 @@ func reservationExists(t *testing.T, service Service) bool {
 	if err != nil {
 		t.Fatalf("ParseConnectorName: %v", err)
 	}
-	_, statErr := os.Stat(service.reservePath(parsed))
+	_, statErr := os.Stat(filepath.Join(service.Catalog().Dir(), service.reserveFile(parsed)))
 	if errors.Is(statErr, os.ErrNotExist) {
 		return false
 	}

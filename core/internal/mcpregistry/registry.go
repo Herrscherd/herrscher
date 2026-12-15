@@ -311,7 +311,7 @@ func Store(ctx context.Context, dir, server string, env map[string]string) error
 	if len(env) == 0 {
 		return nil
 	}
-	return vault.Edit(ctx, dir, true, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, dir, true, func(opened *vault.Editor) error {
 		for _, key := range slices.Sorted(maps.Keys(env)) {
 			if err := opened.Set(agent.VaultNameOfEnv(server, key), entryKind, env[key]); err != nil {
 				return fmt.Errorf("store the environment of MCP server %q: %w", server, err)
@@ -329,7 +329,7 @@ func ForgetServer(ctx context.Context, dir, server string) (int, error) {
 	prefix := agent.VaultNameOfEnv(server, "")
 	slot := OAuthSlot(server)
 	removed := 0
-	err := vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
+	err := vault.Edit(ctx, dir, false, func(opened *vault.Editor) error {
 		for _, info := range opened.List() {
 			if !strings.HasPrefix(info.Name, prefix) && info.Name != slot {
 				continue
@@ -349,7 +349,7 @@ func Forget(ctx context.Context, dir, server string, keys []string) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	return vault.Edit(ctx, dir, false, func(opened *vault.Vault) error {
+	return vault.Edit(ctx, dir, false, func(opened *vault.Editor) error {
 		for _, key := range keys {
 			err := opened.Remove(agent.VaultNameOfEnv(server, key))
 			if err != nil && !errors.Is(err, vault.ErrNotFound) {

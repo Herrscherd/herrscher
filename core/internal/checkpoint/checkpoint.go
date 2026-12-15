@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -466,8 +467,8 @@ func (s *Store) lockDir(dir string) func() {
 }
 
 func removeInside(dir, rel string) error {
-	if !filepath.IsLocal(rel) {
-		return fmt.Errorf("%w: %q", ErrOutsideWorktree, rel)
+	if err := localname.Check(rel); err != nil {
+		return fmt.Errorf("%w: %w", ErrOutsideWorktree, err)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {

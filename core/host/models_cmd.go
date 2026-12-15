@@ -115,7 +115,7 @@ func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 	}
 	next, outcomes := refreshDiscovery(ctx, plugins, cache, resolveDiscoverySettings(), time.Now(), true)
 	if anyRefreshed(outcomes) {
-		if err := persistRefreshed(models.messages, path, next, outcomes); err != nil {
+		if err := persistRefreshed(ctx, models.messages, path, next, outcomes); err != nil {
 			return "", err
 		}
 	}

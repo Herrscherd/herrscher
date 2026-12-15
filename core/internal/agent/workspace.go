@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -199,6 +200,14 @@ func (p preparedWorkspace) withRole(role fileRole) []providerFile {
 }
 
 func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (preparedWorkspace, error) {
+	return prepareWorkspaceIn(ctx, kind, input, homeScratch)
+}
+
+func prepareStagedWorkspace(ctx context.Context, kind string, input workspaceInput) (preparedWorkspace, error) {
+	return prepareWorkspaceIn(ctx, kind, input, tempScratch)
+}
+
+func prepareWorkspaceIn(ctx context.Context, kind string, input workspaceInput, makeScratch scratchMaker) (preparedWorkspace, error) {
 	kind, err := resolveKind(kind)
 	if err != nil {
 		return preparedWorkspace{}, err
@@ -214,25 +223,47 @@ func prepareWorkspace(ctx context.Context, kind string, input workspaceInput) (p
 	if input.hooks && input.bin == "" && input.agent == "" {
 		return preparedWorkspace{}, ErrNoSelfBinary
 	}
-	scratch, err := os.MkdirTemp("", workspaceScratchPrefix)
+	scratch, cleanup, err := makeScratch(input.worktree)
 	if err != nil {
 		return preparedWorkspace{}, err
 	}
-	completed := false
-	defer func() {
-		if !completed {
-			removeScratch(scratch)
-		}
-	}()
-	files, prepareErr := runPreparer(ctx, decl, scratch, input)
-	completed = true
-	return preparedWorkspace{files: files, merged: decl.Owned.Merged}, errors.Join(prepareErr, os.RemoveAll(scratch))
+	defer cleanup()
+	files, err := runPreparer(ctx, decl, scratch, input)
+	return preparedWorkspace{files: files, merged: decl.Owned.Merged}, err
 }
 
-func removeScratch(dir string) {
-	if err := os.RemoveAll(dir); err != nil {
-		slog.Warn("remove the workspace scratch directory", "dir", dir, "err", err)
+type scratchMaker func(worktree string) (dir string, cleanup func(), err error)
+
+func homeScratch(worktree string) (string, func(), error) {
+	home, err := openHome(worktree)
+	if err != nil {
+		return "", nil, err
 	}
+	if err := home.refuseSymlinkedPath(scratchDir); err != nil {
+		return "", nil, errors.Join(err, home.close())
+	}
+	return scratchInRoot(home.root, scratchDir)
+}
+
+func tempScratch(string) (string, func(), error) {
+	root, err := os.OpenRoot(os.TempDir())
+	if err != nil {
+		return "", nil, err
+	}
+	return scratchInRoot(root, "")
+}
+
+func scratchInRoot(root *os.Root, rel string) (string, func(), error) {
+	dir, cleanup, err := atomicfile.MakeScratchIn(root, rel, workspaceScratchPrefix)
+	if err != nil {
+		return "", nil, errors.Join(err, root.Close())
+	}
+	return dir, func() {
+		cleanup()
+		if closeErr := root.Close(); closeErr != nil {
+			slog.Warn("close the scratch root", "dir", root.Name(), "err", closeErr)
+		}
+	}, nil
 }
 
 func enforcesApprovals(kind string) bool {
@@ -442,9 +473,6 @@ func relsOf(files []providerFile) []string {
 }
 
 func commitWorkspace(home homeFS, prepared preparedWorkspace, accepted map[string]string, beforeRename func(rel string) error) error {
-	if err := home.sweepScratch(); err != nil {
-		return err
-	}
 	guarded := prepared.withRole(fileGuarded)
 	if err := checkFootprints(home, relsOf(guarded), accepted); err != nil {
 		return err
@@ -481,7 +509,7 @@ func (w Workspaces) Materialize(ctx context.Context, profile Agent, worktree, he
 	return installWorkspace(ctx, profile.launchedBackend(), selection, input, profile.resumeTestBreakpoint)
 }
 
-// Stage prepares the agent's files for a worktree on another machine and returns them in memory, so that the archive carries them and they never persist here.
+// Stage prepares the agent's files for a worktree on another machine and returns them in memory. The preparer writes into a private scratch directory of the temporary directory of this machine, which is locked while the preparer runs and removed before Stage returns, also when the preparer fails; a crash leaves it there until the next Stage, which sweeps the abandoned ones before it creates its own. The remote worktree path is only substituted into the text, never created here.
 func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herrscherBin string) (map[string][]byte, error) {
 	selection, err := profile.SelectMCP(profile.Role)
 	if err != nil {
@@ -491,7 +519,7 @@ func (w Workspaces) Stage(ctx context.Context, profile Agent, worktreePath, herr
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := prepareWorkspace(ctx, profile.launchedBackend(), input)
+	prepared, err := prepareStagedWorkspace(ctx, profile.launchedBackend(), input)
 	if err != nil {
 		return nil, err
 	}

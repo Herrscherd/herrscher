@@ -18,7 +18,8 @@ import (
 
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
+	gitenvtest.IsolateConfig(t)
+	cmd :=gitenv.Command(t.Context(), append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(
 		gitenvtest.IsolatedEnv(),
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",

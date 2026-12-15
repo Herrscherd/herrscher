@@ -174,9 +174,12 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 	}
 }
 
-func TestTheApprovalWaitCeilingSitsBelowBothHookCuts(t *testing.T) {
+func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
 	if got := approvalWaitCeiling(); got != min(bridgeDeskBound(), hookDeskBound()) {
 		t.Fatalf("ceiling = %v, want the minimum of the bridge %v and hook %v desk bounds", got, bridgeDeskBound(), hookDeskBound())
+	}
+	if got := approvalWaitCeiling(); got != state.MaxApprovalWait {
+		t.Fatalf("ceiling = %v, want state.MaxApprovalWait %v", got, state.MaxApprovalWait)
 	}
 	if !(BridgeApprovalWait() < agent.HookWait) {
 		t.Fatalf("the bridge waits %v, which reaches the hook's %v cut", BridgeApprovalWait(), agent.HookWait)

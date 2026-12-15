@@ -9,8 +9,6 @@ import (
 const (
 	// MinApprovalWait is the shortest answer wait the daemon defaults accept.
 	MinApprovalWait = time.Minute
-	// MaxApprovalWait is the longest answer wait the daemon defaults accept, the common ceiling of the approval paths.
-	MaxApprovalWait = 13*time.Minute + 30*time.Second
 	// MaxSessionCost is the largest default session cost cap the daemon accepts.
 	MaxSessionCost = 1000.0
 )

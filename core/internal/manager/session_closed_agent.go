@@ -6,21 +6,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func (h *Handler) recordClosedAgent(sess state.Session) {
-	if sess.Parent == "" || sess.Parent == sess.Name {
-		return
+func (h *Handler) removeSession(sess state.Session) error {
+	if sess.Parent == "" {
+		return h.st.RemoveSession(sess.Name)
 	}
+	return h.st.RemoveSessionRecordingClosedAgent(sess.Name, h.closedAgentOf(sess))
+}
+
+func (h *Handler) closedAgentOf(sess state.Session) state.ClosedAgent {
 	tally := h.folds.Tally(state.TranscriptPath(h.partDir, sess.Name))
 	status := tally.Status
 	if status == "" {
 		status = state.AgentOpen
 	}
-	agent := state.ClosedAgent{
+	return state.ClosedAgent{
 		Name:    sess.Name,
 		Status:  status,
 		EndedAt: time.Now().UTC().Format(time.RFC3339),
 		BusyMs:  tally.BusyMs,
 		Cost:    tally.Assistant.Cost,
 	}
-	h.warnIfFailed(h.persisted(func() error { return h.st.RecordClosedAgent(sess.Parent, agent) }), "record closed agent of "+sess.Parent)
 }

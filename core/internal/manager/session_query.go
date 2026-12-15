@@ -48,7 +48,8 @@ type previousAgentJSON struct {
 
 func previousAgentsJSON(agents []state.ClosedAgent) []previousAgentJSON {
 	views := make([]previousAgentJSON, 0, len(agents))
-	for idx := len(agents) - 1; idx >= 0; idx-- {
+	floor := max(len(agents)-state.ClosedAgentsLimit, 0)
+	for idx := len(agents) - 1; idx >= floor; idx-- {
 		agent := agents[idx]
 		views = append(views, previousAgentJSON{Name: agent.Name, Status: string(agent.Status), EndedAt: agent.EndedAt, DurationMs: agent.BusyMs, Cost: agent.Cost})
 	}

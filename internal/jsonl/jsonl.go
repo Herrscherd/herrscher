@@ -164,7 +164,7 @@ func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, 
 	if err != nil {
 		return 0, err
 	}
-	if _, err := rotateIfFull(root, name, rotation, current, len(payload), noRelease); err != nil {
+	if _, err = rotateIfFull(root, name, rotation, current, len(payload), noRelease); err != nil {
 		return 0, err
 	}
 	file, err := openAppend(root, name, mode)

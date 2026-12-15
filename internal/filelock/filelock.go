@@ -97,7 +97,7 @@ func attemptLockIn(file *os.File, root *os.Root, name string) (func(), lockState
 
 func symlinkOr(root *os.Root, name string, openErr error) error {
 	info, err := root.Lstat(name)
-	if err == nil && info.Mode()&fs.ModeSymlink != 0 {
+	if err == nil && refusesLink(info) {
 		return ErrSymlink
 	}
 	return openErr

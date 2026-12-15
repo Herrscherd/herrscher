@@ -4,6 +4,7 @@ package filelock
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"syscall"
 
@@ -22,6 +23,10 @@ func OpenIn(root *os.Root, name string) (*os.File, error) {
 		return nil, err
 	}
 	return file, nil
+}
+
+func refusesLink(info fs.FileInfo) bool {
+	return info.Mode()&fs.ModeSymlink != 0
 }
 
 func checkOwner(file *os.File, uid int) error {

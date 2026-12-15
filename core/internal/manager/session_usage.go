@@ -68,6 +68,9 @@ func (h *Handler) attachUsage(row *sessionJSON) {
 		if tally.LastUser != "" {
 			row.Task = tally.LastUser
 		}
+		if tally.FirstUser != "" {
+			row.Brief = tally.FirstUser
+		}
 	}
 }
 

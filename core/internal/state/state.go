@@ -114,6 +114,7 @@ type Session struct {
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
+	ClosedAgents            []ClosedAgent              `json:"closedAgents,omitempty"`
 	PullRequestState        contracts.PullRequestState `json:"pullRequestState,omitempty"`
 	PullRequestDraft        bool                       `json:"pullRequestDraft,omitempty"`
 	PullRequestURL          string                     `json:"pullRequestUrl,omitempty"`

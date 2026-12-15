@@ -1,6 +1,8 @@
 package host
 
 import (
+	"errors"
+	"fmt"
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -17,27 +19,34 @@ const (
 	fallbackAskKey   messageKey = msgConfigFallbackAsk
 )
 
-func fallbackKey(fallback config.Fallback) messageKey {
+var errUnknownFallback = errors.New("no fallback branch for this config value")
+
+func fallbackKey(fallback config.Fallback) (messageKey, error) {
 	switch fallback {
 	case config.FallbackUnset:
-		return fallbackUnsetKey
+		return fallbackUnsetKey, nil
 	case config.FallbackOff:
-		return fallbackOffKey
+		return fallbackOffKey, nil
 	case config.FallbackAsk:
-		return fallbackAskKey
+		return fallbackAskKey, nil
 	}
-	return fallbackUnsetKey
+	return "", fmt.Errorf("%w: %d", errUnknownFallback, int(fallback))
 }
 
-func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key messageKey, ignored []config.IgnoredValue) {
+func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key messageKey, ignored []config.IgnoredValue) error {
 	for _, value := range ignored {
+		fallback, err := fallbackKey(value.Fallback)
+		if err != nil {
+			return fmt.Errorf("config key %s: %w", value.Key, err)
+		}
 		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,
 			valueParam:    value.Shown(),
 			detailParam:   value.Reason,
-			fallbackParam: messages.text(lang(), fallbackKey(value.Fallback), nil),
+			fallbackParam: messages.text(lang(), fallback, nil),
 		})
 	}
+	return nil
 }
 
 func ignoredConfigFacts(ignored []config.IgnoredValue) []health.ConfigValue {

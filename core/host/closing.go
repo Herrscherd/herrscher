@@ -2,12 +2,13 @@ package host
 
 import (
 	"fmt"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 	"log/slog"
 	"os"
 	"slices"
 	"sync"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )

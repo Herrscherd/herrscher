@@ -1,9 +1,10 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 	"sync"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (

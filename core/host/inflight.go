@@ -1,9 +1,10 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type inflight struct {

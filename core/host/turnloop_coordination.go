@@ -3,8 +3,9 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"

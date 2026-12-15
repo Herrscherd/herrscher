@@ -1,8 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 

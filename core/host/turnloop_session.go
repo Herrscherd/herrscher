@@ -3,9 +3,10 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"io"
 	"log/slog"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"

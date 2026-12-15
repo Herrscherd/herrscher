@@ -1,10 +1,11 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 

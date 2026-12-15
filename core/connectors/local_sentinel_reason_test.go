@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 )
@@ -26,7 +27,7 @@ func TestEveryKnownLocalSentinelIsAClosedReasonWithoutCause(t *testing.T) {
 }
 
 func TestAnUnclassifiedErrorKeepsItsRawCause(t *testing.T) {
-	entry := withReason(Entry{}, fmt.Errorf("disk full"), ReasonFailed)
+	entry := withReason(Entry{}, errors.New("disk full"), ReasonFailed)
 	if entry.Reason != ReasonFailed || entry.Cause != "disk full" {
 		t.Fatalf("entry = %+v, want the fallback reason and the raw cause", entry)
 	}

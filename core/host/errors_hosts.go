@@ -3,8 +3,9 @@ package host
 import (
 	"errors"
 	"fmt"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -155,7 +156,8 @@ func (e *lockHeldError) Error() string {
 		"another herrscher is already serving %s%s\n"+
 			"Only one daemon may serve a state file: a second one answers every message a second time.\n"+
 			"Stop the other one, or pass --state to serve a separate world.",
-		e.StatePath, e.Holder)
+		e.StatePath, e.Holder,
+	)
 }
 
 type remoteStepError struct {

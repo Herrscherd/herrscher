@@ -63,22 +63,24 @@ func repositoryKeyConstants(t *testing.T) map[string]bool {
 func collectFileKeyConstants(parsed *ast.File, names map[string]bool) {
 	keyTypes := fileKeyScope(parsed)
 	for _, decl := range parsed.Decls {
-		general, isGen := decl.(*ast.GenDecl)
-		if !isGen || general.Tok != token.CONST {
+		if general, isGen := decl.(*ast.GenDecl); isGen && general.Tok == token.CONST {
+			collectConstGroupKeys(general, keyTypes, names)
+		}
+	}
+}
+
+func collectConstGroupKeys(general *ast.GenDecl, keyTypes keyFileScope, names map[string]bool) {
+	typed := false
+	for _, spec := range general.Specs {
+		value, isValue := spec.(*ast.ValueSpec)
+		if !isValue {
 			continue
 		}
-		typed := false
-		for _, spec := range general.Specs {
-			value, isValue := spec.(*ast.ValueSpec)
-			if !isValue {
-				continue
-			}
-			if value.Type != nil || len(value.Values) > 0 {
-				typed = value.Type != nil && isKeyType(value.Type, keyTypes)
-			}
-			if typed {
-				collectKeyConstantNames(value, names)
-			}
+		if value.Type != nil || len(value.Values) > 0 {
+			typed = value.Type != nil && isKeyType(value.Type, keyTypes)
+		}
+		if typed {
+			collectKeyConstantNames(value, names)
 		}
 	}
 }

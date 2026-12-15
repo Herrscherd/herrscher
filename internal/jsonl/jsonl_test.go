@@ -133,7 +133,7 @@ func TestHeldWriterRotatesAtTheThreshold(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, record := range []string{"aaaa\n", "bbbb\n", "cccc\n"} {
-		if appendErr := writer.Append([]byte(record)); appendErr != nil {
+		if _, appendErr := writer.Append([]byte(record)); appendErr != nil {
 			t.Fatalf("Append %q: %v", record, appendErr)
 		}
 	}

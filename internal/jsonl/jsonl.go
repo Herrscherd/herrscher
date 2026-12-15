@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -15,12 +16,23 @@ import (
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
+const boundFactor = 2
+
 var appendMu sync.Mutex
+
+// ErrRotationBlocked reports a journal that stays past twice its rotation size because its rotation cannot run, so the record that would take it further is refused.
+var ErrRotationBlocked = errors.New("journal rotation is blocked")
 
 // Rotation says when a journal moves its file aside. A zero Bytes never rotates; otherwise a record that would take the file past Bytes starts a new file, and at least one generation is kept beside it.
 type Rotation struct {
 	Bytes       int64
 	Generations int
+}
+
+// Appended reports what an append kept back beyond writing the record: a RotationDeferred error means the rotation could not run, so the record went into the current file, which stays within twice the rotation size.
+type Appended struct {
+	Written          int
+	RotationDeferred error
 }
 
 // Journal is one journal file, opened for each append rather than held.
@@ -51,16 +63,15 @@ func (j Journal) AppendLine(line []byte) (int, error) {
 	return written, errors.Join(err, file.Close())
 }
 
-// Writer is a journal file held open between appends, reopened after each rotation.
+// Writer is a journal file appended to through its directory, each append rotating the file as the journal's rotation says.
 type Writer struct {
 	root     *os.Root
 	name     string
 	mode     os.FileMode
 	rotation Rotation
-	file     *os.File
 }
 
-// Hold opens the journal file for appending and keeps it open until the Writer is closed.
+// Hold confines the journal to its directory for appending, and keeps that directory open until the Writer is closed.
 func (j Journal) Hold() (*Writer, error) {
 	path := filepath.Clean(j.path)
 	name := filepath.Base(path)
@@ -71,37 +82,32 @@ func (j Journal) Hold() (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, err := openAppend(root, name, j.mode)
-	if err != nil {
-		return nil, errors.Join(err, root.Close())
-	}
-	return &Writer{root: root, name: name, mode: j.mode, rotation: j.rotation, file: file}, nil
+	return &Writer{root: root, name: name, mode: j.mode, rotation: j.rotation}, nil
 }
 
 // Append writes record as it is, with no newline added or repaired, rotating the journal first when the record would take it past the rotation size. It serves a byte stream whose chunks split lines, which a line-oriented append would corrupt.
-func (w *Writer) Append(record []byte) error {
+func (w *Writer) Append(record []byte) (Appended, error) {
 	appendMu.Lock()
 	defer appendMu.Unlock()
-	info, err := w.file.Stat()
+	current, err := sizeIn(w.root, w.name)
 	if err != nil {
-		return err
+		return Appended{}, err
 	}
-	rotated, err := rotateIfFull(w.root, w.name, w.rotation, info.Size(), len(record), w.file.Close)
+	deferred, err := rotateIfFull(w.root, w.name, w.rotation, current, len(record))
 	if err != nil {
-		return err
+		return Appended{}, err
 	}
-	if rotated {
-		if w.file, err = openAppend(w.root, w.name, w.mode); err != nil {
-			return err
-		}
+	file, err := openAppend(w.root, w.name, w.mode)
+	if err != nil {
+		return Appended{}, err
 	}
-	_, err = w.file.Write(record)
-	return err
+	written, err := file.Write(record)
+	return Appended{Written: written, RotationDeferred: deferred}, errors.Join(err, file.Close())
 }
 
-// Close closes the held file and the directory it was opened in.
+// Close closes the directory the journal was opened in.
 func (w *Writer) Close() error {
-	return errors.Join(w.file.Close(), w.root.Close())
+	return w.root.Close()
 }
 
 // Size returns the size of the journal file, zero when it does not exist yet.
@@ -149,32 +155,34 @@ func Generation(path string, index int) string {
 
 // AppendLineIn is AppendLine for the file name inside root, confined to root and created with mode when it is missing. It repairs a torn last line as part of the append, and does not rotate.
 func AppendLineIn(root *os.Root, name string, line []byte, mode os.FileMode) (int, error) {
-	return AppendRotatedIn(root, name, line, mode, Rotation{})
+	appended, err := AppendRotatedIn(root, name, line, mode, Rotation{})
+	return appended.Written, err
 }
 
 // AppendRotatedIn is AppendLine for the file name inside root, confined to root: it rotates the file as rotation says, creates it with mode when it is missing, and repairs a torn last line as part of the append.
-func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, rotation Rotation) (int, error) {
+func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, rotation Rotation) (Appended, error) {
 	if err := localname.Check(name); err != nil {
-		return 0, err
+		return Appended{}, err
 	}
 	payload := terminated(line)
 	appendMu.Lock()
 	defer appendMu.Unlock()
 	current, err := sizeIn(root, name)
 	if err != nil {
-		return 0, err
+		return Appended{}, err
 	}
-	if _, err = rotateIfFull(root, name, rotation, current, len(payload), noRelease); err != nil {
-		return 0, err
+	deferred, err := rotateIfFull(root, name, rotation, current, len(payload))
+	if err != nil {
+		return Appended{}, err
 	}
 	file, err := openAppend(root, name, mode)
 	if err != nil {
-		return 0, err
+		return Appended{}, err
 	}
 	written, err := appendRecord(file, func() (*os.File, error) {
 		return root.Open(name)
 	}, payload)
-	return written, errors.Join(err, file.Close())
+	return Appended{Written: written, RotationDeferred: deferred}, errors.Join(err, file.Close())
 }
 
 func keptGenerations(rotation Rotation) int {
@@ -207,18 +215,18 @@ func exceeds(rotation Rotation, current int64, size int) bool {
 	return current+int64(size) > rotation.Bytes
 }
 
-func noRelease() error {
-	return nil
-}
-
-func rotateIfFull(root *os.Root, name string, rotation Rotation, current int64, size int, release func() error) (bool, error) {
+func rotateIfFull(root *os.Root, name string, rotation Rotation, current int64, size int) (deferred error, err error) {
 	if !exceeds(rotation, current, size) {
-		return false, nil
+		return nil, nil
 	}
-	if err := release(); err != nil {
-		return false, err
+	renameErr := rotateGenerations(root, name, rotation)
+	if renameErr == nil {
+		return nil, nil
 	}
-	return true, rotateGenerations(root, name, rotation)
+	if current+int64(size) > boundFactor*rotation.Bytes {
+		return nil, fmt.Errorf("%w: %w", ErrRotationBlocked, renameErr)
+	}
+	return fmt.Errorf("rotate journal: %w", renameErr), nil
 }
 
 func rotateGenerations(root *os.Root, name string, rotation Rotation) error {

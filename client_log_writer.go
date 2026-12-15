@@ -30,7 +30,7 @@ func (w *rotatingWriter) Write(data []byte) (int, error) {
 	written := 0
 	for len(data) > 0 {
 		chunk := data[:min(int64(len(data)), w.limit)]
-		if err := w.journal.Append(chunk); err != nil {
+		if _, err := w.journal.Append(chunk); err != nil {
 			return written, err
 		}
 		written += len(chunk)

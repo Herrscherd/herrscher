@@ -260,8 +260,8 @@ func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	written, err := jsonl.AppendRotatedIn(root, name, line, fileMode, entryRotation())
-	return int64(written), err
+	appended, err := jsonl.AppendRotatedIn(root, name, line, fileMode, entryRotation())
+	return int64(appended.Written), err
 }
 
 func entryRotation() jsonl.Rotation {

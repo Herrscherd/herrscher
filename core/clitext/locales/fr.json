@@ -8063,6 +8063,11 @@
     "other": "l'écoute des appareils a besoin d'un hôte que les appareils joignent, par exemple 192.0.2.10 dans deviceListen, et non une adresse vide ou non spécifiée"
   },
   {
+    "id": "cli.host.fault.device_platform_unknown",
+    "description": "Error of a host command, device platform unknown",
+    "other": "la plateforme d'un appareil est poste ou téléphone"
+  },
+  {
     "id": "cli.host.device.approved",
     "description": "Reply of a host command, approved",
     "other": "{{.Name}} ({{.ID}}) est approuvé comme `{{.Role}}`. Empreinte de la clé {{.Fingerprint}}."
@@ -8256,6 +8261,11 @@
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
     "other": "le rôle accordé à l'appareil une fois approuvé, parmi les rôles accordables ; viewer par défaut"
+  },
+  {
+    "id": "cli.help.param.device.pair.platform",
+    "description": "Help or reply text of a device command, pair platform",
+    "other": "la plateforme de l'appareil, poste ou téléphone ; poste par défaut"
   },
   {
     "id": "cli.help.param.device.approve.code",

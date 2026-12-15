@@ -8078,6 +8078,11 @@
     "other": "the device listener needs a host that devices reach, such as 192.0.2.10 in deviceListen, not an empty or unspecified address"
   },
   {
+    "id": "cli.host.fault.device_platform_unknown",
+    "description": "Error of a host command, device platform unknown",
+    "other": "the platform of a device is computer or phone"
+  },
+  {
     "id": "cli.host.device.approved",
     "description": "Reply of a host command, approved",
     "other": "{{.Name}} ({{.ID}}) is approved as `{{.Role}}`. Key fingerprint {{.Fingerprint}}."
@@ -8271,6 +8276,11 @@
     "id": "cli.help.param.device.pair.role",
     "description": "Help or reply text of a device command, pair role",
     "other": "the role the device is granted once approved, one of the grantable roles; viewer by default"
+  },
+  {
+    "id": "cli.help.param.device.pair.platform",
+    "description": "Help or reply text of a device command, pair platform",
+    "other": "the platform of the device, computer or phone; computer by default"
   },
   {
     "id": "cli.help.param.device.approve.code",

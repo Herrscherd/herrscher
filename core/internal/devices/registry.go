@@ -35,10 +35,40 @@ type Registry struct {
 	Pairing *Window  `json:"pairing,omitempty"`
 }
 
+// Platform is the kind of device a pairing declares: a phone or a computer.
+type Platform string
+
+const (
+	// PlatformComputer is a computer, the platform of every device paired before platforms existed.
+	PlatformComputer Platform = "computer"
+	// PlatformPhone is a phone or a tablet.
+	PlatformPhone Platform = "phone"
+)
+
+// Kind is the platform of the device, the computer platform for a device paired before platforms existed.
+func (d Device) Kind() Platform {
+	if d.Platform == "" {
+		return PlatformComputer
+	}
+	return d.Platform
+}
+
+// ParsePlatform returns the platform named raw, the computer platform when raw is empty.
+func ParsePlatform(raw string) (Platform, error) {
+	switch Platform(raw) {
+	case "":
+		return PlatformComputer, nil
+	case PlatformComputer, PlatformPhone:
+		return Platform(raw), nil
+	}
+	return "", ErrUnknownPlatform
+}
+
 // Window is an open pairing window.
 type Window struct {
 	Name      string     `json:"name,omitempty"`
 	Role      authz.Role `json:"role"`
+	Platform  Platform   `json:"platform,omitempty"`
 	Salt      []byte     `json:"salt"`
 	Digest    []byte     `json:"digest"`
 	ExpiresAt time.Time  `json:"expiresAt"`
@@ -65,6 +95,7 @@ type TailnetNode struct {
 type Device struct {
 	ID            DeviceID     `json:"id"`
 	Name          string       `json:"name,omitempty"`
+	Platform      Platform     `json:"platform,omitempty"`
 	Fingerprint   string       `json:"fingerprint"`
 	Serial        string       `json:"serial"`
 	CreatedAt     time.Time    `json:"createdAt"`
@@ -122,13 +153,21 @@ func (d Device) StatusAt(now time.Time) Status {
 	return StatusActive
 }
 
-// OpenWindow opens a pairing window that grants role to the device once an operator approves it, and returns the code the operator reads out.
+// OpenWindow opens a pairing window for a computer that grants role once an operator approves it, and returns the code the operator reads out.
 func (r *Registry) OpenWindow(now time.Time, name string, role authz.Role, rnd io.Reader) (PairingCode, error) {
+	return r.OpenWindowOn(now, name, role, PlatformComputer, rnd)
+}
+
+// OpenWindowOn is OpenWindow for a device of the given platform.
+func (r *Registry) OpenWindowOn(now time.Time, name string, role authz.Role, platform Platform, rnd io.Reader) (PairingCode, error) {
 	if !authz.Grantable(string(role)) {
 		return PairingCode{}, ErrUngrantableRole
 	}
 	if !validName(name) {
 		return PairingCode{}, ErrInvalidName
+	}
+	if _, err := ParsePlatform(string(platform)); err != nil {
+		return PairingCode{}, err
 	}
 	if r.Pairing != nil && now.Before(r.Pairing.ExpiresAt) {
 		return PairingCode{}, ErrPairingOpen
@@ -144,6 +183,7 @@ func (r *Registry) OpenWindow(now time.Time, name string, role authz.Role, rnd i
 	r.Pairing = &Window{
 		Name:      name,
 		Role:      role,
+		Platform:  platform,
 		Salt:      salt,
 		Digest:    code.digest(salt),
 		ExpiresAt: now.Add(pairingWindowLength),
@@ -278,6 +318,7 @@ func (r *Registry) Approve(now time.Time, code PairingCode, fingerprint Fingerpr
 	device := Device{
 		ID:            deviceID,
 		Name:          window.Name,
+		Platform:      window.Platform,
 		Fingerprint:   KeyFingerprint(cert.RawSubjectPublicKeyInfo),
 		Serial:        cert.SerialNumber.Text(serialRadix),
 		CertExpiresAt: cert.NotAfter,

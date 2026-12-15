@@ -64,6 +64,9 @@ func TestPrintableEscapesTheBoundsOfEveryBidiRange(t *testing.T) {
 
 func TestPrintableLeavesTheNeighboursOfBidiControlsIntact(t *testing.T) {
 	neighbours := []rune{
+		0x061b,
+		0x2027,
+		0x2030,
 		0x2065,
 		0x202f,
 		0x200d,

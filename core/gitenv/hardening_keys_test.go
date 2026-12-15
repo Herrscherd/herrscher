@@ -13,7 +13,7 @@ import (
 )
 
 func TestSubsectionContainingEqualsIsNeutralised(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=t=rap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "filter.t=rap.clean", trapScript(t, marker))
@@ -27,7 +27,7 @@ func TestSubsectionContainingEqualsIsNeutralised(t *testing.T) {
 }
 
 func TestInheritedGitConfigEnvironmentDoesNotReachGit(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "filter.trap.clean")
@@ -41,7 +41,7 @@ func TestInheritedGitConfigEnvironmentDoesNotReachGit(t *testing.T) {
 }
 
 func TestCanonicalLFSRequiredStillFailsWithoutGitLFS(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=lfs\n")
 	gitenvtest.Git(t, repo, "config", "filter.lfs.clean", "git-lfs clean -- %f")
 	gitenvtest.Git(t, repo, "config", "filter.lfs.smudge", "git-lfs smudge -- %f")
@@ -78,7 +78,7 @@ func TestSigningProgramsOfTheRepoDoNotRun(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			isolateGitConfig(t)
+			gitenvtest.IsolateConfig(t)
 			repo := trackedRepoWithDirtyFile(t, "")
 			marker := filepath.Join(t.TempDir(), "fired")
 			tc.setup(t, repo, trapScript(t, marker))
@@ -99,7 +99,7 @@ func TestSigningProgramsOfTheRepoDoNotRun(t *testing.T) {
 }
 
 func TestLogShowSignatureDoesNotRunTheDefaultVerifier(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "update-ref", "refs/heads/signed", commitWithSignatureHeader(t, repo))
@@ -114,7 +114,7 @@ func TestLogShowSignatureDoesNotRunTheDefaultVerifier(t *testing.T) {
 }
 
 func TestLogPatchSwitchesOffTheExternalDiffOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "diff.external", trapScript(t, marker))
@@ -127,7 +127,7 @@ func TestLogPatchSwitchesOffTheExternalDiffOfTheRepo(t *testing.T) {
 }
 
 func TestPatchVerbsAreBuiltWithTheDriverSwitchesOff(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	for _, args := range [][]string{{"diff"}, {"show", "HEAD"}, {"log", "-p", "-1"}} {
 		t.Run(args[0], func(t *testing.T) {
@@ -161,7 +161,7 @@ func removeMarker(t *testing.T, marker string) {
 }
 
 func TestTagSigningProgramOfTheRepoDoesNotRun(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "gpg.program", trapScript(t, marker))

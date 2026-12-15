@@ -11,7 +11,7 @@ import (
 )
 
 func TestArchiveCannotRunTheSmudgeOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=trap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "filter.trap.smudge", trapScript(t, marker))
@@ -19,7 +19,7 @@ func TestArchiveCannotRunTheSmudgeOfTheRepo(t *testing.T) {
 }
 
 func TestBlameCannotRunTheTextconvOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt diff=trap\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "diff.trap.textconv", trapScript(t, marker))
@@ -27,7 +27,7 @@ func TestBlameCannotRunTheTextconvOfTheRepo(t *testing.T) {
 }
 
 func TestMergeCannotRunTheMergeDriverOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(repo, ".gitattributes"), "*.txt merge=trap\n")
 	writeFixture(t, filepath.Join(repo, "f.txt"), "a\nb\nc\n")
@@ -50,7 +50,7 @@ func TestMergeCannotRunTheMergeDriverOfTheRepo(t *testing.T) {
 }
 
 func TestPullCannotRunTheSmudgeOfTheRepo(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	origin := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(origin, "f.txt"), "one\n")
 	gitenvtest.Git(t, origin, "add", ".")
@@ -67,7 +67,7 @@ func TestPullCannotRunTheSmudgeOfTheRepo(t *testing.T) {
 }
 
 func TestLocalCleanDoesNotSwitchOffAGlobalSmudge(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=trap\n")
 	localMarker := filepath.Join(t.TempDir(), "local")
 	globalMarker := filepath.Join(t.TempDir(), "global")
@@ -90,7 +90,7 @@ func TestLocalCleanDoesNotSwitchOffAGlobalSmudge(t *testing.T) {
 }
 
 func TestCanonicalLFSRunsTheGitLFSOfThePATH(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	bin := t.TempDir()
 	trace := filepath.Join(t.TempDir(), "lfs.trace")
 	writeExecutable(t, filepath.Join(bin, "git-lfs"), "#!/bin/sh\necho \"$1\" >> '"+trace+"'\ncat\n")
@@ -114,7 +114,7 @@ func TestCanonicalLFSRunsTheGitLFSOfThePATH(t *testing.T) {
 }
 
 func TestNonCanonicalLFSNameDoesNotRunTheRepoCommand(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "*.txt filter=lfs\n")
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, repo, "config", "filter.lfs.smudge", trapScript(t, marker))

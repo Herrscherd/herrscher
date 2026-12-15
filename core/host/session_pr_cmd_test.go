@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -172,12 +172,7 @@ func prRemoteFixture(t *testing.T) string {
 
 func routeForgeGlobally(t *testing.T, target string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "gitconfig")
-	content := "[url \"" + target + "\"]\n\tinsteadOf = " + prForgeURL + "\n"
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", path)
+	gitenvtest.IsolateGlobalConfig(t, "[url \""+target+"\"]\n\tinsteadOf = "+prForgeURL+"\n")
 }
 
 func commitFrame(t *testing.T, dir, content string) {

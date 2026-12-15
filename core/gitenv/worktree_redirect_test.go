@@ -14,7 +14,7 @@ import (
 )
 
 func TestCommandsRefuseARepositoryWhoseCoreWorktreeLeavesTheDirectory(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(repo, "f.txt"), "committed\n")
 	gitenvtest.Git(t, repo, "add", "f.txt")
@@ -65,7 +65,7 @@ func TestCommandsRefuseARepositoryWhoseCoreWorktreeLeavesTheDirectory(t *testing
 }
 
 func TestCoreWorktreeIsRefusedOnTheCommandLineAndInTheEnvironment(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 
 	err := gitenv.CommandIn(t.Context(), repo, "-c", "core.worktree=/elsewhere", "status").Run()
@@ -82,7 +82,7 @@ func TestCoreWorktreeIsRefusedOnTheCommandLineAndInTheEnvironment(t *testing.T) 
 }
 
 func TestConfigCanRemoveACoreWorktreeRedirect(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	gitenvtest.Git(t, repo, "config", "core.worktree", t.TempDir())
 
@@ -95,7 +95,7 @@ func TestConfigCanRemoveACoreWorktreeRedirect(t *testing.T) {
 }
 
 func TestCoreWorktreeInTheWorktreeConfigIsRefused(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	repo := gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(repo, "f.txt"), "committed\n")
 	gitenvtest.Git(t, repo, "add", "f.txt")

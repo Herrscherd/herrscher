@@ -20,7 +20,7 @@ type submoduleFixture struct {
 
 func newSubmoduleFixture(t *testing.T, clones int) submoduleFixture {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n")
 	fixture := submoduleFixture{marker: filepath.Join(t.TempDir(), "fired")}
 	fixture.sub = gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(fixture.sub, ".gitattributes"), "*.txt filter=trap\n")
@@ -60,7 +60,7 @@ func mustGit(t *testing.T, dir string, args ...string) {
 func TestPullDescendingIntoSubmodulesIsRefusedAndRunsNoTransport(t *testing.T) {
 	for _, flag := range []string{"--recurse-submodules", "--recurse-submodules=on-demand", "--rec=on-demand"} {
 		t.Run(flag, func(t *testing.T) {
-			isolateGitConfig(t)
+			gitenvtest.IsolateConfig(t)
 			fixture := newSubmoduleFixture(t, 2)
 			fixture.bumpSubmodule(t)
 			rawGit(t, fixture.clones[0], "pull", "--ff-only", flag)
@@ -77,7 +77,7 @@ func TestPullDescendingIntoSubmodulesIsRefusedAndRunsNoTransport(t *testing.T) {
 }
 
 func TestPullWithoutRecursionIntoSubmodulesRunsNoTransport(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 2)
 	fixture.bumpSubmodule(t)
 	rawGit(t, fixture.clones[0], "pull", "--ff-only")
@@ -92,7 +92,7 @@ func TestPullWithoutRecursionIntoSubmodulesRunsNoTransport(t *testing.T) {
 }
 
 func TestPullWithTheFetchRecursionOfTheRepoRunsNoTransport(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 2)
 	fixture.bumpSubmodule(t)
 	for _, clone := range fixture.clones {
@@ -110,7 +110,7 @@ func TestPullWithTheFetchRecursionOfTheRepoRunsNoTransport(t *testing.T) {
 }
 
 func TestPullWithRecursionOffRunsNoTransport(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	fixture.bumpSubmodule(t)
 	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "pull", "--ff-only", "--recurse-submodules=no"), "remote.origin.uploadpack")
@@ -120,7 +120,7 @@ func TestPullWithRecursionOffRunsNoTransport(t *testing.T) {
 }
 
 func TestCheckoutOfTheRepoDoesNotRecurseIntoSubmodules(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 2)
 	fixture.bumpSubmodule(t)
 	smudge := filepath.Join(t.TempDir(), "smudge.sh")
@@ -145,7 +145,7 @@ func TestCheckoutOfTheRepoDoesNotRecurseIntoSubmodules(t *testing.T) {
 }
 
 func TestStatusOfTheRepoDoesNotRunTheCleanFilterOfASubmoduleConfig(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	clone := fixture.clones[0]
 	sub := filepath.Join(clone, "sub")
@@ -166,14 +166,14 @@ func TestStatusOfTheRepoDoesNotRunTheCleanFilterOfASubmoduleConfig(t *testing.T)
 }
 
 func TestStatusRefusesWhenASubmoduleSettingsCannotBeRead(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	writeFixture(t, filepath.Join(fixture.clones[0], "sub", ".git"), "gitdir: "+filepath.Join(t.TempDir(), "missing")+"\n")
 	requireRefusal(t, gitenv.Command(t.Context(), "-C", fixture.clones[0], "status", "--porcelain"), "cannot read the command settings of the repository")
 }
 
 func TestStatusRefusesWhenASubmoduleCannotBeInspected(t *testing.T) {
-	isolateGitConfig(t)
+	gitenvtest.IsolateConfig(t)
 	fixture := newSubmoduleFixture(t, 1)
 	subDir := filepath.Join(fixture.clones[0], "sub")
 	if err := os.Chmod(subDir, 0); err != nil {

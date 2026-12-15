@@ -60,12 +60,18 @@ func TestNoticesHeldBeforeBindReplayInEmissionOrder(t *testing.T) {
 	}
 }
 
+func captureLogs(t *testing.T) *lockedBuffer {
+	t.Helper()
+	logs := &lockedBuffer{}
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return logs
+}
+
 func TestNoticesHeldBeyondTheLimitAreCountedAndReportedOnceAtBind(t *testing.T) {
 	const extra = 3
-	var logs lockedBuffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+	logs := captureLogs(t)
 
 	notices := &sessionNotices{}
 	for range pendingNoticeLimit + extra {

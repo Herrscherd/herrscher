@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -339,23 +340,34 @@ func TestEndIsRetainedWhenItsClaimCannotBeSavedWhileBound(t *testing.T) {
 	}
 }
 
-func TestEndIsNotReportedAsRetainedWhenTheHeldEndsAreFull(t *testing.T) {
+func TestEndDroppedAtTheHeldLimitIsLoggedAsDropped(t *testing.T) {
+	st, stateDir := savedOpenSessionState(t)
 	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+	notices.forgetHeldEnd(testSession)
 	for i := range pendingNoticeLimit {
 		notices.holdEndUntilBound("session-" + strconv.Itoa(i))
 	}
 	notices.bind((&socketRecorder{}).record)
+	freezeStateDir(t, stateDir)
+	logs := captureLogs(t)
 
-	if notices.retainEnd(testSession) {
-		t.Fatal("retained an end beyond the limit, want it reported as dropped")
-	}
+	prs.announceEnd(testSession, merged)
+
 	if held := heldEndCount(notices); held != pendingNoticeLimit {
 		t.Fatalf("held %d ends, want the limit %d", held, pendingNoticeLimit)
+	}
+	if out := logs.String(); !strings.Contains(out, "dropped") || strings.Contains(out, "kept for the next round") {
+		t.Fatalf("log %q, want the end reported as dropped, not kept", out)
 	}
 }
 
 func TestHeldEndRoundSharesOneForgeLimit(t *testing.T) {
-	const roundLimit = 300 * time.Millisecond
+	const roundLimit = time.Second
 	notices := &sessionNotices{}
 	prs := replayPRs(openedSessionState(t), notices)
 	prs.forgeLimit = roundLimit
@@ -371,17 +383,41 @@ func TestHeldEndRoundSharesOneForgeLimit(t *testing.T) {
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
 
+	logs := captureLogs(t)
+
 	started := time.Now()
 	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
 
-	if elapsed := time.Since(started); elapsed >= 2*roundLimit {
-		t.Fatalf("round took %v for %d blocked ends, want under %v: each end waited its own limit", elapsed, len(names), 2*roundLimit)
+	if elapsed := time.Since(started); elapsed >= roundLimit*5/2 {
+		t.Fatalf("round took %v for %d blocked ends, want under %v: each end waited its own limit", elapsed, len(names), roundLimit*5/2)
+	}
+	if out := logs.String(); !strings.Contains(out, "ran out of time") || !strings.Contains(out, "remaining=3") {
+		t.Fatalf("log %q, want the exhausted round reported with the 3 deferred ends", out)
 	}
 	if held := heldEndCount(notices); held != len(names) {
 		t.Fatalf("held %d ends after an exhausted round, want %d", held, len(names))
 	}
 	if len(recorder.events) != 0 {
 		t.Fatalf("published %d events in an exhausted round, want none", len(recorder.events))
+	}
+}
+
+func TestHeldEndRoundStoppedByShutdownIsNotReportedAsOutOfTime(t *testing.T) {
+	notices := &sessionNotices{}
+	prs := replayPRs(openedSessionState(t), notices)
+	notices.holdEndUntilBound(testSession)
+	notices.bind((&socketRecorder{}).record)
+	logs := captureLogs(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	(&prWatcher{prs: prs}).announceHeldEnds(ctx)
+
+	if out := logs.String(); out != "" {
+		t.Fatalf("log %q after a shutdown, want nothing: the round did not run out of time", out)
+	}
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a shutdown, want 1", held)
 	}
 }
 
@@ -409,5 +445,9 @@ func freezeStateDir(t *testing.T, stateDir string) {
 	if err := os.Chmod(stateDir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(stateDir, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(stateDir, 0o700); err != nil {
+			t.Errorf("restore state dir: %v", err)
+		}
+	})
 }

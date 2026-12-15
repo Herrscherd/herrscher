@@ -133,14 +133,17 @@ func (w *prWatcher) announceHeldEnds(ctx context.Context) {
 	roundCtx, cancel := context.WithTimeout(ctx, w.prs.forgeLimit)
 	defer cancel()
 	names := w.prs.notices.heldEndNames()
-	for i, name := range names {
+	for position, name := range names {
 		err := w.prs.announceHeldEnd(roundCtx, name)
 		if err == nil {
 			w.prs.notices.forgetHeldEnd(name)
 			continue
 		}
+		if ctx.Err() != nil {
+			return
+		}
 		if roundCtx.Err() != nil {
-			slog.Warn("held session pull request ends deferred to the next round, the round ran out of time", "remaining", len(names)-i, "err", err)
+			slog.Warn("held session pull request ends deferred to the next round, the round ran out of time", "remaining", len(names)-position, "err", err)
 			return
 		}
 		slog.Warn("held session pull request end not recorded, kept for the next round", "session", name, "err", err)

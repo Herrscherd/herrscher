@@ -123,21 +123,19 @@ func TestLogPatchSwitchesOffTheExternalDiffOfTheRepo(t *testing.T) {
 		t.Fatal("control: raw git log --ext-diff did not run diff.external")
 	}
 	removeMarker(t, marker)
-	cmd := gitenv.Command(t.Context(), "-C", repo, "log", "-p", "-1")
-	if !slices.Contains(cmd.Args, "--no-ext-diff") {
-		t.Fatalf("log -p is built without --no-ext-diff: %v", cmd.Args)
-	}
 	runHardened(t, repo, marker, []string{"log", "-p", "-1"})
 }
 
-func TestPatchVerbsAreBuiltWithNoTextconv(t *testing.T) {
+func TestPatchVerbsAreBuiltWithTheDriverSwitchesOff(t *testing.T) {
 	isolateGitConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	for _, args := range [][]string{{"diff"}, {"show", "HEAD"}, {"log", "-p", "-1"}} {
 		t.Run(args[0], func(t *testing.T) {
 			cmd := gitenv.Command(t.Context(), append([]string{"-C", repo}, args...)...)
-			if !slices.Contains(cmd.Args, "--no-textconv") {
-				t.Fatalf("%s is built without --no-textconv: %v", args[0], cmd.Args)
+			for _, flag := range []string{"--no-ext-diff", "--no-textconv"} {
+				if !slices.Contains(cmd.Args, flag) {
+					t.Fatalf("%s is built without %s: %v", args[0], flag, cmd.Args)
+				}
 			}
 		})
 	}

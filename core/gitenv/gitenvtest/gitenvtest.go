@@ -49,7 +49,7 @@ const configFileMode fs.FileMode = 0o600
 
 const globalConfigVariable = "HERRSCHER_GITENVTEST_GLOBAL_CONFIG"
 
-// IsolatedEnv returns the git environment with the global configuration set by IsolateGlobalConfig, or none by default, and no system configuration.
+// IsolatedEnv returns the git environment without steering or program variables, with the global configuration set by IsolateGlobalConfig or none by default, and no system configuration.
 func IsolatedEnv() []string {
 	inherited := slices.DeleteFunc(gitenv.Environ(), namesProgram)
 	return append(inherited, "GIT_CONFIG_GLOBAL="+isolatedGlobalConfig(), "GIT_CONFIG_NOSYSTEM=1")

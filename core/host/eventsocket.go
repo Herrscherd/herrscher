@@ -2,6 +2,7 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -190,11 +191,19 @@ func (s *eventSocket) watchInbound(sub *subscriber, upTo uint64, awaitLate bool,
 
 func (s *eventSocket) awaitLateCursor(sub *subscriber, upTo uint64) {
 	line, err := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
-	cursor, outcome := parseCursor(line, err)
-	if outcome == cursorGiven && s.journal.owes(cursor, upTo) {
-		s.flagDropped(sub)
-	}
 	logCleanup(err)
+	if len(bytes.TrimSpace(line)) == 0 {
+		return
+	}
+	cursor, outcome := parseCursor(line, err)
+	switch outcome {
+	case cursorUnreadable:
+		s.flagDropped(sub)
+	case cursorGiven:
+		if s.journal.owes(cursor, upTo) {
+			s.flagDropped(sub)
+		}
+	}
 }
 
 func (s *eventSocket) flagDropped(sub *subscriber) {

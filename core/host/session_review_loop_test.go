@@ -644,6 +644,7 @@ func TestReplyAndObserverShareOneReviewLoop(t *testing.T) {
 	_, ref := reviewTestLoop(t, st, nil)
 
 	gate := make(chan struct{})
+	handed := make(chan struct{}, 1)
 	var mu sync.Mutex
 	var delivered []string
 	count := func() int {
@@ -657,6 +658,7 @@ func TestReplyAndObserverShareOneReviewLoop(t *testing.T) {
 		first := len(delivered) == 1
 		mu.Unlock()
 		if first {
+			handed <- struct{}{}
 			<-gate
 		}
 		return true
@@ -668,8 +670,10 @@ func TestReplyAndObserverShareOneReviewLoop(t *testing.T) {
 		loop.observe(t.Context(), "main", client, ref)
 		done <- struct{}{}
 	}()
-	for i := 0; i < 500 && count() == 0; i++ {
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-handed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the first observer never handed its task over")
 	}
 	go func() {
 		watcher.reviews.observe(t.Context(), "main", client, ref)

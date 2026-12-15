@@ -28,9 +28,13 @@ type executionDefaultsJSON struct {
 	Wait           string  `json:"wait"`
 	Mode           string  `json:"mode"`
 	SessionCost    float64 `json:"session_cost"`
+	DayCost        float64 `json:"day_cost"`
+	Subagents      bool    `json:"subagents"`
+	Subscriptions  bool    `json:"subscriptions"`
 	WaitMin        string  `json:"wait_min"`
 	WaitMax        string  `json:"wait_max"`
 	SessionCostMax float64 `json:"session_cost_max"`
+	DayCostMax     float64 `json:"day_cost_max"`
 }
 
 func approvalWaitCeiling() time.Duration {
@@ -43,6 +47,9 @@ func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, sto
 		ValueParam("wait", clitext.CmdParamApproveDefaultsWait, false).
 		ValueParam("mode", clitext.CmdParamApproveDefaultsMode, false).
 		ValueParam("session-cost", clitext.CmdParamApproveDefaultsCost, false).
+		ValueParam("day-cost", clitext.CmdParamApproveDefaultsDay, false).
+		ValueParam("subagents", clitext.CmdParamApproveDefaultsAgents, false).
+		ValueParam("subscriptions", clitext.CmdParamApproveDefaultsSubs, false).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			operator := lang()
 			if principalOf(ctx).Session != "" {
@@ -71,11 +78,12 @@ func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, sto
 }
 
 func logExecutionChange(store *state.State, next state.ExecutionDefaults) {
-	store.Log().Info("approval defaults changed", "wait", next.ApprovalWait.String(), "mode", next.Mode, "session_cost", next.SessionCost)
+	store.Log().Info("approval defaults changed", "wait", next.ApprovalWait.String(), "mode", next.Mode, "session_cost", next.SessionCost, "day_cost", next.DayCost, "subagents", next.Subagents, "subscriptions", next.Subscriptions)
 }
 
 func wantsExecutionChange(input contracts.Input) bool {
-	return input.Get("wait") != "" || input.Get("mode") != "" || input.Get("session-cost") != ""
+	return input.Get("wait") != "" || input.Get("mode") != "" || input.Get("session-cost") != "" ||
+		input.Get("day-cost") != "" || input.Get("subagents") != "" || input.Get("subscriptions") != ""
 }
 
 func setsSmartMode(input contracts.Input) bool {
@@ -104,7 +112,7 @@ func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current 
 		next.Mode = mode.String()
 	}
 	if raw := input.Get("session-cost"); raw != "" {
-		cost, err := parseSessionCost(raw)
+		cost, err := parseCap(raw, state.MaxSessionCost)
 		if err != nil {
 			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionCost, clitext.Params{
 				clitext.ParamValue: raw,
@@ -112,6 +120,30 @@ func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current 
 			}, err)
 		}
 		next.SessionCost = cost
+	}
+	if raw := input.Get("day-cost"); raw != "" {
+		cost, err := parseCap(raw, state.MaxDayCost)
+		if err != nil {
+			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionDay, clitext.Params{
+				clitext.ParamValue: raw,
+				clitext.ParamMax:   formatCost(state.MaxDayCost),
+			}, err)
+		}
+		next.DayCost = cost
+	}
+	if raw := input.Get("subagents"); raw != "" {
+		on, err := parseSwitch("subagents", raw)
+		if err != nil {
+			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
+		}
+		next.Subagents = on
+	}
+	if raw := input.Get("subscriptions"); raw != "" {
+		on, err := parseSwitch("subscriptions", raw)
+		if err != nil {
+			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
+		}
+		next.Subscriptions = on
 	}
 	return next, nil
 }
@@ -124,12 +156,22 @@ func parseApprovalWait(raw string) (time.Duration, error) {
 	return wait, nil
 }
 
-func parseSessionCost(raw string) (float64, error) {
+func parseCap(raw string, ceiling float64) (float64, error) {
 	cost, err := strconv.ParseFloat(raw, 64)
-	if err != nil || math.IsNaN(cost) || cost < 0 || cost > state.MaxSessionCost {
-		return 0, &invalidExecutionError{Field: "session-cost", Value: raw}
+	if err != nil || math.IsNaN(cost) || cost < 0 || cost > ceiling {
+		return 0, &invalidExecutionError{Field: "cap", Value: raw}
 	}
 	return cost, nil
+}
+
+func parseSwitch(field, raw string) (bool, error) {
+	switch raw {
+	case "on":
+		return true, nil
+	case "off":
+		return false, nil
+	}
+	return false, &invalidExecutionError{Field: field, Value: raw}
 }
 
 func executionFault(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, cause error) error {
@@ -147,17 +189,31 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 			Wait:           wait,
 			Mode:           mode,
 			SessionCost:    defaults.SessionCost,
+			DayCost:        defaults.DayCost,
+			Subagents:      defaults.Subagents,
+			Subscriptions:  defaults.Subscriptions,
 			WaitMin:        state.MinApprovalWait.String(),
 			WaitMax:        approvalWaitCeiling().String(),
 			SessionCostMax: state.MaxSessionCost,
+			DayCostMax:     state.MaxDayCost,
 		})
 		return string(encoded), err
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostExecutionDefaults, clitext.Params{
-		clitext.ParamWait: wait,
-		clitext.ParamMode: mode,
-		clitext.ParamCost: formatCost(defaults.SessionCost),
+		clitext.ParamWait:          wait,
+		clitext.ParamMode:          mode,
+		clitext.ParamCost:          formatCost(defaults.SessionCost),
+		clitext.ParamDay:           formatCost(defaults.DayCost),
+		clitext.ParamSubagents:     onOff(defaults.Subagents),
+		clitext.ParamSubscriptions: onOff(defaults.Subscriptions),
 	}), nil
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 func formatCost(cost float64) string {

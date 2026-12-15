@@ -65,6 +65,7 @@ type Record struct {
 	InjectedTokens   int64                      `json:"injectedTokens,omitempty"`
 	ToolOutputs      []contextwindow.ToolOutput `json:"toolOutputs,omitempty"`
 	Unpriced         bool                       `json:"-"`
+	Subscription     bool                       `json:"subscription,omitempty"`
 }
 
 // Ledger is the directory of daily JSON lines files, one file per UTC day.

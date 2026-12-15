@@ -25,7 +25,7 @@ func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
 		t.Fatalf("%v: %v", argv, err)
 	}
 	got := st.ExecutionDefaults()
-	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5}
+	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5, Subagents: true, Subscriptions: true}
 	if got != want {
 		t.Fatalf("defaults = %+v, want %+v", got, want)
 	}
@@ -41,7 +41,7 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5}
+	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5, Subagents: true, Subscriptions: true}
 	if got := reloaded.ExecutionDefaults(); got != want {
 		t.Fatalf("after a reload the defaults are %+v, want %+v", got, want)
 	}
@@ -53,7 +53,7 @@ func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve defaults --json: %v", err)
 	}
-	want := `{"wait":"5m0s","mode":"ask","session_cost":0,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000}`
+	want := `{"wait":"5m0s","mode":"ask","session_cost":0,"day_cost":0,"subagents":true,"subscriptions":true,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000,"day_cost_max":10000}`
 	if out != want {
 		t.Fatalf("answered %q, want %q", out, want)
 	}
@@ -86,7 +86,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 				t.Fatalf("%v refused with %q, want the %v text containing %q", argv, err, c.lang, c.word)
 			}
 		}
-		if got := st.ExecutionDefaults(); got != (state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait}) {
+		if got := st.ExecutionDefaults(); got != (state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, Subagents: true, Subscriptions: true}) {
 			t.Fatalf("a refused write changed the defaults: %+v", got)
 		}
 	}

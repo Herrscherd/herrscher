@@ -11789,7 +11789,7 @@
   {
     "id": "cli.help.cmd.approve.defaults",
     "description": "Help of the command approve defaults",
-    "other": "show or set the daemon's execution defaults: approval wait, default approval mode and default session cost cap"
+    "other": "show or set the daemon's execution defaults: approval wait, default approval mode, default session cost cap, day cost cap, sub-agents and subscription usage"
   },
   {
     "id": "cli.help.param.approve.defaults.wait",
@@ -11813,8 +11813,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap",
-    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap)"
+    "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap, Day the day cost cap, Subagents and Subscriptions the switches",
+    "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap), day cost cap {{.Day}} over 24 hours (0 means no cap), sub-agents {{.Subagents}}, subscription usage counted {{.Subscriptions}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -11830,5 +11830,30 @@
     "id": "cli.host.fault.execution_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
     "other": "approve defaults is reserved to the operator: a session cannot change the daemon's defaults"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.day_cost",
+    "description": "Help of the parameter approve defaults --day-cost",
+    "other": "default spend cap over the last 24 hours of new sessions, 0 for none"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subagents",
+    "description": "Help of the parameter approve defaults --subagents",
+    "other": "on or off: whether sessions may start sub-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subscriptions",
+    "description": "Help of the parameter approve defaults --subscriptions",
+    "other": "on or off: whether usage of subscription accounts counts toward the day and session caps, valued at API prices"
+  },
+  {
+    "id": "cli.host.fault.execution_day",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond journalier hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "invalid day cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_switch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
+    "other": "invalid switch \"{{.Value}}\": it must be on or off"
   }
 ]

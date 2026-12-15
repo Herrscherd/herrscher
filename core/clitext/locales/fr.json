@@ -11789,7 +11789,7 @@
   {
     "id": "cli.help.cmd.approve.defaults",
     "description": "Aide de la commande approve defaults",
-    "other": "affiche ou règle les réglages d'exécution du démon : délai d'approbation, mode d'approbation par défaut et plafond de dépense par session par défaut"
+    "other": "affiche ou règle les réglages d'exécution du démon : délai d'approbation, mode d'approbation par défaut, plafond de dépense par session, plafond journalier, sous-agents et usage des abonnements"
   },
   {
     "id": "cli.help.param.approve.defaults.wait",
@@ -11813,8 +11813,8 @@
   },
   {
     "id": "cli.host.execution.defaults",
-    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session",
-    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond)"
+    "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session, Day le plafond journalier, Subagents et Subscriptions les interrupteurs",
+    "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond), plafond journalier {{.Day}} sur 24 heures (0 : pas de plafond), sous-agents {{.Subagents}}, usage des abonnements compté {{.Subscriptions}}"
   },
   {
     "id": "cli.host.fault.execution_wait",
@@ -11830,5 +11830,30 @@
     "id": "cli.host.fault.execution_session",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
     "other": "approve defaults est réservé à l'opérateur : une session ne modifie pas les réglages du démon"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.day_cost",
+    "description": "Aide du paramètre approve defaults --day-cost",
+    "other": "plafond de dépense des 24 dernières heures par défaut des nouvelles sessions, 0 pour aucun"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subagents",
+    "description": "Aide du paramètre approve defaults --subagents",
+    "other": "on ou off : si les sessions peuvent lancer des sous-agents"
+  },
+  {
+    "id": "cli.help.param.approve.defaults.subscriptions",
+    "description": "Aide du paramètre approve defaults --subscriptions",
+    "other": "on ou off : si l'usage des comptes d'abonnement compte dans les plafonds journalier et par session, valorisé au prix de l'API"
+  },
+  {
+    "id": "cli.host.fault.execution_day",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond journalier hors bornes), Value est la valeur donnée, Max la borne haute",
+    "other": "plafond journalier « {{.Value}} » invalide : il doit être compris entre 0 et {{.Max}}"
+  },
+  {
+    "id": "cli.host.fault.execution_switch",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
+    "other": "interrupteur « {{.Value}} » invalide : il doit valoir on ou off"
   }
 ]

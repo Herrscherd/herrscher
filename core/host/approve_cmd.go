@@ -355,6 +355,9 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 		daemon = append(daemon, rule)
 	}
 	daemon = append(daemon, mcpToolPolicy(hostState)...)
+	if !hostState.ExecutionDefaults().Subagents {
+		daemon = append(daemon, approval.Rule{Decision: approval.Deny, Tool: approval.SubagentTool})
+	}
 	var mode approval.Mode
 	var home string
 	sessions := hostState.SnapshotSessions()

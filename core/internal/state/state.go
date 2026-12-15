@@ -193,6 +193,9 @@ type State struct {
 	ApprovalTimeout     string    `json:"approvalTimeout,omitempty"`
 	DefaultApprovalMode string    `json:"defaultApprovalMode,omitempty"`
 	DefaultSessionCost  float64   `json:"defaultSessionCost,omitempty"`
+	DefaultDayCost      float64   `json:"defaultDayCost,omitempty"`
+	SubagentsOff        bool      `json:"subagentsOff,omitempty"`
+	SubscriptionsOff    bool      `json:"subscriptionsOff,omitempty"`
 	Sessions            []Session `json:"sessions"`
 	StatusMessageID     string    `json:"statusMessageID,omitempty"`
 	InstanceID          string    `json:"instanceID,omitempty"`

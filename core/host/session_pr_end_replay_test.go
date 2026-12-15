@@ -183,7 +183,7 @@ func TestHeldEndIsKeptWhenTheRefreshWaitTimesOut(t *testing.T) {
 	notices.bind(recorder.record)
 	watcher := &prWatcher{prs: prs}
 
-	prs.forgeLimit = 0
+	watcher.prs.forgeLimit = 0
 	watcher.announceHeldEnds(t.Context())
 
 	if held := heldEndCount(notices); held != 1 {
@@ -193,7 +193,7 @@ func TestHeldEndIsKeptWhenTheRefreshWaitTimesOut(t *testing.T) {
 		t.Fatalf("published %d events after a timed-out wait, want none", len(recorder.events))
 	}
 
-	prs.forgeLimit = sessionPRForgeLimit
+	watcher.prs.forgeLimit = sessionPRForgeLimit
 	watcher.announceHeldEnds(t.Context())
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
@@ -284,7 +284,7 @@ func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.Pu
 	if err := st.RemoveSession(testSession); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest(testSession, record); err != nil {

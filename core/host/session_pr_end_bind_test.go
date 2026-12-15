@@ -131,7 +131,7 @@ func openedSessionState(t *testing.T) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.AddSession(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = st.RecordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {

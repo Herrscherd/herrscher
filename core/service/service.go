@@ -145,12 +145,20 @@ var (
 	errNoBinaryPath      = errors.New("no binary path to smoke-test")
 )
 
-func coreEnvVars() []EnvVar {
-	vars := []EnvVar{{Key: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID}}
-	launchSettings := scope.LaunchSettings()
-	for index := range launchSettings {
-		setting := &launchSettings[index]
-		vars = append(vars, EnvVar{Key: setting.Env, Help: setting.Help})
+type envHelp struct {
+	host   clitext.Key
+	plugin string
+}
+
+type envSource struct {
+	Key  string
+	Help envHelp
+}
+
+func coreEnvVars() []envSource {
+	vars := []envSource{{Key: "HERRSCHER_OWNER_ID", Help: envHelp{host: clitext.ServiceEnvOwnerID}}}
+	for _, launch := range scope.LaunchHelps() {
+		vars = append(vars, envSource{Key: launch.Env, Help: envHelp{host: launch.Help}})
 	}
 	return vars
 }
@@ -827,7 +835,7 @@ func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, se
 			continue
 		}
 		seen[setting.Env] = true
-		help, err := renderHelp(translator, setting.Help)
+		help, err := renderHelp(translator, envHelp{plugin: setting.Help})
 		if err != nil {
 			failures = append(failures, fmt.Errorf("plugin %s setting %s: %w", gateway.Manifest.Kind, setting.Key, err))
 		}
@@ -839,25 +847,28 @@ func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, se
 func hostEnvVars(translator *clitext.Translator, seen map[string]bool) ([]EnvVar, []error) {
 	var out []EnvVar
 	var failures []error
-	core := coreEnvVars()
-	for idx := range core {
-		if !seen[core[idx].Key] {
-			help, err := renderHelp(translator, core[idx].Help)
-			if err != nil {
-				failures = append(failures, fmt.Errorf("host setting %s: %w", core[idx].Key, err))
-			}
-			core[idx].Help = help
-			out = append(out, core[idx])
+	for _, source := range coreEnvVars() {
+		if seen[source.Key] {
+			continue
 		}
+		help, err := renderHelp(translator, source.Help)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("host setting %s: %w", source.Key, err))
+		}
+		out = append(out, EnvVar{Key: source.Key, Help: help})
 	}
 	return out, failures
 }
 
-func renderHelp(translator *clitext.Translator, key string) (string, error) {
-	if key == "" {
+func renderHelp(translator *clitext.Translator, help envHelp) (string, error) {
+	switch {
+	case help.host != "":
+		return translator.Render(help.host, nil)
+	case help.plugin != "":
+		return translator.Render(clitext.ExternalKey(help.plugin), nil)
+	default:
 		return "", nil
 	}
-	return translator.Render(clitext.ExternalKey(key), nil)
 }
 
 // Install runs the install plan for the current OS: it writes the unit/launcher

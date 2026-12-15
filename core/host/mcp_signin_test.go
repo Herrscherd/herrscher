@@ -81,7 +81,7 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 	if err := store.SetMCPDefaultUse(signInTestServer, true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err := store.AddSession(state.Session{Name: "alpha", Person: person}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "alpha", Person: person}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}

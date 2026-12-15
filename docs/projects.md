@@ -36,8 +36,7 @@ checked against the schedules already stored, under the write lock. A caller
 refused for rights therefore learns nothing about the names in use. A schedule
 whose project, or whose session's project, does not exist is refused at creation,
 and never fires.
-A schedule created before creators were recorded is attributed to the local
-person when the state loads, so it keeps firing. Project verbs are refused to
+Project verbs are refused to
 sessions: only a person can run them. A guest session carries no person of its
 own, so it cannot pin a governed project.
 
@@ -80,7 +79,7 @@ takes the project's first declared host. A session that asks for a host missing
 from that list is refused before any worktree is created, and that includes the
 local host: a project that lives on another host refuses `local`. A session
 moved to another host must land on a host the project declares. A project with
-no declared host accepts any host, as before.
+no declared host accepts any host.
 
 A session bridged to an orchestrator pins its project explicitly when the project
 is governed, so the scope check applies to it. If the state file cannot be read,

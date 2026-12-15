@@ -166,8 +166,7 @@ func VendorDefaultModelEnv(vendor string) string {
 }
 
 // ResolvePolicy reads the route policy from the environment. Missing or
-// unrecognized, it falls back to PolicyAll, the behavior that predates this
-// change. This setting is set by the app when it launches the daemon, not by
+// unrecognized, it falls back to PolicyAll. This setting is set by the app when it launches the daemon, not by
 // the user: hardening it into a fatal error would break a daemon started by
 // hand.
 func ResolvePolicy(getenv func(string) string) contracts.RoutePolicy {

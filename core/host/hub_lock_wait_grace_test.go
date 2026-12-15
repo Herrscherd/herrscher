@@ -73,7 +73,7 @@ func deadLiveSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) 
 func reconcileArchivedSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) {
 	t.Helper()
 	const name = "archived"
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.st.SetArchived(name, true); err != nil {

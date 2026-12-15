@@ -103,7 +103,7 @@ func TestBackendFlagsCarryModelID(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 	if got := f.request(nil, "").ModelID; got != "" {
-		t.Fatalf("legacy call with no --model produced ModelID %q", got)
+		t.Fatalf("a call with no --model produced ModelID %q", got)
 	}
 }
 

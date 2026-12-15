@@ -37,7 +37,7 @@ func endState(t *testing.T, path, dir string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st

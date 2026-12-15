@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -185,21 +184,5 @@ func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contra
 }
 
 func (p sessionPRs) reviewFailure(language i18n.Language, number int, head string, err error) error {
-	if errors.Is(err, contracts.ErrHeadMoved) {
-		return p.messages.Failure(language, err, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: number, clitext.ParamHead: escapeLine(head)})
-	}
-	if errors.Is(err, contracts.ErrReviewBodyRequired) {
-		return p.messages.Failure(language, err, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: number})
-	}
-	if refused, ok := errors.AsType[*contracts.ForgeMergeRefusedError](err); ok {
-		word, wordErr := p.mergeWord(language, refused.State)
-		if wordErr != nil {
-			return wordErr
-		}
-		return p.messages.Failure(language, err, clitext.SessionPRMergeRefused, clitext.Params{clitext.ParamNumber: number, clitext.ParamMerge: word})
-	}
-	if errors.Is(err, contracts.ErrForgeWriteRefused) {
-		return p.messages.Failure(language, err, clitext.SessionPRWriteRefused, clitext.Params{clitext.ParamNumber: number})
-	}
-	return p.failure(language, err)
+	return p.faultError(language, err, prFacts{number: number, head: head})
 }

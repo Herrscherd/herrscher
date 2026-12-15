@@ -19,7 +19,7 @@ func registerDocsAndMail(t *testing.T, s *State) {
 
 func addSessionForUse(t *testing.T, s *State, sess Session) {
 	t.Helper()
-	if err := s.AddSession(sess); err != nil {
+	if err := s.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 }

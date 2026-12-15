@@ -117,7 +117,7 @@ func TestUnmanagedSkillIsReportedNotOverwritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := filepath.Join(dir, "playbook", "SKILL.md")
-	if err := os.WriteFile(old, []byte("an older release"), 0o644); err != nil {
+	if err := os.WriteFile(old, []byte("a hand-written copy"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out, err := Install(shippedFS(), dir)
@@ -126,7 +126,7 @@ func TestUnmanagedSkillIsReportedNotOverwritten(t *testing.T) {
 	}
 	b, err := os.ReadFile(old)
 	must(t, err)
-	if string(b) != "an older release" {
+	if string(b) != "a hand-written copy" {
 		t.Fatalf("unmanaged skill = %q, want it kept", b)
 	}
 	if len(out.Diverged) != 1 || out.Diverged[0] != "playbook" {

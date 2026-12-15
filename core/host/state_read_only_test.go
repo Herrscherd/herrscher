@@ -17,11 +17,11 @@ type readOnlyStateFile struct {
 	mtime   time.Time
 }
 
-func writeStateMissingAnIncarnation(t *testing.T) readOnlyStateFile {
+func writeStateWithIncarnation(t *testing.T) readOnlyStateFile {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
-	content := []byte(`{"format":1,"instanceID":"inst","operator_lang":"fr","workspace":"` + dir + `","sessions":[{"name":"alpha","channelID":"123","type":"text","cmd":"banyan","gateways":["chat"]}]}`)
+	content := []byte(`{"instanceID":"inst","operator_lang":"fr","workspace":"` + dir + `","sessions":[{"name":"alpha","incarnation":"inc_alpha","channelID":"123","type":"text","cmd":"banyan","gateways":["chat"]}]}`)
 	if err := os.WriteFile(path, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +77,8 @@ func readPersistedSessions(t *testing.T, path string) {
 	t.Helper()
 	t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
 	sessions, err := persistedSessions(newHostMessages())
-	if err != nil || len(sessions) != 1 || sessions[0].Incarnation == "" {
-		t.Fatalf("persistedSessions = %+v, %v, want alpha with an incarnation backfilled in memory", sessions, err)
+	if err != nil || len(sessions) != 1 || sessions[0].Incarnation != "inc_alpha" {
+		t.Fatalf("persistedSessions = %+v, %v, want alpha with its incarnation", sessions, err)
 	}
 }
 
@@ -107,7 +107,7 @@ func TestReadOnlyClientsLeaveAStateWithAMissingIncarnationUntouched(t *testing.T
 	}
 	for _, reader := range readers {
 		t.Run(reader.name, func(t *testing.T) {
-			file := writeStateMissingAnIncarnation(t)
+			file := writeStateWithIncarnation(t)
 			reader.read(t, file.path)
 			file.requireUntouched(t)
 		})

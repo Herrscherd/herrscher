@@ -4,12 +4,9 @@ package clitext
 const (
 	HostKeyPresented          = "cli.host.key.presented"
 	HostKeyTrusted            = "cli.host.key.trusted"
-	HostKeyUnpinned           = "cli.host.key.unpinned"
 	HostKeyChangedNotice      = "cli.host.key.changed"
 	HostKeyStatePinned        = "cli.host.key.state_pinned"
-	HostKeyStateNotPinned     = "cli.host.key.state_not_pinned"
 	HostKeyStateBlocked       = "cli.host.key.state_blocked"
-	HostBinaryUnrecorded      = "cli.host.binary.unrecorded"
 	HostSessionsLine          = "cli.host.sessions.line"
 	HostSessionsUnlimited     = "cli.host.sessions.unlimited"
 	HostLoadLine              = "cli.host.load.line"
@@ -25,7 +22,6 @@ const (
 	HostCheckGitMissing       = "cli.host.check.git_missing"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
-	HostWarnUnpinned          = "cli.host.warn.unpinned"
 	HostWarnMCPPending        = "cli.host.warn.mcp_pending"
 	HostWarnRefusedConnector  = "cli.host.warn.refused_connector"
 	HostWarnConnectorWord     = "cli.host.warn.connector_word"
@@ -65,11 +61,8 @@ const (
 	HostFaultSSHNoVersion     = "cli.host.fault.ssh_version_unknown"
 	HostFaultRSAKeyShort      = "cli.host.fault.rsa_key_short"
 	HostFaultHostKeyType      = "cli.host.fault.host_key_type"
-	HostFaultPinnedECDSA      = "cli.host.fault.pinned_ecdsa"
-	HostFaultAuthorityCurve   = "cli.host.fault.authority_curve"
 	HostFaultTLSPartial       = "cli.host.fault.tls_partial"
 	HostFaultTLSCAFile        = "cli.host.fault.tls_ca_file"
-	HostProjectsUnset         = "cli.host.projects.unset"
 	CmdParamHostAddAllowAll   = "cli.help.param.host.add.allow_all_projects"
 	CmdHelpHostTrust          = "cli.help.cmd.host.trust"
 	CmdHelpHostSet            = "cli.help.cmd.host.set"
@@ -96,12 +89,9 @@ func hostKeyKeys() map[Key][]string {
 	return map[Key][]string{
 		HostKeyPresented:          {ParamHost, ParamFingerprint},
 		HostKeyTrusted:            {ParamHost, ParamFingerprint},
-		HostKeyUnpinned:           {ParamHost, ParamFingerprint},
 		HostKeyChangedNotice:      {ParamHost, ParamPinned, ParamFingerprint},
 		HostKeyStatePinned:        nil,
-		HostKeyStateNotPinned:     nil,
 		HostKeyStateBlocked:       nil,
-		HostBinaryUnrecorded:      {ParamHost},
 		HostSessionsLine:          {ParamSessions, ParamMax},
 		HostSessionsUnlimited:     nil,
 		HostLoadLine:              {ParamLoad},
@@ -117,7 +107,6 @@ func hostKeyKeys() map[Key][]string {
 		HostCheckGitMissing:       nil,
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
-		HostWarnUnpinned:          {ParamHost},
 		HostWarnConnectorWord:     {ParamFamily},
 		HostWarnConnectorReserved: {ParamFamily},
 		HostWarnConnectorTaken:    {ParamFamily},
@@ -157,11 +146,8 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultSSHNoVersion:     nil,
 		HostFaultRSAKeyShort:      nil,
 		HostFaultHostKeyType:      nil,
-		HostFaultPinnedECDSA:      nil,
-		HostFaultAuthorityCurve:   nil,
 		HostFaultTLSPartial:       {ParamSettings},
 		HostFaultTLSCAFile:        {ParamFile},
-		HostProjectsUnset:         {ParamHost},
 		CmdParamHostAddAllowAll:   nil,
 		CmdHelpHostTrust:          nil,
 		CmdHelpHostSet:            nil,

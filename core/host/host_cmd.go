@@ -156,9 +156,6 @@ func listHosts(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
 		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, store.SessionsOn(host.Name)))
 		fmt.Fprintf(&body, "  %s\n", resourcesText(cliMessages, lang, host.Cores, host.MemoryBytes))
-		if projectsUnset(*host) {
-			fmt.Fprintf(&body, "  %s\n", projectsUnsetText(cliMessages, lang, host.Name))
-		}
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
@@ -196,22 +193,11 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
 	rep.Cores, rep.MemoryBytes = host.Cores, host.MemoryBytes
-	if projectsUnset(host) {
-		rep.Notes = append(rep.Notes, projectsUnsetText(cliMessages, lang(), name))
-	}
 	if input.JSON {
 		b, err := json.Marshal(rep)
 		return string(b), err
 	}
 	return formatHostReport(cliMessages, lang(), rep), nil
-}
-
-func projectsUnset(host state.Host) bool {
-	return len(host.Projects) == 0 && !host.AllProjects
-}
-
-func projectsUnsetText(cliMessages *clitext.Messages, lang i18n.Language, name string) string {
-	return textOrError(cliMessages.Text(lang, clitext.HostProjectsUnset, clitext.Params{clitext.ParamHost: name}))
 }
 
 func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hostReport) string {

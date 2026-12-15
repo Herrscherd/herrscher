@@ -1,7 +1,6 @@
 package host
 
 import (
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -32,25 +31,14 @@ func TestServedInstanceIDFallsBackWhenNoStateExists(t *testing.T) {
 	}
 }
 
-func TestServedInstanceIDReportsAFormatRefusal(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "state.json")
-	if err := os.WriteFile(p, []byte(`{"format": 2, "instanceID": "alice", "sessions": []}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := ServedInstanceID(p, "fallback")
-	if _, refused := errors.AsType[*state.IncompatibleFormatError](err); !refused || got != "" {
-		t.Fatalf("ServedInstanceID = %q, %v, want an incompatible format refusal and no id", got, err)
-	}
-}
-
-func TestAForwardedVerbReportsAStateRefusalAsHandled(t *testing.T) {
+func TestAForwardedVerbReportsAnUnreadableStateAsHandled(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "state.json")
 	if err := os.WriteFile(p, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, handled, err := ForwardToDaemon(t.Context(), NewMessages(), isolatedRuntimeDir(t), p, "fallback", []string{"some-verb"})
-	if _, refused := errors.AsType[*state.IncompatibleFormatError](err); !refused || !handled {
-		t.Fatalf("ForwardToDaemon = handled %v, %v, want the refusal reported as handled", handled, err)
+	if !handled || err == nil {
+		t.Fatalf("ForwardToDaemon = handled %v, %v, want the unreadable state reported as handled with its error", handled, err)
 	}
 }
 

@@ -129,7 +129,7 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
-	if stateText, ok := stateFormatText(cliMessages, resolved, err); ok {
+	if stateText, ok := storedInstanceText(cliMessages, resolved, err); ok {
 		return localizedHostError{text: stateText, cause: err}
 	}
 	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {

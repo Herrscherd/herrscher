@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,9 +17,8 @@ func TestCheckProviderFilesRefusesDataAfterTheFootprintObject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(wt, footprintFile), []byte(trailing), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	format, ok := errors.AsType[*FootprintFormatError](CheckProviderFiles(t.Context(), wt))
-	if !ok || format.Path != footprintFile {
-		t.Fatalf("CheckProviderFiles over a footprint file with data after its object = %v, want FootprintFormatError for %s", format, footprintFile)
+	if err := CheckProviderFiles(t.Context(), wt); err == nil {
+		t.Fatalf("CheckProviderFiles over a footprint file with data after its object = nil, want a decode error for %s", footprintFile)
 	}
 }
 

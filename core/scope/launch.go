@@ -117,8 +117,7 @@ func (l Launch) Apply(spec *contracts.CreateSession) {
 }
 
 // Args is Apply for the callers that reach session create as a verb rather than
-// as a struct. Empty when there is nothing to say, so a launch that learns
-// nothing dispatches exactly the argv it did before this existed.
+// as a struct. Empty when there is nothing to say.
 func (l Launch) Args() []string {
 	var args []string
 	if l.Extractor == "" {

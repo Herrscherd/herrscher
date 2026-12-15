@@ -41,7 +41,7 @@ func checkApprovalHooks(t *testing.T, kind string) int {
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	statePath := filepath.Join(stateDir, "state.json")
 	sessions := []map[string]string{{"name": "s1", "vendor": kind, "worktree": worktree}}
-	raw, err := json.Marshal(map[string]any{"format": 1, "sessions": sessions})
+	raw, err := json.Marshal(map[string]any{"sessions": sessions})
 	if err != nil {
 		t.Fatal(err)
 	}

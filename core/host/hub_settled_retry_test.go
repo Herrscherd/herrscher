@@ -13,7 +13,7 @@ import (
 func TestRefusalSettledBeforeItsRetryStartsTheBridgeAtOnce(t *testing.T) {
 	h := newTestHub(t)
 	name := "settled-before-retry-" + newTurnID()
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := h.st.FindSession(name)
@@ -47,7 +47,7 @@ func TestRefusalSettledBeforeItsRetryStartsTheBridgeAtOnce(t *testing.T) {
 func TestRefusalWithNoStopInProgressIsNotRetriedInALoop(t *testing.T) {
 	h := newTestHub(t)
 	name := "refused-no-stop-" + newTurnID()
-	if err := h.st.AddSession(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := h.st.FindSession(name)

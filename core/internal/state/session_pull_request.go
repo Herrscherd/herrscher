@@ -3,8 +3,7 @@ package state
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
 // PullRequestRecord is the pull request of a session as the host last read it from the forge.
-// Number zero means the session has none. State is zero while it is not known yet, which is
-// the case of a session recorded before its state was stored.
+// Number zero means the session has none. State is zero while it is not known yet.
 type PullRequestRecord struct {
 	Number       int
 	State        contracts.PullRequestState

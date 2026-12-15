@@ -126,36 +126,6 @@ func TestMaterializeRefusesSettingsThatAreNotAnObject(t *testing.T) {
 	}
 }
 
-func TestMaterializeAdoptsTheFootprintOfAnOlderHerrscher(t *testing.T) {
-	wt := t.TempDir()
-	writeShared(t, wt, `{"enabledMcpjsonServers":["old"],"permissions":{"allow":["Stale","Kept"],"deny":["Bash(rm:*)"]},"hooks":{"PreToolUse":[{"hooks":[{"command":"stale-hook"}]}]}}`)
-	const legacy = `{"validated":{},"pending":{},"settings":{"created":false,"servers":["old"],"allow":["Stale"],"groups":[{"event":"PreToolUse","group":{"hooks":[{"command":"stale-hook"}]}}]}}`
-	if err := os.MkdirAll(filepath.Join(wt, herrscherDir), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(wt, footprintFile), []byte(legacy), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	profile := sharingAgent(t, agentSettings)
-	err := withHome(wt, func(home homeFS) error {
-		merged := []contracts.MergedFile{{Path: sharedSettings, Lists: []string{"permissions.allow", "hooks"}}}
-		recorded, readErr := readMergeFootprints(home, merged)
-		if readErr != nil {
-			return readErr
-		}
-		plans, planErr := planMerges(home, recorded, merged, nil)
-		if planErr != nil {
-			return planErr
-		}
-		return applyMerges(home, plans)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	requireSettings(t, wt, []string{`"Kept"`, `"Bash(rm:*)"`}, []string{"enabledMcpjsonServers", `"Stale"`, "stale-hook"})
-	materializeSharing(t, profile, wt)
-}
-
 func TestMaterializeReplacesTrackedNotesEvenWhenAServerCarriesASecret(t *testing.T) {
 	wt := t.TempDir()
 	trackProviderFile(t, wt, replacedNotes, []byte("repository notes"))

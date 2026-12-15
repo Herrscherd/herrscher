@@ -9,7 +9,7 @@ import (
 
 func TestClaimPullRequestEndWaitsForAnEndedPullRequest(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
 	claimed, err := s.ClaimPullRequestEnd("main")
@@ -22,7 +22,7 @@ func TestClaimPullRequestEndWaitsForAnEndedPullRequest(t *testing.T) {
 func TestClaimPullRequestEndAnnouncesOncePerPullRequestAcrossReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestMerged}))
 
 	first, err := s.ClaimPullRequestEnd("main")
@@ -47,7 +47,7 @@ func TestClaimPullRequestEndAnnouncesOncePerPullRequestAcrossReload(t *testing.T
 
 func TestClaimPullRequestEndRollsBackWhenSaveFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.AddSession(Session{Name: "main"}))
+	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestMerged}))
 	s.write = failEveryWrite
 

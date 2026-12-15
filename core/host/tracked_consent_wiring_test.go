@@ -37,7 +37,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	if err = st.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err = st.AddSession(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "banyan"}); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "banyan"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	refreshed := make(chan error, 1)

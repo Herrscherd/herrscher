@@ -60,6 +60,11 @@ const (
 	SessionPRForgeMissing      = "cli.session.pr.forge_missing"
 	SessionPRPagesExceeded     = "cli.session.pr.pages_exceeded"
 	SessionPRFailed            = "cli.session.pr.failed"
+	SessionPRForbidden         = "cli.session.pr.forbidden"
+	SessionPRForgeNotFound     = "cli.session.pr.forge_not_found"
+	SessionPRRepositoryRefused = "cli.session.pr.repository_refused"
+	SessionPROriginInvalid     = "cli.session.pr.origin_invalid"
+	SessionPRRecordMismatch    = "cli.session.pr.record_mismatch"
 	SessionPRUnknownValue      = "cli.session.pr.unknown_value"
 	SessionPRReviewNudge       = "cli.session.pr.review_nudge"
 	SessionPREndedMerged       = "cli.session.pr.ended_merged"
@@ -176,6 +181,11 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRForgeMissing:      nil,
 		SessionPRPagesExceeded:     {ParamPages},
 		SessionPRFailed:            nil,
+		SessionPRForbidden:         nil,
+		SessionPRForgeNotFound:     nil,
+		SessionPRRepositoryRefused: nil,
+		SessionPROriginInvalid:     nil,
+		SessionPRRecordMismatch:    nil,
 		SessionPRUnknownValue:      {ParamValue},
 		SessionPRReviewNudge:       {ParamNumber, ParamCount, ParamData},
 		SessionPREndedMerged:       {ParamName, ParamNumber},

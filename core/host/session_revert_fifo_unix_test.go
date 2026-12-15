@@ -18,40 +18,17 @@ import (
 const fifoRevertDeadline = 5 * time.Second
 
 func TestSessionRevertRefusesAFifoWithoutWriterWithinADeadline(t *testing.T) {
-	work := revertFixture(t)
-	file := filepath.Join(work, revertTracked)
-	writeFile(t, file, "staged\n")
-	gitIn(t.Context(), t, work, "add", revertTracked)
-	writeFile(t, file, "seen\n")
-	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	work, file, hash := fifoRevertFixture(t)
 	seams := revertSeams{beforeRootOpen: func(path string) {
 		if err := replaceWithFifo(path); err != nil {
 			t.Error(err)
 		}
 	}}
-	reg := revertRegistry(t, alphaGitState(t, state.Session{Dir: work}), seams)
-	argv := []string{nsSession, "revert", "--name=alpha", "--path=" + revertTracked, "--hash=" + hash}
-	done := make(chan error, 1)
-	go func() {
-		_, err := reg.Dispatch(t.Context(), argv)
-		done <- err
-	}()
-	select {
-	case err := <-done:
-		requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
-	case <-time.After(fifoRevertDeadline):
-		releaseFifoReader(t, file)
-		t.Fatalf("revert blocked on a FIFO without a writer, then returned %v", <-done)
-	}
+	requireFifoRefusalWithinDeadline(t, work, file, hash, seams)
 }
 
 func TestSessionRevertRefusesAFifoSwappedInBeforeTheRead(t *testing.T) {
-	work := revertFixture(t)
-	file := filepath.Join(work, revertTracked)
-	writeFile(t, file, "staged\n")
-	gitIn(t.Context(), t, work, "add", revertTracked)
-	writeFile(t, file, "seen\n")
-	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	work, file, hash := fifoRevertFixture(t)
 	seams := revertSeams{beforeRootOpen: func(path string) {
 		if err := replaceWithFifo(path); err != nil {
 			t.Error(err)
@@ -110,17 +87,27 @@ func TestSessionRevertRefusesAFileReplacedBeforeTheRead(t *testing.T) {
 }
 
 func TestSessionRevertRefusesAFifoSwappedInBeforeTheFingerprint(t *testing.T) {
-	work := revertFixture(t)
-	file := filepath.Join(work, revertTracked)
-	writeFile(t, file, "staged\n")
-	gitIn(t.Context(), t, work, "add", revertTracked)
-	writeFile(t, file, "seen\n")
-	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	work, file, hash := fifoRevertFixture(t)
 	seams := revertSeams{beforeFingerprint: func(path string) {
 		if err := replaceWithFifo(path); err != nil {
 			t.Error(err)
 		}
 	}}
+	requireFifoRefusalWithinDeadline(t, work, file, hash, seams)
+}
+
+func fifoRevertFixture(t *testing.T) (work, file, hash string) {
+	t.Helper()
+	work = revertFixture(t)
+	file = filepath.Join(work, revertTracked)
+	writeFile(t, file, "staged\n")
+	gitIn(t.Context(), t, work, "add", revertTracked)
+	writeFile(t, file, "seen\n")
+	return work, file, gitOutput(t, work, "hash-object", "--", revertTracked)
+}
+
+func requireFifoRefusalWithinDeadline(t *testing.T, work, file, hash string, seams revertSeams) {
+	t.Helper()
 	reg := revertRegistry(t, alphaGitState(t, state.Session{Dir: work}), seams)
 	argv := []string{nsSession, "revert", "--name=alpha", "--path=" + revertTracked, "--hash=" + hash}
 	done := make(chan error, 1)
@@ -133,7 +120,7 @@ func TestSessionRevertRefusesAFifoSwappedInBeforeTheFingerprint(t *testing.T) {
 		requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
 	case <-time.After(fifoRevertDeadline):
 		releaseFifoReader(t, file)
-		t.Fatal("revert blocked hashing a FIFO swapped in before the fingerprint check")
+		t.Fatalf("revert blocked on a FIFO, then returned %v", <-done)
 	}
 }
 

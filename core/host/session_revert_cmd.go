@@ -163,9 +163,9 @@ func requireFingerprint(ctx context.Context, dir, clean, fingerprint string, sea
 	if seams.beforeFingerprint != nil {
 		seams.beforeFingerprint(file)
 	}
-	root, err := os.OpenRoot(filepath.Dir(file))
+	root, err := openParentRoot(file)
 	if err != nil {
-		return gitFailure(errSessionRevertFailed, err)
+		return err
 	}
 	defer func() { logCleanup(root.Close()) }()
 	current, err := hashRegularEntry(ctx, dir, clean, root, filepath.Base(file), nil)
@@ -181,11 +181,19 @@ func requireFingerprint(ctx context.Context, dir, clean, fingerprint string, sea
 	return nil
 }
 
+func openParentRoot(file string) (*os.Root, error) {
+	root, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
+		return nil, gitFailure(errSessionRevertFailed, err)
+	}
+	return root, nil
+}
+
 func replaceWithStaged(ctx context.Context, repo, clean, fingerprint, mode, blob string, seams revertSeams) (err error) {
 	file := filepath.Join(repo, filepath.FromSlash(clean))
-	parent, err := os.OpenRoot(filepath.Dir(file))
+	parent, err := openParentRoot(file)
 	if err != nil {
-		return gitFailure(errSessionRevertFailed, err)
+		return err
 	}
 	defer func() { logCleanup(parent.Close()) }()
 

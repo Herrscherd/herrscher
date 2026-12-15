@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -335,6 +336,52 @@ func TestEndIsRetainedWhenItsClaimCannotBeSavedWhileBound(t *testing.T) {
 	}
 	if len(recorder.events) != 0 {
 		t.Fatalf("published %d events for an unsaved claim, want none", len(recorder.events))
+	}
+}
+
+func TestEndIsNotReportedAsRetainedWhenTheHeldEndsAreFull(t *testing.T) {
+	notices := &sessionNotices{}
+	for i := range pendingNoticeLimit {
+		notices.holdEndUntilBound("session-" + strconv.Itoa(i))
+	}
+	notices.bind((&socketRecorder{}).record)
+
+	if notices.retainEnd(testSession) {
+		t.Fatal("retained an end beyond the limit, want it reported as dropped")
+	}
+	if held := heldEndCount(notices); held != pendingNoticeLimit {
+		t.Fatalf("held %d ends, want the limit %d", held, pendingNoticeLimit)
+	}
+}
+
+func TestHeldEndRoundSharesOneForgeLimit(t *testing.T) {
+	const roundLimit = 300 * time.Millisecond
+	notices := &sessionNotices{}
+	prs := replayPRs(openedSessionState(t), notices)
+	prs.forgeLimit = roundLimit
+	names := []string{"session-a", "session-b", "session-c"}
+	for _, name := range names {
+		notices.holdEndUntilBound(name)
+		release, err := prs.refreshes.acquire(t.Context(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(release)
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+
+	started := time.Now()
+	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
+
+	if elapsed := time.Since(started); elapsed >= 2*roundLimit {
+		t.Fatalf("round took %v for %d blocked ends, want under %v: each end waited its own limit", elapsed, len(names), 2*roundLimit)
+	}
+	if held := heldEndCount(notices); held != len(names) {
+		t.Fatalf("held %d ends after an exhausted round, want %d", held, len(names))
+	}
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events in an exhausted round, want none", len(recorder.events))
 	}
 }
 

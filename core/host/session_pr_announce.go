@@ -68,28 +68,30 @@ func (n *sessionNotices) holdEndUntilBound(name string) bool {
 	if n.publish != nil {
 		return false
 	}
-	n.holdEndLocked(name)
+	if !n.holdEndLocked(name) {
+		n.lost++
+	}
 	return true
 }
 
-func (n *sessionNotices) retainEnd(name string) {
+func (n *sessionNotices) retainEnd(name string) bool {
 	if n == nil {
-		return
+		return false
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.holdEndLocked(name)
+	return n.holdEndLocked(name)
 }
 
-func (n *sessionNotices) holdEndLocked(name string) {
+func (n *sessionNotices) holdEndLocked(name string) bool {
 	if _, known := n.heldEnds[name]; !known && len(n.heldEnds) >= pendingNoticeLimit {
-		n.lost++
-		return
+		return false
 	}
 	if n.heldEnds == nil {
 		n.heldEnds = make(map[string]struct{})
 	}
 	n.heldEnds[name] = struct{}{}
+	return true
 }
 
 func (n *sessionNotices) heldEndNames() []string {
@@ -161,10 +163,15 @@ func (p sessionPRs) announceHeldEnd(ctx context.Context, name string) error {
 }
 
 func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
-	if err := p.claimAndAnnounceEnd(name, record); err != nil {
-		slog.Warn("session pull request end not recorded, kept for the next round", "session", name, "err", err)
-		p.notices.retainEnd(name)
+	err := p.claimAndAnnounceEnd(name, record)
+	if err == nil {
+		return
 	}
+	if p.notices.retainEnd(name) {
+		slog.Warn("session pull request end not recorded, kept for the next round", "session", name, "err", err)
+		return
+	}
+	slog.Warn("session pull request end not recorded and dropped, the held ends are full", "session", name, "limit", pendingNoticeLimit, "err", err)
 }
 
 func (p sessionPRs) claimAndAnnounceEnd(name string, record state.PullRequestRecord) error {

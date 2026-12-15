@@ -198,6 +198,17 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 	}
 }
 
+func TestStderrIsEscapedBeforeItIsShown(t *testing.T) {
+	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	if _, err := conn.stderr.Write([]byte("\x1b[31mred\x1b[0m\r\n\x1b]0;titre\x07ok\n\xff tail")); err != nil {
+		t.Fatal(err)
+	}
+	const want = `\x1b[31mred\x1b[0m\r` + "\n" + `\x1b]0;titre\aok` + "\n" + `\xff tail`
+	if got := conn.Stderr(); got != want {
+		t.Fatalf("Stderr() = %q, want %q", got, want)
+	}
+}
+
 func TestBoundedBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
 	buf := newBoundedBuffer(proxyStderrLimit)
 	if _, err := buf.Write([]byte("short\n")); err != nil {

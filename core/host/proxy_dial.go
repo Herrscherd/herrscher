@@ -78,10 +78,9 @@ func (c *ProxyConn) CloseWrite() error {
 	return c.stdin.Close()
 }
 
-// Stderr is what the remote proxy wrote to its standard error, such as the reason it could not reach the daemon.
-// It may be read while the ssh process still runs.
+// Stderr is what the remote proxy wrote to its standard error, escaped so that the text is safe to display.
 func (c *ProxyConn) Stderr() string {
-	return c.stderr.String()
+	return escapeLines(c.stderr.String())
 }
 
 // Close waits briefly for the ssh process to exit on its own, reporting its status,

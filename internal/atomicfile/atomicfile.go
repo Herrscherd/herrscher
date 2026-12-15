@@ -208,7 +208,7 @@ func Update(ctx context.Context, path string, perm os.FileMode, change func(curr
 
 // UpdateIn is Update for the file name inside root, every step of which stays confined to root.
 func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode, change func(current []byte) ([]byte, error)) error {
-	release, err := filelock.Acquire(ctx, filepath.Join(root.Name(), "."+name+".lock"))
+	release, err := filelock.AcquireIn(ctx, root, "."+name+".lock")
 	if err != nil {
 		return fmt.Errorf("lock %s: %w", name, err)
 	}
@@ -329,7 +329,7 @@ func makeScratchOnce(base, rel, prefix string, afterMkdir func()) (string, func(
 	if err != nil {
 		return fail(err, root)
 	}
-	release, err := filelock.Acquire(context.Background(), filepath.Join(root.Name(), name, scratchLock))
+	release, err := filelock.AcquireIn(context.Background(), root, filepath.Join(name, scratchLock))
 	if err != nil {
 		return fail(errors.Join(err, root.RemoveAll(name)), root)
 	}

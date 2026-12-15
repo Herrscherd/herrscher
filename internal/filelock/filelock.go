@@ -31,7 +31,12 @@ var ErrUnsupportedPlatform = errors.New("this platform has no file lock")
 // function that releases it. It stops with the error of ctx when ctx ends
 // first.
 func Acquire(ctx context.Context, path string) (func(), error) {
-	return acquire(ctx, path, TryLock)
+	return acquire(ctx, func() (*os.File, error) { return Open(path) }, TryLock)
+}
+
+// AcquireIn is Acquire for the file name inside root, every step of which stays confined to root.
+func AcquireIn(ctx context.Context, root *os.Root, name string) (func(), error) {
+	return acquire(ctx, func() (*os.File, error) { return openIn(root, name) }, TryLock)
 }
 
 // AcquireShared waits until no exclusive lock holds path and takes a shared
@@ -39,7 +44,7 @@ func Acquire(ctx context.Context, path string) (func(), error) {
 // function that releases it, and stops with the error of ctx when ctx ends
 // first.
 func AcquireShared(ctx context.Context, path string) (func(), error) {
-	return acquire(ctx, path, TryLockShared)
+	return acquire(ctx, func() (*os.File, error) { return Open(path) }, TryLockShared)
 }
 
 // TryAcquireAndRemove takes the exclusive lock of path without waiting. It
@@ -136,8 +141,8 @@ func isPathIn(file *os.File, root *os.Root, name string) (bool, error) {
 	return os.SameFile(opened, current), nil
 }
 
-func acquire(ctx context.Context, path string, try func(*os.File) (bool, error)) (func(), error) {
-	file, err := Open(path)
+func acquire(ctx context.Context, open func() (*os.File, error), try func(*os.File) (bool, error)) (func(), error) {
+	file, err := open()
 	if err != nil {
 		return nil, err
 	}

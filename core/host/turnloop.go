@@ -113,6 +113,8 @@ type sessionDriver struct {
 
 	attachHosts map[string]bool
 	levels      map[string]string
+	startPoll   func(contracts.ChannelReader) context.CancelFunc
+	pollers     map[contracts.ChannelReader]context.CancelFunc
 
 	participants string
 	persists     *persistWrites
@@ -178,6 +180,7 @@ func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels map[string]strin
 	d.gateways = gws
 	d.levels = levels
 	d.attachHosts = attachmentHosts(gws)
+	d.reconcilePollersLocked(gws)
 }
 
 func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {

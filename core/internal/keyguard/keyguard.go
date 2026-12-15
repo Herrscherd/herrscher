@@ -3,6 +3,7 @@
 package keyguard
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -11,6 +12,11 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+)
+
+var (
+	errPackageCount   = errors.New("keyguard: the directory does not load exactly one package")
+	errKeyTypeMissing = errors.New("keyguard: the key type is not declared in the package")
 )
 
 const keysFilePrefix = "keys_"
@@ -29,7 +35,7 @@ func Violations(dir, keyPkg, keyName string) ([]string, error) {
 		return nil, err
 	}
 	if len(loaded) != 1 {
-		return nil, fmt.Errorf("keyguard: %s loads %d packages, want one", dir, len(loaded))
+		return nil, fmt.Errorf("%w: %s loads %d", errPackageCount, dir, len(loaded))
 	}
 	pkg := loaded[0]
 	if len(pkg.Errors) > 0 {
@@ -37,7 +43,7 @@ func Violations(dir, keyPkg, keyName string) ([]string, error) {
 	}
 	keyType := lookupType(pkg, keyPkg, keyName)
 	if keyType == nil {
-		return nil, fmt.Errorf("keyguard: type %s.%s not found from %s", keyPkg, keyName, pkg.PkgPath)
+		return nil, fmt.Errorf("%w: %s.%s, from %s", errKeyTypeMissing, keyPkg, keyName, pkg.PkgPath)
 	}
 	var found []string
 	for _, file := range pkg.Syntax {
@@ -107,11 +113,11 @@ func declaredInKeysFile(pkg *packages.Package, expr ast.Expr) bool {
 	default:
 		return false
 	}
-	constant, isConst := pkg.TypesInfo.Uses[ident].(*types.Const)
+	declared, isConst := pkg.TypesInfo.Uses[ident].(*types.Const)
 	if !isConst {
 		return false
 	}
-	return isKeysFile(pkg.Fset.Position(constant.Pos()).Filename)
+	return isKeysFile(pkg.Fset.Position(declared.Pos()).Filename)
 }
 
 func unparen(expr ast.Expr) ast.Expr {

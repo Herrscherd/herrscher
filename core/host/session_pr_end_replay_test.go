@@ -23,7 +23,7 @@ func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing
 		t.Fatal(err)
 	}
 	successor := state.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestMerged}
-	if err := st.RecordPullRequest(testSession, successor); err != nil {
+	if err := st.RefreshPullRequest(testSession, successor); err != nil {
 		t.Fatal(err)
 	}
 
@@ -47,7 +47,7 @@ func TestHeldEndReplayIsSilentWhenTheCurrentPullRequestIsNotEnded(t *testing.T) 
 		t.Fatal(err)
 	}
 	successor := state.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestOpen}
-	if err := st.RecordPullRequest(testSession, successor); err != nil {
+	if err := st.RefreshPullRequest(testSession, successor); err != nil {
 		t.Fatal(err)
 	}
 

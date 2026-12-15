@@ -8,7 +8,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 type partialFailureError struct {
@@ -53,7 +52,7 @@ func TestCLIErrorLineEscapesTheMessage(t *testing.T) {
 func TestEscapedParamEscapesTheValue(t *testing.T) {
 	hostile := "passerelle \x1b[31mrouge\x1b[0m\a"
 	got := escapedParam(clitext.ParamFailure, hostile)[clitext.ParamFailure]
-	if got != termpaint.Escape(hostile).String() {
+	if got != `passerelle \x1b[31mrouge\x1b[0m\a` {
 		t.Fatalf("param = %v, want the escaped text", got)
 	}
 }

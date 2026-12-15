@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -10,8 +9,18 @@ import (
 )
 
 func TestAttachIsTheSessionTail(t *testing.T) {
-	err := runCommand(context.Background(), host.RuntimeLayout{}, clitext.NewMessages(), host.NewMessages(), attachVerbName, []string{"--bogus"})
-	if !errors.Is(err, errUnknownArgument) {
-		t.Fatalf("attach --bogus = %v, want the session tail to refuse the unknown argument", err)
+	ctx := context.Background()
+	layout := host.RuntimeLayout{}
+	messages := clitext.NewMessages()
+	hostMessages := host.NewMessages()
+	for _, args := range [][]string{{"--bogus"}, {}, {"--name", "  "}} {
+		attached := runCommand(ctx, layout, messages, hostMessages, attachVerbName, args)
+		watched := runCommand(ctx, layout, messages, hostMessages, verbSession, append([]string{watchVerb}, args...))
+		if attached == nil || watched == nil {
+			t.Fatalf("attach %v = %v and session watch = %v, want both to refuse these arguments", args, attached, watched)
+		}
+		if attached.Error() != watched.Error() {
+			t.Fatalf("attach %v = %q, want the session watch refusal %q", args, attached, watched)
+		}
 	}
 }

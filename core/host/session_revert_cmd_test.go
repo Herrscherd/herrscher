@@ -3,8 +3,10 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,10 +23,10 @@ const (
 	revertOutsideBody = "outside\n"
 )
 
-func revertRegistry(t *testing.T, st *state.State) *cli.Registry {
+func revertRegistry(t *testing.T, st *state.State, seams revertSeams) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addVerbs(reg, sessionRevertVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st)); err != nil {
+	if err := addVerbs(reg, revertVerb(clitext.NewMessages(), fixedLanguage(i18n.English), st, seams)); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -41,8 +43,13 @@ func revertFixture(t *testing.T) string {
 
 func runSessionRevert(t *testing.T, st *state.State, path, hash string) (sessionRevertView, error) {
 	t.Helper()
+	return runSessionRevertWith(t, st, revertSeams{}, path, hash)
+}
+
+func runSessionRevertWith(t *testing.T, st *state.State, seams revertSeams, path, hash string) (sessionRevertView, error) {
+	t.Helper()
 	argv := []string{nsSession, "revert", "--name=alpha", "--path=" + path, "--hash=" + hash}
-	res, err := revertRegistry(t, st).Dispatch(t.Context(), argv)
+	res, err := revertRegistry(t, st, seams).Dispatch(t.Context(), argv)
 	if err != nil {
 		return sessionRevertView{}, err
 	}
@@ -253,8 +260,172 @@ func TestSessionRevertRefusesAnUnknownSession(t *testing.T) {
 	work := revertFixture(t)
 	argv := []string{nsSession, "revert", "--name=ghost", "--path=" + revertTracked, "--hash=" + revertZeroFinger}
 
-	_, err := revertRegistry(t, alphaGitState(t, state.Session{Dir: work})).Dispatch(t.Context(), argv)
+	_, err := revertRegistry(t, alphaGitState(t, state.Session{Dir: work}), revertSeams{}).Dispatch(t.Context(), argv)
 	if _, ok := errors.AsType[*NotFoundError](err); !ok {
 		t.Fatalf("err = %v, want a not-found refusal for the unknown session", err)
+	}
+}
+
+func revertDirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+func TestSessionRevertRefusesAWriteThatLandsAfterTheFingerprintCheck(t *testing.T) {
+	work := revertFixture(t)
+	writeFile(t, filepath.Join(work, revertTracked), "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	seams := revertSeams{beforeRecheck: func(file string) { writeFile(t, file, "editor\n") }}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
+	if got := readRevertFile(t, filepath.Join(work, revertTracked)); got != "editor\n" {
+		t.Fatalf("content = %q, the editor's write must survive the refused revert", got)
+	}
+}
+
+func TestSessionRevertReplacesTheFileByRenameNotInPlace(t *testing.T) {
+	work := revertFixture(t)
+	file := filepath.Join(work, revertTracked)
+	writeFile(t, file, "edited\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	before, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reader.Close() })
+
+	if _, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(before, after) {
+		t.Fatal("the file kept its inode: it was rewritten in place instead of replaced by rename")
+	}
+	held, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(held) != "edited\n" {
+		t.Fatalf("a reader holding the old file sees %q, want the old content kept intact", held)
+	}
+	if got := readRevertFile(t, file); got != revertCommitted {
+		t.Fatalf("content = %q, want the last commit %q", got, revertCommitted)
+	}
+}
+
+func TestSessionRevertLeavesNoTemporaryFileBehind(t *testing.T) {
+	work := revertFixture(t)
+	writeFile(t, filepath.Join(work, revertTracked), "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	before := revertDirNames(t, work)
+	seams := revertSeams{beforeRecheck: func(file string) { writeFile(t, file, "editor\n") }}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
+	if after := revertDirNames(t, work); !slices.Equal(before, after) {
+		t.Fatalf("directory entries = %v after a refusal, want %v", after, before)
+	}
+}
+
+func TestSessionRevertRefusalTouchesNeitherTheIndexNorTheWorktree(t *testing.T) {
+	work := revertFixture(t)
+	file := filepath.Join(work, revertTracked)
+	writeFile(t, file, "staged\n")
+	gitIn(t.Context(), t, work, "add", revertTracked)
+	writeFile(t, file, "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+	seams := revertSeams{beforeRecheck: func(path string) { writeFile(t, path, "editor\n") }}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, revertTracked)
+	if got := gitOutput(t, work, "show", ":"+revertTracked); got != "staged" {
+		t.Fatalf("index holds %q, a refused revert must leave the staged content", got)
+	}
+	if got := readRevertFile(t, file); got != "editor\n" {
+		t.Fatalf("worktree = %q, a refused revert must leave the worktree alone", got)
+	}
+}
+
+func TestSessionRevertWritesTheContentGitWouldCheckOut(t *testing.T) {
+	work := commitFixture(t)
+	ctx := t.Context()
+	gitIn(ctx, t, work, "config", "core.autocrlf", "true")
+	writeFile(t, filepath.Join(work, revertTracked), "committed\r\n")
+	gitIn(ctx, t, work, "add", revertTracked)
+	gitIn(ctx, t, work, "commit", "-q", "-m", "track")
+	writeFile(t, filepath.Join(work, revertTracked), "edited\n")
+	hash := gitOutput(t, work, "hash-object", "--", revertTracked)
+
+	if _, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRevertFile(t, filepath.Join(work, revertTracked)); got != "committed\r\n" {
+		t.Fatalf("content = %q, want the checkout form %q that git restore writes", got, "committed\r\n")
+	}
+}
+
+func TestSessionRevertRestoresTheExecutableBitOfTheLastCommit(t *testing.T) {
+	work := commitFixture(t)
+	ctx := t.Context()
+	script := filepath.Join(work, "run.sh")
+	writeFile(t, script, "run\n")
+	if err := os.Chmod(script, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(ctx, t, work, "add", "run.sh")
+	gitIn(ctx, t, work, "commit", "-q", "-m", "script")
+	writeFile(t, script, "edited\n")
+	hash := gitOutput(t, work, "hash-object", "--", "run.sh")
+
+	if _, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), "run.sh", hash); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o755 {
+		t.Fatalf("mode = %v, want the executable mode of the last commit", info.Mode().Perm())
+	}
+	if got := readRevertFile(t, script); got != "run\n" {
+		t.Fatalf("content = %q, want the last commit", got)
+	}
+}
+
+func TestSessionRevertRefusesAPathWhoseLastCommitIsASymbolicLink(t *testing.T) {
+	work := commitFixture(t)
+	ctx := t.Context()
+	link := filepath.Join(work, "link.txt")
+	if err := os.Symlink("target.txt", link); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(ctx, t, work, "add", "link.txt")
+	gitIn(ctx, t, work, "commit", "-q", "-m", "link")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, link, "regular\n")
+	hash := gitOutput(t, work, "hash-object", "--", "link.txt")
+
+	_, err := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), "link.txt", hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertFailed, "link.txt")
+	if got := readRevertFile(t, link); got != "regular\n" {
+		t.Fatalf("content = %q, a symbolic link in the last commit must not be written", got)
 	}
 }

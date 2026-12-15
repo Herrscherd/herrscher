@@ -127,13 +127,13 @@ func (h *Handler) Commands() []contracts.Cmd {
 			Param(visibilityInput, clitext.CmdParamProjectVisibility, true).
 			Do(h.projectElementRun),
 		contracts.New("session", "close").
-			Access("session", contracts.LevelSend).
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionClose).
 			Param("name", clitext.CmdParamSessionName, true).
 			Param("force", clitext.CmdParamSessionCloseForce, false).
 			Do(h.sessionCloseRun),
 		contracts.New("session", "archive").
-			Access("session", contracts.LevelSend).
+			Access("session", contracts.LevelWrite).
 			Help(clitext.CmdHelpSessionArchive).
 			Param("name", clitext.CmdParamSessionName, true).
 			Do(h.sessionArchiveRun),

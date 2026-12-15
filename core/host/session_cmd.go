@@ -253,7 +253,7 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 
 func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "interrupt").
-		Access(nsSession, contracts.LevelSend).
+		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionInterrupt).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {

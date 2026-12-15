@@ -25,7 +25,7 @@ func NewRepo(tb testing.TB, branch string) string {
 	return dir
 }
 
-// Git runs git in dir with the inherited steering variables removed and no global or system configuration, and returns its trimmed stdout.
+// Git runs git in dir with the inherited steering variables removed, the global configuration set by IsolateGlobalConfig or none by default, and no system configuration, and returns its trimmed stdout.
 func Git(tb testing.TB, dir string, args ...string) string {
 	tb.Helper()
 	cmd := exec.CommandContext(context.Background(), "git")

@@ -15,8 +15,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -509,41 +507,7 @@ func (p sessionPRs) target(ctx context.Context, name string, effect contracts.Ef
 }
 
 func (p sessionPRs) failure(language i18n.Language, err error) error {
-	var limited *contracts.ForgeRateLimitedError
-	var origin prOriginError
-	var redirection gitenv.RemoteRedirectionError
-	switch {
-	case errors.Is(err, errPRReplyRefused):
-		return p.messages.Failure(language, err, errPRReplyRefused.key, nil)
-	case errors.Is(err, context.DeadlineExceeded):
-		return p.messages.Failure(language, err, clitext.SessionPRTimedOut, nil)
-	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return p.messages.Failure(language, err, clitext.SessionPRNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	case errors.Is(err, contracts.ErrForgeUnauthorized):
-		return p.messages.Failure(language, err, clitext.SessionPRUnauthorized, clitext.Params{clitext.ParamForge: forgeport.Name()})
-	case errors.As(err, &limited):
-		return p.messages.Failure(language, err, clitext.SessionPRRateLimited, clitext.Params{clitext.ParamReset: resetText(limited.Reset)})
-	case errors.Is(err, contracts.ErrForgeWrongHost):
-		return p.messages.Failure(language, err, clitext.SessionPRWrongHost, clitext.Params{clitext.ParamHost: forgeport.DefaultHost()})
-	case errors.Is(err, forgeport.ErrNoPlugin):
-		return p.messages.Failure(language, err, clitext.SessionPRForgeMissing, nil)
-	case errors.Is(err, forge.ErrTooManyPages):
-		return p.messages.Failure(language, err, clitext.SessionPRPagesExceeded, clitext.Params{clitext.ParamPages: forge.MaxPages})
-	case errors.Is(err, errPRNoBase):
-		return p.messages.Failure(language, err, errPRNoBase.key, nil)
-	case errors.As(err, &origin):
-		return p.originFailure(language, origin)
-	case errors.As(err, &redirection):
-		return p.messages.Failure(language, err, clitext.SessionPRRedirected, nil)
-	}
-	return p.messages.Failure(language, err, clitext.SessionPRFailed, clitext.Params{clitext.ParamErr: escapeLine(err.Error())})
-}
-
-func (p sessionPRs) originFailure(language i18n.Language, origin prOriginError) error {
-	if errors.Is(origin.cause, errPRNoOrigin) {
-		return p.messages.Failure(language, origin, clitext.SessionPRNoOrigin, clitext.Params{clitext.ParamPath: escapeLine(origin.dir)})
-	}
-	return p.messages.Failure(language, origin, clitext.SessionPROriginRead, clitext.Params{clitext.ParamPath: escapeLine(origin.dir), clitext.ParamErr: escapeLine(origin.cause.Error())})
+	return p.faultError(language, err, prFacts{})
 }
 
 func compareThreads(a, b contracts.ReviewThread) int {

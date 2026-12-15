@@ -3906,6 +3906,11 @@
     "other": "l'approbation appartient à une autre session"
   },
   {
+    "id": "cli.host.fault.approval_pick_malformed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval pick malformed)",
+    "other": "la réponse à une demande d'outil est mal formée : recopiez la valeur d'un choix d'approbation telle qu'elle est affichée"
+  },
+  {
     "id": "cli.host.fault.no_gateway_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no gateway plugin)",
     "other": "aucun plugin de passerelle enregistré"

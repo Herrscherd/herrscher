@@ -1089,6 +1089,11 @@
     "other": "herrscher : la session « {{.Name}} » ne peut pas répondre à cette demande d'outil : elle appartient à une autre session"
   },
   {
+    "id": "approval.pick_malformed",
+    "description": "Une session a envoyé une réponse à une demande d'outil qui ne se lit pas comme une réponse, Name nomme la session qui l'a envoyée",
+    "other": "herrscher : la session « {{.Name}} » a envoyé une réponse mal formée à une demande d'outil"
+  },
+  {
     "id": "approval.operator_refused",
     "description": "L'opérateur a refusé une demande d'outil en donnant un motif, que l'agent reçoit, Reason porte ce motif",
     "other": "herrscher : l'opérateur a refusé"

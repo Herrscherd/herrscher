@@ -3906,6 +3906,11 @@
     "other": "approval belongs to another session"
   },
   {
+    "id": "cli.host.fault.approval_pick_malformed",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval pick malformed)",
+    "other": "the answer to a tool request is malformed: copy the value of an approval choice as it is shown"
+  },
+  {
     "id": "cli.host.fault.no_gateway_plugin",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (no gateway plugin)",
     "other": "no gateway plugin registered"

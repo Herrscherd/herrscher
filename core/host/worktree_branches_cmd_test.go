@@ -86,6 +86,41 @@ func TestWorktreeBranchesEmitsAnEmptyCheckedOutArrayNotNull(t *testing.T) {
 	}
 }
 
+func TestWorktreeBranchesDescribesEachLocalBranchAgainstTheBase(t *testing.T) {
+	workspace, st := branchesFixture(t)
+	repo := filepath.Join(workspace, "work")
+	gitIn(t.Context(), t, repo, "checkout", "-q", "-b", "feat")
+	commitFrame(t, repo, "v2\n")
+	gitIn(t.Context(), t, repo, "checkout", "-q", "main")
+
+	out, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		Local []struct {
+			Name       string `json:"name"`
+			CheckedOut bool   `json:"checkedOut"`
+			Ahead      *int   `json:"ahead"`
+			Behind     *int   `json:"behind"`
+			Merged     *bool  `json:"merged"`
+		} `json:"local"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if len(view.Local) != 2 || view.Local[0].Name != "feat" || view.Local[1].Name != "main" {
+		t.Fatalf("local = %+v, want feat then main", view.Local)
+	}
+	feat, mainBranch := view.Local[0], view.Local[1]
+	if feat.Ahead == nil || *feat.Ahead != 1 || feat.Behind == nil || *feat.Behind != 0 || feat.Merged == nil || *feat.Merged || feat.CheckedOut {
+		t.Fatalf("feat = %+v, want one commit ahead, not merged, not checked out", feat)
+	}
+	if mainBranch.Ahead == nil || *mainBranch.Ahead != 0 || mainBranch.Merged == nil || !*mainBranch.Merged || !mainBranch.CheckedOut {
+		t.Fatalf("main = %+v, want merged in its own base and checked out", mainBranch)
+	}
+}
+
 func TestWorktreeBranchesRefusesPathsAndInvalidNames(t *testing.T) {
 	_, st := branchesFixture(t)
 	reg := branchesRegistry(t, st)

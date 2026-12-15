@@ -29,11 +29,21 @@ type worktreeBranchesError struct {
 func (r worktreeBranchesError) Error() string { return string(r.key) }
 
 type worktreeBranchesView struct {
-	Project    string   `json:"project"`
-	Repo       string   `json:"repo"`
-	Current    string   `json:"current"`
-	Default    string   `json:"default"`
-	CheckedOut []string `json:"checkedOut"`
+	Project    string            `json:"project"`
+	Repo       string            `json:"repo"`
+	Current    string            `json:"current"`
+	Default    string            `json:"default"`
+	CheckedOut []string          `json:"checkedOut"`
+	Local      []localBranchView `json:"local"`
+}
+
+type localBranchView struct {
+	Name       string `json:"name"`
+	LastCommit int64  `json:"lastCommit"`
+	CheckedOut bool   `json:"checkedOut"`
+	Ahead      *int   `json:"ahead"`
+	Behind     *int   `json:"behind"`
+	Merged     *bool  `json:"merged"`
 }
 
 type worktreeRefusal struct {
@@ -159,5 +169,27 @@ func readWorktreeBranches(ctx context.Context, project, name, repo string) (work
 		return view, err
 	}
 	view.CheckedOut = checkedOut
+	branches, err := sessiondiff.LocalBranches(ctx, repo, base)
+	if err != nil {
+		return view, err
+	}
+	view.Local = localBranchViews(branches, checkedOut)
 	return view, nil
+}
+
+func localBranchViews(branches []sessiondiff.LocalBranch, checkedOut []string) []localBranchView {
+	views := make([]localBranchView, 0, len(branches))
+	for _, branch := range branches {
+		view := localBranchView{
+			Name:       branch.Name,
+			LastCommit: branch.LastCommit,
+			CheckedOut: slices.Contains(checkedOut, branch.Name),
+		}
+		if branch.Compared {
+			ahead, behind, merged := branch.Ahead, branch.Behind, branch.IsMerged()
+			view.Ahead, view.Behind, view.Merged = &ahead, &behind, &merged
+		}
+		views = append(views, view)
+	}
+	return views
 }

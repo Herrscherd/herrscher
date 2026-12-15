@@ -15,6 +15,15 @@ func TestAsRecordRefusesWhatIsNotOneLineOfJSON(t *testing.T) {
 	}
 }
 
+func TestAsRecordRefusesARecordThatSpansSeveralLines(t *testing.T) {
+	for _, line := range []string{"{\"a\":\n1}", "{\"a\":1}\r", "{\"a\":1}\n\n", "{\"a\":1}\r\n"} {
+		got, err := AsRecord([]byte(line))
+		if !errors.Is(err, ErrRecordMultiline) {
+			t.Fatalf("AsRecord(%q) = %q, %v, want ErrRecordMultiline", line, got, err)
+		}
+	}
+}
+
 func TestAsRecordRefusesALineOneByteOverTheLimit(t *testing.T) {
 	line := []byte(`"` + strings.Repeat("a", MaxRecordLine-2) + `"`)
 	if _, err := AsRecord(line); !errors.Is(err, ErrRecordTooLarge) {

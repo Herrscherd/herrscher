@@ -19,14 +19,20 @@ var ErrRecordTooLarge = errors.New("jsonl record is too large to read back")
 // ErrRecordInvalid reports a record that is not one line of valid JSON.
 var ErrRecordInvalid = errors.New("jsonl record is not valid JSON")
 
+// ErrRecordMultiline reports a record that holds a carriage return or a newline before its terminating newline, which ScanRecords would split across lines.
+var ErrRecordMultiline = errors.New("jsonl record spans more than one line")
+
 // Record is one record read by ScanRecords: Data holds its JSON without the newline, nil when TooLong, and TooLong marks a line longer than MaxRecordLine that was skipped without being held.
 type Record struct {
 	Data    []byte
 	TooLong bool
 }
 
-// AsRecord returns line as one journal record: a single line of valid JSON, ended by exactly one newline. It refuses a line that is not valid JSON or whose terminated size exceeds MaxRecordLine.
+// AsRecord returns line as one journal record: a single line of valid JSON, ended by exactly one newline. It refuses a line that spans several lines, that is not valid JSON, or whose terminated size exceeds MaxRecordLine.
 func AsRecord(line []byte) ([]byte, error) {
+	if bytes.ContainsAny(bytes.TrimSuffix(line, []byte("\n")), "\r\n") {
+		return nil, ErrRecordMultiline
+	}
 	payload := terminated(line)
 	if !json.Valid(bytes.TrimSpace(payload)) {
 		return nil, ErrRecordInvalid
@@ -35,15 +41,6 @@ func AsRecord(line []byte) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %d bytes, limit %d", ErrRecordTooLarge, len(payload), MaxRecordLine)
 	}
 	return payload, nil
-}
-
-// AppendRecord appends line as a record of its own, checked by AsRecord, without rotating the journal.
-func (j Journal) AppendRecord(line []byte) (int, error) {
-	payload, err := AsRecord(line)
-	if err != nil {
-		return 0, err
-	}
-	return j.AppendLine(payload)
 }
 
 // ScanRecords calls visit with each record of source in order: each line holding valid JSON, and each line longer than MaxRecordLine, reported TooLong. A torn line, or any line that is not JSON, is dropped. Visiting stops when visit returns true.

@@ -43,6 +43,28 @@ func revertFixture(t *testing.T) string {
 	return work
 }
 
+func revertSubFixture(t *testing.T) string {
+	t.Helper()
+	work := commitFixture(t)
+	if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(work, "sub", revertTracked), revertCommitted)
+	gitIn(t.Context(), t, work, "add", "sub/"+revertTracked)
+	gitIn(t.Context(), t, work, "commit", "-q", "-m", "track")
+	return work
+}
+
+func revertSwapFolder(t *testing.T, folder, moved string) {
+	t.Helper()
+	if err := os.Rename(folder, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(folder, 0o750); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func runSessionRevert(t *testing.T, st *state.State, path, hash string) (sessionRevertView, error) {
 	t.Helper()
 	return runSessionRevertWith(t, st, revertSeams{}, path, hash)
@@ -373,29 +395,16 @@ func TestSessionRevertMovedFolderLeavesNoTemporaryFile(t *testing.T) {
 }
 
 func TestSessionRevertRefusesAFolderMovedAndRecreatedBeforeTheReplacement(t *testing.T) {
-	work := commitFixture(t)
-	ctx := t.Context()
-	if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(work, "sub", revertTracked), revertCommitted)
-	gitIn(ctx, t, work, "add", "sub/"+revertTracked)
-	gitIn(ctx, t, work, "commit", "-q", "-m", "track")
+	work := revertSubFixture(t)
 	file := filepath.Join(work, "sub", revertTracked)
 	writeFile(t, file, "staged\n")
-	gitIn(ctx, t, work, "add", "sub/"+revertTracked)
+	gitIn(t.Context(), t, work, "add", "sub/"+revertTracked)
 	writeFile(t, file, "seen\n")
 	hash := gitOutput(t, work, "hash-object", "--", "sub/"+revertTracked)
 	moved := filepath.Join(work, "moved")
-	seams := revertSeams{afterStage: func(path string) {
-		writeFile(t, path, "editor\n")
-		if err := os.Rename(filepath.Join(work, "sub"), moved); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		writeFile(t, path, "seen\n")
+	seams := revertSeams{afterStage: func(string) {
+		revertSwapFolder(t, filepath.Join(work, "sub"), moved)
+		writeFile(t, file, "editor\n")
 	}}
 
 	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
@@ -403,14 +412,72 @@ func TestSessionRevertRefusesAFolderMovedAndRecreatedBeforeTheReplacement(t *tes
 	if got := gitOutput(t, work, "show", ":sub/"+revertTracked); got != "staged" {
 		t.Fatalf("index holds %q, a refused revert must not reset the index of the path", got)
 	}
+	if got := readRevertFile(t, file); got != "editor\n" {
+		t.Fatalf("recreated file = %q, a refused revert must not touch it", got)
+	}
+	if got := readRevertFile(t, filepath.Join(moved, revertTracked)); got != "seen\n" {
+		t.Fatalf("moved file = %q, the file named by the fingerprint must not be replaced", got)
+	}
+	if temps := revertTempsUnder(t, work); len(temps) != 0 {
+		t.Fatalf("temporary files left behind after a refusal: %v", temps)
+	}
+}
+
+func TestSessionRevertRefusesAFolderMovedBeforeTheRootHash(t *testing.T) {
+	work := revertSubFixture(t)
+	file := filepath.Join(work, "sub", revertTracked)
+	writeFile(t, file, "staged\n")
+	gitIn(t.Context(), t, work, "add", "sub/"+revertTracked)
+	writeFile(t, file, "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", "sub/"+revertTracked)
+	moved := filepath.Join(work, "moved")
+	seams := revertSeams{beforeRootHash: func(string) {
+		writeFile(t, file, "editor\n")
+		revertSwapFolder(t, filepath.Join(work, "sub"), moved)
+		writeFile(t, file, "seen\n")
+	}}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/"+revertTracked, hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, "sub/"+revertTracked)
 	if got := readRevertFile(t, filepath.Join(moved, revertTracked)); got != "editor\n" {
 		t.Fatalf("moved file = %q, the editor's write must survive the refused revert", got)
 	}
 	if got := readRevertFile(t, file); got != "seen\n" {
 		t.Fatalf("recreated file = %q, a refused revert must not touch it", got)
 	}
+	if got := gitOutput(t, work, "show", ":sub/"+revertTracked); got != "staged" {
+		t.Fatalf("index holds %q, a refused revert must not reset the index of the path", got)
+	}
+}
+
+func TestSessionRevertLeavesNoTemporaryLinkWhenTheFolderMovesBeforeTheSymlink(t *testing.T) {
+	work := commitFixture(t)
+	if err := os.Mkdir(filepath.Join(work, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(work, "sub", "link.txt")
+	if err := os.Symlink("committed-target", link); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t.Context(), t, work, "add", "sub/link.txt")
+	gitIn(t.Context(), t, work, "commit", "-q", "-m", "link")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, link, "seen\n")
+	hash := gitOutput(t, work, "hash-object", "--", "sub/link.txt")
+	moved := filepath.Join(work, "moved")
+	seams := revertSeams{beforeFill: func(string) {
+		revertSwapFolder(t, filepath.Join(work, "sub"), moved)
+	}}
+
+	_, err := runSessionRevertWith(t, alphaGitState(t, state.Session{Dir: work}), seams, "sub/link.txt", hash)
+	requireRevertRefusal(t, err, clitext.SessionRevertStale, "sub/link.txt")
 	if temps := revertTempsUnder(t, work); len(temps) != 0 {
 		t.Fatalf("temporary files left behind after a refusal: %v", temps)
+	}
+	if got := readRevertFile(t, filepath.Join(moved, "link.txt")); got != "seen\n" {
+		t.Fatalf("moved file = %q, a refused revert must not replace it", got)
 	}
 }
 

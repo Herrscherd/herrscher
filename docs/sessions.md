@@ -151,10 +151,10 @@ its content. A write that lands before this check is detected, the revert is
 refused with the stale error, and the file keeps what was written: no restore
 and no rollback happens in silence. A temporary file never outlives the call: it
 is removed whenever it is not put in place, when the revert is refused, when the
-rename fails, and even when the folder was moved in the meantime. The index is reset to the last commit
-only after the file has been replaced, so a refused revert leaves the index and
-the worktree alone. A path whose last commit records a submodule is refused with
-its own error, since a submodule is not restored.
+rename fails, and even when the folder was moved in the meantime. The index is
+reset to the last commit only after the file has been replaced, so a refused
+revert leaves the index and the worktree alone. A path whose last commit records
+a submodule is refused with its own error, since a submodule is not restored.
 
 On Windows, a rename cannot replace a file that another process holds open. The
 revert then fails with the failed error and overwrites nothing.

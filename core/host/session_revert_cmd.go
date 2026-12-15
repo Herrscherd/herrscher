@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -54,8 +55,11 @@ var (
 )
 
 type revertSeams struct {
-	afterStage   func(file string)
-	beforeRename func(file string)
+	afterStage     func(file string)
+	beforeFill     func(file string)
+	beforeRename   func(file string)
+	beforeRootHash func(file string)
+	beforeRootOpen func(file string)
 }
 
 type sessionRevertView struct {
@@ -172,12 +176,15 @@ func replaceWithStaged(ctx context.Context, repo, clean, fingerprint, mode, blob
 	}
 	defer func() { logCleanup(parent.Close()) }()
 
-	staged := newRevertTemp(parent, file)
+	staged := newRevertTemp(parent, file, seams)
 	defer func() {
 		if discardErr := staged.discard(); discardErr != nil {
 			err = errors.Join(err, discardErr)
 		}
 	}()
+	if seams.beforeFill != nil {
+		seams.beforeFill(file)
+	}
 	if err := staged.fill(ctx, repo, clean, mode, blob); err != nil {
 		return gitFailure(errSessionRevertFailed, err)
 	}
@@ -201,17 +208,23 @@ type revertTemp struct {
 	dir     string
 	base    string
 	name    string
+	seams   revertSeams
 	created bool
 	placed  bool
 }
 
-func newRevertTemp(root *os.Root, file string) *revertTemp {
+func newRevertTemp(root *os.Root, file string, seams revertSeams) *revertTemp {
 	return &revertTemp{
-		root: root,
-		dir:  filepath.Dir(file),
-		base: filepath.Base(file),
-		name: revertTempPrefix + rand.Text(),
+		root:  root,
+		dir:   filepath.Dir(file),
+		base:  filepath.Base(file),
+		name:  revertTempPrefix + rand.Text(),
+		seams: seams,
 	}
+}
+
+func (t *revertTemp) file() string {
+	return filepath.Join(t.dir, t.base)
 }
 
 func (t *revertTemp) fill(ctx context.Context, repo, clean, mode, blob string) error {
@@ -254,7 +267,10 @@ func (t *revertTemp) requireTarget(ctx context.Context, repo, clean, fingerprint
 	if err := t.requireSameFolder(); err != nil {
 		return err
 	}
-	return requireRootFingerprint(ctx, repo, clean, t.root, t.base, fingerprint)
+	if t.seams.beforeRootHash != nil {
+		t.seams.beforeRootHash(t.file())
+	}
+	return t.requireRootFingerprint(ctx, repo, clean, fingerprint)
 }
 
 func (t *revertTemp) requireSameFolder() error {
@@ -275,8 +291,8 @@ func (t *revertTemp) requireSameFolder() error {
 	return nil
 }
 
-func requireRootFingerprint(ctx context.Context, repo, clean string, root *os.Root, base, fingerprint string) error {
-	current, err := hashRootEntry(ctx, repo, clean, root, base)
+func (t *revertTemp) requireRootFingerprint(ctx context.Context, repo, clean, fingerprint string) error {
+	current, err := t.hashEntry(ctx, repo, clean)
 	if errors.Is(err, fs.ErrNotExist) {
 		return errSessionRevertStale
 	}
@@ -289,27 +305,37 @@ func requireRootFingerprint(ctx context.Context, repo, clean string, root *os.Ro
 	return nil
 }
 
-func hashRootEntry(ctx context.Context, repo, clean string, root *os.Root, base string) (string, error) {
-	info, err := root.Lstat(base)
+func (t *revertTemp) hashEntry(ctx context.Context, repo, clean string) (string, error) {
+	info, err := t.root.Lstat(t.base)
 	if err != nil {
 		return "", err
 	}
-	switch {
-	case info.Mode()&fs.ModeSymlink != 0:
-		target, err := root.Readlink(base)
+	if info.Mode()&fs.ModeSymlink != 0 {
+		target, err := t.root.Readlink(t.base)
 		if err != nil {
 			return "", err
 		}
 		return hashStdin(ctx, repo, clean, strings.NewReader(target))
-	case info.Mode().IsRegular():
-		file, err := root.Open(base)
-		if err != nil {
-			return "", err
-		}
-		defer func() { logCleanup(file.Close()) }()
-		return hashStdin(ctx, repo, clean, file)
 	}
-	return "", errSessionRevertStale
+	if !info.Mode().IsRegular() {
+		return "", errSessionRevertStale
+	}
+	if t.seams.beforeRootOpen != nil {
+		t.seams.beforeRootOpen(t.file())
+	}
+	file, err := t.root.OpenFile(t.base, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "", err
+	}
+	defer func() { logCleanup(file.Close()) }()
+	opened, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
+		return "", errSessionRevertStale
+	}
+	return hashStdin(ctx, repo, clean, file)
 }
 
 func hashStdin(ctx context.Context, repo, clean string, content io.Reader) (string, error) {

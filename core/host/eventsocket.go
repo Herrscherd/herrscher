@@ -170,7 +170,7 @@ func parseCursor(line []byte, err error) (EventCursor, cursorOutcome) {
 	switch {
 	case len(line) == 0:
 		return cursor, cursorAbsent
-	case err != nil || json.Unmarshal(line, &cursor) != nil:
+	case !lineEnded(line, err) || !isJSONObject(line) || json.Unmarshal(line, &cursor) != nil:
 		return cursor, cursorUnreadable
 	case cursor.Session == "" && cursor.Since != nil:
 		return cursor, cursorUnreadable
@@ -178,6 +178,18 @@ func parseCursor(line []byte, err error) (EventCursor, cursorOutcome) {
 		return cursor, cursorAbsent
 	}
 	return cursor, cursorGiven
+}
+
+func lineEnded(line []byte, err error) bool {
+	if err == nil {
+		return true
+	}
+	return errors.Is(err, io.EOF) && len(line) < cursorBytes
+}
+
+func isJSONObject(line []byte) bool {
+	trimmed := bytes.TrimSpace(line)
+	return len(trimmed) > 0 && trimmed[0] == '{'
 }
 
 func (s *eventSocket) watchInbound(sub *subscriber, upTo uint64, awaitLate bool, onHangUp func()) {

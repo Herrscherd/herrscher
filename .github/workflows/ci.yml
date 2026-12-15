@@ -123,6 +123,7 @@ jobs:
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Open an sshd to the runner
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update -qq
           sudo apt-get install -y -qq openssh-server
           ssh-keygen -q -t ed25519 -N '' -f "$HOME/.ssh/id_ed25519"

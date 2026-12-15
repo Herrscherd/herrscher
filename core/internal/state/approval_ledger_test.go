@@ -54,20 +54,22 @@ func TestRecordApprovalSurvivesAReload(t *testing.T) {
 	}
 }
 
-func TestRecordApprovalKeepsTheCountWhenTheClockGoesBack(t *testing.T) {
+func TestRecordApprovalCountsTheRealDayWhenTheClockGoesBack(t *testing.T) {
 	st := NewState(filepath.Join(t.TempDir(), "state.json"))
-	later := time.Date(2026, 12, 16, 9, 0, 0, 0, time.Local)
-	earlier := later.AddDate(0, 0, -1)
+	sixteenth := time.Date(2026, 12, 16, 9, 0, 0, 0, time.Local)
+	fifteenth := sixteenth.AddDate(0, 0, -1)
 	for range 3 {
-		if err := st.RecordApproval(later); err != nil {
+		if err := st.RecordApproval(sixteenth); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := st.RecordApproval(earlier); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := st.RecordApproval(fifteenth); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := st.ApprovalsOn(later); got != 4 {
-		t.Fatalf("ApprovalsOn = %d, want the count kept when the clock goes back", got)
+	if got := st.ApprovalsOn(fifteenth); got != 2 {
+		t.Fatalf("ApprovalsOn(15/12) = %d, want the 2 grants of the real day", got)
 	}
 }
 

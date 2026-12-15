@@ -97,14 +97,14 @@ type checkpointView struct {
 
 func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) []contracts.Cmd {
 	return []contracts.Cmd{
-		checkpointsVerb(sessions.messages, cliMessages, lang, sessionStore, &sessions.checkpoints),
+		checkpointsVerb(cliMessages, lang, sessionStore, &sessions.checkpoints),
 		rewindVerb(sessions.messages, cliMessages, lang, sessionStore, sessions, models),
 		undoVerb(sessions.messages, cliMessages, lang, sessionStore, sessions),
 		forkVerb(),
 	}
 }
 
-func checkpointsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
+func checkpointsVerb(cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
 	return contracts.New(nsSession, verbCheckpoints).
 		Help(clitext.CmdHelpSessionCheckpoints).
 		Param(paramName, clitext.CmdParamSessionName, true).

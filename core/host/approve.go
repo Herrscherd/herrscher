@@ -136,7 +136,7 @@ func (t *approvalTable) countGrant(answer approvalAnswer) {
 		return
 	}
 	if err := t.ledger.RecordApproval(time.Now()); err != nil {
-		t.warnf("%v\n", err)
+		warnTo(t.messages, t.warn, t.lang(), "approval.ledger_failed", map[string]any{"Error": err.Error()})
 	}
 }
 
@@ -367,6 +367,14 @@ func (t *approvalTable) requestOf(approvalID string) (approval.Request, bool) {
 }
 
 func settleApproval(approvals *approvalTable, approvalID string, answer approvalAnswer) bool {
+	if !deliverApproval(approvals, approvalID, answer) {
+		return false
+	}
+	approvals.countGrant(answer)
+	return true
+}
+
+func deliverApproval(approvals *approvalTable, approvalID string, answer approvalAnswer) bool {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	pending := approvals.m[approvalID]
@@ -375,7 +383,6 @@ func settleApproval(approvals *approvalTable, approvalID string, answer approval
 	}
 	select {
 	case pending.answer <- approvalVerdict{decision: answer.decision(), reason: answer.reason, scope: answer.scope}:
-		approvals.countGrant(answer)
 		return true
 	default:
 		return false

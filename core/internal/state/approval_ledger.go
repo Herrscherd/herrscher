@@ -10,7 +10,7 @@ func (s *State) RecordApproval(now time.Time) error {
 	defer s.mu.Unlock()
 	previousDay, previousCount := s.ApprovalDay, s.ApprovalCount
 	day := now.Format(ledgerDayLayout)
-	if s.ApprovalDay != day {
+	if day > s.ApprovalDay {
 		s.ApprovalDay, s.ApprovalCount = day, 0
 	}
 	s.ApprovalCount++

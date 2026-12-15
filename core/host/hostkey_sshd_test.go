@@ -288,7 +288,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, run, 0)
+	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, run, true, 0)
 	checked := host
 	if err := probe.apply(&checked); err != nil {
 		t.Fatal(err)

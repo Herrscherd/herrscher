@@ -1114,6 +1114,11 @@
     "other": "herrscher: the operator refused: {{.Reason}}"
   },
   {
+    "id": "approval.ledger_failed",
+    "description": "The answer was delivered but the count of the day's approvals could not be saved, Error names the cause",
+    "other": "approvals: the answer was delivered but the count of today's approvals could not be saved: {{.Error}}"
+  },
+  {
     "id": "approval.session_not_running",
     "description": "The answer to a request allowed once cannot be remembered because its session is not running, Request names the tool and its subject, Session names the session",
     "other": "approvals: {{.Request}} was allowed once: session \"{{.Session}}\" is not running, so it cannot remember the answer"

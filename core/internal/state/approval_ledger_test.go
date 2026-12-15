@@ -2,6 +2,7 @@ package state
 
 import (
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -50,5 +51,42 @@ func TestRecordApprovalSurvivesAReload(t *testing.T) {
 	}
 	if got := reloaded.ApprovalsOn(day); got != 1 {
 		t.Fatalf("reloaded ApprovalsOn = %d, want the grant to be persisted", got)
+	}
+}
+
+func TestRecordApprovalKeepsTheCountWhenTheClockGoesBack(t *testing.T) {
+	st := NewState(filepath.Join(t.TempDir(), "state.json"))
+	later := time.Date(2026, 12, 16, 9, 0, 0, 0, time.Local)
+	earlier := later.AddDate(0, 0, -1)
+	for range 3 {
+		if err := st.RecordApproval(later); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RecordApproval(earlier); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.ApprovalsOn(later); got != 4 {
+		t.Fatalf("ApprovalsOn = %d, want the count kept when the clock goes back", got)
+	}
+}
+
+func TestRecordApprovalCountsEveryConcurrentGrant(t *testing.T) {
+	st := NewState(filepath.Join(t.TempDir(), "state.json"))
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.Local)
+	const grants = 32
+	var wg sync.WaitGroup
+	for range grants {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := st.RecordApproval(now); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := st.ApprovalsOn(now); got != grants {
+		t.Fatalf("ApprovalsOn = %d, want %d concurrent grants counted", got, grants)
 	}
 }

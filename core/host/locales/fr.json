@@ -1114,6 +1114,11 @@
     "other": "herrscher : l'opérateur a refusé : {{.Reason}}"
   },
   {
+    "id": "approval.ledger_failed",
+    "description": "La réponse a été remise mais le compte des accords du jour n'a pas pu être enregistré, Error nomme la cause",
+    "other": "approbations : la réponse a été remise mais le compte des accords du jour n'a pas pu être enregistré : {{.Error}}"
+  },
+  {
     "id": "approval.session_not_running",
     "description": "La réponse à une demande autorisée une fois ne peut pas être retenue, sa session ne tourne pas, Request nomme l'outil et son sujet, Session nomme la session",
     "other": "approbations : {{.Request}} a été autorisé une fois : la session « {{.Session}} » ne tourne pas, elle ne peut donc pas retenir la réponse"

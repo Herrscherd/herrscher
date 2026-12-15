@@ -117,17 +117,9 @@ func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
 	moved := filepath.Join(base, "moved")
 	swapped := false
 	scratch, cleanup, err := makeScratch(openRootAt(t, base), "state", "job-", scratchSeams{
-		afterOpen: func() {
-			if swapped {
-				return
-			}
+		beforeLock: func(name string) {
 			swapped = true
-			if err := os.Rename(dir, moved); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Symlink(elsewhere, dir); err != nil {
-				t.Fatal(err)
-			}
+			swapForLink(t, dir, moved, elsewhere, name)
 		},
 	})
 	if err != nil {
@@ -136,16 +128,7 @@ func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
 	if !swapped {
 		t.Fatal("the directory was never swapped: the race did not happen")
 	}
-	entries, err := os.ReadDir(elsewhere)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 0 {
-		t.Fatalf("the scratch directory locked through the path went to the directory the link names: %d entries there", len(entries))
-	}
-	if _, err = os.Stat(filepath.Join(moved, filepath.Base(scratch))); err != nil {
-		t.Fatalf("the scratch directory is not in the directory the root holds: %v", err)
-	}
+	assertLockStayedInRoot(t, elsewhere, moved, filepath.Base(scratch))
 	cleanup()
 	remaining, err := os.ReadDir(moved)
 	if err != nil {
@@ -153,6 +136,35 @@ func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
 	}
 	if len(remaining) != 0 {
 		t.Fatalf("cleanup left %d entries in the directory the root holds", len(remaining))
+	}
+}
+
+func swapForLink(t *testing.T, dir, moved, target, name string) {
+	t.Helper()
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(target, name), 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertLockStayedInRoot(t *testing.T, elsewhere, moved, scratchName string) {
+	t.Helper()
+	linked, err := os.ReadDir(filepath.Join(elsewhere, scratchName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range linked {
+		if entry.Name() == scratchLock {
+			t.Fatal("the lock of the scratch directory was taken through the path the link names")
+		}
+	}
+	if _, err = os.Stat(filepath.Join(moved, scratchName, scratchLock)); err != nil {
+		t.Fatalf("the lock of the scratch directory is not in the directory the root holds: %v", err)
 	}
 }
 
@@ -258,6 +270,54 @@ func TestWriteSweepsTheStaleStagingFilesOfItsTarget(t *testing.T) {
 	if _, err := os.Stat(fresh); err != nil {
 		t.Fatalf("Write removed a staging file a live writer may hold: %v", err)
 	}
+}
+
+func TestNamesOutsideTheRootAreRefusedWithoutLooping(t *testing.T) {
+	root := openRootAt(t, t.TempDir())
+	names := []string{string(filepath.Separator) + "outside", "..", filepath.Join("..", "outside")}
+	unchanged := func(current []byte) ([]byte, error) { return current, nil }
+	operations := map[string]func(name string) error{
+		"MakeScratchIn": func(name string) error {
+			_, cleanup, err := MakeScratchIn(root, name, "job-")
+			if err == nil {
+				cleanup()
+			}
+			return err
+		},
+		"StageIn": func(name string) error {
+			staged, err := StageIn(root, name, []byte("x"), 0o600)
+			if err == nil {
+				staged.Abort()
+			}
+			return err
+		},
+		"UpdateIn": func(name string) error {
+			return UpdateIn(t.Context(), root, name, 0o600, unchanged)
+		},
+		"SweepIn": func(name string) error {
+			return SweepIn(root, name)
+		},
+	}
+	for operation, run := range operations {
+		for _, name := range names {
+			if err := returnWithin(t, func() error { return run(name) }); !errors.Is(err, ErrNotLocal) {
+				t.Errorf("%s(%q) = %v, want ErrNotLocal", operation, name, err)
+			}
+		}
+	}
+}
+
+func returnWithin(t *testing.T, run func() error) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- run() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(10 * time.Second):
+		t.Fatal("the call did not return: it loops on a name outside its root")
+	}
+	return nil
 }
 
 func makeOld(t *testing.T, path string) {

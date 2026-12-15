@@ -145,7 +145,7 @@ func (s instanceSecrets) Secret(ctx context.Context, key string) (contracts.Conn
 }
 
 func (s instanceSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {
-	release, err := s.catalog.hold(ctx)
+	_, release, err := s.catalog.hold(ctx)
 	if err != nil {
 		return err
 	}

@@ -202,7 +202,7 @@ func TestTheSessionRatesForgetAnEndedWindow(t *testing.T) {
 	if err := journal.Reserve(t.Context(), "later", start.Add(Window+time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	rates, err := journal.loadRates()
+	rates, err := journal.loadRates(lockedRoot(t, journal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestPruningRemovesOnlyASessionGoneAndIdleAsAWhole(t *testing.T) {
 	for name, at := range files {
 		touchJournal(t, journal, name, at)
 	}
-	if err := journal.pruneFiles(now, []string{"held"}); err != nil {
+	if err := journal.pruneFiles(lockedRoot(t, journal), now, []string{"held"}); err != nil {
 		t.Fatal(err)
 	}
 	for name := range files {
@@ -449,4 +449,18 @@ func TestAnAddKeepsOnlyTheSecretsItsKindStores(t *testing.T) {
 	if _, held, err := service.Catalog().loadSecret(t.Context(), "pd"); err != nil || held {
 		t.Fatalf("a secret the kind never stores was written: held %v, %v", held, err)
 	}
+}
+
+func lockedRoot(t *testing.T, journal Journal) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(journal.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	return root
 }

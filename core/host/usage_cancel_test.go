@@ -22,7 +22,16 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	release, err := filelock.Acquire(t.Context(), lockPath)
+	lockRoot, err := os.OpenRoot(filepath.Dir(lockPath))
+	if err != nil {
+		t.Fatalf("open lock dir: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := lockRoot.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	release, err := filelock.AcquireIn(t.Context(), lockRoot, filepath.Base(lockPath))
 	if err != nil {
 		t.Fatalf("lock: %v", err)
 	}

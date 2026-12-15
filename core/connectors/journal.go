@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
-	"github.com/Herrscherd/herrscher/internal/filelock"
 	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
@@ -216,12 +215,12 @@ func (j Journal) Reserve(ctx context.Context, incarnation string, now time.Time)
 	if incarnation == "" {
 		return nil
 	}
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	rates, err := j.loadRates()
+	rates, err := j.loadRates(root)
 	if err != nil {
 		return err
 	}
@@ -231,7 +230,7 @@ func (j Journal) Reserve(ctx context.Context, incarnation string, now time.Time)
 	}
 	rate.Operations++
 	rates[incarnation] = rate
-	return j.saveRates(prune(rates, incarnation, now))
+	return j.saveRates(root, prune(rates, incarnation, now))
 }
 
 // Append records one entry. It fails when the entry could not be written, and
@@ -242,13 +241,13 @@ func (j Journal) Append(ctx context.Context, entry Entry) error {
 }
 
 func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer release()
 	if entry.carriesNoData() && entry.Incarnation != "" {
-		keep, admitErr := j.admitRefusal(&entry)
+		keep, admitErr := j.admitRefusal(root, &entry)
 		if admitErr != nil || !keep {
 			return 0, admitErr
 		}
@@ -269,15 +268,15 @@ func entryJournal(path string) jsonl.Journal {
 	return jsonl.New(path, fileMode, jsonl.Rotation{Bytes: journalRotateBytes, Generations: JournalGenerations})
 }
 
-func (j Journal) lock(ctx context.Context) (func(), error) {
+func (j Journal) lock(ctx context.Context) (*os.Root, func(), error) {
 	if err := os.MkdirAll(j.dir, dirMode); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return filelock.Acquire(ctx, filepath.Join(j.dir, lockFile))
+	return lockDirIn(ctx, j.dir, lockFile)
 }
 
-func (j Journal) admitRefusal(entry *Entry) (bool, error) {
-	rates, err := j.loadRates()
+func (j Journal) admitRefusal(root *os.Root, entry *Entry) (bool, error) {
+	rates, err := j.loadRates(root)
 	if err != nil {
 		return false, err
 	}
@@ -290,7 +289,7 @@ func (j Journal) admitRefusal(entry *Entry) (bool, error) {
 		rate.Suppressed++
 	}
 	rates[entry.Incarnation] = rate
-	return keep, j.saveRates(prune(rates, entry.Incarnation, entry.Time))
+	return keep, j.saveRates(root, prune(rates, entry.Incarnation, entry.Time))
 }
 
 func current(rate sessionRate, now time.Time) sessionRate {
@@ -313,13 +312,9 @@ func windowEnded(rate sessionRate, now time.Time) bool {
 	return now.Sub(rate.Start) >= Window || now.Before(rate.Start)
 }
 
-func (j Journal) ratesPath() string {
-	return filepath.Join(j.dir, ratesFile)
-}
-
-func (j Journal) loadRates() (map[string]sessionRate, error) {
+func (j Journal) loadRates(root *os.Root) (map[string]sessionRate, error) {
 	rates := make(map[string]sessionRate)
-	raw, err := os.ReadFile(filepath.Clean(j.ratesPath()))
+	raw, err := root.ReadFile(ratesFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return rates, nil
 	}
@@ -333,12 +328,12 @@ func (j Journal) loadRates() (map[string]sessionRate, error) {
 	return rates, nil
 }
 
-func (j Journal) saveRates(rates map[string]sessionRate) error {
+func (j Journal) saveRates(root *os.Root, rates map[string]sessionRate) error {
 	raw, err := json.Marshal(rates)
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(j.ratesPath(), raw, fileMode)
+	return atomicfile.WriteIn(root, ratesFile, raw, fileMode)
 }
 
 // Read returns the last entries that match filter, oldest first, at most
@@ -484,7 +479,7 @@ func (j Journal) RemoveGone(ctx context.Context, live []string) (Removal, error)
 }
 
 func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, error) {
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return Removal{}, err
 	}
@@ -499,7 +494,7 @@ func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, e
 		if key == operatorFile || !drop(key) {
 			continue
 		}
-		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Remove(filepath.Base(file.path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return removal, err
 		}
 		if !slices.Contains(removal.Keys, key) {
@@ -515,25 +510,24 @@ func (j Journal) remove(ctx context.Context, drop func(string) bool) (Removal, e
 // sessions the daemon still holds, whose files are never removed whatever the
 // clock says; nil means the caller does not know them.
 func (j Journal) PruneWhenDue(ctx context.Context, now time.Time, live []string) error {
-	release, err := j.lock(ctx)
+	root, release, err := j.lock(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	marker := filepath.Join(j.dir, pruneMarker)
-	if info, statErr := os.Stat(marker); statErr == nil && now.Sub(info.ModTime()) < pruneEvery && !now.Before(info.ModTime()) {
+	if info, statErr := root.Stat(pruneMarker); statErr == nil && now.Sub(info.ModTime()) < pruneEvery && !now.Before(info.ModTime()) {
 		return nil
 	}
-	if pruneErr := j.pruneFiles(now, live); pruneErr != nil {
+	if pruneErr := j.pruneFiles(root, now, live); pruneErr != nil {
 		return pruneErr
 	}
-	if writeErr := atomicfile.Write(marker, nil, fileMode); writeErr != nil {
+	if writeErr := atomicfile.WriteIn(root, pruneMarker, nil, fileMode); writeErr != nil {
 		return writeErr
 	}
-	return os.Chtimes(marker, now, now)
+	return root.Chtimes(pruneMarker, now, now)
 }
 
-func (j Journal) pruneFiles(now time.Time, live []string) error {
+func (j Journal) pruneFiles(root *os.Root, now time.Time, live []string) error {
 	files, err := j.journalFiles()
 	if err != nil {
 		return err
@@ -554,20 +548,20 @@ func (j Journal) pruneFiles(now time.Time, live []string) error {
 		if key == operatorFile || kept[key] || now.Sub(newest[key]) <= JournalRetention {
 			continue
 		}
-		if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Remove(filepath.Base(file.path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		removed[key] = true
 	}
-	return j.forgetLineage(func(incarnation string) bool {
+	return j.forgetLineage(root, func(incarnation string) bool {
 		key := fileKey(incarnation)
 		_, hadFiles := newest[key]
 		return !kept[key] && (removed[key] || !hadFiles)
 	})
 }
 
-func (j Journal) forgetLineage(gone func(string) bool) error {
-	records, err := j.loadLineage()
+func (j Journal) forgetLineage(root *os.Root, gone func(string) bool) error {
+	records, err := j.loadLineage(root)
 	if err != nil {
 		return err
 	}
@@ -581,7 +575,7 @@ func (j Journal) forgetLineage(gone func(string) bool) error {
 	if !changed {
 		return nil
 	}
-	return j.saveLineage(records)
+	return j.saveLineage(root, records)
 }
 
 func newestEntries(path string, filter Filter, limit int, log *Log) ([]Entry, error) {

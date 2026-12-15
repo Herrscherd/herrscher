@@ -146,22 +146,32 @@ func readWith(ctx context.Context, dir string, ring *ringGate, read func(*Vault)
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.AcquireShared)
-	if err != nil {
-		return err
-	}
-	defer release()
-	opened, err := openVault(ctx, dir, false, ring)
-	if err != nil {
-		return err
-	}
-	return read(opened)
+	return withVaultRoot(dir, func(root *os.Root) error {
+		release, err := lockWithin(ctx, root, filelock.AcquireSharedIn)
+		if err != nil {
+			return err
+		}
+		defer release()
+		opened, err := openVault(ctx, dir, false, ring)
+		if err != nil {
+			return err
+		}
+		return read(opened)
+	})
 }
 
-func lockWithin(ctx context.Context, path string, wait time.Duration, take func(context.Context, string) (func(), error)) (func(), error) {
-	waitCtx, cancel := context.WithTimeout(ctx, wait)
+func withVaultRoot(dir string, use func(*os.Root) error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("open vault directory: %w", err)
+	}
+	return errors.Join(use(root), root.Close())
+}
+
+func lockWithin(ctx context.Context, root *os.Root, take func(context.Context, *os.Root, string) (func(), error)) (func(), error) {
+	waitCtx, cancel := context.WithTimeout(ctx, lockWait)
 	defer cancel()
-	release, err := take(waitCtx, path)
+	release, err := take(waitCtx, root, lockFileName)
 	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 		return nil, fmt.Errorf("lock vault: %w", ErrWriteInProgress)
 	}
@@ -176,17 +186,19 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("create vault directory: %w", err)
 	}
-	release, err := lockWithin(ctx, filepath.Join(dir, lockFileName), lockWait, filelock.Acquire)
-	if err != nil {
-		return err
-	}
-	defer release()
-	sweepStaging(dir)
-	opened, err := openVault(ctx, dir, create, osRing())
-	if err != nil {
-		return err
-	}
-	return edit(opened)
+	return withVaultRoot(dir, func(root *os.Root) error {
+		release, err := lockWithin(ctx, root, filelock.AcquireIn)
+		if err != nil {
+			return err
+		}
+		defer release()
+		sweepStaging(dir)
+		opened, err := openVault(ctx, dir, create, osRing())
+		if err != nil {
+			return err
+		}
+		return edit(opened)
+	})
 }
 
 func sweepStaging(dir string) {

@@ -122,16 +122,20 @@ func writeDays(ctx context.Context, dir, lockDir string, lines map[string][]byte
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
+	lockRoot, err := os.OpenRoot(lockDir)
+	if err != nil {
+		return errors.Join(fmt.Errorf("usage ledger: %w", err), root.Close())
+	}
 	for _, name := range slices.Sorted(maps.Keys(lines)) {
-		if err := appendDay(ctx, lockDir, root, name, lines[name]); err != nil {
-			return errors.Join(err, root.Close())
+		if err := appendDay(ctx, lockRoot, root, name, lines[name]); err != nil {
+			return errors.Join(err, lockRoot.Close(), root.Close())
 		}
 	}
-	return root.Close()
+	return errors.Join(lockRoot.Close(), root.Close())
 }
 
-func appendDay(ctx context.Context, lockDir string, root *os.Root, name string, data []byte) error {
-	release, err := filelock.Acquire(ctx, filepath.Join(lockDir, name+lockExt))
+func appendDay(ctx context.Context, lockRoot, root *os.Root, name string, data []byte) error {
+	release, err := filelock.AcquireIn(ctx, lockRoot, name+lockExt)
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}

@@ -5,34 +5,18 @@ package filelock
 import (
 	"errors"
 	"os"
-	"path/filepath"
 
 	"golang.org/x/sys/windows"
 )
 
 const lockedOffset = 1 << 20
 
-// Open opens or creates the lock file at path. It refuses a symbolic link or any other reparse point, as the unix
-// open refuses a symbolic link.
-func Open(path string) (*os.File, error) {
-	name, err := windows.UTF16PtrFromString(filepath.Clean(path))
-	if err != nil {
-		return nil, err
-	}
-	handle, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
-	if err != nil {
-		return nil, err
-	}
-	if err := refuseReparsePoint(handle); err != nil {
-		return nil, errors.Join(err, windows.CloseHandle(handle))
-	}
-	return os.NewFile(uintptr(handle), path), nil
-}
-
-func openIn(root *os.Root, name string) (*os.File, error) {
+// OpenIn opens or creates the lock file name inside root. It refuses a symbolic link or any other reparse point, as
+// the unix open refuses a symbolic link.
+func OpenIn(root *os.Root, name string) (*os.File, error) {
 	file, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR, lockFileMode)
 	if err != nil {
-		return nil, err
+		return nil, symlinkOr(root, name, err)
 	}
 	if err := refuseReparsePoint(windows.Handle(file.Fd())); err != nil {
 		closeFile(file)

@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"net"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"time"
@@ -295,7 +294,7 @@ func parseAttachmentPaths(messages *hostMessages, raw string) ([]contracts.Attac
 // process has it, and is it still alive?" It does so without claiming the lock. The check
 // takes the lock only long enough to find out it was free, then drops it.
 func ServingPID(statePath string) (int, bool) {
-	lockFile, err := os.OpenFile(StateLockPath(statePath), os.O_CREATE|os.O_RDWR, ownerOnlyFileMode)
+	lockFile, err := openLockFile(StateLockPath(statePath))
 	if err != nil {
 		return 0, false
 	}

@@ -45,11 +45,10 @@ func TestAStaleHandleOfARemovedLockFileDoesNotHoldTheName(t *testing.T) {
 		}
 	})
 	const name = "name.reserve"
-	stale, err := openIn(root, name)
+	stale, err := OpenIn(root, name)
 	if err != nil {
-		t.Fatalf("openIn: %v", err)
+		t.Fatalf("OpenIn: %v", err)
 	}
-	defer closeFile(stale)
 	releaseFirst, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
 		t.Fatalf("first TryAcquireAndRemoveIn = %v, %v, want the lock", held, err)

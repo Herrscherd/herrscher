@@ -23,6 +23,24 @@ import (
 
 const sentinel = "sk-sentinel-7f3a91c2-do-not-print"
 
+func holdVaultLock(ctx context.Context, t *testing.T, dir string, take func(context.Context, *os.Root, string) (func(), error)) func() {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	release, err := take(ctx, root, lockFileName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return release
+}
+
 func keyringUp(t *testing.T) {
 	t.Helper()
 	keyring.MockInit()
@@ -1327,10 +1345,7 @@ func TestOpenGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	t.Cleanup(cancel)
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	release := holdVaultLock(ctx, t, dir, filelock.AcquireIn)
 	defer release()
 	if got := openWithinDeadline(t, dir); !errors.Is(got.err, ErrWriteInProgress) {
 		t.Fatalf("Open while a write holds the lock: %v, want ErrWriteInProgress", got.err)
@@ -1346,13 +1361,10 @@ func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	t.Cleanup(cancel)
-	release, err := filelock.Acquire(ctx, filepath.Join(dir, lockFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	release := holdVaultLock(ctx, t, dir, filelock.AcquireIn)
 	defer release()
 	ran := false
-	err = Edit(ctx, dir, false, func(*Vault) error {
+	err := Edit(ctx, dir, false, func(*Vault) error {
 		ran = true
 		return nil
 	})

@@ -26,30 +26,23 @@ var ErrSymlink = errors.New("the lock file is a symbolic link")
 // ErrUnsupportedPlatform reports that this platform has no file lock to take.
 var ErrUnsupportedPlatform = errors.New("this platform has no file lock")
 
-// Acquire waits until the exclusive lock of path is free and returns the
-// function that releases it. It stops with the error of ctx when ctx ends
-// first.
-func Acquire(ctx context.Context, path string) (func(), error) {
-	return acquire(ctx, func() (*os.File, error) { return Open(path) }, TryLock)
-}
-
-// AcquireIn is Acquire for the file name inside root, every step of which stays confined to root.
+// AcquireIn waits until the exclusive lock of the file name inside root is free and returns the function that releases
+// it. It stops with the error of ctx when ctx ends first. Every step stays confined to root.
 func AcquireIn(ctx context.Context, root *os.Root, name string) (func(), error) {
-	return acquire(ctx, func() (*os.File, error) { return openIn(root, name) }, TryLock)
+	return acquire(ctx, func() (*os.File, error) { return OpenIn(root, name) }, TryLock)
 }
 
-// AcquireShared waits until no exclusive lock holds path and takes a shared
-// one, which other shared holders may hold at the same time. It returns the
-// function that releases it, and stops with the error of ctx when ctx ends
-// first.
-func AcquireShared(ctx context.Context, path string) (func(), error) {
-	return acquire(ctx, func() (*os.File, error) { return Open(path) }, TryLockShared)
+// AcquireSharedIn waits until no exclusive lock holds the file name inside root and takes a shared one, which other
+// shared holders may hold at the same time. It returns the function that releases it, and stops with the error of ctx
+// when ctx ends first. Every step stays confined to root.
+func AcquireSharedIn(ctx context.Context, root *os.Root, name string) (func(), error) {
+	return acquire(ctx, func() (*os.File, error) { return OpenIn(root, name) }, TryLockShared)
 }
 
 // TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the file stays.
 func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	for {
-		file, err := openIn(root, name)
+		file, err := OpenIn(root, name)
 		if err != nil {
 			return nil, false, err
 		}
@@ -100,6 +93,14 @@ func attemptLockIn(file *os.File, root *os.Root, name string) (func(), lockState
 		}
 		closeFile(file)
 	}, lockHeld, nil
+}
+
+func symlinkOr(root *os.Root, name string, openErr error) error {
+	info, err := root.Lstat(name)
+	if err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return ErrSymlink
+	}
+	return openErr
 }
 
 func isPathIn(file *os.File, root *os.Root, name string) (bool, error) {

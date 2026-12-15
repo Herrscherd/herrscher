@@ -53,17 +53,29 @@ func (j Journal) AppendLine(line []byte) (int, error) {
 
 // Writer is a journal file held open between appends, reopened after each rotation.
 type Writer struct {
-	journal Journal
-	file    *os.File
+	root     *os.Root
+	name     string
+	mode     os.FileMode
+	rotation Rotation
+	file     *os.File
 }
 
 // Hold opens the journal file for appending and keeps it open until the Writer is closed.
 func (j Journal) Hold() (*Writer, error) {
-	file, err := j.open()
+	path := filepath.Clean(j.path)
+	name := filepath.Base(path)
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return nil, err
 	}
-	return &Writer{journal: j, file: file}, nil
+	file, err := openAppend(root, name, j.mode)
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
+	}
+	return &Writer{root: root, name: name, mode: j.mode, rotation: j.rotation, file: file}, nil
 }
 
 // Append writes record as it is, with no newline added or repaired, rotating the journal first when the record would take it past the rotation size. It serves a byte stream whose chunks split lines, which a line-oriented append would corrupt.
@@ -74,25 +86,22 @@ func (w *Writer) Append(record []byte) error {
 	if err != nil {
 		return err
 	}
-	if !exceeds(w.journal.rotation, info.Size(), len(record)) {
-		_, err = w.file.Write(record)
+	rotated, err := rotateIfFull(w.root, w.name, w.rotation, info.Size(), len(record), w.file.Close)
+	if err != nil {
 		return err
 	}
-	if closeErr := errors.Join(w.file.Close(), w.journal.rotate()); closeErr != nil {
-		return closeErr
+	if rotated {
+		if w.file, err = openAppend(w.root, w.name, w.mode); err != nil {
+			return err
+		}
 	}
-	file, openErr := w.journal.open()
-	if openErr != nil {
-		return openErr
-	}
-	w.file = file
 	_, err = w.file.Write(record)
 	return err
 }
 
-// Close closes the held file.
+// Close closes the held file and the directory it was opened in.
 func (w *Writer) Close() error {
-	return w.file.Close()
+	return errors.Join(w.file.Close(), w.root.Close())
 }
 
 // Size returns the size of the journal file, zero when it does not exist yet.
@@ -151,10 +160,14 @@ func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, 
 	payload := terminated(line)
 	appendMu.Lock()
 	defer appendMu.Unlock()
-	if err := rotateInFor(root, name, rotation, len(payload)); err != nil {
+	current, err := sizeIn(root, name)
+	if err != nil {
 		return 0, err
 	}
-	file, err := root.OpenFile(name, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
+	if _, err := rotateIfFull(root, name, rotation, current, len(payload), noRelease); err != nil {
+		return 0, err
+	}
+	file, err := openAppend(root, name, mode)
 	if err != nil {
 		return 0, err
 	}
@@ -172,6 +185,21 @@ func (j Journal) open() (*os.File, error) {
 	return os.OpenFile(filepath.Clean(j.path), os.O_WRONLY|os.O_APPEND|os.O_CREATE, j.mode)
 }
 
+func openAppend(root *os.Root, name string, mode os.FileMode) (*os.File, error) {
+	return root.OpenFile(name, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
+}
+
+func sizeIn(root *os.Root, name string) (int64, error) {
+	info, err := root.Stat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
+}
+
 func exceeds(rotation Rotation, current int64, size int) bool {
 	if rotation.Bytes <= 0 || current == 0 {
 		return false
@@ -179,31 +207,27 @@ func exceeds(rotation Rotation, current int64, size int) bool {
 	return current+int64(size) > rotation.Bytes
 }
 
-func (j Journal) rotate() error {
-	return rotateGenerations(j.path, j.rotation, os.Rename)
+func noRelease() error {
+	return nil
 }
 
-func rotateGenerations(name string, rotation Rotation, rename func(from, to string) error) error {
+func rotateIfFull(root *os.Root, name string, rotation Rotation, current int64, size int, release func() error) (bool, error) {
+	if !exceeds(rotation, current, size) {
+		return false, nil
+	}
+	if err := release(); err != nil {
+		return false, err
+	}
+	return true, rotateGenerations(root, name, rotation)
+}
+
+func rotateGenerations(root *os.Root, name string, rotation Rotation) error {
 	for index := keptGenerations(rotation); index > 0; index-- {
-		if err := rename(Generation(name, index-1), Generation(name, index)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Rename(Generation(name, index-1), Generation(name, index)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
-}
-
-func rotateInFor(root *os.Root, name string, rotation Rotation, size int) error {
-	info, err := root.Stat(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !exceeds(rotation, info.Size(), size) {
-		return nil
-	}
-	return rotateGenerations(name, rotation, root.Rename)
 }
 
 func appendRecord(file *os.File, reopen func() (*os.File, error), payload []byte) (int, error) {

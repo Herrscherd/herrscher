@@ -634,6 +634,14 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 		return clitext.HostConnectorReasonPathInvisible, true
 	case connectors.ReasonUnknownOperation:
 		return clitext.HostConnectorReasonUnknownOperation, true
+	case connectors.ReasonLocalSymlink:
+		return clitext.HostConnectorReasonLocalSymlink, true
+	case connectors.ReasonLocalShortName:
+		return clitext.HostConnectorReasonLocalShortName, true
+	case connectors.ReasonLocalPathProtected:
+		return clitext.HostConnectorReasonLocalPathProtected, true
+	case connectors.ReasonLocalPathOutside:
+		return clitext.HostConnectorReasonLocalPathOutside, true
 	}
 	return "", false
 }

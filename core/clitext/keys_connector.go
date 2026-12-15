@@ -50,6 +50,10 @@ const (
 	HostConnectorReasonPathControl          = "cli.host.connector.reason.path_control"
 	HostConnectorReasonPathInvisible        = "cli.host.connector.reason.path_invisible"
 	HostConnectorReasonUnknownOperation     = "cli.host.connector.reason.unknown_operation"
+	HostConnectorReasonLocalSymlink         = "cli.host.connector.reason.local_symlink"
+	HostConnectorReasonLocalShortName       = "cli.host.connector.reason.local_short_name"
+	HostConnectorReasonLocalPathProtected   = "cli.host.connector.reason.local_path_protected"
+	HostConnectorReasonLocalPathOutside     = "cli.host.connector.reason.local_path_outside"
 	HostConnectorOutcomeDone                = "cli.host.connector.outcome.done"
 	HostConnectorOutcomeRefused             = "cli.host.connector.outcome.refused"
 	HostConnectorOutcomeFailed              = "cli.host.connector.outcome.failed"
@@ -192,6 +196,10 @@ func connectorKeys() map[Key][]string {
 		HostConnectorReasonPathControl:          nil,
 		HostConnectorReasonPathInvisible:        nil,
 		HostConnectorReasonUnknownOperation:     nil,
+		HostConnectorReasonLocalSymlink:         nil,
+		HostConnectorReasonLocalShortName:       nil,
+		HostConnectorReasonLocalPathProtected:   nil,
+		HostConnectorReasonLocalPathOutside:     nil,
 		HostConnectorOutcomeDone:                nil,
 		HostConnectorOutcomeRefused:             nil,
 		HostConnectorOutcomeFailed:              nil,

@@ -132,6 +132,14 @@ const (
 	ReasonPathControl Reason = "path_control"
 	// ReasonPathInvisible is a local file name holding an invisible or format character.
 	ReasonPathInvisible Reason = "path_invisible"
+	// ReasonLocalSymlink is a session path that goes through a symbolic link.
+	ReasonLocalSymlink Reason = "local_symlink"
+	// ReasonLocalShortName is a session path with a segment shaped like a Windows short name.
+	ReasonLocalShortName Reason = "local_short_name"
+	// ReasonLocalPathProtected is a session path under .git or a file herrscher writes for the agent.
+	ReasonLocalPathProtected Reason = "local_path_protected"
+	// ReasonLocalPathOutside is a path that leaves the worktree of its session, or an operator path that is not absolute.
+	ReasonLocalPathOutside Reason = "local_path_outside"
 	// ReasonUnknownOperation is a request for an operation the connector does not declare; its name is not journaled.
 	ReasonUnknownOperation Reason = "unknown_operation"
 )

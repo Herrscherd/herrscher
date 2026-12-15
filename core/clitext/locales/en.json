@@ -8657,6 +8657,26 @@
     "other": "the connector does not declare this operation"
   },
   {
+    "id": "cli.host.connector.reason.local_symlink",
+    "description": "Journal reason: the local path goes through a symbolic link",
+    "other": "the path goes through a symbolic link"
+  },
+  {
+    "id": "cli.host.connector.reason.local_short_name",
+    "description": "Journal reason: a local path segment has the shape of a Windows short name",
+    "other": "a segment holds ~ and a digit, the shape of a Windows short name, which could name a protected folder"
+  },
+  {
+    "id": "cli.host.connector.reason.local_path_protected",
+    "description": "Journal reason: the local path is under .git or a file herrscher writes for the agent",
+    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never reads into or sends"
+  },
+  {
+    "id": "cli.host.connector.reason.local_path_outside",
+    "description": "Journal reason: the local path leaves the session worktree or is not absolute for the operator",
+    "other": "the path leaves the worktree of the session, or the operator gave a path that is not absolute"
+  },
+  {
     "id": "cli.host.connector.outcome.done",
     "description": "Journal outcome of an operation that ran",
     "other": "done"

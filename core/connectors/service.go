@@ -120,6 +120,14 @@ func withReason(entry Entry, err error, fallback Reason) Entry {
 		entry.Reason = ReasonJournalFull
 	case errors.Is(err, contracts.ErrUnknownOperation):
 		entry.Reason = ReasonUnknownOperation
+	case errors.Is(err, ErrLocalSymlink):
+		entry.Reason = ReasonLocalSymlink
+	case errors.Is(err, ErrLocalShortName):
+		entry.Reason = ReasonLocalShortName
+	case errors.Is(err, ErrLocalPathProtected):
+		entry.Reason = ReasonLocalPathProtected
+	case errors.Is(err, ErrLocalPathOutside):
+		entry.Reason = ReasonLocalPathOutside
 	case isPathFault:
 		entry.Reason = pathErr.Reason
 	default:

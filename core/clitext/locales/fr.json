@@ -8642,6 +8642,26 @@
     "other": "le connecteur ne déclare pas cette opération"
   },
   {
+    "id": "cli.host.connector.reason.local_symlink",
+    "description": "Raison du journal : le chemin local passe par un lien symbolique",
+    "other": "le chemin passe par un lien symbolique"
+  },
+  {
+    "id": "cli.host.connector.reason.local_short_name",
+    "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
+    "other": "un segment contient ~ et un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
+  },
+  {
+    "id": "cli.host.connector.reason.local_path_protected",
+    "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
+    "other": "le chemin est sous .git ou dans un fichier qu'herrscher écrit pour l'agent, que le connecteur ne lit ni n'envoie jamais"
+  },
+  {
+    "id": "cli.host.connector.reason.local_path_outside",
+    "description": "Raison du journal : le chemin local sort du worktree de la session ou n'est pas absolu pour l'opérateur",
+    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
+  },
+  {
     "id": "cli.host.connector.outcome.done",
     "description": "Résultat du journal d'une opération qui a tourné",
     "other": "fait"

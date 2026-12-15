@@ -26,7 +26,6 @@ func TestAdmittedCallAtCeilingEndsAtOnce(t *testing.T) {
 		done <- err
 	}()
 	awaitCallOpened(t, d)
-	time.Sleep(50 * time.Millisecond)
 
 	for i := range turnFrameHardLimit {
 		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}

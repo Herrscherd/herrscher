@@ -295,6 +295,54 @@ func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.Pu
 }
 
 func TestHeldEndIsKeptWhenItsClaimCannotBeSaved(t *testing.T) {
+	st, stateDir := savedOpenSessionState(t)
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	if err := prs.recordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+	freezeStateDir(t, stateDir)
+
+	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
+
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a claim that could not be saved, want 1: the end was dropped", held)
+	}
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events for an unsaved claim, want none", len(recorder.events))
+	}
+}
+
+func TestEndIsRetainedWhenItsClaimCannotBeSavedWhileBound(t *testing.T) {
+	st, stateDir := savedOpenSessionState(t)
+	notices := &sessionNotices{}
+	prs := replayPRs(st, notices)
+	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	if err := prs.recordPullRequest(testSession, merged); err != nil {
+		t.Fatal(err)
+	}
+	notices.forgetHeldEnd(testSession)
+	recorder := &socketRecorder{}
+	notices.bind(recorder.record)
+	freezeStateDir(t, stateDir)
+
+	prs.announceEnd(testSession, merged)
+
+	if held := heldEndCount(notices); held != 1 {
+		t.Fatalf("held %d ends after a bound claim that could not be saved, want 1: the end was dropped", held)
+	}
+	if len(recorder.events) != 0 {
+		t.Fatalf("published %d events for an unsaved claim, want none", len(recorder.events))
+	}
+}
+
+func savedOpenSessionState(t *testing.T) (*state.State, string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("a read-only directory does not stop root from writing")
+	}
 	stateDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(stateDir, "state.json"))
 	if err != nil {
@@ -306,24 +354,13 @@ func TestHeldEndIsKeptWhenItsClaimCannotBeSaved(t *testing.T) {
 	if err = st.RecordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	notices := &sessionNotices{}
-	prs := replayPRs(st, notices)
-	if err = prs.recordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
-		t.Fatal(err)
-	}
-	recorder := &socketRecorder{}
-	notices.bind(recorder.record)
-	if err = os.Chmod(stateDir, 0o500); err != nil {
+	return st, stateDir
+}
+
+func freezeStateDir(t *testing.T, stateDir string) {
+	t.Helper()
+	if err := os.Chmod(stateDir, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(stateDir, 0o700) })
-
-	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
-
-	if held := heldEndCount(notices); held != 1 {
-		t.Fatalf("held %d ends after a claim that could not be saved, want 1: the end was dropped", held)
-	}
-	if len(recorder.events) != 0 {
-		t.Fatalf("published %d events for an unsaved claim, want none", len(recorder.events))
-	}
 }

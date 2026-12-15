@@ -47,10 +47,12 @@ func PointInheritedGitDirAt(tb testing.TB, repo string) {
 
 const configFileMode fs.FileMode = 0o600
 
-// IsolatedEnv returns the inherited environment without steering or program variables, with no global or system git configuration.
+var globalConfig = os.DevNull
+
+// IsolatedEnv returns the inherited environment without steering or program variables, with the global configuration isolate chose (none by default) and no system configuration.
 func IsolatedEnv() []string {
 	inherited := slices.DeleteFunc(gitenv.Environ(), namesProgram)
-	return append(inherited, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	return append(inherited, "GIT_CONFIG_GLOBAL="+globalConfig, "GIT_CONFIG_NOSYSTEM=1")
 }
 
 func namesProgram(entry string) bool {
@@ -85,12 +87,15 @@ func IsolateIdentity(tb testing.TB, name, email string) {
 	tb.Setenv("GIT_COMMITTER_EMAIL", email)
 }
 
-func isolate(tb testing.TB, globalConfig string) {
+func isolate(tb testing.TB, path string) {
 	tb.Helper()
 	tb.Setenv("HOME", tb.TempDir())
-	tb.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	tb.Setenv("GIT_CONFIG_GLOBAL", path)
 	tb.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	tb.Setenv("LC_ALL", "C")
+	previous := globalConfig
+	globalConfig = path
+	tb.Cleanup(func() { globalConfig = previous })
 }
 
 // HasVariable reports whether env sets the variable name, compared without regard to case.

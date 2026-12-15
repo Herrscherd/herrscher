@@ -107,7 +107,7 @@ cannot reach a daemon, it denies the tool call and says why
 `approve rule --session <name>` binds a rule to one session alone, beside the
 daemon's rules, and a session asking for a rule always gets one of that kind.
 
-`approve list`, `approve allow <id> [--session | --always]`,
+`approve list`, `approve granted` (le nombre d'accords accordés aujourd'hui), `approve allow <id> [--session | --always]`,
 `approve deny <id> [--reason '…']`, `approve rule`, `approve rules` (which
 lists the rules: the session's own, the one named with `--session`, or the
 global ones for the operator), `approve ask` and `approve mode` (`ask`,

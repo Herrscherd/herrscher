@@ -31,6 +31,7 @@ const (
 	CmdHelpApproveAllow                   = "cli.help.cmd.approve.allow"
 	CmdHelpApproveAsk                     = "cli.help.cmd.approve.ask"
 	CmdHelpApproveDeny                    = "cli.help.cmd.approve.deny"
+	CmdHelpApproveGranted                 = "cli.help.cmd.approve.granted"
 	CmdHelpApproveList                    = "cli.help.cmd.approve.list"
 	CmdHelpApproveMode                    = "cli.help.cmd.approve.mode"
 	CmdHelpApproveRule                    = "cli.help.cmd.approve.rule"

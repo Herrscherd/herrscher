@@ -597,13 +597,18 @@ func worktreeRedirects(entries []entry) []string {
 	return values
 }
 
+const (
+	gitMarker      = ".git"
+	maxGitFileSize = 4 << 10
+)
+
 func ownLocations(dir string, globals []string) (string, string, error) {
 	start, err := filepath.Abs(startDirectory(dir, globals))
 	if err != nil {
 		return "", "", SettingsError{Err: err}
 	}
 	for current := start; ; current = filepath.Dir(current) {
-		marker := filepath.Join(current, ".git")
+		marker := filepath.Join(current, gitMarker)
 		if info, statErr := os.Stat(marker); statErr == nil {
 			gitDir, err := gitDirOf(marker, info, current)
 			return gitDir, current, err
@@ -627,7 +632,10 @@ func gitDirOf(marker string, info fs.FileInfo, top string) (string, error) {
 	if info.IsDir() {
 		return marker, nil
 	}
-	content, err := os.ReadFile(marker)
+	if info.Size() > maxGitFileSize {
+		return "", WorktreeRedirectError{}
+	}
+	content, err := readMarker(top)
 	if err != nil {
 		return "", SettingsError{Err: err}
 	}
@@ -636,6 +644,15 @@ func gitDirOf(marker string, info fs.FileInfo, top string) (string, error) {
 		return "", WorktreeRedirectError{}
 	}
 	return redirectTarget(top, strings.TrimSpace(target)), nil
+}
+
+func readMarker(top string) ([]byte, error) {
+	root, err := os.OpenRoot(top)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(gitMarker)
 }
 
 func redirectTarget(gitDir, value string) string {

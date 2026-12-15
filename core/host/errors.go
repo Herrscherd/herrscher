@@ -109,6 +109,10 @@ func (e *requestNotWaitingError) Error() string {
 	return fmt.Sprintf("no request %q is waiting: it may have been answered, or timed out", e.ID)
 }
 
+func (e *requestNotWaitingError) render(messages *hostMessages, lang i18n.Language) string {
+	return messages.text(lang, msgApprovalRequestNotWaiting, map[string]any{"Request": e.ID})
+}
+
 type noSuchRuleError struct {
 	Rule string
 }

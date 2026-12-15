@@ -79,7 +79,7 @@ func (s *Store) Append(connection string, record any) (AppendResult, error) {
 			return AppendResult{}, err
 		}
 	}
-	if _, err := jsonl.New(path, fileMode, jsonl.Rotation{}).AppendRecord(line); err != nil {
+	if _, err := jsonl.New(path, fileMode, jsonl.Rotation{}).AppendLine(line); err != nil {
 		return AppendResult{}, fmt.Errorf("write connection journal: %w", err)
 	}
 	return result, nil

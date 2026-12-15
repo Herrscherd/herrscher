@@ -38,11 +38,10 @@ func Write(path string, data []byte, perm os.FileMode) error {
 
 // WriteIn is Write for the file name inside root, every step of which stays confined to root.
 func WriteIn(root *os.Root, name string, data []byte, perm os.FileMode) error {
-	staged, err := StageIn(root, name, data, perm)
-	if err != nil {
+	if err := localname.Check(name); err != nil {
 		return err
 	}
-	return staged.Commit()
+	return writeChecked(root, name, data, perm)
 }
 
 // WriteStream replaces path with what src yields, copied to the staging file as it is read, so a large stream is never held in memory. The stream is read once: a staging file swept while its writer stalled fails the commit rather than being written again empty.
@@ -78,7 +77,19 @@ func StageIn(root *os.Root, name string, data []byte, perm os.FileMode) (*Staged
 	if err := localname.Check(name); err != nil {
 		return nil, err
 	}
+	return stageChecked(root, name, data, perm)
+}
+
+func stageChecked(root *os.Root, name string, data []byte, perm os.FileMode) (*Staged, error) {
 	return stageIn(root, name, name, bytesFill(data), perm, true)
+}
+
+func writeChecked(root *os.Root, name string, data []byte, perm os.FileMode) error {
+	staged, err := stageChecked(root, name, data, perm)
+	if err != nil {
+		return err
+	}
+	return staged.Commit()
 }
 
 // Path returns the full name of the staging file, which holds the data until Commit or Abort.
@@ -117,11 +128,15 @@ func (s *Staged) Abort() {
 }
 
 func stagePath(path string, fill func(io.Writer) error, perm os.FileMode, replayable bool) (*Staged, error) {
+	name := filepath.Base(path)
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
-	staged, err := stageIn(root, filepath.Base(path), path, fill, perm, replayable)
+	staged, err := stageIn(root, name, path, fill, perm, replayable)
 	if err != nil {
 		return nil, errors.Join(err, root.Close())
 	}
@@ -233,7 +248,7 @@ func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode,
 	if bytes.Equal(current, next) {
 		return nil
 	}
-	return WriteIn(root, name, next, perm)
+	return writeChecked(root, name, next, perm)
 }
 
 // SweepIn removes the stale staging files of the file name inside root, with the rule every write through root already applies to its own target. It serves a file that may never be written again, such as one read at startup.
@@ -241,6 +256,10 @@ func SweepIn(root *os.Root, name string) error {
 	if err := localname.Check(name); err != nil {
 		return err
 	}
+	return sweepNamedStaging(root, name)
+}
+
+func sweepNamedStaging(root *os.Root, name string) error {
 	return sweepStagingIn(root, func(entry string) bool {
 		return isStagingName(entry, name)
 	})
@@ -266,7 +285,7 @@ func WithRoot(dir string, use func(root *os.Root) error) error {
 }
 
 func sweepStaleStaging(root *os.Root, name string) {
-	if err := SweepIn(root, name); err != nil {
+	if err := sweepNamedStaging(root, name); err != nil {
 		slog.Debug("staging files not swept", "dir", root.Name(), "file", name, "err", err)
 	}
 }

@@ -293,6 +293,9 @@ func TestNamesOutsideTheRootAreRefusedWithoutLooping(t *testing.T) {
 			}
 			return err
 		},
+		"WriteIn": func(name string) error {
+			return WriteIn(root, name, []byte("x"), 0o600)
+		},
 		"UpdateIn": func(name string) error {
 			return UpdateIn(t.Context(), root, name, 0o600, unchanged)
 		},

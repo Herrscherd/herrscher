@@ -15,7 +15,7 @@ func TestAppendLineStartsALineAfterATornOne(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"torn"`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := New(path, 0o600, Rotation{}).AppendLine([]byte(`{"whole":1}`)); err != nil {
+	if _, err := AppendLine(path, []byte(`{"whole":1}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	records, err := Lines(path)
@@ -105,7 +105,7 @@ func TestConcurrentAppendsFromSeparateJournalsKeepEveryLine(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for round := range rounds {
-				_, err := New(path, 0o600, Rotation{}).AppendLine([]byte(fmt.Sprintf("writer %d round %d", writer, round)))
+				_, err := AppendLine(path, []byte(fmt.Sprintf("writer %d round %d", writer, round)), 0o600)
 				errs <- err
 			}
 		}()

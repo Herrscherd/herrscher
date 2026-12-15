@@ -47,16 +47,16 @@ func New(path string, mode os.FileMode, rotation Rotation) Journal {
 	return Journal{path: path, mode: mode, rotation: rotation}
 }
 
-// AppendLine writes line as one record of its own, ending it with a newline when it has none, and starts a new line first when the last record is torn. It returns the number of bytes written.
-func (j Journal) AppendLine(line []byte) (int, error) {
+// AppendLine writes line to the file at path as one record of its own, ending it with a newline when it has none, and starts a new line first when the last record is torn. The file is created with mode when it is missing and is never rotated. It returns the number of bytes written.
+func AppendLine(path string, line []byte, mode os.FileMode) (int, error) {
 	payload := terminated(line)
+	path = filepath.Clean(path)
 	appendMu.Lock()
 	defer appendMu.Unlock()
-	file, err := j.open()
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
 	if err != nil {
 		return 0, err
 	}
-	path := filepath.Clean(j.path)
 	written, err := appendRecord(file, func() (*os.File, error) {
 		return os.Open(path)
 	}, payload)
@@ -187,10 +187,6 @@ func AppendRotatedIn(root *os.Root, name string, line []byte, mode os.FileMode, 
 
 func keptGenerations(rotation Rotation) int {
 	return max(rotation.Generations, 1)
-}
-
-func (j Journal) open() (*os.File, error) {
-	return os.OpenFile(filepath.Clean(j.path), os.O_WRONLY|os.O_APPEND|os.O_CREATE, j.mode)
 }
 
 func openAppend(root *os.Root, name string, mode os.FileMode) (*os.File, error) {

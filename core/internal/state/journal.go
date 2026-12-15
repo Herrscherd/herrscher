@@ -26,7 +26,7 @@ func AppendParticipant(log *slog.Logger, path, userID string) (bool, error) {
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
 		return false, err
 	}
-	if _, err := jsonl.New(path, privateFileMode, jsonl.Rotation{}).AppendLine([]byte(userID)); err != nil {
+	if _, err := jsonl.AppendLine(path, []byte(userID), privateFileMode); err != nil {
 		return false, err
 	}
 	return true, nil

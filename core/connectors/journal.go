@@ -261,6 +261,9 @@ func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 		return 0, err
 	}
 	appended, err := jsonl.AppendRotatedIn(root, name, line, fileMode, entryRotation())
+	if appended.RotationDeferred != nil {
+		slog.Warn("connector journal rotation deferred", "family", j.family, "err", appended.RotationDeferred)
+	}
 	return int64(appended.Written), err
 }
 

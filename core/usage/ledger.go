@@ -48,6 +48,7 @@ type Record struct {
 	Account     string    `json:"account"`
 	Person      string    `json:"person,omitempty"`
 	Connection  string    `json:"connection,omitempty"`
+	Project     string    `json:"project,omitempty"`
 	Model       string    `json:"model"`
 	In          int64     `json:"in"`
 	Out         int64     `json:"out"`
@@ -192,7 +193,7 @@ func lockDay(name string) (time.Time, bool) {
 // Records returns the records of the period, read-only and shared with the cache.
 func (l Ledger) Records(rng Range) ([]Record, error) {
 	now := l.Now().UTC()
-	since := now.Add(-rng.Span())
+	since := rng.Since(now)
 	root, err := os.OpenRoot(l.Dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

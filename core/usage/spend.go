@@ -54,18 +54,19 @@ func (k AccountKey) Matches(vendor, account string) bool {
 // Spend is what the records of a period cost and carry, in total and split by account
 // and by model.
 type Spend struct {
-	Cost     float64      `json:"cost"`
-	Sessions int          `json:"sessions"`
-	Tokens   Tokens       `json:"tokens"`
-	Buckets  []Bucket     `json:"buckets"`
-	Accounts []Share      `json:"accounts,omitempty"`
-	Models   []Share      `json:"models,omitempty"`
-	Rows     []SessionRow `json:"sessionRows,omitempty"`
-	Tools    []ToolRow    `json:"toolOutputs,omitempty"`
-	Split    CostSplit    `json:"split,omitzero"`
-	Saved    float64      `json:"saved,omitempty"`
-	Unpriced []string     `json:"unpriced,omitempty"`
-	Stages   []StageUsage `json:"stages,omitempty"`
+	Cost     float64        `json:"cost"`
+	Sessions int            `json:"sessions"`
+	Tokens   Tokens         `json:"tokens"`
+	Buckets  []Bucket       `json:"buckets"`
+	Accounts []Share        `json:"accounts,omitempty"`
+	Models   []Share        `json:"models,omitempty"`
+	Projects []ProjectShare `json:"projects,omitempty"`
+	Rows     []SessionRow   `json:"sessionRows,omitempty"`
+	Tools    []ToolRow      `json:"toolOutputs,omitempty"`
+	Split    CostSplit      `json:"split,omitzero"`
+	Saved    float64        `json:"saved,omitempty"`
+	Unpriced []string       `json:"unpriced,omitempty"`
+	Stages   []StageUsage   `json:"stages,omitempty"`
 }
 
 // Tokens counts the tokens of a period by type.
@@ -87,6 +88,13 @@ type Bucket struct {
 	Cost  float64   `json:"cost"`
 }
 
+// ProjectShare is the cost and tokens of one project, the sessions without a project grouped under the empty name.
+type ProjectShare struct {
+	Project string  `json:"project,omitempty"`
+	Cost    float64 `json:"cost"`
+	Tokens  int64   `json:"tokens"`
+}
+
 // Share is the cost and tokens of one account or one model.
 type Share struct {
 	Vendor  string  `json:"vendor,omitempty"`
@@ -101,7 +109,7 @@ type Share struct {
 func Summarize(records []Record, rng Range, now time.Time, key AccountKey) Spend {
 	now = now.UTC()
 	step := bucketStep(rng)
-	start := bucketStart(now.Add(-rng.Span()), rng)
+	start := bucketStart(rng.Since(now), rng)
 	count := int(now.Sub(start)/step) + 1
 	totals := spendTotals{
 		spend:    Spend{Buckets: make([]Bucket, count)},
@@ -111,6 +119,7 @@ func Summarize(records []Record, rng Range, now time.Time, key AccountKey) Spend
 		unpriced: make(map[string]bool),
 		accounts: make(map[AccountKey]Share),
 		models:   make(map[string]Share),
+		projects: make(map[string]ProjectShare),
 	}
 	for index := range totals.spend.Buckets {
 		totals.spend.Buckets[index].Start = start.Add(time.Duration(index) * step)
@@ -121,7 +130,7 @@ func Summarize(records []Record, rng Range, now time.Time, key AccountKey) Spend
 		}
 	}
 	spend := totals.done()
-	spend.Stages = stageUsages(records, now.Add(-rng.Span()), key)
+	spend.Stages = stageUsages(records, rng.Since(now), key)
 	return spend
 }
 
@@ -133,6 +142,7 @@ type spendTotals struct {
 	unpriced map[string]bool
 	accounts map[AccountKey]Share
 	models   map[string]Share
+	projects map[string]ProjectShare
 }
 
 func (t *spendTotals) add(record *Record) {
@@ -159,12 +169,18 @@ func (t *spendTotals) add(record *Record) {
 	modelShare.Cost += record.Cost
 	modelShare.Tokens += tokensOf(*record)
 	t.models[record.Model] = modelShare
+	projectShare := t.projects[record.Project]
+	projectShare.Project = record.Project
+	projectShare.Cost += record.Cost
+	projectShare.Tokens += tokensOf(*record)
+	t.projects[record.Project] = projectShare
 }
 
 func (t *spendTotals) done() Spend {
 	t.spend.Sessions = len(t.sessions)
 	t.spend.Accounts = sortedShares(t.accounts)
 	t.spend.Models = sortedShares(t.models)
+	t.spend.Projects = sortedProjects(t.projects)
 	t.spend.Unpriced = slices.Sorted(maps.Keys(t.unpriced))
 	return t.spend
 }
@@ -183,6 +199,20 @@ func sortedShares[K comparable](shares map[K]Share) []Share {
 			return c
 		}
 		return cmp.Compare(left.Vendor+left.Account+left.Model, right.Vendor+right.Account+right.Model)
+	})
+	return out
+}
+
+func sortedProjects(projects map[string]ProjectShare) []ProjectShare {
+	out := make([]ProjectShare, 0, len(projects))
+	for _, share := range projects {
+		out = append(out, share)
+	}
+	slices.SortFunc(out, func(left, right ProjectShare) int {
+		if c := cmp.Compare(right.Cost, left.Cost); c != 0 {
+			return c
+		}
+		return cmp.Compare(left.Project, right.Project)
 	})
 	return out
 }

@@ -5002,6 +5002,11 @@
     "other": "90 days"
   },
   {
+    "id": "cli.spend.range.month",
+    "description": "Usage period name: calendar month",
+    "other": "calendar month"
+  },
+  {
     "id": "cli.spend.estimate",
     "description": "Usage report note: the cost is an estimate at the API rate",
     "other": "API rate estimate"
@@ -5197,7 +5202,7 @@
   {
     "id": "cli.help.cmd.usage.range",
     "description": "Help of the usage --range parameter",
-    "other": "the period to report: 24h, 7d, 30d or 90d"
+    "other": "the period to report: 24h, 7d, 30d, month or 90d"
   },
   {
     "id": "cli.help.cmd.usage.account",
@@ -5212,7 +5217,7 @@
   {
     "id": "cli.spend.range_unknown",
     "description": "Error for a --range value that is not a period, Name is the value given",
-    "other": "unknown period {{.Name}}, use 24h, 7d, 30d or 90d"
+    "other": "unknown period {{.Name}}, use 24h, 7d, 30d, month or 90d"
   },
   {
     "id": "cli.spend.mode_unknown",

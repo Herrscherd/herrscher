@@ -21,6 +21,7 @@ const (
 	Range7d
 	Range30d
 	Range90d
+	RangeMonth
 )
 
 const day = 24 * time.Hour
@@ -33,16 +34,17 @@ const (
 
 func rangeNames() map[Range]string {
 	return map[Range]string{
-		Range24h: "24h",
-		Range7d:  "7d",
-		Range30d: "30d",
-		Range90d: "90d",
+		Range24h:   "24h",
+		Range7d:    "7d",
+		Range30d:   "30d",
+		Range90d:   "90d",
+		RangeMonth: "month",
 	}
 }
 
 // Ranges lists every period, shortest first.
 func Ranges() []Range {
-	return []Range{Range24h, Range7d, Range30d, Range90d}
+	return []Range{Range24h, Range7d, Range30d, RangeMonth, Range90d}
 }
 
 // DefaultRange is the period a report covers when none is asked.
@@ -61,8 +63,19 @@ func (r Range) Span() time.Duration {
 		return daysMonth * day
 	case Range90d:
 		return daysQuarter * day
+	case RangeMonth:
+		return daysMonth * day
 	}
 	return daysWeek * day
+}
+
+// Since is the instant the period starts, counting back from now. A calendar month starts on the first day of the month, UTC.
+func (r Range) Since(now time.Time) time.Time {
+	if r == RangeMonth {
+		now = now.UTC()
+		return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	}
+	return now.Add(-r.Span())
 }
 
 // String is the name of the period, as the flag takes it.

@@ -75,9 +75,9 @@ func (l usageLedger) oneShotRecorder(runtime oneShotSeedRuntime) func(context.Co
 const connectionLabelPrefix = "connection:"
 
 func stampUsage(records []usage.Record, current *state.State, sess state.Session, holdsToken func(connID string) bool) []usage.Record {
-	vendor, account, connection, person := sess.Vendor, sess.Account, sess.Connection, sess.Person
+	vendor, account, connection, person, project := sess.Vendor, sess.Account, sess.Connection, sess.Person, sess.Project
 	if live, ok := current.FindSession(sess.Name); ok {
-		vendor, account, connection, person = live.Vendor, live.Account, live.Connection, live.Person
+		vendor, account, connection, person, project = live.Vendor, live.Account, live.Connection, live.Person, live.Project
 	}
 	if account == "" && connection != "" && holdsToken(connection) {
 		account = connectionLabelPrefix + connection
@@ -88,6 +88,7 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 		records[index].Account = account
 		records[index].Person = person
 		records[index].Connection = connection
+		records[index].Project = project
 		records[index].Subscription = subscription
 	}
 	return records
@@ -286,7 +287,7 @@ func (s *usageSource) nextTurn(limits []usage.AccountLimits) *usage.NextTurn {
 func (s *usageSource) spend(ledger []usage.Record, query usageQuery, now time.Time) (usage.Spend, transcriptState) {
 	kept := query.filter(ledger)
 	rows := usage.SessionRows(kept)
-	records, notes := s.withTranscripts(kept, query, now.Add(-query.rng.Span()))
+	records, notes := s.withTranscripts(kept, query, query.rng.Since(now))
 	s.priceCompactions(records)
 	spend := usage.Summarize(records, query.rng, now, query.account)
 	spend.Rows = rows

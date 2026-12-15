@@ -153,10 +153,18 @@ func (l Ledger) Prune() error {
 }
 
 func removeBefore(dir string, cutoff time.Time, parse func(string) (time.Time, bool)) error {
-	entries, err := os.ReadDir(dir)
+	root, err := os.OpenRoot(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
+	if err != nil {
+		return fmt.Errorf("usage ledger: %w", err)
+	}
+	return errors.Join(removeOlderIn(root, cutoff, parse), root.Close())
+}
+
+func removeOlderIn(root *os.Root, cutoff time.Time, parse func(string) (time.Time, bool)) error {
+	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return fmt.Errorf("usage ledger: %w", err)
 	}
@@ -165,7 +173,7 @@ func removeBefore(dir string, cutoff time.Time, parse func(string) (time.Time, b
 		if !ok || !at.Before(cutoff) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := root.Remove(entry.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("usage ledger: %w", err)
 		}
 	}

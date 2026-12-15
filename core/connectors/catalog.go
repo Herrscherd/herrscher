@@ -198,7 +198,11 @@ func ensureDir(path string) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
 	}
-	return os.Chmod(dir, dirMode)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	return errors.Join(root.Chmod(".", dirMode), root.Close())
 }
 
 func (c Catalog) hold(ctx context.Context) (*os.Root, func(), error) {

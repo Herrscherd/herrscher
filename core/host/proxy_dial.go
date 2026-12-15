@@ -54,7 +54,7 @@ func DialProxy(ctx context.Context, target, bin string, channel ProxyChannel) (*
 		cancel()
 		return nil, err
 	}
-	stderr := newBoundedBuffer(proxyStderrLimit, nil)
+	stderr := newBoundedBuffer(proxyStderrLimit)
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		cancel()

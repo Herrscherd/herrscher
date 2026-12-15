@@ -279,3 +279,10 @@ func TestOutputMasksShortShapesGluedToAWordWhenTheBodyHasADigit(t *testing.T) {
 		})
 	}
 }
+
+func TestOutputDoesNotReadABearerTokenAcrossALineBreak(t *testing.T) {
+	out := Output([]byte("Bearer\nabc.def-ghi"))
+	if out != "Bearer\nabc.def-ghi" {
+		t.Fatalf("Output = %q, want the token on the next line left alone", out)
+	}
+}

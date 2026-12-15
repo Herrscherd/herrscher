@@ -54,7 +54,7 @@ exit 128
 	}
 }
 
-func TestPRGitMasksACredentialStraddlingTheCutOfAHugeStderr(t *testing.T) {
+func TestPRGitDropsTheLineHoldingACredentialWhenTheCutRemovesIt(t *testing.T) {
 	shimGit(t, `printf 'https://alice:s3cret@forge.example.test/x.git\n' >&2
 head -c 4056 /dev/zero | tr '\0' ' ' >&2
 printf '\ntailmark\n' >&2
@@ -236,4 +236,34 @@ func shimGit(t *testing.T, script string) {
 func renderPRFailure(err error) string {
 	p := newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, nil, sessionPRForgeLimit, nil, nil)
 	return p.failure(i18n.English, err).Error()
+}
+
+func TestPRGitRendersOnlyTheMarkerWhenTheLastLineIsOverlongAndUnterminated(t *testing.T) {
+	shimGit(t, "head -c 200000 /dev/zero | tr '\\0' x >&2\nexit 1\n")
+	_, err := prGit(t.Context(), t.TempDir(), nil, "rev-parse")
+	var failed prGitFailedError
+	if !errors.As(err, &failed) {
+		t.Fatalf("prGit on a failing git = %v, want a prGitFailedError", err)
+	}
+	if failed.output != redact.TruncatedMarker {
+		t.Fatalf("prGit output = %q, want the marker alone: an unterminated line over the cap keeps no part of it", failed.output)
+	}
+}
+
+func TestPRGitIgnoresTraceTargetsSetInTheGlobalConfig(t *testing.T) {
+	dir := prFixtureRepo(t)
+	config := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(config, []byte("[trace2]\n\tnormalTarget = 1\n\tperfTarget = 1\n\teventTarget = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", config)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	_, err := prGit(t.Context(), dir, nil, "rev-parse", "--verify", "refs/heads/no-such-branch")
+	var failed prGitFailedError
+	if !errors.As(err, &failed) {
+		t.Fatalf("prGit on a failing git = %v, want a prGitFailedError", err)
+	}
+	if strings.Contains(failed.output, "\n") {
+		t.Fatalf("git wrote its trace2 targets into the captured stderr: %q", failed.output)
+	}
 }

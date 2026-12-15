@@ -34,7 +34,7 @@ type rule struct {
 
 var rules = []rule{
 	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://)[^\s:/@]+:[^\s/@]+@`), `${1}` + mask + `@`},
-	{regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
+	{regexp.MustCompile(`(?i)(bearer[ \t]+)[A-Za-z0-9._\-~+/=]+`), `${1}` + mask},
 	{regexp.MustCompile(`(?i)((?:access_)?token|password|passwd|pwd)=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)((?:^|[^a-z])(?:api_?key|key))=[^\s&"']+`), `${1}=` + mask},
 	{regexp.MustCompile(`(?i)(x-api-key:[ \t]*)[^\s"']+`), `${1}` + mask},

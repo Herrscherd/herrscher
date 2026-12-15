@@ -16,7 +16,7 @@ func writeAll(t *testing.T, buf *boundedBuffer, parts ...string) {
 }
 
 func TestBoundedBufferCutsOnlyAfterALineBreak(t *testing.T) {
-	buf := newBoundedBuffer(10, nil)
+	buf := newBoundedBuffer(10)
 	writeAll(t, buf, "first\n", "second-line-is-long")
 	if got := buf.String(); got != "second-line-is-long" {
 		t.Fatalf("buffer = %q, want the first line cut at its break and the pending line kept", got)
@@ -26,16 +26,43 @@ func TestBoundedBufferCutsOnlyAfterALineBreak(t *testing.T) {
 	}
 }
 
+func TestBoundedBufferCutsAfterTheFirstBreakThatBringsTheTextUnderTheLimit(t *testing.T) {
+	buf := newBoundedBuffer(10)
+	writeAll(t, buf, "abcdef\n", "gh\n", "x\n")
+	if got := buf.String(); got != "gh\nx\n" {
+		t.Fatalf("buffer = %q, want the cut after the first break that fits, keeping the two short lines", got)
+	}
+}
+
 func TestBoundedBufferKeepsAPendingLineUpToTwiceItsLimit(t *testing.T) {
-	buf := newBoundedBuffer(10, nil)
+	buf := newBoundedBuffer(10)
 	writeAll(t, buf, strings.Repeat("p", 15))
 	if got := buf.String(); got != strings.Repeat("p", 15) {
 		t.Fatalf("buffer = %q, want the pending line whole under twice the limit", got)
 	}
 }
 
+func TestBoundedBufferDropsAnOverlongPendingLineAndItsRestWithoutAnyBreak(t *testing.T) {
+	buf := newBoundedBuffer(10)
+	writeAll(t, buf, strings.Repeat("x", 25))
+	if got := buf.String(); got != "" {
+		t.Fatalf("buffer = %q before any line break, want nothing of a line over twice the limit", got)
+	}
+	if !buf.Dropped() {
+		t.Fatal("a line over twice the limit is not reported as dropped")
+	}
+	writeAll(t, buf, "yyyy\n")
+	if got := buf.String(); got != "" {
+		t.Fatalf("buffer = %q, want the rest of the overlong line gone at its break", got)
+	}
+	writeAll(t, buf, "keep\n")
+	if got := buf.String(); got != "keep\n" {
+		t.Fatalf("buffer = %q, want the line after the overlong one kept", got)
+	}
+}
+
 func TestBoundedBufferReplacesAnOverlongLineWithoutKeepingItsHalf(t *testing.T) {
-	buf := newBoundedBuffer(4, nil)
+	buf := newBoundedBuffer(4)
 	writeAll(t, buf, "abcdefghijklmnop", "qrst\nuv\n")
 	if got := buf.String(); got != "uv\n" {
 		t.Fatalf("buffer = %q, want only the line after the overlong one", got)
@@ -45,18 +72,28 @@ func TestBoundedBufferReplacesAnOverlongLineWithoutKeepingItsHalf(t *testing.T) 
 	}
 }
 
-func TestBoundedBufferNeverCutsAMultiByteRune(t *testing.T) {
-	buf := newBoundedBuffer(10, nil)
-	writeAll(t, buf, "ab\n", "éééééééééé\n", "ok\n")
-	if got := buf.String(); !utf8.ValidString(got) || got != "ok\n" {
-		t.Fatalf("buffer = %q, want valid UTF-8 holding the line after the long one", got)
+func TestBoundedBufferCutOfAMultiByteRuneKeepsValidUTF8(t *testing.T) {
+	buf := newBoundedBuffer(7)
+	writeAll(t, buf, "ab\n", "éééé")
+	if got := buf.String(); got != "éééé" || !utf8.ValidString(got) {
+		t.Fatalf("buffer = %q, want the four whole runes of the pending line as valid UTF-8", got)
 	}
 }
 
-func TestBoundedBufferAppliesItsTransformToThePendingLine(t *testing.T) {
-	buf := newBoundedBuffer(100, strings.ToUpper)
-	writeAll(t, buf, "ab", "cd")
-	if got := buf.String(); got != "ABCD" {
-		t.Fatalf("buffer = %q, want the transform applied to the whole pending line", got)
+func TestBoundedBufferFragmentedLineCostsNoCopyPerWrite(t *testing.T) {
+	letter, lineEnd := []byte("x"), []byte("\n")
+	allocs := testing.AllocsPerRun(5, func() {
+		buf := newBoundedBuffer(4 << 10)
+		for range 4000 {
+			if _, err := buf.Write(letter); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := buf.Write(lineEnd); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if allocs > 100 {
+		t.Fatalf("writing one 4000-byte line one byte at a time allocated %.0f times, want amortized growth", allocs)
 	}
 }

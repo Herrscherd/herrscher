@@ -2,69 +2,87 @@ package host
 
 import (
 	"bytes"
-	"strings"
 	"sync"
 )
 
 type boundedBuffer struct {
 	mu         sync.Mutex
 	limit      int
-	transform  func(string) string
-	text       string
+	text       []byte
+	pending    []byte
 	dropped    bool
 	discarding bool
 }
 
-func newBoundedBuffer(limit int, transform func(string) string) *boundedBuffer {
-	return &boundedBuffer{limit: limit, transform: transform}
+func newBoundedBuffer(limit int) *boundedBuffer {
+	return &boundedBuffer{limit: limit}
 }
 
 func (b *boundedBuffer) Write(data []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	written := len(data)
-	if b.discarding {
+	for len(data) > 0 {
 		end := bytes.IndexByte(data, '\n')
-		if end < 0 {
-			return written, nil
+		switch {
+		case b.discarding:
+			if end < 0 {
+				return written, nil
+			}
+			b.discarding = false
+			data = data[end+1:]
+		case end < 0:
+			b.appendPending(data)
+			data = nil
+		default:
+			b.completeLine(data[:end+1])
+			data = data[end+1:]
 		}
-		data = data[end+1:]
-		b.discarding = false
 	}
-	b.text += string(data)
-	if b.transform != nil {
-		b.text = b.transform(b.text)
-	}
-	b.trim()
 	return written, nil
 }
 
-func (b *boundedBuffer) trim() {
-	if len(b.text) <= b.limit {
+func (b *boundedBuffer) appendPending(data []byte) {
+	if len(b.pending)+len(data) > 2*b.limit {
+		b.overflow()
 		return
 	}
-	from := len(b.text) - b.limit - 1
-	if end := strings.IndexByte(b.text[from:], '\n'); end >= 0 {
-		b.text = b.text[from+end+1:]
+	b.pending = append(b.pending, data...)
+	b.trim()
+}
+
+func (b *boundedBuffer) completeLine(part []byte) {
+	if len(b.pending)+len(part) > b.limit {
+		b.pending = b.pending[:0]
+		b.text = b.text[:0]
 		b.dropped = true
 		return
 	}
-	if cut := strings.LastIndexByte(b.text[:from], '\n'); cut >= 0 {
-		b.text = b.text[cut+1:]
-		b.dropped = true
-	}
-	if len(b.text) <= 2*b.limit {
-		return
-	}
+	b.text = append(b.text, b.pending...)
+	b.text = append(b.text, part...)
+	b.pending = b.pending[:0]
+	b.trim()
+}
+
+func (b *boundedBuffer) overflow() {
+	b.pending = b.pending[:0]
+	b.text = b.text[:0]
 	b.dropped = true
-	b.text = ""
 	b.discarding = true
+}
+
+func (b *boundedBuffer) trim() {
+	for len(b.text) > 0 && len(b.text)+len(b.pending) > b.limit {
+		cut := bytes.IndexByte(b.text, '\n') + 1
+		b.text = b.text[cut:]
+		b.dropped = true
+	}
 }
 
 func (b *boundedBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.text
+	return string(b.text) + string(b.pending)
 }
 
 func (b *boundedBuffer) Dropped() bool {

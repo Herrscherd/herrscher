@@ -67,9 +67,7 @@ func IsGitRefusal(err error) bool {
 	return found
 }
 
-// GitRefusal reports the typed refusal of the gitenv package found in err, with its
-// English text and its text rendered in lang. found is false when err carries no
-// refusal, or when the catalog cannot render it.
+// GitRefusal returns the English and lang texts of the typed gitenv refusal in err, and false when it carries none or cannot be rendered.
 func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bool) {
 	found, ok := findGitRefusal(err)
 	if !ok {

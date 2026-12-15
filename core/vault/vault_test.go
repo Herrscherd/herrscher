@@ -60,11 +60,8 @@ func openWritable(t *testing.T) (*Vault, string) {
 
 func openWritableAt(t *testing.T, dir string) *Vault {
 	t.Helper()
-	var opened *Vault
-	if err := Edit(t.Context(), dir, true, func(v *Vault) error {
-		opened = v
-		return nil
-	}); err != nil {
+	opened, err := openVault(t.Context(), rootAt(t, dir), true, osRing())
+	if err != nil {
 		t.Fatal(err)
 	}
 	return opened
@@ -589,7 +586,7 @@ func silentRing(t *testing.T, ring *stubbornRing) *ringGate {
 func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 	ring := &stubbornRing{stallGet: true}
 	dir := t.TempDir()
-	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
+	v, err := openVault(context.Background(), rootAt(t, dir), true, silentRing(t, ring))
 	if err != nil {
 		t.Fatalf("Edit with a silent keyring: %v", err)
 	}
@@ -613,7 +610,7 @@ func TestKeyringThatNeverAnswersFallsBackToTheKeyFile(t *testing.T) {
 func TestSetThatTimesOutWritesNothingMoreToTheKeyring(t *testing.T) {
 	ring := &stubbornRing{stallSet: true}
 	dir := t.TempDir()
-	v, err := openVault(context.Background(), dir, true, silentRing(t, ring))
+	v, err := openVault(context.Background(), rootAt(t, dir), true, silentRing(t, ring))
 	if err != nil {
 		t.Fatalf("Edit with a Set that never returns: %v", err)
 	}
@@ -709,27 +706,16 @@ func TestSymlinkedStateDirectoryKeepsItsKeyAccount(t *testing.T) {
 		t.Skipf("symbolic links are not available here: %v", err)
 	}
 	ring := osRing()
-	direct, err := newKeyStore(actual, ring)
+	direct, err := newKeyStore(rootAt(t, actual), ring)
 	if err != nil {
 		t.Fatal(err)
 	}
-	through, err := newKeyStore(link, ring)
+	through, err := newKeyStore(rootAt(t, link), ring)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if through.account != direct.account {
 		t.Fatalf("account through a symlink = %s, want %s", through.account, direct.account)
-	}
-	missing, err := newKeyStore(filepath.Join(link, "not-yet"), ring)
-	if err != nil {
-		t.Fatal(err)
-	}
-	later, err := newKeyStore(filepath.Join(actual, "not-yet"), ring)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if missing.account != later.account {
-		t.Fatalf("account of a directory not yet created = %s, want %s", missing.account, later.account)
 	}
 }
 
@@ -1060,7 +1046,7 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 	defer cancel()
 	created := make(chan error, 1)
 	go func() {
-		v, err := openVault(ctx, dir, true, gate)
+		v, err := openVault(ctx, rootAt(t, dir), true, gate)
 		if err == nil && v.Home().Path == "" {
 			err = errors.New("the new key stayed out of the key file")
 		}
@@ -1079,7 +1065,7 @@ func TestAKeyStoredWhileTheKeyringCallEndsFallsBackToTheFile(t *testing.T) {
 func TestAKeyStoredWithAnEndedContextGoesToAFreeKeyring(t *testing.T) {
 	dir := t.TempDir()
 	ring := &countingRing{secrets: make(map[string]string)}
-	slot := keySlot{ring: &ringGate{backend: ring, wait: 5 * time.Second}, account: "vault-test", file: filepath.Join(dir, keyFileName)}
+	slot := keySlot{ring: &ringGate{backend: ring, wait: 5 * time.Second}, account: "vault-test", root: rootAt(t, dir), name: keyFileName, file: filepath.Join(dir, keyFileName)}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	home, err := slot.store(ctx, []byte("0123456789abcdef0123456789abcdef"))
@@ -1120,7 +1106,7 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	wrapped := &hookedRing{countingRing: ring, hooks: map[int32]func(){2: cancel}}
-	v, err := openVault(ctx, dir, false, &ringGate{backend: wrapped, wait: time.Second})
+	v, err := openVault(ctx, rootAt(t, dir), false, &ringGate{backend: wrapped, wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1130,7 +1116,7 @@ func TestARotationEndsWhenItsContextEndsAfterTheFileIsRewritten(t *testing.T) {
 	if !v.Home().Keyring {
 		t.Fatalf("home after the rotation %+v, want the keyring: the rotation fell back to the key file", v.Home())
 	}
-	reopened, err := openVault(context.Background(), dir, false, &ringGate{backend: ring, wait: time.Second})
+	reopened, err := openVault(context.Background(), rootAt(t, dir), false, &ringGate{backend: ring, wait: time.Second})
 	if err != nil {
 		t.Fatalf("reopen after the rotation: %v", err)
 	}
@@ -1159,7 +1145,7 @@ func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *te
 		queued <- awaitSlotWaiter(t.Name())
 	}}}
 	gate = &ringGate{backend: wrapped, wait: 5 * time.Second}
-	v, err := openVault(ctx, dir, false, gate)
+	v, err := openVault(ctx, rootAt(t, dir), false, gate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1172,7 +1158,7 @@ func TestARotationRemovesItsPendingKeyWhenItsContextEndsWhileTheSlotIsBusy(t *te
 	if err = <-holding; err != nil {
 		t.Fatalf("holder could not take the slot: %v", err)
 	}
-	pending, err := newKeyStore(dir, nil)
+	pending, err := newKeyStore(rootAt(t, dir), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1203,7 +1189,7 @@ func TestARotationKeepsTheKeyringWhenItsContextEndsWhileTheSwapWaitsForTheSlot(t
 		queued <- awaitSlotWaiter(t.Name())
 	}}}
 	gate = &ringGate{backend: wrapped, wait: 5 * time.Second}
-	v, err := openVault(ctx, dir, false, gate)
+	v, err := openVault(ctx, rootAt(t, dir), false, gate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1279,7 +1265,7 @@ func TestLockedVaultNamesAKeyringThatDidNotAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
-	_, err := openVault(context.Background(), dir, false, silentRing(t, &stubbornRing{stallGet: true}))
+	_, err := openVault(context.Background(), rootAt(t, dir), false, silentRing(t, &stubbornRing{stallGet: true}))
 	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyringTimeout) {
 		t.Fatalf("locked vault with a silent keyring: %v, want ErrLocked and ErrKeyringTimeout", err)
 	}
@@ -1294,12 +1280,12 @@ func TestLockedVaultNamesAnUnreadableKeyringKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	replaceKeyFileWithUnrelatedKey(t, dir)
-	store, err := newKeyStore(dir, nil)
+	store, err := newKeyStore(rootAt(t, dir), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ring := &ringGate{backend: fixedRing{account: store.current().account, secret: "not base64 !!"}, wait: time.Second}
-	_, err = openVault(context.Background(), dir, false, ring)
+	_, err = openVault(context.Background(), rootAt(t, dir), false, ring)
 	if !errors.Is(err, ErrLocked) || !errors.Is(err, ErrKeyEncoding) {
 		t.Fatalf("locked vault with an unreadable keyring key: %v, want ErrLocked and ErrKeyEncoding", err)
 	}

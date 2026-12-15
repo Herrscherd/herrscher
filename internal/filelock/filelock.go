@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"os"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -29,6 +31,9 @@ var ErrUnsupportedPlatform = errors.New("this platform has no file lock")
 // AcquireIn waits until the exclusive lock of the file name inside root is free and returns the function that releases
 // it. It stops with the error of ctx when ctx ends first. Every step stays confined to root.
 func AcquireIn(ctx context.Context, root *os.Root, name string) (func(), error) {
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
 	return acquire(ctx, func() (*os.File, error) { return OpenIn(root, name) }, TryLock)
 }
 
@@ -36,11 +41,17 @@ func AcquireIn(ctx context.Context, root *os.Root, name string) (func(), error) 
 // shared holders may hold at the same time. It returns the function that releases it, and stops with the error of ctx
 // when ctx ends first. Every step stays confined to root.
 func AcquireSharedIn(ctx context.Context, root *os.Root, name string) (func(), error) {
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
 	return acquire(ctx, func() (*os.File, error) { return OpenIn(root, name) }, TryLockShared)
 }
 
 // TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the file stays.
 func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
+	if err := localname.Check(name); err != nil {
+		return nil, false, err
+	}
 	for {
 		file, err := OpenIn(root, name)
 		if err != nil {
@@ -50,12 +61,11 @@ func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 		if err != nil {
 			return nil, false, err
 		}
-		switch state {
-		case lockHeld:
+		if state == lockHeld {
 			return release, true, nil
-		case lockBusy:
+		}
+		if state == lockBusy {
 			return nil, false, nil
-		case lockStale:
 		}
 	}
 }

@@ -9,6 +9,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const lockedOffset = 1 << 20
@@ -16,6 +18,9 @@ const lockedOffset = 1 << 20
 // OpenIn opens or creates the lock file name inside root. It refuses a symbolic link or any other reparse point, as
 // the unix open refuses a symbolic link.
 func OpenIn(root *os.Root, name string) (*os.File, error) {
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
 	file, err := root.OpenFile(name, os.O_CREATE|os.O_RDWR, lockFileMode)
 	if err != nil {
 		return nil, symlinkOr(root, name, err)

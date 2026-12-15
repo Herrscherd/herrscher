@@ -66,6 +66,8 @@ var (
 	ErrNothingToRotate = errors.New("vault holds no entry, so there is nothing to rotate")
 	// ErrWriteInProgress reports a vault whose lock stayed held for longer than the wait allows, so the command gave up.
 	ErrWriteInProgress = errors.New("a vault write holds the lock, try again once it finishes")
+	// ErrReadOnly reports a write on a vault that Open or Read returned, whose directory is closed once the read ends; writes go through Edit.
+	ErrReadOnly = errors.New("vault was opened for reading, write it through Edit")
 )
 
 type file struct {
@@ -110,7 +112,7 @@ type Info struct {
 
 // Vault is the encrypted store of the daemon's secrets, opened from the directory that holds vault.json and the key.
 type Vault struct {
-	dir  string
+	root *os.Root
 	key  []byte
 	home KeyHome
 	keys keyStore
@@ -152,10 +154,11 @@ func readWith(ctx context.Context, dir string, ring *ringGate, read func(*Vault)
 			return err
 		}
 		defer release()
-		opened, err := openVault(ctx, dir, false, ring)
+		opened, err := openVault(ctx, root, false, ring)
 		if err != nil {
 			return err
 		}
+		defer opened.detach()
 		return read(opened)
 	})
 }
@@ -192,8 +195,8 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 			return err
 		}
 		defer release()
-		sweepStaging(dir)
-		opened, err := openVault(ctx, dir, create, osRing())
+		sweepStaging(root)
+		opened, err := openVault(ctx, root, create, osRing())
 		if err != nil {
 			return err
 		}
@@ -201,16 +204,13 @@ func Edit(ctx context.Context, dir string, create bool, edit func(*Vault) error)
 	})
 }
 
-func sweepStaging(dir string) {
-	err := atomicfile.WithRoot(dir, func(root *os.Root) error {
-		var errs []error
-		for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
-			errs = append(errs, atomicfile.SweepIn(root, name))
-		}
-		return errors.Join(errs...)
-	})
-	if err != nil {
-		slog.Debug("staging files not swept", "dir", dir, "err", err)
+func sweepStaging(root *os.Root) {
+	var errs []error
+	for _, name := range []string{fileName, fileName + backupSuffix, keyFileName, keyFileName + backupSuffix, keyStaging} {
+		errs = append(errs, atomicfile.SweepIn(root, name))
+	}
+	if err := errors.Join(errs...); err != nil {
+		slog.Debug("staging files not swept", "dir", root.Name(), "err", err)
 	}
 }
 
@@ -240,12 +240,12 @@ func valuesWith(ctx context.Context, dir string, names []string, ring *ringGate)
 	return values, err
 }
 
-func openVault(ctx context.Context, dir string, create bool, ring *ringGate) (*Vault, error) {
-	keys, err := newKeyStore(dir, ring)
+func openVault(ctx context.Context, root *os.Root, create bool, ring *ringGate) (*Vault, error) {
+	keys, err := newKeyStore(root, ring)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := readFile(filepath.Join(dir, fileName))
+	stored, err := readFile(filepath.Join(root.Name(), fileName))
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +254,7 @@ func openVault(ctx context.Context, dir string, create bool, ring *ringGate) (*V
 		key, home, err = createKey(ctx, keys)
 	}
 	if absent, isAbsent := errors.AsType[KeyAbsentError](err); isAbsent && !create && len(stored.Entries) == 0 {
-		return &Vault{dir: dir, home: absent.Home, keys: keys, file: stored}, nil
+		return &Vault{root: root, home: absent.Home, keys: keys, file: stored}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -262,7 +262,7 @@ func openVault(ctx context.Context, dir string, create bool, ring *ringGate) (*V
 	if create && !opensAll(key, stored) {
 		return nil, ErrLocked
 	}
-	return &Vault{dir: dir, key: key, home: home, keys: keys, file: stored}, nil
+	return &Vault{root: root, key: key, home: home, keys: keys, file: stored}, nil
 }
 
 func createKey(ctx context.Context, keys keyStore) ([]byte, KeyHome, error) {
@@ -449,17 +449,20 @@ func (v *Vault) resealed(key []byte) (file, error) {
 }
 
 func (v *Vault) backup() error {
+	if v.root == nil {
+		return ErrReadOnly
+	}
 	data, err := json.MarshalIndent(v.file, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode vault backup: %w", err)
 	}
-	if err := atomicfile.Write(filepath.Join(v.dir, fileName+backupSuffix), data, fileMode); err != nil {
+	if err := atomicfile.WriteIn(v.root, fileName+backupSuffix, data, fileMode); err != nil {
 		return err
 	}
 	if v.home.Keyring {
 		return nil
 	}
-	return atomicfile.Write(filepath.Join(v.dir, keyFileName+backupSuffix), v.key, fileMode)
+	return atomicfile.WriteIn(v.root, keyFileName+backupSuffix, v.key, fileMode)
 }
 
 func (v *Vault) commit(next file) error {
@@ -471,11 +474,19 @@ func (v *Vault) commit(next file) error {
 }
 
 func (v *Vault) writeFile(next file) error {
+	if v.root == nil {
+		return ErrReadOnly
+	}
 	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode vault: %w", err)
 	}
-	return atomicfile.Write(filepath.Join(v.dir, fileName), data, fileMode)
+	return atomicfile.WriteIn(v.root, fileName, data, fileMode)
+}
+
+func (v *Vault) detach() {
+	v.root = nil
+	v.keys.root = nil
 }
 
 func (f file) clone() file {

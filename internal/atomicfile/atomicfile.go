@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/internal/filelock"
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -25,16 +26,6 @@ const (
 	scratchDirMode  = os.FileMode(0o700)
 	scratchLock     = ".lock"
 )
-
-// ErrNotLocal reports a name that is absolute or leaves the root it is taken from.
-var ErrNotLocal = errors.New("the name is not local to its root")
-
-func checkLocal(name string) error {
-	if filepath.IsLocal(name) {
-		return nil
-	}
-	return fmt.Errorf("%q: %w", name, ErrNotLocal)
-}
 
 // Write replaces path with data and sets its mode to exactly perm, whatever the umask.
 func Write(path string, data []byte, perm os.FileMode) error {
@@ -84,7 +75,7 @@ func Stage(path string, data []byte, perm os.FileMode) (*Staged, error) {
 
 // StageIn is Stage for the file name inside root, every step of which stays confined to root. The root stays open for the caller.
 func StageIn(root *os.Root, name string, data []byte, perm os.FileMode) (*Staged, error) {
-	if err := checkLocal(name); err != nil {
+	if err := localname.Check(name); err != nil {
 		return nil, err
 	}
 	return stageIn(root, name, name, bytesFill(data), perm, true)
@@ -221,7 +212,7 @@ func Update(ctx context.Context, path string, perm os.FileMode, change func(curr
 
 // UpdateIn is Update for the file name inside root, every step of which stays confined to root.
 func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode, change func(current []byte) ([]byte, error)) error {
-	if err := checkLocal(name); err != nil {
+	if err := localname.Check(name); err != nil {
 		return err
 	}
 	release, err := filelock.AcquireIn(ctx, root, "."+name+".lock")
@@ -247,7 +238,7 @@ func UpdateIn(ctx context.Context, root *os.Root, name string, perm os.FileMode,
 
 // SweepIn removes the stale staging files of the file name inside root, with the rule every write through root already applies to its own target. It serves a file that may never be written again, such as one read at startup.
 func SweepIn(root *os.Root, name string) error {
-	if err := checkLocal(name); err != nil {
+	if err := localname.Check(name); err != nil {
 		return err
 	}
 	return sweepStagingIn(root, func(entry string) bool {
@@ -308,7 +299,7 @@ func sweepStagingIn(root *os.Root, isStaging func(name string) bool) error {
 // MakeScratchIn creates a private directory whose name starts with prefix inside root/rel, creating rel when it is missing, and returns its path with the function that removes it. Every step stays confined to root. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty. The root stays open for the caller, and cleanup must run before the caller closes it.
 func MakeScratchIn(root *os.Root, rel, prefix string) (string, func(), error) {
 	clean := filepath.Clean(rel)
-	if err := checkLocal(clean); err != nil {
+	if err := localname.Check(clean); err != nil {
 		return "", nil, err
 	}
 	return makeScratch(root, clean, prefix, scratchSeams{})

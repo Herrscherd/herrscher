@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 func openRootAt(t *testing.T, dir string) *os.Root {
@@ -300,8 +302,8 @@ func TestNamesOutsideTheRootAreRefusedWithoutLooping(t *testing.T) {
 	}
 	for operation, run := range operations {
 		for _, name := range names {
-			if err := returnWithin(t, func() error { return run(name) }); !errors.Is(err, ErrNotLocal) {
-				t.Errorf("%s(%q) = %v, want ErrNotLocal", operation, name, err)
+			if err := returnWithin(t, func() error { return run(name) }); !errors.Is(err, localname.ErrNotLocal) {
+				t.Errorf("%s(%q) = %v, want localname.ErrNotLocal", operation, name, err)
 			}
 		}
 	}

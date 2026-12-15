@@ -252,20 +252,20 @@ func (j Journal) appendSized(ctx context.Context, entry Entry) (int64, error) {
 			return 0, admitErr
 		}
 	}
-	target := filepath.Join(j.dir, fileKey(entry.Incarnation)+activitySuffix)
+	name := fileKey(entry.Incarnation) + activitySuffix
 	if entry.reachedTheServiceAsWrite() {
-		target = filepath.Join(j.dir, fileKey(entry.Incarnation)+writesSuffix)
+		name = fileKey(entry.Incarnation) + writesSuffix
 	}
 	line, err := json.Marshal(entry)
 	if err != nil {
 		return 0, err
 	}
-	written, err := entryJournal(target).AppendLine(line)
+	written, err := jsonl.AppendRotatedIn(root, name, line, fileMode, entryRotation())
 	return int64(written), err
 }
 
-func entryJournal(path string) jsonl.Journal {
-	return jsonl.New(path, fileMode, jsonl.Rotation{Bytes: journalRotateBytes, Generations: JournalGenerations})
+func entryRotation() jsonl.Rotation {
+	return jsonl.Rotation{Bytes: journalRotateBytes, Generations: JournalGenerations}
 }
 
 func (j Journal) lock(ctx context.Context) (*os.Root, func(), error) {
@@ -580,7 +580,7 @@ func (j Journal) forgetLineage(root *os.Root, gone func(string) bool) error {
 
 func newestEntries(path string, filter Filter, limit int, log *Log) ([]Entry, error) {
 	var found []Entry
-	files := entryJournal(path).Files()
+	files := jsonl.New(path, fileMode, entryRotation()).Files()
 	for index := len(files) - 1; index >= 0; index-- {
 		lines, err := jsonl.Lines(files[index])
 		if err != nil {

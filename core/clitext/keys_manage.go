@@ -86,6 +86,7 @@ const (
 	ManageWroteSettings             = "cli.manage.wrote_settings"
 	ManageBuildRestored             = "cli.manage.build_restored"
 	ManageSeedFailed                = "cli.manage.seed_failed"
+	ManageWriteFailed               = "cli.manage.write_failed"
 	ManageSeeded                    = "cli.manage.seeded"
 	ManageEnvWriteFailed            = "cli.manage.env_write_failed"
 	ManagePolicyAllHelp             = "cli.manage.route.policy_all"
@@ -172,6 +173,7 @@ func manageKeys() map[Key][]string {
 		ManageWroteSettings:             {ParamCount, ParamPath},
 		ManageBuildRestored:             {ParamPath},
 		ManageSeedFailed:                {ParamPath},
+		ManageWriteFailed:               {ParamPath},
 		ManageSeeded:                    {ParamPath},
 		ManageEnvWriteFailed:            nil,
 		ManagePolicyAllHelp:             nil,

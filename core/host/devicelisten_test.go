@@ -383,7 +383,7 @@ func TestAViewerCannotWriteASecretNorReadItBack(t *testing.T) {
 	if got, err := opened.Value(vault.EnvName("GATEWAY_BOT_TOKEN")); !errors.Is(err, vault.ErrNotFound) {
 		t.Fatalf("the vault changed after a refused write: %q, %v", got, err)
 	}
-	seeded := func(v *vault.Vault) error {
+	seeded := func(v *vault.Editor) error {
 		return v.Set(vault.EnvName("GATEWAY_BOT_TOKEN"), vault.EnvKind, "s3cret-value")
 	}
 	if err := vault.Edit(t.Context(), dir, true, seeded); err != nil {

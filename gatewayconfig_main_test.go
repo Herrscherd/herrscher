@@ -67,7 +67,7 @@ func writeGatewaySettings(t *testing.T, keys []string) string {
 		secrets = append(secrets, k)
 	}
 	if len(secrets) > 0 {
-		if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Vault) error {
+		if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(opened *vault.Editor) error {
 			for _, k := range secrets {
 				if err := opened.Set(vault.EnvName(k), vault.EnvKind, "s3cret"); err != nil {
 					return err

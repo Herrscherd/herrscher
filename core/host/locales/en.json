@@ -463,29 +463,9 @@
     "other": "open model cache dir"
   },
   {
-    "id": "models.cache_temp",
-    "description": "The model cache temporary file cannot be created, Detail carries the cause",
-    "other": "create model cache temp file"
-  },
-  {
-    "id": "models.cache_write",
-    "description": "The model cache cannot be written, Detail carries the cause",
-    "other": "write model cache"
-  },
-  {
     "id": "models.cache_replace",
     "description": "The model cache cannot be replaced, Detail carries the cause",
     "other": "replace model cache"
-  },
-  {
-    "id": "models.cache_lock_open",
-    "description": "The model cache lock cannot be opened, Detail carries the cause",
-    "other": "open model cache lock"
-  },
-  {
-    "id": "models.cache_lock",
-    "description": "The model cache lock cannot be taken, Detail carries the cause",
-    "other": "lock model cache"
   },
   {
     "id": "provision.smoke",

@@ -221,6 +221,14 @@ type unsafeTarMemberError struct {
 	messages *hostMessages
 	Member   string
 	Root     string
+	cause    error
+}
+
+func (e *unsafeTarMemberError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
 }
 
 func (e *unsafeTarMemberError) Error() string {

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,7 +19,7 @@ type decryptedExport struct {
 	Entries []exportEntry `json:"entries"`
 }
 
-func setTwoEntries(t *testing.T, v *Vault) map[string]string {
+func setTwoEntries(t *testing.T, v *Editor) map[string]string {
 	t.Helper()
 	values := map[string]string{
 		"arbor-main":  sentinel,
@@ -35,7 +34,7 @@ func setTwoEntries(t *testing.T, v *Vault) map[string]string {
 	return values
 }
 
-func exportText(v *Vault, dst io.Writer, text string) error {
+func exportText(v *Editor, dst io.Writer, text string) error {
 	recipient, err := ParseExportRecipient(text)
 	if err != nil {
 		return err
@@ -155,7 +154,7 @@ func TestExportNeverWritesTheVaultKey(t *testing.T) {
 	if err = v.Export(&out, identity.Recipient()); err != nil {
 		t.Fatal(err)
 	}
-	key, err := readKey(filepath.Join(dir, keyFileName))
+	key, err := readKey(rootAt(t, dir), keyFileName)
 	if err != nil {
 		t.Fatal(err)
 	}

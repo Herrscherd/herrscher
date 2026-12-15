@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func addHostCommands(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout) error {
@@ -83,15 +84,15 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if err != nil {
 		return "", err
 	}
-	host.HostKey, host.KnownHosts = key.Fingerprint, staged
+	host.HostKey, host.KnownHosts = key.Fingerprint, staged.Path()
 	run, err := runnerFor(messages, lang, warn, layout, host)
 	if err != nil {
-		runner.DiscardPin(staged)
+		staged.Abort()
 		return "", err
 	}
 	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, hostState.SourceDir())
 	if err != nil {
-		runner.DiscardPin(staged)
+		staged.Abort()
 		return "", err
 	}
 	provisioned.KnownHosts = final
@@ -101,12 +102,12 @@ func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", provisioned.Name, provisioned.SSH, provisioned.GOOS, provisioned.GOARCH, provisioned.Version), nil
 }
 
-func commitHost(store *state.State, host state.Host, staged string) error {
-	defer runner.DiscardPin(staged)
+func commitHost(store *state.State, host state.Host, staged *atomicfile.Staged) error {
+	defer staged.Abort()
 	if err := store.AddHost(host); err != nil {
 		return err
 	}
-	if err := runner.CommitPin(staged, host.KnownHosts); err != nil {
+	if err := staged.Commit(); err != nil {
 		if _, removeErr := store.RemoveHost(host.Name); removeErr != nil {
 			return errors.Join(err, removeErr)
 		}

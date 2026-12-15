@@ -15,10 +15,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -432,7 +432,7 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 				if err := checkEnvKey(key); err != nil {
 					return contracts.Result{}, err
 				}
-				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Vault) (string, error) {
+				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
 					if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
 						return "", err
 					}
@@ -467,7 +467,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 }
 
 func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, key string) (string, error) {
-	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
+	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
 				return "", errEnvNoSuchSecret
@@ -487,7 +487,6 @@ func editEnv(cliMessages *clitext.Messages, lang languageSource, path, key strin
 	}
 	release := edits.hold(path)
 	defer release()
-	logCleanup(atomicfile.Sweep(path))
 	doc, err := readEnvDocument(path)
 	if err != nil {
 		return "", err

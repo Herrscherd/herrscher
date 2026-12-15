@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-func TestOpenRefusesASymbolicLink(t *testing.T) {
-	dir := t.TempDir()
+func TestOpenInRefusesASymbolicLink(t *testing.T) {
+	dir, root := lockDirRoot(t)
 	target := filepath.Join(dir, "target")
 	if err := os.WriteFile(target, nil, 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
@@ -19,20 +19,20 @@ func TestOpenRefusesASymbolicLink(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatalf("Symlink: %v", err)
 	}
-	file, err := Open(link)
+	file, err := OpenIn(root, ".lock")
 	if !errors.Is(err, ErrSymlink) {
 		if file != nil {
 			closeFile(file)
 		}
-		t.Fatalf("Open of a symbolic link = %v, want ErrSymlink", err)
+		t.Fatalf("OpenIn of a symbolic link = %v, want ErrSymlink", err)
 	}
 }
 
 func TestCheckOwnerRefusesAFileOfAnotherUser(t *testing.T) {
-	path := filepath.Join(t.TempDir(), ".lock")
-	file, err := Open(path)
+	_, root := lockDirRoot(t)
+	file, err := OpenIn(root, ".lock")
 	if err != nil {
-		t.Fatalf("Open: %v", err)
+		t.Fatalf("OpenIn: %v", err)
 	}
 	defer closeFile(file)
 	if err := checkOwner(file, os.Getuid()); err != nil {

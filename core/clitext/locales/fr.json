@@ -1127,6 +1127,11 @@
     "other": "échec de la compilation ; {{.Path}} restauré"
   },
   {
+    "id": "cli.manage.write_failed",
+    "description": "Error: a file could not be written",
+    "other": "écriture de {{.Path}}"
+  },
+  {
     "id": "cli.manage.seed_failed",
     "description": "Error: setup could not copy .env.example to .env",
     "other": "amorçage de {{.Path}}"

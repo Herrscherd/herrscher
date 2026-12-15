@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
 func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
@@ -28,7 +29,7 @@ func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(generation(journal.operatorPath(), 2)); err != nil {
+	if _, err := os.Stat(jsonl.Generation(journal.operatorPath(), 2)); err != nil {
 		t.Fatalf("no second generation: %v", err)
 	}
 	all, err := journal.Read(Filter{}, 0)
@@ -201,7 +202,7 @@ func TestTheSessionRatesForgetAnEndedWindow(t *testing.T) {
 	if err := journal.Reserve(t.Context(), "later", start.Add(Window+time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	rates, err := journal.loadRates()
+	rates, err := journal.loadRates(lockedRoot(t, journal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ func TestALimitedReadStopsBeforeTheOlderFiles(t *testing.T) {
 	if err := os.MkdirAll(journal.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(generation(journal.operatorPath(), 1), []byte("not json\n"), 0o600); err != nil {
+	if err := os.WriteFile(jsonl.Generation(journal.operatorPath(), 1), []byte("not json\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()
@@ -267,7 +268,7 @@ func TestPruningRemovesOnlyASessionGoneAndIdleAsAWhole(t *testing.T) {
 	for name, at := range files {
 		touchJournal(t, journal, name, at)
 	}
-	if err := journal.pruneFiles(now, []string{"held"}); err != nil {
+	if err := journal.pruneFiles(lockedRoot(t, journal), now, []string{"held"}); err != nil {
 		t.Fatal(err)
 	}
 	for name := range files {
@@ -448,4 +449,18 @@ func TestAnAddKeepsOnlyTheSecretsItsKindStores(t *testing.T) {
 	if _, held, err := service.Catalog().loadSecret(t.Context(), "pd"); err != nil || held {
 		t.Fatalf("a secret the kind never stores was written: held %v, %v", held, err)
 	}
+}
+
+func lockedRoot(t *testing.T, journal Journal) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(journal.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	return root
 }

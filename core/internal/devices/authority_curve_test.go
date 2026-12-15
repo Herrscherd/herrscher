@@ -9,7 +9,7 @@ import (
 )
 
 func TestANewAuthorityIsSignedWithP384AndSHA384(t *testing.T) {
-	cert, key, err := loadOrCreateAuthorityCertificate(t.TempDir(), time.Now(), rand.Reader, false)
+	cert, key, err := loadOrCreateAuthorityCertificate(openTestRoot(t, t.TempDir()), time.Now(), rand.Reader, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -97,7 +97,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 	catalog.partDir = t.TempDir()
 	catalog.families = []string{"testforge"}
 	keyring.MockInit()
-	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Vault) error {
+	if err := vault.Edit(t.Context(), vault.DefaultDir(), true, func(v *vault.Editor) error {
 		return v.Set("testpool-main", "provider", vaultSentinel)
 	}); err != nil {
 		t.Fatal(err)

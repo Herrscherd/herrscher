@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 func stageAgentTar(ctx context.Context, messages *hostMessages, workspaces agent.Workspaces, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
@@ -123,8 +124,8 @@ func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 
 func extractRegularMember(messages *hostMessages, reader *tar.Reader, hdr *tar.Header, root *os.Root) error {
 	name := filepath.FromSlash(hdr.Name)
-	if !filepath.IsLocal(name) {
-		return &unsafeTarMemberError{messages: messages, Member: hdr.Name, Root: root.Name()}
+	if err := localname.Check(name); err != nil {
+		return &unsafeTarMemberError{messages: messages, Member: hdr.Name, Root: root.Name(), cause: err}
 	}
 	if mkdirErr := root.MkdirAll(filepath.Dir(name), privateDirMode); mkdirErr != nil {
 		return mkdirErr

@@ -1127,6 +1127,11 @@
     "other": "build failed; restored {{.Path}}"
   },
   {
+    "id": "cli.manage.write_failed",
+    "description": "Error: a file could not be written",
+    "other": "write {{.Path}}"
+  },
+  {
     "id": "cli.manage.seed_failed",
     "description": "Error: setup could not copy .env.example to .env",
     "other": "seed {{.Path}}"

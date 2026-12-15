@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func TestSaveSkipsWriteWhenTheEncodedBytesAreUnchanged(t *testing.T) {

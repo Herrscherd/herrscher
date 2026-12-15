@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func TestSetDefaultSweepsAStaleStagingFileOfTheDefaults(t *testing.T) {
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
 
-	if err := store.SetDefault(backendfixture.Kind, name); err != nil {
+	if err := store.SetDefault(context.Background(), backendfixture.Kind, name); err != nil {
 		t.Fatalf("SetDefault: %v", err)
 	}
 

@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -77,8 +79,8 @@ func (s Service) checkLocal(caller Caller, raw string) error {
 	if caller.Worktree == "" {
 		return ErrNoWorktree
 	}
-	if !filepath.IsLocal(raw) {
-		return ErrLocalPathOutside
+	if err := localname.Check(raw); err != nil {
+		return fmt.Errorf("%w: %w", ErrLocalPathOutside, err)
 	}
 	segments := strings.Split(filepath.ToSlash(filepath.Clean(raw)), "/")
 	for index, segment := range segments {

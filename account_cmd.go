@@ -45,13 +45,13 @@ func runAccount(ctx context.Context, messages *clitext.Messages, hostMessages *h
 		if err != nil {
 			return err
 		}
-		return removeAccount(messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
+		return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
 	case "default":
 		vendor, name, err := accountArgs(messages, args)
 		if err != nil {
 			return err
 		}
-		if setErr := store.SetDefault(vendor, name); setErr != nil {
+		if setErr := store.SetDefault(ctx, vendor, name); setErr != nil {
 			return setErr
 		}
 		translator := messages.For(clitext.ClientLanguage())
@@ -163,7 +163,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	})
 }
 
-func removeAccount(messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+func removeAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
 	translator := messages.For(clitext.ClientLanguage())
 	defaultName, err := store.Default(vendor)
 	if err != nil {
@@ -190,7 +190,7 @@ func removeAccount(messages *clitext.Messages, hostMessages *host.Messages, stor
 	if !confirmed(answer) {
 		return writeText(output, translator, clitext.AccountCancelled, nil)
 	}
-	return store.Remove(vendor, name, false)
+	return store.Remove(ctx, vendor, name, false)
 }
 
 func refuseProfileInUse(messages *clitext.Messages, vendor string, name contracts.ProfileName, users []string) error {

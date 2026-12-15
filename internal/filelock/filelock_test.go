@@ -13,22 +13,22 @@ import (
 )
 
 func TestAcquireHoldsOffASecondAcquireUntilRelease(t *testing.T) {
-	path := filepath.Join(t.TempDir(), ".lock")
-	release, err := Acquire(t.Context(), path)
+	_, root := lockDirRoot(t)
+	release, err := AcquireIn(t.Context(), root, ".lock")
 	if err != nil {
-		t.Fatalf("first Acquire: %v", err)
+		t.Fatalf("first AcquireIn: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	if _, err = Acquire(ctx, path); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("second Acquire while held = %v, want the context error", err)
+	if _, err = AcquireIn(ctx, root, ".lock"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second AcquireIn while held = %v, want the context error", err)
 	}
 
 	release()
-	again, err := Acquire(t.Context(), path)
+	again, err := AcquireIn(t.Context(), root, ".lock")
 	if err != nil {
-		t.Fatalf("Acquire after release: %v", err)
+		t.Fatalf("AcquireIn after release: %v", err)
 	}
 	again()
 }
@@ -37,13 +37,13 @@ func TestAcquireCreatesTheLockFileOwnerOnly(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("file modes carry no owner-only meaning on windows")
 	}
-	path := filepath.Join(t.TempDir(), ".lock")
-	release, err := Acquire(t.Context(), path)
+	dir, root := lockDirRoot(t)
+	release, err := AcquireIn(t.Context(), root, ".lock")
 	if err != nil {
-		t.Fatalf("Acquire: %v", err)
+		t.Fatalf("AcquireIn: %v", err)
 	}
 	defer release()
-	info, err := os.Stat(path)
+	info, err := os.Stat(filepath.Join(dir, ".lock"))
 	if err != nil {
 		t.Fatalf("Stat: %v", err)
 	}
@@ -53,14 +53,15 @@ func TestAcquireCreatesTheLockFileOwnerOnly(t *testing.T) {
 }
 
 func TestTryAcquireAndRemoveIsBusyWhileHeld(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "name.reserve")
-	release, held, err := TryAcquireAndRemove(path)
+	_, root := lockDirRoot(t)
+	const name = "name.reserve"
+	release, held, err := TryAcquireAndRemoveIn(root, name)
 	if err != nil || !held {
-		t.Fatalf("first TryAcquireAndRemove = %v, %v, want the lock", held, err)
+		t.Fatalf("first TryAcquireAndRemoveIn = %v, %v, want the lock", held, err)
 	}
 	defer release()
-	if _, again, err := TryAcquireAndRemove(path); err != nil || again {
-		t.Fatalf("second TryAcquireAndRemove = %v, %v, want busy while the first holds it", again, err)
+	if _, again, err := TryAcquireAndRemoveIn(root, name); err != nil || again {
+		t.Fatalf("second TryAcquireAndRemoveIn = %v, %v, want busy while the first holds it", again, err)
 	}
 }
 
@@ -68,14 +69,13 @@ func TestAStatErrorOtherThanMissingIsReturned(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a path under a regular file reports its error differently on Windows")
 	}
-	dir := t.TempDir()
-	base := filepath.Join(dir, "plain")
-	file, err := Open(base)
+	_, root := lockDirRoot(t)
+	file, err := root.Create("plain")
 	if err != nil {
-		t.Fatalf("Open: %v", err)
+		t.Fatalf("Create: %v", err)
 	}
 	defer closeFile(file)
-	current, err := isPath(file, filepath.Join(base, "child"))
+	current, err := isPathIn(file, root, filepath.Join("plain", "child"))
 	if err == nil {
 		t.Fatalf("isPath under a regular file = %v, nil error: the failure must be returned, not retried", current)
 	}

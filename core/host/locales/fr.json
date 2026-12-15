@@ -463,29 +463,9 @@
     "other": "ouverture du dossier du cache des modèles impossible"
   },
   {
-    "id": "models.cache_temp",
-    "description": "The model cache temporary file cannot be created, Detail carries the cause",
-    "other": "création du fichier temporaire du cache des modèles impossible"
-  },
-  {
-    "id": "models.cache_write",
-    "description": "The model cache cannot be written, Detail carries the cause",
-    "other": "écriture du cache des modèles impossible"
-  },
-  {
     "id": "models.cache_replace",
     "description": "The model cache cannot be replaced, Detail carries the cause",
     "other": "remplacement du cache des modèles impossible"
-  },
-  {
-    "id": "models.cache_lock_open",
-    "description": "The model cache lock cannot be opened, Detail carries the cause",
-    "other": "ouverture du verrou du cache des modèles impossible"
-  },
-  {
-    "id": "models.cache_lock",
-    "description": "The model cache lock cannot be taken, Detail carries the cause",
-    "other": "verrouillage du cache des modèles impossible"
   },
   {
     "id": "provision.smoke",

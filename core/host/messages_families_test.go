@@ -51,7 +51,6 @@ func TestHostMessageFamiliesAreFrozen(t *testing.T) {
 		},
 		"models": {
 			{msgModelsCacheRead, map[string]any{"Detail": "boom"}, "lecture du cache des modèles impossible : boom", "read model cache: boom"},
-			{msgModelsCacheLock, map[string]any{"Detail": "boom"}, "verrouillage du cache des modèles impossible : boom", "lock model cache: boom"},
 		},
 		"remote": {
 			{msgRemoteNoRemote, map[string]any{"Category": "gpu", "Detail": "boom"}, "résolveur : aucun distant gpu n'a annoncé son adresse : boom", "resolver: no remote gpu announced: boom"},

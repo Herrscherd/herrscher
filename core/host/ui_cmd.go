@@ -19,10 +19,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -337,7 +337,7 @@ type uiProfileRead struct {
 }
 
 func newUIProfiles(dir string, store *state.State) *uiProfiles {
-	logCleanup(atomicfile.SweepDir(dir, uiProfileSuffix))
+	logCleanup(sweepDirStaging(dir, uiProfileSuffix))
 	return &uiProfiles{dir: dir, store: store}
 }
 

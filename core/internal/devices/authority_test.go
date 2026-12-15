@@ -74,8 +74,12 @@ func assertTemporaryKeyIsSwept(t *testing.T, stateDir string) {
 	if _, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false); err != nil {
 		t.Fatal(err)
 	}
-	leftover := filepath.Join(stateDir, "devices", "authority-key.pem.tmp-123")
+	leftover := filepath.Join(stateDir, "devices", ".authority-key.pem.123")
 	if err := os.WriteFile(leftover, []byte("half a key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	abandoned := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(leftover, abandoned, abandoned); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := loadAuthority(stateDir, epochInstant(), rand.Reader, false); err != nil {

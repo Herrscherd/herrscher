@@ -76,11 +76,14 @@ type Host struct {
 	MaxSessions int        `json:"maxsessions,omitempty"`
 	WhenFull    FullPolicy `json:"whenfull,omitempty"`
 	// Load is the 1-minute load average the last check read, and LoadAt when.
-	Load        *float64   `json:"load,omitempty"`
-	LoadAt      *time.Time `json:"loadat,omitempty"`
-	Cores       int        `json:"cores,omitempty"`
-	MemoryBytes uint64     `json:"memorybytes,omitempty"`
-	ResourcesAt *time.Time `json:"resourcesat,omitempty"`
+	Load            *float64   `json:"load,omitempty"`
+	LoadAt          *time.Time `json:"loadat,omitempty"`
+	Cores           int        `json:"cores,omitempty"`
+	MemoryBytes     uint64     `json:"memorybytes,omitempty"`
+	ResourcesAt     *time.Time `json:"resourcesat,omitempty"`
+	MemoryUsedBytes *uint64    `json:"memoryusedbytes,omitempty"`
+	Reachable       *bool      `json:"reachable,omitempty"`
+	ReachableAt     *time.Time `json:"reachableat,omitempty"`
 }
 
 // KnownHostsFile names the dedicated known_hosts file of host name, beside the state file.

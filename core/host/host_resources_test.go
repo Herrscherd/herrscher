@@ -114,3 +114,64 @@ func TestProbeWarnsWhenTheCPUAndRAMCannotBeRead(t *testing.T) {
 		t.Fatalf("host check must warn that the CPU and RAM were not read:\n%s", notes)
 	}
 }
+
+const fakeAvailableResourcesOutput = "cpus 4\nmemory_kb 8388608\nmemory_available_kb 4194304\n"
+
+type availableResourcesRunner struct {
+	resourcesRunner
+}
+
+func (availableResourcesRunner) Command(ctx context.Context, _ string, argv ...string) *exec.Cmd {
+	if slices.Equal(argv, runner.ResourcesArgv()) {
+		return exec.CommandContext(ctx, "printf", "%s", fakeAvailableResourcesOutput)
+	}
+	return exec.CommandContext(ctx, "false")
+}
+
+func TestProbeRecordsTheMemoryInUseOfAReachableHost(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
+		t.Fatal(err)
+	}
+	host, _ := st.FindHost("build1")
+	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, availableResourcesRunner{}, 0)
+	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.FindHost("build1")
+	if got.MemoryUsedBytes == nil || *got.MemoryUsedBytes != 4<<30 {
+		t.Fatalf("the probe must record 4 GiB in use, got %v", got.MemoryUsedBytes)
+	}
+}
+
+func TestProbeRecordsAReachableHostAsReachable(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
+		t.Fatal(err)
+	}
+	host, _ := st.FindHost("build1")
+	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, resourcesRunner{}, 0)
+	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.FindHost("build1")
+	if got.Reachable == nil || !*got.Reachable || got.ReachableAt == nil {
+		t.Fatalf("the probe must record the host as reachable and when, got %v at %v", got.Reachable, got.ReachableAt)
+	}
+}
+
+func TestProbeRecordsAnUnreachableHostAsUnreachable(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
+		t.Fatal(err)
+	}
+	host, _ := st.FindHost("build1")
+	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, nil, 0)
+	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.FindHost("build1")
+	if got.Reachable == nil || *got.Reachable || got.ReachableAt == nil {
+		t.Fatalf("the probe must record the host as unreachable and when, got %v at %v", got.Reachable, got.ReachableAt)
+	}
+}

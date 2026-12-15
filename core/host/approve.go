@@ -85,6 +85,10 @@ type approvalRules interface {
 	AddApprovalRule(rendered string) error
 }
 
+type approvalLedger interface {
+	RecordApproval(now time.Time) error
+}
+
 type riskJudge func(ctx context.Context, req approval.Request) (approval.Risk, error)
 
 // PendingApproval is one waiting request, as an operator sees it.
@@ -101,6 +105,7 @@ type approvalTable struct {
 	m        map[string]*pendingApproval
 	judge    riskJudge
 	rules    approvalRules
+	ledger   approvalLedger
 	warn     io.Writer
 	messages *hostMessages
 	lang     languageSource
@@ -119,6 +124,20 @@ func newApprovalTable(warn io.Writer) *approvalTable {
 func (t *approvalTable) withRules(rules approvalRules) *approvalTable {
 	t.rules = rules
 	return t
+}
+
+func (t *approvalTable) withLedger(ledger approvalLedger) *approvalTable {
+	t.ledger = ledger
+	return t
+}
+
+func (t *approvalTable) countGrant(answer approvalAnswer) {
+	if t.ledger == nil || answer.decision() != approval.Allow {
+		return
+	}
+	if err := t.ledger.RecordApproval(time.Now()); err != nil {
+		t.warnf("%v\n", err)
+	}
 }
 
 func (t *approvalTable) withMessages(messages *hostMessages, lang languageSource) *approvalTable {
@@ -356,6 +375,7 @@ func settleApproval(approvals *approvalTable, approvalID string, answer approval
 	}
 	select {
 	case pending.answer <- approvalVerdict{decision: answer.decision(), reason: answer.reason, scope: answer.scope}:
+		approvals.countGrant(answer)
 		return true
 	default:
 		return false

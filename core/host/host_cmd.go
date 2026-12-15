@@ -193,7 +193,7 @@ func checkRegisteredHost(ctx context.Context, messages *hostMessages, cliMessage
 	}
 	rep.Sessions, rep.MaxSessions = store.SessionsOn(name), host.MaxSessions
 	rep.Load, rep.KeyChanged = host.Load, host.KeyChanged
-	rep.Cores, rep.MemoryBytes = host.Cores, host.MemoryBytes
+	rep.Cores, rep.MemoryBytes, rep.MemoryUsed = host.Cores, host.MemoryBytes, host.MemoryUsedBytes
 	if input.JSON {
 		b, err := json.Marshal(rep)
 		return string(b), err

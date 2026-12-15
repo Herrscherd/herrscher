@@ -127,7 +127,7 @@ func (p sessionPRs) commentLine(ctx context.Context, input contracts.Input) (con
 		}
 		review = built
 		return nil
-	}, func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
+	}, func(ctx context.Context, reviewer contracts.ForgeReviewer, _ reviewTarget) error {
 		return reviewer.CommentOnLine(ctx, review)
 	})
 	if err != nil {

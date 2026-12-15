@@ -161,8 +161,8 @@ func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contra
 		return reviewTarget{}, p.failure(language, err)
 	}
 	if check != nil {
-		if err := check(ref); err != nil {
-			return reviewTarget{}, err
+		if checkErr := check(ref); checkErr != nil {
+			return reviewTarget{}, checkErr
 		}
 	}
 	credentials, err := p.grant(ctx, language, repo, effect)

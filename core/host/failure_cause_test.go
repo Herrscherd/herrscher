@@ -1,12 +1,14 @@
 package host
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 )
@@ -41,5 +43,38 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 				t.Fatalf("failure = %v, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestSessionFailuresSayEachGitRefusalInItsOwnWords(t *testing.T) {
+	refusals := []struct {
+		cause  error
+		key    clitext.Key
+		detail error
+	}{
+		{gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused, nil},
+		{gitenv.SettingsError{Err: errors.New("unreadable")}, clitext.GitSettingsUnreadable, errors.New("unreadable")},
+	}
+	verbs := map[string][]failureCause{
+		"git":     sessionGitFailures(),
+		"changes": sessionChangesFailures(),
+		"revert":  sessionRevertFailures(),
+	}
+	messages := clitext.NewMessages()
+	for verb, causes := range verbs {
+		for _, refusal := range refusals {
+			t.Run(verb+"/"+string(refusal.key), func(t *testing.T) {
+				text, err := messages.Text(i18n.French, refusal.key, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := text + messages.CauseDetail(i18n.French, refusal.detail)
+				cause := fmt.Errorf("wrapped: %w", fmt.Errorf("%w: %w", sessiondiff.ErrGit, refusal.cause))
+				got := localizeFailure(messages, i18n.French, clitext.Params{clitext.ParamName: "alpha"}, cause, causes)
+				if got == nil || got.Error() != want {
+					t.Fatalf("failure = %v, want %q", got, want)
+				}
+			})
+		}
 	}
 }

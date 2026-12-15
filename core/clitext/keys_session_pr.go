@@ -60,6 +60,8 @@ const (
 	SessionPRForgeMissing      = "cli.session.pr.forge_missing"
 	SessionPRPagesExceeded     = "cli.session.pr.pages_exceeded"
 	SessionPRFailed            = "cli.session.pr.failed"
+	SessionPRGitFailed         = "cli.session.pr.git_failed"
+	SessionPRGitExited         = "cli.session.pr.git_exited"
 	SessionPRForbidden         = "cli.session.pr.forbidden"
 	SessionPRForgeNotFound     = "cli.session.pr.forge_not_found"
 	SessionPRRepositoryRefused = "cli.session.pr.repository_refused"
@@ -181,6 +183,8 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRForgeMissing:      nil,
 		SessionPRPagesExceeded:     {ParamPages},
 		SessionPRFailed:            nil,
+		SessionPRGitFailed:         nil,
+		SessionPRGitExited:         {ParamCode},
 		SessionPRForbidden:         nil,
 		SessionPRForgeNotFound:     nil,
 		SessionPRRepositoryRefused: nil,

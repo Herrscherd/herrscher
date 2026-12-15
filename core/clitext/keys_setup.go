@@ -60,7 +60,6 @@ const (
 	SetupReviewSub            = "cli.setup.review.sub"
 	SetupReviewPlugins        = "cli.setup.review.plugins"
 	SetupReviewBinary         = "cli.setup.review.binary"
-	SetupReviewSettings       = "cli.setup.review.settings"
 	SetupReviewNoChange       = "cli.setup.review.no_change"
 	SetupReviewUnset          = "cli.setup.review.unset"
 	SetupReviewWarnings       = "cli.setup.review.warnings"
@@ -177,7 +176,6 @@ func setupKeys() map[Key][]string {
 		SetupReviewSub:            nil,
 		SetupReviewPlugins:        {ParamCount},
 		SetupReviewBinary:         nil,
-		SetupReviewSettings:       {ParamPath},
 		SetupReviewNoChange:       nil,
 		SetupReviewUnset:          nil,
 		SetupReviewWarnings:       {ParamCount},

@@ -17,7 +17,6 @@ const (
 	QuotaWindowMonthly          = "cli.quota.window.monthly"
 	QuotaWindowScoped           = "cli.quota.window.scoped"
 	QuotaUnavailable            = "cli.quota.unavailable"
-	QuotaFailed                 = "cli.quota.failed"
 	QuotaEmpty                  = "cli.quota.empty"
 	QuotaExhausted              = "cli.quota.exhausted"
 	QuotaResetNow               = "cli.quota.reset.now"
@@ -155,7 +154,6 @@ func spendKeys() map[Key][]string {
 		QuotaWindowMonthly:          nil,
 		QuotaWindowScoped:           {ParamWindow, ParamScope},
 		QuotaUnavailable:            nil,
-		QuotaFailed:                 nil,
 		QuotaEmpty:                  nil,
 		QuotaExhausted:              nil,
 		QuotaResetNow:               nil,

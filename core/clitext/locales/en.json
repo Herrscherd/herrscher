@@ -720,8 +720,8 @@
     "other": "{{.Vendor}} default: {{.Name}}"
   },
   {
-    "id": "cli.account.default_marker",
-    "description": "Listing: marks the profile that is the default of its vendor",
+    "id": "cli.default_marker",
+    "description": "Marks the default of a group: the profile that is its vendor's default, or the kind a category uses by default",
     "other": "(default)"
   },
   {
@@ -974,11 +974,6 @@
     "id": "cli.manage.empty_stack",
     "description": "Error: every category of the wizard or flags was set to none",
     "other": "empty stack: every category was set to none"
-  },
-  {
-    "id": "cli.manage.default_tag",
-    "description": "List: the mark of the kind that a category uses by default",
-    "other": "(default)"
   },
   {
     "id": "cli.manage.unknown_action",
@@ -3335,11 +3330,6 @@
     "other": "the session"
   },
   {
-    "id": "cli.host.handoff.vendor_default",
-    "description": "Reply of a host command, handoff vendor default",
-    "other": "the vendor default"
-  },
-  {
     "id": "cli.host.handoff.pointer",
     "description": "Reply of a host command, handoff pointer",
     "other": "Nothing was created: {{.Where}} is already running, and its bound gateways share the same conversation. To find it, run `herrscher session list`. For a new session with a brief of this conversation, pass --{{.To}} <name>."
@@ -4311,6 +4301,11 @@
     "other": "refused: {{.Verb}} is not a command herrscher allows, so git could run it as an alias, a helper or a program"
   },
   {
+    "id": "cli.worktree.git_worktree_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "other": "refused: the repository sets core.worktree to another directory, so git would run in that directory instead"
+  },
+  {
     "id": "cli.worktree.git_environment_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
     "other": "refused: the environment would set {{.Key}}, which would run a program or a hook"
@@ -4674,11 +4669,6 @@
     "id": "cli.quota.unavailable",
     "description": "Limits of an account the vendor does not report",
     "other": "unavailable"
-  },
-  {
-    "id": "cli.quota.failed",
-    "description": "Limits of an account whose read failed",
-    "other": "read failed"
   },
   {
     "id": "cli.quota.empty",
@@ -5461,7 +5451,7 @@
   },
   {
     "id": "cli.setup.env.found",
-    "description": "Welcome screen: the settings file exists",
+    "description": "Path of the settings file, shown on the welcome screen and in the review",
     "other": "{{.Path}}"
   },
   {
@@ -5690,11 +5680,6 @@
     "id": "cli.setup.review.binary",
     "description": "Review note on an installed binary",
     "other": "this binary already includes every module; unchecked ones stay unconfigured"
-  },
-  {
-    "id": "cli.setup.review.settings",
-    "description": "Header of the settings list in the review",
-    "other": "{{.Path}}"
   },
   {
     "id": "cli.setup.review.no_change",
@@ -6334,6 +6319,61 @@
     "other": "git could not commit the changes of session {{.Name}}"
   },
   {
+    "id": "cli.help.cmd.session.revert",
+    "description": "Help of the command session revert",
+    "other": "restore a tracked file of a session to its last commit, only when its content still has the fingerprint given with --hash; untracked files are never touched"
+  },
+  {
+    "id": "cli.help.param.session.revert.path",
+    "description": "Help of the --path param of the command session revert",
+    "other": "path of the file, relative to the session folder"
+  },
+  {
+    "id": "cli.help.param.session.revert.hash",
+    "description": "Help of the --hash param of the command session revert",
+    "other": "git hash-object of the file as shown before the revert; the revert is refused when the file changed since"
+  },
+  {
+    "id": "cli.session.revert.bad_path",
+    "description": "Error: the path is empty, absolute, contains .. or leaves the session folder",
+    "other": "session {{.Name}}: the path {{.Path}} is refused, it must be relative to the session folder and stay inside it"
+  },
+  {
+    "id": "cli.session.revert.git_dir",
+    "description": "Error: the path is inside a .git directory",
+    "other": "session {{.Name}}: the path {{.Path}} is inside a .git directory and is refused"
+  },
+  {
+    "id": "cli.session.revert.bad_hash",
+    "description": "Error: the fingerprint is not a git object id",
+    "other": "session {{.Name}}: the fingerprint of {{.Path}} is not a git object id, nothing was reverted"
+  },
+  {
+    "id": "cli.session.revert.absent",
+    "description": "Error: the path is not a regular file of the session folder",
+    "other": "session {{.Name}}: {{.Path}} is not a regular file of the session folder, nothing was reverted"
+  },
+  {
+    "id": "cli.session.revert.symlink",
+    "description": "Error: a symbolic link is on the path",
+    "other": "session {{.Name}}: {{.Path}} goes through a symbolic link, symbolic links are never reverted"
+  },
+  {
+    "id": "cli.session.revert.untracked",
+    "description": "Error: the path is not tracked by the last commit",
+    "other": "session {{.Name}}: {{.Path}} is not tracked by the last commit, so it cannot be reverted to it; nothing was touched"
+  },
+  {
+    "id": "cli.session.revert.stale",
+    "description": "Error: the file changed since its fingerprint was read",
+    "other": "session {{.Name}}: {{.Path}} changed since it was read, the revert is refused and the file is untouched"
+  },
+  {
+    "id": "cli.session.revert.failed",
+    "description": "Error: git could not restore the file",
+    "other": "git could not revert {{.Path}} in session {{.Name}}"
+  },
+  {
     "id": "cli.help.cmd.session.push",
     "description": "Help of the command session push",
     "other": "push the branch of a session to origin, setting its upstream on the first push; never forces"
@@ -6642,6 +6682,16 @@
     "id": "cli.session.pr.failed",
     "description": "Failure: a cause without a catalogue key, passed through",
     "other": "the pull request command failed"
+  },
+  {
+    "id": "cli.session.pr.git_failed",
+    "description": "Failure: git refused the command, its error output passed through masked and bounded",
+    "other": "the pull request command failed, git reported"
+  },
+  {
+    "id": "cli.session.pr.git_exited",
+    "description": "Failure: git refused the command without any error output, so only its exit status is given",
+    "other": "the pull request command failed, git exited with status {{.Code}}"
   },
   {
     "id": "cli.session.pr.forbidden",
@@ -9220,11 +9270,6 @@
     "id": "cli.mcp.status.pending",
     "description": "State of an MCP server not probed yet",
     "other": "to connect"
-  },
-  {
-    "id": "cli.mcp.status.connected",
-    "description": "State of an MCP server whose last probe connected",
-    "other": "connected"
   },
   {
     "id": "cli.mcp.status.failed",

@@ -395,7 +395,7 @@ func handoffMessage(source, brief string) string {
 func handoffReport(cliMessages *clitext.Messages, lang i18n.Language, source, target, reply, brief, account string) string {
 	text := replyText(cliMessages, lang)
 	if account == "" {
-		account = text.Text(clitext.HostHandoffVendorDefault, nil)
+		account = text.Text(clitext.SessionAccountVendorDefault, nil)
 	}
 	return text.Text(clitext.HostHandoffReport, clitext.Params{
 		clitext.ParamTarget:  target,

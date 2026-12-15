@@ -59,7 +59,6 @@ const (
 	ManageUnknownKindListed         = "cli.manage.unknown_kind.listed"
 	ManageInvalidModulePath         = "cli.manage.invalid_module_path"
 	ManageEmptyStack                = "cli.manage.empty_stack"
-	ManageDefaultTag                = "cli.manage.default_tag"
 	ManageUnknownAction             = "cli.manage.unknown_action"
 	ManageGatewayPairMissing        = "cli.manage.gateway_pair_missing"
 	ManageGatewayPairPartial        = "cli.manage.gateway_pair_partial"
@@ -146,7 +145,6 @@ func manageKeys() map[Key][]string {
 		ManageUnknownKindListed:         {ParamCategory, ParamKind},
 		ManageInvalidModulePath:         {ParamModule},
 		ManageEmptyStack:                nil,
-		ManageDefaultTag:                nil,
 		ManageUnknownAction:             {ParamAction},
 		ManageGatewayPairMissing:        {ParamURL, ParamToken},
 		ManageGatewayPairPartial:        {ParamURL, ParamToken},

@@ -82,7 +82,6 @@ const (
 	HostScheduleEvery               = "cli.host.schedule.every"
 	HostScheduleCron                = "cli.host.schedule.cron"
 	HostHandoffSession              = "cli.host.handoff.session"
-	HostHandoffVendorDefault        = "cli.host.handoff.vendor_default"
 	HostHandoffPointer              = "cli.host.handoff.pointer"
 	HostHandoffReport               = "cli.host.handoff.report"
 	HostErrMissingChannel           = "cli.host.err.missing_channel"
@@ -287,7 +286,6 @@ func hostKeys() map[Key][]string {
 		HostScheduleEvery:               {ParamEvery},
 		HostScheduleCron:                {ParamCron},
 		HostHandoffSession:              nil,
-		HostHandoffVendorDefault:        nil,
 		HostHandoffPointer:              {ParamWhere, ParamTo},
 		HostHandoffReport:               {ParamTarget, ParamSource, ParamAccount, ParamReply, ParamBrief},
 		HostErrMissingChannel:           nil,

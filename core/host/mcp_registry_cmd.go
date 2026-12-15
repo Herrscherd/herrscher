@@ -548,7 +548,7 @@ func (r mcpRegistry) originLine(text *clitext.Translator, origin string) string 
 func (r mcpRegistry) statusText(status state.MCPStatus) string {
 	keys := map[state.MCPStatus]clitext.Key{
 		state.MCPPending:   clitext.MCPStatusPending,
-		state.MCPConnected: clitext.MCPStatusConnected,
+		state.MCPConnected: clitext.AccountStateConnected,
 		state.MCPFailed:    clitext.MCPStatusFailed,
 		state.MCPDisabled:  clitext.MCPStatusDisabled,
 	}

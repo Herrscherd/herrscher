@@ -375,7 +375,7 @@ func (model *setupModel) reviewRows() []setupRow {
 	if !model.deps.compose() {
 		rows = append(rows, line(toneDim, "  "+model.text(clitext.SetupReviewBinary, nil)))
 	}
-	rows = append(rows, blank(), line(toneGroup, model.text(clitext.SetupReviewSettings, clitext.Params{clitext.ParamPath: model.deps.envPath})))
+	rows = append(rows, blank(), line(toneGroup, model.text(clitext.SetupEnvFound, clitext.Params{clitext.ParamPath: model.deps.envPath})))
 	rows = append(rows, model.settingRows()...)
 	rows = append(rows, blank(), model.checksLine(), blank())
 	label := clitext.Key(clitext.SetupReviewSave)

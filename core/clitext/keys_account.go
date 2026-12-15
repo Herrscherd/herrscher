@@ -6,7 +6,7 @@ const (
 	AccountUsage             = "cli.account.usage"
 	AccountResolveHome       = "cli.account.resolve_home"
 	AccountDefault           = "cli.account.default"
-	AccountDefaultMarker     = "cli.account.default_marker"
+	DefaultMarker            = "cli.default_marker"
 	AccountNativeLabel       = "cli.account.native_label"
 	AccountStateUnknown      = "cli.account.state.unknown"
 	AccountStateConnected    = "cli.account.state.connected"
@@ -25,7 +25,7 @@ func accountKeys() map[Key][]string {
 		AccountUsage:             nil,
 		AccountResolveHome:       nil,
 		AccountDefault:           {ParamVendor, ParamName},
-		AccountDefaultMarker:     nil,
+		DefaultMarker:            nil,
 		AccountNativeLabel:       nil,
 		AccountStateUnknown:      nil,
 		AccountStateConnected:    nil,

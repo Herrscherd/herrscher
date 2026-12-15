@@ -255,7 +255,7 @@ func writeCatalog(messages *clitext.Messages, out *errwriter.Writer, available s
 		for _, mod := range offered {
 			def := ""
 			if available.recommendedKind(cat) == mod.Kind {
-				def = " " + translator.Text(clitext.ManageDefaultTag, nil)
+				def = " " + translator.Text(clitext.DefaultMarker, nil)
 			}
 			out.Printf("%-13s %-10s %s%s\n", cat, mod.Kind, mod.Path, def)
 		}

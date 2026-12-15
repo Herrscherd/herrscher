@@ -74,7 +74,7 @@ func runsProgram(lower, last string) bool {
 
 func steersGitKey(lower, last string) bool {
 	switch {
-	case endsWithCommandVariable(last), strings.EqualFold(lower, hooksKey), strings.EqualFold(lower, templateDirKey):
+	case endsWithCommandVariable(last), strings.EqualFold(lower, hooksKey), strings.EqualFold(lower, templateDirKey), strings.EqualFold(lower, worktreeKey):
 		return true
 	}
 	return hasPrefixIn(lower, "protocol.", "include")

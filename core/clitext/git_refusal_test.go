@@ -85,6 +85,7 @@ func TestGitRefusalNamesTheKeyOfEachRefusalType(t *testing.T) {
 		{gitenv.GlobalRedirectRefusalError{Option: "--git-dir"}, GitRedirectRefused},
 		{gitenv.UnknownVerbError{Verb: "frobnicate"}, GitVerbRefused},
 		{gitenv.EnvironmentConfigRefusalError{Key: "GIT_CONFIG_PARAMETERS"}, GitEnvironmentRefused},
+		{gitenv.WorktreeRedirectError{}, GitWorktreeRefused},
 		{gitenv.SettingsError{Err: errors.New("boom")}, GitSettingsUnreadable},
 	}
 	for _, c := range cases {

@@ -20,6 +20,7 @@ func TestSessionCommitAndPushResolvedArgvBindsDeclaredLevelToTheAuthzDecision(t 
 	}{
 		{[]string{"session", "commit", "--name=alpha", "--message=change", "--all"}, contracts.LevelWrite},
 		{[]string{"session", "push", "--name=alpha"}, contracts.LevelSend},
+		{[]string{"session", "revert", "--name=alpha", "--path=tracked.txt", "--hash=" + strings.Repeat("0", 40)}, contracts.LevelWrite},
 	}
 	for _, tc := range cases {
 		t.Run(strings.Join(tc.argv[:2], " "), func(t *testing.T) {

@@ -116,7 +116,7 @@ func originPathParams(_ sessionPRs, _ i18n.Language, err error, _ prFacts) (clit
 
 func originCause(err error) error {
 	origin, _ := errors.AsType[prOriginError](err)
-	return lineError{origin.cause}
+	return lineError{plainTextError(origin.reason())}
 }
 
 func isNoOrigin(err error, _ prFacts) bool {
@@ -127,6 +127,25 @@ func isNoOrigin(err error, _ prFacts) bool {
 func isOriginRead(err error, _ prFacts) bool {
 	_, ok := errors.AsType[prOriginError](err)
 	return ok
+}
+
+type plainTextError string
+
+func (c plainTextError) Error() string { return string(c) }
+
+func isGitFailedWithOutput(err error, _ prFacts) bool {
+	failed, ok := errors.AsType[prGitFailedError](err)
+	return ok && failed.output != ""
+}
+
+func gitFailedOutputCause(err error) error {
+	failed, _ := errors.AsType[prGitFailedError](err)
+	return lineError{plainTextError(failed.output)}
+}
+
+func gitExitedParams(_ sessionPRs, _ i18n.Language, err error, _ prFacts) (clitext.Params, error) {
+	failed, _ := errors.AsType[prGitFailedError](err)
+	return clitext.Params{clitext.ParamCode: failed.code}, nil
 }
 
 func deadlineExceeded(err error, _ prFacts) bool {
@@ -161,5 +180,7 @@ func sessionPRFaults() []prFault {
 		{matches: whenNumbered(whenErr(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: numberParams},
 		{matches: whenNumbered(whenType[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: mergeRefusedParams},
 		{matches: whenNumbered(whenErr(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: numberParams},
+		{matches: isGitFailedWithOutput, key: clitext.SessionPRGitFailed, params: noParams, cause: gitFailedOutputCause},
+		{matches: whenType[prGitFailedError](), key: clitext.SessionPRGitExited, params: gitExitedParams},
 	}
 }

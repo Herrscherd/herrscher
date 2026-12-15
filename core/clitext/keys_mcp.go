@@ -52,7 +52,6 @@ const (
 	MCPListCause          = "cli.mcp.list.cause"
 	MCPListJournal        = "cli.mcp.list.journal"
 	MCPStatusPending      = "cli.mcp.status.pending"
-	MCPStatusConnected    = "cli.mcp.status.connected"
 	MCPStatusFailed       = "cli.mcp.status.failed"
 	MCPErrExists          = "cli.mcp.error.exists"
 	MCPErrUnknown         = "cli.mcp.error.unknown"
@@ -177,7 +176,6 @@ func mcpKeys() map[Key][]string {
 		MCPListCause:              nil,
 		MCPListJournal:            {ParamStderr},
 		MCPStatusPending:          nil,
-		MCPStatusConnected:        nil,
 		MCPStatusFailed:           nil,
 		MCPErrExists:              {ParamName},
 		MCPErrUnknown:             {ParamName},

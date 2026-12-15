@@ -82,7 +82,7 @@ func listSessionAccounts(messages *hostMessages, cliMessages *clitext.Messages, 
 func profileLine(text *clitext.Translator, profile accounts.Profile, chosen string) string {
 	line := profile.Name
 	if profile.Default {
-		line += " " + text.Text(clitext.AccountDefaultMarker, nil)
+		line += " " + text.Text(clitext.DefaultMarker, nil)
 	}
 	if chosen == profile.Name {
 		line += " " + text.Text(clitext.SessionAccountThis, nil)

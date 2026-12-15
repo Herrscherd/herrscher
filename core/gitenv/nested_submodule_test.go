@@ -29,7 +29,7 @@ func buildChain(t *testing.T, levels int) string {
 
 func cloneOfChain(t *testing.T, levels int) string {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n")
 	source := buildChain(t, levels)
 	dir := filepath.Join(t.TempDir(), "clone")
 	if out, err := exec.CommandContext(t.Context(), "git", "clone", "-q", "--recurse-submodules", source, dir).CombinedOutput(); err != nil {

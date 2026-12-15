@@ -128,7 +128,7 @@ func TestPullUsesTheUploadPackOfTheGlobalConfigOfThePulledRemote(t *testing.T) {
 	globalMarker := filepath.Join(t.TempDir(), "global")
 	globalScript := filepath.Join(t.TempDir(), "global-upload.sh")
 	writeExecutable(t, globalScript, "#!/bin/sh\necho global >> '"+globalMarker+"'\nexec git-upload-pack \"$@\"\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"other\"]\n\tuploadpack = "+globalScript+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[remote \"other\"]\n\tuploadpack = "+globalScript+"\n")
 	advanceOrigin(t, origin, "two")
 	requireOutcome(t, gitenv.Command(t.Context(), "-C", clone, "pull", "--ff-only", "other", "main"), "")
 	if !fired(globalMarker) {
@@ -207,7 +207,7 @@ func TestPullUsesTheSSHCommandOfTheGlobalConfigNotTheRepoOne(t *testing.T) {
 	localScript := filepath.Join(t.TempDir(), "local-ssh.sh")
 	writeExecutable(t, globalScript, "#!/bin/sh\necho global >> '"+globalMarker+"'\nexit 1\n")
 	writeExecutable(t, localScript, "#!/bin/sh\necho local >> '"+localMarker+"'\nexit 1\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tsshCommand = "+globalScript+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tsshCommand = "+globalScript+"\n")
 	gitenvtest.Git(t, clone, "config", "core.sshCommand", localScript)
 	gitenvtest.Git(t, clone, "config", "remote.origin.url", "fake-host:repo.git")
 	rawGit(t, clone, "pull", "--ff-only")
@@ -257,7 +257,7 @@ func TestPullKeepsTheGitSSHOfTheOperator(t *testing.T) {
 
 func TestSubmoduleUpdateCommandOfTheRepoDoesNotRun(t *testing.T) {
 	gitenvtest.IsolateConfig(t)
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n")
 	sub := gitenvtest.NewRepo(t, "main")
 	advanceOrigin(t, sub, "sub")
 	super := gitenvtest.NewRepo(t, "main")
@@ -292,7 +292,7 @@ func TestCredentialHelperOfTheGlobalConfigIsKeptAndTheRepoOneIgnored(t *testing.
 	localScript := filepath.Join(t.TempDir(), "local-helper.sh")
 	writeExecutable(t, globalScript, "#!/bin/sh\necho global >> '"+globalMarker+"'\n")
 	writeExecutable(t, localScript, "#!/bin/sh\necho local >> '"+localMarker+"'\n")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[credential]\n\thelper = "+globalScript+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[credential]\n\thelper = "+globalScript+"\n")
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	gitenvtest.Git(t, repo, "config", "credential.helper", localScript)
 	fill := func(cmd *exec.Cmd) *exec.Cmd {
@@ -318,7 +318,7 @@ func TestFsmonitorOfTheGlobalConfigDoesNotRun(t *testing.T) {
 	gitenvtest.IsolateConfig(t)
 	repo := trackedRepoWithDirtyFile(t, "")
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tfsmonitor = "+trapScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tfsmonitor = "+trapScript(t, marker)+"\n")
 	rawGit(t, repo, "status", "--porcelain")
 	if !fired(marker) {
 		t.Fatal("control: raw git status did not run the global fsmonitor")
@@ -346,13 +346,6 @@ func advanceOrigin(t *testing.T, origin, content string) {
 	writeFixture(t, filepath.Join(origin, "f.txt"), content+"\n")
 	gitenvtest.Git(t, origin, "add", ".")
 	gitenvtest.Git(t, origin, "commit", "-q", "-m", content)
-}
-
-func writeGlobalConfig(t *testing.T, content string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "global.cfg")
-	writeFixture(t, path, content)
-	return path
 }
 
 func unsetEnv(t *testing.T, name string) {

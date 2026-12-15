@@ -20,7 +20,7 @@ type submoduleFixture struct {
 
 func newSubmoduleFixture(t *testing.T, clones int) submoduleFixture {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[protocol \"file\"]\n\tallow = always\n")
 	fixture := submoduleFixture{marker: filepath.Join(t.TempDir(), "fired")}
 	fixture.sub = gitenvtest.NewRepo(t, "main")
 	writeFixture(t, filepath.Join(fixture.sub, ".gitattributes"), "*.txt filter=trap\n")

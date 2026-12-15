@@ -27,7 +27,7 @@ func TestFetchUsesTheUploadPackOfTheGlobalConfig(t *testing.T) {
 	gitenvtest.IsolateConfig(t)
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"origin\"]\n\tuploadpack = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[remote \"origin\"]\n\tuploadpack = "+firingScript(t, marker)+"\n")
 	advanceOrigin(t, origin, "two")
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
@@ -55,7 +55,7 @@ func TestPushUsesTheReceivePackOfTheGlobalConfig(t *testing.T) {
 	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[remote \"origin\"]\n\treceivepack = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[remote \"origin\"]\n\treceivepack = "+firingScript(t, marker)+"\n")
 	commitInClone(t, clone)
 	requireRunsThroughGitenv(t, clone, marker, "push", "origin", "HEAD:refs/heads/topic")
 }
@@ -111,7 +111,7 @@ func TestFetchUsesTheSSHCommandOfTheGlobalConfig(t *testing.T) {
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	prependPath(t, helperNamed(t, "ssh", ""))
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tsshCommand = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tsshCommand = "+firingScript(t, marker)+"\n")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", "127.0.0.1:"+origin)
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
@@ -130,7 +130,7 @@ func TestFetchUsesTheGitProxyOfTheGlobalConfig(t *testing.T) {
 	origin, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", "git://127.0.0.1"+origin)
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\tgitProxy = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tgitProxy = "+firingScript(t, marker)+"\n")
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
 
@@ -184,7 +184,7 @@ func TestFetchUsesTheCredentialHelperOfTheGlobalConfig(t *testing.T) {
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	marker := filepath.Join(t.TempDir(), "fired")
 	_, clone := originAndClone(t)
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[credential]\n\thelper = "+firingScript(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[credential]\n\thelper = "+firingScript(t, marker)+"\n")
 	gitenvtest.Git(t, clone, "remote", "set-url", "origin", unauthorisedServer(t).URL+"/repo.git")
 	requireRunsThroughGitenv(t, clone, marker, "fetch", "origin")
 }
@@ -247,7 +247,7 @@ func TestPushUsesTheHooksPathOfTheGlobalConfig(t *testing.T) {
 	gitenvtest.IsolateConfig(t)
 	_, clone := originAndClone(t)
 	marker := filepath.Join(t.TempDir(), "fired")
-	t.Setenv("GIT_CONFIG_GLOBAL", writeGlobalConfig(t, "[core]\n\thooksPath = "+hooksWithPrePush(t, marker)+"\n"))
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\thooksPath = "+hooksWithPrePush(t, marker)+"\n")
 	commitInClone(t, clone)
 	requireRunsThroughGitenv(t, clone, marker, "push", "origin", "HEAD:refs/heads/topic")
 }

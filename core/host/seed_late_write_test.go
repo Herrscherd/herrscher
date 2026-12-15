@@ -40,28 +40,31 @@ func (b lateUsageBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent
 func (lateUsageBackend) Close() error { return nil }
 
 type stampedLog struct {
-	mu     sync.Mutex
-	kinds  []string
-	stamps []time.Time
+	mu       sync.Mutex
+	kinds    []string
+	returned bool
+	late     []string
 }
 
 func (l *stampedLog) note(kind string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.kinds = append(l.kinds, kind)
-	l.stamps = append(l.stamps, time.Now())
+	if l.returned {
+		l.late = append(l.late, kind)
+	}
 }
 
-func (l *stampedLog) since(at time.Time) []string {
+func (l *stampedLog) seedReturned() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	var late []string
-	for index, stamp := range l.stamps {
-		if stamp.After(at) {
-			late = append(late, l.kinds[index])
-		}
-	}
-	return late
+	l.returned = true
+}
+
+func (l *stampedLog) lateWrites() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.late)
 }
 
 func (l *stampedLog) snapshot() []string {
@@ -103,7 +106,7 @@ func TestSeedWritesNothingAfterItReturnsEvenWhenABackendSpeaksLate(t *testing.T)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
-	returned := time.Now()
+	first.seedReturned()
 	before := first.snapshot()
 	close(release)
 	select {
@@ -111,7 +114,7 @@ func TestSeedWritesNothingAfterItReturnsEvenWhenABackendSpeaksLate(t *testing.T)
 	case <-time.After(10 * time.Second):
 		t.Fatal("the late backend event was never sent, so the late write is not tested")
 	}
-	if late := first.since(returned); len(late) != 0 {
+	if late := first.lateWrites(); len(late) != 0 {
 		t.Fatalf("the first seed wrote %v after it returned, want nothing (before return: %v)", late, before)
 	}
 	var same stampedLog

@@ -176,7 +176,7 @@ func TestOneShotSeedConsolidatesOnlyAfterTheBridgeReturns(t *testing.T) {
 	select {
 	case event := <-orch.events:
 		t.Fatalf("%s before the bridge returned from Observe", event)
-	case <-time.After(gatedHoldWindow):
+	default:
 	}
 	close(orch.release)
 

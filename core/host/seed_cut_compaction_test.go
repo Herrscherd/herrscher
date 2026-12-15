@@ -92,16 +92,31 @@ func (historyPruningStage) Compact(ctx context.Context, req contracts.CompactReq
 }
 
 type seedEmissions struct {
-	mu     sync.Mutex
-	events []contracts.Event
-	stamps []time.Time
+	mu       sync.Mutex
+	events   []contracts.Event
+	returned bool
+	late     []contracts.Event
 }
 
 func (s *seedEmissions) record(_ string, event contracts.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.events = append(s.events, event)
-	s.stamps = append(s.stamps, time.Now())
+	if s.returned {
+		s.late = append(s.late, event)
+	}
+}
+
+func (s *seedEmissions) seedReturned() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.returned = true
+}
+
+func (s *seedEmissions) lateEvents() []contracts.Event {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.late)
 }
 
 func (s *seedEmissions) kinds() []string {
@@ -180,18 +195,14 @@ func TestSeedDeliversNothingAfterItReturns(t *testing.T) {
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply", reply, err)
 	}
-	returnedAt := time.Now()
+	emissions.seedReturned()
 	select {
 	case <-failed:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the compaction failure was never emitted, so the emission after the return is not tested")
 	}
-	emissions.mu.Lock()
-	defer emissions.mu.Unlock()
-	for index, stamp := range emissions.stamps {
-		if stamp.After(returnedAt) {
-			t.Fatalf("event %q was emitted %v after the seed returned", emissions.events[index].T, stamp.Sub(returnedAt))
-		}
+	if late := emissions.lateEvents(); len(late) != 0 {
+		t.Fatalf("event %q was emitted after the seed returned, want nothing", late[0].T)
 	}
 }
 

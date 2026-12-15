@@ -73,13 +73,13 @@ func sessionGitVerb(messages *clitext.Messages, lang languageSource, store *stat
 }
 
 func sessionGitFailures() []failureCause {
-	return append(gitRefusalFailures(),
-		failureCause{errSessionGitDetached, clitext.SessionGitDetached},
-		failureCause{sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
-		failureCause{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
-		failureCause{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
-		failureCause{errSessionGitRead, clitext.SessionGitRead},
-	)
+	return []failureCause{
+		{errSessionGitDetached, clitext.SessionGitDetached},
+		{sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
+		{gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
+		{sessiondiff.ErrGit, clitext.SessionGitNotRepo},
+		{errSessionGitRead, clitext.SessionGitRead},
+	}
 }
 
 func readSessionGit(ctx context.Context, name, dir string, sess state.Session) (sessionGitView, error) {

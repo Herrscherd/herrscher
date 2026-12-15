@@ -6,7 +6,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 type failureCause struct {
@@ -14,13 +13,10 @@ type failureCause struct {
 	key   clitext.Key
 }
 
-func gitRefusalFailures() []failureCause {
-	return []failureCause{
-		{gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
-	}
-}
-
 func localizeFailure(messages *clitext.Messages, language i18n.Language, params clitext.Params, err error, causes []failureCause) error {
+	if failure, found := messages.GitRefusalFailure(language, err); found {
+		return failure
+	}
 	for _, known := range causes {
 		if errors.Is(err, known.cause) {
 			return messages.Failure(language, err, known.key, params)

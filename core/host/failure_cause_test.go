@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -19,9 +20,6 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 		cause  error
 		key    clitext.Key
 	}{
-		{"git", sessionGitFailures(), gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
-		{"changes", sessionChangesFailures(), gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
-		{"revert", sessionRevertFailures(), gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused},
 		{"git", sessionGitFailures(), errSessionGitDetached, clitext.SessionGitDetached},
 		{"git", sessionGitFailures(), sessiondiff.ErrNoBase, clitext.SessionGitNoBase},
 		{"git", sessionGitFailures(), gitref.ErrLooksLikeFlag, clitext.SessionGitBadBase},
@@ -45,5 +43,37 @@ func TestSessionFailuresSayEachCauseInItsOwnWords(t *testing.T) {
 				t.Fatalf("failure = %v, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestSessionFailuresSayEachGitRefusalInItsOwnWords(t *testing.T) {
+	refusals := []struct {
+		cause  error
+		key    clitext.Key
+		params clitext.Params
+	}{
+		{gitenv.WorktreeRedirectError{}, clitext.GitWorktreeRefused, nil},
+		{gitenv.SettingsError{Err: errors.New("unreadable")}, clitext.GitSettingsUnreadable, clitext.Params{clitext.ParamErr: "unreadable"}},
+	}
+	verbs := map[string][]failureCause{
+		"git":     sessionGitFailures(),
+		"changes": sessionChangesFailures(),
+		"revert":  sessionRevertFailures(),
+	}
+	messages := clitext.NewMessages()
+	for verb, causes := range verbs {
+		for _, refusal := range refusals {
+			t.Run(verb+"/"+string(refusal.key), func(t *testing.T) {
+				want, err := messages.Text(i18n.French, refusal.key, refusal.params)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cause := fmt.Errorf("wrapped: %w", fmt.Errorf("%w: %w", sessiondiff.ErrGit, refusal.cause))
+				got := localizeFailure(messages, i18n.French, clitext.Params{clitext.ParamName: "alpha"}, cause, causes)
+				if got == nil || got.Error() != want {
+					t.Fatalf("failure = %v, want %q", got, want)
+				}
+			})
+		}
 	}
 }

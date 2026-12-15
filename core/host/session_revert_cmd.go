@@ -66,16 +66,16 @@ func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *s
 }
 
 func sessionRevertFailures() []failureCause {
-	return append(gitRefusalFailures(),
-		failureCause{errSessionRevertPath, clitext.SessionRevertBadPath},
-		failureCause{errSessionRevertGitDir, clitext.SessionRevertGitDir},
-		failureCause{errSessionRevertBadHash, clitext.SessionRevertBadHash},
-		failureCause{errSessionRevertAbsent, clitext.SessionRevertAbsent},
-		failureCause{errSessionRevertSymlink, clitext.SessionRevertSymlink},
-		failureCause{errSessionRevertUntracked, clitext.SessionRevertUntracked},
-		failureCause{errSessionRevertStale, clitext.SessionRevertStale},
-		failureCause{errSessionRevertFailed, clitext.SessionRevertFailed},
-	)
+	return []failureCause{
+		{errSessionRevertPath, clitext.SessionRevertBadPath},
+		{errSessionRevertGitDir, clitext.SessionRevertGitDir},
+		{errSessionRevertBadHash, clitext.SessionRevertBadHash},
+		{errSessionRevertAbsent, clitext.SessionRevertAbsent},
+		{errSessionRevertSymlink, clitext.SessionRevertSymlink},
+		{errSessionRevertUntracked, clitext.SessionRevertUntracked},
+		{errSessionRevertStale, clitext.SessionRevertStale},
+		{errSessionRevertFailed, clitext.SessionRevertFailed},
+	}
 }
 
 func revertFailureParams(target sessionGitTarget, rawPath string) clitext.Params {

@@ -12,7 +12,7 @@ import (
 
 func TestSessionListCarriesTheBriefOfASubagentApartFromItsTask(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent", Parent: "claude"}}
+	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent", Parent: "lead"}}
 	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
 	for _, e := range []state.TranscriptEntry{
 		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages du client"},

@@ -3751,6 +3751,11 @@
     "other": "la compaction n'a pas abouti à temps"
   },
   {
+    "id": "cli.host.fault.config_fallback",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (config fallback)",
+    "other": "aucun repli n'est prévu pour cette valeur de configuration"
+  },
+  {
     "id": "cli.host.fault.turn_queue_full",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full)",
     "other": "la file du tour s'est remplie avant la réponse du bridge"

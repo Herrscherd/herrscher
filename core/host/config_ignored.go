@@ -1,14 +1,15 @@
 package host
 
 import (
-	"errors"
 	"fmt"
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -19,7 +20,7 @@ const (
 	fallbackAskKey   messageKey = msgConfigFallbackAsk
 )
 
-var errUnknownFallback = errors.New("no fallback branch for this config value")
+var errUnknownFallback = localized.NewSentinel(clitext.HostFaultConfigFallback, "no fallback is defined for this config value")
 
 func fallbackKey(fallback config.Fallback) (messageKey, error) {
 	switch fallback {
@@ -37,7 +38,7 @@ func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource
 	for _, value := range ignored {
 		fallback, err := fallbackKey(value.Fallback)
 		if err != nil {
-			return fmt.Errorf("config key %s: %w", value.Key, err)
+			return fmt.Errorf("%s: %w", value.Key, err)
 		}
 		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,

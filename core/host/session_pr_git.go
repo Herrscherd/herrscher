@@ -23,8 +23,6 @@ const (
 	prGitStderrLimit = 4 << 10
 )
 
-var gitTraceTargetsOff = []string{"GIT_TRACE2=0", "GIT_TRACE2_EVENT=0", "GIT_TRACE2_PERF=0"}
-
 func gitOptionTakesValue(option string) bool {
 	switch option {
 	case "-c", "-C", "--git-dir", "--work-tree", "--namespace":
@@ -145,7 +143,6 @@ func prGit(ctx context.Context, dir string, env []string, args ...string) (strin
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
 	gitenv.Untraced(cmd)
-	cmd.Env = append(cmd.Env, gitTraceTargetsOff...)
 	stderr := newPRGitStderr()
 	cmd.Stderr = stderr
 	out, err := cmd.Output()

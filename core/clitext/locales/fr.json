@@ -3733,7 +3733,7 @@
   {
     "id": "cli.host.fault.not_checkpointable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
-    "other": "n'a aucun point de contrôle : elle ne tourne dans aucun worktree propre"
+    "other": "n'a aucun point de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",

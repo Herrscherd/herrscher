@@ -149,8 +149,8 @@
   },
   {
     "id": "session.not_checkpointable",
-    "description": "A session that runs in no worktree of its own has no checkpoints: Name names the session",
-    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own"
+    "description": "A session that runs in no worktree of its own, is a scratch session, or runs on another host has no checkpoints: Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "session.turn_in_flight",

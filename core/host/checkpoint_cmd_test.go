@@ -139,6 +139,18 @@ func TestCheckpointsRefusesASessionWithNoWorktreeWithItsOwnNotice(t *testing.T) 
 	}
 }
 
+func TestSessionNotCheckpointableRendersInTheCallerLanguage(t *testing.T) {
+	refusal := &sessionNotCheckpointableError{Name: "alpha"}
+	messages := newHostMessages()
+
+	if got, want := refusal.render(messages, i18n.English), `session "alpha" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host`; got != want {
+		t.Errorf("english = %q, want %q", got, want)
+	}
+	if got, want := refusal.render(messages, i18n.French), "la session « alpha » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"; got != want {
+		t.Errorf("french = %q, want %q", got, want)
+	}
+}
+
 func TestRewindRestoresCodeAndRefusesConversation(t *testing.T) {
 	repo := checkpointRepo(t)
 	ctx := context.Background()

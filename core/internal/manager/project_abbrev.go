@@ -21,7 +21,7 @@ func (h *Handler) projectAbbrevSetRun(ctx context.Context, input contracts.Input
 	if parseErr != nil {
 		return contracts.Result{}, &InvalidValueError{Field: abbrevParam, Value: text, Hint: h.text(clitext.ProjectHintAbbrev, nil)}
 	}
-	reply := h.text(clitext.ProjectAbbrevSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamAbbrev: abbrev})
+	reply := h.text(clitext.ProjectAbbrevSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamAbbrev: abbrev.String()})
 	return h.commitAbbrev(ctx, input, project, abbrev, reply)
 }
 
@@ -31,10 +31,10 @@ func (h *Handler) projectAbbrevClearRun(ctx context.Context, input contracts.Inp
 		return contracts.Result{}, err
 	}
 	reply := h.text(clitext.ProjectAbbrevCleared, clitext.Params{clitext.ParamName: project.Name})
-	return h.commitAbbrev(ctx, input, project, "", reply)
+	return h.commitAbbrev(ctx, input, project, state.Abbrev{}, reply)
 }
 
-func (h *Handler) commitAbbrev(ctx context.Context, input contracts.Input, project state.Project, abbrev, reply string) (contracts.Result, error) {
+func (h *Handler) commitAbbrev(ctx context.Context, input contracts.Input, project state.Project, abbrev state.Abbrev, reply string) (contracts.Result, error) {
 	updated := project
 	updated.Abbrev = abbrev
 	return h.commitProjectChange(ctx, input, updated, func(by state.Actor, now time.Time) error {

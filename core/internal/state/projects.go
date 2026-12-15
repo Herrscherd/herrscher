@@ -24,7 +24,7 @@ var (
 type Project struct {
 	ID          string           `json:"id,omitempty"`
 	Name        string           `json:"name"`
-	Abbrev      string           `json:"abbrev,omitempty"`
+	Abbrev      Abbrev           `json:"abbrev,omitzero"`
 	Repos       []string         `json:"repos"`
 	Members     []ProjectMember  `json:"members,omitempty"`
 	Hosts       []string         `json:"hosts,omitempty"`

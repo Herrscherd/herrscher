@@ -10,8 +10,8 @@ import (
 
 func TestCheckIdentityRoundTripsThroughTheWire(t *testing.T) {
 	snapshot := Snapshot{Checks: []Check{
-		{Group: GroupGateways, Name: "discord", DisplayName: "Discord", Logo: "discord", Report: contracts.ProbeReport{State: contracts.HealthOK}},
-		{Group: GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+		{Group: GroupGateways, Name: "gateway-one", DisplayName: "Gateway One", Logo: "gateway-one", Report: contracts.ProbeReport{State: contracts.HealthOK}},
+		{Group: GroupBackends, Name: "backend-one", Report: contracts.ProbeReport{State: contracts.HealthOK}},
 	}}
 	raw, err := Encode(snapshot)
 	if err != nil {
@@ -21,8 +21,8 @@ func TestCheckIdentityRoundTripsThroughTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := decoded.Checks[0]; got.DisplayName != "Discord" || got.Logo != "discord" {
-		t.Fatalf("identity = %q/%q after the wire, want Discord/discord", got.DisplayName, got.Logo)
+	if got := decoded.Checks[0]; got.DisplayName != "Gateway One" || got.Logo != "gateway-one" {
+		t.Fatalf("identity = %q/%q after the wire, want Gateway One/gateway-one", got.DisplayName, got.Logo)
 	}
 	if got := decoded.Checks[1]; got.DisplayName != "" || got.Logo != "" {
 		t.Fatalf("undeclared identity = %q/%q, want empty", got.DisplayName, got.Logo)
@@ -30,7 +30,7 @@ func TestCheckIdentityRoundTripsThroughTheWire(t *testing.T) {
 }
 
 func TestUndeclaredIdentityLeavesNoFieldOnTheWire(t *testing.T) {
-	raw, err := Encode(Snapshot{Checks: []Check{{Group: GroupBackends, Name: "claude", Report: contracts.ProbeReport{State: contracts.HealthOK}}}})
+	raw, err := Encode(Snapshot{Checks: []Check{{Group: GroupBackends, Name: "backend-one", Report: contracts.ProbeReport{State: contracts.HealthOK}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

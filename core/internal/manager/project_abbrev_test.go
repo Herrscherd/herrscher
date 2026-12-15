@@ -39,13 +39,28 @@ func TestProjectAbbrevIsSetShownAndCleared(t *testing.T) {
 	}
 }
 
+func TestProjectAbbrevLowercaseIsStoredUppercase(t *testing.T) {
+	h, _, _ := projectFixture(t, t.TempDir())
+	ctx := localCtx()
+	if _, err := h.projectCreateRun(ctx, args("name", "herrscher")); err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.projectAbbrevSetRun(ctx, jsonArgs("project", "herrscher", "abbrev", "hr"))
+	if err != nil {
+		t.Fatalf("set hr: %v", err)
+	}
+	if got, want := jsonBody(t, res), `{"name":"herrscher","abbrev":"HR","repos":[]}`; got != want {
+		t.Fatalf("set hr --json = %s, want %s", got, want)
+	}
+}
+
 func TestProjectAbbrevRefusesMalformedValues(t *testing.T) {
 	h, _, _ := projectFixture(t, t.TempDir())
 	ctx := localCtx()
 	if _, err := h.projectCreateRun(ctx, args("name", "neublox")); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"", "nb", "NBX1", "TOOLONG", "N B"} {
+	for _, bad := range []string{"", "NBX1", "TOOLONG", "N B", "N-", "É", "1"} {
 		_, err := h.projectAbbrevSetRun(ctx, args("project", "neublox", "abbrev", bad))
 		if _, refused := errors.AsType[*InvalidValueError](err); !refused {
 			t.Fatalf("abbrev %q: got %v, want an InvalidValueError", bad, err)
@@ -53,10 +68,34 @@ func TestProjectAbbrevRefusesMalformedValues(t *testing.T) {
 	}
 }
 
-func TestProjectAbbrevParseAcceptsOneToThreeUppercaseLetters(t *testing.T) {
-	for _, good := range []string{"K", "KM", "KMD"} {
-		if _, err := state.ParseAbbrev(good); err != nil {
-			t.Fatalf("ParseAbbrev(%q): %v", good, err)
+func TestProjectAbbrevParseKeepsOneToThreeASCIILettersInUppercase(t *testing.T) {
+	for good, want := range map[string]string{"K": "K", "km": "KM", "KmD": "KMD"} {
+		abbrev, err := state.ParseAbbrev(good)
+		if err != nil || abbrev.String() != want {
+			t.Fatalf("ParseAbbrev(%q) = %q, %v, want %q", good, abbrev.String(), err, want)
 		}
+	}
+}
+
+func TestAReadOnlyMemberCannotSetOrClearTheAbbreviation(t *testing.T) {
+	h, st := governedShop(t)
+	if _, err := h.projectAbbrevSetRun(asPrincipal("chat:1"), args("project", "shop", "abbrev", "SH")); err != nil {
+		t.Fatalf("an admin sets the abbreviation: %v", err)
+	}
+
+	_, err := h.projectAbbrevSetRun(asPrincipal("chat:2"), args("project", "shop", "abbrev", "XX"))
+	if !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member sets the abbreviation: got %v, want ErrProjectRole", err)
+	}
+	_, err = h.projectAbbrevSetRun(asPrincipal("chat:2"), args("project", "shop", "abbrev", "not valid"))
+	if !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member with a malformed value: got %v, want the role refusal first", err)
+	}
+	_, err = h.projectAbbrevClearRun(asPrincipal("chat:2"), args("project", "shop"))
+	if !errors.Is(err, state.ErrProjectRole) {
+		t.Fatalf("a read-only member clears the abbreviation: got %v, want ErrProjectRole", err)
+	}
+	if got := mustProject(t, st, "shop").Abbrev.String(); got != "SH" {
+		t.Fatalf("abbrev = %q after the refusals, want SH", got)
 	}
 }

@@ -49,10 +49,7 @@ func (s *State) RemoveApprovalRule(rendered string) (bool, error) {
 // this file returns, instead of keeping a second copy of it that could drift.
 const DefaultApprovalWait = 5 * time.Minute
 
-// ApprovalWait is the configured wait, or five minutes. No verb writes the
-// field: it is edited by hand in state.json, so anything unparseable or
-// negative is answered with the default here rather than refused at a door
-// there is none of.
+// ApprovalWait is the configured wait, or DefaultApprovalWait when none usable is stored.
 func (s *State) ApprovalWait() time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()

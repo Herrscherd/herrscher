@@ -50,3 +50,17 @@ func TestSessionTakesTheDaemonApprovalModeWhenNoneIsGiven(t *testing.T) {
 		t.Fatalf("approvals = %q, want the daemon default accept-edits", sess.Approvals)
 	}
 }
+
+func TestSessionExplicitZeroCostCapMeansNoCapAndOutranksTheDaemonDefault(t *testing.T) {
+	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	createBanyanRin(t, h)
+	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, SessionCost: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {
+		t.Fatal(err)
+	}
+	if sess, _ := st.FindSession("fresh"); sess.CostCap != 0 {
+		t.Fatalf("session cost cap = %v, want no cap (0) given explicitly", sess.CostCap)
+	}
+}

@@ -11375,6 +11375,11 @@
     "other": "default session cost cap of new sessions, 0 for none"
   },
   {
+    "id": "cli.host.execution.smart_no_backend",
+    "description": "Reply of a host command, approve defaults, appended when the default mode is smart and no risk model is configured",
+    "other": "the default mode is smart, but no LLM backend is configured to rate calls: until one exists, smart decides like ask, so a call that no rule names runs without asking"
+  },
+  {
     "id": "cli.host.execution.defaults",
     "description": "Reply of a host command, approve defaults, the execution defaults in force; Wait is the approval wait, Mode the default mode, Cost the session cost cap",
     "other": "approval wait {{.Wait}}, default mode {{.Mode}}, default session cost cap {{.Cost}} (0 means no cap)"

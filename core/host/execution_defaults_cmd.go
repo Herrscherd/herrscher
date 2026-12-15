@@ -28,9 +28,16 @@ func (e *invalidExecutionError) Error() string {
 }
 
 type executionDefaultsJSON struct {
-	Wait        string  `json:"wait"`
-	Mode        string  `json:"mode"`
-	SessionCost float64 `json:"session_cost"`
+	Wait           string  `json:"wait"`
+	Mode           string  `json:"mode"`
+	SessionCost    float64 `json:"session_cost"`
+	WaitMin        string  `json:"wait_min"`
+	WaitMax        string  `json:"wait_max"`
+	SessionCostMax float64 `json:"session_cost_max"`
+}
+
+func approvalWaitCeiling() time.Duration {
+	return min(bridgeDeskBound(), hookDeskBound())
 }
 
 func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
@@ -50,19 +57,32 @@ func approveDefaultsVerb(cliMessages *clitext.Messages, lang languageSource, sto
 			if !wantsExecutionChange(input) {
 				return cli.Data(renderExecutionDefaults(cliMessages, operator, store.ExecutionDefaults(), input.JSON))
 			}
-			next, err := executionChange(cliMessages, operator, store.ExecutionDefaults(), input)
+			next, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
+				return executionChange(cliMessages, operator, current, input)
+			})
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			if saveErr := store.SetExecutionDefaults(next); saveErr != nil {
-				return contracts.Result{}, saveErr
+			logExecutionChange(store, next)
+			reply, err := renderExecutionDefaults(cliMessages, operator, next, input.JSON)
+			if err == nil && !input.JSON && setsSmartMode(input) && !riskModelConfigured() {
+				reply += "\n" + replyText(cliMessages, operator).Text(clitext.HostExecutionSmartNoBackend, nil)
 			}
-			return cli.Data(renderExecutionDefaults(cliMessages, operator, next, input.JSON))
+			return cli.Data(reply, err)
 		})
+}
+
+func logExecutionChange(store *state.State, next state.ExecutionDefaults) {
+	store.Log().Info("approval defaults changed", "wait", next.ApprovalWait.String(), "mode", next.Mode, "session_cost", next.SessionCost)
 }
 
 func wantsExecutionChange(input contracts.Input) bool {
 	return input.Get("wait") != "" || input.Get("mode") != "" || input.Get("session-cost") != ""
+}
+
+func setsSmartMode(input contracts.Input) bool {
+	mode, ok := approval.ParseMode(input.Get("mode"))
+	return ok && mode == approval.ModeSmart
 }
 
 func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current state.ExecutionDefaults, input contracts.Input) (state.ExecutionDefaults, error) {
@@ -73,16 +93,17 @@ func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current 
 			return state.ExecutionDefaults{}, executionFault(cliMessages, lang, clitext.HostFaultExecutionWait, clitext.Params{
 				clitext.ParamValue: raw,
 				clitext.ParamMin:   state.MinApprovalWait.String(),
-				clitext.ParamMax:   state.MaxApprovalWait.String(),
+				clitext.ParamMax:   approvalWaitCeiling().String(),
 			}, err)
 		}
 		next.ApprovalWait = wait
 	}
 	if raw := input.Get("mode"); raw != "" {
-		if _, ok := approval.ParseMode(raw); !ok {
+		mode, ok := approval.ParseMode(raw)
+		if !ok {
 			return state.ExecutionDefaults{}, unknownApproveModeError(cliMessages, lang, raw)
 		}
-		next.Mode = raw
+		next.Mode = mode.String()
 	}
 	if raw := input.Get("session-cost"); raw != "" {
 		cost, err := parseSessionCost(raw)
@@ -99,7 +120,7 @@ func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current 
 
 func parseApprovalWait(raw string) (time.Duration, error) {
 	wait, err := time.ParseDuration(raw)
-	if err != nil || wait < state.MinApprovalWait || wait > state.MaxApprovalWait {
+	if err != nil || wait < state.MinApprovalWait || wait > approvalWaitCeiling() {
 		return 0, &invalidExecutionError{Field: "wait", Value: raw}
 	}
 	return wait, nil
@@ -124,7 +145,14 @@ func renderExecutionDefaults(cliMessages *clitext.Messages, lang i18n.Language, 
 	}
 	wait := defaults.ApprovalWait.String()
 	if asJSON {
-		encoded, err := json.Marshal(executionDefaultsJSON{Wait: wait, Mode: mode, SessionCost: defaults.SessionCost})
+		encoded, err := json.Marshal(executionDefaultsJSON{
+			Wait:           wait,
+			Mode:           mode,
+			SessionCost:    defaults.SessionCost,
+			WaitMin:        state.MinApprovalWait.String(),
+			WaitMax:        approvalWaitCeiling().String(),
+			SessionCostMax: state.MaxSessionCost,
+		})
 		return string(encoded), err
 	}
 	return replyText(cliMessages, lang).Text(clitext.HostExecutionDefaults, clitext.Params{

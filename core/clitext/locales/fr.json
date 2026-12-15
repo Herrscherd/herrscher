@@ -11375,6 +11375,11 @@
     "other": "plafond de dépense par session par défaut des nouvelles sessions, 0 pour aucun"
   },
   {
+    "id": "cli.host.execution.smart_no_backend",
+    "description": "Reply of a host command, approve defaults, appended when the default mode is smart and no risk model is configured",
+    "other": "le mode par défaut est smart, mais aucun backend LLM n'est configuré pour évaluer les appels : tant qu'il n'en existe pas, smart décide comme ask, donc un appel qu'aucune règle ne nomme s'exécute sans demander"
+  },
+  {
     "id": "cli.host.execution.defaults",
     "description": "Réponse d'une commande hôte, approve defaults, les réglages en vigueur; Wait est le délai d'approbation, Mode le mode par défaut, Cost le plafond de dépense par session",
     "other": "délai d'approbation {{.Wait}}, mode par défaut {{.Mode}}, plafond de dépense par session {{.Cost}} (0 : pas de plafond)"

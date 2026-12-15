@@ -9,6 +9,7 @@ const (
 	HostFaultExecutionWait      = "cli.host.fault.execution_wait"
 	HostFaultExecutionCost      = "cli.host.fault.execution_cost"
 	HostFaultExecutionSession   = "cli.host.fault.execution_session"
+	HostExecutionSmartNoBackend = "cli.host.execution.smart_no_backend"
 	ParamMin                    = "Min"
 )
 
@@ -22,5 +23,6 @@ func executionKeys() map[Key][]string {
 		HostFaultExecutionWait:      {ParamValue, ParamMin, ParamMax},
 		HostFaultExecutionCost:      {ParamValue, ParamMax},
 		HostFaultExecutionSession:   nil,
+		HostExecutionSmartNoBackend: nil,
 	}
 }

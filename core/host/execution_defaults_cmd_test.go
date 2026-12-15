@@ -1,12 +1,16 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log/slog"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,39 +30,79 @@ func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
 	}
 }
 
+func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	reg, _ := approveRegOn(t, path, i18n.English, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", "10m", "--mode", "accept-edits", "--session-cost", "12.5"}); err != nil {
+		t.Fatalf("approve defaults: %v", err)
+	}
+	reloaded, err := state.LoadState(path)
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5}
+	if got := reloaded.ExecutionDefaults(); got != want {
+		t.Fatalf("after a reload the defaults are %+v, want %+v", got, want)
+	}
+}
+
 func TestApproveDefaultsJSONAnswersTheEffectiveDefaults(t *testing.T) {
 	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--json"}))
 	if err != nil {
 		t.Fatalf("approve defaults --json: %v", err)
 	}
-	want := `{"wait":"5m0s","mode":"ask","session_cost":0}`
+	want := `{"wait":"5m0s","mode":"ask","session_cost":0,"wait_min":"1m0s","wait_max":"13m30s","session_cost_max":1000}`
 	if out != want {
 		t.Fatalf("answered %q, want %q", out, want)
 	}
 }
 
-func TestApproveDefaultsRefusesOutOfBoundsValuesInFrench(t *testing.T) {
-	reg, st := approveRegIn(t, i18n.French, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	refused := [][]string{
-		{"approve", "defaults", "--wait", "2s"},
-		{"approve", "defaults", "--wait", "90h"},
-		{"approve", "defaults", "--wait", "soon"},
-		{"approve", "defaults", "--session-cost", "-1"},
-		{"approve", "defaults", "--session-cost", "NaN"},
-		{"approve", "defaults", "--session-cost", "5000"},
+func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
+	cases := []struct {
+		lang i18n.Language
+		word string
+	}{
+		{i18n.English, "invalid"},
+		{i18n.French, "invalide"},
 	}
-	for _, argv := range refused {
-		_, err := reg.Dispatch(context.Background(), argv)
-		if err == nil {
-			t.Fatalf("%v must be refused", argv)
+	for _, c := range cases {
+		reg, st := approveRegIn(t, c.lang, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+		refused := [][]string{
+			{"approve", "defaults", "--wait", "2s"},
+			{"approve", "defaults", "--wait", "90h"},
+			{"approve", "defaults", "--wait", "soon"},
+			{"approve", "defaults", "--session-cost", "-1"},
+			{"approve", "defaults", "--session-cost", "NaN"},
+			{"approve", "defaults", "--session-cost", "5000"},
 		}
-		if !strings.Contains(err.Error(), "invalide") {
-			t.Fatalf("%v refused with %q, want the French text", argv, err)
+		for _, argv := range refused {
+			_, err := reg.Dispatch(context.Background(), argv)
+			if err == nil {
+				t.Fatalf("%v must be refused", argv)
+			}
+			if !strings.Contains(err.Error(), c.word) {
+				t.Fatalf("%v refused with %q, want the %v text containing %q", argv, err, c.lang, c.word)
+			}
+		}
+		if got := st.ExecutionDefaults(); got != (state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait}) {
+			t.Fatalf("a refused write changed the defaults: %+v", got)
 		}
 	}
-	if got := st.ExecutionDefaults(); got != (state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait}) {
-		t.Fatalf("a refused write changed the defaults: %+v", got)
+}
+
+func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
+	reg, st := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	ceiling := approvalWaitCeiling()
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", ceiling.String()}); err != nil {
+		t.Fatalf("the ceiling %v must be accepted: %v", ceiling, err)
+	}
+	if got := st.ExecutionDefaults().ApprovalWait; got != ceiling {
+		t.Fatalf("wait = %v, want the ceiling %v", got, ceiling)
+	}
+	over := (ceiling + time.Second).String()
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", over}); err == nil {
+		t.Fatalf("%v is above the ceiling and must be refused", over)
 	}
 }
 
@@ -80,5 +124,33 @@ func TestApproveDefaultsRefusesAnUnknownModeWithoutChangingIt(t *testing.T) {
 	}
 	if got := st.ExecutionDefaults().Mode; got != "" {
 		t.Fatalf("mode = %q after a refused write, want none", got)
+	}
+}
+
+func TestApproveDefaultsWarnsWhenSmartHasNoBackend(t *testing.T) {
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	out, err := cli.Plain(reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "smart"}))
+	if err != nil {
+		t.Fatalf("approve defaults --mode smart: %v", err)
+	}
+	if !strings.Contains(out, "decides like ask") {
+		t.Fatalf("answered %q, want the smart without backend warning", out)
+	}
+}
+
+func TestApproveDefaultsLogsEveryChange(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	reg, _ := approveReg(t, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
+		t.Fatalf("approve defaults: %v", err)
+	}
+	if !strings.Contains(logged.String(), "approval defaults changed") || !strings.Contains(logged.String(), "accept-edits") {
+		t.Fatalf("the change left no trace in the daemon log: %q", logged.String())
 	}
 }

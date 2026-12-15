@@ -324,6 +324,7 @@ func readState(path string, opts ...Option) (*State, error) {
 	if err := fresh.decode(buf); err != nil {
 		return nil, err
 	}
+	fresh.revalidateExecutionDefaults()
 	fresh.AccessGrants = liveGrants(fresh.AccessGrants, time.Now())
 	if err := fresh.checkRolesLocked(path); err != nil {
 		return nil, err

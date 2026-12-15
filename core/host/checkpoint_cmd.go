@@ -105,7 +105,7 @@ func addCheckpointVerbs(cliMessages *clitext.Messages, lang languageSource, sess
 }
 
 func checkpointsVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.Cmd {
-	return contracts.New(nsSession, verbCheckpoints).
+	return contracts.New(nsSession, verbCheckpoints).Reads().
 		Help(clitext.CmdHelpSessionCheckpoints).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -131,6 +131,7 @@ func marshalJSON[T any](value T) (string, error) {
 
 func rewindVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.Cmd {
 	return contracts.New(nsSession, verbRewind).
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionRewind).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).
@@ -199,6 +200,7 @@ func restartWithConversation(ctx context.Context, messages *hostMessages, name, 
 
 func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, verbUndo).
+		Access(nsSession, contracts.LevelAdmin).
 		Help(clitext.CmdHelpSessionUndo).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -220,6 +222,7 @@ func undoVerb(messages *hostMessages, cliMessages *clitext.Messages, lang langua
 
 func forkVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbFork).
+		Access(nsSession, contracts.LevelWrite).
 		Help(clitext.CmdHelpSessionFork).
 		Param(paramName, clitext.CmdParamSessionForkName, true).
 		ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).

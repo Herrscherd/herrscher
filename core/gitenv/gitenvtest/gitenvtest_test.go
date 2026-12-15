@@ -33,6 +33,7 @@ func TestIsolateConfigHidesTheHomeConfiguration(t *testing.T) {
 	if err := os.Unsetenv("GIT_CONFIG_GLOBAL"); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if dir, err := os.UserHomeDir(); err != nil || dir == home {
 		t.Fatalf("UserHomeDir = %q, %v: want a directory other than the original home", dir, err)
 	}

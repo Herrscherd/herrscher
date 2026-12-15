@@ -103,7 +103,7 @@ func buildOrRestore(ctx context.Context, messages *clitext.Messages, errOut *err
 		}
 	}
 	if err := swapBinary(target); err != nil {
-		errOut.Println(causedFailure(messages, err, clitext.ServiceWriteFailed, clitext.Params{clitext.ParamPath: target}))
+		errOut.Println(causedFailure(messages, err, clitext.ManageWriteFailed, clitext.Params{clitext.ParamPath: target}))
 		restoreAfterFailedBuild(messages, errOut, dir, saved)
 		return 1
 	}

@@ -62,7 +62,7 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); err != nil {
@@ -94,7 +94,7 @@ func TestAnEmptyPrincipalCannotScheduleEvenOnAnOpenProject(t *testing.T) {
 	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{}); !errors.Is(err, state.ErrCallerUnlinked) {

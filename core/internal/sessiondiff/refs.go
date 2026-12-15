@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os/exec"
 	"strings"
 
@@ -44,5 +43,5 @@ func probe(ctx context.Context, dir string, args ...string) (string, bool, error
 	if errors.As(err, &exit) && exit.ExitCode() == 1 {
 		return "", false, nil
 	}
-	return "", false, fmt.Errorf("%w: git %s: %s", ErrGit, args[0], strings.TrimSpace(stderr.String()))
+	return "", false, gitFailure(args[0], strings.TrimSpace(stderr.String()), err)
 }

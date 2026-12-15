@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -61,8 +60,8 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		runDir = place.repo
 	}
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
-	sess.Person = actor.Person
-	sess.Guest = h.openedByGuest(ctx)
+	sess.Guest = actor.Guest
+	sess.Person = actor.SessionOwner()
 	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
 	if err != nil {
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
@@ -80,7 +79,6 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		}
 		return contracts.Result{}, h.failure(clitext.HostErrPersist, clitext.Params{clitext.ParamErr: err.Error()}, err)
 	}
-	h.registerProject(place.project)
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
 	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)
@@ -116,15 +114,6 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 		notices = append(notices, notice)
 	}
 	return notices
-}
-
-func (h *Handler) openedByGuest(ctx context.Context) bool {
-	principal := contracts.PrincipalFrom(ctx)
-	if principal == "" || principal == authz.LocalPrincipal || strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
-		return false
-	}
-	_, linked := h.st.PersonOf(principal)
-	return !linked
 }
 
 func (h *Handler) actorOfCaller(ctx context.Context) (state.Actor, error) {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -46,6 +47,8 @@ const uploadArchiveSegment = "uploadarchive"
 const gitlinkMode = "160000"
 
 const hooksKey = "core.hooksPath"
+
+const worktreeKey = "core.worktree"
 
 const templateDirKey = "init.templateDir"
 
@@ -210,11 +213,17 @@ func (state *hardening) apply(ctx context.Context, dir string, args []string, ve
 	case runsConfiguredCommands(args[verb:]):
 		return state.configured(ctx, dir, args, verb)
 	case isLocalVerb(args[verb]):
+		if err := refuseLocalRedirect(ctx, dir, args, verb); err != nil {
+			return err
+		}
 		if err := refuseProgramOptions(args[verb], args[verb+1:]); err != nil {
 			return err
 		}
 		state.variables = append(state.variables, noLazyFetchVariable)
 	default:
+		if err := refuseLocalRedirect(ctx, dir, args, verb); err != nil {
+			return err
+		}
 		return refuseProgramOptions(args[verb], args[verb+1:])
 	}
 	return nil
@@ -379,7 +388,11 @@ func listOwnEntries(ctx context.Context, dir string, globals []string) ([]entry,
 		}
 		return nil, SettingsError{Err: err}
 	}
-	return parseEntries(out), nil
+	entries := parseEntries(out)
+	if err := refuseWorktreeRedirect(dir, globals, entries); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 func listSubmoduleEntries(ctx context.Context, dir string, globals []string, depth int) ([]entry, error) {
@@ -537,6 +550,170 @@ func submoduleUpdateValue(entries []entry, key string) string {
 		return "checkout"
 	}
 	return values[len(values)-1]
+}
+
+// WorktreeRedirectError refuses a command in a repository whose configuration sets core.worktree to a directory other than its own.
+type WorktreeRedirectError struct{}
+
+func (WorktreeRedirectError) Error() string {
+	return "refused: the repository sets core.worktree, which would run git on another directory"
+}
+
+func worktreeFreeVerbs() []string {
+	return []string{cloneVerb, "init", configVerb}
+}
+
+func refuseLocalRedirect(ctx context.Context, dir string, args []string, verb int) error {
+	if slices.Contains(worktreeFreeVerbs(), args[verb]) {
+		return nil
+	}
+	_, err := listOwnEntries(ctx, dir, args[:verb])
+	return err
+}
+
+func refuseWorktreeRedirect(dir string, globals []string, entries []entry) error {
+	redirects := worktreeRedirects(entries)
+	if len(redirects) == 0 {
+		return nil
+	}
+	gitDir, top, err := ownLocations(dir, globals)
+	if err != nil {
+		return err
+	}
+	for _, value := range redirects {
+		if resolvedPath(redirectTarget(gitDir, value)) != resolvedPath(top) {
+			return WorktreeRedirectError{}
+		}
+	}
+	return nil
+}
+
+func worktreeRedirects(entries []entry) []string {
+	var values []string
+	for _, current := range entries {
+		if isLocal(current.scope) && strings.EqualFold(current.key, worktreeKey) {
+			values = append(values, current.value)
+		}
+	}
+	return values
+}
+
+const (
+	gitMarker      = ".git"
+	maxGitFileSize = 4 << 10
+)
+
+func ownLocations(dir string, globals []string) (string, string, error) {
+	start, err := filepath.Abs(startDirectory(dir, globals))
+	if err != nil {
+		return "", "", SettingsError{Err: err}
+	}
+	for current := start; ; current = filepath.Dir(current) {
+		marker := filepath.Join(current, gitMarker)
+		if info, statErr := os.Stat(marker); statErr == nil {
+			gitDir, err := gitDirOf(marker, info, current)
+			return gitDir, current, err
+		}
+		if filepath.Dir(current) == current {
+			return "", "", WorktreeRedirectError{}
+		}
+	}
+}
+
+func startDirectory(dir string, globals []string) string {
+	for position := 0; position+1 < len(globals); position++ {
+		if globals[position] == "-C" {
+			dir = redirectTarget(dir, globals[position+1])
+		}
+	}
+	return dir
+}
+
+func gitDirOf(marker string, info fs.FileInfo, top string) (string, error) {
+	if info.IsDir() {
+		return resolvedPath(marker), nil
+	}
+	content, err := readMarker(top)
+	if err != nil {
+		return "", markerError(err)
+	}
+	target, found := strings.CutPrefix(strings.TrimSpace(string(content)), "gitdir:")
+	if !found {
+		return "", WorktreeRedirectError{}
+	}
+	return resolvedPath(redirectTarget(top, strings.TrimSpace(target))), nil
+}
+
+func markerError(err error) error {
+	if _, refused := errors.AsType[WorktreeRedirectError](err); refused {
+		return err
+	}
+	return SettingsError{Err: err}
+}
+
+func readMarker(top string) ([]byte, error) {
+	root, err := os.OpenRoot(top)
+	if err != nil {
+		return nil, err
+	}
+	content, err := readMarkerIn(root)
+	return content, errors.Join(err, root.Close())
+}
+
+func readMarkerIn(root *os.Root) ([]byte, error) {
+	info, err := root.Stat(gitMarker)
+	if err != nil {
+		return nil, err
+	}
+	if markerErr := checkMarkerFile(info); markerErr != nil {
+		return nil, markerErr
+	}
+	file, err := root.Open(gitMarker)
+	if err != nil {
+		return nil, err
+	}
+	content, err := readOpenMarker(file)
+	return content, errors.Join(err, file.Close())
+}
+
+func readOpenMarker(file *os.File) ([]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if markerErr := checkMarkerFile(info); markerErr != nil {
+		return nil, markerErr
+	}
+	content, err := io.ReadAll(io.LimitReader(file, maxGitFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(content) > maxGitFileSize {
+		return nil, WorktreeRedirectError{}
+	}
+	return content, nil
+}
+
+func checkMarkerFile(info fs.FileInfo) error {
+	if !info.Mode().IsRegular() || info.Size() > maxGitFileSize {
+		return WorktreeRedirectError{}
+	}
+	return nil
+}
+
+func redirectTarget(gitDir, value string) string {
+	if filepath.IsAbs(value) {
+		return value
+	}
+	return filepath.Join(gitDir, value)
+}
+
+func resolvedPath(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return resolved
 }
 
 // UploadPackRefusalError refuses a command that would run the transport program named by Key.

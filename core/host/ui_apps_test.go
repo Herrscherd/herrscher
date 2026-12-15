@@ -516,7 +516,7 @@ func TestUIAppsBindOnlyToVerbsOpenToEveryInterfaceInTheRegistry(t *testing.T) {
 func TestUIAppsAreNotServedToSessions(t *testing.T) {
 	stateDir := t.TempDir()
 	store := uiTestPeople(t, stateDir)
-	if err := store.AddSession(state.Session{Name: "revue", ChannelID: "c1", Person: "alex"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "revue", ChannelID: "c1", Person: "alex"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	verbs := uiTestVerbs(t, stateDir, store, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))

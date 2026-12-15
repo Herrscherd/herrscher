@@ -120,7 +120,6 @@ func (r *reviewLoop) expect(name string, number int, entry reviewloop.Pending) (
 			Marks:   view.Marks,
 			Own:     view.Own,
 			Pending: reviewloop.Expect(view.Pending, recorded, recorded.PostedAt),
-			Legacy:  view.Legacy,
 		}
 	})
 	if err != nil {
@@ -137,7 +136,6 @@ func (r *reviewLoop) forget(name string, number int, entry reviewloop.Pending) e
 			Marks:   view.Marks,
 			Own:     view.Own,
 			Pending: reviewloop.Forget(view.Pending, entry),
-			Legacy:  view.Legacy,
 		}
 	})
 }
@@ -190,12 +188,8 @@ func (r *reviewLoop) observe(ctx context.Context, name string, client contracts.
 
 func (r *reviewLoop) plan(threads []contracts.ReviewThread, stored state.ReviewPosition, number int) reviewloop.Batch {
 	view := stored.ForRequest(number)
-	marks := view.Marks
-	if view.Legacy != nil {
-		marks = reviewloop.Initialise(threads, view.Legacy)
-	}
 	own, _ := reviewloop.Settle(threads, view.Own, view.Pending, r.clock())
-	return reviewloop.Plan(threads, marks, own, r.trust)
+	return reviewloop.Plan(threads, view.Marks, own, r.trust)
 }
 
 func (r *reviewLoop) commit(threads []contracts.ReviewThread, number int, batch reviewloop.Batch) func(state.ReviewPosition) state.ReviewPosition {

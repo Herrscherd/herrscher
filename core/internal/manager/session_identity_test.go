@@ -14,7 +14,7 @@ import (
 
 func TestSessionListJSONCarriesIncarnation(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	persisted, ok := st.FindSession("demo")

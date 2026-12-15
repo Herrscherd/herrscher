@@ -256,7 +256,7 @@ func isDecision(decision string) bool {
 }
 
 func stateRefusalText(messages *hostMessages, lang i18n.Language, err error) string {
-	if text, ok := stateFormatText(clitext.NewMessages(), lang, err); ok {
+	if text, ok := storedInstanceText(clitext.NewMessages(), lang, err); ok {
 		return text
 	}
 	return errorTextIn(messages, lang, err)

@@ -50,7 +50,7 @@ type rollbackCase struct {
 
 func seedPeople(s *State) error { return s.AddPerson(Person{ID: "alice"}) }
 
-func seedLead(s *State) error { return s.AddSession(Session{Name: "lead", ChannelID: "1"}) }
+func seedLead(s *State) error { return s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil) }
 
 func liveIDs(ids ...string) func() (map[string]bool, error) {
 	return func() (map[string]bool, error) {

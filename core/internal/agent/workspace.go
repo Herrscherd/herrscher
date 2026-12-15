@@ -477,7 +477,7 @@ func commitWorkspace(home homeFS, prepared preparedWorkspace, accepted map[strin
 	if err := checkFootprints(home, relsOf(guarded), accepted); err != nil {
 		return err
 	}
-	recorded, err := readMergeFootprints(home, prepared.merged)
+	recorded, err := readFootprints(home)
 	if err != nil {
 		return err
 	}
@@ -577,7 +577,7 @@ func RecordProviderFiles(worktree string) error {
 			recorded.Validated[rel] = footprintOf(content)
 			delete(recorded.Pending, rel)
 		}
-		if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 && len(recorded.Merged) == 0 && recorded.Settings == nil {
+		if len(recorded.Validated) == 0 && len(recorded.Pending) == 0 && len(recorded.Merged) == 0 {
 			return home.remove(footprintFile)
 		}
 		return writeFootprints(home, recorded)

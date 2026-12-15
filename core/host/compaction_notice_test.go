@@ -131,7 +131,7 @@ func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacté"})
 	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "compacté" {
-		t.Fatalf("compaction_done text = %q, want the legacy note", done.Text)
+		t.Fatalf("compaction_done text = %q, want the note", done.Text)
 	}
 }
 
@@ -251,7 +251,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	name := "lang-" + newTurnID()
-	if err := store.AddSession(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	h := newHub(

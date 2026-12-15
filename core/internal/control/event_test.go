@@ -3,6 +3,7 @@ package control
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -52,14 +53,15 @@ func TestWriteEventOneLinePerEvent(t *testing.T) {
 	}
 }
 
-func TestScanLegacyBareValueBecomesPick(t *testing.T) {
+func TestScanRejectsABareLine(t *testing.T) {
 	r := strings.NewReader("2\n")
-	var got []contracts.Event
-	if err := ScanEvents(r, func(e contracts.Event) error { got = append(got, e); return nil }); err != nil {
-		t.Fatal(err)
+	called := false
+	err := ScanEvents(r, func(contracts.Event) error { called = true; return nil })
+	if !errors.Is(err, ErrMalformedEventLine) {
+		t.Fatalf("ScanEvents of a bare line = %v, want ErrMalformedEventLine", err)
 	}
-	if len(got) != 1 || got[0].T != eventwire.EventPick || got[0].Value != "2" {
-		t.Fatalf("legacy bare value decoded as %+v, want a single pick with value 2", got)
+	if called {
+		t.Fatal("fn was called for a bare line, want it refused as a protocol error")
 	}
 }
 

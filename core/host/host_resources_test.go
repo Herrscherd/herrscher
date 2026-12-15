@@ -32,7 +32,7 @@ func (resourcesRunner) Describe() string { return "fake" }
 
 func TestProbeRecordsTheCPUAndRAMOfAReachableHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
 		t.Fatal(err)
 	}
 	host, _ := st.FindHost("build1")
@@ -48,7 +48,7 @@ func TestProbeRecordsTheCPUAndRAMOfAReachableHost(t *testing.T) {
 
 func TestHostListShowsTheCPUAndRAMOfAHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, false)
@@ -62,7 +62,7 @@ func TestHostListShowsTheCPUAndRAMOfAHost(t *testing.T) {
 
 func TestHostListSaysWhenTheCPUAndRAMWereNeverMeasured(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1"}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, false)
@@ -76,7 +76,7 @@ func TestHostListSaysWhenTheCPUAndRAMWereNeverMeasured(t *testing.T) {
 
 func TestHostListJSONCarriesTheCPUAndRAMOfAHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
+	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := listHosts(clitext.NewMessages(), testLanguage()(), st, true)
@@ -107,7 +107,7 @@ func (unreadableResourcesRunner) Command(ctx context.Context, _ string, argv ...
 }
 
 func TestProbeWarnsWhenTheCPUAndRAMCannotBeRead(t *testing.T) {
-	host := state.Host{Name: "build1", SSH: "me@build1"}
+	host := state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}
 	probe := probeHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage()(), host, unreadableResourcesRunner{}, 0)
 	notes := strings.Join(probe.notes, "\n")
 	if !strings.Contains(notes, "the CPU and RAM could not be read") {

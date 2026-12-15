@@ -32,9 +32,7 @@ go install github.com/Herrscherd/herrscher@latest
 ```
 
 On Arch Linux, `makepkg -si` next to the `PKGBUILD` builds the `herrscher`
-package from the `master` branch on GitHub, cloned over SSH. It replaces the older `herrscherd`
-package, whose binary was `/usr/bin/herrscherd`: a service installed from it still
-starts that path, so run `herrscher service install` again after the upgrade.
+package from the `master` branch on GitHub, cloned over SSH.
 
 A prebuilt binary carries the default stack. Changing the compiled modules
 (`herrscher plugin`, `herrscher update`, the modules screen of `setup`) rebuilds

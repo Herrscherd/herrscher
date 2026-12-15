@@ -42,13 +42,13 @@ func TestPullRequestEnumsAreStoredAsText(t *testing.T) {
 
 func TestSessionWithoutPullRequestEnumsReadsUnknown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":42}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)
 	got, ok := s.FindSession("main")
 	if !ok {
-		t.Fatal("legacy session did not load")
+		t.Fatal("session did not load")
 	}
 	if got.PullRequestState != 0 || got.PullRequestMerge != contracts.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
 		t.Fatalf("absent enums read as %v/%v/%v, want the unknown zero values", got.PullRequestState, got.PullRequestMerge, got.PullRequestChecks)
@@ -60,7 +60,7 @@ func TestUnrecognisedEnumTextReadsUnknownAndWarns(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":42,"pullRequestState":"reopened","pullRequestMerge":"sideways","pullRequestChecks":"maybe","pullRequestUrl":"u"}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":42,"pullRequestState":"reopened","pullRequestMerge":"sideways","pullRequestChecks":"maybe","pullRequestUrl":"u"}]}`), 0o600))
 
 	s, err := LoadState(path, Logger(logger))
 	must(t, err)
@@ -83,7 +83,7 @@ func TestUnrecognisedEnumTextReadsUnknownAndWarns(t *testing.T) {
 
 func TestSessionWrittenByMasterWithIntegersLoads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":7,"pullRequestState":2,"pullRequestMerge":1,"pullRequestChecks":3,"pullRequestUrl":"u"}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":7,"pullRequestState":2,"pullRequestMerge":1,"pullRequestChecks":3,"pullRequestUrl":"u"}]}`), 0o600))
 
 	s, err := LoadState(path)
 	must(t, err)
@@ -104,7 +104,7 @@ func TestOutOfRangeIntegersReadUnknownAndWarn(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 
 	path := filepath.Join(t.TempDir(), "state.json")
-	must(t, os.WriteFile(path, []byte(`{"format":1,"sessions":[{"name":"main","pullRequest":7,"pullRequestState":9,"pullRequestMerge":42,"pullRequestChecks":-1}]}`), 0o600))
+	must(t, os.WriteFile(path, []byte(`{"sessions":[{"name":"main","pullRequest":7,"pullRequestState":9,"pullRequestMerge":42,"pullRequestChecks":-1}]}`), 0o600))
 
 	s, err := LoadState(path, Logger(logger))
 	must(t, err)

@@ -37,7 +37,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 	if err := st.MoveConnectionToOrg(choiceOrgConn, departureOrgName); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSession(state.Session{Name: choiceSession, Person: choiceAlice, Vendor: backendfixture.Kind, Connection: choiceOrgConn}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: choiceSession, Person: choiceAlice, Vendor: backendfixture.Kind, Connection: choiceOrgConn}, nil); err != nil {
 		t.Fatal(err)
 	}
 

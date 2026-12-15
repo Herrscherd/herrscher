@@ -66,7 +66,7 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 			t.Fatalf("AddPerson: %v", err)
 		}
 	}
-	if err := st.AddSession(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "s1", Agent: "agent-a", Worktree: worktree, Person: person}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	catalog := connectors.Open(partDir, connector.Family())
@@ -525,7 +525,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 		if name == "worker" {
 			sess.Parent = "lead"
 		}
-		if addErr := st.AddSession(sess); addErr != nil {
+		if addErr := st.AddSessionInSlot(sess, nil); addErr != nil {
 			t.Fatal(addErr)
 		}
 	}

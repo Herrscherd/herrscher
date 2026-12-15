@@ -14,7 +14,7 @@ func newElementState(t *testing.T) *State {
 	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
+	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}, nil))
 	return st
 }
 
@@ -118,7 +118,7 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 	if addErr := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()); addErr != nil {
 		t.Fatal(addErr)
 	}
-	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}))
+	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "herrscher", Repo: "herrscher"}, nil))
 	token, err := st.SetProjectElementVisibility("herrscher", ElementSession, "lead", VisibilityPublic, PersonActor("alice"), orgNow())
 	if err != nil {
 		t.Fatal(err)
@@ -183,8 +183,9 @@ func TestAPersonalProjectKeepsItsElementsForTheLocalPerson(t *testing.T) {
 func TestAnElementRefIsRefusedWhenItDoesNotBelongToTheProject(t *testing.T) {
 	st := newElementState(t)
 	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"shop"}}))
-	must(t, st.AddSession(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}))
-	st.Schedules = append(st.Schedules,
+	must(t, st.AddSessionInSlot(Session{Name: "elsewhere", Project: "shop", Repo: "shop"}, nil))
+	st.Schedules = append(
+		st.Schedules,
 		schedule.Schedule{Name: "digest", Task: "t", Project: "herrscher"},
 		schedule.Schedule{Name: "stray", Task: "t", Project: "shop"},
 		schedule.Schedule{Name: "via-lead", Task: "t", Session: "lead"},

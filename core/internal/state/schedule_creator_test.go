@@ -37,7 +37,7 @@ func TestTheLocalPersonsScheduleAlwaysFires(t *testing.T) {
 
 func TestAGovernedScheduleWithoutACreatorDoesNotFire(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.PutSchedule(schedule.Schedule{Name: "legacy", Project: "herrscher", Task: "build", Every: "1h"}))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "herrscher", Task: "build", Every: "1h"}))
 	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err == nil {
 		t.Fatal("an unattributed schedule of a governed project may fire")
 	}
@@ -46,7 +46,7 @@ func TestAGovernedScheduleWithoutACreatorDoesNotFire(t *testing.T) {
 func TestAScheduleOfAnOpenProjectFiresWithoutACreator(t *testing.T) {
 	st := newOrgState(t)
 	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
-	must(t, st.PutSchedule(schedule.Schedule{Name: "legacy", Project: "open", Task: "build", Every: "1h", CreatedAt: time.Now().UTC().Format(time.RFC3339)}))
+	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "open", Task: "build", Every: "1h", CreatedAt: time.Now().UTC().Format(time.RFC3339)}))
 	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err != nil {
 		t.Fatalf("an open project's schedule was refused: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestAScheduleOfAnOpenProjectFiresWithoutACreator(t *testing.T) {
 func TestAScheduleFiringIntoAGovernedSessionChecksItsProject(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
-	must(t, st.AddSession(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", Person: "alice"}))
+	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", Person: "alice"}, nil))
 	must(t, st.PutSchedule(schedule.Schedule{Name: "nightly", Project: "open", Session: "lead", Task: "build", Every: "1h", CreatedBy: "bob"}))
 	if err := st.RequireScheduleCreator(st.SnapshotSchedules()[0]); err == nil {
 		t.Fatal("a schedule of an outsider fired into a session of a governed project it does not write")

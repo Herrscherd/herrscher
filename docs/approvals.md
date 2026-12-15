@@ -49,7 +49,7 @@ command that administers herrscher still asks you, and the hook refuses every
 call while no daemon answers).
 
 `smart` lets a model rate each call that no rule names, except reads (`Read`,
-`Glob`, `Grep`, `LS`), which pass as before. A `low` rating passes the call,
+`Glob`, `Grep`, `LS`), which pass. A `low` rating passes the call,
 `medium` and `high` ask you as `ask` does. The rating is kept for the session,
 so the same subject is not rated twice. The model is the first installed
 LLM backend, the one the memory extractor uses, and `HERRSCHER_CURATION_MODEL`
@@ -114,8 +114,7 @@ global ones for the operator), `approve ask` and `approve mode` (`ask`,
 `accept-edits`, `plan`, `auto`, `bypass`, `strict` or `smart`) are the verbs
 this section covers.
 Flags come after the id or before it: `approve allow --session <id>` works too.
-With no rule configured nothing is ever asked, which is exactly how herrscher
-behaved before this existed.
+With no rule configured nothing is ever asked.
 
 ## MCP tool rules
 

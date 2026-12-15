@@ -176,19 +176,7 @@ func (p sessionPRs) lineRefusal(language i18n.Language, err error, comment lineC
 }
 
 func (p sessionPRs) inputFailure(language i18n.Language, err error, value string) error {
-	switch {
-	case errors.Is(err, contracts.ErrEmptyComment):
-		return p.messages.Failure(language, err, clitext.SessionPRCommentEmpty, nil)
-	case errors.Is(err, contracts.ErrInvalidDiffPath):
-		return p.messages.Failure(language, err, clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: escapeLine(value)})
-	case errors.Is(err, contracts.ErrInvalidDiffLine):
-		return p.messages.Failure(language, err, clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: escapeLine(value)})
-	case errors.Is(err, contracts.ErrInvalidDiffSide):
-		return p.messages.Failure(language, err, clitext.SessionPRDiffSideInvalid, clitext.Params{clitext.ParamValue: escapeLine(value)})
-	case errors.Is(err, contracts.ErrInvalidRef):
-		return p.messages.Failure(language, err, clitext.SessionPRRefInvalid, nil)
-	}
-	return p.failure(language, err)
+	return p.faultError(language, err, prFacts{value: value})
 }
 
 func diffSide(raw string) (contracts.DiffSide, error) {

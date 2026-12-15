@@ -39,9 +39,9 @@ func TestHostKeyPolicyPinsTheConnection(t *testing.T) {
 			t.Fatalf("a pinned connection must carry %q, args %q", want, pinned.Args)
 		}
 	}
-	legacy := SSH{Version: testVersion(), Target: "me@build1"}.Command(context.Background(), "", "true")
-	if slices.ContainsFunc(legacy.Args, func(arg string) bool { return strings.Contains(arg, "StrictHostKeyChecking") }) {
-		t.Fatalf("a host without a pinned key keeps the ssh defaults, args %q", legacy.Args)
+	plain := SSH{Version: testVersion(), Target: "me@build1"}.Command(context.Background(), "", "true")
+	if slices.ContainsFunc(plain.Args, func(arg string) bool { return strings.Contains(arg, "StrictHostKeyChecking") }) {
+		t.Fatalf("a host without a pinned key keeps the ssh defaults, args %q", plain.Args)
 	}
 }
 

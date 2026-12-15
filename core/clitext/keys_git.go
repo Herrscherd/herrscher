@@ -16,6 +16,7 @@ const (
 	GitRedirectRefused      = "cli.worktree.git_redirect_refused"
 	GitVerbRefused          = "cli.worktree.git_verb_refused"
 	GitEnvironmentRefused   = "cli.worktree.git_environment_refused"
+	GitWorktreeRefused      = "cli.worktree.git_worktree_refused"
 )
 
 func gitKeys() map[Key][]string {
@@ -31,5 +32,6 @@ func gitKeys() map[Key][]string {
 		GitRedirectRefused:      {ParamOption},
 		GitVerbRefused:          {ParamVerb},
 		GitEnvironmentRefused:   {ParamKey},
+		GitWorktreeRefused:      nil,
 	}
 }

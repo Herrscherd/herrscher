@@ -24,41 +24,6 @@ type mergedFootprint struct {
 	Items   []settingAt `json:"items,omitempty"`
 }
 
-type legacyGroup struct {
-	Event string          `json:"event"`
-	Group json.RawMessage `json:"group"`
-}
-
-type legacySettings struct {
-	Created bool          `json:"created"`
-	Servers []string      `json:"servers,omitempty"`
-	Owned   []settingAt   `json:"owned,omitempty"`
-	Allow   []string      `json:"allow,omitempty"`
-	Groups  []legacyGroup `json:"groups,omitempty"`
-}
-
-func (l legacySettings) footprint() (mergedFootprint, error) {
-	converted := mergedFootprint{Created: l.Created, Owned: l.Owned}
-	if len(l.Servers) > 0 {
-		value, err := json.Marshal(l.Servers)
-		if err != nil {
-			return mergedFootprint{}, err
-		}
-		converted.Owned = append(converted.Owned, settingAt{Path: []string{"enabledMcpjsonServers"}, Value: value})
-	}
-	for _, allowed := range l.Allow {
-		value, err := json.Marshal(allowed)
-		if err != nil {
-			return mergedFootprint{}, err
-		}
-		converted.Items = append(converted.Items, settingAt{Path: []string{"permissions", "allow"}, Value: value})
-	}
-	for _, owned := range l.Groups {
-		converted.Items = append(converted.Items, settingAt{Path: []string{"hooks", owned.Event}, Value: owned.Group})
-	}
-	return converted, nil
-}
-
 // SettingsFormatError reports a settings file that is not a JSON object, into which Herrscher refuses to merge.
 type SettingsFormatError struct {
 	Path string
@@ -190,7 +155,6 @@ func applyMerges(home homeFS, plans []settingsPlan) error {
 		return err
 	}
 	for idx := range plans {
-		recorded.Settings = nil
 		recorded.Merged[plans[idx].rel] = plans[idx].next
 		if len(plans[idx].document) == 0 && plans[idx].next.Created {
 			delete(recorded.Merged, plans[idx].rel)
@@ -383,7 +347,7 @@ func PlanStagedSettings(worktree string, staged map[string][]byte) (SettingsMerg
 	}
 	err := withHome(worktree, func(home homeFS) error {
 		merged := mergedFiles()
-		recorded, err := readMergeFootprints(home, merged)
+		recorded, err := readFootprints(home)
 		if err != nil {
 			return err
 		}
@@ -401,17 +365,4 @@ func (m SettingsMerge) Apply() error {
 // IsSharedSettings reports whether rel is a settings file a backend shares with the repository, which is merged rather than replaced.
 func IsSharedSettings(rel string) bool {
 	return slices.ContainsFunc(mergedFiles(), func(file contracts.MergedFile) bool { return file.Path == rel })
-}
-
-func readMergeFootprints(home homeFS, merged []contracts.MergedFile) (footprints, error) {
-	recorded, err := readFootprints(home)
-	if err != nil || recorded.Settings == nil || len(merged) == 0 {
-		return recorded, err
-	}
-	converted, err := recorded.Settings.footprint()
-	if err != nil {
-		return footprints{}, err
-	}
-	recorded.Merged[merged[0].Path] = converted
-	return recorded, nil
 }

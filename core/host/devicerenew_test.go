@@ -454,17 +454,6 @@ func TestTheDeviceListingStatesEachCertificateStateInItsOwnSentence(t *testing.T
 	}
 }
 
-func TestACertificateRecordedBeforeExpiriesWereKeptStillListsItsExpiry(t *testing.T) {
-	rig, _, _ := pairedTwentyFiveDaysAgo(t)
-	legacy := deviceRecord(t, rig)
-	legacy.CertExpiresAt = time.Time{}
-	want := legacy.CreatedAt.Add(30 * renewalTestDay)
-	out := renderDeviceListing(clitext.NewMessages(), i18n.English, listingOf(&devices.Registry{Devices: []devices.Device{legacy}}, rig.st.RoleNames(), legacy.CreatedAt))
-	if !strings.Contains(out, want.Format(time.RFC3339)) {
-		t.Fatalf("legacy listing does not show the thirty-day expiry %v:\n%s", want, out)
-	}
-}
-
 func signedCSR(t *testing.T, key *ecdsa.PrivateKey) *x509.CertificateRequest {
 	t.Helper()
 	csr, err := x509.ParseCertificateRequest(signedRequest(t, key, pkix.Name{CommonName: "herrscher device"}, nil))

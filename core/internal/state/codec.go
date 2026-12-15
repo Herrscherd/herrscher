@@ -2,25 +2,9 @@ package state
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
-// CurrentFormat is the version of the state file this build reads and writes.
-const CurrentFormat = 1
-
-// IncompatibleFormatError reports a state file whose format is not the one this build reads, older or newer.
-type IncompatibleFormatError struct {
-	Path      string
-	Found     int
-	Supported int
-}
-
-func (e *IncompatibleFormatError) Error() string {
-	return fmt.Sprintf("state file %s has format %d, this build reads format %d", e.Path, e.Found, e.Supported)
-}
-
 func (s *State) decode(buf []byte) error {
-	s.Format = 0
 	var file struct {
 		*State
 
@@ -30,13 +14,7 @@ func (s *State) decode(buf []byte) error {
 	if err := json.Unmarshal(buf, &file); err != nil {
 		return err
 	}
-	if err := s.decodeSessions(file.Sessions); err != nil {
-		return err
-	}
-	if s.Format != CurrentFormat {
-		return &IncompatibleFormatError{Path: s.path, Found: s.Format, Supported: CurrentFormat}
-	}
-	return nil
+	return s.decodeSessions(file.Sessions)
 }
 
 func (s *State) decodeSessions(raws []json.RawMessage) error {
@@ -54,7 +32,6 @@ func (s *State) decodeSessions(raws []json.RawMessage) error {
 }
 
 func (s *State) encodeLocked() ([]byte, error) {
-	s.Format = CurrentFormat
 	return json.MarshalIndent(s, "", "  ")
 }
 

@@ -31,9 +31,9 @@ const (
 	e2eFirstTurn       = "start"
 )
 
-func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, instID, target, bin string) *supervisor.Supervisor {
+func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, instID string, host state.Host) *supervisor.Supervisor {
 	t.Helper()
-	t.Cleanup(func() { exitControlMaster(context.WithoutCancel(ctx), t, layout, target) })
+	t.Cleanup(func() { exitControlMaster(context.WithoutCancel(ctx), t, layout, host.SSH) })
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", layout, nil)
 	sup.SetInstanceID(instID)
 	sup.SetCommandSocket(func(session string) string { return layout.Socket("herrscher-e2e-" + session + ".sock") })
@@ -41,7 +41,7 @@ func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, inst
 		if name != e2eHostName {
 			return supervisor.Placement{}, false
 		}
-		return supervisor.Placement{SSH: target, Bin: bin}, true
+		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin, BinSHA256: host.BinSHA256, HostKey: host.HostKey, KnownHosts: host.KnownHosts}, true
 	})
 	return sup
 }
@@ -50,14 +50,14 @@ func e2eSession(dir, cmd string) state.Session {
 	return state.Session{Person: state.LocalPersonID, Name: e2eSessionName, ChannelID: "e2e", Cmd: cmd, Host: e2eHostName, Dir: dir}
 }
 
-func provisionedE2EBin(ctx context.Context, t *testing.T, target string) string {
+func provisionedE2EHost(ctx context.Context, t *testing.T, target string) state.Host {
 	t.Helper()
-	h := state.Host{Name: e2eHostName, SSH: target, Workspace: remoteWorkspace(ctx, t, target)}
+	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
-	return provisioned.Bin
+	return provisioned
 }
 
 func remoteScratchDir(ctx context.Context, t *testing.T, target string) string {
@@ -215,13 +215,13 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 
 	const instID = "e2estop"
 	bare := runner.SSH{Target: target}
-	bin := provisionedE2EBin(ctx, t, target)
+	host := provisionedE2EHost(ctx, t, target)
 	work := remoteScratchDir(ctx, t, target)
 	pidFile := work + "/backend.pid"
 	backend := work + "/backend"
 	installRemoteScript(ctx, t, bare, backend, holdingBackendScript(pidFile))
 	holdLocalHub(ctx, t, layout, instID)
-	sup := e2eSupervisor(ctx, t, layout, instID, target, bin)
+	sup := e2eSupervisor(ctx, t, layout, instID, host)
 	sess := e2eSession(work, backend)
 	sess.Vendor = e2eBackend(t)
 	sup.Start(sess)

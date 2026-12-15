@@ -245,14 +245,3 @@ func TestAConnectionOfNoOrgFallsBackToTheLocalPersonWhenTheOrgHasNoAdmin(t *test
 		t.Fatalf("approvers without an admin = %v, want the local person", approvers)
 	}
 }
-
-func TestAnOldStateWithoutOrgsLoadsWithNone(t *testing.T) {
-	path := writeRawState(t, map[string]any{"format": 1})
-	st, err := LoadState(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := st.SnapshotOrgs(); len(got) != 0 {
-		t.Fatalf("an old state holds organisations %+v", got)
-	}
-}

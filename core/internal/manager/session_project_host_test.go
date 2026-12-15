@@ -68,7 +68,7 @@ func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.
 func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
@@ -86,7 +86,7 @@ func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.langMu.Lock()

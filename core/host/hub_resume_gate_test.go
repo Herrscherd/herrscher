@@ -63,7 +63,7 @@ func (s stallHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*st
 
 func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
@@ -82,7 +82,7 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 
 func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "box", Archived: true}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "box", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())

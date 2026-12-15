@@ -10,8 +10,7 @@ Drives are the `drive` family of [connectors](plugins.md#connectors). The
 plugin declares the kinds and the operations `ls`, `read` and `write`, and
 owns rclone; herrscher gives them their verbs, their tools, the access, the
 questions, the local files, the journal and its quotas, as it does for every
-connector. Everything below holds as it did before the drives became a
-plugin, with the same files under `drives/`.
+connector.
 
 ## What it needs
 

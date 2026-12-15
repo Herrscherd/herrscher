@@ -68,7 +68,7 @@ func keptSessionState(t *testing.T) (string, *state.State) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "kept", ChannelID: "c1", Incarnation: "kept"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "kept", ChannelID: "c1", Incarnation: "kept"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return path, st

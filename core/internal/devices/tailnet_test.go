@@ -70,21 +70,21 @@ func TestAnUnknownDeviceHasNoTailnetNode(t *testing.T) {
 	}
 }
 
-func TestAStateWithoutTheTailnetFieldStillLoads(t *testing.T) {
+func TestADeviceWithoutANodeIsRefusedOnTheTailnetRoute(t *testing.T) {
 	id, err := devices.NewDeviceID(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := []byte(`{"devices":[{"id":"` + id.String() + `","name":"phone","fingerprint":"f","serial":"1","createdAt":"2026-11-26T09:00:00Z","lastSeen":"2026-11-26T09:00:00Z"}]}`)
+	raw := []byte(`{"devices":[{"id":"` + id.String() + `","name":"phone","fingerprint":"f","serial":"1","createdAt":"2026-11-26T09:00:00Z","lastSeen":"2026-11-26T09:00:00Z"}]}`)
 	var registry devices.Registry
-	if err := json.Unmarshal(legacy, &registry); err != nil {
-		t.Fatalf("a state written before the tailnet field must still decode: %v", err)
+	if err := json.Unmarshal(raw, &registry); err != nil {
+		t.Fatalf("decode a device without a tailnet node: %v", err)
 	}
 	if len(registry.Devices) != 1 || registry.Devices[0].Tailnet != nil {
-		t.Fatalf("legacy device = %+v, want one device without a tailnet node", registry.Devices)
+		t.Fatalf("device = %+v, want one device without a tailnet node", registry.Devices)
 	}
 	if err := registry.CheckTailnetNode(registry.Devices[0].ID, "nNode1"); !errors.Is(err, devices.ErrOutsideTailnet) {
-		t.Fatalf("a legacy device must be refused on the tailnet route, got %v", err)
+		t.Fatalf("a device without a node must be refused on the tailnet route, got %v", err)
 	}
 }
 

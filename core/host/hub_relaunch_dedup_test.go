@@ -15,7 +15,7 @@ import (
 
 func TestSettledStopStartsEachStuckSessionOnce(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSession(state.Session{Person: state.LocalPersonID, Name: "stuck", ChannelID: "c1", Incarnation: "stuck"}); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "stuck", ChannelID: "c1", Incarnation: "stuck"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTable(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))

@@ -199,8 +199,6 @@ func hostKeyStateKey(host state.Host) clitext.Key {
 	switch {
 	case host.KeyChanged != "":
 		return clitext.HostKeyStateBlocked
-	case host.HostKey == "":
-		return clitext.HostKeyStateNotPinned
 	default:
 		return clitext.HostKeyStatePinned
 	}

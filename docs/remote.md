@@ -80,11 +80,11 @@ Provisioning records the SHA256 of the herrscher binary it copied to the host, a
 checks that the copy matches the staged file before it is ever run. Every
 launch of a remote session digests the binary again and refuses to start when it
 differs from the record, in addition to the version check at session create.
-`host check` reports a binary that changed or has no recorded digest.
+`host check` reports a binary that changed.
 
-The bridge echoes the call id of each compaction frame. A remote binary older
-than the daemon does not, so its compactions wait out their 10-minute deadline
-instead of completing; see the call id paragraph in `docs/context.md`.
+The bridge echoes the call id of each compaction frame. A remote binary whose bridge
+does not echo it leaves its compactions waiting out their 10-minute deadline instead of
+completing; see the call id paragraph in `docs/context.md`.
 
 Admission and launch treat the failures differently. An ssh that cannot reach the
 host is transient: under `--when-full wait` the session keeps waiting for it. A
@@ -115,9 +115,6 @@ herrscher host set build1 --allow-all-projects
   host is asked for a place, so a session that the host would refuse never waits.
   The same project check runs when an archived session is resumed, so a session
   whose project the host no longer takes stays archived and never waits either.
-- A host registered before the project list existed has neither a list nor the
-  flag. It keeps allowing every project, and `host list` and `host check` name it
-  so the operator can choose with `host set`.
 - `--max-sessions` caps the sessions running on the host at once. Zero, the
   default, means no cap.
 - `--when-full refuse` (the default) fails a session that meets a full or
@@ -151,14 +148,6 @@ herrscher host set build1 --allow-all-projects
   beside the load: `host list` and `host check` print them, and `host list --json` carries
   them as `cores`, `memorybytes` and `resourcesat`, and `host check --json` as `cores` and
   `memoryBytes`. A host never measured says so.
-
-### Hosts registered before pinning
-
-A host registered before this change has no pinned key and no binary digest. It
-keeps working with the ssh defaults and with no project list or cap limit, and
-each session start on it prints a warning until it is pinned. `host check` shows
-the fingerprint to confirm, and `host trust <name> --host-key SHA256:...` pins it.
-`host provision <name>` records the binary digest.
 
 ### Moving a session
 
@@ -234,8 +223,8 @@ Limits:
 - A bundle larger than 1 GiB is refused while it is received, and the move stops before the switch.
 - The conversation token must be a single file name. A token with a separator or `..` is refused
   before any path is built (`TestTokenMustBeASingleFileName`).
-- Only worktrees under `.herrscher-sessions/<instance>` of the project can move. Scratch sessions,
-  sessions that run in a subdirectory of their worktree, and worktrees of the older layout are refused.
+- Only worktrees under `.herrscher-sessions/<instance>` of the project can move. Scratch sessions
+  and sessions that run in a subdirectory of their worktree are refused.
 - The destination goes through the same checks as a new placement: the host is provisioned, its host
   key is unchanged, the project is allowed there, and a slot is free. The moving session counts once.
 - The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another
@@ -786,14 +775,7 @@ Not covered. These are the limits of this model:
   before its window opens, so the fingerprint that command prints is the one the
   device pins. Nothing is signed at that point. P-384 with SHA-384 signatures is
   the curve of the internal CA and of the server certificate, for post-quantum
-  margin. An authority created earlier as P-256 with no paired device is
-  replaced by a P-384 one at the next start, and the log says that the old
-  authority was replaced. An authority on P-256 with a paired device is refused
-  with an error that gives the order to follow: revoke each paired device with
-  `herrscher device revoke`, then restart the daemon, which replaces the
-  authority once no device is paired, and pair the devices again. Deleting the
-  authority files while a device is still paired does not help, since the next
-  start would refuse the missing authority. The device key in the signing
+  margin. The device key in the signing
   request is ECDSA P-256 or P-384, the two curves accepted for devices. A device
   whose hardware keystore signs only with P-256, as the Secure Enclave and the
   platform keystores of phones do today, keeps pairing with P-256, and a
@@ -865,7 +847,7 @@ Not covered. These are the limits of this model:
   For a herrscher verb, the risk judge of the smart mode and the warnings it logs get
   that same masked form, so the secret values of those verbs reach neither the judge nor
   the daemon's log through the judge. The chat gateways of the session still get the subject
-  clipped at 200 characters, as before this change: the raw value of an `env set` reaches
+  clipped at 200 characters: the raw value of an `env set` reaches
   the chat, while the stream and `approve list` never show it. The warnings logged after
   `approve allow --always` use that same masked form too. When the subject of the request
   is shown masked (a secret value, or a clone URL that lost its credentials, query or
@@ -1207,8 +1189,7 @@ authority did not sign for the new key.
   it is refused with the `certificate_expired` reason, and the device pairs again with
   `device pair`, then `device approve` on the operator's side. The limit bounds how long
   a stolen certificate and its key stay useful without a revocation: whoever holds them
-  can renew only until the limit. A device paired before this limit existed keeps its
-  pairing date, so its limit is a year after its approval as well.
+  can renew only until the limit.
 - **Expired certificates.** A certificate past its expiry, whether its own or the pairing
   limit, cannot be renewed. Every channel refuses it with the `certificate_expired`
   reason, and the operator's text says to pair the device again, as above.
@@ -1236,9 +1217,6 @@ authority did not sign for the new key.
   pairing limit. It marks a certificate in its window as renewal due, an expired one as
   expired, and a pairing in its last renewal window as approaching its limit. The daemon
   logs each renewal with the device identifier and the new expiry, never a key.
-- **Records written before expiries were kept.** Such a device has no stored expiry.
-  Its expiry is read as thirty days after enrolment, which is when its certificate
-  expires, so the state is not rewritten.
 
 ## Network listener
 
@@ -1376,7 +1354,7 @@ The connection, on the tailnet route, in order:
   three seconds, also refuses the connection.
 - **Certificate.** The rest is the protocol of the local route: pairing, the command
   and events channels, the roles, revocation and the pre-authentication slots are the
-  same code. A client certificate is verified against the authority as before.
+  same code. A client certificate is verified against the authority.
 - **Node pinning.** A device paired through this route keeps the stable ID of the
   node it paired from and the login of that node's user. On this route, a connection
   presenting a valid certificate from another node of the tailnet is refused, so a
@@ -1414,9 +1392,6 @@ paired from. A connection whose node leaves the tailnet therefore closes within 
 interval. Revoking or expiring the device closes the connection too, as on the local
 route.
 
-State written before the node field existed loads unchanged. Such a device has no
-node, so it is refused on the tailnet route until it is paired again there.
-
 ## Route announcements
 
 The daemon says which routes it serves, so that a client can pick one that works. The
@@ -1431,15 +1406,14 @@ The daemon says which routes it serves, so that a client can pick one that works
 
 Each route carries a `preference`, a hint only: direct first, then tailscale, then ssh.
 A route is listed only once its listener has started. A listener that fails to start
-stops the daemon, as before, so a route that never started is never announced.
+stops the daemon, so a route that never started is never announced.
 
 `authority` is the SHA-256 of the device authority's key, the value a device pins. It
 appears when a TLS route is served, so a client checks the same authority whichever
 route it takes.
 
 Nothing else leaves the daemon through this verb or this reply: no user name, session
-name, version, path or secret. The routes reply has only the fields above. An old
-client ignores the `routes` field of the `issued` reply.
+name, version, path or secret. The routes reply has only the fields above.
 
 The `routes` verb is read-only. Every paired device may run it, with the viewer
 role, on every route, the ssh one included.

@@ -262,7 +262,7 @@ func TestRemoveDeclaredIsRefusedWhileASessionUsesIt(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, true, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddSession(Session{Name: "alpha", Vendor: "banyan", Connection: "banyan:work"}); err != nil {
+	if err := s.AddSessionInSlot(Session{Name: "alpha", Vendor: "banyan", Connection: "banyan:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err := s.RemoveDeclaredConnection("banyan:work")

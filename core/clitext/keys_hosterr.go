@@ -51,7 +51,6 @@ const (
 	HostFaultBridgeGone                   = "cli.host.fault.bridge_gone"
 	HostFaultHistoryTimeout               = "cli.host.fault.history_timeout"
 	HostFaultCompactionTimeout            = "cli.host.fault.compaction_timeout"
-	HostFaultConfigFallback               = "cli.host.fault.config_fallback"
 	HostFaultTurnQueueFull                = "cli.host.fault.turn_queue_full"
 	HostFaultTurnQueueFullAfterSend       = "cli.host.fault.turn_queue_full_after_send"
 	HostFaultDemuxStopped                 = "cli.host.fault.demux_stopped"
@@ -228,7 +227,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultBridgeGone:                   nil,
 		HostFaultHistoryTimeout:               nil,
 		HostFaultCompactionTimeout:            nil,
-		HostFaultConfigFallback:               nil,
 		HostFaultTurnQueueFull:                nil,
 		HostFaultTurnQueueFullAfterSend:       nil,
 		HostFaultDemuxStopped:                 nil,

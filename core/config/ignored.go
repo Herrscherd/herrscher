@@ -32,7 +32,7 @@ func (f Fallback) String() string {
 	case FallbackAsk:
 		return "ask"
 	}
-	return "unset"
+	return fmt.Sprintf("Fallback(%d)", int(f))
 }
 
 var (

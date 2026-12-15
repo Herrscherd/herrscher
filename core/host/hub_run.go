@@ -147,18 +147,14 @@ func hubSettingsBeforeState(ctx context.Context, messages *hostMessages, options
 	if err != nil {
 		return hubSettings{}, err
 	}
-	if warnErr := warnIgnored(messages, options.Warnings, options.languageSource(), msgWarnConfigIgnored, cfg.Ignored); warnErr != nil {
-		return hubSettings{}, warnErr
-	}
+	warnIgnored(messages, options.Warnings, options.languageSource(), msgWarnConfigIgnored, cfg.Ignored)
 	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
 	if settings.pluginWrites.unknown != "" {
 		warnLive(messages, options.Warnings, options.languageSource(), msgWarnPluginWritesUnknown, map[string]any{nameParam: settings.pluginWrites.from, valueParam: strconv.Quote(settings.pluginWrites.unknown)})
 	}
 	var envIgnored []config.IgnoredValue
 	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
-	if warnErr := warnIgnored(messages, options.Warnings, options.languageSource(), msgWarnEnvIgnored, envIgnored); warnErr != nil {
-		return hubSettings{}, warnErr
-	}
+	warnIgnored(messages, options.Warnings, options.languageSource(), msgWarnEnvIgnored, envIgnored)
 	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
 	settings.compaction, err = newCompactionPolicy(ctx, messages, options.languageSource(), options.Warnings, options.CompactPercent, options.CompactStack, options.ContextLimits)
 	if err != nil {

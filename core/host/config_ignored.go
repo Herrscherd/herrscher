@@ -1,47 +1,37 @@
 package host
 
 import (
-	"fmt"
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const fallbackParam = "Fallback"
 
-var errUnknownFallback = localized.NewSentinel(clitext.HostFaultConfigFallback, "no fallback is defined for this config value")
-
-func fallbackKey(fallback config.Fallback) (messageKey, error) {
+func fallbackKey(fallback config.Fallback) messageKey {
 	switch fallback {
 	case config.FallbackUnset:
-		return msgConfigFallbackUnset, nil
+		return msgConfigFallbackUnset
 	case config.FallbackOff:
-		return msgConfigFallbackOff, nil
+		return msgConfigFallbackOff
 	case config.FallbackAsk:
-		return msgConfigFallbackAsk, nil
+		return msgConfigFallbackAsk
 	}
-	return "", fmt.Errorf("%w: %d", errUnknownFallback, int(fallback))
+	return ""
 }
 
-func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key messageKey, ignored []config.IgnoredValue) error {
+func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key messageKey, ignored []config.IgnoredValue) {
 	for _, value := range ignored {
-		fallback, err := fallbackKey(value.Fallback)
-		if err != nil {
-			return fmt.Errorf("%s: %w", value.Key, err)
-		}
 		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,
 			valueParam:    value.Shown(),
 			detailParam:   value.Reason,
-			fallbackParam: messages.text(lang(), fallback, nil),
+			fallbackParam: messages.text(lang(), fallbackKey(value.Fallback), nil),
 		})
 	}
-	return nil
 }
 
 func ignoredConfigFacts(ignored []config.IgnoredValue) []health.ConfigValue {

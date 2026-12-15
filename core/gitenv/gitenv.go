@@ -651,8 +651,8 @@ func readMarker(top string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
-	return root.ReadFile(gitMarker)
+	content, err := root.ReadFile(gitMarker)
+	return content, errors.Join(err, root.Close())
 }
 
 func redirectTarget(gitDir, value string) string {

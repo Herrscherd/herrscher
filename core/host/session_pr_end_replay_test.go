@@ -372,7 +372,7 @@ func TestHeldEndRoundSharesOneForgeLimit(t *testing.T) {
 	prs := replayPRs(openedSessionState(t), notices)
 	prs.forgeLimit = roundLimit
 	notices.holdEndUntilBound("session-a")
-	blocked := []string{"session-b", "session-c"}
+	blocked := []string{"session-b", "session-c", "session-d"}
 	for _, name := range blocked {
 		notices.holdEndUntilBound(name)
 		release, err := prs.refreshes.acquire(t.Context(), name)
@@ -389,11 +389,11 @@ func TestHeldEndRoundSharesOneForgeLimit(t *testing.T) {
 	started := time.Now()
 	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
 
-	if elapsed := time.Since(started); elapsed >= roundLimit*5/2 {
-		t.Fatalf("round took %v for %d blocked ends, want under %v: each end waited its own limit", elapsed, len(blocked), roundLimit*5/2)
+	if elapsed := time.Since(started); elapsed >= 2*roundLimit {
+		t.Fatalf("round took %v for %d blocked ends, want under %v: each end waited its own limit", elapsed, len(blocked), 2*roundLimit)
 	}
-	if out := logs.String(); !strings.Contains(out, "ran out of time") || !strings.Contains(out, "remaining=2") {
-		t.Fatalf("log %q, want the exhausted round reported with the 2 deferred ends", out)
+	if out := logs.String(); !strings.Contains(out, "ran out of time") || !strings.Contains(out, "remaining=3") {
+		t.Fatalf("log %q, want the exhausted round reported with the 3 deferred ends", out)
 	}
 	if held := heldEndCount(notices); held != len(blocked) {
 		t.Fatalf("held %d ends after an exhausted round, want %d", held, len(blocked))

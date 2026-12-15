@@ -25,30 +25,38 @@ const keysFilePrefix = "keys_"
 const loadMode = packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes |
 	packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps
 
+// KeyType names a declared message key type by its package import path and its type name.
+type KeyType struct {
+	Package string
+	Name    string
+}
+
 // Violations loads the packages matching pattern in dir, without their tests, and returns one message
-// per expression that spells a declared key without its constant. A literal or a constant that equals
-// a declared key is refused wherever it appears, outside keys_*.go files. A conversion to the key type
-// of a constant that no keys file declares is refused, and so is a conversion of a runtime string to
-// the key type, unless the conversion sits in a function named in boundaries, written as import path
-// and function name. A boundary exempts only its runtime conversion, never the rest of its body. The
-// empty key, the zero value that means no key, is not a catalogue key and is accepted.
-func Violations(dir, pattern, keyPkg, keyName string, boundaries ...string) ([]string, error) {
+// per expression that spells a declared key without its constant, for every key type in keys. A literal
+// or a constant that equals a declared key is refused wherever it appears, outside keys_*.go files. A
+// conversion to a key type of a constant that no keys file declares is refused, and so is a conversion
+// of a runtime string to a key type, unless the conversion sits in a function named in boundaries, written
+// as import path and function name. A boundary exempts only its runtime conversion, never the rest of its
+// body. The empty key, the zero value that means no key, is not a catalogue key and is accepted.
+func Violations(dir, pattern string, keys []KeyType, boundaries []string) ([]string, error) {
 	loaded, err := loadChecked(dir, pattern)
 	if err != nil {
 		return nil, err
-	}
-	keyType := keyTypeOf(loaded, keyPkg, keyName)
-	if keyType == nil {
-		return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, keyPkg, keyName)
 	}
 	allowed := make(map[string]bool, len(boundaries))
 	for _, name := range boundaries {
 		allowed[name] = true
 	}
-	declared := declaredValues(loaded, keyType)
 	var found []string
-	for _, pkg := range loaded {
-		found = append(found, packageViolations(pkg, keyType, declared, allowed)...)
+	for _, key := range keys {
+		keyType := keyTypeOf(loaded, key.Package, key.Name)
+		if keyType == nil {
+			return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, key.Package, key.Name)
+		}
+		declared := declaredValues(loaded, keyType)
+		for _, pkg := range loaded {
+			found = append(found, packageViolations(pkg, keyType, declared, allowed)...)
+		}
 	}
 	return found, nil
 }

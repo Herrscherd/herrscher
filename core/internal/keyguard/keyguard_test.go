@@ -9,8 +9,12 @@ import (
 
 const fixturePkg = "github.com/Herrscherd/herrscher/core/internal/keyguard/testdata/fixture"
 
+func fixtureKeyTypes() []keyguard.KeyType {
+	return []keyguard.KeyType{{Package: fixturePkg, Name: "messageKey"}}
+}
+
 func TestViolationsRefuseEachWayOfSpellingAKeyButNotDeclaredKeys(t *testing.T) {
-	found, err := keyguard.Violations("testdata/fixture", ".", fixturePkg, "messageKey")
+	found, err := keyguard.Violations("testdata/fixture", ".", fixtureKeyTypes(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +33,7 @@ func TestViolationsRefuseEachWayOfSpellingAKeyButNotDeclaredKeys(t *testing.T) {
 }
 
 func TestViolationsAcceptARuntimeConversionInsideABoundaryOnly(t *testing.T) {
-	found, err := keyguard.Violations("testdata/fixture", ".", fixturePkg, "messageKey", fixturePkg+".fromText")
+	found, err := keyguard.Violations("testdata/fixture", ".", fixtureKeyTypes(), []string{fixturePkg + ".fromText"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +52,7 @@ func TestViolationsAcceptARuntimeConversionInsideABoundaryOnly(t *testing.T) {
 }
 
 func TestViolationsRefuseAMissingKeyType(t *testing.T) {
-	if _, err := keyguard.Violations("testdata/fixture", ".", fixturePkg, "absent"); err == nil {
+	if _, err := keyguard.Violations("testdata/fixture", ".", []keyguard.KeyType{{Package: fixturePkg, Name: "absent"}}, nil); err == nil {
 		t.Fatal("Violations with an unknown key type = nil error, want one")
 	}
 }

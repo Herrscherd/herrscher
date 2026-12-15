@@ -3841,6 +3841,11 @@
     "other": "approve rule : la règle \"{{.Rule}}\" est verrouillée par la configuration (approvals.locked), elle ne peut pas être retirée"
   },
   {
+    "id": "cli.host.fault.connection_auth_conflict",
+    "description": "Erreur de connection add : --subscription et --token sont deux modes d authentification",
+    "other": "connection add : --subscription déclare un abonnement, qui ne stocke aucun jeton : retirez --token ou --subscription"
+  },
+  {
     "id": "cli.host.fault.seed_without_approval_desk",
     "description": "Erreur d'un seed refusé car son runtime n'a pas de bureau d'approbation, son pont refuserait chaque outil sans consulter personne",
     "other": "le runtime du seed n'a pas de bureau d'approbation"
@@ -10258,6 +10263,11 @@
     "id": "cli.help.param.connection.default",
     "description": "Help of the connection default flag",
     "other": "faire de la nouvelle connexion le défaut de son propriétaire et de son type"
+  },
+  {
+    "id": "cli.help.param.connection.subscription",
+    "description": "Aide de l option subscription de connexion : la connexion est un abonnement, son usage est un abonnement",
+    "other": "déclare la connexion comme un abonnement : son usage est valorisé au prix API et ne compte dans les plafonds que si les abonnements sont comptés"
   },
   {
     "id": "cli.host.connection.default",

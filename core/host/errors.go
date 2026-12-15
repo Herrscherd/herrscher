@@ -117,6 +117,8 @@ func (e *noSuchRuleError) Error() string {
 	return "no such rule: " + e.Rule
 }
 
+var errConnectionAuthConflict = errors.New("a subscription login stores no token")
+
 type lockedRuleError struct {
 	Rule string
 }

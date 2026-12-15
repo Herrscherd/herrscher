@@ -1,6 +1,9 @@
 package manager
 
-import "github.com/Herrscherd/herrscher/core/internal/state"
+import (
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
+)
 
 func budgetReason(sessionCost float64, sessionTokens uint64,
 	costCap float64, tokenCap uint64,
@@ -39,8 +42,9 @@ type SessionBudgetGate struct {
 }
 
 type sessionUsage struct {
-	cost   float64
-	tokens uint64
+	cost         float64
+	tokens       uint64
+	subscription bool
 }
 
 // BudgetCheck is the verdict on a live session: why it is capped, and the headroom left before its cap.
@@ -72,7 +76,9 @@ func (g *SessionBudgetGate) Check(session string) BudgetCheck {
 		return BudgetCheck{}
 	}
 	own := handler.usageOf(sess)
-	spentCost, stk := own.cost, own.tokens
+	countSubscriptions := handler.st.ExecutionDefaults().Subscriptions
+	spentCost := usage.CountedCost([]usage.Charge{{Cost: own.cost, Subscription: own.subscription}}, countSubscriptions)
+	stk := own.tokens
 	var cohortCost float64
 	var cohortTokens uint64
 	if sess.CohortCostCap > 0 || sess.CohortTokenCap > 0 {

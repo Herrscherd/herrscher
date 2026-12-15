@@ -453,7 +453,9 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 	daemon = append(daemon, locked...)
 	daemon = append(daemon, mcpToolPolicy(hostState)...)
 	if !hostState.ExecutionDefaults().Subagents {
-		daemon = append(daemon, approval.Rule{Decision: approval.Deny, Tool: approval.SubagentTool})
+		for _, tool := range approval.SubagentTools {
+			daemon = append(daemon, approval.Rule{Decision: approval.Deny, Tool: tool})
+		}
 	}
 	var mode approval.Mode
 	var home string

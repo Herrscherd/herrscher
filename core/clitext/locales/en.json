@@ -3841,6 +3841,11 @@
     "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"
   },
   {
+    "id": "cli.host.fault.connection_auth_conflict",
+    "description": "Erreur de connection add : --subscription et --token sont deux modes d authentification",
+    "other": "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription"
+  },
+  {
     "id": "cli.host.fault.seed_without_approval_desk",
     "description": "Erreur d'un seed refusé car son runtime n'a pas de bureau d'approbation, son pont refuserait chaque outil sans consulter personne",
     "other": "the seed runtime has no approval desk"
@@ -10273,6 +10278,11 @@
     "id": "cli.help.param.connection.default",
     "description": "Help of the connection default flag",
     "other": "make the new connection the default of its owner and type"
+  },
+  {
+    "id": "cli.help.param.connection.subscription",
+    "description": "Help of the connection subscription flag: the connection is a subscription login, its usage counts as subscription",
+    "other": "declare the connection as a subscription login: its usage is valued at API price and counts toward the caps only when subscriptions are counted"
   },
   {
     "id": "cli.host.connection.default",

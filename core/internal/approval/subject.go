@@ -6,8 +6,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
-// SubagentTool is the tool a session calls to start a sub-agent, the one the sub-agent switch refuses.
-const SubagentTool = toolTask
+// SubagentTools are the tools a session calls to start a sub-agent, all refused while the sub-agent switch is off.
+var SubagentTools = []string{toolTask, toolAgent}
 
 // VerbTool is the tool name a daemon verb carries when a session asks the operator to run it: `allow --always` writes the exact verb, and a wider rule such as `allow Herrscher(schedule add *)` is written by hand with `approve rule`.
 const VerbTool = "Herrscher"
@@ -23,6 +23,7 @@ const (
 	toolGrep      = "Grep"
 	toolLS        = "LS"
 	toolTask      = "Task"
+	toolAgent     = "Agent"
 )
 
 const mcpToolPrefix = "mcp__"

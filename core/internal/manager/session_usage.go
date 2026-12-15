@@ -76,5 +76,5 @@ func (h *Handler) attachUsage(row *sessionJSON) {
 
 func (h *Handler) usageOf(s state.Session) sessionUsage {
 	spent := h.folds.Tally(state.TranscriptPath(h.partDir, s.Name)).Assistant
-	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut)}
+	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut), subscription: h.st.ConnectionSubscription(s.Connection)}
 }

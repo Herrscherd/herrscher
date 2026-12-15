@@ -82,7 +82,7 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 	if account == "" && connection != "" && holdsToken(connection) {
 		account = connectionLabelPrefix + connection
 	}
-	subscription := connection == "" || !holdsToken(connection)
+	subscription := current.ConnectionSubscription(connection)
 	for index := range records {
 		records[index].Vendor = vendor
 		records[index].Account = account
@@ -300,7 +300,7 @@ func (s *usageSource) daySpend(countSubscriptions bool) (float64, error) {
 		book := s.prices.Book()
 		book.Price(records)
 	}
-	return usage.DayCost(records, countSubscriptions), err
+	return usage.CountedCost(usage.ChargesOf(records), countSubscriptions), err
 }
 
 func (s *usageSource) priceCompactions(records []usage.Record) {

@@ -356,9 +356,9 @@ func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T)
 	if err == nil {
 		t.Fatalf("ls of the refused instance = %q, want an error asking for a new sign in", out)
 	}
-	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove revoked") {
-		t.Fatalf("the operator was not told to sign the revoked instance in again: %q", rig.gateway.received())
-	}
+	eventuallyHolds(t, "the operator is told to sign the revoked instance in again", func() bool {
+		return strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove revoked")
+	})
 	if _, held := tokens.lookup(connectorTokenSlot("revoked")); held {
 		t.Fatal("the tokens of the refused instance are still held")
 	}
@@ -459,6 +459,9 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	if _, err := rig.dispatch(t, "alpha", "ls", "walled"); err == nil {
 		t.Fatal("second ls of the marked instance succeeded")
 	}
+	eventuallyHolds(t, "the operator is warned about the walled instance", func() bool {
+		return strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove walled")
+	})
 	warnings := strings.Count(strings.Join(rig.gateway.received(), "\n"), "alpha remove walled")
 	if warnings != 1 {
 		t.Fatalf("the operator was warned %d times, want once", warnings)

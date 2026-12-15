@@ -43,6 +43,8 @@ type Tally struct {
 	LastUser   string
 	LastReply  string
 	LastTurnMs int
+	BusyMs     int
+	Status     state.AgentStatus
 	lastTurn   string
 }
 
@@ -64,6 +66,9 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	if entry.Text != "" {
 		t.LastText = clipText(entry.Text)
 	}
+	if entry.Kind == state.KindTurnInterrupted {
+		t.Status = state.AgentInterrupted
+	}
 	switch entry.Role {
 	case "assistant":
 		t.Messages++
@@ -74,13 +79,16 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 			t.LastReply = clipText(shown)
 		}
 		t.foldTurnDuration(entry)
+		t.BusyMs += entry.DurMs
 		t.Assistant.add(entry)
+		t.Status = state.AgentReplied
 	case "user":
 		t.Messages++
 		t.LastUser = clipText(entry.Text)
 		if t.FirstUser == "" {
 			t.FirstUser = clipText(entry.Text)
 		}
+		t.Status = state.AgentOpen
 	}
 }
 

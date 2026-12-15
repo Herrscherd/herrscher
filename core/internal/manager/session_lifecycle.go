@@ -54,6 +54,7 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 	if err := h.persisted(func() error { return h.st.RemoveSession(name) }); err != nil {
 		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
+	h.recordClosedAgent(sess)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveTranscript(state.TranscriptPath(h.partDir, name)) }), "remove transcript of "+name)
 	h.folds.Forget(state.TranscriptPath(h.partDir, name))

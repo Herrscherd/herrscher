@@ -16,25 +16,43 @@ import (
 )
 
 type sessionJSON struct {
-	ID           string            `json:"id"`
-	Incarnation  string            `json:"incarnation"`
-	Name         string            `json:"name"`
-	Agent        string            `json:"agent"`
-	Host         string            `json:"host"`
-	Branch       string            `json:"branch"`
-	Account      string            `json:"account"`
-	Project      string            `json:"project"`
-	Repo         string            `json:"repo"`
-	Status       string            `json:"status"`
-	Worktree     string            `json:"worktree"`
-	Gateways     []string          `json:"gateways"`
-	Parent       string            `json:"parent,omitempty"`
-	Coordination *coordinationJSON `json:"coordination,omitempty"`
-	Resumable    bool              `json:"resumable"`
-	Usage        *usageJSON        `json:"usage,omitempty"`
-	Task         string            `json:"task,omitempty"`
-	Brief        string            `json:"brief,omitempty"`
-	PullRequest  *pullRequestJSON  `json:"pullRequest,omitempty"`
+	ID             string              `json:"id"`
+	Incarnation    string              `json:"incarnation"`
+	Name           string              `json:"name"`
+	Agent          string              `json:"agent"`
+	Host           string              `json:"host"`
+	Branch         string              `json:"branch"`
+	Account        string              `json:"account"`
+	Project        string              `json:"project"`
+	Repo           string              `json:"repo"`
+	Status         string              `json:"status"`
+	Worktree       string              `json:"worktree"`
+	Gateways       []string            `json:"gateways"`
+	Parent         string              `json:"parent,omitempty"`
+	Coordination   *coordinationJSON   `json:"coordination,omitempty"`
+	Resumable      bool                `json:"resumable"`
+	Usage          *usageJSON          `json:"usage,omitempty"`
+	Task           string              `json:"task,omitempty"`
+	Brief          string              `json:"brief,omitempty"`
+	PreviousAgents []previousAgentJSON `json:"previousAgents,omitempty"`
+	PullRequest    *pullRequestJSON    `json:"pullRequest,omitempty"`
+}
+
+type previousAgentJSON struct {
+	Name       string  `json:"name"`
+	Status     string  `json:"status"`
+	EndedAt    string  `json:"ended_at"`
+	DurationMs int     `json:"duration_ms,omitempty"`
+	Cost       float64 `json:"cost,omitempty"`
+}
+
+func previousAgentsJSON(agents []state.ClosedAgent) []previousAgentJSON {
+	views := make([]previousAgentJSON, 0, len(agents))
+	for idx := len(agents) - 1; idx >= 0; idx-- {
+		agent := agents[idx]
+		views = append(views, previousAgentJSON{Name: agent.Name, Status: string(agent.Status), EndedAt: agent.EndedAt, DurationMs: agent.BusyMs, Cost: agent.Cost})
+	}
+	return views
 }
 
 type pullRequestJSON struct {
@@ -115,6 +133,9 @@ func sessionJSONRow(session state.Session) sessionJSON {
 		Worktree: session.Worktree, Gateways: gateways, Parent: session.Parent,
 		Host: session.Host, Account: session.Account,
 		Resumable: session.ResumeToken != "",
+	}
+	if len(session.ClosedAgents) > 0 {
+		row.PreviousAgents = previousAgentsJSON(session.ClosedAgents)
 	}
 	if session.PullRequest != 0 {
 		row.PullRequest = pullRequestJSONView(session.PullRequestRecord())

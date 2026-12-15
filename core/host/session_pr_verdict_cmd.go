@@ -71,7 +71,7 @@ func (p sessionPRs) submitVerdict(ctx context.Context, input contracts.Input, ve
 	if verdict == contracts.ReviewVerdictRequestChanges && body == "" {
 		return contracts.Result{}, p.blankReviewText(input.Get(paramName))
 	}
-	target, err := p.reviewTarget(ctx, input.Get(paramName), contracts.EffectSend)
+	target, err := p.reviewTarget(ctx, input.Get(paramName), contracts.EffectSend, nil)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -98,7 +98,7 @@ func (p sessionPRs) merge(ctx context.Context, input contracts.Input) (contracts
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.reviewTarget(ctx, name, contracts.EffectAdmin)
+	target, err := p.reviewTarget(ctx, name, contracts.EffectAdmin, nil)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -136,7 +136,7 @@ func (p sessionPRs) blankReviewText(name string) error {
 	return p.messages.Failure(language, contracts.ErrReviewBodyRequired, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: sess.PullRequest})
 }
 
-func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contracts.Effect) (reviewTarget, error) {
+func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contracts.Effect, check reviewCheck) (reviewTarget, error) {
 	sess, err := p.session(name)
 	if err != nil {
 		return reviewTarget{}, err
@@ -152,13 +152,22 @@ func (p sessionPRs) reviewTarget(ctx context.Context, name string, effect contra
 	if err != nil {
 		return reviewTarget{}, err
 	}
-	repo, credentials, err := p.grantVerifiedOrigin(ctx, language, dir, effect)
+	repo, err := p.verifiedOrigin(ctx, language, dir)
 	if err != nil {
 		return reviewTarget{}, err
 	}
 	ref, err := contracts.NewPullRequestRef(repo, sess.PullRequest)
 	if err != nil {
 		return reviewTarget{}, p.failure(language, err)
+	}
+	if check != nil {
+		if err := check(ref); err != nil {
+			return reviewTarget{}, err
+		}
+	}
+	credentials, err := p.grant(ctx, language, repo, effect)
+	if err != nil {
+		return reviewTarget{}, err
 	}
 	client, err := p.opener(ctx, repo.Host(), credentials)
 	if err != nil {

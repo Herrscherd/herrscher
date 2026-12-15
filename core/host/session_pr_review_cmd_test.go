@@ -3,6 +3,7 @@ package host
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -172,7 +173,11 @@ func TestReviewVerbsRefuseInvalidInputBeforeAnyGate(t *testing.T) {
 		{"empty body", commentLineArgs("--body", "   "), clitext.SessionPRCommentEmpty, nil},
 		{"absolute path", commentLineArgs("--path", "/etc/passwd"), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: "/etc/passwd"}},
 		{"parent path", commentLineArgs("--path", "src/../../x.go"), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: "src/../../x.go"}},
+		{"double slash path", commentLineArgs("--path", "a//b"), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: "a//b"}},
+		{"dot segment path", commentLineArgs("--path", "a/./b"), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: "a/./b"}},
+		{"backslash path", commentLineArgs("--path", `a\b`), clitext.SessionPRDiffPathInvalid, clitext.Params{clitext.ParamValue: `a\b`}},
 		{"zero line", commentLineArgs("--line", "0"), clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: "0"}},
+		{"overflowing line", commentLineArgs("--line", "99999999999999999999"), clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: "99999999999999999999"}},
 		{"text line", commentLineArgs("--line", "x"), clitext.SessionPRDiffLineInvalid, clitext.Params{clitext.ParamValue: "x"}},
 		{"unknown side", commentLineArgs("--side", "up"), clitext.SessionPRDiffSideInvalid, clitext.Params{clitext.ParamValue: "up"}},
 		{"blank thread", []string{verbPRResolve, "--name", "alpha", "--thread", "  "}, clitext.SessionPRRefInvalid, nil},
@@ -195,21 +200,41 @@ func TestReviewVerbsRefuseInvalidInputBeforeAnyGate(t *testing.T) {
 }
 
 func TestReviewVerbsEscapeTheValuesTheyRefuse(t *testing.T) {
-	const side = "up\x1b[2J"
-	fake := reviewFake(t)
-	opened := 0
-	reg := reviewRegistry(t, fake, coveringGate(t, prFixtureRepository), &opened)
-	_, err := runPR(t, reg, commentLineArgs("--side", side)...)
-	want := endText(t, clitext.SessionPRDiffSideInvalid, clitext.Params{clitext.ParamValue: escapeLine(side)})
-	if err == nil || err.Error() != want {
-		t.Fatalf("comment-line with side %q = %v, want %q", side, err, want)
+	const control = "\x1b[2J"
+	cases := []struct {
+		name  string
+		args  []string
+		key   clitext.Key
+		value string
+	}{
+		{"side", commentLineArgs("--side", "up"+control), clitext.SessionPRDiffSideInvalid, "up" + control},
+		{"path", commentLineArgs("--path", "docs/"+control+"readme.md"), clitext.SessionPRDiffPathInvalid, "docs/" + control + "readme.md"},
 	}
-	if escapeLine(side) == side {
-		t.Fatal("the side has no control character to check")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if escapeLine(tc.value) == tc.value {
+				t.Fatal("the value has no control character to check")
+			}
+			fake := reviewFake(t)
+			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
+			opened := 0
+			reg := reviewRegistry(t, fake, gate, &opened)
+			_, err := runPR(t, reg, tc.args...)
+			want := endText(t, tc.key, clitext.Params{clitext.ParamValue: escapeLine(tc.value)})
+			if err == nil || err.Error() != want {
+				t.Fatalf("comment-line with control characters in %s = %v, want %q", tc.name, err, want)
+			}
+			if strings.Contains(err.Error(), "\x1b") {
+				t.Fatalf("the refusal echoes the control character of the %s unescaped: %q", tc.name, err.Error())
+			}
+			if len(gate.calls) != 0 || opened != 0 || fake.attempts != 0 {
+				t.Fatalf("%s asked the gate %d times, opened the forge %d times and wrote %d times, want 0, 0 and 0", tc.name, len(gate.calls), opened, fake.attempts)
+			}
+		})
 	}
 }
 
-func TestReviewVerbsAreReachedOnlyByTheOperatorAndOwnSession(t *testing.T) {
+func TestReviewVerbsReachAnAgentOnItsOwnSessionOnly(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
 	reviews := [][]string{
 		{"session", "pr", "ready"},
@@ -220,8 +245,8 @@ func TestReviewVerbsAreReachedOnlyByTheOperatorAndOwnSession(t *testing.T) {
 	ctx := withSessionPrincipal(t.Context(), "revue")
 	for _, verb := range reviews {
 		own := append(append([]string{}, verb...), "--name", "revue")
-		if _, err := h.authorize(ctx, own); err == nil {
-			t.Fatalf("a session was admitted to %v on its own pull request, which the agent role does not reach", verb)
+		if _, err := h.authorize(ctx, own); err != nil {
+			t.Fatalf("an agent was refused %v on its own pull request, although the agent role reaches it as it reaches a reply: %v", verb, err)
 		}
 		other := append(append([]string{}, verb...), "--name", "release")
 		if _, err := h.authorize(ctx, other); err == nil {

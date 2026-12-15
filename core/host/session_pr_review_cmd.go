@@ -34,6 +34,8 @@ type lineComment struct {
 
 type reviewAction func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error
 
+type reviewCheck func(ref contracts.PullRequestRef) error
+
 func (p sessionPRs) readyVerb() contracts.Cmd {
 	return contracts.New(nsSession, verbPR, verbPRReady).
 		Help(clitext.CmdHelpSessionPRReady).
@@ -66,7 +68,7 @@ func (p sessionPRs) commentLineVerb() contracts.Cmd {
 func (p sessionPRs) ready(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
 	defer cancel()
-	target, err := p.reviewWrite(ctx, input.Get(paramName), "", func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
+	target, err := p.reviewWrite(ctx, input.Get(paramName), "", nil, func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
 		return reviewer.MarkReadyForReview(ctx, target.ref)
 	})
 	if err != nil {
@@ -84,7 +86,7 @@ func (p sessionPRs) resolve(ctx context.Context, input contracts.Input) (contrac
 	if threadID == "" {
 		return contracts.Result{}, p.inputFailure(language, contracts.ErrInvalidRef, "")
 	}
-	target, err := p.reviewWrite(ctx, name, "", func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
+	target, err := p.reviewWrite(ctx, name, "", nil, func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
 		thread, err := contracts.NewThreadRef(target.ref, threadID)
 		if err != nil {
 			return err
@@ -102,7 +104,7 @@ func (p sessionPRs) commentLine(ctx context.Context, input contracts.Input) (con
 	defer cancel()
 	name := input.Get(paramName)
 	language := namedSessionLanguage(p.store, name, p.lang())
-	comment, err := p.lineCommentInput(language, input)
+	draft, err := p.lineCommentInput(language, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -117,11 +119,15 @@ func (p sessionPRs) commentLine(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, p.messages.Failure(language, errPRHeadUnrecorded, errPRHeadUnrecorded.key, clitext.Params{clitext.ParamNumber: sess.PullRequest})
 	}
-	target, err := p.reviewWrite(ctx, name, head.String(), func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
-		review, reviewErr := contracts.NewLineComment(target.ref, head, comment.path, comment.line, comment.side, comment.body)
-		if reviewErr != nil {
-			return reviewErr
+	var review contracts.LineComment
+	target, err := p.reviewWrite(ctx, name, head.String(), func(ref contracts.PullRequestRef) error {
+		built, buildErr := contracts.NewLineComment(ref, head, draft.path, draft.line, draft.side, draft.body)
+		if buildErr != nil {
+			return p.lineRefusal(language, buildErr, draft)
 		}
+		review = built
+		return nil
+	}, func(ctx context.Context, reviewer contracts.ForgeReviewer, target reviewTarget) error {
 		return reviewer.CommentOnLine(ctx, review)
 	})
 	if err != nil {
@@ -129,13 +135,13 @@ func (p sessionPRs) commentLine(ctx context.Context, input contracts.Input) (con
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRLineCommented, clitext.Params{
 		clitext.ParamNumber: target.ref.Number(),
-		clitext.ParamPath:   escapeLine(comment.path),
-		clitext.ParamLine:   comment.line,
+		clitext.ParamPath:   escapeLine(draft.path),
+		clitext.ParamLine:   draft.line,
 	}))
 }
 
-func (p sessionPRs) reviewWrite(ctx context.Context, name, head string, act reviewAction) (reviewTarget, error) {
-	target, err := p.reviewTarget(ctx, name, contracts.EffectWrite)
+func (p sessionPRs) reviewWrite(ctx context.Context, name, head string, check reviewCheck, act reviewAction) (reviewTarget, error) {
+	target, err := p.reviewTarget(ctx, name, contracts.EffectWrite, check)
 	if err != nil {
 		return reviewTarget{}, err
 	}
@@ -156,15 +162,17 @@ func (p sessionPRs) lineCommentInput(language i18n.Language, input contracts.Inp
 	if err != nil {
 		return lineComment{}, p.inputFailure(language, err, rawLine)
 	}
-	filePath := input.Get(paramPath)
-	if !validDiffPath(filePath) {
-		return lineComment{}, p.inputFailure(language, contracts.ErrInvalidDiffPath, filePath)
+	return lineComment{path: input.Get(paramPath), line: line, side: side, body: strings.TrimSpace(input.Get(paramBody))}, nil
+}
+
+func (p sessionPRs) lineRefusal(language i18n.Language, err error, comment lineComment) error {
+	switch {
+	case errors.Is(err, contracts.ErrInvalidDiffPath):
+		return p.inputFailure(language, err, comment.path)
+	case errors.Is(err, contracts.ErrInvalidDiffLine):
+		return p.inputFailure(language, err, strconv.Itoa(comment.line))
 	}
-	body := strings.TrimSpace(input.Get(paramBody))
-	if body == "" {
-		return lineComment{}, p.inputFailure(language, contracts.ErrEmptyComment, "")
-	}
-	return lineComment{path: filePath, line: line, side: side, body: body}, nil
+	return p.inputFailure(language, err, "")
 }
 
 func (p sessionPRs) inputFailure(language i18n.Language, err error, value string) error {
@@ -195,20 +203,8 @@ func diffSide(raw string) (contracts.DiffSide, error) {
 
 func diffLine(raw string) (int, error) {
 	line, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || line < 1 {
+	if err != nil {
 		return 0, fmt.Errorf("%q: %w", raw, contracts.ErrInvalidDiffLine)
 	}
 	return line, nil
-}
-
-func validDiffPath(text string) bool {
-	if strings.TrimSpace(text) == "" || strings.HasPrefix(text, "/") {
-		return false
-	}
-	for _, segment := range strings.Split(text, "/") {
-		if segment == ".." {
-			return false
-		}
-	}
-	return true
 }

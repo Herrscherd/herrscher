@@ -453,7 +453,10 @@ at the next change or after a restart.
   anchored at the head the host last read: when that head is not recorded, the command
   says so; when it has moved since, the command says so and asks to read it again with
   `session pr show`, without retrying on its own. The body, path, line, side and thread
-  id are checked before the gate is asked. A forge plugin that does not implement the
+  id are checked before the gate is asked: the line comment is built by the contract,
+  so a path, line, side or body that it refuses never reaches the gate or the forge.
+  An agent runs the three on its own session, as it runs `session pr reply`; the
+  operator runs them on any session. A forge plugin that does not implement the
   review port refuses all three with a message naming it.
 - If the forge clearly refuses the reply after the entry was recorded (an
   unauthorized, forbidden, not found or wrong-host answer, or a rate limit), the

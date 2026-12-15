@@ -7042,6 +7042,16 @@
     "other": "la commande pull request a échoué : {{.Err}}"
   },
   {
+    "id": "cli.session.pr.git_failed",
+    "description": "Échec : git a refusé la commande, sa sortie d'erreur transmise masquée et bornée",
+    "other": "la commande pull request a échoué, git a répondu : {{.Output}}"
+  },
+  {
+    "id": "cli.session.pr.git_exited",
+    "description": "Échec : git a refusé la commande sans écrire de sortie d'erreur, seul son code de sortie est donné",
+    "other": "la commande pull request a échoué, git a quitté avec le code {{.Code}}"
+  },
+  {
     "id": "cli.session.pr.forbidden",
     "description": "Échec : la forge a refusé l'action faute de droits",
     "other": "la forge a refusé l'accès : ce compte n'a pas les droits pour cette action"

@@ -455,6 +455,40 @@ func TestRawHelpTextIsReportedWithItsCommand(t *testing.T) {
 	}
 }
 
+func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
+	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	r := cli.NewRegistry(clitext.NewMessages())
+	if err := r.Add(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).Do(noop)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Add(contracts.New("chat", "read").Help(clitext.CmdHelpSessionSetAccount).Do(noop)); err != nil {
+		t.Fatal(err)
+	}
+	r.MarkContributed([]string{"chat", "read"})
+	specs := mustSpecs(t, r, i18n.French)
+	for _, spec := range specs {
+		if !strings.Contains(spec.Help, "profil de compte") {
+			t.Fatalf("%v help = %q, want the declared French text on both paths", spec.Path, spec.Help)
+		}
+	}
+	if h := mustHelp(t, r, i18n.French); strings.Count(h, "profil de compte") != 2 {
+		t.Fatalf("root help = %q, want both commands rendered", h)
+	}
+}
+
+func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
+	r := cli.NewRegistry(clitext.NewMessages())
+	cmd := leaf("chat", "read")
+	cmd.Help = "chat.help.never_declared"
+	if err := r.Add(cmd); err != nil {
+		t.Fatal(err)
+	}
+	r.MarkContributed([]string{"chat", "read"})
+	if _, err := r.Specs(i18n.French); !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("Specs error = %v, want ErrUndeclaredKey for a contributed key", err)
+	}
+}
+
 func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []cli.Spec {
 	t.Helper()
 	specs, err := r.Specs(lang)

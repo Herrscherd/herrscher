@@ -129,6 +129,40 @@ type plainGateway struct {
 	mu      sync.Mutex
 	posts   []string
 	emitted []string
+	changed chan struct{}
+}
+
+func (g *plainGateway) signalLocked() {
+	if g.changed == nil {
+		g.changed = make(chan struct{}, 1)
+	}
+	select {
+	case g.changed <- struct{}{}:
+	default:
+	}
+}
+
+func (g *plainGateway) changes() chan struct{} {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.changed == nil {
+		g.changed = make(chan struct{}, 1)
+	}
+	return g.changed
+}
+
+func awaitGatewayRecord(t *testing.T, gateway *operatorGateway, what string, holds func([]string) bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	changed := gateway.changes()
+	for !holds(gateway.received()) {
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			t.Fatalf("timed out waiting until %s: %v", what, gateway.received())
+		}
+	}
 }
 
 func (g *operatorGateway) PostNoticeForOperator(_ context.Context, conv contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
@@ -138,6 +172,7 @@ func (g *operatorGateway) PostNoticeForOperator(_ context.Context, conv contract
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.private = append(g.private, conv.Gateway+": "+noticeTrace(notice))
+	g.signalLocked()
 	return contracts.MessageID("private-" + strconv.Itoa(len(g.private))), nil
 }
 
@@ -184,6 +219,7 @@ func (g *plainGateway) Post(_ context.Context, conv contracts.Conversation, text
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.posts = append(g.posts, conv.Gateway+": "+text)
+	g.signalLocked()
 	return "", nil
 }
 
@@ -191,6 +227,7 @@ func (g *plainGateway) Notify(_ context.Context, conv contracts.Conversation, _ 
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.posts = append(g.posts, conv.Gateway+": "+noticeTrace(notice))
+	g.signalLocked()
 	return contracts.MessageID("notice-" + strconv.Itoa(len(g.posts))), nil
 }
 
@@ -210,6 +247,7 @@ func (g *plainGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.emitted = append(g.emitted, event.Text)
+	g.signalLocked()
 }
 
 func (g *plainGateway) received() []string {

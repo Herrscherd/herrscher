@@ -665,8 +665,8 @@ func readMarkerIn(root *os.Root) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkMarkerFile(info); err != nil {
-		return nil, err
+	if markerErr := checkMarkerFile(info); markerErr != nil {
+		return nil, markerErr
 	}
 	file, err := root.Open(gitMarker)
 	if err != nil {
@@ -681,8 +681,8 @@ func readOpenMarker(file *os.File) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkMarkerFile(info); err != nil {
-		return nil, err
+	if markerErr := checkMarkerFile(info); markerErr != nil {
+		return nil, markerErr
 	}
 	content, err := io.ReadAll(io.LimitReader(file, maxGitFileSize+1))
 	if err != nil {

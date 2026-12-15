@@ -188,13 +188,11 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRig(t, provider)
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
+	writes := watchLedgerWrites(rig)
 
 	done := rig.callAsync(WithLocalOperator(t.Context()), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	waitFor(t, "the link to be noted with its message", func() bool {
-		raw, err := os.ReadFile(ledger)
-		return err == nil && strings.Contains(string(raw), "private-1")
-	})
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	private, _ := rig.gateway.operatorPosts()
 	if len(private) != 1 {
 		t.Fatalf("operator posts before the browser answers = %q, want the link once", private)
@@ -228,14 +226,11 @@ func TestAnOAuthAddFromASessionSendsItsLinkOnlyToTheOperator(t *testing.T) {
 func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRigOwnedBy(t, provider, "sam")
-	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
+	writes := watchLedgerWrites(rig)
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read", "--default")
 	rig.allowOnly(t, oauthAddSubject+" --default")
-	waitFor(t, "the link to be noted with its message", func() bool {
-		raw, err := os.ReadFile(ledger)
-		return err == nil && strings.Contains(string(raw), "private-1")
-	})
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	private, _ := rig.gateway.operatorPosts()
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	call := <-done
@@ -356,9 +351,9 @@ func TestARefusedRefreshAsksToSignInAgainAndKeepsTheOtherInstances(t *testing.T)
 	if err == nil {
 		t.Fatalf("ls of the refused instance = %q, want an error asking for a new sign in", out)
 	}
-	if !strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove revoked") {
-		t.Fatalf("the operator was not told to sign the revoked instance in again: %q", rig.gateway.received())
-	}
+	awaitSignal(t, rig.gateway.changes(), "the operator is told to sign the revoked instance in again", func() bool {
+		return strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove revoked")
+	})
 	if _, held := tokens.lookup(connectorTokenSlot("revoked")); held {
 		t.Fatal("the tokens of the refused instance are still held")
 	}
@@ -459,6 +454,9 @@ func TestAnUnnamedRefusalKeepsTheTokensAndWarnsTheOperatorOnce(t *testing.T) {
 	if _, err := rig.dispatch(t, "alpha", "ls", "walled"); err == nil {
 		t.Fatal("second ls of the marked instance succeeded")
 	}
+	awaitSignal(t, rig.gateway.changes(), "the operator is warned about the walled instance", func() bool {
+		return strings.Contains(strings.Join(rig.gateway.received(), "\n"), "alpha remove walled")
+	})
 	warnings := strings.Count(strings.Join(rig.gateway.received(), "\n"), "alpha remove walled")
 	if warnings != 1 {
 		t.Fatalf("the operator was warned %d times, want once", warnings)
@@ -560,6 +558,7 @@ func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
 	ledger := filepath.Join(rig.catalog.Dir(), connectors.OperatorPostsFile)
+	writes := watchLedgerWrites(rig)
 	noted := make(chan string, 1)
 	rig.gateway.beforeSend = func() {
 		raw, err := os.ReadFile(ledger)
@@ -578,10 +577,7 @@ func TestTheLinkIsNotedBeforeItIsSentToTheOperator(t *testing.T) {
 	if !strings.Contains(before, `"conversation"`) || !strings.Contains(before, `"message":""`) {
 		t.Fatalf("the ledger when the link is sent = %q, want the conversation noted before the send", before)
 	}
-	waitFor(t, "the link to be noted with its message", func() bool {
-		raw, err := os.ReadFile(ledger)
-		return err == nil && strings.Contains(string(raw), "private-1")
-	})
+	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
 	private, _ := rig.gateway.operatorPosts()
 	browse(t, provider.server.Client(), provider.linkIn(private[0]))
 	if call := <-done; call.err != nil {

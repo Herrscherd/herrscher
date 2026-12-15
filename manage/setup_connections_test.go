@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -96,7 +97,7 @@ func TestConnectionsShowTheConnectedForgeAccount(t *testing.T) {
 
 func TestConnectionsSayWhenForgeIsNotConnected(t *testing.T) {
 	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{})
-	want := harness.text(clitext.SetupForgeNotConnected)
+	want := harness.text(clitext.AccountStateDisconnected)
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -104,7 +105,7 @@ func TestConnectionsSayWhenForgeIsNotConnected(t *testing.T) {
 
 func TestConnectionsReportAFailedStatusCheck(t *testing.T) {
 	harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{statusErr: errors.New("keyring locked")})
-	want := msg(testMessages(), clitext.SetupForgeStatusFailed, clitext.Params{clitext.ParamErr: "keyring locked"})
+	want := msgCaused(testMessages(), clitext.SetupForgeStatusFailed, nil, localized.CauseError("keyring locked"))
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -119,8 +120,8 @@ func TestConnectionsSayWhyTheForgeCannotNameTheAccount(t *testing.T) {
 	}{
 		{"refused credential", contracts.ErrForgeUnauthorized, clitext.SetupForgeRefused, forgeParams()},
 		{"rate limited", &contracts.ForgeRateLimitedError{}, clitext.SetupForgeLimited, forgeParams()},
-		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.SetupForgeNotConnected, nil},
-		{"other failure", errors.New("dial tcp: refused"), clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: fakeForgeName, clitext.ParamErr: "dial tcp: refused"}},
+		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.AccountStateDisconnected, nil},
+		{"other failure", errors.New("dial tcp: refused"), clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: fakeForgeName}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -171,7 +172,7 @@ func TestForgeConnectFailureSaysWhy(t *testing.T) {
 	fake := &fakeForge{connectErr: errors.New("the sign-in code was denied")}
 	harness := newHarnessWithForge(t, nil, screenConnections, nil, fake)
 	harness.choose(t, msg(testMessages(), clitext.SetupForgeConnect, forgeParams()))
-	want := msg(testMessages(), clitext.SetupForgeFailed, clitext.Params{clitext.ParamErr: "the sign-in code was denied"})
+	want := msgCaused(testMessages(), clitext.SetupForgeFailed, nil, localized.CauseError("the sign-in code was denied"))
 	if text := rowsText(harness.model); !strings.Contains(text, want) {
 		t.Fatalf("connections = %q, want %q", text, want)
 	}
@@ -189,7 +190,7 @@ func TestForgeConnectReportsEachFailureWithItsCause(t *testing.T) {
 	for _, cause := range cases {
 		harness := newHarnessWithForge(t, nil, screenConnections, nil, &fakeForge{connectErr: cause})
 		harness.choose(t, msg(testMessages(), clitext.SetupForgeConnect, forgeParams()))
-		want := msg(testMessages(), clitext.SetupForgeFailed, clitext.Params{clitext.ParamErr: cause.Error()})
+		want := msgCaused(testMessages(), clitext.SetupForgeFailed, nil, cause)
 		if text := rowsText(harness.model); !strings.Contains(text, want) {
 			t.Fatalf("cause %v: connections = %q, want %q", cause, text, want)
 		}

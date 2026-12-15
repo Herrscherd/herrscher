@@ -35,7 +35,7 @@ func TestEveryDeclaredKeyHasItsTextInEveryLanguage(t *testing.T) {
 }
 
 func TestEveryKeyFileIsDeclaredOnce(t *testing.T) {
-	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys()}
+	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionChangesKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeListKeys(), worktreeBranchesKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys()}
 	total := 0
 	for _, group := range groups {
 		total += len(group)
@@ -80,20 +80,20 @@ func TestRenderedMessagesInEachLanguage(t *testing.T) {
 		fr     string
 	}{
 		{"attach no session", AttachNoSession, nil, "herrscher: no session is bound to this tab any more", "herrscher : aucune session n'est plus liée à cet onglet"},
-		{"error line", ErrorLine, Params{"Message": "boom"}, "herrscher: boom", "herrscher : boom"},
+		{"error line", ErrorLine, nil, "herrscher", "herrscher"},
 		{"unknown command", CommandUnknown, Params{"Name": `"x"`}, `unknown command "x"`, `commande inconnue "x"`},
-		{"env set failed", EnvSetFailed, Params{"Key": "A", "Err": "bad"}, "set A: bad", "définition de A : bad"},
+		{"env set failed", EnvSetFailed, Params{"Key": "A"}, "set A", "définition de A"},
 		{"attach not available", AttachNotAvailable, Params{"Verb": `"agent"`}, `command "agent" is not available from the terminal (allowed: session, agent)`, `commande "agent" indisponible depuis le terminal (autorisées : session, agent)`},
 		{"serve state flag", ServeFlagState, nil, "path to the daemon state file", "chemin du fichier d'état du démon"},
 		{"service restarted", ServiceRestarted, nil, "herrscher service: restarted", "herrscher service : redémarré"},
 		{"service unknown subcommand", ServiceUnknownSubcommand, Params{"Name": `"x"`}, `herrscher service: unknown subcommand "x" (want install|uninstall|status|restart|update)`, `herrscher service : sous-commande inconnue "x" (valeurs possibles : install|uninstall|status|restart|update)`},
 		{"service note running", ServiceNoteRunning, Params{"EnvFile": "/e"}, "herrscher service: running. Secrets live in /e; edit it and restart to change them.", "herrscher service : en cours d'exécution. Les secrets sont dans /e ; modifiez-le puis redémarrez pour les changer."},
-		{"serve gateway retrying", ServeGatewayRetrying, Params{"Failure": "relay: offline", "Wait": "2s"}, "herrscher: gateway not up yet: relay: offline; retrying in 2s", "herrscher : passerelle pas encore prête : relay: offline ; nouvel essai dans 2s"},
+		{"serve gateway retrying", ServeGatewayRetrying, Params{"Wait": "2s"}, "herrscher: gateway not up yet; retrying in 2s", "herrscher : passerelle pas encore prête ; nouvel essai dans 2s"},
 		{"bridge model not routable", BridgeModelNotRoutable, Params{"Model": `"gw-banyan"`}, `model "gw-banyan" cannot be routed through the remote backend resolver (HERRSCHER_REMOTE=backend): the proxy cannot carry the model's spawn environment`, `le modèle "gw-banyan" ne peut pas passer par le résolveur de backend distant (HERRSCHER_REMOTE=backend) : le proxy ne transporte pas l'environnement de lancement du modèle`},
-		{"bridge env stdin failed", BridgeEnvStdinFailed, Params{"Key": "A", "Err": "bad"}, "apply A from stdin: bad", "application de A depuis l'entrée standard : bad"},
+		{"bridge env stdin failed", BridgeEnvStdinFailed, Params{"Key": "A"}, "apply A from stdin", "application de A depuis l'entrée standard"},
 		{"bridge env stdin flag", BridgeFlagEnvStdin, nil, "read KEY=VALUE lines from stdin until a blank line and put them in this process's environment (how a remote bridge gets its gateway credentials)", "lit des lignes KEY=VALUE sur l'entrée standard jusqu'à une ligne vide et les place dans l'environnement de ce processus (c'est ainsi qu'un pont distant reçoit ses identifiants de passerelle)"},
 		{"bridge vendor flag", BridgeFlagVendor, nil, "backend vendor, one of the installed backends (empty = the vendor of the cmd binary, then HERRSCHER_BACKEND; with a model, HERRSCHER_BACKEND, then the model's vendor)", "fournisseur du backend, l'un des backends installés (vide = le fournisseur du binaire de la commande, puis HERRSCHER_BACKEND ; avec un modèle, HERRSCHER_BACKEND, puis le fournisseur du modèle)"},
-		{"serve session failed", ServeSessionFailed, Params{"Name": "demo", "Err": "boom"}, "session demo: boom", "session demo : boom"},
+		{"serve session failed", ServeSessionFailed, Params{"Name": "demo"}, "session demo", "la session demo"},
 		{"usage view unknown", SpendModeUnknown, Params{"Name": "x"}, "unknown usage view x, use limits, cost, tokens or compaction", "vue x inconnue, utilisez limits, cost, tokens ou compaction"},
 		{"usage help", CmdHelpUsage, nil, "show the limits of the accounts, the spend, the tokens and the compaction of a period", "affiche les limites des comptes, la dépense, les jetons et la compaction d'une période"},
 		{"compaction calls one", CompactionCalls, Params{"Count": 1, "Kept": 1, "Truncated": 0, "Pruned": 0}, "1 call examined, 1 kept, 0 truncated, 0 pruned", "1 appel examiné (conservés : 1, tronqués : 0, élagués : 0)"},
@@ -105,8 +105,8 @@ func TestRenderedMessagesInEachLanguage(t *testing.T) {
 		{"account resuming one", AccountResuming, Params{"Count": 1, "Vendor": "banyan", "Sessions": "alpha"}, "attention: 1 session banyan will resume under this default: alpha. To keep it on another account, use herrscher session set-account <session> <profile> (or fresh for a new conversation).", "attention : 1 session banyan va reprendre sous ce défaut : alpha. Pour la garder sur un autre compte, utilisez herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation)."},
 		{"account resuming many", AccountResuming, Params{"Count": 2, "Vendor": "banyan", "Sessions": "alpha, beta"}, "attention: 2 sessions banyan will resume under this default: alpha, beta. To keep them on another account, use herrscher session set-account <session> <profile> (or fresh for a new conversation).", "attention : 2 sessions banyan vont reprendre sous ce défaut : alpha, beta. Pour les garder sur un autre compte, utilisez herrscher session set-account <session> <profil> (ou fresh pour une nouvelle conversation)."},
 		{"account in use", AccountInUse, Params{"Vendor": "banyan", "Name": "perso", "Sessions": "alpha, beta"}, "banyan/perso used by session(s) alpha, beta, move them with herrscher session set-account first", "banyan/perso utilisé par la ou les sessions alpha, beta, déplacez-les d'abord avec herrscher session set-account"},
-		{"env read failed", EnvReadFailed, Params{"Err": "bad"}, "read env file: bad", "lecture du fichier d'environnement : bad"},
-		{"announce key invalid", TransportAnnounceKeyInvalid, Params{"Err": "short"}, "HERRSCHER_ANNOUNCE_KEY: short", "HERRSCHER_ANNOUNCE_KEY : short"},
+		{"env read failed", EnvReadFailed, Params{}, "read env file", "lecture du fichier d'environnement"},
+		{"announce key invalid", TransportAnnounceKeyInvalid, Params{}, "HERRSCHER_ANNOUNCE_KEY", "HERRSCHER_ANNOUNCE_KEY"},
 		{"skill duplicate", SkillDuplicate, Params{"Name": "demo", "Kind": "bundle", "Owner": "core"}, "herrscher: skill demo from plugin bundle was left out: plugin core already ships one by that name", "herrscher : la compétence demo du plugin bundle a été écartée : le plugin core en livre déjà une de ce nom"},
 		{"session list header", SessionListHeader, nil, "Active sessions:", "Sessions actives :"},
 		{"session who header", SessionWhoHeader, Params{"Name": "demo"}, "Participants observed in **demo**:", "Participants observés dans **demo** :"},
@@ -134,7 +134,7 @@ func TestHostRepliesRenderInEachLanguage(t *testing.T) {
 		en, fr string
 	}{
 		{"schedule removed", HostScheduleRemoved, Params{ParamName: "nightly"}, "removed nightly (its session, if any, is still there; close it with `session close`)", "nightly supprimé (sa session, si elle existe, reste en place ; fermez-la avec `session close`)"},
-		{"model discovery kept", HostModelsDiscoveryKept, Params{ParamErr: "timeout"}, "discovery failed (timeout), kept the last known list", "découverte échouée (timeout), dernière liste connue conservée"},
+		{"model discovery kept", HostModelsDiscoveryKept, nil, "discovery failed, kept the last known list", "découverte échouée, dernière liste connue conservée"},
 		{"memory unlinked", HostMemoryUnlinked, Params{ParamFrom: "a", ParamTo: "b"}, "unlinked a -> b", "lien retiré : a -> b"},
 		{"agent created", HostAgentCreated, Params{ParamName: "scout", ParamHome: "/w"}, "agent scout created at \"/w\".", "agent scout créé dans \"/w\"."},
 		{"checkpoint none", HostCheckpointNone, nil, "no checkpoints", "aucun point de contrôle"},

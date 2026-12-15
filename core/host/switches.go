@@ -22,7 +22,7 @@ const valueParam = "Value"
 type switchSetting struct {
 	env         string
 	fileName    string
-	fileWarning string
+	fileWarning messageKey
 	configured  func(config.Config) bool
 	agentSwitch func(agent.Agent) (agent.Switch, string)
 }
@@ -31,7 +31,7 @@ func contextDeltaSwitch() switchSetting {
 	return switchSetting{
 		env:         EnvContextDelta,
 		fileName:    agent.ContextDeltaFile,
-		fileWarning: "warn.context_delta_file_ignored",
+		fileWarning: msgWarnContextDeltaFileIgnored,
 		configured:  config.Config.ContextDeltaEnabled,
 		agentSwitch: func(a agent.Agent) (agent.Switch, string) { return a.ContextDelta, a.ContextDeltaValue },
 	}
@@ -41,7 +41,7 @@ func stablePrefixSwitch() switchSetting {
 	return switchSetting{
 		env:         EnvStablePrefix,
 		fileName:    agent.StablePrefixFile,
-		fileWarning: "warn.stable_prefix_file_ignored",
+		fileWarning: msgWarnStablePrefixFileIgnored,
 		configured:  config.Config.StablePrefixEnabled,
 		agentSwitch: func(a agent.Agent) (agent.Switch, string) { return a.StablePrefix, a.StablePrefixValue },
 	}

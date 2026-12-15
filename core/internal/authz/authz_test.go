@@ -97,6 +97,8 @@ func TestProjectVerbsFollowTheHumanRoles(t *testing.T) {
 		{[]string{"project", "host-add"}, false, true},
 		{[]string{"project", "visibility"}, false, true},
 		{[]string{"project", "element"}, false, true},
+		{[]string{"project", "abbrev-set"}, false, true},
+		{[]string{"project", "abbrev-clear"}, false, true},
 	}
 	for _, tc := range cases {
 		if ok, _ := Decide(req(human, tc.path...), RoleViewer); ok != tc.viewer {

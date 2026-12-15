@@ -5,6 +5,6 @@ const AgentSelfBinUnnamed = "cli.agent.self_bin_unnamed"
 
 func agentKeys() map[Key][]string {
 	return map[Key][]string{
-		AgentSelfBinUnnamed: {ParamErr},
+		AgentSelfBinUnnamed: nil,
 	}
 }

@@ -82,7 +82,7 @@ func (h *Handler) SetWorkspaces(workspaces agent.Workspaces) { h.workspaces = wo
 func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 	if hostName == "" || h.hs == nil {
 		if hostName != "" {
-			return nil, "", h.failure(clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: hostName}, ErrNoHostRegistered)
+			return nil, "", h.noHostRegistered(hostName)
 		}
 		return h.wt, h.st.WorkspaceRoot(), nil
 	}
@@ -418,11 +418,10 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 	}
 	vendor, err := h.launchVendor(runtime)
 	if err != nil {
-		params := clitext.Params{clitext.ParamAccount: profile, clitext.ParamErr: err.Error()}
-		return h.failure(clitext.HostErrAccountResolve, params, ErrAccountVendor, err)
+		return h.causedBy(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: profile}, err, ErrAccountVendor)
 	}
 	if vendor == "" {
-		return h.failure(clitext.HostErrAccountVendor, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
+		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
 	}
 	return h.validateAccount(vendor, profile)
 }

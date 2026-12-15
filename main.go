@@ -63,7 +63,7 @@ func runWith(layout host.RuntimeLayout) int {
 	}
 
 	if err := host.HardenProcess(); err != nil {
-		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, clitext.Params{clitext.ParamErr: err.Error()})))
+		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, nil)+messages.CauseDetail(clitext.ClientLanguage(), err)))
 	}
 	if err := host.CaptureStartupSecrets(func() error { return loadHostEnv(messages) }, hideGatewayKeys); err != nil {
 		return reportError(messages, err)
@@ -137,12 +137,11 @@ func localizeDeclarationError(messages *clitext.Messages, lang i18n.Language, er
 	}
 	text, textErr := messages.Text(lang, clitext.HostErrDeclaration, clitext.Params{
 		clitext.ParamKind: declErr.Plugin,
-		clitext.ParamErr:  declErr.Err.Error(),
 	})
 	if textErr != nil {
 		return err.Error()
 	}
-	return text
+	return text + messages.CauseDetail(lang, declErr.Err)
 }
 
 func refuseRefusedPlugins(messages *clitext.Messages, lang i18n.Language, stderr io.Writer) bool {
@@ -198,7 +197,7 @@ func loadImplicitEnvFile(messages *clitext.Messages, lang i18n.Language) error {
 }
 
 func warnEnvContinuing(messages *clitext.Messages, lang i18n.Language, loadErr error) {
-	fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, clitext.Params{clitext.ParamErr: loadErr.Error()})))
+	fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, lang, clitext.EnvContinuing, nil)+messages.CauseDetail(lang, loadErr)))
 }
 
 func absoluteOrSame(path string) string {
@@ -338,7 +337,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 }
 
 func forwardedFailureLine(messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, derr error) string {
-	return cliErrorLine(render(messages, lang, clitext.ErrorLine, clitext.Params{clitext.ParamMessage: hostMessages.Localize(messages, lang, derr).Error()}))
+	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, hostMessages.Localize(messages, lang, derr)))
 }
 
 func exitCodeError(code int) error {
@@ -368,7 +367,7 @@ func reportErrorTo(messages *clitext.Messages, stderr io.Writer, err error) int 
 	if errors.As(err, &status) {
 		return status.code
 	}
-	line := cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ErrorLine, clitext.Params{clitext.ParamMessage: err.Error()}))
+	line := cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ErrorLine, nil) + messages.CauseDetail(clitext.ClientLanguage(), err))
 	if _, writeErr := fmt.Fprintln(stderr, line); writeErr != nil {
 		slog.Warn("write error line", "err", writeErr)
 	}
@@ -430,6 +429,14 @@ func renderError(messages *clitext.Messages, lang i18n.Language, cause error, ke
 		return err
 	}
 	return renderedError{text: text, cause: cause}
+}
+
+func renderCaused(messages *clitext.Messages, lang i18n.Language, cause error, key clitext.Key, params clitext.Params) error {
+	text, err := messages.Text(lang, key, params)
+	if err != nil {
+		return err
+	}
+	return renderedError{text: text + messages.CauseDetail(lang, cause), cause: cause}
 }
 
 type renderedError struct {

@@ -31,7 +31,7 @@ func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setApprovalMode: %v", err)
 	}
-	want := clitext.For(i18n.French).Text(clitext.HostApproveModeSet, clitext.Params{clitext.ParamName: "fr-s", clitext.ParamMode: "bypass"})
+	want := clitext.For(i18n.French).Text(clitext.SessionModeSet, clitext.Params{clitext.ParamName: "fr-s", clitext.ParamMode: "bypass"})
 	if got != want {
 		t.Fatalf("reply to an english operator about a french session = %q, want %q", got, want)
 	}

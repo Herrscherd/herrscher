@@ -65,12 +65,12 @@ func TestApprovalSocketFailureNamesTheCausesWithoutAnExchange(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		err  error
-		want string
+		want messageKey
 	}{
-		{"foreign peer", approvalsock.ErrForeignPeer, hookForeignPeer},
-		{"unreadable answer", approvalsock.ErrUnreadableAnswer, hookApprovalUnreadable},
-		{"oversized request", approvalsock.ErrRequestTooLarge, hookRequestTooLarge},
-		{"unclassified", errors.New("dial approval socket"), hookApprovalSocketFailed},
+		{"foreign peer", approvalsock.ErrForeignPeer, msgHookApprovalForeignPeer},
+		{"unreadable answer", approvalsock.ErrUnreadableAnswer, msgHookApprovalAnswerUnreadable},
+		{"oversized request", approvalsock.ErrRequestTooLarge, msgHookApprovalRequestTooLarge},
+		{"unclassified", errors.New("dial approval socket"), msgHookApprovalSocketFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := approvalSocketFailureKey(fmt.Errorf("ask: %w", tc.err)); got != tc.want {

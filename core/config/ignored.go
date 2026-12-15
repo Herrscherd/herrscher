@@ -20,19 +20,33 @@ const (
 	FallbackOff
 	// FallbackAsk puts the verbs the key governs to the operator.
 	FallbackAsk
+	fallbackCount
 )
+
+// Fallbacks lists every Fallback value, in declaration order.
+func Fallbacks() []Fallback {
+	all := make([]Fallback, 0, fallbackCount)
+	for value := range fallbackCount {
+		all = append(all, value)
+	}
+	return all
+}
 
 // String is the stable name of the fallback, the one health carries.
 func (f Fallback) String() string {
-	switch f {
-	case FallbackUnset:
-		return "unset"
-	case FallbackOff:
-		return "off"
-	case FallbackAsk:
-		return "ask"
+	names := fallbackNames()
+	if f < 0 || f >= fallbackCount || names[f] == "" {
+		return fmt.Sprintf("Fallback(%d)", int(f))
 	}
-	return "unset"
+	return names[f]
+}
+
+func fallbackNames() [fallbackCount]string {
+	return [fallbackCount]string{
+		FallbackUnset: "unset",
+		FallbackOff:   "off",
+		FallbackAsk:   "ask",
+	}
 }
 
 var (

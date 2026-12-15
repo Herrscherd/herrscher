@@ -38,7 +38,7 @@ func (g goToolchain) List(ctx context.Context, args ...string) (string, error) {
 	cmd.Dir = g.dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", failure(g.messages, err, clitext.ManageGoList, clitext.Params{clitext.ParamArgs: strings.Join(args, " "), clitext.ParamErr: err.Error(), clitext.ParamOutput: strings.TrimSpace(string(out))})
+		return "", causedFailure(g.messages, err, clitext.ManageGoList, clitext.Params{clitext.ParamArgs: strings.Join(args, " "), clitext.ParamOutput: strings.TrimSpace(string(out))})
 	}
 	return string(out), nil
 }
@@ -67,7 +67,7 @@ func installedVersions(ctx context.Context, messages *clitext.Messages, tc toolc
 			Version string `json:"Version"`
 		}
 		if err := dec.Decode(&mod); err != nil {
-			return nil, failure(messages, err, clitext.ManageGoListParse, clitext.Params{clitext.ParamErr: err.Error()})
+			return nil, causedFailure(messages, err, clitext.ManageGoListParse, clitext.Params{})
 		}
 		if wanted[mod.Path] {
 			versions[mod.Path] = mod.Version
@@ -97,14 +97,14 @@ func contractsRequirement(ctx context.Context, messages *clitext.Messages, tc to
 		GoMod string `json:"GoMod"`
 	}
 	if err = json.Unmarshal([]byte(strings.TrimSpace(out)), &mod); err != nil {
-		return "", failure(messages, err, clitext.ManageGoListParseModule, clitext.Params{clitext.ParamModule: module, clitext.ParamVersion: version, clitext.ParamErr: err.Error()})
+		return "", causedFailure(messages, err, clitext.ManageGoListParseModule, clitext.Params{clitext.ParamModule: module, clitext.ParamVersion: version})
 	}
 	if mod.GoMod == "" {
 		return "", nil
 	}
 	src, err := os.ReadFile(mod.GoMod)
 	if err != nil {
-		return "", failure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: mod.GoMod, clitext.ParamErr: err.Error()})
+		return "", causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: mod.GoMod})
 	}
 	return requiredVersion(string(src), contractsModule), nil
 }

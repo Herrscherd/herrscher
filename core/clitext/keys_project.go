@@ -173,8 +173,3 @@ func projectKeys() map[Key][]string {
 		SessionProjectSet:                {ParamName, ParamProject},
 	}
 }
-
-// ProjectRoleLabel names the catalog key that renders a project role in the language of the caller.
-func ProjectRoleLabel(role string) Key {
-	return Key("cli.project.role." + role)
-}

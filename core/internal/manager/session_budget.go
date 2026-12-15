@@ -118,7 +118,7 @@ func (h *Handler) applyBudgetTo(target state.Session, patch budgetPatch) error {
 	if err := h.persisted(func() error {
 		return h.st.SetBudget(updated.Name, updated.CostCap, updated.TokenCap, updated.CohortCostCap, updated.CohortTokenCap, updated.PausedReason)
 	}); err != nil {
-		return h.failure(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name, clitext.ParamErr: err.Error()}, err)
+		return h.causedBy(clitext.HostSessionBudgetPersist, clitext.Params{clitext.ParamName: updated.Name}, err)
 	}
 	return nil
 }

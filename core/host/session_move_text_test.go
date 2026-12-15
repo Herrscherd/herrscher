@@ -45,7 +45,7 @@ func TestMoveStateErrorIsWrittenInFrench(t *testing.T) {
 	cause := errors.New("boom")
 	err := &moveStateError{cause: cause}
 	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
-	want := "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main (boom)"
+	want := "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main : boom"
 	if french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}

@@ -31,7 +31,7 @@ func loadEnvFile(ctx context.Context, messages *clitext.Messages, path string, l
 		if os.IsNotExist(err) {
 			return nil
 		}
-		return renderError(messages, lang, err, clitext.EnvOpenFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderCaused(messages, lang, err, clitext.EnvOpenFailed, clitext.Params{})
 	}
 	return errors.Join(scanEnvFile(messages, file, lang), file.Close())
 }
@@ -39,14 +39,14 @@ func loadEnvFile(ctx context.Context, messages *clitext.Messages, path string, l
 func loadVaultEnv(ctx context.Context, messages *clitext.Messages, lang i18n.Language) error {
 	vars, err := vault.EnvVars(ctx, vault.DefaultDir())
 	if err != nil {
-		return renderError(messages, lang, err, clitext.EnvVaultRead, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderCaused(messages, lang, err, clitext.EnvVaultRead, clitext.Params{})
 	}
 	for key, value := range vars {
 		if _, set := os.LookupEnv(key); set {
 			continue
 		}
 		if err := os.Setenv(key, value); err != nil {
-			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
+			return renderCaused(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key})
 		}
 	}
 	return nil
@@ -64,11 +64,11 @@ func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) er
 			continue
 		}
 		if err := os.Setenv(key, unquoteEnv(val)); err != nil {
-			return renderError(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key, clitext.ParamErr: err.Error()})
+			return renderCaused(messages, lang, err, clitext.EnvSetFailed, clitext.Params{clitext.ParamKey: key})
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return renderError(messages, lang, err, clitext.EnvReadFailed, clitext.Params{clitext.ParamErr: err.Error()})
+		return renderCaused(messages, lang, err, clitext.EnvReadFailed, clitext.Params{})
 	}
 	return nil
 }

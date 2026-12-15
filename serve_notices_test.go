@@ -33,6 +33,7 @@ func (f fakeGatewayStatus) AwaitPending(_ context.Context, _ time.Duration, note
 type emittedNotice struct {
 	key    clitext.Key
 	params clitext.Params
+	cause  string
 }
 
 func TestGatewayNoticesEscapeTheFailureOfEveryState(t *testing.T) {
@@ -43,16 +44,19 @@ func TestGatewayNoticesEscapeTheFailureOfEveryState(t *testing.T) {
 		wait:         time.Second,
 	}
 	var got []emittedNotice
-	gatewayNotices(context.Background(), status, func(key clitext.Key, params clitext.Params) {
-		got = append(got, emittedNotice{key: key, params: params})
+	gatewayNotices(context.Background(), status, func(key clitext.Key, params clitext.Params, cause string) {
+		got = append(got, emittedNotice{key: key, params: params, cause: cause})
 	})
 	if len(got) != 3 {
 		t.Fatalf("notices = %d, want 3 (skipped, retrying, unavailable)", len(got))
 	}
-	want := `parlour \x1b]0;pwn\a`
 	for _, notice := range got {
-		if notice.params[clitext.ParamFailure] != want {
-			t.Errorf("%s: failure param = %v, want %q", notice.key, notice.params[clitext.ParamFailure], want)
+		if notice.cause != hostileGateway {
+			t.Errorf("%s: cause = %q, want the gateway failure as cause", notice.key, notice.cause)
+		}
+		line := renderCausedLine(testMessages(), i18n.English, notice.key, notice.params, notice.cause)
+		if strings.ContainsAny(line, "\x1b\a") {
+			t.Errorf("%s: rendered %q, want no raw control", notice.key, line)
 		}
 	}
 }
@@ -60,8 +64,8 @@ func TestGatewayNoticesEscapeTheFailureOfEveryState(t *testing.T) {
 func TestGatewayRetryNoticeCarriesTheWaitBeside(t *testing.T) {
 	status := fakeGatewayStatus{pending: []string{"parlour"}, wait: 3 * time.Second}
 	var got []emittedNotice
-	gatewayNotices(context.Background(), status, func(key clitext.Key, params clitext.Params) {
-		got = append(got, emittedNotice{key: key, params: params})
+	gatewayNotices(context.Background(), status, func(key clitext.Key, params clitext.Params, cause string) {
+		got = append(got, emittedNotice{key: key, params: params, cause: cause})
 	})
 	if len(got) != 1 || got[0].params[clitext.ParamWait] != "3s" {
 		t.Fatalf("notices = %+v, want one retry notice with the wait", got)
@@ -73,16 +77,16 @@ func TestRenderKeepsHostileParamsOffTheTerminal(t *testing.T) {
 		key    clitext.Key
 		params clitext.Params
 	}{
-		{clitext.ServeGatewaySkipped, clitext.Params{clitext.ParamFailure: hostileGateway}},
-		{clitext.ServeGatewayRetrying, clitext.Params{clitext.ParamFailure: hostileGateway, clitext.ParamWait: "1s"}},
-		{clitext.ServeGatewayUnavailable, clitext.Params{clitext.ParamFailure: hostileGateway}},
+		{clitext.ServeGatewaySkipped, nil},
+		{clitext.ServeGatewayRetrying, clitext.Params{clitext.ParamWait: "1s"}},
+		{clitext.ServeGatewayUnavailable, nil},
 	}
 	for _, c := range cases {
 		key, params := c.key, c.params
 		if _, err := testMessages().Text(i18n.English, key, clitext.Printable(params)); err != nil {
 			t.Fatalf("%s: params rejected: %v", key, err)
 		}
-		text := render(testMessages(), i18n.English, key, params)
+		text := renderCausedLine(testMessages(), i18n.English, key, params, hostileGateway)
 		if strings.ContainsAny(text, "\x1b\a") {
 			t.Errorf("%s: rendered %q, want no raw control", key, text)
 		}

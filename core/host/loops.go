@@ -19,7 +19,7 @@ func serveHealth(ctx context.Context, addr string, monitor *health.Health, messa
 	srv := newHealthServer(addr, monitor)
 	go func() { <-ctx.Done(); closeRead(srv) }()
 	if err := srv.ListenAndServe(); err != nil && ctx.Err() == nil {
-		warnLive(messages, warn, lang, "warn.health_server", map[string]any{detailParam: err})
+		warnLive(messages, warn, lang, msgWarnHealthServer, map[string]any{detailParam: err})
 	}
 }
 

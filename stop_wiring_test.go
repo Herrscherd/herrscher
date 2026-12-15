@@ -38,6 +38,7 @@ func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 		t.Fatal(err)
 	}
 	stateDir := filepath.Join(dir, "state")
+	emptyPath := t.TempDir()
 	logs, logsWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +57,7 @@ func serveChild(t *testing.T) (*exec.Cmd, *bufio.Scanner) {
 		"HOME=" + dir,
 		"HERRSCHER_STATE_DIR=" + stateDir,
 		testRuntimeRootKey + "=" + runtimeRoot,
-		"PATH=" + os.Getenv("PATH"),
+		"PATH=" + emptyPath,
 	}
 	startErr := child.Start()
 	if closeErr := logsWriter.Close(); closeErr != nil {

@@ -16,7 +16,6 @@ const (
 	CmdParamConnectionTo      = "cli.help.param.connection.to"
 	HostOrgCreated            = "cli.host.org.created"
 	HostOrgInvited            = "cli.host.org.invited"
-	HostOrgInviteWarning      = "cli.host.org.invite_warning"
 	HostOrgJoined             = "cli.host.org.joined"
 	HostOrgMemberRow          = "cli.host.org.member_row"
 	HostOrgMemberRemoved      = "cli.host.org.member_removed"
@@ -52,7 +51,6 @@ func orgKeys() map[Key][]string {
 		CmdParamConnectionTo:      nil,
 		HostOrgCreated:            {ParamName},
 		HostOrgInvited:            {ParamName, ParamRole, ParamExpires, ParamToken},
-		HostOrgInviteWarning:      nil,
 		HostOrgJoined:             {ParamName, ParamRole},
 		HostOrgMemberRow:          {ParamPerson, ParamRole},
 		HostOrgMemberRemoved:      {ParamName, ParamPerson},

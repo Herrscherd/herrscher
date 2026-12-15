@@ -1,0 +1,25 @@
+package host
+
+const (
+	msgCoordinationCreate              messageKey = "coordination.create"
+	msgCoordinationDelegateRefused     messageKey = "coordination.delegate_refused"
+	msgCoordinationFanoutPartial       messageKey = "coordination.fanout_partial"
+	msgCoordinationFanoutPartialOrphan messageKey = "coordination.fanout_partial_orphan"
+	msgCoordinationHandoffRefused      messageKey = "coordination.handoff_refused"
+	msgCoordinationLaunched            messageKey = "coordination.launched"
+	msgCoordinationMergeRefused        messageKey = "coordination.merge_refused"
+	msgCoordinationMerged              messageKey = "coordination.merged"
+	msgCoordinationOrphanNotice        messageKey = "coordination.orphan_notice"
+	msgCoordinationOrphanReportRefused messageKey = "coordination.orphan_report_refused"
+	msgCoordinationOrphaned            messageKey = "coordination.orphaned"
+	msgCoordinationRefused             messageKey = "coordination.refused"
+	msgCoordinationReportDelivered     messageKey = "coordination.report_delivered"
+	msgCoordinationReportRefused       messageKey = "coordination.report_refused"
+	msgCoordinationRouteMalformed      messageKey = "coordination.route_malformed"
+	msgCoordinationRouteRefused        messageKey = "coordination.route_refused"
+	msgCoordinationRouted              messageKey = "coordination.routed"
+	msgCoordinationSealRefused         messageKey = "coordination.seal_refused"
+	msgCoordinationSealed              messageKey = "coordination.sealed"
+	msgCoordinationSeedTimedOut        messageKey = "coordination.seed_timed_out"
+	msgCoordinationWrap                messageKey = "coordination.wrap"
+)

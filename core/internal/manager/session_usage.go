@@ -54,6 +54,10 @@ func usageView(tally transcripts.Tally) *usageJSON {
 		TokensOut:   spent.TokensOut,
 		CacheRead:   spent.CacheRead,
 		CacheCreate: spent.CacheCreate,
+		ToolCalls:   spent.ToolCalls,
+		Messages:    tally.Messages,
+		LastTurnMs:  tally.LastTurnMs,
+		LastReply:   tally.LastReply,
 	}
 }
 

@@ -168,7 +168,7 @@ func TestRewindRefusedWhileTurnInFlight(t *testing.T) {
 	reg := checkpointRegistry(st, sessions)
 
 	_, err := reg.Dispatch(ctx, []string{nsSession, verbRewind, "--name", "alpha", "--to", "1", "--what", "code"})
-	if err == nil || !strings.Contains(err.Error(), "turn in flight") {
+	if err == nil || !strings.Contains(err.Error(), "has a turn in progress") {
 		t.Fatalf("rewind during a turn must be refused, err = %v", err)
 	}
 }

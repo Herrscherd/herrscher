@@ -2,7 +2,7 @@
   {
     "id": "approval.unavailable",
     "description": "Un appel d'outil est refusé parce que le pont n'a pas pu demander l'approbation à l'opérateur, Detail porte la cause",
-    "other": "herrscher : l'approbation n'a pas pu être demandée, cet appel d'outil est donc refusé : {{.Detail}}"
+    "other": "herrscher : l'approbation n'a pas pu être demandée, cet appel d'outil est donc refusé"
   },
   {
     "id": "approval.duplicate",
@@ -22,7 +22,7 @@
   {
     "id": "delegation.roles_unreadable",
     "description": "Le fichier worker-models d'un agent ne se lit pas, donc ses rôles de worker ne sont pas proposés, Name est l'agent, Detail la cause",
-    "other": "les rôles de worker de {{.Name}} sont indisponibles, une délégation vers eux est refusée : {{.Detail}}"
+    "other": "les rôles de worker de {{.Name}} sont indisponibles, une délégation vers eux est refusée"
   },
   {
     "id": "skills.config_unreadable",
@@ -43,17 +43,17 @@
   {
     "id": "skills.budget.malformed",
     "description": "Erreur quand le fichier skills-budget d'un agent ne se lit pas ou ne se parse pas, Agent est l'agent et Detail la cause",
-    "other": "Le budget des compétences de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrigez ou supprimez son fichier skills-budget."
+    "other": "Le budget des compétences de l'agent {{.Agent}} est illisible ; corrigez ou supprimez son fichier skills-budget"
   },
   {
     "id": "skills.budget.directory",
     "description": "Erreur quand le répertoire du budget des compétences d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
-    "other": "Le répertoire du budget des compétences de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrigez le lien qui le désigne ou les permissions du répertoire."
+    "other": "Le répertoire du budget des compétences de l'agent {{.Agent}} est illisible ; corrigez le lien qui le désigne ou les permissions du répertoire"
   },
   {
     "id": "skills.budget.unreadable",
     "description": "Erreur quand le budget des compétences d'un agent ne peut pas être lu pour une raison autre que son fichier ou son répertoire, Detail est la cause",
-    "other": "Le budget des compétences ne peut pas être lu ({{.Detail}}), le tour est donc refusé. Corrigez la configuration du budget des compétences de l'agent."
+    "other": "Le budget des compétences ne peut pas être lu, le tour est donc refusé ; corrigez la configuration du budget des compétences de l'agent"
   },
   {
     "id": "skills.budget.floor",
@@ -63,17 +63,17 @@
   {
     "id": "memory.budget.malformed",
     "description": "Erreur quand le fichier memory-budget d'un agent ne se lit pas ou ne se parse pas, Agent est l'agent et Detail la cause",
-    "other": "Le budget de mémoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrigez ou supprimez son fichier memory-budget."
+    "other": "Le budget de mémoire de l'agent {{.Agent}} est illisible ; corrigez ou supprimez son fichier memory-budget"
   },
   {
     "id": "memory.budget.directory",
     "description": "Erreur quand le répertoire du budget de mémoire d'un agent est illisible : lien symbolique vers une cible absente, répertoire non lisible ou erreur de permission sur celui-ci, Agent est l'agent et Detail la cause",
-    "other": "Le répertoire du budget de mémoire de l'agent {{.Agent}} est illisible ({{.Detail}}). Corrigez le lien qui le désigne ou les permissions du répertoire."
+    "other": "Le répertoire du budget de mémoire de l'agent {{.Agent}} est illisible ; corrigez le lien qui le désigne ou les permissions du répertoire"
   },
   {
     "id": "memory.budget.unreadable",
     "description": "Erreur quand le budget de mémoire d'un agent ne peut pas être lu pour une raison autre que son fichier ou son répertoire, Detail est la cause",
-    "other": "Le budget de mémoire ne peut pas être lu ({{.Detail}}), le tour est donc refusé. Corrigez la configuration du budget de mémoire de l'agent."
+    "other": "Le budget de mémoire ne peut pas être lu, le tour est donc refusé ; corrigez la configuration du budget de mémoire de l'agent"
   },
   {
     "id": "memory.budget.floor",

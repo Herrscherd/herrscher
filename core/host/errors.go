@@ -184,7 +184,7 @@ func (e *unknownModelError) Error() string {
 }
 
 func (e *unknownModelError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "model.unknown", map[string]any{modelParam: e.Model, "Policy": e.Policy})
+	return messages.text(lang, msgModelUnknown, map[string]any{modelParam: e.Model, "Policy": e.Policy})
 }
 
 type noTurnInFlightError struct {
@@ -240,7 +240,7 @@ func (e *pluginKindReservedError) Error() string {
 }
 
 func (e *pluginKindReservedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "plugin.kind_reserved", map[string]any{nameParam: e.Kind})
+	return messages.text(lang, msgPluginKindReserved, map[string]any{nameParam: e.Kind})
 }
 
 type pluginKindClaimedError struct {
@@ -256,7 +256,7 @@ func (e *pluginKindClaimedError) Error() string {
 }
 
 func (e *pluginKindClaimedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "plugin.kind_claimed_by_connector", map[string]any{nameParam: e.Kind})
+	return messages.text(lang, msgPluginKindClaimedByConnector, map[string]any{nameParam: e.Kind})
 }
 
 type pluginPathOverlapError struct {
@@ -273,7 +273,7 @@ func (e *pluginPathOverlapError) Error() string {
 }
 
 func (e *pluginPathOverlapError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "plugin.path_overlap", map[string]any{pathParam: e.Path, "Existing": e.Existing})
+	return messages.text(lang, msgPluginPathOverlap, map[string]any{pathParam: e.Path, "Existing": e.Existing})
 }
 
 type pluginMemoryFamilyError struct {
@@ -289,7 +289,7 @@ func (e *pluginMemoryFamilyError) Error() string {
 }
 
 func (e *pluginMemoryFamilyError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "plugin.memory_family_closed", map[string]any{pathParam: e.Path})
+	return messages.text(lang, msgPluginMemoryFamilyClosed, map[string]any{pathParam: e.Path})
 }
 
 type daemonNotRunningError struct {
@@ -329,7 +329,7 @@ func (e *modelBackendMismatchError) Error() string {
 }
 
 func (e *modelBackendMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "model.backend_mismatch", map[string]any{modelParam: e.Model, "Owner": e.Owner, "Requested": e.Requested})
+	return messages.text(lang, msgModelBackendMismatch, map[string]any{modelParam: e.Model, "Owner": e.Owner, "Requested": e.Requested})
 }
 
 type unsupportedEffortError struct {
@@ -347,9 +347,9 @@ func (e *unsupportedEffortError) Error() string {
 
 func (e *unsupportedEffortError) render(messages *hostMessages, lang i18n.Language) string {
 	if len(e.Offered) == 0 {
-		return messages.text(lang, "model.effort_none", map[string]any{modelParam: e.Model})
+		return messages.text(lang, msgModelEffortNone, map[string]any{modelParam: e.Model})
 	}
-	return messages.text(lang, "model.effort_unsupported", map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": strings.Join(e.Offered, ", ")})
+	return messages.text(lang, msgModelEffortUnsupported, map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": strings.Join(e.Offered, ", ")})
 }
 
 type effortNeedsModelError struct {
@@ -361,7 +361,7 @@ func (e *effortNeedsModelError) Error() string {
 }
 
 func (e *effortNeedsModelError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "model.effort_needs_model", map[string]any{"Effort": e.Effort})
+	return messages.text(lang, msgModelEffortNeedsModel, map[string]any{"Effort": e.Effort})
 }
 
 type effortAlreadySetError struct{}
@@ -371,7 +371,7 @@ func (e *effortAlreadySetError) Error() string {
 }
 
 func (e *effortAlreadySetError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "model.effort_set", nil)
+	return messages.text(lang, msgModelEffortSet, nil)
 }
 
 type unknownWorkerRoleError struct {
@@ -384,7 +384,7 @@ func (e *unknownWorkerRoleError) Error() string {
 }
 
 func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.unknown_role", map[string]any{agentParam: e.Agent, roleParam: e.Role})
+	return messages.text(lang, msgDelegateUnknownRole, map[string]any{agentParam: e.Agent, roleParam: e.Role})
 }
 
 type emptySlashRoleError struct {
@@ -396,7 +396,7 @@ func (e *emptySlashRoleError) Error() string {
 }
 
 func (e *emptySlashRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.empty_slash_role", map[string]any{agentParam: e.Agent})
+	return messages.text(lang, msgDelegateEmptySlashRole, map[string]any{agentParam: e.Agent})
 }
 
 type noAgentNameError struct{}
@@ -406,7 +406,7 @@ func (e *noAgentNameError) Error() string {
 }
 
 func (e *noAgentNameError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.no_agent_name", nil)
+	return messages.text(lang, msgDelegateNoAgentName, nil)
 }
 
 type noVendorRoleError struct {
@@ -420,7 +420,7 @@ func (e *noVendorRoleError) Error() string {
 }
 
 func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.no_vendor", map[string]any{agentParam: e.Agent, roleParam: e.Role, modelParam: e.Model})
+	return messages.text(lang, msgDelegateNoVendor, map[string]any{agentParam: e.Agent, roleParam: e.Role, modelParam: e.Model})
 }
 
 type roleModelMismatchError struct {
@@ -435,7 +435,7 @@ func (e *roleModelMismatchError) Error() string {
 }
 
 func (e *roleModelMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.model_mismatch", map[string]any{agentParam: e.Agent, roleParam: e.Role, "Requested": e.Requested, "Mapped": e.Mapped})
+	return messages.text(lang, msgDelegateModelMismatch, map[string]any{agentParam: e.Agent, roleParam: e.Role, "Requested": e.Requested, "Mapped": e.Mapped})
 }
 
 type noRoleAgentError struct {
@@ -447,7 +447,7 @@ func (e *noRoleAgentError) Error() string {
 }
 
 func (e *noRoleAgentError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "route.no_role_agent", map[string]any{roleParam: e.Role})
+	return messages.text(lang, msgRouteNoRoleAgent, map[string]any{roleParam: e.Role})
 }
 
 type roleConflictError struct {
@@ -461,7 +461,7 @@ func (e *roleConflictError) Error() string {
 }
 
 func (e *roleConflictError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.role_conflict", map[string]any{agentParam: e.Agent, roleParam: e.Role, "Slash": e.Slash})
+	return messages.text(lang, msgDelegateRoleConflict, map[string]any{agentParam: e.Agent, roleParam: e.Role, "Slash": e.Slash})
 }
 
 type modelWithoutRoleError struct {
@@ -474,7 +474,7 @@ func (e *modelWithoutRoleError) Error() string {
 }
 
 func (e *modelWithoutRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "delegate.model_without_role", map[string]any{agentParam: e.Agent, modelParam: e.Model})
+	return messages.text(lang, msgDelegateModelWithoutRole, map[string]any{agentParam: e.Agent, modelParam: e.Model})
 }
 
 type workerModelsError struct {
@@ -497,31 +497,31 @@ func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) s
 			return messages.text(lang, key, map[string]any{nameParam: e.Agent, lineParam: refused.Line})
 		}
 	}
-	return messages.text(lang, "worker_models.unreadable_other", map[string]any{nameParam: e.Agent})
+	return messages.text(lang, msgWorkerModelsUnreadableOther, map[string]any{nameParam: e.Agent})
 }
 
-func unreadableKey(err error) string {
+func unreadableKey(err error) messageKey {
 	switch {
 	case errors.Is(err, fs.ErrPermission):
-		return "worker_models.unreadable_permission"
+		return msgWorkerModelsUnreadablePermission
 	case errors.Is(err, agent.ErrWorkerModelsIsDirectory):
-		return "worker_models.unreadable_directory"
+		return msgWorkerModelsUnreadableDirectory
 	case errors.Is(err, agent.ErrWorkerModelsDanglingLink):
-		return "worker_models.unreadable_dangling_link"
+		return msgWorkerModelsUnreadableDanglingLink
 	}
-	return "worker_models.unreadable_other"
+	return msgWorkerModelsUnreadableOther
 }
 
-func workerModelKey(reason agent.WorkerModelsReason) (string, bool) {
+func workerModelKey(reason agent.WorkerModelsReason) (messageKey, bool) {
 	switch reason {
 	case agent.WorkerModelsMissingSeparator:
-		return "worker_models.missing_separator", true
+		return msgWorkerModelsMissingSeparator, true
 	case agent.WorkerModelsInvalidRole:
-		return "worker_models.invalid_role", true
+		return msgWorkerModelsInvalidRole, true
 	case agent.WorkerModelsInvalidModel:
-		return "worker_models.invalid_model", true
+		return msgWorkerModelsInvalidModel, true
 	case agent.WorkerModelsDuplicateRole:
-		return "worker_models.duplicate_role", true
+		return msgWorkerModelsDuplicateRole, true
 	}
 	return "", false
 }
@@ -683,7 +683,7 @@ func (e *seedTimedOutError) Error() string {
 }
 
 func (e *seedTimedOutError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "coordination.seed_timed_out", map[string]any{nameParam: e.Session})
+	return messages.text(lang, msgCoordinationSeedTimedOut, map[string]any{nameParam: e.Session})
 }
 
 func (e *seedTimedOutError) Unwrap() error {
@@ -712,7 +712,7 @@ func (e *orphanedSessionError) Unwrap() []error {
 }
 
 func (e *orphanedSessionError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "coordination.orphaned", map[string]any{nameParam: e.Session, detailParam: errorTextIn(messages, lang, e.rollback)})
+	return messages.text(lang, msgCoordinationOrphaned, map[string]any{nameParam: e.Session, detailParam: e.rollback})
 }
 
 type orphanReportError struct {
@@ -728,7 +728,7 @@ func (e *orphanReportError) Error() string {
 }
 
 func (e *orphanReportError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, "coordination.orphan_report_refused", map[string]any{nameParam: e.Session})
+	return messages.text(lang, msgCoordinationOrphanReportRefused, map[string]any{nameParam: e.Session})
 }
 
 type noParentError struct {

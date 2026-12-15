@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -23,10 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-var (
-	errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
-	errUnsupportedLang = localized.NewSentinel(clitext.HostFaultUnsupportedLang, "unsupported language, use "+language.Choices())
-)
+var errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
 
 func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
 	return cliMessages.For(i18n.Resolve(lang))
@@ -71,7 +67,7 @@ func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang lang
 func sessionSeenVerb(seen *seenTable) contracts.Cmd {
 	return contracts.New(nsSession, "seen").
 		Help(clitext.CmdHelpSessionSeen).
-		Param(paramName, clitext.CmdParamSessionSeenName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			seen.mark(input.Get(paramName), time.Now())
 			return contracts.Result{}, nil
@@ -89,7 +85,7 @@ func localUsageLedger(partDir string, store *state.State, messages *hostMessages
 func seedVerb(sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, ledger usageLedger) contracts.Cmd {
 	return contracts.New(nsSession, verbSeed).
 		Help(clitext.CmdHelpSessionSeed).
-		Param(paramName, clitext.CmdParamSessionSeedName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
 		ValueParam("timeout", clitext.CmdParamSessionSeedTimeout, false).
@@ -133,7 +129,7 @@ func sessionSendVerb(sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "send").
 		Help(clitext.CmdHelpSessionSend).
 		Access(nsSession, contracts.LevelSend).
-		Param(paramName, clitext.CmdParamSessionSendName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).
 		Param("attachments", clitext.CmdParamSessionSendAttachments, false).
@@ -205,7 +201,7 @@ func sessionOverviewVerb(src overviewSource) contracts.Cmd {
 func sessionScrollbackVerb(log *slog.Logger, partDir string, lang languageSource) contracts.Cmd {
 	return contracts.New(nsSession, "scrollback").
 		Help(clitext.CmdHelpSessionScrollback).
-		Param(paramName, clitext.CmdParamSessionScrollbackName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			b, err := json.Marshal(cliScrollback(log, partDir, in.Get(paramName), clitext.CallerLanguage(ctx, lang)))
 			return contracts.DataResult(string(b)), err
@@ -225,7 +221,7 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, verbPick).
 		Help(clitext.CmdHelpSessionPick).
-		Param(paramName, clitext.CmdParamSessionPickName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			name, value := input.Get(paramName), input.Get("value")
@@ -238,14 +234,14 @@ func sessionPickVerb(cliMessages *clitext.Messages, lang languageSource, store *
 			if answerApprovalPick(approvals, name, value) || sessions.pick(name, value) {
 				return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 			}
-			return contracts.Result{}, wrapHost(sessions.messages, errNoPendingChoice, "session.refused", map[string]any{nameParam: name})
+			return contracts.Result{}, wrapHost(sessions.messages, errNoPendingChoice, msgSessionRefused, map[string]any{nameParam: name})
 		})
 }
 
 func sessionInterruptVerb(cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "interrupt").
 		Help(clitext.CmdHelpSessionInterrupt).
-		Param(paramName, clitext.CmdParamSessionInterruptName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			if !sessions.Interrupt(input.Get(paramName)) {
 				return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
@@ -259,9 +255,9 @@ const verbCompact = "compact"
 func sessionCompactVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, verbCompact).
 		Help(clitext.CmdHelpSessionCompact).
-		Param(paramName, clitext.CmdParamSessionCompactName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("instruction", clitext.CmdParamSessionCompactInstruction, false).
-		Param("origin", clitext.CmdParamSessionCompactOrigin, false).
+		Param("origin", clitext.CmdParamSessionSendOrigin, false).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(compactSession(ctx, cliMessages, lang(), store, sessions, in))
 		})
@@ -296,7 +292,7 @@ func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18
 func sessionContextVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
 	return contracts.New(nsSession, "context").
 		Help(clitext.CmdHelpSessionContext).
-		Param(paramName, clitext.CmdParamSessionContextName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Do(func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(sizeSessionContext(ctx, store, sessions, in.Get(paramName)))
 		})
@@ -328,7 +324,7 @@ func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name
 func sessionSetCompactVerb(messages *hostMessages, store *state.State) contracts.Cmd {
 	return contracts.New(nsSession, "set-compact").
 		Help(clitext.CmdHelpSessionSetCompact).
-		Param(paramName, clitext.CmdParamSessionSetCompactName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("percent", clitext.CmdParamSessionSetCompactPercent, false).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			name := input.Get(paramName)
@@ -349,7 +345,7 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 	}
 	percent, err := strconv.Atoi(raw)
 	if err != nil {
-		return false, wrapHost(messages, err, "session.percent", map[string]any{"Raw": raw})
+		return false, wrapHost(messages, err, msgSessionPercent, map[string]any{"Raw": raw})
 	}
 	if err := contracts.ValidateAutoCompactPercent(percent); err != nil {
 		return false, err
@@ -360,7 +356,7 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.Cmd {
 	return contracts.New(nsSession, "lang").
 		Help(clitext.CmdHelpSessionLang).
-		Param(paramName, clitext.CmdParamSessionLangName, true).
+		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramLang, clitext.CmdParamSessionLangLang, true).
 		Do(func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			return cli.Data(setSessionLang(cliMessages, store, operator(), input.Get(paramName), input.Get(paramLang)))
@@ -368,9 +364,9 @@ func sessionLangVerb(cliMessages *clitext.Messages, store *state.State, operator
 }
 
 func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
-	choice, reset, ok := parseSessionLangChoice(strings.TrimSpace(raw))
-	if !ok {
-		return "", fmt.Errorf("%w: %q", errUnsupportedLang, raw)
+	choice, reset, err := parseSessionLangChoice(strings.TrimSpace(raw))
+	if err != nil {
+		return "", &cliKeyError{messages: cliMessages, key: clitext.HostErrUnsupportedLang, params: clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: language.Choices()}, cause: err}
 	}
 	stored := ""
 	if !reset {
@@ -389,10 +385,10 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 	return replyText(cliMessages, choice).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: name, clitext.ParamLang: choice.String()}), nil
 }
 
-func parseSessionLangChoice(raw string) (i18n.Language, bool, bool) {
+func parseSessionLangChoice(raw string) (i18n.Language, bool, error) {
 	if raw == "" || raw == "auto" {
-		return 0, true, true
+		return 0, true, nil
 	}
-	lang, ok := language.Named(raw)
-	return lang, false, ok
+	lang, err := language.FromLocale(raw)
+	return lang, false, err
 }

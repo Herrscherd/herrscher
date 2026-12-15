@@ -90,11 +90,6 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	}
 }
 
-const (
-	hostApprovalRequestUnreadable = "approval.request_unreadable"
-	hostApprovalNoDesk            = "approval.no_desk"
-)
-
 func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangup chan<- struct{}, approvals bridgeApprovals) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -134,7 +129,7 @@ type bridgeApprovals struct {
 	lang     languageSource
 }
 
-func (a bridgeApprovals) refusal(requestID, key string, params map[string]any) contracts.ApprovalAnswer {
+func (a bridgeApprovals) refusal(requestID string, key messageKey, params map[string]any) contracts.ApprovalAnswer {
 	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.messages.text(a.lang(), key, params)}
 }
 
@@ -159,7 +154,7 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 			ID string `json:"ID"`
 		}
 		if json.Unmarshal([]byte(value), &envelope) == nil && envelope.ID != "" {
-			writeBridgeAnswer(conn, approvals.refusal(envelope.ID, hostApprovalRequestUnreadable, map[string]any{detailParam: err.Error()}))
+			writeBridgeAnswer(conn, approvals.refusal(envelope.ID, msgApprovalRequestUnreadable, map[string]any{detailParam: err}))
 		}
 		return
 	}
@@ -169,7 +164,7 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 		return
 	}
 	if approvals.asker == nil {
-		writeBridgeAnswer(conn, approvals.refusal(req.ID, hostApprovalNoDesk, nil))
+		writeBridgeAnswer(conn, approvals.refusal(req.ID, msgApprovalNoDesk, nil))
 		return
 	}
 	writeBridgeAnswer(conn, approvals.asker(ctx, req))

@@ -4,6 +4,7 @@ import (
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
@@ -11,13 +12,33 @@ import (
 
 const fallbackParam = "Fallback"
 
-func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key string, ignored []config.IgnoredValue) {
+func fallbackKey(fallback config.Fallback) (messageKey, bool) {
+	switch fallback {
+	case config.FallbackUnset:
+		return msgConfigFallbackUnset, true
+	case config.FallbackOff:
+		return msgConfigFallbackOff, true
+	case config.FallbackAsk:
+		return msgConfigFallbackAsk, true
+	}
+	return "", false
+}
+
+func fallbackText(messages *hostMessages, lang i18n.Language, fallback config.Fallback) string {
+	key, named := fallbackKey(fallback)
+	if !named {
+		return fallback.String()
+	}
+	return messages.text(lang, key, nil)
+}
+
+func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key messageKey, ignored []config.IgnoredValue) {
 	for _, value := range ignored {
 		warnLive(messages, warnings, lang, key, map[string]any{
 			nameParam:     value.Key,
 			valueParam:    value.Shown(),
-			reasonParam:   value.Reason.Error(),
-			fallbackParam: messages.text(lang(), "config.fallback."+value.Fallback.String(), nil),
+			detailParam:   value.Reason,
+			fallbackParam: fallbackText(messages, lang(), value.Fallback),
 		})
 	}
 }

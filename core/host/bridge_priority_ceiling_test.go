@@ -80,7 +80,7 @@ func TestDemuxStoppedHasItsOwnCompactReason(t *testing.T) {
 		t.Fatalf("knownCompactFailure(errDemuxStopped) = %q, %v, want %q, true", reason, ok, eventwire.CompactReasonDemuxStopped)
 	}
 	key, ok := compactNoteKey("compaction.demux_stopped")
-	if !ok || key != clitext.HealthNoteDemuxStopped {
-		t.Fatalf("compactNoteKey(demux_stopped) = %q, %v, want %q, true", key, ok, clitext.HealthNoteDemuxStopped)
+	if !ok || key != clitext.HostFaultDemuxStopped {
+		t.Fatalf("compactNoteKey(demux_stopped) = %q, %v, want %q, true", key, ok, clitext.HostFaultDemuxStopped)
 	}
 }

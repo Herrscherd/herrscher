@@ -115,16 +115,30 @@ func TestSetLangAutoAndEmptyRestoreTheDefault(t *testing.T) {
 	}
 }
 
+func TestSetLangAcceptsLocaleForms(t *testing.T) {
+	for _, value := range []string{"FR", "fr_FR", "fr_FR.UTF-8"} {
+		t.Run(value, func(t *testing.T) {
+			h, _, _, _, _, st := newTestHandler(t, "category")
+			if _, err := h.setLangRun(context.Background(), args("lang", value)); err != nil {
+				t.Fatal(err)
+			}
+			if st.OperatorLang != "fr" {
+				t.Fatalf("OperatorLang = %q, want fr", st.OperatorLang)
+			}
+		})
+	}
+}
+
 func TestSetLangRejectsAnythingOutsideTheClosedSet(t *testing.T) {
-	for _, value := range []string{"en_US", "FR", "fr_FR.UTF-8", "klingon"} {
+	for _, value := range []string{"klingon", "de_DE"} {
 		t.Run(value, func(t *testing.T) {
 			h, _, _, _, _, st := newTestHandler(t, "category")
 			if _, err := h.setLangRun(context.Background(), args("lang", "fr")); err != nil {
 				t.Fatal(err)
 			}
 			_, err := h.setLangRun(context.Background(), args("lang", value))
-			if !errors.Is(err, ErrUnsupportedLang) {
-				t.Fatalf("err = %v, want ErrUnsupportedLang", err)
+			if err == nil {
+				t.Fatal("err = nil, want the unsupported language failure")
 			}
 			if st.OperatorLang != "fr" {
 				t.Fatalf("rejected value must not replace the stored language: %q", st.OperatorLang)

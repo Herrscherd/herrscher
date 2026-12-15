@@ -137,7 +137,7 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
 		detail = pathErr.Err
 	}
-	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path, clitext.ParamDetail: detail.Error()})
+	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + cliMessages.CauseDetail(i18n.Resolve(lang), detail)
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns
@@ -212,11 +212,11 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, "daemon.events_socket", map[string]any{pathParam: path})
+		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
 	}
 	if err := sendCursor(conn, cursor); err != nil {
 		logCleanup(conn.Close())
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, "daemon.events_socket", map[string]any{pathParam: path})
+		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
 	}
 	out := make(chan DaemonEvent, daemonEventBuffer)
 	stopClose := closeOnDone(ctx, conn)
@@ -271,7 +271,7 @@ func parseAttachmentPaths(messages *hostMessages, raw string) ([]contracts.Attac
 	}
 	var paths []string
 	if err := json.Unmarshal([]byte(raw), &paths); err != nil {
-		return nil, wrapHost(messages, err, "daemon.attachments", nil)
+		return nil, wrapHost(messages, err, msgDaemonAttachments, nil)
 	}
 	out := make([]contracts.Attachment, 0, len(paths))
 	for _, path := range paths {

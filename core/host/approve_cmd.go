@@ -221,7 +221,7 @@ func approveAskVerb(desk *approvalDesk) contracts.Cmd {
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			session := strings.TrimSpace(input.Get(paramSession))
 			if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-				return contracts.Result{}, wrapHost(desk.messages, errApproveAskUnauthenticated, "approve.ask_unauthenticated", map[string]any{nameParam: session})
+				return contracts.Result{}, wrapHost(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, map[string]any{nameParam: session})
 			}
 			req := approval.Request{
 				Tool:    strings.TrimSpace(input.Get("tool")),
@@ -271,7 +271,7 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	if parsed == approval.ModeSmart && !riskModelConfigured() {
 		return text.Text(clitext.HostApproveSmartNoBackend, params), nil
 	}
-	return text.Text(clitext.HostApproveModeSet, params), nil
+	return text.Text(clitext.SessionModeSet, params), nil
 }
 
 func approveModeUsageError(cliMessages *clitext.Messages, lang i18n.Language) error {
@@ -331,13 +331,13 @@ func readAgentPolicy(messages *hostMessages, lang languageSource, warn io.Writer
 	buf, err := os.ReadFile(path)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			warnLive(messages, warn, lang, "warn.approvals_unreadable", map[string]any{pathParam: path, detailParam: err})
+			warnLive(messages, warn, lang, msgWarnApprovalsUnreadable, map[string]any{pathParam: path, detailParam: err})
 		}
 		return nil
 	}
 	pol, errs := approval.ParsePolicy(string(buf))
 	for _, e := range errs {
-		warnLive(messages, warn, lang, "warn.approvals_file", map[string]any{pathParam: path, detailParam: e})
+		warnLive(messages, warn, lang, msgWarnApprovalsFile, map[string]any{pathParam: path, detailParam: e})
 	}
 	return pol
 }
@@ -348,7 +348,7 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 	for _, raw := range append(hostState.ApprovalRules(), own...) {
 		rule, err := approval.ParseRule(raw)
 		if err != nil {
-			warnLive(messages, warn, lang, "warn.approvals_state_rule", map[string]any{ruleParam: raw, detailParam: err})
+			warnLive(messages, warn, lang, msgWarnApprovalsStateRule, map[string]any{ruleParam: raw, detailParam: err})
 			continue
 		}
 		daemon = append(daemon, rule)

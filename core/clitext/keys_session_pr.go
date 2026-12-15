@@ -7,7 +7,6 @@ const (
 	CmdHelpSessionPRShow      = "cli.help.cmd.session.pr.show"
 	CmdHelpSessionPRChecks    = "cli.help.cmd.session.pr.checks"
 	CmdHelpSessionPRComments  = "cli.help.cmd.session.pr.comments"
-	CmdParamSessionPRName     = "cli.help.param.session.pr.name"
 	CmdParamSessionPRTitle    = "cli.help.param.session.pr.title"
 	CmdParamSessionPRBody     = "cli.help.param.session.pr.body"
 	CmdParamSessionPRBase     = "cli.help.param.session.pr.base"
@@ -20,7 +19,6 @@ const (
 	CmdParamSessionPRSide     = "cli.help.param.session.pr.side"
 	CmdParamSessionPRLineBody = "cli.help.param.session.pr.line_body"
 	CmdHelpSessionEnd         = "cli.help.cmd.session.end"
-	CmdParamSessionEndName    = "cli.help.param.session.end.name"
 
 	SessionPROpened            = "cli.session.pr.opened"
 	SessionPROpenedUnrecorded  = "cli.session.pr.opened_unrecorded"
@@ -97,7 +95,6 @@ const (
 	SessionPRMergeConflicting  = "cli.session.pr.merge.conflicting"
 	SessionPRMergeBlocked      = "cli.session.pr.merge.blocked"
 	SessionPRMergeBehind       = "cli.session.pr.merge.behind"
-	SessionPRMergeDraft        = "cli.session.pr.merge.draft"
 	SessionPRCheckQueued       = "cli.session.pr.check_status.queued"
 	SessionPRCheckInProgress   = "cli.session.pr.check_status.in_progress"
 	SessionPRCheckCompleted    = "cli.session.pr.check_status.completed"
@@ -133,7 +130,6 @@ func sessionPRKeys() map[Key][]string {
 		CmdHelpSessionPRShow:      nil,
 		CmdHelpSessionPRChecks:    nil,
 		CmdHelpSessionPRComments:  nil,
-		CmdParamSessionPRName:     nil,
 		CmdParamSessionPRTitle:    nil,
 		CmdParamSessionPRBody:     nil,
 		CmdParamSessionPRBase:     nil,
@@ -146,10 +142,9 @@ func sessionPRKeys() map[Key][]string {
 		CmdParamSessionPRSide:     nil,
 		CmdParamSessionPRLineBody: nil,
 		CmdHelpSessionEnd:         nil,
-		CmdParamSessionEndName:    nil,
 
 		SessionPROpened:            {ParamName, ParamNumber, ParamURL},
-		SessionPROpenedUnrecorded:  {ParamName, ParamNumber, ParamURL, ParamErr},
+		SessionPROpenedUnrecorded:  {ParamName, ParamNumber, ParamURL},
 		SessionPRRefreshUnrecorded: {ParamName, ParamNumber},
 		SessionPROpening:           {ParamName},
 		SessionPRStatus:            {ParamNumber, ParamState, ParamTitle, ParamURL, ParamHead, ParamBase, ParamMerge},
@@ -167,7 +162,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRRemote:            {ParamName},
 		SessionPRNoDir:             {ParamName},
 		SessionPRNoOrigin:          {ParamPath},
-		SessionPROriginRead:        {ParamPath, ParamErr},
+		SessionPROriginRead:        {ParamPath},
 		SessionPRUnpushed:          {ParamBranch},
 		SessionPRRedirected:        nil,
 		SessionPRNoBase:            nil,
@@ -187,8 +182,8 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRRefInvalid:        nil,
 		SessionPRForgeMissing:      nil,
 		SessionPRPagesExceeded:     {ParamPages},
-		SessionPRFailed:            {ParamErr},
-		SessionPRGitFailed:         {ParamOutput},
+		SessionPRFailed:            nil,
+		SessionPRGitFailed:         nil,
 		SessionPRGitExited:         {ParamCode},
 		SessionPRForbidden:         nil,
 		SessionPRForgeNotFound:     nil,
@@ -211,7 +206,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionEndDetached:         {ParamName},
 		SessionEndDirty:            {ParamName},
 		SessionEndUnpushed:         {ParamBranch},
-		SessionEndRemoteFailed:     {ParamBranch, ParamErr},
+		SessionEndRemoteFailed:     {ParamBranch},
 
 		SessionPRStateDraft:        nil,
 		SessionPRStateUnknown:      nil,
@@ -223,7 +218,6 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRMergeConflicting:  nil,
 		SessionPRMergeBlocked:      nil,
 		SessionPRMergeBehind:       nil,
-		SessionPRMergeDraft:        nil,
 		SessionPRCheckQueued:       nil,
 		SessionPRCheckInProgress:   nil,
 		SessionPRCheckCompleted:    nil,

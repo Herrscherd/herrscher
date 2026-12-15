@@ -103,3 +103,27 @@ func TestHealthCarriesTheIgnoredValuesInADegradedConfigCheck(t *testing.T) {
 		t.Fatal("a config without ignored values must add no check")
 	}
 }
+
+func TestEveryFallbackValueHasABranch(t *testing.T) {
+	keys := make(map[messageKey]bool)
+	for _, fallback := range config.Fallbacks() {
+		key, named := fallbackKey(fallback)
+		if !named {
+			t.Fatalf("fallbackKey(%v) has no branch", fallback)
+		}
+		keys[key] = true
+	}
+	if len(keys) != len(config.Fallbacks()) {
+		t.Fatalf("fallback values share keys: %v", keys)
+	}
+}
+
+func TestAnUnhandledFallbackValueRendersVisibly(t *testing.T) {
+	unknown := config.Fallback(len(config.Fallbacks()))
+	var warnings bytes.Buffer
+	ignored := []config.IgnoredValue{{Key: "compactAt", Value: "150", Reason: config.ErrWrongType, Fallback: unknown}}
+	warnIgnored(newHostMessages(), &warnings, func() i18n.Language { return i18n.English }, msgWarnConfigIgnored, ignored)
+	if !strings.Contains(warnings.String(), "compactAt") || !strings.Contains(warnings.String(), unknown.String()) {
+		t.Fatalf("warnings:\n%s\nwant the ignored key and the raw fallback %s named", warnings.String(), unknown)
+	}
+}

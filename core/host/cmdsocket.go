@@ -72,7 +72,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	}
 	var resp cmdResponse
 	if err := json.Unmarshal(line, &resp); err != nil {
-		return "", true, wrapHost(messages, err, "command.socket_decode", nil)
+		return "", true, wrapHost(messages, err, msgCommandSocketDecode, nil)
 	}
 	if resp.Protocol != protocol.Version {
 		return "", true, errProtocolMismatch
@@ -128,7 +128,7 @@ var errInstanceLocked = localized.NewSentinel(clitext.HostFaultInstanceLocked, "
 
 func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
 	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {
-		return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
+		return wrapHost(messages, errSocketTaken, msgDaemonSocketTaken, map[string]any{pathParam: path})
 	}
 	return nil
 }
@@ -159,7 +159,7 @@ func dialWithin(ctx context.Context, path string) error {
 
 func ensureSocketFree(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) error {
 	if socketAnswers(ctx, messages, layout, path) {
-		return wrapHost(messages, errSocketTaken, "daemon.socket_taken", map[string]any{pathParam: path})
+		return wrapHost(messages, errSocketTaken, msgDaemonSocketTaken, map[string]any{pathParam: path})
 	}
 	return nil
 }

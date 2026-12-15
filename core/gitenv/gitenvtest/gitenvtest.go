@@ -95,19 +95,24 @@ func isolate(tb testing.TB, globalConfig string) {
 	tb.Setenv("LC_ALL", "C")
 }
 
-// RunMain runs the tests of a package with HOME and XDG_CONFIG_HOME pointing at a fresh directory, so no git command reads the host's configuration, and returns the exit code.
+// RunMain runs the tests of a package with HOME and XDG_CONFIG_HOME pointing at a fresh directory removed afterwards, and returns the exit code.
 func RunMain(m *testing.M) int {
 	home, err := os.MkdirTemp("", "gitenvtest-home-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	defer os.RemoveAll(home)
+	code := 1
 	if err := errors.Join(os.Setenv("HOME", home), os.Setenv("XDG_CONFIG_HOME", home)); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	} else {
+		code = m.Run()
+	}
+	if err := os.RemoveAll(home); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	return m.Run()
+	return code
 }
 
 // HasVariable reports whether env sets the variable name, compared without regard to case.

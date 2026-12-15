@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
 
@@ -14,7 +15,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	code := m.Run()
+	code := gitenvtest.RunMain(m)
 	if err := cleanup(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		code = 1

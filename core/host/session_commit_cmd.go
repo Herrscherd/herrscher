@@ -41,7 +41,7 @@ type sessionCommitView struct {
 }
 
 func sessionCommitVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "commit").Access(nsSession, contracts.LevelWrite).
+	return contracts.New(nsSession, "commit").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionCommit).
 		Param(paramName, clitext.CmdParamSessionCommitName, true).
 		ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).

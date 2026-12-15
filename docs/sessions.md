@@ -67,7 +67,15 @@ and when reading, because git would read it as an option. The comparison starts
 at the merge base of `HEAD` and the base, and
 includes uncommitted and untracked files, ignored files excluded. Each file that
 still exists carries its `fingerprint`, the `git hash-object` of its current
-content: the value `session revert` takes as `--hash`.
+content: the value `session revert` takes as `--hash`. The file is hashed
+before its patch is read and again after, and the fingerprint is kept only when
+both hashes agree, so it names the content the patch shows. Some entries carry
+no `fingerprint` and the field is absent. They stay in the list all the same:
+a deleted file; a truncated file, whose patch is cut at the file bound; a
+symbolic link; a gitlink, which is a submodule checkout and a directory; a file
+that vanished before it was hashed; and a regular file larger than 8 MiB, the
+`maxFingerprintBytes` cap. An untracked file beyond the patch bound is not read
+for its fingerprint at all.
 
 The verb only reads. It writes nothing to the state file, sends no event and
 notifies nobody. The uncommitted part is computed against a temporary copy of

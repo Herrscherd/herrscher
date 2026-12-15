@@ -39,7 +39,7 @@ type sessionPushView struct {
 }
 
 func sessionPushVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "push").Access(nsSession, contracts.LevelSend).
+	return contracts.New(nsSession, "push").Access(nsSession, contracts.LevelSend).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionPush).
 		Param(paramName, clitext.CmdParamSessionPushName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {

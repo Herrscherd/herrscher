@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -140,6 +141,10 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	if err != nil {
 		return Changes{}, err
 	}
+	before, err := hashFiles(ctx, dir, slices.Concat(tracked, untrackedStubs(dir, paths, int64(limits.FilePatchBytes))))
+	if err != nil {
+		return Changes{}, err
+	}
 	budget := newPatchBudget(limits)
 	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget, indexEnv)
 	if err != nil {
@@ -149,11 +154,14 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 	if err != nil {
 		return Changes{}, err
 	}
-	changes := summarize(base, mergeBase, head, append(tracked, untracked...))
-	changes.Truncated = changes.Truncated || trackedCapped || untrackedCapped
-	if err := fingerprintFiles(ctx, dir, changes.Files); err != nil {
+	all := slices.Concat(tracked, untracked)
+	after, err := hashFiles(ctx, dir, all)
+	if err != nil {
 		return Changes{}, err
 	}
+	changes := summarize(base, mergeBase, head, all)
+	changes.Truncated = changes.Truncated || trackedCapped || untrackedCapped
+	keepStableFingerprints(changes.Files, before, after)
 	return changes, nil
 }
 

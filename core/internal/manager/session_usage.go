@@ -54,6 +54,10 @@ func usageView(tally transcripts.Tally) *usageJSON {
 		TokensOut:   spent.TokensOut,
 		CacheRead:   spent.CacheRead,
 		CacheCreate: spent.CacheCreate,
+		ToolCalls:   spent.ToolCalls,
+		Messages:    tally.Messages,
+		LastTurnMs:  tally.LastTurnMs,
+		LastReply:   tally.LastReply,
 	}
 }
 
@@ -63,6 +67,9 @@ func (h *Handler) attachUsage(row *sessionJSON) {
 		row.Usage = usage
 		if tally.LastUser != "" {
 			row.Task = tally.LastUser
+		}
+		if tally.FirstUser != "" {
+			row.Brief = tally.FirstUser
 		}
 	}
 }

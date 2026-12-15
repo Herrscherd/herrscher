@@ -89,7 +89,7 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 
 func sentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
-	for _, sentinel := range localized.Sentinels(err) {
+	for _, sentinel := range slices.Concat(localized.Sentinels(err), stateFaultSentinels(err)) {
 		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error()})
 	}
 	return append(phrases, externalSentinelPhrases(err)...)
@@ -152,7 +152,7 @@ func contributedClashText(messages *hostMessages, lang i18n.Language, err error)
 	if !found {
 		return "", false
 	}
-	return messages.text(lang, "registry.clash", map[string]any{pathParam: strings.Join(clash.Path, " "), "Existing": strings.Join(clash.Existing, " ")}), true
+	return messages.text(lang, msgRegistryClash, map[string]any{pathParam: strings.Join(clash.Path, " "), "Existing": strings.Join(clash.Existing, " ")}), true
 }
 
 func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Messages, resolved i18n.Language, err error) error {

@@ -21,7 +21,7 @@ func TestTheJournalKeepsItsGenerationsAndReadsAcrossThem(t *testing.T) {
 	journal := Open(t.TempDir(), testFamily).Journal()
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 5 {
-		entry := Entry{Time: time.Now(), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: padding}
+		entry := Entry{Time: time.Now(), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Cause: padding}
 		if index == 4 {
 			entry.Agent = "a2"
 		}
@@ -103,7 +103,7 @@ func TestNoListingOrReadPushesAWriteOutOfTheJournal(t *testing.T) {
 	}
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 2 * (JournalGenerations + 2) {
-		entry := Entry{Time: start.Add(time.Duration(index+1) * time.Second), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: padding}
+		entry := Entry{Time: start.Add(time.Duration(index+1) * time.Second), Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Cause: padding}
 		if err := journal.Append(t.Context(), entry); err != nil {
 			t.Fatal(err)
 		}
@@ -161,7 +161,7 @@ func TestASessionOnlyEverRotatesItsOwnHistory(t *testing.T) {
 	}
 	padding := strings.Repeat("x", journalRotateBytes/2)
 	for index := range 2 * (JournalGenerations + 2) {
-		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index+1) * time.Second), Session: "noisy", Incarnation: "noisy", Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Reason: padding}); err != nil {
+		if err := journal.Append(t.Context(), Entry{Time: start.Add(time.Duration(index+1) * time.Second), Session: "noisy", Incarnation: "noisy", Instance: "gdrive", Op: opRead, Outcome: OutcomeDone, Cause: padding}); err != nil {
 			t.Fatal(err)
 		}
 	}

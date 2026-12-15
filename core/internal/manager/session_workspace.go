@@ -109,7 +109,7 @@ func (h *Handler) cloneError(err error) error {
 	case errors.Is(err, contracts.ErrForgeNotConnected):
 		return h.failure(clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()}, err)
 	}
-	return h.failure(clitext.HostErrCloneFailed, clitext.Params{clitext.ParamErr: err.Error()}, err)
+	return h.causedBy(clitext.HostErrCloneFailed, clitext.Params{}, err)
 }
 
 func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo string, req createRequest) (workspace, error) {
@@ -122,7 +122,7 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	reused := worktrees.PreExisting(ctx, repo, req.name)
 	checkout, err := worktrees.Checkout(ctx, repo, req.name, req.base)
 	if err != nil {
-		return workspace{}, h.failure(clitext.HostErrWorktree, clitext.Params{clitext.ParamErr: err.Error()}, err)
+		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
 	}
 	return workspace{path: checkout.Path, base: checkout.Base, reused: reused}, nil
 }
@@ -165,7 +165,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		}
 		path, err := worktrees.Scratch(repo, req.name)
 		if err != nil {
-			return agent.MCPSelection{}, h.failure(clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)
+			return agent.MCPSelection{}, h.causedBy(clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName}, err)
 		}
 		space.path, space.scratch = path, true
 	}
@@ -273,14 +273,14 @@ func (h *Handler) provisionSessionFailure(session string, err error) error {
 	if key, params, ok := MaterializeProblem(err, ""); ok {
 		return h.failure(key, params, err)
 	}
-	return h.failure(clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session, clitext.ParamErr: err.Error()}, err)
+	return h.causedBy(clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session}, err)
 }
 
 func (h *Handler) provisionFailure(agentName string, err error) error {
 	if key, params, ok := MaterializeProblem(err, agentName); ok {
 		return h.failure(key, params, err)
 	}
-	return h.failure(clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName, clitext.ParamErr: err.Error()}, err)
+	return h.causedBy(clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName}, err)
 }
 
 func (h *Handler) logMCPSelection(session string, selection agent.MCPSelection) {

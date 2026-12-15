@@ -56,7 +56,8 @@ func build(t *testing.T, cmds ...contracts.Cmd) *cli.Registry {
 
 func TestDispatchResolvesLongestPath(t *testing.T) {
 	got := ""
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "list").Do(func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 			got = "list"
 			return contracts.Result{}, nil
@@ -232,7 +233,8 @@ func TestDispatchGlobalJSONFlag(t *testing.T) {
 }
 
 func TestHelpRendersSortedUsage(t *testing.T) {
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("set", "home").Help(string(clitext.CmdHelpRoleList)).Param("channel", "", true).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
 		contracts.New("session", "list").Help(string(clitext.CmdHelpSessionAccounts)).
@@ -249,7 +251,8 @@ func TestHelpRendersSortedUsage(t *testing.T) {
 
 func TestRunInvokesCommandByExactPathWithTypedInput(t *testing.T) {
 	var gotName string
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "create").Param("name", "", true).
 			Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 				gotName = in.Get("name")
@@ -274,7 +277,8 @@ func TestRunRejectsUnknownPath(t *testing.T) {
 }
 
 func TestRunChecksRequiredParams(t *testing.T) {
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "create").Param("name", "", true).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
 	)
@@ -418,7 +422,8 @@ func TestRenderPicksTheErrorOrTheResult(t *testing.T) {
 }
 
 func TestSpecsAndHelpRenderTheHelpKeyInTheRequestedLanguage(t *testing.T) {
-	r := build(t,
+	r := build(
+		t,
 		contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).
 			Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }),
 	)
@@ -452,6 +457,40 @@ func TestRawHelpTextIsReportedWithItsCommand(t *testing.T) {
 	}
 	if !errors.Is(specsErr, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Specs error = %v, want ErrUndeclaredKey", specsErr)
+	}
+}
+
+func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
+	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	r := cli.NewRegistry(clitext.NewMessages())
+	if err := r.Add(contracts.New("session", "set-account").Help(clitext.CmdHelpSessionSetAccount).Do(noop)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Add(contracts.New("chat", "read").Help(clitext.CmdHelpSessionSetAccount).Do(noop)); err != nil {
+		t.Fatal(err)
+	}
+	r.MarkContributed([]string{"chat", "read"})
+	specs := mustSpecs(t, r, i18n.French)
+	for _, spec := range specs {
+		if !strings.Contains(spec.Help, "profil de compte") {
+			t.Fatalf("%v help = %q, want the declared French text on both paths", spec.Path, spec.Help)
+		}
+	}
+	if h := mustHelp(t, r, i18n.French); strings.Count(h, "profil de compte") != 2 {
+		t.Fatalf("root help = %q, want both commands rendered", h)
+	}
+}
+
+func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
+	r := cli.NewRegistry(clitext.NewMessages())
+	cmd := leaf("chat", "read")
+	cmd.Help = "chat.help.never_declared"
+	if err := r.Add(cmd); err != nil {
+		t.Fatal(err)
+	}
+	r.MarkContributed([]string{"chat", "read"})
+	if _, err := r.Specs(i18n.French); !errors.Is(err, clitext.ErrUndeclaredKey) {
+		t.Fatalf("Specs error = %v, want ErrUndeclaredKey for a contributed key", err)
 	}
 }
 

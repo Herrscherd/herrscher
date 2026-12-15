@@ -20,7 +20,7 @@ const (
 func toolKeys() map[Key][]string {
 	return map[Key][]string{
 		ToolSucceeded:      {ParamCall, ParamDuration, ParamTokens},
-		ToolFailed:         {ParamCall, ParamDuration, ParamTokens, ParamError},
+		ToolFailed:         {ParamCall, ParamDuration, ParamTokens, ParamReason},
 		ToolFailedNoReason: {ParamCall, ParamDuration, ParamTokens},
 		ToolUnfinished:     {ParamCall},
 		ToolBound:          {ParamLimit},
@@ -41,8 +41,14 @@ func ToolCallLine(lang i18n.Language, call timeline.Call) (Key, Params) {
 		if call.Error == "" {
 			return ToolFailedNoReason, params
 		}
-		params[ParamError] = call.Error
+		params[ParamReason] = call.Error
 		return ToolFailed, params
 	}
 	return ToolSucceeded, params
+}
+
+// ToolCallText renders the line of call in lang with text.
+func ToolCallText(text func(Key, Params) (string, error), lang i18n.Language, call timeline.Call) (string, error) {
+	key, params := ToolCallLine(lang, call)
+	return text(key, params)
 }

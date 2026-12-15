@@ -15,7 +15,7 @@ func lockInstance(messages *hostMessages, layout runtimedir.Layout, instanceID s
 	}
 	release, err := takeLock(messages, path)
 	if _, ok := errors.AsType[*lockTakenError](err); ok {
-		return nil, wrapHost(messages, errInstanceLocked, "daemon.instance_locked", map[string]any{pathParam: path})
+		return nil, wrapHost(messages, errInstanceLocked, msgDaemonInstanceLocked, map[string]any{pathParam: path})
 	}
 	return release, err
 }

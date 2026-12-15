@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/language"
 )
 
 type memoryNotes struct {
@@ -26,7 +27,8 @@ func notesConnector(store *memoryNotes) *contracts.Connector {
 	target := contracts.OperationParam{Name: "book", Help: "notes.param.book", Role: contracts.ParamTarget, Required: true}
 	key := contracts.OperationParam{Name: "key", Help: "notes.param.key", Role: contracts.ParamScopedPath, Required: true}
 	text := contracts.OperationParam{Name: "text", Help: "notes.param.text", Role: contracts.ParamValue, Required: true}
-	return contracts.NewConnector("notes",
+	return contracts.NewConnector(
+		"notes",
 		[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
 		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryNotes, error) {
 			return store, nil
@@ -120,6 +122,7 @@ func TestASecondConnectorsWriteIsAskedUnderItsCanonicalSubjectAndJournaled(t *te
 }
 
 func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
+	t.Setenv(language.EnvVar, "en")
 	rig, store := newNotesRig(t, connectors.AccessRead)
 	rig.refusedWithoutAQuestion(t, "notes", "put", "mine", "ideas/today", "--text", "overwritten")
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
@@ -134,9 +137,18 @@ func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
 		t.Fatalf("the note changed to %q", saved)
 	}
 	out, err := rig.dispatch(t, "notes", "log")
-	if err != nil || !strings.Contains(out, "put mine:ideas/today  refused") {
+	if err != nil || !journalsRefusedWrite(t, out) {
 		t.Fatalf("notes log = %q, %v, want the refused write journaled", out, err)
 	}
+}
+
+func journalsRefusedWrite(t *testing.T, log string) bool {
+	t.Helper()
+	refused, err := clitext.NewMessages().Text(i18n.English, clitext.HostConnectorOutcomeRefused, nil)
+	if err != nil {
+		t.Fatalf("outcome text in English: %v", err)
+	}
+	return strings.Contains(log, "put mine:ideas/today  "+refused)
 }
 
 func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *testing.T) {

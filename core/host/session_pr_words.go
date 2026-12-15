@@ -31,7 +31,7 @@ func (p sessionPRs) mergeWord(language i18n.Language, merge contracts.MergeState
 	case contracts.MergeStateBehind:
 		return p.messages.Text(language, clitext.SessionPRMergeBehind, nil)
 	case contracts.MergeStateDraft:
-		return p.messages.Text(language, clitext.SessionPRMergeDraft, nil)
+		return p.messages.Text(language, clitext.SessionPRStateDraft, nil)
 	}
 	return p.unknownWord(language, merge.String())
 }

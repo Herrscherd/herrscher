@@ -413,29 +413,29 @@ func compactionCheckFacts(name string, history compactionHistory, keyOf func(str
 func compactNoteKey(class string) (clitext.Key, bool) {
 	switch class {
 	case "compaction.bridge_gone":
-		return clitext.HealthNoteBridgeGone, true
+		return clitext.HostFaultBridgeGone, true
 	case "compaction.no_compactor_factory":
 		return clitext.HealthNoteNoFactory, true
 	case "compaction.nil_compactor":
 		return clitext.HealthNoteNilCompactor, true
 	case "compaction.no_compactor_plugin":
-		return clitext.HealthNoteNoPlugin, true
+		return clitext.HostFaultNoCompactorPlugin, true
 	case "compaction.no_history_port":
 		return clitext.HealthNoteNoHistory, true
 	case "compaction.history_timeout":
-		return clitext.HealthNoteHistoryTime, true
+		return clitext.HostFaultHistoryTimeout, true
 	case "compaction.compaction_timeout":
-		return clitext.HealthNoteCompactTime, true
+		return clitext.HostFaultCompactionTimeout, true
 	case "compaction.turn_queue_full":
 		return clitext.HealthNoteCompactFull, true
 	case "compaction.turn_queue_full_after_send":
 		return clitext.HealthNoteCompactSent, true
 	case "compaction.demux_stopped":
-		return clitext.HealthNoteDemuxStopped, true
+		return clitext.HostFaultDemuxStopped, true
 	case "compaction.history_too_large":
 		return clitext.HealthNoteHistoryBig, true
 	case "compaction.too_many_edits":
-		return clitext.HealthNoteTooManyEdits, true
+		return clitext.HostFaultTooManyEdits, true
 	case unknownFailureNote:
 		return clitext.HealthNoteUnknown, true
 	case fellBackNote:

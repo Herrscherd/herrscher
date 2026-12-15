@@ -86,7 +86,8 @@ func planArms(tasks []task, settings []setting) []arm {
 	var plan []arm
 	for index := range tasks {
 		for _, option := range settings {
-			plan = append(plan,
+			plan = append(
+				plan,
 				arm{current: tasks[index], option: option, enabled: false},
 				arm{current: tasks[index], option: option, enabled: true},
 			)
@@ -277,22 +278,18 @@ func runFailure(label string, cause error) error {
 	if exit, ok := errors.AsType[*exec.ExitError](cause); ok {
 		return exitRunFailure(label, exit, stderr, cause)
 	}
-	return withDetail(msgErrRun, msgErrRunDetail, params{paramRun: label}, stderr, cause)
+	return withDetail(msgErrRun, params{paramRun: label}, stderr, cause)
 }
 
 func exitRunFailure(label string, exit *exec.ExitError, stderr string, cause error) error {
 	if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 		return messageError{key: msgErrRunSignal, params: params{paramRun: label, paramSignal: strconv.Itoa(int(status.Signal()))}, cause: cause}
 	}
-	return withDetail(msgErrRunExit, msgErrRunExitDetail, params{paramRun: label, paramCode: strconv.Itoa(exit.ExitCode())}, stderr, cause)
+	return withDetail(msgErrRunExit, params{paramRun: label, paramCode: strconv.Itoa(exit.ExitCode())}, stderr, cause)
 }
 
-func withDetail(plain, detailed msgKey, base params, stderr string, cause error) error {
-	if stderr == "" {
-		return messageError{key: plain, params: base, cause: cause}
-	}
-	base[paramDetail] = detailText(stderr)
-	return messageError{key: detailed, params: base, cause: cause}
+func withDetail(key msgKey, base params, stderr string, cause error) error {
+	return messageError{key: key, params: base, cause: cause, detail: detailText(stderr)}
 }
 
 func detailText(stderr string) string {

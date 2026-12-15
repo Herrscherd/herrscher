@@ -276,12 +276,11 @@ func selfToolsFacts(self *SelfTools, text *renderer) string {
 func configFacts(ignored []ConfigValue, text *renderer) string {
 	segments := make([]string, 0, len(ignored))
 	for _, value := range ignored {
-		segments = append(segments, text.key(clitext.HealthConfigIgnored, clitext.Params{
-			clitext.ParamName:   value.Key,
-			clitext.ParamValue:  value.Value,
-			clitext.ParamReason: value.Reason,
-			clitext.ParamMode:   text.key(clitext.ConfigFallbackKey(value.Fallback), nil),
-		}))
+		segments = append(segments, text.caused(clitext.HealthConfigIgnored, clitext.Params{
+			clitext.ParamName:  value.Key,
+			clitext.ParamValue: value.Value,
+			clitext.ParamMode:  text.key(clitext.ConfigFallbackKey(value.Fallback), nil),
+		}, value.Reason))
 	}
 	return strings.Join(segments, factsSep)
 }
@@ -293,7 +292,7 @@ func connectorFacts(connector *Connector, text *renderer) string {
 	case connector.Command != "":
 		line := text.key(clitext.HealthConnectorNoTool, clitext.Params{clitext.ParamCommand: connector.Command, clitext.ParamName: connector.Name, clitext.ParamCount: connector.Count})
 		if connector.Remedy != "" {
-			line += " " + text.key(clitext.Key(connector.Remedy), nil)
+			line += " " + text.key(clitext.ExternalKey(connector.Remedy), nil)
 		}
 		return line
 	}
@@ -376,7 +375,7 @@ func detailText(report contracts.ProbeReport, forge *Forge, text *renderer) stri
 	if forge == nil || forge.RepoErr == "" || report.Detail.Code == contracts.CodeHealthRepoAccessUnreadable {
 		return text.notice(report.Detail)
 	}
-	repo := text.key(clitext.HealthForgeRepoUnreadable, clitext.Params{clitext.ParamReason: forge.RepoErr})
+	repo := text.caused(clitext.HealthForgeRepoUnreadable, nil, forge.RepoErr)
 	return text.notice(report.Detail) + factsSep + repo
 }
 
@@ -434,7 +433,7 @@ func accountName(check Check, text *renderer) string {
 		return string(check.Account)
 	}
 	if check.Group == GroupBackends {
-		return text.key(clitext.QuotaAccountNative, nil)
+		return text.key(clitext.AccountNativeLabel, nil)
 	}
 	return ""
 }

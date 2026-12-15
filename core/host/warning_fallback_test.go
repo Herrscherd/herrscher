@@ -53,7 +53,7 @@ func emitNilWarnings() {
 	consolidated := errors.New("probe-consolidate")
 	messages := newHostMessages()
 
-	warnTo(messages, nil, i18n.English, "warn.health_server", map[string]any{detailParam: "probe-warnto"})
+	warnTo(messages, nil, i18n.English, msgWarnHealthServer, map[string]any{detailParam: "probe-warnto"})
 	newApprovalTable(nil).warnf("approvals: probe-warnf\n")
 	newApprovalTable(nil).warnWaitTruncated(agent.HookWait, HookAnswerWait())
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)

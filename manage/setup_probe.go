@@ -44,6 +44,7 @@ type probeResult struct {
 	params clitext.Params
 	key    clitext.Key
 	state  probeState
+	cause  error
 }
 
 func passed(key clitext.Key, params clitext.Params) probeResult {
@@ -55,7 +56,7 @@ func failed(key clitext.Key, params clitext.Params) probeResult {
 }
 
 func probeError(err error) probeResult {
-	return failed(clitext.SetupProbeFailed, clitext.Params{clitext.ParamErr: err.Error()})
+	return probeResult{state: probeFailed, key: clitext.SetupProbeFailed, cause: err}
 }
 
 type setupCommand struct {
@@ -145,7 +146,7 @@ func (prober setupProber) command(ctx context.Context, unset []string, stdin str
 
 func (request probeRequest) result(result contracts.SetupResult) probeResult {
 	if result.Err != nil {
-		return failed(clitext.SetupProbeFailed, clitext.Params{clitext.ParamErr: request.redacted(result.Err.Error())})
+		return probeResult{state: probeFailed, key: clitext.SetupProbeFailed, cause: localized.CauseError(request.redacted(result.Err.Error()))}
 	}
 	name := clitext.Params{clitext.ParamName: request.redacted(result.Name)}
 	switch result.State {
@@ -165,13 +166,13 @@ func (request probeRequest) result(result contracts.SetupResult) probeResult {
 	case contracts.SetupCommandMissing:
 		return failed(clitext.SetupCLIMissing, name)
 	case contracts.SetupPassed:
-		return passed(clitext.Key(result.Message.Key), request.redactedParams(result.Message.Params))
+		return passed(clitext.ExternalKey(result.Message.Key), request.redactedParams(result.Message.Params))
 	case contracts.SetupFailed:
 	}
 	if result.Message.Key == "" {
 		return probeError(errNoProbeMessage)
 	}
-	return failed(clitext.Key(result.Message.Key), request.redactedParams(result.Message.Params))
+	return failed(clitext.ExternalKey(result.Message.Key), request.redactedParams(result.Message.Params))
 }
 
 func (request probeRequest) redactedParams(params map[string]any) clitext.Params {

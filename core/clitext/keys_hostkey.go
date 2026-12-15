@@ -14,6 +14,12 @@ const (
 	HostResourcesLine         = "cli.host.resources.line"
 	HostResourcesUnknown      = "cli.host.resources.unknown"
 	HostResourcesUnreadable   = "cli.host.resources.unreadable"
+	HostCheckNoProvision      = "cli.host.check.no_provision"
+	HostCheckUnanswered       = "cli.host.check.unanswered"
+	HostCheckDrift            = "cli.host.check.drift"
+	HostCheckNoWorkspace      = "cli.host.check.no_workspace"
+	HostCheckWorkspaceMissing = "cli.host.check.workspace_missing"
+	HostCheckGitMissing       = "cli.host.check.git_missing"
 	HostListDetail            = "cli.host.list.detail"
 	HostSetDone               = "cli.host.set.done"
 	HostWarnMCPPending        = "cli.host.warn.mcp_pending"
@@ -64,12 +70,10 @@ const (
 	CmdParamHostAddProjects   = "cli.help.param.host.add.allow_project"
 	CmdParamHostAddMax        = "cli.help.param.host.add.max_sessions"
 	CmdParamHostAddWhenFull   = "cli.help.param.host.add.when_full"
-	CmdParamHostTrustName     = "cli.help.param.host.trust.name"
 	CmdParamHostTrustKey      = "cli.help.param.host.trust.host_key"
 	CmdParamHostSetName       = "cli.help.param.host.set.name"
 	CmdParamHostSetProjects   = "cli.help.param.host.set.allow_project"
 	CmdParamHostSetAllowAll   = "cli.help.param.host.set.allow_all_projects"
-	CmdParamHostSetMax        = "cli.help.param.host.set.max_sessions"
 	CmdParamHostSetWhenFull   = "cli.help.param.host.set.when_full"
 )
 
@@ -95,6 +99,12 @@ func hostKeyKeys() map[Key][]string {
 		HostResourcesLine:         {ParamCores, ParamMemory},
 		HostResourcesUnknown:      nil,
 		HostResourcesUnreadable:   {ParamHost},
+		HostCheckNoProvision:      {ParamHost},
+		HostCheckUnanswered:       nil,
+		HostCheckDrift:            {ParamVersion, ParamSource, ParamHost},
+		HostCheckNoWorkspace:      nil,
+		HostCheckWorkspaceMissing: {ParamPath},
+		HostCheckGitMissing:       nil,
 		HostListDetail:            {ParamKey, ParamSessions, ParamLoad},
 		HostSetDone:               {ParamHost},
 		HostWarnConnectorWord:     {ParamFamily},
@@ -145,12 +155,10 @@ func hostKeyKeys() map[Key][]string {
 		CmdParamHostAddProjects:   nil,
 		CmdParamHostAddMax:        nil,
 		CmdParamHostAddWhenFull:   nil,
-		CmdParamHostTrustName:     nil,
 		CmdParamHostTrustKey:      nil,
 		CmdParamHostSetName:       nil,
 		CmdParamHostSetProjects:   nil,
 		CmdParamHostSetAllowAll:   nil,
-		CmdParamHostSetMax:        nil,
 		CmdParamHostSetWhenFull:   nil,
 	}
 }

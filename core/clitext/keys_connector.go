@@ -26,7 +26,6 @@ const (
 	CmdParamConnectorKind                   = "cli.help.param.connector.kind"
 	CmdParamConnectorFolders                = "cli.help.param.connector.folders"
 	CmdParamConnectorAgents                 = "cli.help.param.connector.agents"
-	CmdParamConnectorDefault                = "cli.help.param.connector.default"
 	HostConnectorNone                       = "cli.host.connector.none"
 	HostConnectorNeedsReconnect             = "cli.host.connector.needs_reconnect"
 	HostConnectorTokensUnreadable           = "cli.host.connector.tokens_unreadable"
@@ -41,6 +40,26 @@ const (
 	HostConnectorLogEmpty                   = "cli.host.connector.log_empty"
 	HostConnectorLogUnreadable              = "cli.host.connector.log_unreadable"
 	HostConnectorLogSuppressed              = "cli.host.connector.log_suppressed"
+	HostConnectorReasonRefused              = "cli.host.connector.reason.refused"
+	HostConnectorReasonOperatorOnly         = "cli.host.connector.reason.operator_only"
+	HostConnectorReasonJournalFull          = "cli.host.connector.reason.journal_full"
+	HostConnectorReasonFailed               = "cli.host.connector.reason.failed"
+	HostConnectorReasonCopyNotPlaced        = "cli.host.connector.reason.copy_not_placed"
+	HostConnectorReasonPruned               = "cli.host.connector.reason.pruned"
+	HostConnectorReasonPathNotUTF8          = "cli.host.connector.reason.path_not_utf8"
+	HostConnectorReasonPathControl          = "cli.host.connector.reason.path_control"
+	HostConnectorReasonPathInvisible        = "cli.host.connector.reason.path_invisible"
+	HostConnectorReasonUnknownOperation     = "cli.host.connector.reason.unknown_operation"
+	HostConnectorReasonLocalSymlink         = "cli.host.connector.reason.local_symlink"
+	HostConnectorReasonLocalShortName       = "cli.host.connector.reason.local_short_name"
+	HostConnectorReasonLocalPathProtected   = "cli.host.connector.reason.local_path_protected"
+	HostConnectorReasonLocalPathOutside     = "cli.host.connector.reason.local_path_outside"
+	HostConnectorOutcomeDone                = "cli.host.connector.outcome.done"
+	HostConnectorOutcomeRefused             = "cli.host.connector.outcome.refused"
+	HostConnectorOutcomeFailed              = "cli.host.connector.outcome.failed"
+	HostConnectorOutcomeUnsent              = "cli.host.connector.outcome.unsent"
+	HostConnectorOutcomeRequested           = "cli.host.connector.outcome.requested"
+	HostConnectorOutcomeUnknown             = "cli.host.connector.outcome.unknown"
 	HostConnectorUsageTree                  = "cli.host.connector.usage_tree"
 	HostConnectorUsageTotal                 = "cli.host.connector.usage_total"
 	HostConnectorPruned                     = "cli.host.connector.pruned"
@@ -105,6 +124,8 @@ const (
 	HostFaultLinkUnrecorded                 = "cli.host.fault.link_unrecorded"
 	HostFaultUnknownPrincipal               = "cli.host.fault.unknown_principal"
 	HostFaultNoIncarnation                  = "cli.host.fault.no_incarnation"
+	HostFaultJournalUnwritten               = "cli.host.fault.journal_unwritten"
+	HostFaultJournalAfterWrite              = "cli.host.fault.journal_after_write"
 	HostFaultSessionCloseUnrecorded         = "cli.host.fault.session_close_unrecorded"
 	HostFaultSessionCloseInProgress         = "cli.host.fault.session_close_in_progress"
 	HostFaultSessionWorkdirGone             = "cli.host.fault.session_workdir_gone"
@@ -151,7 +172,6 @@ func connectorKeys() map[Key][]string {
 		CmdParamConnectorKind:                   nil,
 		CmdParamConnectorFolders:                nil,
 		CmdParamConnectorAgents:                 nil,
-		CmdParamConnectorDefault:                nil,
 		HostConnectorNone:                       {ParamFamily},
 		HostConnectorNeedsReconnect:             nil,
 		HostConnectorTokensUnreadable:           nil,
@@ -166,6 +186,26 @@ func connectorKeys() map[Key][]string {
 		HostConnectorLogEmpty:                   {ParamFamily},
 		HostConnectorLogUnreadable:              {ParamCount},
 		HostConnectorLogSuppressed:              {ParamCount},
+		HostConnectorReasonRefused:              nil,
+		HostConnectorReasonOperatorOnly:         nil,
+		HostConnectorReasonJournalFull:          nil,
+		HostConnectorReasonFailed:               nil,
+		HostConnectorReasonCopyNotPlaced:        nil,
+		HostConnectorReasonPruned:               {ParamCount},
+		HostConnectorReasonPathNotUTF8:          nil,
+		HostConnectorReasonPathControl:          nil,
+		HostConnectorReasonPathInvisible:        nil,
+		HostConnectorReasonUnknownOperation:     nil,
+		HostConnectorReasonLocalSymlink:         nil,
+		HostConnectorReasonLocalShortName:       nil,
+		HostConnectorReasonLocalPathProtected:   nil,
+		HostConnectorReasonLocalPathOutside:     nil,
+		HostConnectorOutcomeDone:                nil,
+		HostConnectorOutcomeRefused:             nil,
+		HostConnectorOutcomeFailed:              nil,
+		HostConnectorOutcomeUnsent:              nil,
+		HostConnectorOutcomeRequested:           nil,
+		HostConnectorOutcomeUnknown:             nil,
 		HostConnectorUsageTree:                  {ParamName, ParamBytes},
 		HostConnectorUsageTotal:                 {ParamBytes, ParamLimit},
 		HostConnectorPruned:                     {ParamCount, ParamBytes},
@@ -229,6 +269,8 @@ func connectorKeys() map[Key][]string {
 		HostFaultLinkUnrecorded:                 nil,
 		HostFaultUnknownPrincipal:               nil,
 		HostFaultNoIncarnation:                  nil,
+		HostFaultJournalUnwritten:               nil,
+		HostFaultJournalAfterWrite:              nil,
 		HostFaultSessionCloseUnrecorded:         nil,
 		HostFaultSessionCloseInProgress:         nil,
 		HostFaultSessionWorkdirGone:             nil,

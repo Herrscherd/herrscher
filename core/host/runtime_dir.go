@@ -38,16 +38,16 @@ func runtimeDirError(messages *hostMessages, err error) error {
 	return wrapHost(messages, err, runtimeDirKey(unsafe.Kind), map[string]any{pathParam: unsafe.Path, detailParam: unsafe.Reason})
 }
 
-func runtimeDirKey(kind runtimedir.Kind) localized.Key {
+func runtimeDirKey(kind runtimedir.Kind) messageKey {
 	switch kind {
 	case runtimedir.KindSymlink:
-		return "runtime.unsafe_dir.symlink"
+		return msgRuntimeUnsafeDirSymlink
 	case runtimedir.KindForeignOwner:
-		return "runtime.unsafe_dir.foreign_owner"
+		return msgRuntimeUnsafeDirForeignOwner
 	case runtimedir.KindOpenAccess:
-		return "runtime.unsafe_dir.open_access"
+		return msgRuntimeUnsafeDirOpenAccess
 	case runtimedir.KindNotDir, runtimedir.KindOther:
-		return "runtime.unsafe_dir"
+		return msgRuntimeUnsafeDir
 	}
-	return "runtime.unsafe_dir"
+	return msgRuntimeUnsafeDir
 }

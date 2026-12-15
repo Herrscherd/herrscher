@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -190,13 +191,13 @@ func groupKey(group Group) clitext.Key {
 	case GroupCore:
 		return clitext.HealthGroupCore
 	case GroupGateways:
-		return clitext.HealthGroupGateways
+		return clitext.SetupCategoryGateway
 	case GroupBackends:
-		return clitext.HealthGroupBackends
+		return clitext.SetupCategoryBackend
 	case GroupCompaction:
 		return clitext.HealthGroupCompaction
 	case GroupMemory:
-		return clitext.HealthGroupMemory
+		return clitext.SetupCategoryMemory
 	case GroupKeys:
 		return clitext.HealthGroupKeys
 	case GroupForge:
@@ -265,6 +266,14 @@ func (r *renderer) key(key clitext.Key, params clitext.Params) string {
 	value, err := r.messages.Text(r.lang, key, params)
 	r.keep(err)
 	return value
+}
+
+func (r *renderer) caused(key clitext.Key, params clitext.Params, cause string) string {
+	line := r.key(key, params)
+	if cause == "" {
+		return line
+	}
+	return line + r.messages.CauseDetail(r.lang, localized.CauseError(cause))
 }
 
 func (r *renderer) notice(notice contracts.Notice) string {

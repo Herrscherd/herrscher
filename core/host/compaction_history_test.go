@@ -52,7 +52,7 @@ func historyFixture(t *testing.T, declared bool) (*compactFixture, chan historyR
 	policy.plugins["oak"] = pruningCompactor{runs: runs}
 	policy.historyEditors[backendfixture.Kind] = declared
 	warned := new([]string)
-	policy.warn = func(key string, _ map[string]any) { *warned = append(*warned, key) }
+	policy.warn = func(key messageKey, _ map[string]any) { *warned = append(*warned, string(key)) }
 	return newCompactFixture(t, backendfixture.Kind, policy), runs, warned
 }
 
@@ -129,7 +129,7 @@ func TestBackendWithoutTheHistoryPortFailsTheStageAndWarnsOnce(t *testing.T) {
 		}
 		waitEmitted(t, f, eventwire.EventCompactionFailed)
 	}
-	if len(*warned) != 1 || (*warned)[0] != "warn.history_port_missing" {
+	if len(*warned) != 1 || (*warned)[0] != string(msgWarnHistoryPortMissing) {
 		t.Fatalf("warnings = %q, want one line about the missing history port", *warned)
 	}
 }
@@ -200,9 +200,9 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 		lang   i18n.Language
 		remedy string
 	}{
-		{i18n.English, `compactStack "oak": `},
+		{i18n.English, `compactStack "oak" failed: `},
 		{i18n.English, "fix it or remove it from compactStack, then herrscher service restart"},
-		{i18n.French, `compactStack "oak" : `},
+		{i18n.French, `compactStack "oak" a échoué : `},
 		{i18n.French, "corrigez-la ou retirez-la de compactStack, puis herrscher service restart"},
 	}
 	registerSettingsCompactor(t, keyedFactory(new([]string)))

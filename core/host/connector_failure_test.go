@@ -2,16 +2,18 @@ package host
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
 type keyedFailureError struct {
 	cause  error
-	key    string
+	key    clitext.Key
 	params map[string]any
 }
 
@@ -19,7 +21,7 @@ func (f keyedFailureError) Error() string { return f.cause.Error() }
 
 func (f keyedFailureError) Unwrap() error { return f.cause }
 
-func (f keyedFailureError) MessageKey() string { return f.key }
+func (f keyedFailureError) MessageKey() clitext.Key { return f.key }
 
 func (f keyedFailureError) MessageParams() map[string]any { return f.params }
 
@@ -56,5 +58,22 @@ func TestAFailureWithoutAKeyIsReturnedUnchanged(t *testing.T) {
 	cause := errors.New("plain")
 	if err := failureVerbs(t).localizedFailure(t.Context(), cause); !errors.Is(err, cause) {
 		t.Fatalf("error = %v, want the same error", err)
+	}
+}
+
+func TestAJournalErrorReadsInTheOperatorLanguageWithItsCauseAfterTheFrenchSeparator(t *testing.T) {
+	messages := clitext.NewMessages()
+	verbs := newConnectorVerbs(newHostMessages(), messages, fixedLanguage(i18n.French), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
+	err := verbs.localizedFailure(t.Context(), &connectors.JournalError{Cause: errors.New("disk full")})
+	separator, sepErr := messages.Text(i18n.French, clitext.DetailCause, nil)
+	phrase, phraseErr := messages.Text(i18n.French, clitext.HostFaultJournalUnwritten, nil)
+	if sepErr != nil || phraseErr != nil || separator == ": " {
+		t.Fatalf("separator = %q, %v, phrase = %v, want the French catalogue", separator, sepErr, phraseErr)
+	}
+	if want := phrase + separator + "disk full"; err.Error() != want {
+		t.Fatalf("error text = %q, want %q", err.Error(), want)
+	}
+	if !strings.Contains(err.Error(), separator) {
+		t.Fatalf("error text = %q, want the French separator %q", err.Error(), separator)
 	}
 }

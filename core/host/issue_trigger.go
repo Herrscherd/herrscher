@@ -52,7 +52,7 @@ func issueTriggerFilters(trigger config.IssueTriggerConfig) ([]issuetrigger.Filt
 func issueTriggerTask(messages *hostMessages, lang languageSource) func(contracts.ForgeRepoRef, contracts.Issue) string {
 	brackets := strings.NewReplacer("<", "&lt;", ">", "&gt;")
 	return func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
-		return messages.text(lang(), "serve.issue_task", map[string]any{
+		return messages.text(lang(), msgServeIssueTask, map[string]any{
 			"Number": issue.Ref.Number(),
 			"Title":  brackets.Replace(escapeLine(issue.Title)),
 			"URL":    brackets.Replace(escapeLine(issue.URL)),
@@ -69,7 +69,7 @@ type issueTriggers struct {
 func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]config.IssueTriggerConfig) ([]issuetrigger.Target, error) {
 	targets, err := issueTriggerTargets(triggers)
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.issue_trigger", map[string]any{detailParam: err.Error()})
+		return nil, wrapHost(messages, err, msgServeIssueTrigger, nil)
 	}
 	return targets, nil
 }

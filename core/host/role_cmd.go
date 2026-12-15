@@ -116,7 +116,7 @@ func parseGrantOperands(input contracts.Input) grantOperands {
 func roleRevokeVerb(cliMessages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
 	return contracts.New("role", "revoke").
 		Help(clitext.CmdHelpRoleRevoke).
-		ValueParam("principal", clitext.CmdParamRoleRevokePrincipal, false).
+		ValueParam("principal", clitext.CmdParamRoleShowPrincipal, false).
 		Do(func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 			return cli.Data(revokeRole(cliMessages, lang(), store, in))
 		})

@@ -53,14 +53,12 @@ const (
 	ManageGoListParse               = "cli.manage.go_list_parse"
 	ManageGoListParseModule         = "cli.manage.go_list_parse_module"
 	ManageReadFailed                = "cli.manage.read_failed"
-	ManageWriteFailed               = "cli.manage.write_failed"
 	ManageSaveFailed                = "cli.manage.save_failed"
 	ManageRestoreFailed             = "cli.manage.restore_failed"
 	ManageCommandFailed             = "cli.manage.command_failed"
 	ManageUnknownKindListed         = "cli.manage.unknown_kind.listed"
 	ManageInvalidModulePath         = "cli.manage.invalid_module_path"
 	ManageEmptyStack                = "cli.manage.empty_stack"
-	ManageDefaultTag                = "cli.manage.default_tag"
 	ManageUnknownAction             = "cli.manage.unknown_action"
 	ManageGatewayPairMissing        = "cli.manage.gateway_pair_missing"
 	ManageGatewayPairPartial        = "cli.manage.gateway_pair_partial"
@@ -88,6 +86,7 @@ const (
 	ManageWroteSettings             = "cli.manage.wrote_settings"
 	ManageBuildRestored             = "cli.manage.build_restored"
 	ManageSeedFailed                = "cli.manage.seed_failed"
+	ManageWriteFailed               = "cli.manage.write_failed"
 	ManageSeeded                    = "cli.manage.seeded"
 	ManageEnvWriteFailed            = "cli.manage.env_write_failed"
 	ManagePolicyAllHelp             = "cli.manage.route.policy_all"
@@ -137,18 +136,16 @@ func manageKeys() map[Key][]string {
 		ManageHostNotFound:              {ParamPath},
 		ManageNotCompiledIn:             {ParamModule},
 		ManageNoVersions:                nil,
-		ManageGoList:                    {ParamArgs, ParamErr, ParamOutput},
-		ManageGoListParse:               {ParamErr},
-		ManageGoListParseModule:         {ParamModule, ParamVersion, ParamErr},
-		ManageReadFailed:                {ParamPath, ParamErr},
-		ManageWriteFailed:               {ParamPath, ParamErr},
-		ManageSaveFailed:                {ParamPath, ParamErr},
-		ManageRestoreFailed:             {ParamPath, ParamErr},
-		ManageCommandFailed:             {ParamName, ParamErr},
+		ManageGoList:                    {ParamArgs, ParamOutput},
+		ManageGoListParse:               nil,
+		ManageGoListParseModule:         {ParamModule, ParamVersion},
+		ManageReadFailed:                {ParamPath},
+		ManageSaveFailed:                {ParamPath},
+		ManageRestoreFailed:             {ParamPath},
+		ManageCommandFailed:             {ParamName},
 		ManageUnknownKindListed:         {ParamCategory, ParamKind},
 		ManageInvalidModulePath:         {ParamModule},
 		ManageEmptyStack:                nil,
-		ManageDefaultTag:                nil,
 		ManageUnknownAction:             {ParamAction},
 		ManageGatewayPairMissing:        {ParamURL, ParamToken},
 		ManageGatewayPairPartial:        {ParamURL, ParamToken},
@@ -175,9 +172,10 @@ func manageKeys() map[Key][]string {
 		ManageSetupWroteNoBuild:         nil,
 		ManageWroteSettings:             {ParamCount, ParamPath},
 		ManageBuildRestored:             {ParamPath},
-		ManageSeedFailed:                {ParamPath, ParamErr},
+		ManageSeedFailed:                {ParamPath},
+		ManageWriteFailed:               {ParamPath},
 		ManageSeeded:                    {ParamPath},
-		ManageEnvWriteFailed:            {ParamErr},
+		ManageEnvWriteFailed:            nil,
 		ManagePolicyAllHelp:             nil,
 		ManagePolicyGatewayHelp:         nil,
 		ManageGatewayPairRequired:       nil,

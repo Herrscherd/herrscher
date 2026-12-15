@@ -3,7 +3,6 @@ package main
 const (
 	paramCode    = "Code"
 	paramCount   = "Count"
-	paramDetail  = "Detail"
 	paramLimit   = "Limit"
 	paramMoney   = "Money"
 	paramName    = "Name"
@@ -41,6 +40,7 @@ const (
 	msgFlagLang           msgKey = "membench.flag.lang"
 	msgErrBudgetMissing   msgKey = "membench.error.budget_missing"
 	msgErrReserveCeiling  msgKey = "membench.error.reserve_ceiling"
+	msgDetailCause        msgKey = "membench.detail.cause"
 	msgErrFlagValue       msgKey = "membench.error.flag_value"
 	msgErrFlagMissing     msgKey = "membench.error.flag_missing"
 	msgErrDatasetRead     msgKey = "membench.error.dataset_read"
@@ -53,9 +53,7 @@ const (
 	msgErrHerrscher       msgKey = "membench.error.herrscher"
 	msgErrHerrscherAbsent msgKey = "membench.error.herrscher_absent"
 	msgErrRun             msgKey = "membench.error.run"
-	msgErrRunDetail       msgKey = "membench.error.run_detail"
 	msgErrRunExit         msgKey = "membench.error.run_exit"
-	msgErrRunExitDetail   msgKey = "membench.error.run_exit_detail"
 	msgErrRunSignal       msgKey = "membench.error.run_signal"
 	msgErrRunTimeout      msgKey = "membench.error.run_timeout"
 	msgErrRunOutput       msgKey = "membench.error.run_output"
@@ -129,7 +127,7 @@ func paramsOf(key msgKey) []string {
 func paramTable() []keyParams {
 	return []keyParams{
 		{key: msgErrReserveCeiling, params: []string{paramReserve, paramLimit}},
-		{key: msgErrFlagValue, params: []string{paramName, paramDetail}},
+		{key: msgErrFlagValue, params: []string{paramName}},
 		{key: msgErrFlagMissing, params: []string{paramName}},
 		{key: msgErrDatasetRead, params: []string{paramPath}},
 		{key: msgErrDatasetMissing, params: []string{paramPath}},
@@ -141,9 +139,7 @@ func paramTable() []keyParams {
 		{key: msgErrHerrscher, params: []string{paramPath}},
 		{key: msgErrHerrscherAbsent, params: []string{paramPath}},
 		{key: msgErrRun, params: []string{paramRun}},
-		{key: msgErrRunDetail, params: []string{paramRun, paramDetail}},
 		{key: msgErrRunExit, params: []string{paramRun, paramCode}},
-		{key: msgErrRunExitDetail, params: []string{paramRun, paramCode, paramDetail}},
 		{key: msgErrRunSignal, params: []string{paramRun, paramSignal}},
 		{key: msgErrRunTimeout, params: []string{paramRun}},
 		{key: msgErrRunOutput, params: []string{paramRun, paramLimit}},
@@ -154,8 +150,6 @@ func paramTable() []keyParams {
 		{key: msgErrSpendPartial, params: []string{paramRun}},
 		{key: msgErrPromptLong, params: []string{paramRun, paramLimit}},
 		{key: msgSkippedLong, params: []string{paramCount}},
-		{key: msgStatusFailed, params: []string{paramDetail}},
-		{key: msgStatusFailedEarly, params: []string{paramDetail}},
 		{key: msgBudgetStopped, params: []string{paramSpent, paramLimit}},
 		{key: msgNotRun, params: []string{paramCount}},
 		{key: msgNotStarted, params: []string{paramCount}},

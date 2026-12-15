@@ -158,7 +158,7 @@ func (l *renewalLimiter) forgetFull(now time.Time) {
 func openDeviceListener(ctx context.Context, messages *hostMessages, address string, store *state.State, clock func() time.Time) (*deviceListener, error) {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.device_listen", nil)
+		return nil, wrapHost(messages, err, msgServeDeviceListen, nil)
 	}
 	server, err := loadDeviceServer(ctx, messages, store, clock, []string{host})
 	if err != nil {
@@ -170,7 +170,7 @@ func openDeviceListener(ctx context.Context, messages *hostMessages, address str
 func loadDeviceServer(ctx context.Context, messages *hostMessages, store *state.State, clock func() time.Time, hosts []string) (deviceServer, error) {
 	authority, certificate, err := (&devices.AuthorityGate{}).LoadListener(ctx, store.PrivateDir(), clock(), rand.Reader, enrolledDevices(store), hosts)
 	if err != nil {
-		return deviceServer{}, wrapHost(messages, err, "serve.device_listen", nil)
+		return deviceServer{}, wrapHost(messages, err, msgServeDeviceListen, nil)
 	}
 	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock, renewals: newRenewalLimiter()}, nil
 }
@@ -178,7 +178,7 @@ func loadDeviceServer(ctx context.Context, messages *hostMessages, store *state.
 func listenLocal(ctx context.Context, messages *hostMessages, server deviceServer, address string) (*deviceListener, error) {
 	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
 	if err != nil {
-		return nil, wrapHost(messages, err, "serve.device_listen", nil)
+		return nil, wrapHost(messages, err, msgServeDeviceListen, nil)
 	}
 	return server.listen(tcp, nil), nil
 }
@@ -223,7 +223,7 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 	if cfg.DeviceListen != "" {
 		host, _, err := net.SplitHostPort(cfg.DeviceListen)
 		if err != nil {
-			return deviceRoutes{}, wrapHost(messages, err, "serve.device_listen", nil)
+			return deviceRoutes{}, wrapHost(messages, err, msgServeDeviceListen, nil)
 		}
 		routes.hosts = append(routes.hosts, host)
 	}
@@ -235,7 +235,7 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 			err = &tailscale.TimeoutError{After: lookupTimeout, Err: err}
 		}
 		if err != nil {
-			return deviceRoutes{}, wrapHost(messages, err, "serve.device_tailscale", nil)
+			return deviceRoutes{}, wrapHost(messages, err, msgServeDeviceTailscale, nil)
 		}
 		routes.tailnet = &found
 		routes.hosts = append(routes.hosts, found.hosts()...)

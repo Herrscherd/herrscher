@@ -306,7 +306,7 @@ linters:
         text: "^(bidiControlRanges|invisibleFormatRanges|unassignedIgnorableRanges|invisibleFillerRanges) is a global"
       - path: ^core/clitext/clitext\.go$
         linters: [gochecknoglobals]
-        text: "^(hostCatalog|pluginCatalogMemo) is a global"
+        text: "^(hostCatalog|pluginCatalogMemo|sharedDeclaredKeys) is a global"
       - path: ^core/host/messages\.go$
         linters: [gochecknoglobals]
         text: "^embeddedHostCatalog is a global"

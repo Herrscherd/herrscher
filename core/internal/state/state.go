@@ -114,6 +114,7 @@ type Session struct {
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
+	ClosedAgents            []ClosedAgent              `json:"closedAgents,omitempty"`
 	PullRequestState        contracts.PullRequestState `json:"pullRequestState,omitempty"`
 	PullRequestDraft        bool                       `json:"pullRequestDraft,omitempty"`
 	PullRequestURL          string                     `json:"pullRequestUrl,omitempty"`
@@ -231,6 +232,8 @@ type State struct {
 	SelfRestarts map[string]time.Time `json:"selfRestarts,omitempty"`
 	// RestartResumes are the sessions whose turn asked for the restart, told to carry on once the daemon is back.
 	RestartResumes []string `json:"restartResumes,omitempty"`
+	ApprovalDay    string   `json:"approvalDay,omitempty"`
+	ApprovalCount  int      `json:"approvalCount,omitempty"`
 }
 
 // RoleAssignment is one principal's role, plus a name a human can read.

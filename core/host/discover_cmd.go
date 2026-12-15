@@ -25,9 +25,8 @@ const (
 )
 
 const (
-	paramTailnetPort  = "tailnet-port"
-	maxTailnetPort    = 65535
-	discoverPortFault = "discover.tailnet_port"
+	paramTailnetPort = "tailnet-port"
+	maxTailnetPort   = 65535
 )
 
 var errTailnetPort = localized.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
@@ -52,7 +51,7 @@ func tailnetProbePort(messages *hostMessages, in contracts.Input) (int, error) {
 	}
 	port, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || port < 1 || port > maxTailnetPort {
-		return 0, wrapHost(messages, errTailnetPort, discoverPortFault, map[string]any{valueParam: raw})
+		return 0, wrapHost(messages, errTailnetPort, msgDiscoverTailnetPort, map[string]any{valueParam: raw})
 	}
 	return port, nil
 }
@@ -105,8 +104,7 @@ func formatDiscovery(translator *clitext.Translator, report discovery.Report, ta
 	for _, source := range report.Unavailable {
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverSourceUnavailable, clitext.Params{
 			clitext.ParamSource: source.Source,
-			clitext.ParamReason: translator.Text(reasonKey(source.Reason), nil),
-		}))
+		})+clitext.DetailOf(translator, translator.Text(reasonKey(source.Reason), nil)))
 	}
 	if report.Dropped > 0 {
 		fmt.Fprintf(&body, "\n%s", translator.Text(clitext.DiscoverDropped, clitext.Params{clitext.ParamCount: report.Dropped}))

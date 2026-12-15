@@ -124,7 +124,7 @@ func (e *ForgetStalledError) Error() string {
 func (e *ForgetStalledError) Unwrap() error { return e.Cause }
 
 // MessageKey names the catalogue text of the error for the operator.
-func (e *ForgetStalledError) MessageKey() string { return clitext.HostFaultConnectorForgetStalled }
+func (e *ForgetStalledError) MessageKey() clitext.Key { return clitext.HostFaultConnectorForgetStalled }
 
 // MessageParams gives no parameter: the catalogue text names no value.
 func (e *ForgetStalledError) MessageParams() map[string]any { return nil }

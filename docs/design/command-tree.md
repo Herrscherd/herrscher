@@ -294,6 +294,7 @@ Ces verbes sont dans `agentVerbs` (`core/internal/authz/authz.go:236`) ou dans `
 | Nœud | Rôle minimum | Sessions | Steward | Effet | Routage | Pourquoi |
 |---|---|---|---|---|---|---|
 | `approve ask` | `Member` | `SessionAll` | `SessionAll` | `Write` | `DaemonRequired` (`daemonOnly`, sous `approve`) | crée une approbation en attente (état) ; l'opérateur répond ensuite. Aujourd'hui `Writes` le rend faux par une exception nommée (l.649), qui disparaît ; `Announced` faux |
+| `approve granted` | `Viewer` | `SessionAll` | `SessionAll` | `Read` | `DaemonNone` (hors `daemonOwned`) | compte les accords accordés le jour (état, lecture seule) ; ajouté à `viewerVerbs` et `agentVerbs`, `Writes` le rend faux |
 | `env request` | `Member` | `SessionAll` | `SessionAll` | `Write` | `DaemonNone` (hors `daemonOwned`) | crée une demande en attente (état) ; non listé dans `stewardAsks` ; exception nommée de `Writes` (l.649), qui disparaît ; `Announced` faux |
 | `connection request` | `Member` | `SessionAll` | `SessionNever` | `Write` | `DaemonNone` (hors `daemonOwned`) | agent exempté de `agentDenies` ; steward refusé, car `neverForSessions` porte `connection *` sans exemption |
 | `session close` | `Operator` | `SessionAll` | `SessionAll` | `Write` | `DaemonIfRunning` (sous `session`, `daemonOwned`) | `sessionLifecycleVerbs` : l'agent et le steward les lancent, `Member` et `Viewer` non ; `Operator` les lance par `allowAll` |

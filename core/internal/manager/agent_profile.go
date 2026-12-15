@@ -111,7 +111,7 @@ func (h *Handler) setTags(name, value string) error {
 func (h *Handler) setHost(name, host string) error {
 	trimmed := strings.TrimSpace(host)
 	if trimmed != "" && trimmed != state.LocalHost && h.knownHost != nil && !h.knownHost(trimmed) {
-		return h.failure(clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: trimmed}, ErrNoHostRegistered)
+		return h.noHostRegistered(trimmed)
 	}
 	return h.agents.SetHost(name, host)
 }

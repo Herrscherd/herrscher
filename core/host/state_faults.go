@@ -67,6 +67,7 @@ func stateFaults() []stateFault {
 		{state.ErrUnknownMCPServer, clitext.StateFaultUnknownMCPServer},
 		{state.ErrInvalidMCPTool, clitext.StateFaultInvalidMCPTool},
 		{state.ErrInvalidMCPToolRule, clitext.StateFaultInvalidMCPToolRule},
+		{state.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
 	}
 }
 

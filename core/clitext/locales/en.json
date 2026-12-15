@@ -11582,6 +11582,11 @@
     "other": "the connection already belongs to this organisation"
   },
   {
+    "id": "cli.state.err.abbrev_invalid",
+    "description": "Message of the state failure ErrAbbrevInvalid, rendered at the operator boundary",
+    "other": "the project abbreviation must be one to three ASCII letters"
+  },
+  {
     "id": "cli.state.err.connection_exists",
     "description": "Message of the state failure ErrConnectionExists, rendered at the operator boundary",
     "other": "the connection already exists"

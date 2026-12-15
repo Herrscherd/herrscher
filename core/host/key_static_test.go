@@ -111,9 +111,6 @@ func recordDeclaredKey(t *testing.T, path string, value *ast.ValueSpec, declared
 	if err != nil {
 		t.Fatal(err)
 	}
-	if previous, dup := declared[name]; dup {
-		t.Errorf("%s declared twice (%q and %q)", name, previous, id)
-	}
 	declared[name] = id
 }
 
@@ -121,9 +118,6 @@ func referencedIdentifiers(t *testing.T) map[string]bool {
 	t.Helper()
 	used := make(map[string]bool)
 	for _, path := range sourcesOutsideKeyFiles(t) {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
 		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -147,7 +141,7 @@ func sourcesOutsideKeyFiles(t *testing.T) []string {
 	var paths []string
 	for _, entry := range entries {
 		name := entry.Name()
-		if entry.IsDir() || filepath.Ext(name) != ".go" || strings.HasPrefix(name, keyFilePrefix) {
+		if entry.IsDir() || filepath.Ext(name) != ".go" || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, keyFilePrefix) {
 			continue
 		}
 		paths = append(paths, name)

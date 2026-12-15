@@ -8,7 +8,7 @@ import (
 )
 
 func TestUntracedRemovesEveryVariableThatMakesGitWriteTraces(t *testing.T) {
-	traces := []string{"GIT_TRACE", "GIT_TRACE_CURL", "GIT_TRACE_CURL_NO_DATA", "GIT_TRACE_PACKET", "GIT_TRACE_PACK_ACCESS", "GIT_TRACE_PERFORMANCE", "GIT_TRACE_SETUP", "GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_CURL_VERBOSE"}
+	traces := []string{"GIT_TRACE", "GIT_TRACE_CURL", "GIT_TRACE_CURL_NO_DATA", "GIT_TRACE_PACKET", "GIT_TRACE_PACK_ACCESS", "GIT_TRACE_PERFORMANCE", "GIT_TRACE_SETUP", "GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_CURL_VERBOSE", "git_trace2_perf"}
 	for _, name := range traces {
 		t.Setenv(name, "/leaked")
 	}
@@ -17,7 +17,8 @@ func TestUntracedRemovesEveryVariableThatMakesGitWriteTraces(t *testing.T) {
 	Untraced(cmd)
 	for _, name := range traces {
 		if slices.ContainsFunc(cmd.Env, func(entry string) bool {
-			return strings.HasPrefix(entry, name+"=") && !slices.Contains(traceTargetsOff(), entry)
+			entryName, _, _ := strings.Cut(entry, "=")
+			return strings.EqualFold(entryName, name) && !slices.Contains(traceTargetsOff(), entry)
 		}) {
 			t.Fatalf("Untraced kept %s in the environment of git", name)
 		}

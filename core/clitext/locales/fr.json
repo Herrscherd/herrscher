@@ -9935,11 +9935,6 @@
     "other": "une écriture du coffre tient le verrou, réessayez quand elle sera finie"
   },
   {
-    "id": "cli.host.fault.vault_read_only",
-    "description": "Erreur du coffre : ouvert en lecture",
-    "other": "le coffre est ouvert en lecture seule, ses écritures passent par Edit"
-  },
-  {
     "id": "cli.host.fault.vault_not_post_quantum",
     "description": "Erreur du coffre : destinataire non post-quantique",
     "other": "destinataire d'export non post-quantique : en créer un avec age-keygen -pq, sa clé commence par age1pq1"

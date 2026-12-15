@@ -67,7 +67,7 @@ func vaultSetVerb(cliMessages *clitext.Messages, lang languageSource, secrets se
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Vault) (string, error) {
+			return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
 				if err := opened.Set(name, kind, value); err != nil {
 					return "", err
 				}
@@ -82,7 +82,7 @@ func vaultRemoveVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 		Param(paramName, clitext.CmdParamVaultName, true).
 		Do(func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			name := strings.TrimSpace(input.Get(paramName))
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
 				if err := opened.Remove(name); err != nil {
 					return "", err
 				}
@@ -95,7 +95,7 @@ func vaultRotateVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 	return contracts.New(nsVault, "rotate").
 		Help(clitext.CmdHelpVaultRotate).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
 				if err := opened.Rotate(ctx); err != nil {
 					return "", err
 				}
@@ -108,7 +108,7 @@ func vaultListVerb(cliMessages *clitext.Messages, lang languageSource) contracts
 	return contracts.New(nsVault, "list").
 		Help(clitext.CmdHelpVaultList).
 		Do(func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
 				return renderVaultList(cliMessages, lang(), opened.Home(), opened.List())
 			}))
 		})
@@ -123,8 +123,8 @@ func vaultExportVerb(cliMessages *clitext.Messages, lang languageSource) contrac
 			if err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Vault) (string, error) {
-				return exportArmored(opened, recipient, maxExportBytes)
+			return cli.Data(editVault(ctx, cliMessages, lang(), false, func(opened *vault.Editor) (string, error) {
+				return exportArmored(&opened.Vault, recipient, maxExportBytes)
 			}))
 		})
 }
@@ -152,9 +152,9 @@ func exportArmored(opened *vault.Vault, recipient age.Recipient, limit int) (str
 	return armored.buf.String(), nil
 }
 
-func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Vault) (string, error)) (string, error) {
+func editVault(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, create bool, run func(*vault.Editor) (string, error)) (string, error) {
 	var reply string
-	err := vault.Edit(ctx, vault.DefaultDir(), create, func(opened *vault.Vault) error {
+	err := vault.Edit(ctx, vault.DefaultDir(), create, func(opened *vault.Editor) error {
 		text, runErr := run(opened)
 		reply = text
 		return runErr

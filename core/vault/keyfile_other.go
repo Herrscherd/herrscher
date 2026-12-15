@@ -5,11 +5,10 @@ package vault
 import (
 	"io/fs"
 	"os"
-	"path/filepath"
 )
 
-func openKeyFile(path string) (*os.File, error) {
-	return os.Open(filepath.Clean(path))
+func openKeyFile(root *os.Root, name string) (*os.File, error) {
+	return root.Open(name)
 }
 
 func keyFileOpen(fs.FileInfo) bool {

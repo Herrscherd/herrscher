@@ -37,21 +37,25 @@ func TestRotationKeepsEachFileWithinItsSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	const name = "journal.jsonl"
 	rotation := Rotation{Bytes: 10, Generations: 2}
 	for index := range 5 {
-		if _, err := AppendRotatedIn(root, name, []byte(fmt.Sprintf(`{"r":%d}`, index)), 0o600, rotation); err != nil {
+		if _, err = AppendRotatedIn(root, name, []byte(fmt.Sprintf(`{"r":%d}`, index)), 0o600, rotation); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, file := range []string{name, Generation(name, 1), Generation(name, 2)} {
-		info, err := root.Stat(file)
-		if err == nil && info.Size() > rotation.Bytes {
+		info, statErr := root.Stat(file)
+		if statErr == nil && info.Size() > rotation.Bytes {
 			t.Fatalf("%s holds %d bytes, past the rotation size of %d", file, info.Size(), rotation.Bytes)
 		}
 	}
-	if _, err := root.Stat(Generation(name, 3)); err == nil {
+	if _, statErr := root.Stat(Generation(name, 3)); statErr == nil {
 		t.Fatal("a third generation exists, past the two kept")
 	}
 	lines, err := Lines(filepath.Join(dir, name))
@@ -69,11 +73,15 @@ func TestRotationStartsANewFileAtTheThreshold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	const name = "journal.jsonl"
 	rotation := Rotation{Bytes: 10, Generations: 1}
 	for _, record := range []string{"aaaa", "bbbb", "cccc"} {
-		if _, err := AppendRotatedIn(root, name, []byte(record), 0o600, rotation); err != nil {
+		if _, err = AppendRotatedIn(root, name, []byte(record), 0o600, rotation); err != nil {
 			t.Fatal(err)
 		}
 	}

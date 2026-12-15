@@ -7,13 +7,12 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 )
 
-func readKey(path string) ([]byte, error) {
-	info, err := os.Lstat(filepath.Clean(path))
+func readKey(root *os.Root, name string) ([]byte, error) {
+	info, err := root.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("%s: %w", path, ErrKeyAbsent)
+		return nil, fmt.Errorf("%s: %w", name, ErrKeyAbsent)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("stat vault key: %w", err)
@@ -21,9 +20,9 @@ func readKey(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("vault key: %w", ErrKeyNotRegular)
 	}
-	file, err := openKeyFile(path)
+	file, err := openKeyFile(root, name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("%s: %w", path, ErrKeyAbsent)
+		return nil, fmt.Errorf("%s: %w", name, ErrKeyAbsent)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("open vault key: %w", err)

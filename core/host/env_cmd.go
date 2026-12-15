@@ -432,7 +432,7 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 				if err := checkEnvKey(key); err != nil {
 					return contracts.Result{}, err
 				}
-				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Vault) (string, error) {
+				return cli.Data(editVault(ctx, cliMessages, lang(), true, func(opened *vault.Editor) (string, error) {
 					if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
 						return "", err
 					}
@@ -467,7 +467,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 }
 
 func unsetVaultEnv(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, key string) (string, error) {
-	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Vault) (string, error) {
+	return editVault(ctx, cliMessages, lang, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
 				return "", errEnvNoSuchSecret

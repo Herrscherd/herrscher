@@ -236,7 +236,7 @@ func (s keySlot) candidates(ctx context.Context) (keySlotReading, error) {
 	var found []keyCandidate
 	ringErr := s.readKeyring(ctx, &found)
 	fault := fallbackReason(ringErr)
-	fileKey, fileErr := readKey(s.file)
+	fileKey, fileErr := readKey(s.root, s.name)
 	if fileErr == nil {
 		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file, Fallback: fault}})
 	}
@@ -256,7 +256,7 @@ func (s keySlot) staged(ctx context.Context) (keySlotReading, error) {
 	if errors.Is(ringErr, ErrKeyEncoding) || errors.Is(ringErr, ErrKeyLength) {
 		return keySlotReading{}, ringErr
 	}
-	fileKey, fileErr := readKey(s.file)
+	fileKey, fileErr := readKey(s.root, s.name)
 	switch {
 	case fileErr == nil:
 		found = append(found, keyCandidate{key: fileKey, home: KeyHome{Path: s.file}})

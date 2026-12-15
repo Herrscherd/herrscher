@@ -51,14 +51,14 @@ func keyringDown(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 }
 
-func openWritable(t *testing.T) (*Vault, string) {
+func openWritable(t *testing.T) (*Editor, string) {
 	t.Helper()
 	keyringDown(t)
 	dir := t.TempDir()
 	return openWritableAt(t, dir), dir
 }
 
-func openWritableAt(t *testing.T, dir string) *Vault {
+func openWritableAt(t *testing.T, dir string) *Editor {
 	t.Helper()
 	opened, err := openVault(t.Context(), rootAt(t, dir), true, osRing())
 	if err != nil {
@@ -68,7 +68,7 @@ func openWritableAt(t *testing.T, dir string) *Vault {
 }
 
 func createWritable(ctx context.Context, dir string) error {
-	return Edit(ctx, dir, true, func(*Vault) error { return nil })
+	return Edit(ctx, dir, true, func(*Editor) error { return nil })
 }
 
 func TestSetThenValueRoundTrips(t *testing.T) {
@@ -374,7 +374,7 @@ func TestInterruptedRotationStillOpensEveryEntry(t *testing.T) {
 	}
 }
 
-func stageRotationWithoutSwap(t *testing.T, v *Vault) {
+func stageRotationWithoutSwap(t *testing.T, v *Editor) {
 	t.Helper()
 	fresh, err := newKey()
 	if err != nil {
@@ -392,7 +392,7 @@ func stageRotationWithoutSwap(t *testing.T, v *Vault) {
 	}
 }
 
-func checkRotationStillOpens(t *testing.T, dir string, v *Vault) {
+func checkRotationStillOpens(t *testing.T, dir string, v *Editor) {
 	t.Helper()
 	reopened, err := Open(t.Context(), dir)
 	if err != nil {
@@ -417,7 +417,7 @@ func TestRotateKeepsRecoverableBackups(t *testing.T) {
 	if err := v.Rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	backup, err := readFile(filepath.Join(dir, fileName+backupSuffix))
+	backup, err := readFile(rootAt(t, dir), fileName+backupSuffix)
 	if err != nil {
 		t.Fatalf("vault backup: %v", err)
 	}
@@ -451,7 +451,7 @@ func TestEditSweepsStagingResiduesAndKeepsRotationBackups(t *testing.T) {
 	placeAgedResidues(t, dir, orphans)
 	ageFiles(t, dir, backups)
 	placeFile(t, dir, live, "writer in progress")
-	if err := Edit(t.Context(), dir, true, func(*Vault) error { return nil }); err != nil {
+	if err := Edit(t.Context(), dir, true, func(*Editor) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	assertAbsent(t, dir, orphans)
@@ -722,7 +722,7 @@ func TestSymlinkedStateDirectoryKeepsItsKeyAccount(t *testing.T) {
 func TestParallelSetAndRotateLoseNoEntry(t *testing.T) {
 	keyringUp(t)
 	dir := t.TempDir()
-	if err := Edit(context.Background(), dir, true, func(v *Vault) error {
+	if err := Edit(context.Background(), dir, true, func(v *Editor) error {
 		return v.Set("seed", "token", sentinel)
 	}); err != nil {
 		t.Fatal(err)
@@ -747,7 +747,7 @@ func setEntries(group *sync.WaitGroup, errs chan<- error, dir string, writes int
 	defer group.Done()
 	for index := range writes {
 		name := fmt.Sprintf("entry-%d", index)
-		errs <- Edit(context.Background(), dir, true, func(v *Vault) error {
+		errs <- Edit(context.Background(), dir, true, func(v *Editor) error {
 			return v.Set(name, "token", fmt.Sprintf("value-%d-123456", index))
 		})
 	}
@@ -756,7 +756,7 @@ func setEntries(group *sync.WaitGroup, errs chan<- error, dir string, writes int
 func rotateRepeatedly(group *sync.WaitGroup, errs chan<- error, dir string, writes int) {
 	defer group.Done()
 	for range writes {
-		errs <- Edit(context.Background(), dir, false, func(v *Vault) error {
+		errs <- Edit(context.Background(), dir, false, func(v *Editor) error {
 			return v.Rotate(context.Background())
 		})
 	}
@@ -808,7 +808,7 @@ func TestListOfAFreshVaultIsEmpty(t *testing.T) {
 
 func TestRemoveOnAFreshVaultIsNotFound(t *testing.T) {
 	keyringDown(t)
-	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
+	err := Edit(t.Context(), t.TempDir(), false, func(opened *Editor) error {
 		return opened.Remove("x")
 	})
 	if !errors.Is(err, ErrNotFound) {
@@ -818,7 +818,7 @@ func TestRemoveOnAFreshVaultIsNotFound(t *testing.T) {
 
 func TestRotateOnAFreshVaultRefusesWithoutMentioningTheKey(t *testing.T) {
 	keyringDown(t)
-	err := Edit(t.Context(), t.TempDir(), false, func(opened *Vault) error {
+	err := Edit(t.Context(), t.TempDir(), false, func(opened *Editor) error {
 		return opened.Rotate(t.Context())
 	})
 	if !errors.Is(err, ErrNothingToRotate) {
@@ -1350,7 +1350,7 @@ func TestEditGivesUpOnAWriteThatHoldsTheLock(t *testing.T) {
 	release := holdVaultLock(ctx, t, dir, filelock.AcquireIn)
 	defer release()
 	ran := false
-	err := Edit(ctx, dir, false, func(*Vault) error {
+	err := Edit(ctx, dir, false, func(*Editor) error {
 		ran = true
 		return nil
 	})
@@ -1373,7 +1373,7 @@ func TestOpenDuringRotationNeverLosesTheKey(t *testing.T) {
 	go func() {
 		defer group.Done()
 		for range 20 {
-			if err := Edit(t.Context(), dir, false, func(opened *Vault) error { return opened.Rotate(context.Background()) }); err != nil {
+			if err := Edit(t.Context(), dir, false, func(opened *Editor) error { return opened.Rotate(context.Background()) }); err != nil {
 				failures <- err
 				return
 			}

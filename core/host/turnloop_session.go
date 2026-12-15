@@ -20,6 +20,7 @@ type sessionIdentity struct {
 	terms       func() modelTerms
 	language    func() i18n.Language
 	operator    languageSource
+	levels      map[string]string
 }
 
 // RunSession drives a session without a declared identity until ctx is done.
@@ -56,6 +57,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.terms = identity.terms
 	driver.language = identity.language
 	driver.operator = identity.operator
+	driver.levels = identity.levels
 	sessions.attachCompaction(driver, name)
 	if gate != nil {
 		driver.gate = gate

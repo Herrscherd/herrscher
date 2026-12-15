@@ -99,7 +99,7 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	}
 	shown := d.withUnsentFiles(event, files, d.carriesFiles())
 	d.tapEvent(d.stamp(shown))
-	d.eachGateway(func(index int, gateway contracts.GatewaySet) {
+	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
 		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
 		d.emitToGateway(ctx, index, gateway, d.stamp(d.withUnsentFiles(event, files, canSend)))
 		if canSend {

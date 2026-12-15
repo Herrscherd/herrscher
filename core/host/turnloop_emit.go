@@ -56,12 +56,6 @@ func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
 	return event
 }
 
-func (d *sessionDriver) eachGateway(visit func(index int, gateway contracts.GatewaySet)) {
-	for index, gateway := range d.boundGateways() {
-		visit(index, gateway)
-	}
-}
-
 func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) {
 	if rs, ok := gateway.Gateway.(contracts.RoutedEventSink); ok {
 		rs.EmitTo(contracts.Conversation{

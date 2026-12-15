@@ -112,6 +112,7 @@ type sessionDriver struct {
 	suspended    chan struct{}
 
 	attachHosts map[string]bool
+	levels      map[string]string
 
 	participants string
 	persists     *persistWrites
@@ -171,10 +172,11 @@ func (d *sessionDriver) attachmentAllowlist() map[string]bool {
 	return d.attachHosts
 }
 
-func (d *sessionDriver) bind(gws []contracts.GatewaySet) {
+func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels map[string]string) {
 	d.bindMu.Lock()
 	defer d.bindMu.Unlock()
 	d.gateways = gws
+	d.levels = levels
 	d.attachHosts = attachmentHosts(gws)
 }
 

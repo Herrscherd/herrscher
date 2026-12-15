@@ -103,7 +103,7 @@ func (t *sessionTable) Rebind(store *state.State, name string) bool {
 	if !ok {
 		return false
 	}
-	driver.bind(boundGateways(gateways, sess.BoundGateways()))
+	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels)
 	return true
 }
 

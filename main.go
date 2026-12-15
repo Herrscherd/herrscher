@@ -337,7 +337,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 }
 
 func forwardedFailureLine(messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, derr error) string {
-	return cliErrorLine(render(messages, lang, clitext.ErrorLine, clitext.Params{clitext.ParamMessage: hostMessages.Localize(messages, lang, derr).Error()}))
+	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, hostMessages.Localize(messages, lang, derr)))
 }
 
 func exitCodeError(code int) error {
@@ -367,7 +367,7 @@ func reportErrorTo(messages *clitext.Messages, stderr io.Writer, err error) int 
 	if errors.As(err, &status) {
 		return status.code
 	}
-	line := cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ErrorLine, clitext.Params{clitext.ParamMessage: err.Error()}))
+	line := cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ErrorLine, nil) + messages.CauseDetail(clitext.ClientLanguage(), err))
 	if _, writeErr := fmt.Fprintln(stderr, line); writeErr != nil {
 		slog.Warn("write error line", "err", writeErr)
 	}

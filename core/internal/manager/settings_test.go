@@ -137,8 +137,8 @@ func TestSetLangRejectsAnythingOutsideTheClosedSet(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := h.setLangRun(context.Background(), args("lang", value))
-			if !errors.Is(err, ErrUnsupportedLang) {
-				t.Fatalf("err = %v, want ErrUnsupportedLang", err)
+			if err == nil {
+				t.Fatal("err = nil, want the unsupported language failure")
 			}
 			if st.OperatorLang != "fr" {
 				t.Fatalf("rejected value must not replace the stored language: %q", st.OperatorLang)

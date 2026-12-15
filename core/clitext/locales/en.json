@@ -147,7 +147,7 @@
   {
     "id": "cli.error.line",
     "description": "Line printed on stderr before a failed command exits",
-    "other": "herrscher: {{.Message}}"
+    "other": "herrscher"
   },
   {
     "id": "cli.command.unknown",
@@ -5566,11 +5566,6 @@
     "other": "no detail"
   },
   {
-    "id": "cli.health.facts.compact_note.bridge_gone",
-    "description": "Health: the cause of a failed compaction note, in words",
-    "other": "the bridge closed during a compaction"
-  },
-  {
     "id": "cli.health.facts.compact_note.no_compactor_factory",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the compactor plugin provides no Compactor factory"
@@ -5581,24 +5576,9 @@
     "other": "the compactor plugin's factory returned no stage"
   },
   {
-    "id": "cli.health.facts.compact_note.no_compactor_plugin",
-    "description": "Health: the cause of a failed compaction note, in words",
-    "other": "no compactor plugin is registered under this name"
-  },
-  {
     "id": "cli.health.facts.compact_note.no_history_port",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the backend declares Capabilities.HistoryEditor but does not implement the port"
-  },
-  {
-    "id": "cli.health.facts.compact_note.history_timeout",
-    "description": "Health: the cause of a failed compaction note, in words",
-    "other": "the bridge did not answer a history call in time"
-  },
-  {
-    "id": "cli.health.facts.compact_note.compaction_timeout",
-    "description": "Health: the cause of a failed compaction note, in words",
-    "other": "the compaction did not finish in time"
   },
   {
     "id": "cli.health.facts.compact_note.turn_queue_full",
@@ -5609,11 +5589,6 @@
     "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
     "description": "Health: the cause of a failed compaction note, in words",
     "other": "the turn queue filled up after the compaction was handed to the bridge, which may have applied it"
-  },
-  {
-    "id": "cli.health.facts.compact_note.demux_stopped",
-    "description": "Health: the cause of a failed compaction note, in words",
-    "other": "the bridge reader of this session has stopped"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",
@@ -5657,8 +5632,8 @@
   },
   {
     "id": "cli.tool.failed",
-    "description": "A tool call of a turn that failed: its tool and detail, duration, the tokens already formatted and the reason",
-    "other": "  ✗ {{.Call}} · {{.Duration}} · tokens: {{.Tokens}} · {{.Error}}"
+    "description": "A tool call of a turn that failed: its tool and detail, duration and the tokens already formatted",
+    "other": "  ✗ {{.Call}} · {{.Duration}} · tokens: {{.Tokens}}"
   },
   {
     "id": "cli.tool.failed_no_reason",
@@ -7454,16 +7429,6 @@
     "id": "cli.host.env.secret_unset",
     "description": "Reply of env unset for a secret, which leaves the vault",
     "other": "{{.Key}} removed from the vault."
-  },
-  {
-    "id": "cli.host.env.set",
-    "description": "Reply of env set",
-    "other": "{{.Key}} set in {{.Path}}. The daemon reads it at its next start: `herrscher service restart`."
-  },
-  {
-    "id": "cli.host.env.unset",
-    "description": "Reply of env unset",
-    "other": "{{.Key}} removed from {{.Path}}. The daemon reads it at its next start: `herrscher service restart`."
   },
   {
     "id": "cli.help.cmd.session.pr.reply",

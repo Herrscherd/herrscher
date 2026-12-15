@@ -33,7 +33,7 @@ const (
 func cliKeys() map[Key][]string {
 	return map[Key][]string{
 		TaskNeedsText:               {ParamVerb},
-		ErrorLine:                   {ParamMessage},
+		ErrorLine:                   nil,
 		CommandUnknown:              {ParamName},
 		WhoamiUnknownArgument:       {ParamArg},
 		EnvContinuing:               nil,

@@ -26,16 +26,11 @@ const (
 	HealthCompactNoNote    = "cli.health.facts.compact_error_no_note"
 	HealthCompactKeyOn     = "cli.health.facts.compact_key_present"
 	HealthCompactKeyOff    = "cli.health.facts.compact_key_absent"
-	HealthNoteBridgeGone   = "cli.health.facts.compact_note.bridge_gone"
 	HealthNoteNoFactory    = "cli.health.facts.compact_note.no_compactor_factory"
 	HealthNoteNilCompactor = "cli.health.facts.compact_note.nil_compactor"
-	HealthNoteNoPlugin     = "cli.health.facts.compact_note.no_compactor_plugin"
 	HealthNoteNoHistory    = "cli.health.facts.compact_note.no_history_port"
-	HealthNoteHistoryTime  = "cli.health.facts.compact_note.history_timeout"
-	HealthNoteCompactTime  = "cli.health.facts.compact_note.compaction_timeout"
 	HealthNoteCompactFull  = "cli.health.facts.compact_note.turn_queue_full"
 	HealthNoteCompactSent  = "cli.health.facts.compact_note.turn_queue_full_after_send"
-	HealthNoteDemuxStopped = "cli.health.facts.compact_note.demux_stopped"
 	HealthNoteHistoryBig   = "cli.health.facts.compact_note.history_too_large"
 	HealthNoteTooManyEdits = "cli.health.facts.compact_note.too_many_edits"
 	HealthNoteUnknown      = "cli.health.facts.compact_note.unknown_failure"
@@ -97,16 +92,11 @@ func compactionKeys() map[Key][]string {
 		HealthCompactNoNote:    nil,
 		HealthCompactKeyOn:     {ParamName},
 		HealthCompactKeyOff:    {ParamName},
-		HealthNoteBridgeGone:   nil,
 		HealthNoteNoFactory:    nil,
 		HealthNoteNilCompactor: nil,
-		HealthNoteNoPlugin:     nil,
 		HealthNoteNoHistory:    nil,
-		HealthNoteHistoryTime:  nil,
-		HealthNoteCompactTime:  nil,
 		HealthNoteCompactFull:  nil,
 		HealthNoteCompactSent:  nil,
-		HealthNoteDemuxStopped: nil,
 		HealthNoteHistoryBig:   nil,
 		HealthNoteTooManyEdits: nil,
 		HealthNoteUnknown:      nil,

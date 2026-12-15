@@ -43,8 +43,6 @@ const (
 	CmdHelpEnvUnset             = "cli.help.cmd.env.unset"
 	CmdParamEnvKey              = "cli.help.param.env.key"
 	CmdParamEnvValue            = "cli.help.param.env.value"
-	HostEnvSet                  = "cli.host.env.set"
-	HostEnvUnset                = "cli.host.env.unset"
 	HostEnvVaultSet             = "cli.host.env.secret_set"
 	HostEnvVaultUnset           = "cli.host.env.secret_unset"
 	CmdHelpSessionPRReply       = "cli.help.cmd.session.pr.reply"
@@ -137,8 +135,6 @@ func selfToolsKeys() map[Key][]string {
 		CmdHelpEnvUnset:             nil,
 		CmdParamEnvKey:              nil,
 		CmdParamEnvValue:            nil,
-		HostEnvSet:                  {ParamKey, ParamPath},
-		HostEnvUnset:                {ParamKey, ParamPath},
 		HostEnvVaultSet:             {ParamKey},
 		HostEnvVaultUnset:           {ParamKey},
 		CmdHelpSessionPRReply:       nil,

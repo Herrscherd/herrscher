@@ -439,7 +439,7 @@ func envSetVerb(cliMessages *clitext.Messages, lang languageSource, path func() 
 					return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
 				}))
 			}
-			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvSet, edits, func(doc *envDocument) error {
+			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigSet, edits, func(doc *envDocument) error {
 				return doc.set(key, value)
 			}))
 		})
@@ -457,7 +457,7 @@ func envUnsetVerb(cliMessages *clitext.Messages, lang languageSource, path func(
 			if vault.IsSecretEnv(key) {
 				return cli.Data(unsetVaultEnv(ctx, cliMessages, lang(), key))
 			}
-			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostEnvUnset, edits, func(doc *envDocument) error {
+			return cli.Data(editEnv(cliMessages, lang, path(), key, clitext.HostConfigUnset, edits, func(doc *envDocument) error {
 				if !doc.unset(key) {
 					return &envMissingError{Key: key}
 				}

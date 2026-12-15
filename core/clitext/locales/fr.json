@@ -147,7 +147,7 @@
   {
     "id": "cli.error.line",
     "description": "Ligne écrite sur la sortie d'erreur avant qu'une commande échoue",
-    "other": "herrscher : {{.Message}}"
+    "other": "herrscher"
   },
   {
     "id": "cli.command.unknown",
@@ -3577,7 +3577,7 @@
   {
     "id": "cli.host.err.missing_to",
     "description": "Reply of a host command, err missing to",
-    "other": "nouveau nom manquant"
+    "other": "to manquant"
   },
   {
     "id": "cli.host.err.conflicting_channel",
@@ -5566,11 +5566,6 @@
     "other": "aucun détail"
   },
   {
-    "id": "cli.health.facts.compact_note.bridge_gone",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "le relais s'est fermé pendant la compaction"
-  },
-  {
     "id": "cli.health.facts.compact_note.no_compactor_factory",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le plugin de compaction ne fournit pas de fabrique Compactor"
@@ -5581,24 +5576,9 @@
     "other": "la fabrique du plugin de compaction n'a rendu aucun étage"
   },
   {
-    "id": "cli.health.facts.compact_note.no_compactor_plugin",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "aucun plugin de compaction n'est enregistré sous ce nom"
-  },
-  {
     "id": "cli.health.facts.compact_note.no_history_port",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "le backend déclare Capabilities.HistoryEditor mais n'implémente pas le port"
-  },
-  {
-    "id": "cli.health.facts.compact_note.history_timeout",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "le relais n'a pas répondu à temps à un appel sur l'historique"
-  },
-  {
-    "id": "cli.health.facts.compact_note.compaction_timeout",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "la compaction n'a pas abouti à temps"
   },
   {
     "id": "cli.health.facts.compact_note.turn_queue_full",
@@ -5609,11 +5589,6 @@
     "id": "cli.health.facts.compact_note.turn_queue_full_after_send",
     "description": "Santé : la cause d'une note de compaction échouée, en clair",
     "other": "la file du tour s'est remplie après que la compaction a été remise au bridge, qui a pu s'appliquer"
-  },
-  {
-    "id": "cli.health.facts.compact_note.demux_stopped",
-    "description": "Santé : la cause d'une note de compaction échouée, en clair",
-    "other": "le lecteur du pont de cette session s'est arrêté"
   },
   {
     "id": "cli.health.facts.compact_note.history_too_large",
@@ -5657,8 +5632,8 @@
   },
   {
     "id": "cli.tool.failed",
-    "description": "Un appel d'outil d'un tour en échec : son outil et son détail, sa durée, ses jetons déjà formatés et la raison",
-    "other": "  ✗ {{.Call}} · {{.Duration}} · jetons : {{.Tokens}} · {{.Error}}"
+    "description": "Un appel d'outil d'un tour en échec : son outil et son détail, sa durée et ses jetons déjà formatés",
+    "other": "  ✗ {{.Call}} · {{.Duration}} · jetons : {{.Tokens}}"
   },
   {
     "id": "cli.tool.failed_no_reason",
@@ -7439,16 +7414,6 @@
     "id": "cli.host.env.secret_unset",
     "description": "Réponse de env unset pour un secret, qui quitte le coffre",
     "other": "{{.Key}} retiré du coffre."
-  },
-  {
-    "id": "cli.host.env.set",
-    "description": "Reply of env set",
-    "other": "{{.Key}} réglé dans {{.Path}}. Le démon le lit à son prochain démarrage : `herrscher service restart`."
-  },
-  {
-    "id": "cli.host.env.unset",
-    "description": "Reply of env unset",
-    "other": "{{.Key}} retiré de {{.Path}}. Le démon le lit à son prochain démarrage : `herrscher service restart`."
   },
   {
     "id": "cli.help.cmd.session.pr.reply",

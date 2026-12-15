@@ -238,7 +238,6 @@ const (
 	ParamNames      = "Names"
 	ParamDuration   = "Duration"
 	ParamCall       = "Call"
-	ParamError      = "Error"
 	ParamHandoff    = "Handoff"
 	ParamNote       = "Note"
 	ParamBranch     = "Branch"

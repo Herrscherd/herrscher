@@ -18,10 +18,9 @@ func finishedToolCall(state contracts.ToolCallState, tokens int, errText string)
 
 func renderToolLine(t *testing.T, lang i18n.Language, call timeline.Call) string {
 	t.Helper()
-	key, params := ToolCallLine(lang, call)
-	text, err := Text(lang, key, params)
+	text, err := ToolCallText(func(key Key, params Params) (string, error) { return Text(lang, key, params) }, lang, call)
 	if err != nil {
-		t.Fatalf("Text(%s) error: %v", key, err)
+		t.Fatalf("ToolCallText error: %v", err)
 	}
 	return text
 }
@@ -88,12 +87,13 @@ func TestFailedToolLineWithoutReasonShowsItsTokens(t *testing.T) {
 }
 
 func TestFailedToolLineWithReasonShowsIt(t *testing.T) {
-	key, params := ToolCallLine(i18n.English, finishedToolCall(contracts.ToolCallFailed, 0, "exit 2"))
+	key, _ := ToolCallLine(i18n.English, finishedToolCall(contracts.ToolCallFailed, 0, "exit 2"))
 	if key != ToolFailed {
 		t.Fatalf("key = %q, want %q", key, ToolFailed)
 	}
-	if params[ParamError] != "exit 2" {
-		t.Fatalf("error param = %v, want exit 2", params[ParamError])
+	line := renderToolLine(t, i18n.English, finishedToolCall(contracts.ToolCallFailed, 0, "exit 2"))
+	if !strings.HasSuffix(line, ": exit 2") {
+		t.Fatalf("line = %q, want the reason as the detail after the phrase", line)
 	}
 }
 
@@ -109,7 +109,11 @@ func TestFailedToolLineWithReasonShowsItsTokens(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			line := renderToolLine(t, tc.lang, finishedToolCall(contracts.ToolCallFailed, 12345, "exit 2"))
-			want := "  ✗ read env.go · " + FormatDuration(tc.lang, time.Second) + " · " + tc.tokens + " · exit 2"
+			separator, err := Text(tc.lang, DetailCause, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "  ✗ read env.go · " + FormatDuration(tc.lang, time.Second) + " · " + tc.tokens + separator + "exit 2"
 			if line != want {
 				t.Fatalf("line = %q, want %q", line, want)
 			}

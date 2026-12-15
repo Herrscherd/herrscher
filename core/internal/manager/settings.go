@@ -49,7 +49,7 @@ func (h *Handler) setLangRun(_ context.Context, input contracts.Input) (contract
 	}
 	lang, err := language.FromLocale(raw)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: language.Choices()}, err)
+		return contracts.Result{}, h.failure(clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: language.Choices()})
 	}
 	if err := h.persisted(func() error { return h.st.SetOperatorLang(lang.String()) }); err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)

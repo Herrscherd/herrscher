@@ -8,7 +8,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -47,8 +46,6 @@ var (
 	ErrMissingPath = localized.NewSentinel(clitext.HostErrMissingPath, "missing path")
 	// ErrMissingSoul is returned when an agent is created without a soul.
 	ErrMissingSoul = localized.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
-	// ErrUnsupportedLang is returned when /set lang names a language outside en, fr and auto.
-	ErrUnsupportedLang = language.ErrUnsupportedLang
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.

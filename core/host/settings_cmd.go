@@ -164,7 +164,7 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 			return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: setting.Env}, opened.Home())
 		})
 	}
-	return editEnv(cliMessages, lang, file, setting.Env, clitext.HostEnvSet, edits, func(doc *envDocument) error {
+	return editEnv(cliMessages, lang, file, setting.Env, clitext.HostConfigSet, edits, func(doc *envDocument) error {
 		if value == "" {
 			doc.unset(setting.Env)
 			return nil

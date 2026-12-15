@@ -165,3 +165,35 @@ func TestDiffRefusesUnreadableTrackedFileInsteadOfFingerprintingIt(t *testing.T)
 		t.Fatalf("Diff returned %+v for an unreadable tracked file, want an error", changes.Files)
 	}
 }
+
+func TestDiffShowsRawContentWhenATextconvDriverIsConfigured(t *testing.T) {
+	dir := newRepo(t)
+	runGit(t, dir, "config", "diff.rot.textconv", "sed s/^/TXT:/")
+	writeFile(t, filepath.Join(dir, ".gitattributes"), "*.txt diff=rot\n")
+	writeFile(t, filepath.Join(dir, "a.txt"), "changed\n")
+	writeFile(t, filepath.Join(dir, "fresh.txt"), "fresh\n")
+
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		path string
+		want string
+	}{
+		{path: "a.txt", want: "+changed"},
+		{path: "fresh.txt", want: "+fresh"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.path, func(t *testing.T) {
+			file := fileNamed(t, changes, tc.path)
+			if strings.Contains(file.Patch, "TXT:") || !strings.Contains(file.Patch, tc.want) {
+				t.Fatalf("patch of %s is not the raw content:\n%s", tc.path, file.Patch)
+			}
+			want := strings.TrimSpace(runGit(t, dir, "hash-object", tc.path))
+			if file.Fingerprint != want {
+				t.Fatalf("fingerprint of %s = %q, want the object of the file %q", tc.path, file.Fingerprint, want)
+			}
+		})
+	}
+}

@@ -104,30 +104,26 @@ func TestHealthCarriesTheIgnoredValuesInADegradedConfigCheck(t *testing.T) {
 	}
 }
 
-func knownFallbacks() []config.Fallback {
-	return []config.Fallback{config.FallbackUnset, config.FallbackOff, config.FallbackAsk}
-}
-
 func TestEveryFallbackValueHasABranch(t *testing.T) {
 	keys := make(map[messageKey]bool)
-	for _, fallback := range knownFallbacks() {
-		key := fallbackKey(fallback)
-		if newHostMessages().text(i18n.English, key, nil) == "" {
-			t.Fatalf("fallbackKey(%d) = %q renders empty", fallback, key)
+	for _, fallback := range config.Fallbacks() {
+		key, named := fallbackKey(fallback)
+		if !named {
+			t.Fatalf("fallbackKey(%v) has no branch", fallback)
 		}
 		keys[key] = true
 	}
-	if len(keys) != len(knownFallbacks()) {
+	if len(keys) != len(config.Fallbacks()) {
 		t.Fatalf("fallback values share keys: %v", keys)
 	}
 }
 
 func TestAnUnhandledFallbackValueRendersVisibly(t *testing.T) {
-	unknown := config.Fallback(len(knownFallbacks()))
+	unknown := config.Fallback(len(config.Fallbacks()))
 	var warnings bytes.Buffer
 	ignored := []config.IgnoredValue{{Key: "compactAt", Value: "150", Reason: config.ErrWrongType, Fallback: unknown}}
 	warnIgnored(newHostMessages(), &warnings, func() i18n.Language { return i18n.English }, msgWarnConfigIgnored, ignored)
-	if !strings.Contains(warnings.String(), "compactAt") {
-		t.Fatalf("warnings:\n%s\nwant the ignored key named", warnings.String())
+	if !strings.Contains(warnings.String(), "compactAt") || !strings.Contains(warnings.String(), unknown.String()) {
+		t.Fatalf("warnings:\n%s\nwant the ignored key and the raw fallback %s named", warnings.String(), unknown)
 	}
 }

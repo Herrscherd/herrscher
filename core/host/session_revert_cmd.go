@@ -311,9 +311,9 @@ func (t *revertTemp) hashEntry(ctx context.Context, repo, clean string) (string,
 		return "", err
 	}
 	if info.Mode()&fs.ModeSymlink != 0 {
-		target, err := t.root.Readlink(t.base)
-		if err != nil {
-			return "", err
+		target, linkErr := t.root.Readlink(t.base)
+		if linkErr != nil {
+			return "", linkErr
 		}
 		return hashStdin(ctx, repo, clean, strings.NewReader(target))
 	}

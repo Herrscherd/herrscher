@@ -67,6 +67,10 @@ func writeToFifo(path, content string) {
 	if err != nil {
 		return
 	}
-	_, _ = writer.WriteString(content)
-	_ = writer.Close()
+	if _, err := writer.WriteString(content); err != nil {
+		return
+	}
+	if err := writer.Close(); err != nil {
+		return
+	}
 }

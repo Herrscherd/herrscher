@@ -57,7 +57,7 @@ func TestBoundedBufferCapsAPendingLineOneByteOverItsLimit(t *testing.T) {
 	}
 }
 
-func TestBoundedBufferKeepsTextAndPendingTogetherWithinItsLimit(t *testing.T) {
+func TestBoundedBufferCutsTheTextWhenTextAndPendingPassTheLimit(t *testing.T) {
 	buf := newBoundedBuffer(10)
 	writeAll(t, buf, "ab\n", strings.Repeat("p", 8))
 	if got := buf.String(); got != strings.Repeat("p", 8) {

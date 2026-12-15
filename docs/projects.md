@@ -97,7 +97,11 @@ every project is taken as governed, so the stricter rule applies.
 | `project host-add <project> --host <host>` | Declares a host the project runs on. | Admin of the project |
 | `project visibility <project> --visibility <visibility>` | Sets the visibility of the project. | Admin of the project |
 | `project repo-add`, `project repo-remove` | Add or remove a repository. | Admin of the project, or the local person if the project is open |
+| `project abbrev-set <project> --abbrev <abbrev>` | Sets the short abbreviation of the project, one to three uppercase letters such as `HR`. | Admin of the project |
+| `project abbrev-clear <project>` | Removes the abbreviation of the project. | Admin of the project |
 | `session set-project <session> --project <project>` | Moves the session to another project, to the repository the session already works on. | `write` on the session's current project and on the target project when they are governed; a guest session is refused on a governed project |
+
+An abbreviation is chosen by hand and is not derived from the name. Anything other than one to three uppercase ASCII letters is refused. `project list --json` and `project show --json` carry it as `abbrev`, which is absent when the project has none.
 
 An invitation reuses the same add path as `project add`: accepting it records the
 member and the journal entry exactly as a direct add would. An open project has

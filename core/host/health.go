@@ -191,7 +191,7 @@ func gatewayProbes(inputs healthInputs) []health.Probe {
 		plugin := plugins[index]
 		kind := plugin.Manifest.Kind
 		probes = append(probes, health.Probe{
-			Check: health.Check{Group: health.GroupGateways, Name: kind},
+			Check: identified(health.Check{Group: health.GroupGateways, Name: kind}, plugin.Manifest),
 			Run:   gatewayRun(plugin, inputs.live[kind]),
 		})
 	}
@@ -218,17 +218,17 @@ func backendProbes(inputs healthInputs) []health.Probe {
 	for index := range backends {
 		plugin := backends[index]
 		kind := plugin.Manifest.Kind
-		probes = append(probes, backendProbe(plugin, health.Check{Group: health.GroupBackends, Name: kind}, nil))
+		probes = append(probes, backendProbe(plugin, identified(health.Check{Group: health.GroupBackends, Name: kind}, plugin.Manifest), nil))
 		for _, profile := range profiles {
 			if profile.Vendor != kind {
 				continue
 			}
-			check := health.Check{
+			check := identified(health.Check{
 				Group:   health.GroupBackends,
 				Name:    kind,
 				Account: contracts.ProfileName(profile.Name),
 				Default: profile.Default,
-			}
+			}, plugin.Manifest)
 			env, envErr := declaration.ProfileEnv(kind, profile.Dir)
 			if envErr != nil {
 				slog.Warn("health: profile env unavailable", "vendor", kind, "err", envErr)
@@ -246,6 +246,12 @@ func profileEnvReport(err error) contracts.ProbeReport {
 		return contracts.ProbeReport{State: contracts.HealthOff}
 	}
 	return health.Unreachable(err)
+}
+
+func identified(check health.Check, manifest contracts.Manifest) health.Check {
+	check.DisplayName = manifest.DisplayName
+	check.Logo = manifest.Logo
+	return check
 }
 
 func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string) health.Probe {

@@ -148,7 +148,7 @@ so in remote mode (`HERRSCHER_REMOTE=memory`) the local memories show off.
 `herrscher health <service>` shows one service, or every account of it, with its
 cause and the remedy when there is one, for instance the login command to run.
 A service is named by its plugin, or by `plugin:account` for one account of a
-backend. `--json` prints the same snapshot as structured data for a script.
+backend. `--json` prints the same snapshot as structured data for a script. A gateway or backend check carries `display_name` and `logo` when its plugin declares them in its manifest, and omits them otherwise.
 
 Each probe runs under a bounded pool with a five second limit. `--deep` lifts the
 limit to thirty seconds and asks the plugins that support it for a real round trip

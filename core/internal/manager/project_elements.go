@@ -96,7 +96,7 @@ func (h *Handler) projectElementVisibilityInput(input contracts.Input) (state.Vi
 
 func (h *Handler) projectAsSeenBy(ctx context.Context, project state.Project) state.Project {
 	viewer := h.viewerOf(ctx)
-	seen := state.Project{ID: project.ID, Name: project.Name, Visibility: project.Visibility}
+	seen := state.Project{ID: project.ID, Name: project.Name, Abbrev: project.Abbrev, Visibility: project.Visibility}
 	seen.Repos = slices.DeleteFunc(slices.Clone(project.Repos), func(repo string) bool {
 		return !h.st.ElementVisibleTo(project.Name, state.ElementRepo, repo, viewer, "")
 	})

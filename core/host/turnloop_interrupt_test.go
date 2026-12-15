@@ -44,7 +44,7 @@ func drainWithoutInput(t *testing.T, f *compactFixture) {
 			if event.T == eventwire.EventInput {
 				t.Fatalf("the abandoned turn reached the bridge: %+v", event)
 			}
-		case <-time.After(quietWindow):
+		default:
 			return
 		}
 	}

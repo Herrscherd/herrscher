@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -24,14 +23,23 @@ import (
 )
 
 type journalSpy struct {
-	mu    sync.Mutex
-	calls []keyproxy.Call
+	mu      sync.Mutex
+	calls   []keyproxy.Call
+	changed chan struct{}
+}
+
+func newJournalSpy() *journalSpy {
+	return &journalSpy{changed: make(chan struct{}, 1)}
 }
 
 func (s *journalSpy) Record(call keyproxy.Call) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.calls = append(s.calls, call)
+	s.mu.Unlock()
+	select {
+	case s.changed <- struct{}{}:
+	default:
+	}
 }
 
 func (s *journalSpy) all() []keyproxy.Call {
@@ -40,15 +48,10 @@ func (s *journalSpy) all() []keyproxy.Call {
 	return append([]keyproxy.Call(nil), s.calls...)
 }
 
-func (s *journalSpy) awaitCalls(n int) []keyproxy.Call {
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		calls := s.all()
-		if len(calls) >= n || time.Now().After(deadline) {
-			return calls
-		}
-		time.Sleep(time.Millisecond)
-	}
+func (s *journalSpy) awaitCalls(t *testing.T, n int) []keyproxy.Call {
+	t.Helper()
+	awaitSignal(t, s.changed, "the journal recorded the expected calls", func() bool { return len(s.all()) >= n })
+	return s.all()
 }
 
 func relayTestRoute(t *testing.T) keyproxy.Route {
@@ -391,7 +394,7 @@ func TestConnectionLogNeedsAReference(t *testing.T) {
 }
 
 func TestAReadOnlyLeaseRefusesAWriteAndTheJournalSaysWhy(t *testing.T) {
-	spy := &journalSpy{}
+	spy := newJournalSpy()
 	proxy := relayTestProxy(t, spy)
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
@@ -413,7 +416,7 @@ func TestAReadOnlyLeaseRefusesAWriteAndTheJournalSaysWhy(t *testing.T) {
 }
 
 func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *testing.T) {
-	spy := &journalSpy{}
+	spy := newJournalSpy()
 	proxy := relayTestProxy(t, spy)
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
@@ -434,7 +437,7 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *test
 	if status := askProxy(t, env[backendfixture.BaseURLEnv], env[backendfixture.GatewayKeyEnv]); status != http.StatusOK {
 		t.Fatalf("spawn call: status %d, want 200", status)
 	}
-	calls := spy.awaitCalls(1)
+	calls := spy.awaitCalls(t, 1)
 	if len(calls) != 1 {
 		t.Fatalf("calls = %+v, want one call", calls)
 	}
@@ -462,7 +465,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
-	proxy := relayTestProxy(t, &journalSpy{})
+	proxy := relayTestProxy(t, newJournalSpy())
 	req := BackendRequest{AccountRoot: root, Keys: proxy, Connection: "testbackend:work", Session: "s1", Person: state.LocalPersonID}
 
 	if _, _, err := sessionEnv(context.Background(), newHostMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {

@@ -46,7 +46,7 @@ func revertPathErrors() sessionPathErrors {
 }
 
 func sessionRevertVerb(messages *clitext.Messages, lang languageSource, store *state.State) contracts.Cmd {
-	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).
+	return contracts.New(nsSession, "revert").Access(nsSession, contracts.LevelWrite).Reach(contracts.UIReachAll()).
 		Help(clitext.CmdHelpSessionRevert).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).

@@ -108,31 +108,33 @@ func TestSessionPRFaultsRenderEveryGitRefusalInFrench(t *testing.T) {
 	}
 	for _, refusal := range refusals {
 		t.Run(fmt.Sprintf("%T", refusal), func(t *testing.T) {
-			wrapped := fmt.Errorf("pull request: %w", refusal)
-			got := p.faultError(i18n.French, wrapped, prFacts{})
-			loc, ok := errors.AsType[*localized.Error](got)
-			if !ok || loc.Key() != clitext.SessionPRFailed {
-				t.Fatalf("faultError(%T) = %v, want the localized failure key", refusal, got)
-			}
-			_, local, found := p.messages.GitRefusal(i18n.French, wrapped)
-			if !found {
-				t.Fatalf("GitRefusal(fr, %T) not found", refusal)
-			}
-			french, err := loc.Render(i18n.French)
-			if err != nil {
-				t.Fatalf("Render(fr) error = %v", err)
-			}
-			if !strings.Contains(french, local) {
-				t.Fatalf("Render(fr) = %q, want the French refusal %q inside it", french, local)
-			}
-			if strings.Contains(french, refusal.Error()) {
-				t.Fatalf("Render(fr) = %q carries the English refusal %q", french, refusal.Error())
-			}
-			shown := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, got)
-			if strings.Contains(shown.Error(), refusal.Error()) || !strings.Contains(shown.Error(), local) {
-				t.Fatalf("localizeHostError(fr) = %q, want the French refusal without the English one", shown.Error())
-			}
+			assertGitRefusalRendersInFrench(t, p, refusal)
 		})
+	}
+}
+
+func assertGitRefusalRendersInFrench(t *testing.T, p sessionPRs, refusal error) {
+	t.Helper()
+	wrapped := fmt.Errorf("pull request: %w", refusal)
+	got := p.faultError(i18n.French, wrapped, prFacts{})
+	loc, ok := errors.AsType[*localized.Error](got)
+	if !ok || loc.Key() != clitext.SessionPRFailed {
+		t.Fatalf("faultError(%T) = %v, want the localized failure key", refusal, got)
+	}
+	_, local, found := p.messages.GitRefusal(i18n.French, wrapped)
+	if !found {
+		t.Fatalf("GitRefusal(fr, %T) not found", refusal)
+	}
+	french, err := loc.Render(i18n.French)
+	if err != nil {
+		t.Fatalf("Render(fr) error = %v", err)
+	}
+	if !strings.Contains(french, local) || strings.Contains(french, refusal.Error()) {
+		t.Fatalf("Render(fr) = %q, want the French refusal %q and no English %q", french, local, refusal.Error())
+	}
+	shown := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, got)
+	if strings.Contains(shown.Error(), refusal.Error()) || !strings.Contains(shown.Error(), local) {
+		t.Fatalf("localizeHostError(fr) = %q, want the French refusal without the English one", shown.Error())
 	}
 }
 

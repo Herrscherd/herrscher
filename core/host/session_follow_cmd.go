@@ -25,19 +25,21 @@ const (
 )
 
 var (
-	errFollowMode    = sessionPRError{clitext.HostFaultFollowMode}
-	errFollowLevel   = sessionPRError{clitext.HostFaultFollowLevel}
-	errFollowGateway = sessionPRError{clitext.HostFaultFollowGateway}
-	errFollowUnbound = sessionPRError{clitext.HostFaultFollowUnbound}
+	errFollowMode     = sessionPRError{clitext.HostFaultFollowMode}
+	errFollowLevel    = sessionPRError{clitext.HostFaultFollowLevel}
+	errFollowGateway  = sessionPRError{clitext.HostFaultFollowGateway}
+	errFollowUnbound  = sessionPRError{clitext.HostFaultFollowUnbound}
+	errFollowUnlinked = sessionPRError{clitext.HostFaultFollowUnlinked}
 )
 
 type followResult struct {
-	Session   string   `json:"session"`
-	Gateway   string   `json:"gateway"`
-	Mode      string   `json:"mode,omitempty"`
-	Level     string   `json:"level,omitempty"`
-	Gateways  []string `json:"gateways"`
-	AppliesAt string   `json:"appliesAt"`
+	Session   string            `json:"session"`
+	Gateway   string            `json:"gateway"`
+	Mode      string            `json:"mode,omitempty"`
+	Level     string            `json:"level,omitempty"`
+	Gateways  []string          `json:"gateways"`
+	Levels    map[string]string `json:"levels"`
+	AppliesAt string            `json:"appliesAt"`
 }
 
 func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd {
@@ -62,8 +64,8 @@ func sessionFollowVerb(store *state.State, sessions *sessionTable) contracts.Cmd
 				return contracts.Result{}, err
 			}
 			name := SessionSlug(input.Get(paramName))
-			if _, ok := store.FindSession(name); !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+			if err := requireLinkedSession(store, name); err != nil {
+				return contracts.Result{}, err
 			}
 			if _, err := store.FollowSessionGateway(name, kind, level, mode == followTransfer); err != nil {
 				return contracts.Result{}, err
@@ -85,8 +87,8 @@ func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.C
 				return contracts.Result{}, err
 			}
 			name := SessionSlug(input.Get(paramName))
-			if _, ok := store.FindSession(name); !ok {
-				return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
+			if err := requireLinkedSession(store, name); err != nil {
+				return contracts.Result{}, err
 			}
 			released, err := store.UnfollowSessionGateway(name, kind)
 			if err != nil {
@@ -98,6 +100,17 @@ func sessionUnfollowVerb(store *state.State, sessions *sessionTable) contracts.C
 			live := sessions.Rebind(store, name)
 			return followReply(store, name, followResult{Session: name, Gateway: kind}, live)
 		})
+}
+
+func requireLinkedSession(store *state.State, name string) error {
+	sess, ok := store.FindSession(name)
+	if !ok {
+		return &NotFoundError{Kind: kindSession, Name: name}
+	}
+	if sess.Person == "" {
+		return errFollowUnlinked
+	}
+	return nil
 }
 
 func knownGateway(raw string) (string, error) {
@@ -116,12 +129,21 @@ func followReply(store *state.State, name string, result followResult, live bool
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	result.Gateways = slices.Clone(sess.BoundGateways())
+	result.Levels = gatewayLevels(sess)
 	result.AppliesAt = followNextStart
 	if live {
 		result.AppliesAt = followLive
 	}
 	b, err := json.Marshal(result)
 	return contracts.DataResult(string(b)), err
+}
+
+func gatewayLevels(sess state.Session) map[string]string {
+	levels := make(map[string]string, len(sess.Gateways))
+	for _, kind := range sess.BoundGateways() {
+		levels[kind] = valueOr(sess.NotifyLevels[kind], followLevelAll)
+	}
+	return levels
 }
 
 func valueOr(raw, fallback string) string {

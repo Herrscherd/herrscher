@@ -20,6 +20,7 @@ func TestGitRefusalIsRenderedInEveryDeclaredLanguage(t *testing.T) {
 		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
 		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
 		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
+		gitenv.GlobalRedirectRefusalError{Option: "--git-dir"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	}
 	for _, refusal := range refusals {
@@ -53,6 +54,7 @@ func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
 		gitenv.ProgramOptionRefusalError{Option: "--upload-pack"},
 		gitenv.OriginRefusalError{Origin: "-oProxyCommand=x"},
 		gitenv.UnknownGlobalOptionError{Option: "--future-opt"},
+		gitenv.GlobalRedirectRefusalError{Option: "--git-dir"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	} {
 		_, english, found := messages.GitRefusal(i18n.English, refusal)

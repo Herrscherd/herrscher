@@ -92,6 +92,7 @@ const (
 	ParamNumber     = "Number"
 	ParamTitle      = "Title"
 	ParamHead       = "Head"
+	ParamLive       = "Live"
 	ParamBase       = "Base"
 	ParamMerge      = "Merge"
 	ParamAuthor     = "Author"

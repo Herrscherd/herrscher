@@ -100,7 +100,7 @@ func (s *eventSocket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 	if !ok {
 		return
 	}
-	go s.watchInbound(sub, outcome == cursorSilent, onHangUp)
+	go s.watchInbound(sub, upTo, outcome == cursorSilent, onHangUp)
 	for {
 		line, ok := sub.next()
 		if !ok {
@@ -159,12 +159,18 @@ func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
 	line, err := bufio.NewReader(io.LimitReader(conn, cursorBytes)).ReadBytes('\n')
 	logCleanup(conn.SetReadDeadline(time.Time{}))
 	var timeout net.Error
-	switch {
-	case len(line) == 0 && errors.As(err, &timeout) && timeout.Timeout():
+	if len(line) == 0 && errors.As(err, &timeout) && timeout.Timeout() {
 		return cursor, cursorSilent
+	}
+	return parseCursor(line, err)
+}
+
+func parseCursor(line []byte, err error) (EventCursor, cursorOutcome) {
+	var cursor EventCursor
+	switch {
 	case len(line) == 0:
 		return cursor, cursorAbsent
-	case err != nil || json.Unmarshal(line, &cursor) != nil:
+	case !lineEnded(line, err) || !isJSONObject(line) || json.Unmarshal(line, &cursor) != nil:
 		return cursor, cursorUnreadable
 	case cursor.Session == "" && cursor.Since != nil:
 		return cursor, cursorUnreadable
@@ -174,17 +180,37 @@ func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
 	return cursor, cursorGiven
 }
 
-func (s *eventSocket) watchInbound(sub *subscriber, awaitLate bool, onHangUp func()) {
+func lineEnded(line []byte, err error) bool {
+	if err == nil {
+		return true
+	}
+	return errors.Is(err, io.EOF) && len(line) < cursorBytes
+}
+
+func isJSONObject(line []byte) bool {
+	trimmed := bytes.TrimSpace(line)
+	return len(trimmed) > 0 && trimmed[0] == '{'
+}
+
+func (s *eventSocket) watchInbound(sub *subscriber, upTo uint64, awaitLate bool, onHangUp func()) {
 	defer onHangUp()
 	if awaitLate {
-		line, err := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
-		if len(bytes.TrimSpace(line)) > 0 {
-			s.flagDropped(sub)
-		}
-		logCleanup(err)
+		s.awaitLateCursor(sub, upTo)
 	}
 	_, err := io.Copy(io.Discard, sub.conn)
 	logCleanup(err)
+}
+
+func (s *eventSocket) awaitLateCursor(sub *subscriber, upTo uint64) {
+	line, err := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
+	logCleanup(err)
+	if len(bytes.TrimSpace(line)) == 0 {
+		return
+	}
+	cursor, outcome := parseCursor(line, err)
+	if outcome == cursorUnreadable || (outcome == cursorGiven && s.journal.owes(cursor, upTo)) {
+		s.flagDropped(sub)
+	}
 }
 
 func (s *eventSocket) flagDropped(sub *subscriber) {

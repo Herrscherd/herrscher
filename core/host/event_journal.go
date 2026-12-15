@@ -56,9 +56,13 @@ func withBoundedToolFields(event contracts.Event) contracts.Event {
 	return event
 }
 
+func inWindow(seq, after, upTo uint64) bool {
+	return seq > after && seq <= upTo
+}
+
 func (e *journalEntry) between(after, upTo uint64) (wireEvent, bool) {
 	if len(e.marks) == 0 {
-		return e.wireEvent, e.Seq > after && e.Seq <= upTo
+		return e.wireEvent, inWindow(e.Seq, after, upTo)
 	}
 	shown := e.wireEvent
 	seenEnd, shownEnd, held := 0, 0, false
@@ -66,7 +70,7 @@ func (e *journalEntry) between(after, upTo uint64) (wireEvent, bool) {
 		if mark.seq <= after {
 			seenEnd = mark.end
 		}
-		if mark.seq > after && mark.seq <= upTo {
+		if inWindow(mark.seq, after, upTo) {
 			shownEnd, shown.Seq, held = mark.end, mark.seq, true
 		}
 	}
@@ -75,6 +79,18 @@ func (e *journalEntry) between(after, upTo uint64) (wireEvent, bool) {
 	}
 	shown.Text = e.Text[seenEnd:shownEnd]
 	return shown, true
+}
+
+func (e *journalEntry) holds(after, upTo uint64) bool {
+	if len(e.marks) == 0 {
+		return inWindow(e.Seq, after, upTo)
+	}
+	for idx := range e.marks {
+		if inWindow(e.marks[idx].seq, after, upTo) {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *journalEntry) absorbs(next contracts.Event) bool {
@@ -136,15 +152,14 @@ func (r *journalRing) between(after, upTo uint64) []wireEvent {
 	return events
 }
 
-func (r *journalRing) turn(upTo uint64) []wireEvent {
+func (r *journalRing) turnStart(upTo uint64) int {
 	start := 0
 	for idx := range r.entries {
 		if r.entries[idx].T == eventwire.EventHuman && r.entries[idx].Seq <= upTo {
 			start = idx
 		}
 	}
-	held := journalRing{entries: r.entries[start:]}
-	return held.between(0, upTo)
+	return start
 }
 
 func turnState(events []wireEvent) string {
@@ -207,30 +222,67 @@ func (j *eventJournal) current() uint64 {
 	return j.seq
 }
 
-func (j *eventJournal) catchUp(cursor EventCursor, upTo uint64) []wireEvent {
-	j.mu.Lock()
-	defer j.mu.Unlock()
+type replayRange struct {
+	ring    *journalRing
+	from    int
+	after   uint64
+	upTo    uint64
+	expired bool
+}
+
+func (j *eventJournal) replayFor(cursor EventCursor, upTo uint64) replayRange {
 	ring, known := j.rings[cursor.Session]
 	if !known {
 		ring = &journalRing{floor: j.floor}
 	}
-	var replay []wireEvent
-	var events []wireEvent
 	if cursor.Since == nil {
-		events = ring.turn(upTo)
-	} else {
-		after := *cursor.Since
-		if after > j.seq || after < ring.floor {
-			replay = append(replay, wireEvent{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}, Session: cursor.Session})
-		}
-		if after > j.seq {
-			after = 0
-		}
-		events = ring.between(after, upTo)
+		return replayRange{ring: ring, from: ring.turnStart(upTo), upTo: upTo}
 	}
-	replay = append(replay, events...)
-	caughtUp := contracts.Event{T: eventwire.EventCaughtUp, Value: turnState(ring.between(0, upTo))}
+	after := *cursor.Since
+	expired := after > j.seq || after < ring.floor
+	if after > j.seq {
+		after = 0
+	}
+	return replayRange{ring: ring, after: after, upTo: upTo, expired: expired}
+}
+
+func (r replayRange) events() []wireEvent {
+	var events []wireEvent
+	for idx := r.from; idx < len(r.ring.entries); idx++ {
+		if shown, held := r.ring.entries[idx].between(r.after, r.upTo); held {
+			events = append(events, shown)
+		}
+	}
+	return events
+}
+
+func (r replayRange) holdsEvents() bool {
+	for idx := r.from; idx < len(r.ring.entries); idx++ {
+		if r.ring.entries[idx].holds(r.after, r.upTo) {
+			return true
+		}
+	}
+	return false
+}
+
+func (j *eventJournal) catchUp(cursor EventCursor, upTo uint64) []wireEvent {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	rng := j.replayFor(cursor, upTo)
+	var replay []wireEvent
+	if rng.expired {
+		replay = append(replay, wireEvent{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}, Session: cursor.Session})
+	}
+	replay = append(replay, rng.events()...)
+	caughtUp := contracts.Event{T: eventwire.EventCaughtUp, Value: turnState(rng.ring.between(0, upTo))}
 	return append(replay, wireEvent{Event: caughtUp, Session: cursor.Session})
+}
+
+func (j *eventJournal) owes(cursor EventCursor, upTo uint64) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	rng := j.replayFor(cursor, upTo)
+	return rng.expired || rng.holdsEvents()
 }
 
 func (j *eventJournal) rename(from, target string) {

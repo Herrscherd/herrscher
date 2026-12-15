@@ -7047,6 +7047,31 @@
     "other": "la commande pull request a échoué : {{.Err}}"
   },
   {
+    "id": "cli.session.pr.forbidden",
+    "description": "Échec : la forge a refusé l'action faute de droits",
+    "other": "la forge a refusé l'accès : ce compte n'a pas les droits pour cette action"
+  },
+  {
+    "id": "cli.session.pr.forge_not_found",
+    "description": "Échec : la forge n'a pas cette pull request ni cette ressource",
+    "other": "la forge ne trouve pas cette pull request ni cette ressource"
+  },
+  {
+    "id": "cli.session.pr.repository_refused",
+    "description": "Échec : le dépôt est fermé à herrscher",
+    "other": "ce dépôt est fermé à herrscher : aucune pull request ne peut s'ouvrir ici"
+  },
+  {
+    "id": "cli.session.pr.origin_invalid",
+    "description": "Échec : le remote origin n'est pas une référence de dépôt",
+    "other": "la référence du remote origin n'est pas un dépôt valide"
+  },
+  {
+    "id": "cli.session.pr.record_mismatch",
+    "description": "Échec : la pull request enregistrée diffère de celle de la forge",
+    "other": "la pull request enregistrée ne correspond pas à celle que la forge a renvoyée"
+  },
+  {
     "id": "cli.session.pr.unknown_value",
     "description": "Repli pour une valeur d'énumération que ce build ne connaît pas",
     "other": "valeur inconnue {{.Value}}"
